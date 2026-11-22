@@ -82,10 +82,12 @@ export function scheduleNextDayMorningNotification({
 
   const all = getAllScheduledMorningNotifications();
   all[programId] = notificationItem;
-  localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(all));
+  try {
+    localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(all));
+  } catch {}
 
   // Also request notification permission in background if not already decided
-  if ("Notification" in window && Notification.permission === "default") {
+  if (typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window && Notification.permission === "default") {
     Notification.requestPermission().catch(() => {});
   }
 
@@ -138,7 +140,7 @@ export function dismissMorningNotification(programId: string): void {
  * Trigger browser native push notification for morning workout
  */
 export function triggerMorningBrowserNotification(notification: ScheduledMorningNotification): void {
-  if (!("Notification" in window) || Notification.permission !== "granted") {
+  if (typeof window === "undefined" || typeof Notification === "undefined" || !("Notification" in window) || Notification.permission !== "granted") {
     return;
   }
 
@@ -153,14 +155,16 @@ export function triggerMorningBrowserNotification(notification: ScheduledMorning
     const body = `You crushed Day ${notification.completedDay} of ${notification.programName}. Your Day ${notification.nextDay} challenge is waiting for you!`;
     new Notification(title, {
       body,
-      icon: "/favicon.ico",
+      icon: "/favicon.png",
       tag: `alexfit-morning-${notification.programId}-${notification.nextDay}`
     });
 
     const all = getAllScheduledMorningNotifications();
     if (all[notification.programId]) {
       all[notification.programId].notificationFiredForDate = todayStr;
-      localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(all));
+      try {
+        localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(all));
+      } catch {}
     }
   } catch (err) {
     console.warn("Native notification display failed:", err);

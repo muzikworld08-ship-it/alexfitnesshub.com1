@@ -18,6 +18,7 @@ import firebaseConfig from "../../firebase-applet-config.json";
 import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, clearFirebaseIdToken } from "../lib/firebase";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { resolveAthleteTier, persistAthleteTier } from "../utils/athleteContext";
+import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isIOSDevice, isStandalonePWA, isInCrossOriginFrame } from "../utils/iosCompat";
 import { 
   UserProfile, 
   SavedWorkout, 
@@ -51,7 +52,10 @@ import {
   hydrateHiddenOverrideExercises,
   buildTombstoneMatcher,
   deriveExerciseNameFromEntry,
-  inferExerciseMetadataFromName
+  inferExerciseMetadataFromName,
+  isLegacyNonCustomExGifEntry,
+  stripMediaFields,
+  stripLegacyNonCustomExGifsFromSchedule
 } from "../utils/exerciseHydration";
 import { fetchAllExerciseMediaFromDatabase } from "../utils/mediaStorageService";
 import { samplePopupTestimonials } from "../data/sampleTestimonials";
@@ -533,11 +537,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setView = useCallback((nextView: string) => {
     setViewInternal((prev) => {
       if (prev !== nextView) {
-        if (typeof window !== "undefined") {
-          window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-          document.documentElement.scrollTop = 0;
-          document.body.scrollTop = 0;
-        }
+        safeScrollToTop();
       }
       return nextView;
     });
@@ -550,9 +550,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         setViewInternal("home");
       }
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
+      safeScrollToTop();
     }
   }, []);
 
@@ -989,7 +987,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const fetchCustomDatabaseOverrides = async () => {
       try {
-        // 0. Load cached localStorage overrides
+        // 0a. One-time client localStorage cleanup: delete all legacy non-custom_ex_ GIFs
+        try {
+          if (!localStorage.getItem("afh_purged_non_custom_ex_gifs_v1")) {
+            const rawOvr = localStorage.getItem("fit_custom_exercise_overrides");
+            if (rawOvr) {
+              const parsedOvr = JSON.parse(rawOvr);
+              if (parsedOvr && typeof parsedOvr === "object") {
+                const cleanedOvr: Record<string, any> = {};
+                for (const [k, v] of Object.entries<any>(parsedOvr)) {
+                  if (!v || typeof v !== "object") continue;
+                  const id = String(v.id || v.exerciseId || "");
+                  if (k.startsWith("custom_ex_") || id.startsWith("custom_ex_")) {
+                    cleanedOvr[k] = v;
+                  } else {
+                    cleanedOvr[k] = stripMediaFields(v);
+                  }
+                }
+                localStorage.setItem("fit_custom_exercise_overrides", JSON.stringify(cleanedOvr));
+              }
+            }
+            const rawEx = localStorage.getItem("fit_exercises");
+            if (rawEx) {
+              const parsedEx = JSON.parse(rawEx);
+              if (Array.isArray(parsedEx)) {
+                const cleanedEx = parsedEx.map((ex: any) =>
+                  ex && typeof ex === "object" && !String(ex.id || "").startsWith("custom_ex_")
+                    ? { ...stripMediaFields(ex), gifUrl: "", imageUrl: "", customMediaUrl: "" }
+                    : ex
+                );
+                localStorage.setItem("fit_exercises", JSON.stringify(cleanedEx));
+              }
+            }
+            const rawSched = localStorage.getItem("fit_program_schedule_overrides");
+            if (rawSched) {
+              const parsedSched = JSON.parse(rawSched);
+              if (parsedSched && typeof parsedSched === "object") {
+                const cleanedSched = stripLegacyNonCustomExGifsFromSchedule(parsedSched, true);
+                localStorage.setItem("fit_program_schedule_overrides", JSON.stringify(cleanedSched));
+              }
+            }
+            localStorage.setItem("afh_purged_non_custom_ex_gifs_v1", "1");
+          }
+        } catch {}
+
+        // 0b. Load cached localStorage overrides
         let localOverrides: Record<string, any> = {};
         try {
           const stored = localStorage.getItem("fit_custom_exercise_overrides");
@@ -1046,7 +1088,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   if (docData?.isDeleted) {
                     firestoreDeletedIds.push(docSnap.id);
                   } else if (docData && (docData.name || docData.customMediaUrl || docData.gifUrl)) {
-                    firestoreOverrides[docSnap.id] = { id: docSnap.id, ...docData };
+                    const cleanedDoc = isLegacyNonCustomExGifEntry(docSnap.id, docData)
+                      ? stripMediaFields(docData)
+                      : docData;
+                    firestoreOverrides[docSnap.id] = { id: docSnap.id, ...cleanedDoc };
                   }
                 });
               }
@@ -1061,16 +1106,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const t = u.trim().toLowerCase();
           return Boolean(t && t !== "none" && t !== "deleted" && t !== "null");
         };
-        const stripPlaceholderMedia = (obj: Record<string, any>) => {
-          const cleaned = { ...obj };
+        const stripPlaceholderMedia = (obj: Record<string, any>, keyHint = "") => {
+          let cleaned = { ...obj };
           delete cleaned.isMediaDeleted;
+          const effectiveKey = keyHint || String(cleaned.id || cleaned.exerciseId || "");
+          if (isLegacyNonCustomExGifEntry(effectiveKey, cleaned)) {
+            cleaned = stripMediaFields(cleaned);
+          }
           const valid = [cleaned.customMediaUrl, cleaned.gifUrl, cleaned.imageUrl].find(isUsableMedia);
           if (valid) {
             cleaned.customMediaUrl = valid;
             cleaned.gifUrl = valid;
             cleaned.imageUrl = valid;
           } else {
-            for (const f of ["customMediaUrl", "gifUrl", "imageUrl"]) {
+            for (const f of ["customMediaUrl", "gifUrl", "imageUrl", "originalUrlOrBase64"]) {
               if (f in cleaned && !isUsableMedia(cleaned[f])) {
                 delete cleaned[f];
               }
@@ -1088,17 +1137,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ]);
         const mergedOverrides: Record<string, any> = {};
         allOverrideKeys.forEach(k => {
-          const localEntry = stripPlaceholderMedia(localOverrides[k] || {});
-          const persistentEntry = stripPlaceholderMedia(persistentMediaOverrides[k] || {});
-          const serverEntry = stripPlaceholderMedia(serverOverrides[k] || {});
-          const firestoreEntry = stripPlaceholderMedia(firestoreOverrides[k] || {});
+          const localEntry = stripPlaceholderMedia(localOverrides[k] || {}, k);
+          const persistentEntry = stripPlaceholderMedia(persistentMediaOverrides[k] || {}, k);
+          const serverEntry = stripPlaceholderMedia(serverOverrides[k] || {}, k);
+          const firestoreEntry = stripPlaceholderMedia(firestoreOverrides[k] || {}, k);
+
+          // If authoritative server/Firestore entry explicitly has no media, prevent stale localEntry media from resurrecting
+          const safeLocalEntry =
+            (k in serverOverrides && !isUsableMedia(serverEntry.gifUrl) && !isUsableMedia(serverEntry.customMediaUrl))
+              ? stripMediaFields(localEntry)
+              : localEntry;
 
           mergedOverrides[k] = stripPlaceholderMedia({
-            ...localEntry,
+            ...safeLocalEntry,
             ...persistentEntry,
             ...serverEntry,
             ...firestoreEntry
-          });
+          }, k);
         });
 
         // Persist combined overrides off the critical frame
@@ -1287,11 +1342,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return;
           }
           if (d) {
-            const derivedName = deriveExerciseNameFromEntry(docSnap.id, d);
-            firestoreMap[docSnap.id] = d;
+            const safeDoc = isLegacyNonCustomExGifEntry(docSnap.id, d) ? stripMediaFields(d) : d;
+            const derivedName = deriveExerciseNameFromEntry(docSnap.id, safeDoc);
+            firestoreMap[docSnap.id] = safeDoc;
             if (derivedName && !BASE_EXERCISES_ID_SET.has(docSnap.id)) {
-              const meta = inferExerciseMetadataFromName(derivedName, d);
-              const explicitMedia = [d.customMediaUrl, d.gifUrl, d.imageUrl].find(
+              const meta = inferExerciseMetadataFromName(derivedName, safeDoc);
+              const explicitMedia = [safeDoc.customMediaUrl, safeDoc.gifUrl, safeDoc.imageUrl].find(
                 (u: any) => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
               ) || "";
               const resolvedGif = explicitMedia || getExerciseGifUrl(meta.name, meta.category) || "";
@@ -1299,36 +1355,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 id: docSnap.id,
                 name: meta.name,
                 muscleGroups: meta.muscleGroups,
-                difficulty: d.difficulty || "Intermediate",
-                instructions: d.instructions || ["Perform with proper form."],
+                difficulty: safeDoc.difficulty || "Intermediate",
+                instructions: safeDoc.instructions || ["Perform with proper form."],
                 equipment: meta.equipment,
                 category: meta.category,
                 categories: meta.categories,
-                commonMistakes: d.commonMistakes || [],
-                safetyTips: d.safetyTips || [],
-                alternativeExercises: d.alternativeExercises || [],
-                progressionVariations: d.progressionVariations || [],
-                isPremium: d.isPremium !== undefined ? Boolean(d.isPremium) : true,
-                startingPosition: d.startingPosition || "",
-                movementExecution: d.movementExecution || "",
-                finishingPosition: d.finishingPosition || "",
-                regressionVariations: d.regressionVariations || [],
-                musclesWorked: d.musclesWorked || meta.muscleGroups,
+                commonMistakes: safeDoc.commonMistakes || [],
+                safetyTips: safeDoc.safetyTips || [],
+                alternativeExercises: safeDoc.alternativeExercises || [],
+                progressionVariations: safeDoc.progressionVariations || [],
+                isPremium: safeDoc.isPremium !== undefined ? Boolean(safeDoc.isPremium) : true,
+                startingPosition: safeDoc.startingPosition || "",
+                movementExecution: safeDoc.movementExecution || "",
+                finishingPosition: safeDoc.finishingPosition || "",
+                regressionVariations: safeDoc.regressionVariations || [],
+                musclesWorked: safeDoc.musclesWorked || meta.muscleGroups,
                 gifUrl: resolvedGif,
                 imageUrl: resolvedGif,
-                customMediaUrl: typeof d.customMediaUrl === "string" && d.customMediaUrl.trim() && !["none", "deleted", "null"].includes(d.customMediaUrl.trim().toLowerCase()) ? d.customMediaUrl : "",
-                customMediaType: d.customMediaType || "image",
-                description: d.description || "",
-                duration: d.duration || "45s",
-                recommendedSets: d.recommendedSets || "3",
-                recommendedReps: d.recommendedReps || "10-12",
-                recommendedSetsReps: d.recommendedSetsReps || `${d.recommendedSets || '3'} Sets x ${d.recommendedReps || '10-12'} Reps`,
-                restTime: d.restTime || "60s",
-                caloriesBurned: d.caloriesBurned || 110,
-                benefits: d.benefits || [],
-                trainerTips: d.trainerTips || "",
-                safetyNotes: d.safetyNotes || "",
-                isCustom: forceCustom || d.isCustom === true
+                customMediaUrl: typeof safeDoc.customMediaUrl === "string" && safeDoc.customMediaUrl.trim() && !["none", "deleted", "null"].includes(safeDoc.customMediaUrl.trim().toLowerCase()) ? safeDoc.customMediaUrl : "",
+                customMediaType: safeDoc.customMediaType || "image",
+                description: safeDoc.description || "",
+                duration: safeDoc.duration || "45s",
+                recommendedSets: safeDoc.recommendedSets || "3",
+                recommendedReps: safeDoc.recommendedReps || "10-12",
+                recommendedSetsReps: safeDoc.recommendedSetsReps || `${safeDoc.recommendedSets || '3'} Sets x ${safeDoc.recommendedReps || '10-12'} Reps`,
+                restTime: safeDoc.restTime || "60s",
+                caloriesBurned: safeDoc.caloriesBurned || 110,
+                benefits: safeDoc.benefits || [],
+                trainerTips: safeDoc.trainerTips || "",
+                safetyNotes: safeDoc.safetyNotes || "",
+                isCustom: forceCustom || safeDoc.isCustom === true
               });
             }
           }
@@ -1409,6 +1465,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         snap.docs.forEach(docSnap => {
           const d = docSnap.data();
           const assetId = d.assetId || docSnap.id;
+          if (isLegacyNonCustomExGifEntry(assetId, d)) return;
           const mediaUrl = d.mediaUrl || d.url;
           if (mediaUrl) {
             manifestMap[assetId] = {
@@ -1555,7 +1612,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         });
         if (Object.keys(cloudOverrides).length > 0) {
-          setScheduleOverridesFromRemote(cloudOverrides);
+          setScheduleOverridesFromRemote(stripLegacyNonCustomExGifsFromSchedule(cloudOverrides, false));
         }
       }, (err) => {
         console.warn("Real-time program_schedules collection listener notice:", err?.message || err);
@@ -1568,7 +1625,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (data && typeof data === "object") {
             const { _updatedAt, _updatedBy, ...rest } = data;
             const payload = rest.overrides && typeof rest.overrides === "object" ? rest.overrides : rest;
-            setScheduleOverridesFromRemote(payload, _updatedAt);
+            setScheduleOverridesFromRemote(stripLegacyNonCustomExGifsFromSchedule(payload, false), _updatedAt);
           }
         }
       }, (err) => {
@@ -1880,20 +1937,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Sync state data on Auth State Transitions
   useEffect(() => {
     // Clean up any legacy saved passwords if present
-    localStorage.removeItem("fit_saved_password");
+    safeStorageRemove("fit_saved_password");
 
-    // Check if user has returned from an OAuth redirect
-    const pendingProvider = localStorage.getItem("fit_pending_oauth_provider") as "google" | "apple" | null;
-    if (pendingProvider && auth) {
+    // Check if user has returned from an OAuth redirect (always check safely in case Safari cleared storage)
+    const pendingProvider = safeStorageGet("fit_pending_oauth_provider") as "google" | "apple" | null;
+    if (auth && (pendingProvider || !isInCrossOriginFrame())) {
       getRedirectResult(auth)
         .then(async (result) => {
-          localStorage.removeItem("fit_pending_oauth_provider");
+          safeStorageRemove("fit_pending_oauth_provider");
           if (result?.user) {
             console.log("[Redirect Auth Sync] Successfully retrieved redirect login results:", result.user);
             setAuthError(null);
             let isNewSignUp = false;
             try {
-              const isCompletedLocally = localStorage.getItem(`fit_onboarding_completed_${result.user.uid}`) === "true";
+              const isCompletedLocally = safeStorageGet(`fit_onboarding_completed_${result.user.uid}`) === "true";
               const isRedirectAdmin = isEmailAdmin(result.user.email || undefined);
               if (!isCompletedLocally && !isRedirectAdmin) {
                 const snap = await getDoc(doc(db, "users", result.user.uid));
@@ -1906,13 +1963,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         })
         .catch((err) => {
-          localStorage.removeItem("fit_pending_oauth_provider");
-          if (err?.code !== "auth/null-user") {
+          safeStorageRemove("fit_pending_oauth_provider");
+          if (pendingProvider && err?.code !== "auth/null-user") {
             setAuthError(describeAuthError(err, pendingProvider || "email"));
           }
         });
     } else if (pendingProvider && !auth) {
-      localStorage.removeItem("fit_pending_oauth_provider");
+      safeStorageRemove("fit_pending_oauth_provider");
     }
     
     // Primary Firebase Session Management
@@ -3218,6 +3275,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     provider.setCustomParameters({
       prompt: 'select_account'
     });
+    const useDirectRedirect = isIOSDevice() && isStandalonePWA() && !isInCrossOriginFrame();
+    if (useDirectRedirect) {
+      try {
+        safeStorageSet("fit_pending_oauth_provider", "google");
+        await signInWithRedirect(auth, provider);
+        return;
+      } catch (redirectErr: any) {
+        console.warn("[iOS PWA Google Redirect Notice]:", redirectErr?.code, redirectErr?.message);
+      }
+    }
     try {
       const result = await signInWithPopup(auth, provider);
       if (result && result.user) {
@@ -3236,9 +3303,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err: any) {
       console.warn("[Google Auth Warning]:", err?.code, err?.message);
-      if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
+      if (
+        err?.code === "auth/popup-blocked" ||
+        err?.code === "auth/cancelled-popup-request" ||
+        (err?.code === "auth/operation-not-supported-in-this-environment" && !isInCrossOriginFrame())
+      ) {
         try {
-          localStorage.setItem("fit_pending_oauth_provider", "google");
+          safeStorageSet("fit_pending_oauth_provider", "google");
           await signInWithRedirect(auth, provider);
           return;
         } catch (redirectErr) {
@@ -3257,6 +3328,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Authentication service is not configured yet.");
     }
     const provider = new OAuthProvider('apple.com');
+    provider.addScope('email');
+    provider.addScope('name');
+    const useDirectRedirect = isIOSDevice() && isStandalonePWA() && !isInCrossOriginFrame();
+    if (useDirectRedirect) {
+      try {
+        safeStorageSet("fit_pending_oauth_provider", "apple");
+        await signInWithRedirect(auth, provider);
+        return;
+      } catch (redirectErr: any) {
+        console.warn("[iOS PWA Apple Redirect Notice]:", redirectErr?.code, redirectErr?.message);
+      }
+    }
     try {
       const result = await signInWithPopup(auth, provider);
       if (result && result.user) {
@@ -3274,9 +3357,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
     } catch (err: any) {
-      if (err?.code === "auth/popup-blocked" || err?.code === "auth/cancelled-popup-request") {
+      if (
+        err?.code === "auth/popup-blocked" ||
+        err?.code === "auth/cancelled-popup-request" ||
+        (err?.code === "auth/operation-not-supported-in-this-environment" && !isInCrossOriginFrame())
+      ) {
         try {
-          localStorage.setItem("fit_pending_oauth_provider", "apple");
+          safeStorageSet("fit_pending_oauth_provider", "apple");
           await signInWithRedirect(auth, provider);
           return;
         } catch (redirectErr) {

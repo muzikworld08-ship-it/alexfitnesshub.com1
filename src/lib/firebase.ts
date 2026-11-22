@@ -1,5 +1,5 @@
 import { initializeApp, getApp, getApps } from "firebase/app";
-import { getAuth, setPersistence, browserLocalPersistence } from "firebase/auth";
+import { getAuth, setPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence } from "firebase/auth";
 import { initializeFirestore, getFirestore, setLogLevel } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import firebaseConfig from "../../firebase-applet-config.json";
@@ -156,10 +156,13 @@ try {
 
   auth = getAuth(app);
   
-  // Ensure proper authentication persistence configuration for smooth Google Sign-In and session handling
-  setPersistence(auth, browserLocalPersistence).catch((err) => {
-    console.warn("Notice: browser local persistence config:", err?.message || err);
-  });
+  // Ensure authentication persistence works cleanly across iOS Safari, ITP, and Private Browsing
+  setPersistence(auth, browserLocalPersistence)
+    .catch(() => setPersistence(auth, browserSessionPersistence))
+    .catch(() => setPersistence(auth, inMemoryPersistence))
+    .catch((err) => {
+      console.warn("Notice: fallback auth persistence config:", err?.message || err);
+    });
   
   storage = getStorage(app);
 

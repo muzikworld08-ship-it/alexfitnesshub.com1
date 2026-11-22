@@ -4,6 +4,7 @@ import {
   areExercisesConflicting, 
   isMediaUrlConflictingWithExercise 
 } from "../utils/exerciseMatching";
+import { isLegacyNonCustomExGifEntry, stripMediaFields } from "../utils/exerciseHydration";
 
 export interface RawExerciseItem {
   name: string;
@@ -97,10 +98,13 @@ export function getCachedExerciseStorageTables(): {
       if (ovrRaw) {
         const rawParsed = JSON.parse(ovrRaw);
         if (rawParsed && typeof rawParsed === "object") {
-          parsed = rawParsed;
-          for (const key of Object.keys(parsed)) {
-            const val = parsed[key];
-            if (val && typeof val === "object" && val.name) {
+          parsed = {};
+          for (const key of Object.keys(rawParsed)) {
+            const rawVal = rawParsed[key];
+            if (!rawVal || typeof rawVal !== "object") continue;
+            const val = isLegacyNonCustomExGifEntry(key, rawVal) ? stripMediaFields(rawVal) : rawVal;
+            parsed[key] = val;
+            if (val.name) {
               const ln = String(val.name).toLowerCase().trim();
               if (ln && !nextByName.has(ln)) nextByName.set(ln, val);
             }
@@ -121,7 +125,11 @@ export function getCachedExerciseStorageTables(): {
       if (exRaw) {
         const rawParsed = JSON.parse(exRaw);
         if (Array.isArray(rawParsed)) {
-          parsed = rawParsed;
+          parsed = rawParsed.map((rawItem: any) =>
+            rawItem && typeof rawItem === "object" && isLegacyNonCustomExGifEntry(rawItem.id, rawItem)
+              ? stripMediaFields(rawItem)
+              : rawItem
+          );
           for (const item of parsed) {
             if (item && typeof item === "object" && item.name) {
               const ln = String(item.name).toLowerCase().trim();

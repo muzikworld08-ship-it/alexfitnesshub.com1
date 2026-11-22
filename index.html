@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval' data: blob:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://*.firebaseapp.com https://*.google.com https://accounts.google.com https://*.tawk.to https://tawk.to; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: wss: ws: https://*.tawk.to wss://*.tawk.to;" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval' data: blob:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://*.firebaseapp.com https://*.google.com https://accounts.google.com https://*.paystack.co https://*.paystack.com https://checkout.paystack.com https://appleid.apple.com https://*.tawk.to https://tawk.to; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: wss: ws: https://*.tawk.to wss://*.tawk.to;" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="format-detection" content="telephone=no" />
     <script>
       (function() {
         var isBenign = function(msg) {
@@ -72,8 +73,7 @@
     <link rel="preconnect" href="https://js.paystack.co" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap" media="print" onload="this.media='all'" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap" /></noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap" />
     <title>AlexFitnessHub | Premium Fitness Training Platform</title>
     <meta name="description" content="A modern, premium, and fully functional fitness platform with custom workout libraries, AI coaching, secure payments, and progress tracking." />
     <meta name="keywords" content="fitness, workout planner, AI coaching, ALEXFITNESSHUB, muscle gain, fat loss, weight tracking, sports science" />
@@ -93,14 +93,14 @@
 
     <!-- Web App Manifest & PWA Configuration -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="AFH" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <script>
       // Lazy-load Paystack script on idle or first interaction so initial paint stays fast on slow mobile networks
@@ -224,7 +224,7 @@
   </head>
   <body>
     <div id="root">
-      <div id="afh-boot-shell" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff;color:#0f172a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px;text-align:center;">
+      <div id="afh-boot-shell" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff;color:#0f172a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center;">
         <div style="width:48px;height:48px;border-radius:14px;background:#D32F2F;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:18px;letter-spacing:-0.5px;box-shadow:0 8px 24px rgba(211,47,47,0.22);margin-bottom:14px;">AFH</div>
         <div style="font-weight:900;font-size:18px;letter-spacing:0.04em;text-transform:uppercase;color:#0f172a;">Alex<span style="color:#D32F2F;">Fitness</span>Hub</div>
         <div style="font-size:12px;color:#64748b;margin-top:6px;font-weight:600;">Loading your training workspace...</div>

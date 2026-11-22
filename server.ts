@@ -63,7 +63,10 @@ import { EXERCISES, getExerciseGifUrl } from "./src/data/exercises";
 import {
   buildTombstoneMatcher,
   deriveExerciseNameFromEntry,
-  inferExerciseMetadataFromName
+  inferExerciseMetadataFromName,
+  isLegacyNonCustomExGifEntry,
+  stripMediaFields,
+  stripLegacyNonCustomExGifsFromSchedule
 } from "./src/utils/exerciseHydration";
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
@@ -359,9 +362,27 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
-const PORT = process.env.PORT
-  ? parseInt(process.env.PORT, 10)
-  : (process.env.RENDER ? 10000 : 3000);
+const resolveServerPort = (): number => {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith("--port=")) {
+      const parsed = parseInt(arg.split("=")[1], 10);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    } else if ((arg === "--port" || arg === "-p") && args[i + 1]) {
+      const parsed = parseInt(args[i + 1], 10);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+  }
+  if (process.env.NODE_ENV !== "production") {
+    return 3000;
+  }
+  return process.env.PORT
+    ? parseInt(process.env.PORT, 10)
+    : (process.env.RENDER ? 10000 : 3000);
+};
+
+const PORT = resolveServerPort();
 
 // Custom exercise overrides local file path
 const OVERRIDES_FILE_PATH = path.join(process.cwd(), "src", "data", "custom_exercise_overrides.json");
@@ -4118,21 +4139,25 @@ async function syncCustomMediaFromCloud(): Promise<{ data: Record<string, any>; 
       };
       const sanitizeOverrideEntry = (entry: any, keyHint = "") => {
         if (!entry || typeof entry !== "object") return entry;
-        const cleaned = { ...entry };
+        let cleaned = { ...entry };
         delete cleaned.isMediaDeleted;
+        const effectiveKey = keyHint || String(cleaned.id || cleaned.exerciseId || "");
+        if (isLegacyNonCustomExGifEntry(effectiveKey, cleaned)) {
+          cleaned = stripMediaFields(cleaned);
+        }
         const validMedia = [cleaned.customMediaUrl, cleaned.gifUrl, cleaned.imageUrl, cleaned.originalUrlOrBase64].find(isValidServerMedia) || "";
         if (validMedia) {
           cleaned.customMediaUrl = validMedia;
           cleaned.gifUrl = validMedia;
           cleaned.imageUrl = validMedia;
         } else {
-          for (const f of ["customMediaUrl", "gifUrl", "imageUrl"]) {
+          for (const f of ["customMediaUrl", "gifUrl", "imageUrl", "originalUrlOrBase64"]) {
             if (f in cleaned && !isValidServerMedia(cleaned[f])) {
               delete cleaned[f];
             }
           }
         }
-        const derivedName = deriveExerciseNameFromEntry(keyHint || String(cleaned.id || cleaned.exerciseId || ""), cleaned);
+        const derivedName = deriveExerciseNameFromEntry(effectiveKey, cleaned);
         if (derivedName) {
           cleaned.name = derivedName;
           const meta = inferExerciseMetadataFromName(derivedName, cleaned);
@@ -4150,6 +4175,7 @@ async function syncCustomMediaFromCloud(): Promise<{ data: Record<string, any>; 
         const docData = d.data();
         const derivedMediaName = deriveExerciseNameFromEntry(d.id, docData || {});
         if (docData?.isDeleted === true || isTombstonedServer(d.id, derivedMediaName)) return;
+        if (isLegacyNonCustomExGifEntry(d.id, docData)) return;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl, docData?.originalUrlOrBase64].find(isValidServerMedia);
         if (mUrl) {
           freshOverrides[d.id] = sanitizeOverrideEntry({
@@ -5259,10 +5285,11 @@ async function fetchProgramOverridesFromCloud(userToken?: string): Promise<Recor
       }
 
       if (Object.keys(cloudOverrides).length > 0) {
-        setCachedProgramOverridesMap(cloudOverrides, "cloud");
+        const cleanedCloudOverrides = stripLegacyNonCustomExGifsFromSchedule(cloudOverrides, false);
+        setCachedProgramOverridesMap(cleanedCloudOverrides, "cloud");
         lastProgramOverridesCloudSync = Date.now();
-        console.log(`[Cloud Persistence OK] Loaded ${Object.keys(cloudOverrides).length} authoritative program overrides from Firestore.`);
-        return cloudOverrides;
+        console.log(`[Cloud Persistence OK] Loaded ${Object.keys(cleanedCloudOverrides).length} authoritative program overrides from Firestore.`);
+        return cleanedCloudOverrides;
       }
     } catch (err) {
       console.warn("[Cloud Persistence] Notice reading program_schedules from Firestore:", err);
@@ -5295,12 +5322,12 @@ async function loadAuthoritativeProgramOverrides(userToken?: string, targetKeys?
         if (snap && snap.exists) {
           const data = snap.data();
           if (data && data.schedule && typeof data.schedule === "object") {
-            baseOverrides[k] = data.schedule;
+            baseOverrides[k] = stripLegacyNonCustomExGifsFromSchedule({ [k]: data.schedule }, false)[k];
             readCloudDoc = true;
           } else if (data && typeof data === "object") {
             const { updatedAt, updatedBy, programId, ...cleanSchedule } = data;
             if (Object.keys(cleanSchedule).length > 0) {
-              baseOverrides[k] = cleanSchedule;
+              baseOverrides[k] = stripLegacyNonCustomExGifsFromSchedule({ [k]: cleanSchedule }, false)[k];
               readCloudDoc = true;
             }
           }
@@ -5779,21 +5806,25 @@ async function hydrateAllDataFromCloud() {
     const isTombstonedHydrate = buildTombstoneMatcher(tombstoneSet);
     const sanitizeHydratedEntry = (entry: any, keyHint = "") => {
       if (!entry || typeof entry !== "object") return entry;
-      const cleaned = { ...entry };
+      let cleaned = { ...entry };
       delete cleaned.isMediaDeleted;
+      const effectiveKey = keyHint || String(cleaned.id || cleaned.exerciseId || "");
+      if (isLegacyNonCustomExGifEntry(effectiveKey, cleaned)) {
+        cleaned = stripMediaFields(cleaned);
+      }
       const validUrl = [cleaned.customMediaUrl, cleaned.gifUrl, cleaned.imageUrl, cleaned.originalUrlOrBase64].find(isValidHydrateMedia) || "";
       if (validUrl) {
         cleaned.customMediaUrl = validUrl;
         cleaned.gifUrl = validUrl;
         cleaned.imageUrl = validUrl;
       } else {
-        for (const f of ["customMediaUrl", "gifUrl", "imageUrl"]) {
+        for (const f of ["customMediaUrl", "gifUrl", "imageUrl", "originalUrlOrBase64"]) {
           if (f in cleaned && !isValidHydrateMedia(cleaned[f])) {
             delete cleaned[f];
           }
         }
       }
-      const derivedName = deriveExerciseNameFromEntry(keyHint || String(cleaned.id || cleaned.exerciseId || ""), cleaned);
+      const derivedName = deriveExerciseNameFromEntry(effectiveKey, cleaned);
       if (derivedName) {
         cleaned.name = derivedName;
         const meta = inferExerciseMetadataFromName(derivedName, cleaned);
@@ -5811,6 +5842,7 @@ async function hydrateAllDataFromCloud() {
         const docData = d.data();
         const derivedMediaName = deriveExerciseNameFromEntry(d.id, docData || {});
         if (docData?.isDeleted === true || isTombstonedHydrate(d.id, derivedMediaName)) continue;
+        if (isLegacyNonCustomExGifEntry(d.id, docData)) continue;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl, docData?.originalUrlOrBase64].find(isValidHydrateMedia);
         if (mUrl) {
           const mediaEntry = {
@@ -9642,7 +9674,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: "spa"
     });
     app.use((req, res, next) => {

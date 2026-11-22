@@ -12,6 +12,7 @@ import Logo from "./Logo";
 import { OptimizedImage } from "./OptimizedImage";
 import { PWAInstallButton } from "./PWAInstallButton";
 import { usePWAInstall } from "../hooks/usePWAInstall";
+import { safeScrollToTop } from "../utils/iosCompat";
 import { useStore } from "../context/StoreContext";
 import WorkoutReminderModal from "./WorkoutReminderModal";
 import { 
@@ -101,7 +102,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
     
     if (targetView === "pricing") {
       setView("pricing");
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      safeScrollToTop();
       return;
     }
 
@@ -111,11 +112,15 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
       setTimeout(() => {
         const el = document.getElementById(elementId);
         if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "start" });
+          try {
+            el.scrollIntoView({ behavior: "smooth", block: "start" });
+          } catch {
+            el.scrollIntoView(true);
+          }
         }
       }, 50);
     } else {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      safeScrollToTop();
     }
   };
 
@@ -153,8 +158,14 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
   return (
     <>
       {/* Unified Sticky Top Horizontal Navigation Header */}
-      <header className="fixed top-0 left-0 right-0 z-40 bg-white border-b border-[#E8E8E8] h-20 shadow-sm flex items-center w-full max-w-full">
-        <div className="max-w-[1400px] mx-auto w-full px-3 sm:px-6 flex items-center justify-between h-full gap-2 sm:gap-4 overflow-hidden min-w-0">
+      <header
+        className="fixed top-0 left-0 right-0 z-40 bg-white border-b border-[#E8E8E8] shadow-sm flex items-center w-full max-w-full"
+        style={{
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          height: "calc(5rem + env(safe-area-inset-top, 0px))"
+        }}
+      >
+        <div className="max-w-[1400px] mx-auto w-full px-3 sm:px-6 flex items-center justify-between h-20 gap-2 sm:gap-4 overflow-hidden min-w-0">
           
           {/* Logo Left */}
           <div className="flex items-center shrink-0">
@@ -252,6 +263,10 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               exit={{ x: "100%" }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               className="fixed inset-y-0 right-0 z-50 w-full max-w-sm sm:max-w-md lg:max-w-lg bg-white shadow-2xl border-l border-slate-200 flex flex-col justify-between overflow-hidden will-change-transform"
+              style={{
+                paddingTop: "env(safe-area-inset-top, 0px)",
+                paddingBottom: "env(safe-area-inset-bottom, 0px)"
+              }}
             >
               {/* Drawer Top Header */}
               <div className="p-4 sm:p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50/80">

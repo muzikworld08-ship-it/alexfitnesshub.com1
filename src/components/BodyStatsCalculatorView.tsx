@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useApp } from "../context/AppContext";
+import { safeCopyToClipboard } from "../utils/iosCompat";
 import PageHero from "./PageHero";
 import { 
   Activity, 
@@ -257,9 +258,12 @@ export default function BodyStatsCalculatorView() {
 - Daily Hydration: ${waterIntakeLiters}L (${waterGlasses} glasses)
 - Meal Structure (${mealsPerDay} meals): ~${perMealMacros.calories} kcal / ${perMealMacros.protein}g protein per meal.`;
 
-    navigator.clipboard.writeText(summary);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    safeCopyToClipboard(summary).then((ok) => {
+      if (ok) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      }
+    });
   };
 
   // Save to localStorage / profile

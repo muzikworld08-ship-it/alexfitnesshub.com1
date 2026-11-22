@@ -44,11 +44,17 @@
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     font-family: 'Roboto Condensed', sans-serif;
     background-color: #FAFAFA;
     color: #2B2B2B;
-    overflow-x: hidden;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
@@ -306,22 +312,51 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   z-index: 5;
 }
 
-/* Global Overflow-X Safeguard for Responsive Scaling & Smooth Scrolling */
+/* Global Overflow-X Safeguard for Responsive Scaling & Smooth iOS Scrolling */
 html {
   scroll-behavior: auto;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
 }
 
 html, body, #root {
-  overflow-x: hidden;
-  max-width: 100vw;
+  overflow-x: clip;
+  max-width: 100%;
   width: 100%;
   margin: 0;
   padding: 0;
   box-sizing: border-box;
   background-color: #FAFAFA;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Dynamic viewport height fallback for iOS Safari / WebKit address bar */
+@supports (min-height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+  .h-screen {
+    height: 100dvh;
+  }
+}
+
+/* Prevent iOS Safari forced viewport auto-zoom when focusing inputs < 16px */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 1024px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+/* Smooth momentum touch scrolling inside drawers/modals on iOS */
+.overflow-y-auto,
+.overflow-auto {
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Instant Tap & Click Responsiveness (Eliminate 300ms mobile touch delay) */
@@ -429,15 +464,10 @@ button, a, input, select, textarea, [role="button"] {
   animation: slideIn 0.15s ease-out forwards;
 }
 
-/* Offscreen layout & paint skipping for smooth scrolling on mobile & desktop */
-.cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 360px;
-}
-
+/* content-visibility disabled to avoid iOS Safari WebKit blank section rendering & scroll freeze */
+.cv-auto,
 .cv-auto-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
+  content-visibility: visible;
 }
 
 

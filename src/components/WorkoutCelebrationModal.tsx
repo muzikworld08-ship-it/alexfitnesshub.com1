@@ -129,7 +129,7 @@ export default function WorkoutCelebrationModal({
   }, [isOpen, programId, programName, completedDay, totalDays]);
 
   const handleTestMorningAlert = async () => {
-    if ("Notification" in window) {
+    if (typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window) {
       if (Notification.permission !== "granted") {
         const perm = await Notification.requestPermission();
         if (perm !== "granted") {
@@ -139,7 +139,7 @@ export default function WorkoutCelebrationModal({
       try {
         new Notification(`🌅 Morning Workout Reminder: Day ${nextDay}!`, {
           body: `Good morning! You completed Day ${completedDay} of ${programName}. Day ${nextDay} is ready to crush!`,
-          icon: "/favicon.ico"
+          icon: "/favicon.png"
         });
         setTestNotificationSent(true);
       } catch (e) {

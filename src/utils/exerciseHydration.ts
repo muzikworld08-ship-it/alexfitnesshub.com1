@@ -1,5 +1,85 @@
 import type { Exercise } from "../data/exercises";
 
+export const LEGACY_NON_CUSTOM_EX_GIF_CUTOFF_ISO = "2026-11-19T15:30:00.000Z";
+
+export function hasCustomExPrefix(keyOrId?: string | null, obj?: any): boolean {
+  const k = String(keyOrId || "").trim();
+  if (k.startsWith("custom_ex_")) return true;
+  if (obj && typeof obj === "object") {
+    const id = String(obj.id || "").trim();
+    const exId = String(obj.exerciseId || "").trim();
+    if (id.startsWith("custom_ex_") || exId.startsWith("custom_ex_")) return true;
+  }
+  return false;
+}
+
+export function isLegacyNonCustomExGifEntry(keyOrId?: string | null, obj?: any): boolean {
+  if (!obj || typeof obj !== "object") return false;
+  if (hasCustomExPrefix(keyOrId, obj)) return false;
+  const updatedAt = typeof obj.updatedAt === "string" ? obj.updatedAt.trim() : "";
+  return !updatedAt || updatedAt <= LEGACY_NON_CUSTOM_EX_GIF_CUTOFF_ISO;
+}
+
+export function stripMediaFields<T extends Record<string, any>>(obj: T): T {
+  if (!obj || typeof obj !== "object") return obj;
+  const copy: any = { ...obj };
+  delete copy.customMediaUrl;
+  delete copy.gifUrl;
+  delete copy.imageUrl;
+  delete copy.originalUrlOrBase64;
+  return copy;
+}
+
+export function stripLegacyNonCustomExGifsFromSchedule(
+  scheduleMap: Record<string, any>,
+  ignoreTimestamp = false
+): Record<string, any> {
+  if (!scheduleMap || typeof scheduleMap !== "object") return scheduleMap;
+  const cleanDrillList = (list: any[], dayUpdatedAt: string) => {
+    if (!Array.isArray(list)) return list;
+    const isLegacyDay = ignoreTimestamp || !dayUpdatedAt || dayUpdatedAt <= LEGACY_NON_CUSTOM_EX_GIF_CUTOFF_ISO;
+    return list.map((d: any) => {
+      if (!d || typeof d !== "object") return d;
+      if (hasCustomExPrefix(d.id, d)) return d;
+      const drillUpdatedAt = typeof d.updatedAt === "string" ? d.updatedAt.trim() : "";
+      const isLegacy = ignoreTimestamp || (drillUpdatedAt ? drillUpdatedAt <= LEGACY_NON_CUSTOM_EX_GIF_CUTOFF_ISO : isLegacyDay);
+      if (!isLegacy) return d;
+      return stripMediaFields(d);
+    });
+  };
+
+  const cleaned: Record<string, any> = {};
+  for (const [progKey, progData] of Object.entries<any>(scheduleMap)) {
+    if (!progData || typeof progData !== "object") {
+      cleaned[progKey] = progData;
+      continue;
+    }
+    const nextProg: Record<string, any> = {};
+    for (const [dayKey, dayData] of Object.entries<any>(progData)) {
+      if (!dayData || typeof dayData !== "object") {
+        nextProg[dayKey] = dayData;
+        continue;
+      }
+      const dayUpdatedAt = typeof dayData.updatedAt === "string" ? dayData.updatedAt.trim() : "";
+      const nextDay: Record<string, any> = { ...dayData };
+      if (Array.isArray(nextDay.exercises)) nextDay.exercises = cleanDrillList(nextDay.exercises, dayUpdatedAt);
+      if (Array.isArray(nextDay.beginnerExercises)) nextDay.beginnerExercises = cleanDrillList(nextDay.beginnerExercises, dayUpdatedAt);
+      if (Array.isArray(nextDay.intermediateExercises)) nextDay.intermediateExercises = cleanDrillList(nextDay.intermediateExercises, dayUpdatedAt);
+      if (Array.isArray(nextDay.advancedExercises)) nextDay.advancedExercises = cleanDrillList(nextDay.advancedExercises, dayUpdatedAt);
+      if (nextDay.levels && typeof nextDay.levels === "object") {
+        const levels = { ...nextDay.levels };
+        if (Array.isArray(levels.beginner)) levels.beginner = cleanDrillList(levels.beginner, dayUpdatedAt);
+        if (Array.isArray(levels.intermediate)) levels.intermediate = cleanDrillList(levels.intermediate, dayUpdatedAt);
+        if (Array.isArray(levels.advanced)) levels.advanced = cleanDrillList(levels.advanced, dayUpdatedAt);
+        nextDay.levels = levels;
+      }
+      nextProg[dayKey] = nextDay;
+    }
+    cleaned[progKey] = nextProg;
+  }
+  return cleaned;
+}
+
 export interface DerivedExerciseMetadata {
   name: string;
   category: string;

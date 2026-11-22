@@ -53,7 +53,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
 
   // Auto-request HTML5 Notification permission on mount
   useEffect(() => {
-    if ("Notification" in window && Notification.permission === "default") {
+    if (typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window && Notification.permission === "default") {
       Notification.requestPermission().catch(e => console.log("System notification request blocked:", e));
     }
   }, []);
@@ -67,11 +67,11 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
     speak(`${title}. ${body}`);
 
     // 3. Native push notification (if authorized by browser)
-    if ("Notification" in window && Notification.permission === "granted") {
+    if (typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window && Notification.permission === "granted") {
       try {
         new Notification(title, {
           body: body,
-          icon: "/favicon.ico",
+          icon: "/favicon.png",
           silent: false,
           tag: "workout-active-reminder"
         });

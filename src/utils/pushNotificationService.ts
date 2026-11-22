@@ -23,7 +23,7 @@ export type PushPermissionStatus = "default" | "granted" | "denied" | "unsupport
  * Check if browser supports notifications
  */
 export function isPushNotificationSupported(): boolean {
-  return typeof window !== "undefined" && "Notification" in window;
+  return typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window;
 }
 
 /**
@@ -31,7 +31,11 @@ export function isPushNotificationSupported(): boolean {
  */
 export function getNotificationPermission(): PushPermissionStatus {
   if (!isPushNotificationSupported()) return "unsupported";
-  return Notification.permission as PushPermissionStatus;
+  try {
+    return Notification.permission as PushPermissionStatus;
+  } catch {
+    return "unsupported";
+  }
 }
 
 /**
@@ -45,7 +49,11 @@ export async function requestNotificationPermission(): Promise<PushPermissionSta
     return result as PushPermissionStatus;
   } catch (err) {
     console.error("[Push Notification] Error requesting permission:", err);
-    return Notification.permission as PushPermissionStatus;
+    try {
+      return Notification.permission as PushPermissionStatus;
+    } catch {
+      return "unsupported";
+    }
   }
 }
 
@@ -107,6 +115,9 @@ export function playWorkoutReminderChime(): void {
     if (!AudioCtx) return;
 
     const ctx = new AudioCtx();
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      ctx.resume().catch(() => {});
+    }
     const now = ctx.currentTime;
 
     // Tone 1: 587.33 Hz (D5)

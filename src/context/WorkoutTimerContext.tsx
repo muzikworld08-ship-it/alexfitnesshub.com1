@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 
 export type TimerPhase = "idle" | "prep" | "work" | "rest" | "completed";
 
@@ -64,6 +65,9 @@ const playBeep = (frequency: number, durationMs: number, type: OscillatorType = 
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContextClass) return;
     const ctx = new AudioContextClass();
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      ctx.resume().catch(() => {});
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
@@ -113,11 +117,11 @@ export const WorkoutTimerProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem("fit_timer_sound");
+    const saved = safeStorageGet("fit_timer_sound");
     return saved !== null ? saved === "true" : true;
   });
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem("fit_timer_voice");
+    const saved = safeStorageGet("fit_timer_voice");
     return saved !== null ? saved === "true" : true;
   });
 
@@ -197,11 +201,11 @@ export const WorkoutTimerProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   // Save sound and voice preferences
   useEffect(() => {
-    localStorage.setItem("fit_timer_sound", soundEnabled.toString());
+    safeStorageSet("fit_timer_sound", soundEnabled.toString());
   }, [soundEnabled]);
 
   useEffect(() => {
-    localStorage.setItem("fit_timer_voice", voiceEnabled.toString());
+    safeStorageSet("fit_timer_voice", voiceEnabled.toString());
   }, [voiceEnabled]);
 
   const startWorkout = useCallback((options: {

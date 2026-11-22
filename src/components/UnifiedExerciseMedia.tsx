@@ -119,8 +119,13 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
           loop
           muted
           playsInline
+          preload="auto"
+          {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
           className="w-full h-full object-contain workout-gif-display workout-gif-frameless"
-          onCanPlay={() => setIsLoaded(true)}
+          onCanPlay={(e) => {
+            setIsLoaded(true);
+            (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
+          }}
           onError={handleMediaError}
         />
         {!isLoaded && (

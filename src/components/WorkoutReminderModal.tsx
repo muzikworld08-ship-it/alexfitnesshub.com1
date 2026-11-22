@@ -28,6 +28,7 @@ import {
   PushPermissionStatus
 } from "../utils/pushNotificationService";
 import { useApp } from "../context/AppContext";
+import { isIOSDevice, isStandalonePWA } from "../utils/iosCompat";
 
 interface WorkoutReminderModalProps {
   isOpen: boolean;
@@ -261,6 +262,22 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                   }`}
                 />
               </button>
+            </div>
+          ) : permission === "unsupported" ? (
+            <div className="p-4 bg-sky-50 border border-sky-200 rounded-2xl flex items-start gap-3 text-sky-950">
+              <Info className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <p className="font-bold text-sky-900">
+                  {isIOSDevice() && !isStandalonePWA()
+                    ? "Add to iPhone Home Screen for Push Alerts"
+                    : "Email Reminders Active"}
+                </p>
+                <p className="text-sky-700 mt-1 leading-relaxed">
+                  {isIOSDevice() && !isStandalonePWA()
+                    ? "On iPhone/iPad (iOS 16.4+), tap the Safari Share button and choose \"Add to Home Screen\" to unlock native push alerts, or keep Email Notifications enabled below."
+                    : "Browser push notifications are unavailable in this browser window. Automated Email Notifications remain active below."}
+                </p>
+              </div>
             </div>
           ) : permission === "denied" ? (
             <div className="p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3 text-red-950">

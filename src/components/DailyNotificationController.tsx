@@ -9,8 +9,10 @@ import {
   NOTIFICATION_CLICK_NAV_EVENT,
   formatTime12Hour,
   REMINDER_SCHEDULE_EVENT,
-  WorkoutReminderSchedule
+  WorkoutReminderSchedule,
+  isPushNotificationSupported
 } from "../utils/pushNotificationService";
+import { isIOSDevice, isStandalonePWA, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import WorkoutReminderModal from "./WorkoutReminderModal";
 
 export default function DailyNotificationController() {
@@ -27,9 +29,9 @@ export default function DailyNotificationController() {
   const [isOpen, setIsOpen] = useState(false);
   const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
   const [workoutSchedule, setWorkoutSchedule] = useState<WorkoutReminderSchedule>(() => getSavedReminderSchedule());
-  const [permission, setPermission] = useState<NotificationPermission>("default");
-  const [reminderTime, setReminderTime] = useState(() => localStorage.getItem("alexfit_reminder_time") || "08:00");
-  const [notificationsEnabled, setNotificationsEnabled] = useState(() => localStorage.getItem("alexfit_notify_enabled") === "true");
+  const [permission, setPermission] = useState<"default" | "granted" | "denied">("default");
+  const [reminderTime, setReminderTime] = useState(() => safeStorageGet("alexfit_reminder_time") || "08:00");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => safeStorageGet("alexfit_notify_enabled") === "true");
   const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
 
   // Sync workout schedule updates
@@ -129,12 +131,12 @@ export default function DailyNotificationController() {
   
   // Track daily tasks list (saved in localStorage to persist completion state)
   const [tasks, setTasks] = useState<{ id: string; text: string; done: boolean; category: string }[]>(() => {
-    const saved = localStorage.getItem("alexfit_daily_tasks_state");
+    const saved = safeStorageGet("alexfit_daily_tasks_state");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         // Check if it was saved on a previous day. If so, reset!
-        const lastSavedDate = localStorage.getItem("alexfit_daily_tasks_date");
+        const lastSavedDate = safeStorageGet("alexfit_daily_tasks_date");
         const todayStr = new Date().toDateString();
         if (lastSavedDate === todayStr) {
           return parsed;
@@ -153,37 +155,41 @@ export default function DailyNotificationController() {
 
   // Persist tasks and today's date
   useEffect(() => {
-    localStorage.setItem("alexfit_daily_tasks_state", JSON.stringify(tasks));
-    localStorage.setItem("alexfit_daily_tasks_date", new Date().toDateString());
+    safeStorageSet("alexfit_daily_tasks_state", JSON.stringify(tasks));
+    safeStorageSet("alexfit_daily_tasks_date", new Date().toDateString());
   }, [tasks]);
 
   // Sync notification permission status
   useEffect(() => {
-    if ("Notification" in window) {
-      setPermission(Notification.permission);
+    if (isPushNotificationSupported()) {
+      setPermission(window.Notification.permission as "default" | "granted" | "denied");
     }
   }, []);
 
   // Request browser notification permission
   const requestPermission = async () => {
     setNotificationNotice(null);
-    if (!("Notification" in window)) {
-      setNotificationNotice("This browser does not support desktop notifications.");
+    if (!isPushNotificationSupported()) {
+      setNotificationNotice(
+        isIOSDevice() && !isStandalonePWA()
+          ? "On iPhone/iPad: tap Share -> Add to Home Screen (iOS 16.4+) to enable push notifications, or keep email reminders active."
+          : "This browser does not support desktop push notifications."
+      );
       return;
     }
 
     try {
-      const result = await Notification.requestPermission();
+      const result = await window.Notification.requestPermission();
       setPermission(result);
       if (result === "granted") {
-        localStorage.setItem("alexfit_notify_enabled", "true");
+        safeStorageSet("alexfit_notify_enabled", "true");
         setNotificationsEnabled(true);
         triggerLocalNotification(
           "Notifications Enabled!",
           "Excellent choice. AlexFitnessHub will keep you fully calibrated."
         );
       } else {
-        localStorage.setItem("alexfit_notify_enabled", "false");
+        safeStorageSet("alexfit_notify_enabled", "false");
         setNotificationsEnabled(false);
       }
     } catch (err) {
@@ -193,28 +199,32 @@ export default function DailyNotificationController() {
 
   // Turn off notifications
   const disableNotifications = () => {
-    localStorage.setItem("alexfit_notify_enabled", "false");
+    safeStorageSet("alexfit_notify_enabled", "false");
     setNotificationsEnabled(false);
   };
 
   // Helper to trigger browser push notification
   const triggerLocalNotification = (title: string, body: string) => {
-    if ("Notification" in window && Notification.permission === "granted" && notificationsEnabled) {
+    if (isPushNotificationSupported() && window.Notification.permission === "granted" && notificationsEnabled) {
       try {
-        new Notification(title, {
+        new window.Notification(title, {
           body,
-          icon: "/favicon.ico"
+          icon: "/favicon.png"
         });
       } catch (e) {
-        // Fallback for browsers that don't support non-service worker notifications
-        console.warn("Notification construct failed, standard push fallback.", e);
+        // Fallback for iOS PWA & browsers that require ServiceWorkerRegistration.showNotification
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.ready
+            .then((reg) => reg?.showNotification?.(title, { body, icon: "/icons/icon-192.png" }))
+            .catch(() => {});
+        }
       }
     }
   };
 
   // Trigger test notification
   const handleTestNotification = () => {
-    if (Notification.permission !== "granted") {
+    if (!isPushNotificationSupported() || window.Notification.permission !== "granted") {
       requestPermission();
       return;
     }
@@ -272,7 +282,7 @@ export default function DailyNotificationController() {
   // Handle reminder time change
   const handleTimeChange = (time: string) => {
     setReminderTime(time);
-    localStorage.setItem("alexfit_reminder_time", time);
+    safeStorageSet("alexfit_reminder_time", time);
   };
 
   // Calculate percentage done

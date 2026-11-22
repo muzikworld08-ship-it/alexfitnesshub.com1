@@ -93,25 +93,33 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
     const byName = new Map(hydrated.map((ex) => [ex.name.toLowerCase().trim(), ex]));
     const tombstoneMatcher = buildTombstoneMatcher(deletedArr);
 
-    // Previously hidden exerciseName-only custom exercises MUST appear with their exact GIFs
+    // All custom_ex_* exercises MUST retain their exact GIF URLs
     for (const expectedName of [
       "face pull",
       "push up",
       "dumbbell 6 way raise",
       "leaning single arm dumbbell lateral raise",
-      "seated rear lateral dumbbell raise"
+      "seated rear lateral dumbbell raise",
+      "dead bug",
+      "barbell bench press"
     ]) {
       const found = byName.get(expectedName);
-      assert.ok(found, `Hidden exercise "${expectedName}" must hydrate into active library`);
-      assert.ok(isUsableMedia(found.gifUrl), `Hydrated "${expectedName}" must retain its GIF URL`);
+      assert.ok(found, `Custom exercise "${expectedName}" must hydrate into active library`);
+      assert.ok(found.id.startsWith("custom_ex_"), `Expected "${expectedName}" to have custom_ex_ ID, got "${found.id}"`);
+      assert.ok(isUsableMedia(found.gifUrl), `Custom exercise "${expectedName}" must retain its GIF URL`);
     }
 
-    // Previously hidden exercise-* slug exercises MUST appear with clean Title Case names & exact GIFs
-    for (const expectedSlugName of ["arnold press", "dead bug", "12 3 30 treadmill walk"]) {
+    // Non-custom_ex_ exercises preserve their exercise records with legacy GIFs removed
+    for (const expectedSlugName of ["arnold press", "12 3 30 treadmill walk"]) {
       const found = byName.get(expectedSlugName);
-      assert.ok(found, `Hidden slug exercise "${expectedSlugName}" must hydrate into active library`);
-      assert.ok(isUsableMedia(found.gifUrl), `Hydrated slug "${expectedSlugName}" must retain its GIF URL`);
+      assert.ok(found, `Exercise record "${expectedSlugName}" must stay in active library`);
+      assert.ok(!found.id.startsWith("custom_ex_"), `Expected "${expectedSlugName}" not to have custom_ex_ ID`);
+      assert.strictEqual(isUsableMedia(found.gifUrl), false, `Non-custom_ex_ "${expectedSlugName}" must have its legacy GIF removed`);
     }
+
+    // Zero hydrated non-custom_ex_ exercises may retain a GIF URL
+    const leakingNonCustom = hydrated.filter((ex) => !ex.id.startsWith("custom_ex_") && isUsableMedia(ex.gifUrl));
+    assert.strictEqual(leakingNonCustom.length, 0, `Expected 0 non-custom_ex_ exercises with GIFs, found ${leakingNonCustom.length}`);
 
     // Tombstoned exercises (including singular/plural variant exercise-bicycle-crunch) MUST remain deleted
     for (const ex of hydrated) {

@@ -23,6 +23,7 @@ import {
 } from "../utils/pushNotificationService";
 import WorkoutReminderModal from "./WorkoutReminderModal";
 import { useApp } from "../context/AppContext";
+import { isIOSDevice, isStandalonePWA } from "../utils/iosCompat";
 
 interface WorkoutReminderCardProps {
   className?: string;
@@ -196,7 +197,16 @@ export default function WorkoutReminderCard({
         </div>
 
         {/* Permission Warning / Prompt if Needed */}
-        {permission !== "granted" && schedule.enabled && (
+        {permission === "unsupported" && schedule.enabled ? (
+          <div className="p-3.5 bg-sky-50 border border-sky-200 rounded-2xl flex items-center gap-3 text-sky-950 text-xs">
+            <AlertCircle className="w-4 h-4 text-sky-600 shrink-0" />
+            <span>
+              {isIOSDevice() && !isStandalonePWA()
+                ? "Add AFH to your iPhone Home Screen in Safari for push alerts. Email reminders are active."
+                : "Browser push alerts unavailable here; email workout reminders remain active."}
+            </span>
+          </div>
+        ) : permission !== "granted" && schedule.enabled && (
           <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between gap-3 text-amber-950 text-xs">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />

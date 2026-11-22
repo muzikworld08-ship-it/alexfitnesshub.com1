@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isIOSDevice, isStandalonePWA, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -10,15 +11,9 @@ export function usePWAInstall() {
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     try {
-      const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        window.matchMedia("(display-mode: minimal-ui)").matches ||
-        window.matchMedia("(display-mode: fullscreen)").matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
-        document.referrer.startsWith("android-app://");
-      const stored = localStorage.getItem("pwa_installed") === "true";
-      return isStandalone || stored;
-    } catch (e) {
+      const stored = safeStorageGet("pwa_installed") === "true";
+      return isStandalonePWA() || stored;
+    } catch {
       return false;
     }
   });
@@ -27,14 +22,8 @@ export function usePWAInstall() {
   useEffect(() => {
     // Re-verify standalone mode and local storage
     const checkIsStandalone = () => {
-      const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        window.matchMedia("(display-mode: minimal-ui)").matches ||
-        window.matchMedia("(display-mode: fullscreen)").matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
-        document.referrer.startsWith("android-app://");
-      const stored = localStorage.getItem("pwa_installed") === "true";
-      if (isStandalone || stored) {
+      const stored = safeStorageGet("pwa_installed") === "true";
+      if (isStandalonePWA() || stored) {
         setIsInstalled(true);
       }
     };
@@ -42,28 +31,25 @@ export function usePWAInstall() {
     checkIsStandalone();
 
     // Listen for media display-mode changes (e.g. user launches or installs PWA)
-    const standaloneMediaQuery = window.matchMedia("(display-mode: standalone)");
+    const standaloneMediaQuery = typeof window.matchMedia === "function"
+      ? window.matchMedia("(display-mode: standalone)")
+      : null;
     const handleMediaChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
         setIsInstalled(true);
-        try {
-          localStorage.setItem("pwa_installed", "true");
-        } catch (err) {}
+        safeStorageSet("pwa_installed", "true");
       }
     };
 
-    if (standaloneMediaQuery.addEventListener) {
+    if (standaloneMediaQuery?.addEventListener) {
       standaloneMediaQuery.addEventListener("change", handleMediaChange);
     }
 
-    // Detect iOS devices
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    const isIOSDevice = /iphone|ipad|ipod/.test(userAgent) && !(window as unknown as { MSStream?: boolean }).MSStream;
-    setIsIOS(isIOSDevice);
+    // Detect iOS and modern iPadOS devices
+    setIsIOS(isIOSDevice());
 
     const handleBeforeInstallPrompt = (e: Event) => {
-      // If already marked as installed, do not show prompt
-      if (localStorage.getItem("pwa_installed") === "true") {
+      if (safeStorageGet("pwa_installed") === "true") {
         return;
       }
       e.preventDefault();
@@ -73,16 +59,14 @@ export function usePWAInstall() {
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
-      try {
-        localStorage.setItem("pwa_installed", "true");
-      } catch (err) {}
+      safeStorageSet("pwa_installed", "true");
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
-      if (standaloneMediaQuery.removeEventListener) {
+      if (standaloneMediaQuery?.removeEventListener) {
         standaloneMediaQuery.removeEventListener("change", handleMediaChange);
       }
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);

@@ -190,8 +190,13 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
                 loop
                 muted
                 playsInline
+                preload="auto"
+                {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
                 className="w-full h-full block object-contain workout-gif-display workout-gif-frameless"
-                onCanPlay={() => setLoading(false)}
+                onCanPlay={(e) => {
+                  setLoading(false);
+                  (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
+                }}
                 onError={handleMediaError}
               />
             ) : formatMediaSrc(resolvedMediaUrl, retryCount) ? (
@@ -246,8 +251,13 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
                 loop
                 muted
                 playsInline
+                preload="auto"
+                {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
                 className="w-full h-full object-contain workout-gif-display workout-gif-frameless"
-                onCanPlay={() => setLoading(false)}
+                onCanPlay={(e) => {
+                  setLoading(false);
+                  (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
+                }}
                 onError={handleMediaError}
               />
             ) : formatMediaSrc(resolvedMediaUrl, retryCount) ? (

@@ -100,21 +100,27 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
 const IOSGuideModal: React.FC<{ onClose: () => void; onMarkInstalled: () => void }> = ({ onClose, onMarkInstalled }) => {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 text-slate-900 relative space-y-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-200"
+      style={{
+        paddingTop: "max(1rem, env(safe-area-inset-top, 0px))",
+        paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))"
+      }}
+    >
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 text-slate-900 relative space-y-4 my-auto">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition"
+          className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
           aria-label="Close dialog"
         >
           <X className="w-4 h-4" />
         </button>
 
         <div className="flex items-center gap-3">
-          <img src="/icons/icon-192.png" alt="ALEX FITNESS HUB" className="w-12 h-12 rounded-xl shadow-xs" />
+          <img src="/apple-touch-icon.png" alt="ALEX FITNESS HUB" className="w-12 h-12 rounded-xl shadow-xs" />
           <div>
             <h3 className="text-sm font-black text-slate-900 uppercase">Install ALEX FITNESS HUB</h3>
-            <p className="text-xs text-slate-500">Fast access on your iPhone or iPad</p>
+            <p className="text-xs text-slate-500">Full-screen App on your iPhone or iPad</p>
           </div>
         </div>
 
@@ -122,7 +128,7 @@ const IOSGuideModal: React.FC<{ onClose: () => void; onMarkInstalled: () => void
           <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-xs shrink-0">1</div>
             <div>
-              Tap the <strong className="text-slate-900 font-bold inline-flex items-center gap-1">Share <Share2 className="w-3 h-3 text-blue-600 inline" /></strong> button in the bottom Safari toolbar.
+              Open in <strong className="text-slate-900 font-bold">Safari</strong> and tap the <strong className="text-slate-900 font-bold inline-flex items-center gap-1">Share <Share2 className="w-3 h-3 text-blue-600 inline" /></strong> button in the browser toolbar.
             </div>
           </div>
 
@@ -136,7 +142,7 @@ const IOSGuideModal: React.FC<{ onClose: () => void; onMarkInstalled: () => void
           <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-xs shrink-0">3</div>
             <div>
-              Tap <strong className="text-slate-900 font-bold">Add</strong> at the top right to launch directly from your home screen.
+              Tap <strong className="text-slate-900 font-bold">Add</strong> at the top right to launch full-screen &amp; enable iOS notifications.
             </div>
           </div>
         </div>

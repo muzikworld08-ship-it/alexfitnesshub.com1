@@ -11,6 +11,7 @@ import { PATH_TO_VIEW_MAP, VIEW_TO_PATH_MAP, resolveViewFromPath } from "./const
 import SocialLinksBar from "./components/SocialLinksBar";
 import { BRAND_CONTACTS } from "./constants/socialLinks";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
+import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove } from "./utils/iosCompat";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
 const TestimonialPopup = lazyWithRetry(() => import("./components/TestimonialPopup").then(m => ({ default: m.TestimonialPopup })), "TestimonialPopup");
@@ -160,9 +161,9 @@ function FitnessAppContent() {
     if (loading) return;
     const currentUid = user?.uid;
     const isCompletedLocally = Boolean(
-      (currentUid && localStorage.getItem(`fit_onboarding_completed_${currentUid}`) === "true") ||
-      localStorage.getItem("fit_onboarding_completed_any") === "true" ||
-      (currentUid && localStorage.getItem(`fit_program_progress_${currentUid}`))
+      (currentUid && safeStorageGet(`fit_onboarding_completed_${currentUid}`) === "true") ||
+      safeStorageGet("fit_onboarding_completed_any") === "true" ||
+      (currentUid && safeStorageGet(`fit_program_progress_${currentUid}`))
     );
     const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
     const needsOnboarding = Boolean(user && user.onboarded === false && !isCompletedLocally && !isUserAdmin);
@@ -176,9 +177,9 @@ function FitnessAppContent() {
           if (needsOnboarding) {
             setView("onboarding");
           } else {
-            const attempted = localStorage.getItem("fit_attempted_view");
+            const attempted = safeStorageGet("fit_attempted_view");
             if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-              localStorage.removeItem("fit_attempted_view");
+              safeStorageRemove("fit_attempted_view");
               setView(attempted);
             } else {
               setView("dashboard");
@@ -199,9 +200,9 @@ function FitnessAppContent() {
       if (needsOnboarding && isEntryOrAuthView) {
         setView("onboarding");
       } else if (isEntryOrAuthView) {
-        const attempted = localStorage.getItem("fit_attempted_view");
+        const attempted = safeStorageGet("fit_attempted_view");
         if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-          localStorage.removeItem("fit_attempted_view");
+          safeStorageRemove("fit_attempted_view");
           console.log(`[DevOps Auth Sync] Redirecting to attempted view: ${attempted}`);
           setView(attempted);
         } else {
@@ -221,9 +222,9 @@ function FitnessAppContent() {
   React.useEffect(() => {
     if (loading) return;
     const isCompletedLocally = Boolean(
-      (user?.uid && localStorage.getItem(`fit_onboarding_completed_${user.uid}`) === "true") ||
-      localStorage.getItem("fit_onboarding_completed_any") === "true" ||
-      (user?.uid && localStorage.getItem(`fit_program_progress_${user.uid}`))
+      (user?.uid && safeStorageGet(`fit_onboarding_completed_${user.uid}`) === "true") ||
+      safeStorageGet("fit_onboarding_completed_any") === "true" ||
+      (user?.uid && safeStorageGet(`fit_program_progress_${user.uid}`))
     );
     const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
     const needsOnboarding = Boolean(user && user.onboarded === false && !isCompletedLocally && !isUserAdmin);
@@ -235,9 +236,9 @@ function FitnessAppContent() {
         if (needsOnboarding) {
           setView("onboarding");
         } else {
-          const attempted = localStorage.getItem("fit_attempted_view");
+          const attempted = safeStorageGet("fit_attempted_view");
           if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-            localStorage.removeItem("fit_attempted_view");
+            safeStorageRemove("fit_attempted_view");
             setView(attempted);
           } else {
             setView("dashboard");
@@ -293,7 +294,7 @@ function FitnessAppContent() {
 
       if (loginRequiredViews.includes(currentView) && !user) {
         console.log(`[DevOps Security] Unauthenticated user attempted to access protected view: ${currentView}. Saving destination and navigating to login.`);
-        localStorage.setItem("fit_attempted_view", currentView);
+        safeStorageSet("fit_attempted_view", currentView);
         setView("login");
         return;
       }
@@ -303,7 +304,7 @@ function FitnessAppContent() {
       if (user && !isUserPrem && PREMIUM_PROGRAMS[currentView]) {
         const progName = PREMIUM_PROGRAMS[currentView];
         console.log(`[Subscription Guard] Free tier user attempted to access premium view: ${currentView}. Redirecting to pricing.`);
-        localStorage.setItem("fit_upgrade_reason", progName);
+        safeStorageSet("fit_upgrade_reason", progName);
         setPremiumModalFeatureName(progName);
         setIsPremiumModalOpen(true);
         setView("pricing");
@@ -420,7 +421,7 @@ function FitnessAppContent() {
 
   // 2. Perform instant scroll to top whenever the current view/route changes
   React.useLayoutEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    safeScrollToTop();
   }, [currentView]);
 
   const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
@@ -481,7 +482,7 @@ function FitnessAppContent() {
 
     // 1. Unauthenticated guest trying to access protected program -> direct to login
     if (loginRequiredViews.includes(resolvedView) && !user) {
-      localStorage.setItem("fit_attempted_view", resolvedView);
+      safeStorageSet("fit_attempted_view", resolvedView);
       setIsAuthOpen(true);
       setView("login");
       return;
@@ -490,7 +491,7 @@ function FitnessAppContent() {
     // 2. Free-tier user trying to access premium program -> tell them to upgrade & direct to pricing
     const isUserPrem = checkIsUserPremium(user);
     if (user && !isUserPrem && PREMIUM_PROGRAMS_MAP[resolvedView]) {
-      localStorage.setItem("fit_upgrade_reason", progName);
+      safeStorageSet("fit_upgrade_reason", progName);
       setPremiumModalFeatureName(progName);
       setIsPremiumModalOpen(true);
       setView("pricing");
@@ -498,7 +499,7 @@ function FitnessAppContent() {
     }
 
     setView(resolvedView);
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    safeScrollToTop();
   }, [user, setView]);
 
 
@@ -645,7 +646,7 @@ function FitnessAppContent() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-background text-foreground transition-colors duration-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground transition-colors duration-200">
       
       {/* Dynamic Header Navbar navigation (omitted on admin desk to prevent header collisions and overlapping panels) */}
       {currentView !== "admin" && (
@@ -657,10 +658,18 @@ function FitnessAppContent() {
       )}
 
       {/* Main Switchboard Route Mounting with instant non-blocking CSS fade transition */}
-      <main className={currentView === "admin" ? "min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-hidden" : "pt-20 lg:pt-24 pb-16 min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-hidden"}>
+      <main
+        className="min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-clip"
+        style={{
+          paddingTop: currentView === "admin"
+            ? "env(safe-area-inset-top, 0px)"
+            : "calc(5rem + env(safe-area-inset-top, 0px))",
+          paddingBottom: "calc(4rem + env(safe-area-inset-bottom, 0px))"
+        }}
+      >
         <div
           key={currentView}
-          className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-hidden animate-fade-in"
+          className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip animate-fade-in"
         >
           <React.Suspense fallback={renderSkeletonForView(currentView)}>
             <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Module Temporarily Unavailable">

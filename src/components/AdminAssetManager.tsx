@@ -563,6 +563,7 @@ export const AdminAssetManager: React.FC = () => {
                         loop
                         muted
                         playsInline
+                        {...({ "webkit-playsinline": "true" } as any)}
                         className="w-full h-full object-cover"
                       />
                     ) : (
