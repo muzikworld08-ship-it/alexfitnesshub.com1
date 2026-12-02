@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from "react";
-import { Plus, Search, X, Dumbbell, Check, Filter, Sparkles, Layers, AlertCircle, Heart } from "lucide-react";
+import { Plus, Search, X, Dumbbell, Check, Filter, Sparkles, Layers, AlertCircle, Heart, Upload, Loader2 } from "lucide-react";
 import { Exercise, getExerciseGifUrl } from "../../data/exercises";
 import { ChallengeExerciseItem } from "../../types/challengeEngine";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
+import { uploadAdminMedia } from "../../lib/mediaStorage";
 
 interface AddWorkoutModalProps {
   isOpen: boolean;
@@ -109,6 +110,8 @@ export default function AddWorkoutModal({
   const [customDuration, setCustomDuration] = useState("45s set");
   const [customInstructions, setCustomInstructions] = useState("");
   const [customGifUrl, setCustomGifUrl] = useState("");
+  const [isUploadingCustomGif, setIsUploadingCustomGif] = useState(false);
+  const [customGifUploadError, setCustomGifUploadError] = useState<string | null>(null);
   const [targetAudience, setTargetAudience] = useState<"Women" | "Unisex" | "Men">(
     isWomenProgram ? "Women" : "Unisex"
   );
@@ -178,6 +181,10 @@ export default function AddWorkoutModal({
     const defaultReps = assignedDifficulty === "Beginner" ? "10-12 reps" : (assignedDifficulty === "Advanced" ? "6-8 heavy reps" : "8-10 reps");
     const defaultRest = assignedDifficulty === "Beginner" ? "60s" : (assignedDifficulty === "Advanced" ? "90s" : "45s");
 
+    const selectedLibGif = [ex.customMediaUrl, ex.gifUrl, ex.imageUrl].find(
+      (u) => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
+    ) || getExerciseGifUrl(ex.name, ex.category);
+
     const newEx: ChallengeExerciseItem = {
       id: `ex_${programId}_d${dayNumber}_${Date.now()}`,
       exerciseId: ex.id,
@@ -196,15 +203,40 @@ export default function AddWorkoutModal({
         ? ex.instructions 
         : ["Execute controlled biomechanics through full active range of motion."],
       restTime: defaultRest,
-      gifUrl: [ex.customMediaUrl, ex.gifUrl, ex.imageUrl].find(
-        (u) => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
-      ) || getExerciseGifUrl(ex.name, ex.category),
+      gifUrl: selectedLibGif,
+      imageUrl: selectedLibGif,
+      customMediaUrl: selectedLibGif,
+      gifUpdatedAt: new Date().toISOString(),
+      addedByAdmin: true,
       coachingCues: ex.movementExecution ? [ex.movementExecution] : ["Maintain rigid core stability and steady breathing."],
       genderSuitability: isWomenProgram || ex.genderSuitability === "Women" ? "Women" : (ex.genderSuitability || "Unisex"),
       womenCategories: isWomenProgram ? (ex.womenCategories?.length ? ex.womenCategories : ["Full Body Tone"]) : ex.womenCategories
     };
     onAddExercise(newEx, activeTier);
     onClose();
+  };
+
+  const handleCustomGifFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    if (file.size > 25 * 1024 * 1024) {
+      setCustomGifUploadError("File exceeds 25MB limit.");
+      return;
+    }
+    setCustomGifUploadError(null);
+    setIsUploadingCustomGif(true);
+    try {
+      const extMatch = file.name.match(/\.[a-zA-Z0-9]+$/);
+      const ext = extMatch ? extMatch[0].toLowerCase() : (file.type.includes("video") ? ".mp4" : ".gif");
+      const safeSlug = (customName.trim() || "custom_drill").toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+      const cloudUrl = await uploadAdminMedia(file, `drill_custom_${safeSlug}_${Date.now()}${ext}`);
+      setCustomGifUrl(cloudUrl);
+    } catch (err: any) {
+      setCustomGifUploadError(err?.message || "Failed to upload GIF/video file.");
+    } finally {
+      setIsUploadingCustomGif(false);
+    }
   };
 
   const handleCreateCustom = (e: React.FormEvent) => {
@@ -239,6 +271,7 @@ export default function AddWorkoutModal({
       .map(m => m.trim())
       .filter(Boolean);
 
+    const suppliedGif = customGifUrl.trim();
     const newEx: ChallengeExerciseItem = {
       id: `custom_${programId}_d${dayNumber}_${Date.now()}`,
       programId: programId as any,
@@ -256,7 +289,11 @@ export default function AddWorkoutModal({
         ? [customInstructions.trim()] 
         : ["Execute controlled movement with strict posture and tempo."],
       restTime: activeTier === "Beginner" ? "60s" : (activeTier === "Advanced" ? "90s" : "45s"),
-      gifUrl: customGifUrl.trim(),
+      gifUrl: suppliedGif,
+      imageUrl: suppliedGif,
+      customMediaUrl: suppliedGif,
+      gifUpdatedAt: new Date().toISOString(),
+      addedByAdmin: true,
       coachingCues: ["Maintain core tension and controlled eccentric phase."],
       genderSuitability: isWomenProgram || targetAudience === "Women" ? "Women" : targetAudience,
       womenCategories: (isWomenProgram || targetAudience === "Women") ? [customCategory] : undefined
@@ -847,15 +884,36 @@ export default function AddWorkoutModal({
               />
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-neutral-300 mb-1 block">GIF / Video URL (Optional)</label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="text-xs font-bold text-neutral-300 block">GIF / Video Demo (Upload File or Paste URL)</label>
+                <label className="text-[11px] font-bold text-white bg-red-600 hover:bg-red-500 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer">
+                  {isUploadingCustomGif ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  <span>{isUploadingCustomGif ? "Uploading..." : "Upload GIF / MP4"}</span>
+                  <input
+                    type="file"
+                    accept="image/gif,image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                    onChange={handleCustomGifFileUpload}
+                    disabled={isUploadingCustomGif}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <input
                 type="url"
-                placeholder="https://... (or leave blank to auto-match)"
+                placeholder="https://... (or upload GIF/video above)"
                 value={customGifUrl}
                 onChange={(e) => setCustomGifUrl(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm text-white focus:outline-none focus:border-red-500"
               />
+              {customGifUploadError && (
+                <p className="text-[11px] text-rose-400 font-semibold">{customGifUploadError}</p>
+              )}
+              {customGifUrl && (
+                <div className="h-24 w-36 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800">
+                  <UnifiedExerciseMedia exerciseName={customName || "Preview"} mediaUrl={customGifUrl} className="w-full h-full object-cover" />
+                </div>
+              )}
             </div>
 
             <div className="pt-3 border-t border-neutral-800 flex justify-end gap-3">

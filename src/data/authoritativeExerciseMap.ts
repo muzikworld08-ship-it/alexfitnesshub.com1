@@ -1,10 +1,8 @@
-import { CANONICAL_EXERCISES } from "./canonicalExercises";
 import { 
   isExerciseMatch, 
-  areExercisesConflicting, 
   isMediaUrlConflictingWithExercise 
 } from "../utils/exerciseMatching";
-import { isLegacyNonCustomExGifEntry, stripMediaFields } from "../utils/exerciseHydration";
+import { hasCustomExPrefix } from "../utils/exerciseHydration";
 
 export interface RawExerciseItem {
   name: string;
@@ -102,11 +100,11 @@ export function getCachedExerciseStorageTables(): {
           for (const key of Object.keys(rawParsed)) {
             const rawVal = rawParsed[key];
             if (!rawVal || typeof rawVal !== "object") continue;
-            const val = isLegacyNonCustomExGifEntry(key, rawVal) ? stripMediaFields(rawVal) : rawVal;
-            parsed[key] = val;
-            if (val.name) {
-              const ln = String(val.name).toLowerCase().trim();
-              if (ln && !nextByName.has(ln)) nextByName.set(ln, val);
+            if (!hasCustomExPrefix(key, rawVal)) continue;
+            parsed[key] = rawVal;
+            if (rawVal.name) {
+              const ln = String(rawVal.name).toLowerCase().trim();
+              if (ln && !nextByName.has(ln)) nextByName.set(ln, rawVal);
             }
           }
         }
@@ -125,10 +123,8 @@ export function getCachedExerciseStorageTables(): {
       if (exRaw) {
         const rawParsed = JSON.parse(exRaw);
         if (Array.isArray(rawParsed)) {
-          parsed = rawParsed.map((rawItem: any) =>
-            rawItem && typeof rawItem === "object" && isLegacyNonCustomExGifEntry(rawItem.id, rawItem)
-              ? stripMediaFields(rawItem)
-              : rawItem
+          parsed = rawParsed.filter(
+            (rawItem: any) => rawItem && typeof rawItem === "object" && hasCustomExPrefix(rawItem.id, rawItem)
           );
           for (const item of parsed) {
             if (item && typeof item === "object" && item.name) {
@@ -232,7 +228,7 @@ export function resolveAuthenticExercise(
   if (fallbackGifUrl && !isMediaUrlConflictingWithExercise(cleanName, fallbackGifUrl)) {
     return {
       name: cleanName,
-      gifUrl: exactOverrideUrl || fallbackGifUrl,
+      gifUrl: fallbackGifUrl || exactOverrideUrl,
       muscleGroup: targetCat
     };
   }
@@ -261,25 +257,9 @@ export function resolveAuthenticExercise(
     }
   }
 
-  // 4. Check Canonical Exercises database for STRICT exact authentic GIF match or exact alias match only.
-  // Never borrow another unrelated exercise's GIF via loose token or category matching.
-  if (!mediaUrl) {
-    const canonicalMatch = CANONICAL_EXERCISES.find(
-      e => e.name.toLowerCase().trim() === cleanLower || isExerciseMatch(cleanName, e.name)
-    );
-
-    if (canonicalMatch) {
-      if (canonicalMatch.gifUrl) {
-        mediaUrl = canonicalMatch.gifUrl;
-      }
-      if (canonicalMatch.category && targetCat === "General") {
-        targetCat = canonicalMatch.category;
-      }
-    }
-
-    if (fallbackGifUrl && !isMediaUrlConflictingWithExercise(cleanName, fallbackGifUrl)) {
-      mediaUrl = fallbackGifUrl;
-    }
+  // 4. Honor explicit fallbackGifUrl when no conflicting media is supplied; never import default canonical GIFs
+  if (!mediaUrl && fallbackGifUrl && !isMediaUrlConflictingWithExercise(cleanName, fallbackGifUrl)) {
+    mediaUrl = fallbackGifUrl;
   }
 
   return {

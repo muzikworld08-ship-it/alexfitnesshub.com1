@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { X, Search, Dumbbell, Play, ShieldAlert, Award, Heart, CheckCircle2, ChevronRight, Plus } from "lucide-react";
-import { EXERCISES, Exercise } from "../../data/exercises";
+import { Exercise } from "../../data/exercises";
 import { DailyWorkoutExerciseItem } from "../../types/dailyWorkout";
+import { useApp } from "../../context/AppContext";
 
 interface MasterLibraryBrowserModalProps {
   onClose: () => void;
@@ -12,13 +13,19 @@ export default function MasterLibraryBrowserModal({
   onClose,
   onAddExerciseToRoutine
 }: MasterLibraryBrowserModalProps) {
+  const { exercises: customExercises } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
 
+  const customLibrary = useMemo(
+    () => (Array.isArray(customExercises) ? customExercises : []).filter(e => String(e?.id || "").startsWith("custom_ex_")),
+    [customExercises]
+  );
+
   const categories = useMemo(() => {
     return [
-      { id: "all", label: "All 237 Exercises" },
+      { id: "all", label: `All Custom Exercises (${customLibrary.length})` },
       { id: "immortal", label: "90 Days Immortal" },
       { id: "women", label: "Women Confidence" },
       { id: "belly", label: "5-Month Belly Fat Shred" },
@@ -28,17 +35,17 @@ export default function MasterLibraryBrowserModal({
       { id: "legs", label: "Legs & Glutes" },
       { id: "cardio", label: "Cardio & Calisthenics" }
     ];
-  }, []);
+  }, [customLibrary.length]);
 
   const filteredExercises = useMemo(() => {
-    let pool = EXERCISES;
+    let pool = customLibrary;
 
     if (selectedCategory === "immortal") {
-      pool = pool.filter(e => e.programAssignments?.includes("90-days-immortal") || e.category.includes("Gym"));
+      pool = pool.filter(e => e.programAssignments?.includes("90-days-immortal") || (e.category || "").includes("Gym"));
     } else if (selectedCategory === "women") {
-      pool = pool.filter(e => e.categories?.includes("Women Confidence Program") || e.category.includes("Women") || e.categories?.includes("Glutes"));
+      pool = pool.filter(e => e.categories?.includes("Women Confidence Program") || (e.category || "").includes("Women") || e.categories?.includes("Glutes"));
     } else if (selectedCategory === "belly") {
-      pool = pool.filter(e => e.categories?.includes("Abs") || e.categories?.includes("Core") || e.name.toLowerCase().includes("plank") || e.name.toLowerCase().includes("crunch"));
+      pool = pool.filter(e => e.categories?.includes("Abs") || e.categories?.includes("Core") || (e.name || "").toLowerCase().includes("plank") || (e.name || "").toLowerCase().includes("crunch"));
     } else if (selectedCategory === "home") {
       pool = pool.filter(e => e.categories?.includes("Home Workouts") || e.equipment?.includes("Bodyweight"));
     } else if (selectedCategory === "chest") {
@@ -62,7 +69,7 @@ export default function MasterLibraryBrowserModal({
     }
 
     return pool;
-  }, [searchQuery, selectedCategory]);
+  }, [customLibrary, searchQuery, selectedCategory]);
 
   const handleAdd = (ex: Exercise) => {
     if (!onAddExerciseToRoutine) return;
@@ -96,7 +103,7 @@ export default function MasterLibraryBrowserModal({
         <div className="p-4 sm:p-6 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div>
             <span className="text-[10px] font-mono font-black uppercase text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-              Verified Media Engine • 237 Uploaded Animated GIFs
+              Custom Admin Library • {customLibrary.length} Custom Exercises
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
               Admin Master Exercise Library
@@ -116,7 +123,7 @@ export default function MasterLibraryBrowserModal({
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search across all 237 exercises by name, body part, equipment..."
+              placeholder="Search custom exercises by name, body part, equipment..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 bg-slate-50 text-slate-900 border border-slate-200 rounded-2xl text-xs focus:outline-none focus:border-blue-500 font-sans"

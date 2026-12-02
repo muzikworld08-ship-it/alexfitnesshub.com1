@@ -39,7 +39,6 @@ import { isEmailAdmin } from "../context/AppContext";
 import { Exercise } from "../data/exercises";
 import { ChallengeExerciseItem } from "../types/challengeEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
-import { CANONICAL_EXERCISES } from "../data/canonicalExercises";
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { getScheduleOverrides, setScheduleOverridesFromAdmin, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 

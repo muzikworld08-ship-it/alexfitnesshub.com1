@@ -327,25 +327,23 @@ const AUTHENTIC_WOMEN_WORKOUT_LIBRARY: Record<string, WomenCatalogItem[]> = {
 export const WOMEN_EXERCISE_CATALOG: Record<string, WomenDailyExercise> = {};
 
 function getActiveExercisesFromStorage(): Exercise[] {
-  if (typeof window === "undefined" || !window.localStorage) return CANONICAL_EXERCISES;
+  if (typeof window === "undefined" || !window.localStorage) return [];
   try {
     const raw = window.localStorage.getItem("fit_exercises");
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const merged = new Map<string, Exercise>();
-        CANONICAL_EXERCISES.forEach(e => { if (e?.id) merged.set(e.id, e); });
         parsed.forEach((e: any) => {
-          if (e?.id) {
-            const existing = merged.get(e.id);
-            merged.set(e.id, existing ? { ...existing, ...e } : e);
+          if (e?.id && String(e.id).startsWith("custom_ex_")) {
+            merged.set(e.id, e);
           }
         });
         return Array.from(merged.values());
       }
     }
   } catch (e) {}
-  return CANONICAL_EXERCISES;
+  return [];
 }
 
 /**

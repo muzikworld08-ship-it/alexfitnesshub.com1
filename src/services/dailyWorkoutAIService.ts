@@ -1,6 +1,7 @@
-import { EXERCISES, Exercise, getExerciseGifUrl } from "../data/exercises";
-import { getWorkoutForProgramAndDay, normalizeProgramId } from "../data/challengeEngineDatabase";
+import { Exercise, getExerciseGifUrl } from "../data/exercises";
+import { getWorkoutForProgramAndDay, normalizeProgramId, getActiveExercisesFromStorage } from "../data/challengeEngineDatabase";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
+import { isCustomExerciseId } from "../utils/exerciseHydration";
 import {
   AIDailyWorkoutPlan,
   DailyWorkoutProgramType,
@@ -10,28 +11,35 @@ import {
   GenerateDailyWorkoutParams
 } from "../types/dailyWorkout";
 
+function getCustomMasterPool(): Exercise[] {
+  return (getActiveExercisesFromStorage() || []).filter((e) => e && isCustomExerciseId(e.id));
+}
+
 // ============================================================================
-// 1. EXACT & FUZZY RESOLVER OVER THE 237 MASTER EXERCISES (METADATA ENRICHMENT ONLY)
+// 1. EXACT & FUZZY RESOLVER OVER CUSTOM ADMIN EXERCISES (METADATA ENRICHMENT ONLY)
 // ============================================================================
 export function findMatchingMasterExercise(
   name: string,
   categoryHint: string = ""
 ): Exercise | null {
   if (!name) return null;
+  const pool = getCustomMasterPool();
+  if (pool.length === 0) return null;
+
   const cleanName = name.trim();
   const nameLower = cleanName.toLowerCase();
   const nameNorm = nameLower.replace(/[^a-z0-9]/g, "");
 
   // 1. Exact case-insensitive match
-  let found = EXERCISES.find(e => e.name.toLowerCase().trim() === nameLower);
+  let found = pool.find(e => e.name.toLowerCase().trim() === nameLower);
   if (found) return found;
 
   // 2. Normalized alphanumeric match
-  found = EXERCISES.find(e => e.name.toLowerCase().replace(/[^a-z0-9]/g, "") === nameNorm);
+  found = pool.find(e => e.name.toLowerCase().replace(/[^a-z0-9]/g, "") === nameNorm);
   if (found) return found;
 
   // 3. Substring inclusion (high confidence only)
-  found = EXERCISES.find(e => {
+  found = pool.find(e => {
     const eNorm = e.name.toLowerCase().replace(/[^a-z0-9]/g, "");
     return (nameNorm.length >= 7 && eNorm.includes(nameNorm)) || (eNorm.length >= 7 && nameNorm.includes(eNorm));
   });
@@ -42,7 +50,7 @@ export function findMatchingMasterExercise(
   let bestMatch: Exercise | null = null;
   let bestScore = 0;
 
-  for (const ex of EXERCISES) {
+  for (const ex of pool) {
     const exWords = ex.name.toLowerCase().split(/\s+/);
     let score = 0;
     for (const w of words) {
@@ -56,33 +64,32 @@ export function findMatchingMasterExercise(
 
   if (bestScore >= 4 && bestMatch) return bestMatch;
 
-  // NEVER return EXERCISES[0] or an unrelated category match!
-  // Preserving null ensures the program schedule's prescribed exercise remains untouched.
   return null;
 }
 
 // ============================================================================
-// 2. FILTER MASTER EXERCISES BY PROGRAM
+// 2. FILTER CUSTOM EXERCISES BY PROGRAM
 // ============================================================================
 export function get237ExercisesForProgram(programType: DailyWorkoutProgramType): Exercise[] {
+  const pool = getCustomMasterPool();
   let list: Exercise[] = [];
   switch (programType) {
     case "immortal_90":
-      list = EXERCISES.filter(e =>
+      list = pool.filter(e =>
         e.programAssignments?.includes("90-days-immortal") ||
         e.category.includes("Gym") ||
         e.categories?.some(c => ["Chest", "Back", "Legs", "Shoulders", "Triceps", "Biceps"].includes(c))
       );
       break;
     case "women_confidence":
-      return EXERCISES.filter(e =>
+      return pool.filter(e =>
         e.categories?.includes("Women Confidence Program") ||
         e.categories?.includes("Women's Programs") ||
         e.categories?.some(c => ["Glutes", "Core", "Abs", "Legs", "Stretching"].includes(c)) ||
         e.category.includes("Women")
       );
     case "belly_fat_shred":
-      list = EXERCISES.filter(e =>
+      list = pool.filter(e =>
         e.categories?.some(c => ["Abs", "Core", "Obliques", "HIIT", "Cardio", "Full Body"].includes(c)) ||
         e.name.toLowerCase().includes("belly") ||
         e.name.toLowerCase().includes("plank") ||
@@ -92,7 +99,7 @@ export function get237ExercisesForProgram(programType: DailyWorkoutProgramType):
       );
       break;
     case "home_workout":
-      list = EXERCISES.filter(e =>
+      list = pool.filter(e =>
         e.categories?.includes("Home Workouts") ||
         e.equipment?.includes("Bodyweight") ||
         e.equipment?.includes("Resistance Band") ||
@@ -100,7 +107,7 @@ export function get237ExercisesForProgram(programType: DailyWorkoutProgramType):
       );
       break;
     case "lifestyle_academy":
-      list = EXERCISES.filter(e =>
+      list = pool.filter(e =>
         e.category.includes("Gym") ||
         e.categories?.includes("Full Body") ||
         e.difficulty === "Intermediate" ||
@@ -108,17 +115,16 @@ export function get237ExercisesForProgram(programType: DailyWorkoutProgramType):
       );
       break;
     case "cardio_calisthenics":
-      list = EXERCISES.filter(e =>
+      list = pool.filter(e =>
         e.categories?.some(c => ["Cardio", "Cardio Workouts", "Calisthenics Workouts", "Military Style Fitness", "HIIT", "Running"].includes(c))
       );
       break;
     case "gym_hypertrophy":
     default:
-      list = EXERCISES.filter(e => e.category.includes("Gym") || e.equipment.some(eq => ["Barbell", "Dumbbell", "Cable Machine"].includes(eq)));
+      list = pool.filter(e => e.category.includes("Gym") || e.equipment.some(eq => ["Barbell", "Dumbbell", "Cable Machine"].includes(eq)));
       break;
   }
 
-  // Workouts assigned as female ONLY appear in Women Confidence Program!
   return list.filter(e => !isExplicitlyMarkedWomenWorkout(e));
 }
 

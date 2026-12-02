@@ -12,8 +12,11 @@ import {
   CHALLENGE_PROGRAMS_METADATA, 
   getWorkoutForProgramAndDay,
   normalizeProgramId,
-  resolveProgramDayOverride
+  resolveProgramDayOverride,
+  resolveProgramOverridesObject,
+  resolveDrillGifUrl
 } from "../../data/challengeEngineDatabase";
+import { getCachedExerciseStorageTables } from "../../data/authoritativeExerciseMap";
 import { 
   purgeMismatchedExercisesFromRoutine, 
   isExerciseBelongingToSplit, 
@@ -375,6 +378,14 @@ export default function AdminWorkoutChallengeEngine() {
     };
   }, [selectedProgramId, allChallenges]);
 
+  const effectiveTrack = useMemo<"men" | "women" | undefined>(() => {
+    const normProgId = normalizeProgramId(selectedProgramId);
+    if (normProgId === "women_confidence") return "women";
+    if (selectedProgramId === "home_180" || selectedProgramId.startsWith("home_180")) return adminTrack;
+    if (normProgId === "immortal_90") return "men";
+    return undefined;
+  }, [selectedProgramId, adminTrack]);
+
   // Base day plan from challenge engine
   const baseDayPlan = useMemo(() => {
     // Check if selected program is a custom challenge in allChallenges
@@ -434,20 +445,19 @@ export default function AdminWorkoutChallengeEngine() {
       }
     }
 
-    return getWorkoutForProgramAndDay(selectedProgramId as ProgramId, effectiveDayNumber, undefined, adminTrack);
-  }, [selectedProgramId, effectiveDayNumber, adminTrack, allChallenges, libraryExercises, serverOverrides]);
+    return getWorkoutForProgramAndDay(selectedProgramId as ProgramId, effectiveDayNumber, undefined, effectiveTrack);
+  }, [selectedProgramId, effectiveDayNumber, effectiveTrack, allChallenges, libraryExercises, serverOverrides]);
 
-  // Check if override exists for this day or cycle using canonical public-view precedence
+  // Check if override exists for this day or cycle using shared canonical public-view precedence
   const currentDayOverride = useMemo(() => {
-    const normId = normalizeProgramId(selectedProgramId);
-    const baseTrackNormId = String(normId).replace(/_(women|men)$/i, "");
-    const trackKey = adminTrack ? `${baseTrackNormId}_${adminTrack}` : null;
-    const progOverrides =
-      (adminTrack === "women" && trackKey && serverOverrides[trackKey])
-        ? serverOverrides[trackKey]
-        : (trackKey && serverOverrides[trackKey]) || serverOverrides[selectedProgramId] || serverOverrides[normId] || {};
+    const progOverrides = resolveProgramOverridesObject(
+      serverOverrides,
+      selectedProgramId,
+      effectiveTrack,
+      effectiveDayNumber
+    );
     return resolveProgramDayOverride(progOverrides, effectiveDayNumber);
-  }, [serverOverrides, selectedProgramId, effectiveDayNumber, adminTrack]);
+  }, [serverOverrides, selectedProgramId, effectiveDayNumber, effectiveTrack]);
 
   // Tier counts per difficulty level (Beginner, Intermediate, Advanced only)
   const tierCounts = useMemo(() => {
@@ -574,6 +584,16 @@ export default function AdminWorkoutChallengeEngine() {
     const hasAdminInTier = Array.isArray(selectedTierList) && selectedTierList.some((d: any) => d && d.addedByAdmin === true);
     rawList = hasAdminInTier ? selectedTierList.filter((d: any) => d && d.addedByAdmin === true) : selectedTierList;
 
+    const {
+      overridesObj: ovrObj,
+      exercisesList: exsList,
+      exercisesByLowerName
+    } = getCachedExerciseStorageTables();
+    const exsById = new Map<string, any>();
+    for (const item of exsList) {
+      if (item?.id) exsById.set(item.id, item);
+    }
+
     const seenNames = new Set<string>();
     const seenGifs = new Set<string>();
     const deduplicated: ChallengeExerciseItem[] = [];
@@ -586,10 +606,7 @@ export default function AdminWorkoutChallengeEngine() {
       if (seenNames.has(lower)) continue;
       seenNames.add(lower);
 
-      let gif = ex.gifUrl !== undefined ? ex.gifUrl : ((ex as any).customMediaUrl !== undefined ? (ex as any).customMediaUrl : undefined);
-      if (gif === undefined) {
-        gif = getExerciseGifUrl(name, ex.category, seenGifs);
-      }
+      const gif = resolveDrillGifUrl(ex, ovrObj, exsById, exercisesByLowerName, seenGifs);
       if (gif) {
         seenGifs.add(gif);
       }
@@ -623,14 +640,15 @@ export default function AdminWorkoutChallengeEngine() {
     });
 
     const normKey = normalizeProgramId(selectedProgramId);
+    const canonicalKey = normKey === "home_180" && effectiveTrack === "women" ? "home_180_women" : normKey;
     const cycleDay = ((effectiveDayNumber - 1) % 7) + 1;
-    const progSplits = PROGRAM_CANONICAL_SPLITS[normKey] || PROGRAM_CANONICAL_SPLITS.immortal_90;
+    const progSplits = PROGRAM_CANONICAL_SPLITS[canonicalKey] || PROGRAM_CANONICAL_SPLITS.immortal_90;
     const canonical = progSplits[cycleDay];
 
     setSplitTitle(currentDayOverride?.title || baseDayPlan.meta.title || canonical?.title || `Day ${effectiveDayNumber} Workout`);
     setSplitCategory(currentDayOverride?.category || currentDayOverride?.focus || baseDayPlan.meta.category || canonical?.focus || "Custom Split");
     setSplitMuscles(Array.isArray(baseDayPlan.meta.targetMuscles) ? baseDayPlan.meta.targetMuscles.join(", ") : canonical?.muscles?.join(", ") || "Target Muscles");
-  }, [selectedProgramId, effectiveDayNumber, currentDayOverride, baseDayPlan, adminTrack]);
+  }, [selectedProgramId, effectiveDayNumber, currentDayOverride, baseDayPlan, effectiveTrack]);
 
   // Broadcast and persist changes helper
   const broadcastOverridesUpdated = (updatedOverrides: Record<string, any>) => {
@@ -647,6 +665,7 @@ export default function AdminWorkoutChallengeEngine() {
     const seenNames = new Set<string>();
     const seenGifs = new Set<string>();
     const sanitizedExercises: ChallengeExerciseItem[] = [];
+    const nowIso = new Date().toISOString();
 
     for (const ex of newExercises) {
       const name = (ex.exerciseName || (ex as any).name || "").trim();
@@ -655,12 +674,18 @@ export default function AdminWorkoutChallengeEngine() {
       if (seenNames.has(lower)) continue;
       seenNames.add(lower);
 
-      let rawCandidate = ex.gifUrl !== undefined ? ex.gifUrl : ((ex as any).customMediaUrl !== undefined ? (ex as any).customMediaUrl : undefined);
+      const rawCandidate = (ex as any).customMediaUrl !== undefined && String((ex as any).customMediaUrl).trim() !== ""
+        ? (ex as any).customMediaUrl
+        : ex.gifUrl;
+      const rawLower = String(rawCandidate || "").trim().toLowerCase();
+      const isCleared = Boolean((ex as any).gifClearedByAdmin) || rawLower === "none" || rawLower === "deleted";
       let gif: string = "";
 
-      if (rawCandidate && !["none", "deleted", "null"].includes(String(rawCandidate).trim().toLowerCase())) {
-        gif = rawCandidate;
-      } else {
+      if (isCleared) {
+        gif = "";
+      } else if (rawCandidate && !["none", "deleted", "null"].includes(rawLower)) {
+        gif = String(rawCandidate).trim();
+      } else if (rawCandidate === undefined) {
         gif = getExerciseGifUrl(name, ex.category, seenGifs);
       }
 
@@ -674,6 +699,9 @@ export default function AdminWorkoutChallengeEngine() {
         exerciseName: name,
         gifUrl: gif,
         imageUrl: gif,
+        customMediaUrl: gif,
+        gifClearedByAdmin: isCleared,
+        gifUpdatedAt: (ex as any).gifUpdatedAt || nowIso,
         addedByAdmin: true
       } as any);
     }
@@ -1079,6 +1107,7 @@ export default function AdminWorkoutChallengeEngine() {
       }
     }
 
+    const nowIso = new Date().toISOString();
     const finalEx: ChallengeExerciseItem = {
       ...newEx,
       exerciseId: targetLibraryId,
@@ -1087,13 +1116,16 @@ export default function AdminWorkoutChallengeEngine() {
       difficulty: assignedDiff,
       gifUrl: assignedGif,
       imageUrl: assignedGif,
+      customMediaUrl: assignedGif,
+      gifClearedByAdmin: !assignedGif,
+      gifUpdatedAt: nowIso,
       addedByAdmin: true
     } as any;
 
     const updated = [...currentTierExercises, finalEx];
     const ok = await handleReorderExercises(updated, activeTierTarget);
 
-    if (ok && assignedGif && !existingLibMatch) {
+    if (ok && assignedGif) {
       try {
         await uploadExerciseMedia(targetLibraryId, assignedGif, "image");
       } catch {}
@@ -1108,27 +1140,36 @@ export default function AdminWorkoutChallengeEngine() {
 
   // Save edited exercise drill parameters
   const handleSaveEditedExercise = async (updatedEx: ChallengeExerciseItem) => {
-    const updated = activeExercises.map(ex => ex.id === updatedEx.id ? updatedEx : ex);
+    const nowIso = new Date().toISOString();
+    const cleanGif = (updatedEx as any).gifClearedByAdmin || !updatedEx.gifUrl
+      ? ""
+      : String(updatedEx.gifUrl).trim();
+    const stampedUpdatedEx: ChallengeExerciseItem = {
+      ...updatedEx,
+      gifUrl: cleanGif,
+      imageUrl: cleanGif,
+      customMediaUrl: cleanGif,
+      gifClearedByAdmin: Boolean((updatedEx as any).gifClearedByAdmin || !cleanGif),
+      gifUpdatedAt: (updatedEx as any).gifUpdatedAt || nowIso,
+      addedByAdmin: true
+    };
+    const updated = activeExercises.map(ex => ex.id === stampedUpdatedEx.id ? stampedUpdatedEx : ex);
     const ok = await handleReorderExercises(updated, selectedDifficultyLevel);
 
-    const rawName = (updatedEx.exerciseName || (updatedEx as any).name || "").toLowerCase().trim();
+    const rawName = (stampedUpdatedEx.exerciseName || (stampedUpdatedEx as any).name || "").toLowerCase().trim();
     const match = libraryExercises.find(
-      e => (updatedEx.exerciseId && e.id === updatedEx.exerciseId) || e.id === updatedEx.id || (rawName && (e.name || "").toLowerCase().trim() === rawName)
+      e => (stampedUpdatedEx.exerciseId && e.id === stampedUpdatedEx.exerciseId) || e.id === stampedUpdatedEx.id || (rawName && (e.name || "").toLowerCase().trim() === rawName)
     );
-    const targetId = match?.id || updatedEx.exerciseId || updatedEx.id;
+    const targetId = match?.id || stampedUpdatedEx.exerciseId || stampedUpdatedEx.id;
 
-    if (updatedEx.gifUrl && !["none", "deleted", "null"].includes(updatedEx.gifUrl.trim().toLowerCase())) {
+    if (cleanGif && !["none", "deleted", "null"].includes(cleanGif.toLowerCase())) {
       try {
-        await uploadExerciseMedia(targetId, updatedEx.gifUrl, "image");
-      } catch {}
-    } else {
-      try {
-        await uploadExerciseMedia(targetId, null, "image");
+        await uploadExerciseMedia(targetId, cleanGif, "image");
       } catch {}
     }
 
     if (ok) {
-      setSaveSuccessMsg(`Updated parameters for "${updatedEx.exerciseName}" in ${selectedDifficultyLevel.toUpperCase()} routine!`);
+      setSaveSuccessMsg(`Updated parameters for "${stampedUpdatedEx.exerciseName}" in ${selectedDifficultyLevel.toUpperCase()} routine!`);
       setTimeout(() => setSaveSuccessMsg(null), 3000);
       setEditingExercise(null);
     }

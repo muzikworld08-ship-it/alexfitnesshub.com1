@@ -7,6 +7,7 @@ import { PrintablePdfProduct } from "../../types/printablePdf";
 import { PhotoUploadField } from "./PhotoUploadField";
 import { PdfPreviewModal } from "./PdfPreviewModal";
 import { printablePdfService } from "../../services/printablePdfService";
+import { launchPaystackCheckout } from "../../utils/paystackCheckout";
 import { useApp } from "../../context/AppContext";
 
 interface PdfProductDetailViewProps {
@@ -99,10 +100,25 @@ export const PdfProductDetailView: React.FC<PdfProductDetailViewProps> = ({
 
       if (res.success) {
         if (res.authorization_url && !res.simulated) {
-          // Paystack Checkout Redirect
-          window.location.href = res.authorization_url;
+          await launchPaystackCheckout({
+            authorizationUrl: res.authorization_url,
+            accessCode: (res as any).access_code,
+            reference: res.reference,
+            onSuccess: async (verifiedRef) => {
+              try {
+                await printablePdfService.verifyOrder(verifiedRef, res.orderId);
+                onOrderSuccess(res.orderId, verifiedRef);
+              } catch (vErr: any) {
+                setCheckoutError(vErr?.message || "Unable to verify PDF payment.");
+              } finally {
+                setIsSubmitting(false);
+              }
+            },
+            onCancel: () => {
+              setIsSubmitting(false);
+            }
+          });
         } else {
-          // Simulated or Immediate Verification Flow
           await printablePdfService.verifyOrder(res.reference, res.orderId);
           onOrderSuccess(res.orderId, res.reference);
         }

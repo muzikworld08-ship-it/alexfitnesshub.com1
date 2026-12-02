@@ -3,7 +3,7 @@ import { X, Save, Dumbbell, Clock, ShieldCheck, Check, Sparkles, Layers, Image a
 import { ChallengeExerciseItem } from "../../types/challengeEngine";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { getExerciseGifUrl } from "../../data/exercises";
-import { fetchWithFirebaseAuth } from "../../lib/firebase";
+import { uploadAdminMedia } from "../../lib/mediaStorage";
 
 interface EditWorkoutDrillModalProps {
   isOpen: boolean;
@@ -60,9 +60,9 @@ export default function EditWorkoutDrillModal({
         exercise.coachingCues?.[0] || exercise.instructions?.[0] || "Execute with strict posture, full control, and controlled eccentric tempo."
       );
       setGifUrl(
-        exercise.gifUrl || exercise.imageUrl || (exercise as any).customMediaUrl || ""
+        (exercise as any).customMediaUrl || exercise.gifUrl || exercise.imageUrl || ""
       );
-      setIsGifCleared(false);
+      setIsGifCleared(Boolean((exercise as any).gifClearedByAdmin));
     }
   }, [exercise, currentTier]);
 
@@ -78,13 +78,15 @@ export default function EditWorkoutDrillModal({
   };
 
   const handleClearGif = () => {
-    setGifUrl("none");
+    setGifUrl("");
     setIsGifCleared(true);
+    setUploadError(null);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
 
     if (file.size > 25 * 1024 * 1024) {
       setUploadError("File is too large. Please select a GIF or video under 25MB.");
@@ -93,39 +95,20 @@ export default function EditWorkoutDrillModal({
 
     setUploadError(null);
     setIsUploading(true);
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64 = event.target?.result as string;
-      if (base64) {
-        setIsGifCleared(false);
-        try {
-          const res = await fetchWithFirebaseAuth("/api/media/upload", {
-            method: "POST",
-            body: JSON.stringify({
-              fileData: base64,
-              filename: `drill_${(exercise.id || 'ex').replace(/[^a-zA-Z0-9]/g, '_')}`,
-              mimeType: file.type || "image/gif",
-              exerciseId: exercise.id
-            })
-          });
-          const result = await res.json().catch(() => ({}));
-          if (res.ok && result && result.success && result.url) {
-            setGifUrl(result.url);
-            setUploadError(null);
-          } else {
-            setUploadError(result?.error || "Cloud upload failed. Please try again or paste a direct GIF URL.");
-          }
-        } catch (err: any) {
-          setUploadError(err?.message || "Network error uploading media to cloud storage.");
-        }
-      }
+    setIsGifCleared(false);
+
+    try {
+      const extMatch = file.name.match(/\.[a-zA-Z0-9]+$/);
+      const ext = extMatch ? extMatch[0].toLowerCase() : (file.type.includes("video") ? ".mp4" : ".gif");
+      const safePath = `drill_${(exercise.id || "ex").replace(/[^a-zA-Z0-9_-]/g, "_")}_${Date.now()}${ext}`;
+      const uploadedUrl = await uploadAdminMedia(file, safePath);
+      setGifUrl(uploadedUrl);
+      setUploadError(null);
+    } catch (err: any) {
+      setUploadError(err?.message || "Cloud upload failed. Please try again or paste a direct GIF URL.");
+    } finally {
       setIsUploading(false);
-    };
-    reader.onerror = () => {
-      setUploadError("Failed to read file from device.");
-      setIsUploading(false);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -133,14 +116,17 @@ export default function EditWorkoutDrillModal({
     if (!exercise) return;
 
     const trimmed = (gifUrl || "").trim();
-    const finalGif = (isGifCleared || trimmed === "none" || trimmed === "" || trimmed === "deleted")
-      ? "none"
-      : trimmed;
+    const isCleared = isGifCleared || trimmed === "none" || trimmed === "" || trimmed === "deleted";
+    const finalGif = isCleared ? "" : trimmed;
+    const nowIso = new Date().toISOString();
 
     const updated: ChallengeExerciseItem = {
       ...exercise,
       gifUrl: finalGif,
       imageUrl: finalGif,
+      customMediaUrl: finalGif,
+      gifClearedByAdmin: isCleared,
+      gifUpdatedAt: nowIso,
       sets: Math.max(1, Math.min(10, Number(sets) || 3)),
       reps: reps.trim() || "10-12 reps",
       restTime: restTime.trim() || "60s",

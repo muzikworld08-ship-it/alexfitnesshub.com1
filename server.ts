@@ -59,13 +59,13 @@ import {
   processPendingFirestoreMailQueue, 
   startFirestoreMailWorker 
 } from "./src/server/mailUtility";
-import { EXERCISES, getExerciseGifUrl } from "./src/data/exercises";
+import { getExerciseGifUrl } from "./src/data/exercises";
 import {
   buildTombstoneMatcher,
   deriveExerciseNameFromEntry,
   inferExerciseMetadataFromName,
-  isLegacyNonCustomExGifEntry,
-  stripMediaFields,
+  isCustomExerciseId,
+  hasCustomExPrefix,
   stripLegacyNonCustomExGifsFromSchedule
 } from "./src/utils/exerciseHydration";
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
@@ -239,7 +239,7 @@ if (!fs.existsSync(ASSETS_DIR)) {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
 }
 
-// Custom asset restoration handler for stateless, ephemeral Cloud Run containers
+// Custom asset handler for stateless Cloud Run containers: NEVER auto-downloads third-party GIFs to disk.
 app.get("/assets/:filename", async (req, res, next) => {
   const { filename } = req.params;
   const filePath = path.join(ASSETS_DIR, filename);
@@ -249,76 +249,30 @@ app.get("/assets/:filename", async (req, res, next) => {
     return next();
   }
 
-  // If it is a custom admin-uploaded exercise asset, restore it dynamically from Cloud Firestore backup
-  if (filename.startsWith("exercise_custom_")) {
+  // Only redirect to cloud Firebase Storage URLs for custom_ex_* records; never download imported third-party GIFs
+  if (filename.startsWith("exercise_custom_ex_")) {
     try {
-      // Extract exerciseId from filename (e.g. exercise_custom_squats_101.png -> squats_101)
-      const rest = filename.replace("exercise_custom_", "");
+      const rest = filename.replace("exercise_", "");
       const dotIndex = rest.lastIndexOf(".");
       if (dotIndex !== -1) {
         const exerciseId = rest.substring(0, dotIndex);
-        console.log(`[Asset Restoration] Ephemeral container reset detected. Restoring custom media for exercise ID: ${exerciseId} from Cloud Firestore...`);
-        
-        let rawUrlOrBase64: string | null = null;
-        const mediaSnap = await getServerFirestoreDoc("exercise_media", exerciseId);
-        if (mediaSnap.exists && mediaSnap.data()?.originalUrlOrBase64) {
-          const candidate = mediaSnap.data().originalUrlOrBase64;
-          if (candidate && !candidate.startsWith("/assets/")) {
-            rawUrlOrBase64 = candidate;
+        if (isCustomExerciseId(exerciseId)) {
+          const override = getCachedOverridesMap()[exerciseId];
+          const cachedUrl = override?.customMediaUrl || override?.gifUrl || override?.imageUrl;
+          if (cachedUrl && (cachedUrl.startsWith("https://firebasestorage.") || cachedUrl.startsWith("https://storage.googleapis.com/"))) {
+            return res.redirect(302, cachedUrl);
           }
-        }
 
-        // Fallback: Check exercises collection if exercise_media didn't have a valid non-relative source
-        if (!rawUrlOrBase64) {
-          const exSnap = await getServerFirestoreDoc("exercises", exerciseId);
-          if (exSnap.exists && exSnap.data()?.customMediaUrl) {
-            const cUrl = exSnap.data().customMediaUrl;
-            if (cUrl && (cUrl.startsWith("http") || cUrl.startsWith("data:"))) {
-              rawUrlOrBase64 = cUrl;
-            }
-          }
-        }
-
-        if (rawUrlOrBase64) {
-          if (rawUrlOrBase64.startsWith("data:")) {
-            const match = rawUrlOrBase64.match(/^data:([^;]+);base64,(.+)$/);
-            if (match) {
-              const base64Data = match[2];
-              fs.writeFileSync(filePath, Buffer.from(base64Data, "base64"));
-              console.log(`[Asset Restoration Success] Recreated Base64 file on local container disk: ${filePath}`);
-              return res.sendFile(filePath);
-            }
-          } else if (rawUrlOrBase64.startsWith("http://") || rawUrlOrBase64.startsWith("https://")) {
-            if (rawUrlOrBase64.includes("firebasestorage.googleapis.com") || rawUrlOrBase64.includes("storage.googleapis.com") || rawUrlOrBase64.includes("firebasestorage.app")) {
-              console.log(`[Asset Restoration] Redirecting directly to Firebase Storage URL: ${rawUrlOrBase64}`);
-              return res.redirect(302, rawUrlOrBase64);
-            }
-
-            console.log(`[Asset Restoration] Fetching external source: ${rawUrlOrBase64}`);
-            const fetchRes = await fetch(rawUrlOrBase64);
-            if (fetchRes.ok) {
-              const buffer = await fetchRes.arrayBuffer();
-              fs.writeFileSync(filePath, Buffer.from(buffer));
-              console.log(`[Asset Restoration Success] Downloaded and recreated file on local container disk: ${filePath}`);
-              return res.sendFile(filePath);
-            } else {
-              console.warn(`[Asset Restoration] Fetch failed with status ${fetchRes.status}. Redirecting directly to source URL: ${rawUrlOrBase64}`);
-              return res.redirect(302, rawUrlOrBase64);
-            }
+          const mediaSnap = await getServerFirestoreDoc("exercise_media", exerciseId);
+          const candidate = mediaSnap.exists ? (mediaSnap.data()?.customMediaUrl || mediaSnap.data()?.originalUrlOrBase64) : null;
+          if (candidate && (candidate.startsWith("http://") || candidate.startsWith("https://"))) {
+            return res.redirect(302, candidate);
           }
         }
       }
-    } catch (err: any) {
-      const errMsg = err?.message || String(err);
-      if (errMsg.includes("Quota limit exceeded") || errMsg.includes("quota") || errMsg.includes("RESOURCE_EXHAUSTED")) {
-        console.warn(`[Asset Restoration Notice] Firestore daily quota limit reached while restoring ${filename}. Skipping Firestore backup lookup.`);
-      } else {
-        console.warn(`[Asset Restoration Notice] Could not restore asset ${filename} from Firestore:`, errMsg);
-      }
-    }
+    } catch {}
   }
 
-  // Proceed if not found or couldn't restore
   next();
 });
 
@@ -428,11 +382,53 @@ function scheduleAsyncJsonWrite(filePath: string, data: any): void {
   writeFileQueues.set(filePath, next);
 }
 
+const MEDIA_HASH_INDEX_PATH = path.join(process.cwd(), "src", "data", "media_hash_index.json");
+let cachedMediaHashIndex: Record<string, string> | null = null;
+function getMediaHashIndex(): Record<string, string> {
+  if (cachedMediaHashIndex !== null) return cachedMediaHashIndex;
+  try {
+    if (fs.existsSync(MEDIA_HASH_INDEX_PATH)) {
+      const raw = fs.readFileSync(MEDIA_HASH_INDEX_PATH, "utf-8").trim();
+      if (raw) {
+        cachedMediaHashIndex = JSON.parse(raw);
+        return cachedMediaHashIndex!;
+      }
+    }
+  } catch {}
+  cachedMediaHashIndex = {};
+  return cachedMediaHashIndex;
+}
+function setMediaHashMapping(sha256: string, url: string): void {
+  if (!sha256 || !url) return;
+  const idx = getMediaHashIndex();
+  if (idx[sha256] === url) return;
+  idx[sha256] = url;
+  cachedMediaHashIndex = idx;
+  scheduleAsyncJsonWrite(MEDIA_HASH_INDEX_PATH, idx);
+}
+
 let cachedOverridesMap: Record<string, any> | null = null;
 let cachedDeletedExercises: string[] | null = null;
 let cachedDeletedAuthoritativeAt = 0;
 let cachedProgramOverrides: Record<string, any> | null = null;
 let cachedProgramOverridesSource: "cloud" | "disk" = "disk";
+
+function filterOverridesToCustomOnly(rawMap: Record<string, any>): Record<string, any> {
+  const clean: Record<string, any> = {};
+  for (const [k, v] of Object.entries<any>(rawMap || {})) {
+    if (!v || typeof v !== "object") continue;
+    const cid = isCustomExerciseId(v.id)
+      ? String(v.id).trim()
+      : isCustomExerciseId(v.exerciseId)
+      ? String(v.exerciseId).trim()
+      : isCustomExerciseId(k)
+      ? k.trim()
+      : "";
+    if (!isCustomExerciseId(cid)) continue;
+    clean[cid] = { ...(clean[cid] || {}), ...v, id: cid };
+  }
+  return clean;
+}
 
 function getCachedOverridesMap(): Record<string, any> {
   if (cachedOverridesMap !== null) return cachedOverridesMap;
@@ -440,7 +436,7 @@ function getCachedOverridesMap(): Record<string, any> {
     if (fs.existsSync(OVERRIDES_FILE_PATH)) {
       const raw = fs.readFileSync(OVERRIDES_FILE_PATH, "utf-8").trim();
       if (raw) {
-        cachedOverridesMap = JSON.parse(raw);
+        cachedOverridesMap = filterOverridesToCustomOnly(JSON.parse(raw));
         return cachedOverridesMap!;
       }
     }
@@ -452,8 +448,26 @@ function getCachedOverridesMap(): Record<string, any> {
 }
 
 function setCachedOverridesMap(nextMap: Record<string, any>): void {
-  cachedOverridesMap = nextMap && typeof nextMap === "object" ? nextMap : {};
+  cachedOverridesMap = filterOverridesToCustomOnly(nextMap && typeof nextMap === "object" ? nextMap : {});
   scheduleAsyncJsonWrite(OVERRIDES_FILE_PATH, cachedOverridesMap);
+}
+
+function getCustomExerciseList(): any[] {
+  return Object.values(getCachedOverridesMap()).filter((e: any) => e && isCustomExerciseId(e.id));
+}
+
+function findCustomOverrideByIdOrName(idOrName?: string): any | null {
+  if (!idOrName) return null;
+  const trimmed = String(idOrName).trim();
+  const map = getCachedOverridesMap();
+  if (map[trimmed]) return map[trimmed];
+  const lower = trimmed.toLowerCase();
+  return Object.values(map).find((o: any) => {
+    if (!o) return false;
+    const oId = String(o.id || "").trim().toLowerCase();
+    const oName = String(o.name || o.exerciseName || "").trim().toLowerCase();
+    return oId === lower || oName === lower;
+  }) || null;
 }
 
 function getCachedDeletedList(): string[] {
@@ -464,7 +478,7 @@ function getCachedDeletedList(): string[] {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          cachedDeletedExercises = parsed;
+          cachedDeletedExercises = parsed.filter((x) => typeof x === "string" && isCustomExerciseId(x));
           return cachedDeletedExercises;
         }
       }
@@ -477,7 +491,9 @@ function getCachedDeletedList(): string[] {
 }
 
 function setCachedDeletedList(nextList: string[], authoritative = false): void {
-  cachedDeletedExercises = Array.isArray(nextList) ? nextList : [];
+  cachedDeletedExercises = Array.isArray(nextList)
+    ? Array.from(new Set(nextList.filter((x) => typeof x === "string" && isCustomExerciseId(x))))
+    : [];
   if (authoritative) cachedDeletedAuthoritativeAt = Date.now();
   scheduleAsyncJsonWrite(DELETED_EXERCISES_FILE_PATH, cachedDeletedExercises);
 }
@@ -3000,66 +3016,25 @@ function applyExerciseOverride(ex: any): any {
   };
 }
 
-// Helper to resolve an exercise name against the 237 admin-uploaded library strictly for metadata enrichment
+// Helper to resolve an exercise name against custom_ex_* overrides strictly for metadata enrichment
 function resolveMasterExercise(name: string, categoryHint: string = ""): any {
   if (!name) return null;
   const nameLower = name.trim().toLowerCase();
   const nameNorm = nameLower.replace(/[^a-z0-9]/g, "");
+  const customPool = getCustomExerciseList();
 
-  // 1. Exact case-insensitive match
-  let found = EXERCISES.find(e => e.name.toLowerCase().trim() === nameLower);
+  let found = customPool.find((e) => (e.name || "").toLowerCase().trim() === nameLower);
   if (found) return applyExerciseOverride(found);
 
-  // 2. Normalized alphanumeric match
-  found = EXERCISES.find(e => e.name.toLowerCase().replace(/[^a-z0-9]/g, "") === nameNorm);
+  found = customPool.find((e) => (e.name || "").toLowerCase().replace(/[^a-z0-9]/g, "") === nameNorm);
   if (found) return applyExerciseOverride(found);
 
-  // 3. Substring inclusion (high confidence only)
-  found = EXERCISES.find(e => {
-    const eNorm = e.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  found = customPool.find((e) => {
+    const eNorm = (e.name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     return (nameNorm.length >= 7 && eNorm.includes(nameNorm)) || (eNorm.length >= 7 && nameNorm.includes(eNorm));
   });
   if (found) return applyExerciseOverride(found);
 
-  // 4. Word tokens match (strict: requires high word overlap)
-  const words = nameLower.split(/\s+/).filter(w => w.length > 2 && !["and", "with", "the", "for", "set", "reps"].includes(w));
-  let bestMatch = null;
-  let bestScore = 0;
-  for (const ex of EXERCISES) {
-    const exWords = ex.name.toLowerCase().split(/\s+/);
-    let score = 0;
-    for (const w of words) {
-      if (exWords.includes(w)) score += 2;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestMatch = ex;
-    }
-  }
-  if (bestScore >= 4 && bestMatch) return applyExerciseOverride(bestMatch);
-
-  // 5. Check if exercise exists directly in custom disk overrides
-  const diskOverrides = getExerciseDiskOverrides();
-  const directOverride = diskOverrides[nameLower] || diskOverrides[name];
-  if (directOverride && (directOverride.name || directOverride.customMediaUrl || directOverride.gifUrl)) {
-    const mUrl = directOverride.customMediaUrl || directOverride.gifUrl || directOverride.imageUrl;
-    return {
-      id: directOverride.id || `custom_${nameNorm}`,
-      name: directOverride.name || name,
-      category: directOverride.category || categoryHint || "Gym Workouts",
-      difficulty: directOverride.difficulty || "Intermediate",
-      muscleGroups: directOverride.muscleGroups || [],
-      equipment: directOverride.equipment || ["All"],
-      recommendedSets: directOverride.recommendedSets || "3-4",
-      recommendedReps: directOverride.recommendedReps || "10-12",
-      recommendedSetsReps: directOverride.recommendedSetsReps || "3-4 Sets x 10-12 Reps",
-      ...directOverride,
-      ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-    };
-  }
-
-  // NEVER return EXERCISES[0] or an unrelated category match!
-  // Returning null ensures the prescribed exercise name from the program schedule remains authentic.
   return null;
 }
 
@@ -4119,15 +4094,9 @@ async function syncCustomMediaFromCloud(): Promise<{ data: Record<string, any>; 
       for (const d of deletedDocs) {
         const dData = d.data();
         const delId = String(dData?.id || d.id || "").trim();
-        const delName = String(dData?.name || "").trim().toLowerCase();
-        if (delId) {
-          tombstoneSet.add(delId.toLowerCase());
-          if (!deletedExercises.includes(delId)) deletedExercises.push(delId);
-        }
-        if (delName) {
-          tombstoneSet.add(delName);
-          if (!deletedExercises.includes(delName)) deletedExercises.push(delName);
-        }
+        if (!isCustomExerciseId(delId)) continue;
+        tombstoneSet.add(delId.toLowerCase());
+        if (!deletedExercises.includes(delId)) deletedExercises.push(delId);
       }
 
       const isTombstonedServer = buildTombstoneMatcher(tombstoneSet);
@@ -4137,14 +4106,10 @@ async function syncCustomMediaFromCloud(): Promise<{ data: Record<string, any>; 
         const t = u.trim().toLowerCase();
         return Boolean(t && t !== "none" && t !== "deleted" && t !== "null");
       };
-      const sanitizeOverrideEntry = (entry: any, keyHint = "") => {
+      const sanitizeOverrideEntry = (entry: any, canonicalId: string) => {
         if (!entry || typeof entry !== "object") return entry;
-        let cleaned = { ...entry };
+        const cleaned: any = { ...entry, id: canonicalId };
         delete cleaned.isMediaDeleted;
-        const effectiveKey = keyHint || String(cleaned.id || cleaned.exerciseId || "");
-        if (isLegacyNonCustomExGifEntry(effectiveKey, cleaned)) {
-          cleaned = stripMediaFields(cleaned);
-        }
         const validMedia = [cleaned.customMediaUrl, cleaned.gifUrl, cleaned.imageUrl, cleaned.originalUrlOrBase64].find(isValidServerMedia) || "";
         if (validMedia) {
           cleaned.customMediaUrl = validMedia;
@@ -4157,7 +4122,7 @@ async function syncCustomMediaFromCloud(): Promise<{ data: Record<string, any>; 
             }
           }
         }
-        const derivedName = deriveExerciseNameFromEntry(effectiveKey, cleaned);
+        const derivedName = deriveExerciseNameFromEntry(canonicalId, cleaned);
         if (derivedName) {
           cleaned.name = derivedName;
           const meta = inferExerciseMetadataFromName(derivedName, cleaned);
@@ -4173,96 +4138,63 @@ async function syncCustomMediaFromCloud(): Promise<{ data: Record<string, any>; 
 
       mediaDocs.forEach(d => {
         const docData = d.data();
-        const derivedMediaName = deriveExerciseNameFromEntry(d.id, docData || {});
-        if (docData?.isDeleted === true || isTombstonedServer(d.id, derivedMediaName)) return;
-        if (isLegacyNonCustomExGifEntry(d.id, docData)) return;
+        const canonicalId = isCustomExerciseId(docData?.exerciseId) ? String(docData.exerciseId).trim() : d.id;
+        if (!isCustomExerciseId(canonicalId)) return;
+        const derivedMediaName = deriveExerciseNameFromEntry(canonicalId, docData || {});
+        if (docData?.isDeleted === true || isTombstonedServer(canonicalId, derivedMediaName)) return;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl, docData?.originalUrlOrBase64].find(isValidServerMedia);
         if (mUrl) {
-          freshOverrides[d.id] = sanitizeOverrideEntry({
-            ...(freshOverrides[d.id] || {}),
+          freshOverrides[canonicalId] = sanitizeOverrideEntry({
+            ...(freshOverrides[canonicalId] || {}),
             ...docData,
             customMediaUrl: mUrl,
             gifUrl: mUrl,
             imageUrl: mUrl,
             customMediaType: docData.customMediaType || "image"
-          }, d.id);
-          if (derivedMediaName) {
-            const normName = derivedMediaName.toLowerCase().trim();
-            if (!isTombstonedServer(d.id, normName)) {
-              freshOverrides[normName] = sanitizeOverrideEntry({
-                ...(freshOverrides[normName] || {}),
-                ...docData,
-                name: derivedMediaName,
-                customMediaUrl: mUrl,
-                gifUrl: mUrl,
-                imageUrl: mUrl,
-                customMediaType: docData.customMediaType || "image"
-              }, d.id);
-            }
-          }
+          }, canonicalId);
         }
       });
 
       exDocs.forEach(d => {
         const docData = d.data();
-        const derivedExName = deriveExerciseNameFromEntry(d.id, docData || {});
-        if (docData?.isDeleted === true || isTombstonedServer(d.id, derivedExName)) return;
+        const canonicalId = isCustomExerciseId(docData?.id) ? String(docData.id).trim() : d.id;
+        if (!isCustomExerciseId(canonicalId)) return;
+        const derivedExName = deriveExerciseNameFromEntry(canonicalId, docData || {});
+        if (docData?.isDeleted === true || isTombstonedServer(canonicalId, derivedExName)) return;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl].find(isValidServerMedia);
         if (docData && (mUrl || docData.isCustom || derivedExName)) {
-          freshOverrides[d.id] = sanitizeOverrideEntry({
-            ...(freshOverrides[d.id] || {}),
+          freshOverrides[canonicalId] = sanitizeOverrideEntry({
+            ...(freshOverrides[canonicalId] || {}),
             ...docData,
             ...(derivedExName ? { name: derivedExName } : {}),
             ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-          }, d.id);
-          if (derivedExName) {
-            const normName = derivedExName.toLowerCase().trim();
-            if (!isTombstonedServer(d.id, normName)) {
-              freshOverrides[normName] = sanitizeOverrideEntry({
-                ...(freshOverrides[normName] || {}),
-                ...docData,
-                name: derivedExName,
-                ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-              }, d.id);
-            }
-          }
+          }, canonicalId);
         }
       });
 
       genDocs.forEach(d => {
         const docData = d.data();
-        const derivedGenName = deriveExerciseNameFromEntry(d.id, docData || {});
-        if (docData?.isDeleted === true || isTombstonedServer(d.id, derivedGenName)) return;
+        const canonicalId = isCustomExerciseId(docData?.id) ? String(docData.id).trim() : d.id;
+        if (!isCustomExerciseId(canonicalId)) return;
+        const derivedGenName = deriveExerciseNameFromEntry(canonicalId, docData || {});
+        if (docData?.isDeleted === true || isTombstonedServer(canonicalId, derivedGenName)) return;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl].find(isValidServerMedia);
         if (docData && (mUrl || docData.isCustom || derivedGenName)) {
-          freshOverrides[d.id] = sanitizeOverrideEntry({
-            ...(freshOverrides[d.id] || {}),
+          freshOverrides[canonicalId] = sanitizeOverrideEntry({
+            ...(freshOverrides[canonicalId] || {}),
             ...docData,
             ...(derivedGenName ? { name: derivedGenName } : {}),
             isCustom: true,
             ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-          }, d.id);
-          if (derivedGenName) {
-            const normName = derivedGenName.toLowerCase().trim();
-            if (!isTombstonedServer(d.id, normName)) {
-              freshOverrides[normName] = sanitizeOverrideEntry({
-                ...(freshOverrides[normName] || {}),
-                ...docData,
-                name: derivedGenName,
-                isCustom: true,
-                ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-              }, d.id);
-            }
-          }
+          }, canonicalId);
         }
       });
 
-      // Merge cloud authority over cached overrides, strip tombstones & any stale placeholder GIF masks
-      const mergedData: Record<string, any> = { ...baseData, ...freshOverrides };
+      const mergedData: Record<string, any> = filterOverridesToCustomOnly({ ...baseData, ...freshOverrides });
       for (const k of Object.keys(mergedData)) {
         const item = mergedData[k];
         const itemName = deriveExerciseNameFromEntry(k, item || {}).toLowerCase().trim();
-        if (item?.isDeleted === true || isTombstonedServer(k, itemName)) {
+        if (!isCustomExerciseId(k) || item?.isDeleted === true || isTombstonedServer(k, itemName)) {
           delete mergedData[k];
         } else {
           mergedData[k] = sanitizeOverrideEntry(item, k);
@@ -4323,18 +4255,47 @@ app.get("/api/exercises/custom-media", async (req, res) => {
   }
 });
 
+// GET deduplication check for uploaded GIF/media by SHA-256 hash
+app.get("/api/media/check-duplicate", (req, res) => {
+  const hash = String(req.query.hash || "").trim().toLowerCase();
+  if (!hash) return res.json({ exists: false });
+  const hashIndex = getMediaHashIndex();
+  if (hashIndex[hash]) {
+    return res.json({ exists: true, url: hashIndex[hash], sha256: hash });
+  }
+  return res.json({ exists: false });
+});
+
+// POST register a SHA-256 media URL mapping (called after direct client Firebase Storage upload)
+app.post("/api/media/register-hash", requireAdmin, (req, res) => {
+  const sha256 = String(req.body?.sha256 || "").trim().toLowerCase();
+  const url = String(req.body?.url || "").trim();
+  if (sha256 && url) {
+    setMediaHashMapping(sha256, url);
+  }
+  return res.json({ success: true });
+});
+
 async function uploadFileToFirebaseStorageServer(
   buffer: Buffer,
   mimeType: string,
   filename: string,
-  userToken?: string
+  userToken?: string,
+  explicitSha256?: string
 ): Promise<string | null> {
+  const sha256 = explicitSha256 || crypto.createHash("sha256").update(buffer).digest("hex");
+  const existingUrl = getMediaHashIndex()[sha256];
+  if (existingUrl) {
+    return existingUrl;
+  }
+
   const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
   const saToken = (await getMetadataServiceAccountToken()) || "";
   const token = saToken || userToken || "";
 
-  const cleanFilename = filename.replace(/[^a-zA-Z0-9_.-]/g, "_");
-  const encodedName = encodeURIComponent(`uploads/${cleanFilename}`);
+  const ext = filename.includes(".") ? filename.split(".").pop()!.replace(/[^a-zA-Z0-9]/g, "") : "bin";
+  const deterministicFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
+  const encodedName = encodeURIComponent(`uploads/${deterministicFilename}`);
   const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?name=${encodedName}&uploadType=media`;
 
   try {
@@ -4354,8 +4315,9 @@ async function uploadFileToFirebaseStorageServer(
     if (uploadRes.ok) {
       const data: any = await uploadRes.json();
       const downloadToken = data.downloadTokens || data.token || "permanent";
-      const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media&token=${downloadToken}&v=${Date.now()}`;
-      console.log(`[Server Cloud Storage OK] Uploaded permanent image URL: ${publicUrl}`);
+      const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media&token=${downloadToken}`;
+      setMediaHashMapping(sha256, publicUrl);
+      console.log(`[Server Cloud Storage OK] Uploaded deduplicated URL: ${publicUrl}`);
       return publicUrl;
     } else if (saToken && (uploadRes.status === 401 || uploadRes.status === 403)) {
       markMetadataRestPermissionDenied(uploadRes.status);
@@ -4369,14 +4331,14 @@ async function uploadFileToFirebaseStorageServer(
   return null;
 }
 
-// POST endpoint to handle base64 image uploads permanently to Firebase Storage
+// POST endpoint to handle base64 image uploads permanently to Firebase Storage (with SHA-256 deduplication)
 app.post("/api/media/upload", async (req: any, res: any) => {
   try {
     const authHeader = req.headers.authorization;
     const reqToken = authHeader && authHeader.startsWith("Bearer ") ? authHeader.split("Bearer ")[1].trim() : undefined;
 
     const payloadData = req.body.fileData || req.body.data;
-    const { filename = `upload_${Date.now()}`, mimeType = "image/png", exerciseId } = req.body;
+    const { filename = `upload_${Date.now()}`, mimeType = "image/png", exerciseId, sha256: bodySha256 } = req.body;
     if (!payloadData) {
       return res.status(400).json({ success: false, error: "Missing required 'fileData' (base64 string or URL)." });
     }
@@ -4393,6 +4355,13 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     const detectedMime = match[1] || mimeType;
     const base64Content = match[2];
     const buffer = Buffer.from(base64Content, "base64");
+    const sha256 = (typeof bodySha256 === "string" && bodySha256.trim()) || crypto.createHash("sha256").update(buffer).digest("hex");
+
+    // Reuse existing deduplicated URL if this exact GIF/file bytes were already uploaded
+    const duplicateHit = getMediaHashIndex()[sha256];
+    if (duplicateHit) {
+      return res.json({ success: true, url: duplicateHit, deduplicated: true, sha256 });
+    }
 
     let ext = "png";
     if (detectedMime.includes("gif")) ext = "gif";
@@ -4400,8 +4369,8 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     else if (detectedMime.includes("mp4")) ext = "mp4";
     else if (detectedMime.includes("webp")) ext = "webp";
 
-    const fullFilename = `${filename}_${Date.now()}.${ext}`;
-    const cloudUrl = await uploadFileToFirebaseStorageServer(buffer, detectedMime, fullFilename, reqToken);
+    const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
+    const cloudUrl = await uploadFileToFirebaseStorageServer(buffer, detectedMime, fullFilename, reqToken, sha256);
 
     if (cloudUrl) {
       let firestoreSaved = true;
@@ -4411,31 +4380,30 @@ app.post("/api/media/upload", async (req: any, res: any) => {
           customMediaUrl: cloudUrl,
           gifUrl: cloudUrl,
           imageUrl: cloudUrl,
+          sha256,
           customMediaType: detectedMime.includes("video") ? "video" : "image",
           updatedAt: new Date().toISOString()
         }, true, reqToken);
         firestoreSaved = fsRes.success === true;
       }
-      return res.json({ success: true, url: cloudUrl, storage: "firebase", firestoreSaved });
+      return res.json({ success: true, url: cloudUrl, storage: "firebase", firestoreSaved, sha256 });
     }
 
-    // Direct Static File Storage fallback on local disk (non-durable on ephemeral containers)
+    // Write once to ASSETS_DIR (no redundant duplicate copy in public/assets)
     const localFilePath = path.join(ASSETS_DIR, fullFilename);
-    fs.writeFileSync(localFilePath, buffer);
-    const publicAssetsDir = path.join(process.cwd(), "public", "assets");
-    if (!fs.existsSync(publicAssetsDir)) {
-      fs.mkdirSync(publicAssetsDir, { recursive: true });
+    if (!fs.existsSync(localFilePath)) {
+      fs.writeFileSync(localFilePath, buffer);
     }
-    fs.writeFileSync(path.join(publicAssetsDir, fullFilename), buffer);
 
     const staticLocalUrl = `/assets/${fullFilename}`;
-    console.warn(`[Media Upload Server Notice] Firebase Storage REST unavailable; wrote ephemeral local fallback asset: ${staticLocalUrl}`);
+    setMediaHashMapping(sha256, staticLocalUrl);
     return res.json({
       success: true,
       url: staticLocalUrl,
       storage: "local_fallback",
       firestoreSaved: false,
-      warning: "Cloud Storage upload could not be confirmed; asset saved on server disk cache only."
+      sha256,
+      warning: "Cloud Storage upload could not be confirmed; asset saved on deduplicated server cache."
     });
   } catch (err: any) {
     console.error("Error in /api/media/upload:", err);
@@ -4447,14 +4415,12 @@ app.post("/api/media/upload", async (req: any, res: any) => {
 app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res: any) => {
   let { exerciseId, customMediaUrl, customMediaType } = req.body;
 
-  // Restrict manually uploading GIF/media to authorized administrators
   const userEmail = req.user?.email?.toLowerCase().trim() || "";
   const isAuthorizedAdmin = req.user && (
     req.user.role === "admin" ||
     isServerAdminEmail(userEmail)
   );
   if (!isAuthorizedAdmin) {
-    console.warn(`[Security Infringement Blocked] User with email ${req.user?.email} attempted custom media upload.`);
     return res.status(403).json({ success: false, error: "Only authorized administrators are permitted to upload custom GIF/media assets." });
   }
 
@@ -4462,7 +4428,7 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
     return res.status(400).json({ success: false, error: "Exercise ID is required." });
   }
 
-  const matchedEx = EXERCISES.find(e => e.id === exerciseId);
+  const matchedEx = findCustomOverrideByIdOrName(exerciseId);
 
   try {
     const overrides: Record<string, any> = { ...getCachedOverridesMap() };
@@ -4550,7 +4516,7 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
       }
 
       // Save permanent HTTPS cloud URL to Firestore exercise_media and exercises collections
-      const targetEx = EXERCISES.find(e => e.id === exerciseId);
+      const targetEx = findCustomOverrideByIdOrName(exerciseId);
       const mediaWrite = await setServerFirestoreDoc("exercise_media", exerciseId, {
         exerciseId,
         exerciseName: targetEx?.name || exerciseId,
@@ -4600,16 +4566,9 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
 
       overrides[exerciseId] = {
         ...(overrides[exerciseId] || {}),
+        id: exerciseId,
         ...mediaPayload
       };
-
-      if (matchedEx && matchedEx.name) {
-        const normName = matchedEx.name.toLowerCase().trim();
-        overrides[normName] = {
-          ...(overrides[normName] || {}),
-          ...mediaPayload
-        };
-      }
     }
 
     setCachedOverridesMap(overrides);
@@ -4633,6 +4592,180 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
   } catch (error: any) {
     console.error("Failed to save custom exercise media:", error);
     res.status(500).json({ success: false, error: "Failed to save custom exercise media: " + error.message });
+  }
+});
+
+// POST bulk-delete / clear custom GIF media across multiple exercises & program schedules in one atomic pass
+app.post("/api/exercises/bulk-delete-media", requireAdmin, async (req: any, res: any) => {
+  const rawIds = req.body?.exerciseIds;
+  const resetProgramScheduleGifs = req.body?.resetProgramScheduleGifs !== false;
+
+  if (!Array.isArray(rawIds) || rawIds.length === 0) {
+    return res.status(400).json({ success: false, error: "exerciseIds array with at least one ID is required." });
+  }
+
+  const targetIds = Array.from(
+    new Set(
+      rawIds
+        .map((id: any) => String(id || "").trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 500);
+
+  if (targetIds.length === 0) {
+    return res.status(400).json({ success: false, error: "No valid exercise IDs supplied." });
+  }
+
+  try {
+    const nowIso = new Date().toISOString();
+    const overrides: Record<string, any> = { ...getCachedOverridesMap() };
+    const matchTokens = new Set<string>();
+    const clearedIds: string[] = [];
+    let firestoreOk = true;
+    let quotaDegraded = false;
+
+    for (const exerciseId of targetIds) {
+      const matchedEx = findCustomOverrideByIdOrName(exerciseId);
+      matchTokens.add(exerciseId.toLowerCase());
+      if (matchedEx?.name) {
+        matchTokens.add(matchedEx.name.toLowerCase().trim());
+      }
+
+      const mediaWrite = await setServerFirestoreDoc(
+        "exercise_media",
+        exerciseId,
+        {
+          exerciseId,
+          exerciseName: matchedEx?.name || exerciseId,
+          originalUrlOrBase64: null,
+          customMediaUrl: "",
+          gifUrl: "",
+          imageUrl: "",
+          isMediaDeleted: false,
+          updatedAt: nowIso
+        },
+        true,
+        req.authToken
+      );
+
+      if (!mediaWrite.success) {
+        if (isQuotaErrorText(mediaWrite.error) || isFirestoreQuotaBlocked()) {
+          firestoreOk = false;
+          quotaDegraded = true;
+        } else {
+          console.warn(`[Bulk Delete Media Notice] exercise_media clear failed for ${exerciseId}:`, mediaWrite.error);
+        }
+      }
+
+      setServerFirestoreDoc(
+        "exercises",
+        exerciseId,
+        {
+          id: exerciseId,
+          customMediaUrl: "",
+          updatedAt: nowIso
+        },
+        true,
+        req.authToken
+      ).catch(() => {});
+
+      if (overrides[exerciseId]) {
+        const cleaned = { ...overrides[exerciseId] };
+        delete cleaned.customMediaUrl;
+        delete cleaned.isMediaDeleted;
+        delete cleaned.gifUrl;
+        delete cleaned.imageUrl;
+        cleaned.updatedAt = nowIso;
+        overrides[exerciseId] = cleaned;
+      }
+      clearedIds.push(exerciseId);
+    }
+
+    setCachedOverridesMap(overrides);
+    lastCustomMediaCloudSync = Date.now();
+    customMediaRevision++;
+
+    let touchedPrograms: string[] = [];
+    if (resetProgramScheduleGifs && matchTokens.size > 0) {
+      try {
+        const { overrides: allOverrides } = await loadAuthoritativeProgramOverrides(req.authToken);
+        const isTargetItem = (item: any) => {
+          if (!item || typeof item !== "object") return false;
+          const itemId = String(item.id || item.exerciseId || "").toLowerCase().trim();
+          const itemName = String(item.exerciseName || item.name || "").toLowerCase().trim();
+          return (itemId && matchTokens.has(itemId)) || (itemName && matchTokens.has(itemName));
+        };
+        const resetList = (list: any[]) =>
+          Array.isArray(list)
+            ? list.map((item) => {
+                if (!isTargetItem(item)) return item;
+                return {
+                  ...item,
+                  customMediaUrl: "",
+                  gifUrl: "",
+                  imageUrl: "",
+                  gifClearedByAdmin: true,
+                  gifUpdatedAt: nowIso
+                };
+              })
+            : list;
+
+        for (const progKey of Object.keys(allOverrides)) {
+          const progData = allOverrides[progKey];
+          if (!progData || typeof progData !== "object") continue;
+          let progTouched = false;
+          for (const dayKey of Object.keys(progData)) {
+            const dayData = progData[dayKey];
+            if (!dayData || typeof dayData !== "object") continue;
+            const checkAndUpdate = (arr?: any[]) => {
+              if (!Array.isArray(arr)) return arr;
+              if (arr.some(isTargetItem)) {
+                progTouched = true;
+                return resetList(arr);
+              }
+              return arr;
+            };
+            dayData.exercises = checkAndUpdate(dayData.exercises);
+            dayData.beginnerExercises = checkAndUpdate(dayData.beginnerExercises);
+            dayData.intermediateExercises = checkAndUpdate(dayData.intermediateExercises);
+            dayData.advancedExercises = checkAndUpdate(dayData.advancedExercises);
+            if (dayData.levels && typeof dayData.levels === "object") {
+              dayData.levels.beginner = checkAndUpdate(dayData.levels.beginner);
+              dayData.levels.intermediate = checkAndUpdate(dayData.levels.intermediate);
+              dayData.levels.advanced = checkAndUpdate(dayData.levels.advanced);
+            }
+          }
+          if (progTouched) touchedPrograms.push(progKey);
+        }
+
+        if (touchedPrograms.length > 0) {
+          await persistProgramOverridesToCloud(allOverrides, req.user?.email || "admin", touchedPrograms, req.authToken).catch(() => {});
+        }
+      } catch (schedErr) {
+        console.warn("[Bulk Delete Media] Schedule reset notice:", schedErr);
+      }
+    }
+
+    logAdminActivityOnFirebase(
+      req.user?.email || "",
+      req.user?.uid || "",
+      "BULK_MEDIA_DELETE",
+      `Admin cleared custom GIFs for ${clearedIds.length} exercises`,
+      { clearedIds, touchedPrograms },
+      req.authToken
+    ).catch(() => {});
+
+    return res.json({
+      success: true,
+      firestoreOk,
+      quotaDegraded,
+      clearedCount: clearedIds.length,
+      clearedIds,
+      touchedPrograms
+    });
+  } catch (error: any) {
+    console.error("Failed bulk-delete-media:", error);
+    return res.status(500).json({ success: false, error: "Failed to bulk delete GIF media: " + error.message });
   }
 });
 
@@ -4708,14 +4841,7 @@ app.post("/api/exercises/update", requireAdmin, async (req: any, res) => {
 
     console.log(`[Update OK] Updated exercise ${exerciseId} with new metadata.`);
 
-    overrides[exerciseId] = nextEntry;
-    if (cleanUpdates.name) {
-      const normName = String(cleanUpdates.name).toLowerCase().trim();
-      overrides[normName] = {
-        ...(overrides[normName] || {}),
-        ...cleanUpdates
-      };
-    }
+    overrides[exerciseId] = { id: exerciseId, ...nextEntry };
 
     setCachedOverridesMap(overrides);
     lastCustomMediaCloudSync = Date.now();
@@ -4774,25 +4900,16 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
     } catch {}
     const isTombstonedCreate = buildTombstoneMatcher(tombstoneSet);
 
-    // 1. Check if workout already exists in master library (unless deleted/tombstoned or upsertIfExists requested)
-    const existingMaster = EXERCISES.find(e => e.name && e.name.trim().toLowerCase() === cleanName);
-    const isMasterTombstoned = existingMaster
-      ? isTombstonedCreate(existingMaster.id, existingMaster.name)
-      : isTombstonedCreate(undefined, cleanName);
-    if (existingMaster && !isMasterTombstoned && !workout.upsertIfExists) {
-      return res.status(409).json({
-        success: false,
-        existingExercise: existingMaster,
-        error: `Workout already exists: A workout named "${existingMaster.name}" already exists in the exercise library.`
-      });
-    }
-
+    // 1. Ensure custom exercises always use custom_ex_ ID prefix
     const validExplicitGif = [workout.customMediaUrl, workout.gifUrl, workout.imageUrl].find(
       (u: any) => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
     ) || "";
-    const resolvedGif = validExplicitGif || getExerciseGifUrl(workout.name.trim(), workout.category || "") || "";
+    const resolvedGif = validExplicitGif || "";
 
-    const newId = workout.id || (isMasterTombstoned && existingMaster ? existingMaster.id : `custom_ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`);
+    const rawNewId = String(workout.id || "").trim();
+    const newId = isCustomExerciseId(rawNewId)
+      ? rawNewId
+      : `custom_ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const fullWorkout = {
       ...workout,
       name: workout.name.trim(),
@@ -4901,11 +5018,8 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
       console.warn("[Workout Create] Tombstone cleanup warning:", tombErr);
     }
 
-    // 5. Update RAM & disk cache cleanly
+    // 5. Update RAM & disk cache cleanly (canonical custom_ex_* key only)
     overrides[newId] = fullWorkout;
-    if (cleanName) {
-      overrides[cleanName] = fullWorkout;
-    }
     setCachedOverridesMap(overrides);
     lastCustomMediaCloudSync = Date.now();
     customMediaRevision++;
@@ -4944,7 +5058,7 @@ app.post("/api/exercises/delete", requireAdmin, async (req: any, res) => {
     // Capture complete snapshot prior to removal so admin can safely restore later
     let archivedSnapshot: any = exerciseSnapshot && typeof exerciseSnapshot === "object" ? exerciseSnapshot : null;
     if (!archivedSnapshot && exerciseId) {
-      const existingMaster = EXERCISES.find(e => e.id === exerciseId || (cleanName && e.name?.toLowerCase().trim() === cleanName));
+      const existingMaster = findCustomOverrideByIdOrName(exerciseId);
       if (existingMaster) {
         archivedSnapshot = { ...existingMaster };
       } else {
@@ -5097,9 +5211,9 @@ app.post("/api/exercises/restore", requireAdmin, async (req: any, res) => {
     });
 
     const recordData = matched?.data() || {};
-    const restoredId = String(recordData.id || exerciseId || matched?.id || `restored_${Date.now()}`).replace(/[\/\s]/g, "_");
+    const restoredId = String(recordData.id || exerciseId || matched?.id || `custom_ex_${Date.now()}`).replace(/[\/\s]/g, "_");
     const restoredName = String(recordData.name || exerciseName || recordData.archivedExercise?.name || restoredId).trim();
-    const masterMatch = EXERCISES.find((e) => e.id === restoredId || e.name.toLowerCase().trim() === restoredName.toLowerCase());
+    const masterMatch = findCustomOverrideByIdOrName(restoredId);
 
     const restoredExercise = {
       ...(masterMatch || {}),
@@ -5158,7 +5272,6 @@ app.post("/api/exercises/restore", requireAdmin, async (req: any, res) => {
 
       const overrides: Record<string, any> = { ...getCachedOverridesMap() };
       overrides[restoredId] = restoredExercise;
-      overrides[restoredName.toLowerCase().trim()] = restoredExercise;
       setCachedOverridesMap(overrides);
     } catch (diskErr) {
       console.warn("[Workout Restore] Local cache update notice:", diskErr);
@@ -5180,6 +5293,252 @@ app.post("/api/exercises/restore", requireAdmin, async (req: any, res) => {
   } catch (err: any) {
     console.error("Failed to restore exercise:", err);
     res.status(500).json({ success: false, error: err?.message || "Failed to restore exercise." });
+  }
+});
+
+// Helper & Admin Endpoint: Permanent cleanup of ALL imported/non-custom_ex_ exercises & orphaned GIFs across Local, Firestore, and Firebase Storage
+async function runImportedExerciseAndGifPurge(userToken?: string): Promise<{
+  removedOverrides: number;
+  removedDeletedTombstones: number;
+  deletedFirestoreDocs: number;
+  deletedStorageFiles: number;
+  deletedLocalFiles: number;
+  preservedCustomCount: number;
+}> {
+  let removedOverrides = 0;
+  let removedDeletedTombstones = 0;
+  let deletedFirestoreDocs = 0;
+  let deletedStorageFiles = 0;
+  let deletedLocalFiles = 0;
+
+  // 1. Clean RAM & Disk overrides JSON strictly to custom_ex_* keys
+  const rawOverrides = (() => {
+    try {
+      if (fs.existsSync(OVERRIDES_FILE_PATH)) {
+        return JSON.parse(fs.readFileSync(OVERRIDES_FILE_PATH, "utf-8") || "{}");
+      }
+    } catch {}
+    return getCachedOverridesMap();
+  })();
+  const cleanOverrides = filterOverridesToCustomOnly(rawOverrides);
+  removedOverrides = Math.max(0, Object.keys(rawOverrides || {}).length - Object.keys(cleanOverrides).length);
+  setCachedOverridesMap(cleanOverrides);
+
+  // Build set of ALL preserved URLs used by any custom_ex_* record so we NEVER touch their files
+  const preservedUrls = new Set<string>();
+  const addPreservedUrl = (u?: any) => {
+    if (typeof u !== "string" || !u.trim()) return;
+    const trimmed = u.trim();
+    preservedUrls.add(trimmed);
+    preservedUrls.add(trimmed.split("?")[0]);
+    try {
+      const m = trimmed.match(/\/o\/([^?]+)/);
+      if (m?.[1]) preservedUrls.add(decodeURIComponent(m[1]));
+    } catch {}
+  };
+  for (const val of Object.values<any>(cleanOverrides)) {
+    addPreservedUrl(val?.customMediaUrl);
+    addPreservedUrl(val?.gifUrl);
+    addPreservedUrl(val?.imageUrl);
+    addPreservedUrl(val?.originalUrlOrBase64);
+  }
+
+  // 2. Clean custom_deleted_exercises.json strictly to custom_ex_* tombstones
+  try {
+    const rawDel = fs.existsSync(DELETED_EXERCISES_FILE_PATH)
+      ? JSON.parse(fs.readFileSync(DELETED_EXERCISES_FILE_PATH, "utf-8") || "[]")
+      : getCachedDeletedList();
+    const arr = Array.isArray(rawDel) ? rawDel : Object.values(rawDel || {});
+    const cleanDel = Array.from(new Set(arr.filter((x: any) => typeof x === "string" && isCustomExerciseId(x))));
+    removedDeletedTombstones = Math.max(0, arr.length - cleanDel.length);
+    setCachedDeletedList(cleanDel, true);
+  } catch {}
+
+  // 3. Clean Cloud Firestore collections (exercises, generated_exercises, exercise_media, assets_manifest, deleted_exercises)
+  const importedMediaUrlsToCheck = new Set<string>();
+  if (userToken || !metadataRestDisabled) {
+    const collectionsToClean = [
+      "exercises",
+      "generated_exercises",
+      "exercise_media",
+      "assets_manifest",
+      "deleted_exercises"
+    ];
+
+    for (const colName of collectionsToClean) {
+      try {
+        const docs = await getServerFirestoreCollection(colName, userToken);
+        for (const d of docs) {
+          const dd = d.data() || {};
+          const canonicalId = isCustomExerciseId(dd.id)
+            ? String(dd.id).trim()
+            : isCustomExerciseId(dd.exerciseId)
+            ? String(dd.exerciseId).trim()
+            : isCustomExerciseId(dd.assetId)
+            ? String(dd.assetId).trim()
+            : d.id;
+
+          if (isCustomExerciseId(canonicalId)) {
+            addPreservedUrl(dd.customMediaUrl);
+            addPreservedUrl(dd.gifUrl);
+            addPreservedUrl(dd.imageUrl);
+            addPreservedUrl(dd.mediaUrl);
+            addPreservedUrl(dd.url);
+            addPreservedUrl(dd.originalUrlOrBase64);
+          } else {
+            // Imported / non-custom_ex_ record: collect candidate media URLs for orphaned file check, then delete Firestore doc
+            [dd.customMediaUrl, dd.gifUrl, dd.imageUrl, dd.mediaUrl, dd.url, dd.originalUrlOrBase64].forEach((u) => {
+              if (typeof u === "string" && u.trim()) importedMediaUrlsToCheck.add(u.trim());
+            });
+            const delRes = await deleteServerFirestoreDoc(colName, d.id, userToken);
+            if (delRes.success) deletedFirestoreDocs++;
+          }
+        }
+      } catch (colErr) {
+        console.warn(`[Purge Imported] Collection ${colName} cleanup notice:`, colErr);
+      }
+    }
+
+    // Also sanitize legacy system_settings/exercise_overrides if present
+    try {
+      const legacyDoc = await getServerFirestoreDoc("system_settings", "exercise_overrides", userToken);
+      if (legacyDoc.exists && legacyDoc.data()) {
+        const cleanedLegacy = filterOverridesToCustomOnly(legacyDoc.data() || {});
+        await setServerFirestoreDoc("system_settings", "exercise_overrides", {
+          ...cleanedLegacy,
+          _updatedAt: new Date().toISOString(),
+          _cleanedBy: "purge_imported_v2"
+        }, false, userToken);
+      }
+    } catch {}
+  }
+
+  // 4. Clean local ephemeral /assets directory safely (never touch public/images, public/assets/aistudio, icons, or custom_ex_ assets)
+  try {
+    const isImportedFilename = (fname: string) => {
+      const l = fname.toLowerCase();
+      if (l.includes("custom_ex_")) return false;
+      return (
+        l.startsWith("exercise-") ||
+        l.startsWith("exercise_") ||
+        l.startsWith("media_exercise") ||
+        l.startsWith("ex_") ||
+        l.startsWith("stretch-")
+      );
+    };
+    for (const dir of [ASSETS_DIR]) {
+      if (!fs.existsSync(dir)) continue;
+      for (const fname of fs.readdirSync(dir)) {
+        const fullPath = path.join(dir, fname);
+        if (!fs.statSync(fullPath).isFile()) continue;
+        const relUrl = `/assets/${fname}`;
+        if (preservedUrls.has(relUrl)) continue;
+        if (isImportedFilename(fname) || importedMediaUrlsToCheck.has(relUrl)) {
+          fs.unlinkSync(fullPath);
+          deletedLocalFiles++;
+        }
+      }
+    }
+  } catch (fsCleanErr) {
+    console.warn("[Purge Imported] Local /assets cleanup notice:", fsCleanErr);
+  }
+
+  // 5. Clean confirmed orphaned imported GIFs in Firebase Storage (never touch custom_ex_*, products, users, pdfs)
+  if (userToken || !metadataRestDisabled) {
+    try {
+      const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
+      const token = userToken || (await getMetadataServiceAccountToken()) || "";
+      if (token) {
+        for (const prefix of ["exercises/", "uploads/"]) {
+          let pageToken = "";
+          do {
+            const qs = new URLSearchParams({ prefix, maxResults: "500" });
+            if (pageToken) qs.set("pageToken", pageToken);
+            const listRes = await fetch(`https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?${qs.toString()}`, {
+              headers: { "Authorization": `Bearer ${token}` }
+            });
+            if (!listRes.ok) break;
+            const listJson: any = await listRes.json().catch(() => ({}));
+            const items: any[] = Array.isArray(listJson.items) ? listJson.items : [];
+            for (const item of items) {
+              const objName = String(item.name || "");
+              if (!objName || objName.includes("custom_ex_") || preservedUrls.has(objName)) continue;
+
+              const base = path.basename(objName).toLowerCase();
+              const isImportedObjectPath =
+                objName.startsWith("exercises/exercise-") ||
+                objName.startsWith("exercises/exercise_") ||
+                objName.startsWith("exercises/ex_") ||
+                objName.startsWith("exercises/stretch-") ||
+                base.startsWith("media_exercise") ||
+                base.startsWith("exercise-") ||
+                base.startsWith("exercise_exercise");
+
+              const matchesImportedUrl = Array.from(importedMediaUrlsToCheck).some((u) => {
+                if (preservedUrls.has(u) || preservedUrls.has(u.split("?")[0])) return false;
+                return u.includes(encodeURIComponent(objName)) || u.includes(objName);
+              });
+
+              if (isImportedObjectPath || matchesImportedUrl) {
+                const delObjRes = await fetch(
+                  `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(objName)}`,
+                  { method: "DELETE", headers: { "Authorization": `Bearer ${token}` } }
+                );
+                if (delObjRes.ok || delObjRes.status === 404) {
+                  deletedStorageFiles++;
+                }
+              }
+            }
+            pageToken = listJson.nextPageToken || "";
+          } while (pageToken);
+        }
+      }
+    } catch (storageErr) {
+      console.warn("[Purge Imported] Firebase Storage cleanup notice:", storageErr);
+    }
+  }
+
+  // 6. Clean media hash index so deleted imported URLs aren't retained
+  try {
+    const currentIndex = getMediaHashIndex();
+    const nextIndex: Record<string, string> = {};
+    for (const [h, url] of Object.entries(currentIndex)) {
+      if (preservedUrls.has(url) || preservedUrls.has(url.split("?")[0])) {
+        nextIndex[h] = url;
+      }
+    }
+    cachedMediaHashIndex = nextIndex;
+    scheduleAsyncJsonWrite(MEDIA_HASH_INDEX_PATH, nextIndex);
+  } catch {}
+
+  customMediaRevision++;
+  lastCustomMediaCloudSync = Date.now();
+
+  return {
+    removedOverrides,
+    removedDeletedTombstones,
+    deletedFirestoreDocs,
+    deletedStorageFiles,
+    deletedLocalFiles,
+    preservedCustomCount: Object.keys(cleanOverrides).length
+  };
+}
+
+app.post("/api/admin/exercises/purge-imported", requireAdmin, async (req: any, res) => {
+  try {
+    const result = await runImportedExerciseAndGifPurge(req.authToken);
+    logAdminActivityOnFirebase(
+      req.user?.email || "",
+      req.user?.uid || "",
+      "PURGE_IMPORTED_EXERCISES",
+      `Purged imported exercises & orphaned GIFs (${result.deletedFirestoreDocs} Firestore docs, ${result.deletedStorageFiles} Storage files). Preserved ${result.preservedCustomCount} custom_ex_ exercises.`,
+      result,
+      req.authToken
+    ).catch(() => {});
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    console.error("Failed purging imported exercises:", err);
+    return res.status(500).json({ success: false, error: err?.message || "Failed to purge imported exercises." });
   }
 });
 
@@ -5558,15 +5917,18 @@ async function syncExerciseMediaToProgramSchedules(exerciseId: string, mediaUrl:
 
     let currentProgModified = false;
 
+    const syncNowIso = new Date().toISOString();
     const updateItem = (item: any) => {
       if (!isMatch(item)) return item;
       modified = true;
       currentProgModified = true;
       return {
         ...item,
-        gifUrl: mediaUrl,
-        imageUrl: mediaUrl,
-        customMediaUrl: mediaUrl
+        gifUrl: mediaUrl || "",
+        imageUrl: mediaUrl || "",
+        customMediaUrl: mediaUrl || "",
+        gifClearedByAdmin: !mediaUrl,
+        gifUpdatedAt: syncNowIso
       };
     };
 
@@ -5769,7 +6131,7 @@ async function hydrateAllDataFromCloud() {
     console.warn("[Cloud Hydration] Program overrides hydration notice:", err);
   }
 
-  // 2. Deleted Exercises Tombstones FIRST (so tombstoned exercises never re-appear in overrides cache)
+  // 2. Deleted Exercises Tombstones FIRST (custom_ex_* only)
   const tombstoneSet = new Set<string>();
   try {
     const deletedDocs = deletedRes.status === "fulfilled" ? deletedRes.value : [];
@@ -5778,24 +6140,18 @@ async function hydrateAllDataFromCloud() {
       for (const d of deletedDocs) {
         const dData = d.data();
         const delId = String(dData?.id || d.id || "").trim();
-        const delName = String(dData?.name || "").toLowerCase().trim();
-        if (delId) {
-          tombstoneSet.add(delId.toLowerCase());
-          if (!currentDeleted.includes(delId)) currentDeleted.push(delId);
-        }
-        if (delName) {
-          tombstoneSet.add(delName);
-          if (!currentDeleted.includes(delName)) currentDeleted.push(delName);
-        }
+        if (!isCustomExerciseId(delId)) continue;
+        tombstoneSet.add(delId.toLowerCase());
+        if (!currentDeleted.includes(delId)) currentDeleted.push(delId);
       }
       setCachedDeletedList(currentDeleted, true);
-      console.log(`[Cloud Hydration OK] Hydrated ${deletedDocs.length} deleted exercise tombstones from Firestore.`);
+      console.log(`[Cloud Hydration OK] Hydrated ${currentDeleted.length} custom_ex_ deleted tombstones from Firestore.`);
     }
   } catch (delHydrateErr) {
     console.warn("[Cloud Hydration] Deleted exercises hydration notice:", delHydrateErr);
   }
 
-  // 3. Exercise Overrides & Catalog (Cloud Firestore authoritative, excluding tombstones & stripping placeholder GIF masks)
+  // 3. Exercise Overrides & Catalog (strictly custom_ex_* only, never resurrecting imported records)
   try {
     let cloudExerciseOverrides: Record<string, any> = {};
     const isValidHydrateMedia = (u: any): u is string => {
@@ -5804,14 +6160,10 @@ async function hydrateAllDataFromCloud() {
       return Boolean(t && t !== "none" && t !== "deleted" && t !== "null");
     };
     const isTombstonedHydrate = buildTombstoneMatcher(tombstoneSet);
-    const sanitizeHydratedEntry = (entry: any, keyHint = "") => {
+    const sanitizeHydratedEntry = (entry: any, canonicalId: string) => {
       if (!entry || typeof entry !== "object") return entry;
-      let cleaned = { ...entry };
+      const cleaned: any = { ...entry, id: canonicalId };
       delete cleaned.isMediaDeleted;
-      const effectiveKey = keyHint || String(cleaned.id || cleaned.exerciseId || "");
-      if (isLegacyNonCustomExGifEntry(effectiveKey, cleaned)) {
-        cleaned = stripMediaFields(cleaned);
-      }
       const validUrl = [cleaned.customMediaUrl, cleaned.gifUrl, cleaned.imageUrl, cleaned.originalUrlOrBase64].find(isValidHydrateMedia) || "";
       if (validUrl) {
         cleaned.customMediaUrl = validUrl;
@@ -5824,7 +6176,7 @@ async function hydrateAllDataFromCloud() {
           }
         }
       }
-      const derivedName = deriveExerciseNameFromEntry(effectiveKey, cleaned);
+      const derivedName = deriveExerciseNameFromEntry(canonicalId, cleaned);
       if (derivedName) {
         cleaned.name = derivedName;
         const meta = inferExerciseMetadataFromName(derivedName, cleaned);
@@ -5836,117 +6188,85 @@ async function hydrateAllDataFromCloud() {
       return cleaned;
     };
 
-    // 3a. exercise_media
+    // 3a. exercise_media (custom_ex_* only)
     if (mediaRes.status === "fulfilled") {
       for (const d of mediaRes.value) {
         const docData = d.data();
-        const derivedMediaName = deriveExerciseNameFromEntry(d.id, docData || {});
-        if (docData?.isDeleted === true || isTombstonedHydrate(d.id, derivedMediaName)) continue;
-        if (isLegacyNonCustomExGifEntry(d.id, docData)) continue;
+        const canonicalId = isCustomExerciseId(docData?.exerciseId) ? String(docData.exerciseId).trim() : d.id;
+        if (!isCustomExerciseId(canonicalId)) continue;
+        const derivedMediaName = deriveExerciseNameFromEntry(canonicalId, docData || {});
+        if (docData?.isDeleted === true || isTombstonedHydrate(canonicalId, derivedMediaName)) continue;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl, docData?.originalUrlOrBase64].find(isValidHydrateMedia);
         if (mUrl) {
-          const mediaEntry = {
+          cloudExerciseOverrides[canonicalId] = sanitizeHydratedEntry({
+            ...(cloudExerciseOverrides[canonicalId] || {}),
+            ...docData,
+            ...(derivedMediaName ? { name: derivedMediaName } : {}),
             customMediaUrl: mUrl,
             gifUrl: mUrl,
             imageUrl: mUrl,
             customMediaType: docData.customMediaType || "image"
-          };
-          cloudExerciseOverrides[d.id] = sanitizeHydratedEntry({
-            ...(cloudExerciseOverrides[d.id] || {}),
-            ...docData,
-            ...(derivedMediaName ? { name: derivedMediaName } : {}),
-            ...mediaEntry
-          }, d.id);
-          if (derivedMediaName) {
-            const normName = derivedMediaName.toLowerCase().trim();
-            if (!isTombstonedHydrate(d.id, normName)) {
-              cloudExerciseOverrides[normName] = sanitizeHydratedEntry({
-                ...(cloudExerciseOverrides[normName] || {}),
-                ...docData,
-                name: derivedMediaName,
-                ...mediaEntry
-              }, d.id);
-            }
-          }
+          }, canonicalId);
         }
       }
     }
 
-    // 3b. exercises
+    // 3b. exercises (custom_ex_* only)
     if (exRes.status === "fulfilled") {
       for (const d of exRes.value) {
         const docData = d.data();
-        const derivedExName = deriveExerciseNameFromEntry(d.id, docData || {});
-        if (docData?.isDeleted === true || isTombstonedHydrate(d.id, derivedExName)) continue;
+        const canonicalId = isCustomExerciseId(docData?.id) ? String(docData.id).trim() : d.id;
+        if (!isCustomExerciseId(canonicalId)) continue;
+        const derivedExName = deriveExerciseNameFromEntry(canonicalId, docData || {});
+        if (docData?.isDeleted === true || isTombstonedHydrate(canonicalId, derivedExName)) continue;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl].find(isValidHydrateMedia);
         if (docData && (mUrl || docData.isCustom || derivedExName)) {
-          cloudExerciseOverrides[d.id] = sanitizeHydratedEntry({
-            ...(cloudExerciseOverrides[d.id] || {}),
+          cloudExerciseOverrides[canonicalId] = sanitizeHydratedEntry({
+            ...(cloudExerciseOverrides[canonicalId] || {}),
             ...docData,
             ...(derivedExName ? { name: derivedExName } : {}),
             ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-          }, d.id);
-          if (derivedExName) {
-            const normName = derivedExName.toLowerCase().trim();
-            if (!isTombstonedHydrate(d.id, normName)) {
-              cloudExerciseOverrides[normName] = sanitizeHydratedEntry({
-                ...(cloudExerciseOverrides[normName] || {}),
-                ...docData,
-                name: derivedExName,
-                ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-              }, d.id);
-            }
-          }
+          }, canonicalId);
         }
       }
     }
 
-    // 3b-2. generated_exercises
+    // 3b-2. generated_exercises (custom_ex_* only)
     if (genRes.status === "fulfilled") {
       for (const d of genRes.value) {
         const docData = d.data();
-        const derivedGenName = deriveExerciseNameFromEntry(d.id, docData || {});
-        if (docData?.isDeleted === true || isTombstonedHydrate(d.id, derivedGenName)) continue;
+        const canonicalId = isCustomExerciseId(docData?.id) ? String(docData.id).trim() : d.id;
+        if (!isCustomExerciseId(canonicalId)) continue;
+        const derivedGenName = deriveExerciseNameFromEntry(canonicalId, docData || {});
+        if (docData?.isDeleted === true || isTombstonedHydrate(canonicalId, derivedGenName)) continue;
         const mUrl = [docData?.customMediaUrl, docData?.gifUrl, docData?.imageUrl].find(isValidHydrateMedia);
         if (docData && (mUrl || docData.isCustom || derivedGenName)) {
-          const entry = sanitizeHydratedEntry({
+          cloudExerciseOverrides[canonicalId] = sanitizeHydratedEntry({
+            ...(cloudExerciseOverrides[canonicalId] || {}),
             ...docData,
             ...(derivedGenName ? { name: derivedGenName } : {}),
             isCustom: true,
             ...(mUrl ? { customMediaUrl: mUrl, gifUrl: mUrl, imageUrl: mUrl } : {})
-          }, d.id);
-          cloudExerciseOverrides[d.id] = {
-            ...(cloudExerciseOverrides[d.id] || {}),
-            ...entry
-          };
-          if (derivedGenName) {
-            const normName = derivedGenName.toLowerCase().trim();
-            if (!isTombstonedHydrate(d.id, normName)) {
-              cloudExerciseOverrides[normName] = {
-                ...(cloudExerciseOverrides[normName] || {}),
-                ...entry
-              };
-            }
-          }
+          }, canonicalId);
         }
       }
     }
 
-    // 3c. legacy system_settings/exercise_overrides
+    // 3c. legacy system_settings/exercise_overrides (custom_ex_* only)
     if (legacyExRes.status === "fulfilled" && legacyExRes.value && legacyExRes.value.exists) {
       const d = legacyExRes.value.data();
       if (d && typeof d === "object") {
         const { _updatedAt, _updatedBy, ...rest } = d;
-        cloudExerciseOverrides = { ...rest, ...cloudExerciseOverrides };
+        cloudExerciseOverrides = { ...filterOverridesToCustomOnly(rest), ...cloudExerciseOverrides };
       }
     }
 
     const existingDisk = getCachedOverridesMap();
-    const mergedEx: Record<string, any> = { ...existingDisk, ...cloudExerciseOverrides };
+    const mergedEx: Record<string, any> = filterOverridesToCustomOnly({ ...existingDisk, ...cloudExerciseOverrides });
     for (const k of Object.keys(mergedEx)) {
       const item = mergedEx[k];
       const itemName = String(item?.name || item?.exerciseName || "").toLowerCase().trim();
-      if (item?.isDeleted === true || tombstoneSet.has(k.toLowerCase()) || (itemName && tombstoneSet.has(itemName))) {
+      if (!isCustomExerciseId(k) || item?.isDeleted === true || tombstoneSet.has(k.toLowerCase()) || (itemName && tombstoneSet.has(itemName))) {
         delete mergedEx[k];
       } else {
         mergedEx[k] = sanitizeHydratedEntry(item, k);
@@ -5955,7 +6275,7 @@ async function hydrateAllDataFromCloud() {
     setCachedOverridesMap(mergedEx);
     lastCustomMediaCloudSync = Date.now();
     customMediaRevision++;
-    console.log(`[Cloud Hydration OK] Hydrated ${Object.keys(mergedEx).length} active exercise overrides.`);
+    console.log(`[Cloud Hydration OK] Hydrated ${Object.keys(mergedEx).length} custom_ex_ exercises.`);
   } catch (err) {
     console.warn("[Cloud Hydration] Exercise overrides hydration error:", err);
   }
@@ -6014,10 +6334,9 @@ async function syncDeletedExercisesFromCloud(): Promise<string[] | null> {
         for (const docSnap of cloudDocs) {
           const d = typeof docSnap?.data === "function" ? docSnap.data() : docSnap;
           if (!d || d.isDeleted === false) continue;
-          const docId = docSnap?.id || d.id;
-          if (docId) cloudTombstones.push(String(docId));
-          if (d.exerciseId) cloudTombstones.push(String(d.exerciseId));
-          if (d.name) cloudTombstones.push(String(d.name).toLowerCase().trim());
+          const docId = String(docSnap?.id || d.id || "").trim();
+          if (isCustomExerciseId(docId)) cloudTombstones.push(docId);
+          if (d.exerciseId && isCustomExerciseId(String(d.exerciseId))) cloudTombstones.push(String(d.exerciseId).trim());
         }
         const merged = Array.from(new Set(cloudTombstones));
         setCachedDeletedList(merged, true);
@@ -6662,8 +6981,7 @@ app.post("/api/admin/programs/delete-and-replace", requireAdmin, async (req: any
           .map((e: any) => (e.exerciseName || e.name || "").toLowerCase().trim())
       );
 
-      const customList = Object.values(getCachedOverridesMap());
-      const masterPool = [...EXERCISES, ...customList as any[]];
+      const masterPool = getCustomExerciseList();
 
       const isHomeProg = (programId || "").toLowerCase().includes("home");
       const isGymGear = (ex: any) => {
@@ -9674,7 +9992,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
+      server: { middlewareMode: true, hmr: false, allowedHosts: true },
       appType: "spa"
     });
     app.use((req, res, next) => {

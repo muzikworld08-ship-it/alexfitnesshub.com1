@@ -1,6 +1,8 @@
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, collection, getDocs } from "firebase/firestore";
 import { storage, db, isMockFirebase, safeFirestoreSetDoc, fetchWithFirebaseAuth } from "../lib/firebase";
+import { AssetManifestService } from "../services/AssetManifestService";
+import { isCustomExerciseId } from "./exerciseHydration";
 
 export interface ExerciseMediaRecord {
   exerciseId: string;
@@ -10,8 +12,32 @@ export interface ExerciseMediaRecord {
 }
 
 /**
+ * Checks if an identical file (by SHA-256 hash) already exists in cloud storage/server index
+ * so we never store duplicate GIF files across multiple custom exercises or repeated uploads.
+ */
+async function checkDuplicateMediaByHash(sha256: string): Promise<string> {
+  if (!sha256) return "";
+  const localHit = AssetManifestService.findExistingUrlByHash(sha256);
+  if (localHit) return localHit;
+
+  try {
+    const res = await fetch(`/api/media/check-duplicate?hash=${encodeURIComponent(sha256)}`);
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data?.exists && data?.url) {
+        AssetManifestService.recordHashMapping(sha256, data.url);
+        return data.url;
+      }
+    }
+  } catch {
+    // Non-blocking deduplication lookup
+  }
+  return "";
+}
+
+/**
  * Uploads media file/blob directly to Firebase Storage (primary)
- * or backend /api/media/upload (server Firebase Storage + static assets).
+ * or backend /api/media/upload, with SHA-256 deduplication to prevent saving duplicate GIF files.
  */
 export async function uploadMediaToCloud(
   input: File | Blob | string,
@@ -29,7 +55,7 @@ export async function uploadMediaToCloud(
   const timestamp = Date.now();
 
   let fileBlob: Blob | File | null = null;
-  let filename = `exercise_${cleanId}_${timestamp}`;
+  let ext = mediaType === "video" ? "mp4" : "png";
 
   if (typeof input === "string" && input.startsWith("data:")) {
     try {
@@ -42,8 +68,7 @@ export async function uploadMediaToCloud(
       while (n--) {
         u8arr[n] = bstr.charCodeAt(n);
       }
-      const ext = mime.includes("video") ? "mp4" : mime.includes("gif") ? "gif" : "png";
-      filename += `.${ext}`;
+      ext = mime.includes("video") ? "mp4" : mime.includes("gif") ? "gif" : "png";
       fileBlob = new Blob([u8arr], { type: mime });
     } catch (e) {
       console.warn("[MediaStorage] Failed to convert data URL to Blob:", e);
@@ -51,12 +76,12 @@ export async function uploadMediaToCloud(
     }
   } else if (input instanceof File || input instanceof Blob) {
     fileBlob = input;
-    if (input instanceof File && input.name) {
-      const ext = input.name.split(".").pop() || "bin";
-      filename += `.${ext}`;
-    } else {
-      const ext = mediaType === "video" ? "mp4" : "png";
-      filename += `.${ext}`;
+    if (input instanceof File && input.name && input.name.includes(".")) {
+      ext = (input.name.split(".").pop() || ext).toLowerCase();
+    } else if (input.type.includes("gif")) {
+      ext = "gif";
+    } else if (input.type.includes("video")) {
+      ext = "mp4";
     }
   }
 
@@ -64,11 +89,26 @@ export async function uploadMediaToCloud(
     throw new Error("Invalid media payload supplied for upload.");
   }
 
-  // 1. Primary Attempt: Direct Upload to Firebase Storage
+  // 0. SHA-256 Content Deduplication Check — reuse existing GIF/video if identical bytes already exist
+  if (onProgress) onProgress(5, "Checking media deduplication index...");
+  const sha256 = await AssetManifestService.computeBlobSha256(fileBlob);
+  if (sha256) {
+    const existingUrl = await checkDuplicateMediaByHash(sha256);
+    if (existingUrl) {
+      if (onProgress) onProgress(100, "Reusing existing deduplicated cloud media!");
+      return existingUrl;
+    }
+  }
+
+  const deterministicName = sha256
+    ? `sha256_${sha256.slice(0, 24)}.${ext}`
+    : `exercise_${cleanId}_${timestamp}.${ext}`;
+
+  // 1. Primary Attempt: Direct Upload to Firebase Storage (deterministic content-addressed path avoids duplicates)
   if (storage) {
     try {
       if (onProgress) onProgress(10, "Uploading directly to Firebase Cloud Storage...");
-      const storagePath = `exercises/${cleanId}/${filename}`;
+      const storagePath = sha256 ? `exercises/shared/${deterministicName}` : `exercises/${cleanId}/${deterministicName}`;
       const storageRef = ref(storage, storagePath);
       const uploadTask = uploadBytesResumable(storageRef, fileBlob);
 
@@ -91,11 +131,15 @@ export async function uploadMediaToCloud(
       });
 
       if (downloadURL) {
-        const versionedUrl = downloadURL.includes("v=")
-          ? downloadURL
-          : `${downloadURL}${downloadURL.includes("?") ? "&" : "?"}v=${Date.now()}`;
-        console.log(`[MediaStorage OK] Permanent Firebase Storage URL created: ${versionedUrl}`);
-        return versionedUrl;
+        if (sha256) {
+          AssetManifestService.recordHashMapping(sha256, downloadURL);
+          // Register SHA-256 hash mapping with backend asynchronously so all clients share deduplication
+          fetchWithFirebaseAuth("/api/media/register-hash", {
+            method: "POST",
+            body: JSON.stringify({ sha256, url: downloadURL, exerciseId: cleanId })
+          }).catch(() => {});
+        }
+        return downloadURL;
       }
     } catch (fbErr) {
       console.warn("[MediaStorage] Firebase Storage direct upload failed, attempting authenticated server upload:", fbErr);
@@ -117,15 +161,16 @@ export async function uploadMediaToCloud(
       method: "POST",
       body: JSON.stringify({
         fileData: dataUrl,
-        filename: `media_${cleanId}`,
+        filename: `media_${cleanId}.${ext}`,
         mimeType: fileBlob.type || (mediaType === "video" ? "video/mp4" : "image/png"),
-        exerciseId: cleanId
+        exerciseId: cleanId,
+        sha256
       })
     });
 
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.success && data.url && (data.url.startsWith("http://") || data.url.startsWith("https://") || data.url.startsWith("/assets/"))) {
-      console.log(`[MediaStorage OK] Permanent Server Upload URL created: ${data.url}`);
+      if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
       return data.url;
     }
     serverUploadError = data?.error || `Upload endpoint returned HTTP ${res.status}`;
@@ -139,7 +184,6 @@ export async function uploadMediaToCloud(
 
 /**
  * Persists exercise media URL authoritatively to Cloud Firestore and verified Express endpoint.
- * Never returns success unless confirmed by Firestore or the backend Firestore-confirmed API.
  */
 export async function saveExerciseMediaToDatabase(
   exerciseId: string,
@@ -152,7 +196,6 @@ export async function saveExerciseMediaToDatabase(
   let serverFinalUrl: string | null = mediaUrl;
   let lastError = "";
 
-  // A. Save directly to Cloud Firestore 'exercise_media' and 'exercises' collections
   if (!isMockFirebase && db) {
     try {
       const mediaDocRef = doc(db, "exercise_media", exerciseId);
@@ -209,9 +252,7 @@ export async function saveExerciseMediaToDatabase(
         firestoreDirectOk = mOk;
       }
 
-      if (firestoreDirectOk) {
-        console.log(`[Firestore Media DB OK] Confirmed media record for exercise ${exerciseId}`);
-      } else {
+      if (!firestoreDirectOk) {
         lastError = "Client Firestore write did not confirm.";
       }
     } catch (fErr: any) {
@@ -220,7 +261,6 @@ export async function saveExerciseMediaToDatabase(
     }
   }
 
-  // B. Confirm persistence via backend Express server endpoint (Firestore REST + server cache)
   try {
     const res = await fetchWithFirebaseAuth("/api/exercises/save-custom-media", {
       method: "POST",
@@ -255,7 +295,8 @@ export async function saveExerciseMediaToDatabase(
 }
 
 /**
- * Fetches all saved exercise custom media records authoritatively from Cloud Firestore.
+ * Fetches saved exercise custom media records authoritatively from Cloud Firestore.
+ * Strictly includes ONLY custom exercises whose ID starts with "custom_ex_".
  */
 export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string, { customMediaUrl: string; customMediaType: "image" | "video" }>> {
   const result: Record<string, { customMediaUrl: string; customMediaType: "image" | "video" }> = {};
@@ -266,13 +307,10 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
     return Boolean(t && t !== "none" && t !== "deleted" && t !== "null");
   };
 
-  const setEntry = (key: string, url: string, type: "image" | "video") => {
-    if (!key || !isUsableUrl(url)) return;
-    result[key] = { customMediaUrl: url, customMediaType: type };
-
-    const cleanKey = key.replace(/^exercise[-_]/, "").replace(/^exercise/, "");
-    result[cleanKey] = { customMediaUrl: url, customMediaType: type };
-    result[`exercise-${cleanKey}`] = { customMediaUrl: url, customMediaType: type };
+  const setCustomEntry = (id: string, url: string, type: "image" | "video") => {
+    const cleanId = String(id || "").trim();
+    if (!isCustomExerciseId(cleanId) || !isUsableUrl(url)) return;
+    result[cleanId] = { customMediaUrl: url, customMediaType: type };
   };
 
   if (!isMockFirebase && db) {
@@ -290,21 +328,18 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
         deletedSet.add(d.id);
         const data = d.data();
         if (data?.id) deletedSet.add(String(data.id));
-        if (data?.name) deletedSet.add(String(data.name).toLowerCase().trim());
       });
     }
 
     if (mediaRes.status === "fulfilled") {
       mediaRes.value.forEach((docSnap) => {
         const d = docSnap.data();
-        if (deletedSet.has(docSnap.id) || (d?.exerciseId && deletedSet.has(d.exerciseId))) return;
+        const canonicalId = isCustomExerciseId(d?.exerciseId) ? String(d.exerciseId).trim() : docSnap.id;
+        if (!isCustomExerciseId(canonicalId) || deletedSet.has(canonicalId)) return;
         const candidates = [d.customMediaUrl, d.gifUrl, d.imageUrl, d.originalUrlOrBase64, d.url];
         const url = candidates.find(isUsableUrl);
         if (url) {
-          setEntry(docSnap.id, url, d.customMediaType === "video" ? "video" : "image");
-          if (d.exerciseName) {
-            setEntry(d.exerciseName.toLowerCase().trim(), url, d.customMediaType === "video" ? "video" : "image");
-          }
+          setCustomEntry(canonicalId, url, d.customMediaType === "video" ? "video" : "image");
         }
       });
     } else {
@@ -315,13 +350,11 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
       if (resItem.status === "fulfilled") {
         resItem.value.forEach((docSnap) => {
           const d = docSnap.data();
-          if (d?.isDeleted || deletedSet.has(docSnap.id)) return;
+          const canonicalId = isCustomExerciseId(d?.id) ? String(d.id).trim() : docSnap.id;
+          if (!isCustomExerciseId(canonicalId) || d?.isDeleted || deletedSet.has(canonicalId)) return;
           const url = [d.customMediaUrl, d.gifUrl, d.imageUrl].find(isUsableUrl);
           if (url) {
-            setEntry(docSnap.id, url, d.customMediaType === "video" ? "video" : "image");
-            if (d.name) {
-              setEntry(d.name.toLowerCase().trim(), url, d.customMediaType === "video" ? "video" : "image");
-            }
+            setCustomEntry(canonicalId, url, d.customMediaType === "video" ? "video" : "image");
           }
         });
       } else {
@@ -332,11 +365,11 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
     if (manifestRes.status === "fulfilled") {
       manifestRes.value.forEach((docSnap) => {
         const d = docSnap.data();
-        const id = d.assetId || docSnap.id;
-        if (deletedSet.has(id)) return;
+        const id = String(d.assetId || docSnap.id || "").trim();
+        if (!isCustomExerciseId(id) || deletedSet.has(id)) return;
         const url = [d.mediaUrl, d.url].find(isUsableUrl);
         if (url) {
-          setEntry(id, url, d.mediaType === "video" ? "video" : "image");
+          setCustomEntry(id, url, d.mediaType === "video" ? "video" : "image");
         }
       });
     } else {

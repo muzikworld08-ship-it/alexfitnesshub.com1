@@ -283,36 +283,34 @@ export const CHALLENGE_PROGRAMS_METADATA: Record<ProgramId, ProgramMetadata> = {
   }
 };
 
-import { CANONICAL_EXERCISES } from "./canonicalExercises";
 import { getScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { getCachedExerciseStorageTables } from "./authoritativeExerciseMap";
 import { normalizeProgramId } from "../utils/programNormalization";
+import { hasCustomExPrefix } from "../utils/exerciseHydration";
 
 export { normalizeProgramId };
 
 /**
- * Retrieve active exercises from memory or local cache safely with Canonical fallback.
+ * Retrieve active custom_ex_ exercises from memory or local cache cleanly without re-seeding defaults.
  */
-function getActiveExercisesFromStorage(): Exercise[] {
-  if (typeof window === "undefined" || !window.localStorage) return CANONICAL_EXERCISES;
+export function getActiveExercisesFromStorage(): Exercise[] {
+  if (typeof window === "undefined" || !window.localStorage) return [];
   try {
     const raw = window.localStorage.getItem("fit_exercises");
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const merged = new Map<string, Exercise>();
-        CANONICAL_EXERCISES.forEach(e => { if (e?.id) merged.set(e.id, e); });
         parsed.forEach((e: any) => {
-          if (e?.id) {
-            const existing = merged.get(e.id);
-            merged.set(e.id, existing ? { ...existing, ...e } : e);
+          if (e && hasCustomExPrefix(e.id, e)) {
+            merged.set(e.id, e);
           }
         });
         return Array.from(merged.values());
       }
     }
   } catch (e) {}
-  return CANONICAL_EXERCISES;
+  return [];
 }
 
 /**
@@ -328,6 +326,139 @@ export function resolveProgramDayOverride(progOverrides: Record<string, any> | u
   return (dayEntry && dayEntry.isOneOff === true) ? dayEntry : (cycleOverride || dayEntry || null);
 }
 
+export function resolveProgramOverridesObject(
+  allOverrides: Record<string, any> | undefined,
+  programId: string,
+  track?: "men" | "women" | string,
+  dayNumber?: number
+): Record<string, any> | undefined {
+  if (!allOverrides || typeof allOverrides !== "object") return undefined;
+  const normId = normalizeProgramId(programId);
+  const safeDay = Math.max(1, Number(dayNumber) || 1);
+  const cycleDay = ((safeDay - 1) % 7) + 1;
+  const baseTrackNormId = String(normId).replace(/_(women|men)$/i, "");
+  const cleanTrack =
+    typeof track === "string" && track.trim()
+      ? (track.toLowerCase().includes("women") || track.toLowerCase().includes("female") ? "women" : "men")
+      : undefined;
+  const trackKey = cleanTrack ? `${baseTrackNormId}_${cleanTrack}` : null;
+  const hasDayEntry = (obj: any) => Boolean(obj && typeof obj === "object" && (obj[String(safeDay)] || obj[`cycle_${cycleDay}`]));
+
+  return (cleanTrack === "women" && trackKey && hasDayEntry(allOverrides[trackKey]))
+    ? allOverrides[trackKey]
+    : (programId && hasDayEntry(allOverrides[programId]))
+      ? allOverrides[programId]
+      : (trackKey && hasDayEntry(allOverrides[trackKey]))
+        ? allOverrides[trackKey]
+        : (normId !== programId && hasDayEntry(allOverrides[normId]))
+          ? allOverrides[normId]
+          : ((cleanTrack === "women" && trackKey && allOverrides[trackKey]) ||
+             allOverrides[programId] ||
+             (trackKey && allOverrides[trackKey]) ||
+             (normId !== programId ? allOverrides[normId] : undefined));
+}
+
+const pickValidDrillMediaUrl = (val: any): string => {
+  if (val === undefined || val === null) return "";
+  const s = String(val).trim();
+  const lower = s.toLowerCase();
+  if (!s || lower === "none" || lower === "deleted" || lower === "null") return "";
+  return s;
+};
+
+/**
+ * Shared authoritative drill GIF resolver used by BOTH Admin Challenge Engine and Public Program views.
+ * Guarantees what Admin saves/sees on a drill matches what public users see 1:1.
+ */
+export function resolveDrillGifUrl(
+  ex: any,
+  ovrObj: Record<string, any>,
+  exsById: Map<string, any>,
+  exercisesByLowerName: Map<string, any>,
+  seenGifs?: Set<string>
+): string {
+  if (!ex) return "";
+  const name = (ex.exerciseName || ex.name || "").trim();
+  const lower = name.toLowerCase();
+
+  const rawGifLower = String(ex.gifUrl || "").trim().toLowerCase();
+  if (ex.gifClearedByAdmin === true || rawGifLower === "none" || rawGifLower === "deleted") {
+    return "";
+  }
+
+  const drillExplicitMedia =
+    pickValidDrillMediaUrl(ex.customMediaUrl) ||
+    pickValidDrillMediaUrl(ex.gifUrl) ||
+    pickValidDrillMediaUrl(ex.imageUrl);
+  const drillUpdatedMs = ex.gifUpdatedAt ? Date.parse(String(ex.gifUpdatedAt)) : NaN;
+
+  const o =
+    ovrObj[ex.id] ||
+    (ex.exerciseId ? ovrObj[ex.exerciseId] : undefined) ||
+    ovrObj[name] ||
+    ovrObj[lower] ||
+    ovrObj[lower.replace(/_/g, " ")] ||
+    ovrObj[lower.replace(/\s+/g, "_")];
+
+  const ovrMedia = o
+    ? (pickValidDrillMediaUrl(o.customMediaUrl) || pickValidDrillMediaUrl(o.gifUrl) || pickValidDrillMediaUrl(o.imageUrl))
+    : "";
+  const ovrUpdatedMs = o?.updatedAt ? Date.parse(String(o.updatedAt)) : NaN;
+
+  const matched =
+    (ex.exerciseId && exsById.get(ex.exerciseId)) ||
+    (ex.id && exsById.get(ex.id)) ||
+    exercisesByLowerName.get(lower);
+  const matchedMedia = matched
+    ? (pickValidDrillMediaUrl(matched.customMediaUrl) || pickValidDrillMediaUrl(matched.gifUrl) || pickValidDrillMediaUrl(matched.imageUrl))
+    : "";
+  const matchedUpdatedMs = matched?.updatedAt ? Date.parse(String(matched.updatedAt)) : NaN;
+
+  // Pick newer global media candidate between ovrObj override and catalog exercise entry
+  let globalMedia = "";
+  let globalUpdatedMs = NaN;
+  if (ovrMedia && matchedMedia) {
+    if (!isNaN(matchedUpdatedMs) && (isNaN(ovrUpdatedMs) || matchedUpdatedMs > ovrUpdatedMs)) {
+      globalMedia = matchedMedia;
+      globalUpdatedMs = matchedUpdatedMs;
+    } else {
+      globalMedia = ovrMedia;
+      globalUpdatedMs = ovrUpdatedMs;
+    }
+  } else if (ovrMedia) {
+    globalMedia = ovrMedia;
+    globalUpdatedMs = ovrUpdatedMs;
+  } else if (matchedMedia) {
+    globalMedia = matchedMedia;
+    globalUpdatedMs = matchedUpdatedMs;
+  }
+
+  let chosen = "";
+  if (drillExplicitMedia && ex.customMediaUrl) {
+    if (globalMedia && !isNaN(globalUpdatedMs) && !isNaN(drillUpdatedMs) && globalUpdatedMs > drillUpdatedMs) {
+      chosen = globalMedia;
+    } else {
+      chosen = drillExplicitMedia;
+    }
+  } else if (globalMedia && (ovrMedia || (!isNaN(globalUpdatedMs) && !isNaN(drillUpdatedMs) && globalUpdatedMs > drillUpdatedMs) || !drillExplicitMedia)) {
+    if (drillExplicitMedia && !isNaN(drillUpdatedMs) && (isNaN(globalUpdatedMs) || drillUpdatedMs >= globalUpdatedMs)) {
+      chosen = drillExplicitMedia;
+    } else {
+      chosen = globalMedia;
+    }
+  } else if (drillExplicitMedia) {
+    chosen = drillExplicitMedia;
+  } else if (matchedMedia) {
+    chosen = matchedMedia;
+  } else if (ex.gifUrl === undefined && ex.customMediaUrl === undefined) {
+    chosen = getExerciseGifUrl(name, ex.category, seenGifs);
+  } else if (ex.gifUrl === "" && ex.addedByAdmin !== true) {
+    chosen = getExerciseGifUrl(name, ex.category, seenGifs);
+  }
+
+  return chosen;
+}
+
 /**
  * Main dynamic challenge engine resolver.
  * Checks admin schedule overrides first (manifesting any additions/deletions by admin).
@@ -341,7 +472,6 @@ export function getWorkoutForProgramAndDay(
 ): DayExecutionPlan {
   const normId = normalizeProgramId(programId);
   const safeDay = Math.max(1, Number(dayNumber) || 1);
-  const cycleDay = ((safeDay - 1) % 7) + 1;
   const track = typeof trackOrUser === "string"
     ? (trackOrUser.toLowerCase().includes("women") || trackOrUser.toLowerCase().includes("female") ? "women" : "men")
     : (trackOrUser?.track || (trackOrUser?.gender?.toLowerCase() === "female" ? "women" : undefined));
@@ -366,23 +496,7 @@ export function getWorkoutForProgramAndDay(
 
   // 1. Check admin schedule overrides from centralized store (Memory -> localStorage cache -> Remote)
   const allOverrides = getScheduleOverrides();
-  const baseTrackNormId = String(normId).replace(/_(women|men)$/i, "");
-  const trackKey = track ? `${baseTrackNormId}_${track}` : null;
-  const hasDayEntry = (obj: any) => Boolean(obj && typeof obj === "object" && (obj[String(safeDay)] || obj[`cycle_${cycleDay}`]));
-
-  const progOverrides =
-    (track === "women" && trackKey && hasDayEntry(allOverrides[trackKey]))
-      ? allOverrides[trackKey]
-      : (programId && hasDayEntry(allOverrides[programId]))
-        ? allOverrides[programId]
-        : (trackKey && hasDayEntry(allOverrides[trackKey]))
-          ? allOverrides[trackKey]
-          : (normId !== programId && hasDayEntry(allOverrides[normId]))
-            ? allOverrides[normId]
-            : ((track === "women" && trackKey && allOverrides[trackKey]) ||
-               allOverrides[programId] ||
-               (trackKey && allOverrides[trackKey]) ||
-               (normId !== programId ? allOverrides[normId] : undefined));
+  const progOverrides = resolveProgramOverridesObject(allOverrides, programId, track, safeDay);
 
   if (progOverrides) {
     const dayOverride = resolveProgramDayOverride(progOverrides, safeDay);
@@ -483,32 +597,7 @@ export function getWorkoutForProgramAndDay(
         if (seenNames.has(lower)) continue;
         seenNames.add(lower);
 
-        let customGifOverride: string | undefined = undefined;
-        const o = ovrObj[ex.id] || ovrObj[name] || ovrObj[lower] || ovrObj[lower.replace(/_/g, " ")] || ovrObj[lower.replace(/\s+/g, "_")];
-        if (o) {
-          if (o.customMediaUrl !== undefined) customGifOverride = o.customMediaUrl;
-          else if (o.gifUrl !== undefined) customGifOverride = o.gifUrl;
-          else if (o.imageUrl !== undefined) customGifOverride = o.imageUrl;
-        }
-        if (customGifOverride === undefined) {
-          const matched = (ex.id && exsById.get(ex.id)) || exercisesByLowerName.get(lower);
-          if (matched?.customMediaUrl) {
-            customGifOverride = matched.customMediaUrl;
-          }
-        }
-
-        let rawCandidate = customGifOverride !== undefined ? customGifOverride : (ex.gifUrl !== undefined ? ex.gifUrl : (ex as any).customMediaUrl);
-        let gif: string = "";
-
-        if (rawCandidate === "none" || rawCandidate === "deleted" || rawCandidate === "" || rawCandidate === null) {
-          gif = "";
-        } else if (rawCandidate) {
-          gif = rawCandidate;
-        } else {
-          // rawCandidate is strictly undefined, assign default GIF
-          gif = getExerciseGifUrl(name, ex.category, seenGifs);
-        }
-
+        const gif = resolveDrillGifUrl(ex, ovrObj, exsById, exercisesByLowerName, seenGifs);
         if (gif) {
           seenGifs.add(gif);
         }

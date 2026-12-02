@@ -17,7 +17,7 @@ export function getMailerSend(): MailerSend | null {
   if (!mailerSendClient) {
     const key = process.env.MAILERSEND_API_KEY || process.env.API_KEY || "";
     if (!key) {
-      console.warn("[MailerSend Utility] MAILERSEND_API_KEY is not defined. Email dispatch will operate in simulation mode.");
+      console.warn("[MailerSend Utility] MAILERSEND_API_KEY is not defined. Emails will stay in Firestore queue until configured.");
       return null;
     }
     mailerSendClient = new MailerSend({
@@ -94,7 +94,7 @@ export async function sendEmailViaMailerSend(
   const recipientName = to.split("@")[0] || "Athlete";
 
   if (!mailer) {
-    console.log(`[MailerSend Simulated Dispatch]
+    console.log(`[MailerSend Offline Queue]
 To: ${to} (${recipientName})
 Subject: "${subject}"
 Content Preview: ${plainTextContent.substring(0, 120)}...

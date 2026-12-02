@@ -2,15 +2,20 @@ import type { Exercise } from "../data/exercises";
 
 export const LEGACY_NON_CUSTOM_EX_GIF_CUTOFF_ISO = "2026-11-19T15:30:00.000Z";
 
+export function isCustomExerciseId(id?: string | null): boolean {
+  return String(id || "").trim().startsWith("custom_ex_");
+}
+
 export function hasCustomExPrefix(keyOrId?: string | null, obj?: any): boolean {
-  const k = String(keyOrId || "").trim();
-  if (k.startsWith("custom_ex_")) return true;
+  if (isCustomExerciseId(keyOrId)) return true;
   if (obj && typeof obj === "object") {
-    const id = String(obj.id || "").trim();
-    const exId = String(obj.exerciseId || "").trim();
-    if (id.startsWith("custom_ex_") || exId.startsWith("custom_ex_")) return true;
+    if (isCustomExerciseId(obj.id) || isCustomExerciseId(obj.exerciseId)) return true;
   }
   return false;
+}
+
+export function isImportedExerciseId(keyOrId?: string | null, obj?: any): boolean {
+  return !hasCustomExPrefix(keyOrId, obj);
 }
 
 export function isLegacyNonCustomExGifEntry(keyOrId?: string | null, obj?: any): boolean {
@@ -242,52 +247,52 @@ export function hydrateHiddenOverrideExercises(
   baseExercises: Exercise[],
   deletedIds: Iterable<string>,
   isUsableMedia: (u: any) => u is string,
-  getExactCanonicalGif: (name: string, category?: string) => string
+  _getExactCanonicalGif?: (name: string, category?: string) => string
 ): Exercise[] {
   const isTombstoned = buildTombstoneMatcher(deletedIds);
-  const baseList = baseExercises.filter((e) => !isTombstoned(e.id, e.name));
+  const baseList = baseExercises.filter((e) => isCustomExerciseId(e.id) && !isTombstoned(e.id, e.name));
   const baseIdSet = new Set<string>(baseList.map((b) => b.id).filter(Boolean));
   const baseNameSet = new Set<string>(baseList.map((b) => (b.name || "").toLowerCase().trim()).filter(Boolean));
   const customMap = new Map<string, Exercise>();
   const seenNames = new Set<string>(baseNameSet);
 
-  // Two passes: Pass 1 processes rich/explicit named records first, Pass 2 processes slug-only exercise-* records
-  const keys = Object.keys(mergedOverrides);
+  // Process primary custom_ex_* keys first, then alias entries that explicitly reference a custom_ex_* ID
+  const keys = Object.keys(mergedOverrides || {});
   const orderedKeys = [
-    ...keys.filter((k) => mergedOverrides[k]?.name || mergedOverrides[k]?.exerciseName),
-    ...keys.filter((k) => !mergedOverrides[k]?.name && !mergedOverrides[k]?.exerciseName)
+    ...keys.filter((k) => isCustomExerciseId(k)),
+    ...keys.filter((k) => !isCustomExerciseId(k) && (mergedOverrides[k]?.name || mergedOverrides[k]?.exerciseName)),
+    ...keys.filter((k) => !isCustomExerciseId(k) && !mergedOverrides[k]?.name && !mergedOverrides[k]?.exerciseName)
   ];
 
   for (const key of orderedKeys) {
     const val = mergedOverrides[key];
     if (!val || typeof val !== "object" || val.isDeleted === true) continue;
 
-    const derivedName = deriveExerciseNameFromEntry(key, val);
+    const canonicalId =
+      val.id && typeof val.id === "string" && isCustomExerciseId(val.id)
+        ? val.id.trim()
+        : val.exerciseId && typeof val.exerciseId === "string" && isCustomExerciseId(val.exerciseId)
+        ? val.exerciseId.trim()
+        : isCustomExerciseId(key)
+        ? key.trim()
+        : "";
+
+    // STRICT RULE: Only custom exercises starting with "custom_ex_" may remain in the exercise library
+    if (!isCustomExerciseId(canonicalId)) continue;
+
+    const derivedName = deriveExerciseNameFromEntry(canonicalId, val) || deriveExerciseNameFromEntry(key, val);
     if (!derivedName) continue;
 
     const normName = derivedName.toLowerCase().trim();
-    const canonicalId =
-      val.id && typeof val.id === "string" && val.id.trim().length > 0
-        ? val.id.trim()
-        : val.exerciseId && typeof val.exerciseId === "string" && val.exerciseId.trim().length > 0
-        ? val.exerciseId.trim()
-        : key;
 
-    if (isTombstoned(canonicalId, derivedName) || isTombstoned(key, normName)) continue;
+    if (isTombstoned(canonicalId, derivedName)) continue;
 
     // Skip if already covered by an active base exercise (O(1) Set lookup)
-    if (baseIdSet.has(canonicalId) || baseIdSet.has(key) || (normName && baseNameSet.has(normName))) continue;
+    if (baseIdSet.has(canonicalId) || (normName && baseNameSet.has(normName))) continue;
 
     const usableCustomMedia = [val.customMediaUrl].find(isUsableMedia) || "";
     const explicitMedia = [val.customMediaUrl, val.gifUrl, val.imageUrl, val.originalUrlOrBase64].find(isUsableMedia) || "";
-    const canonicalGif = getExactCanonicalGif(derivedName, val.category);
-    const resolvedGif = explicitMedia || canonicalGif || "";
-
-    const isValidSavedExercise =
-      val.isCustom === true ||
-      Boolean(canonicalId && derivedName && (val.category || (Array.isArray(val.muscleGroups) && val.muscleGroups.length > 0) || explicitMedia));
-
-    if (!isValidSavedExercise) continue;
+    const resolvedGif = explicitMedia || "";
 
     const meta = inferExerciseMetadataFromName(derivedName, val);
 
@@ -297,7 +302,7 @@ export function hydrateHiddenOverrideExercises(
         difficulty: val.difficulty || "Intermediate",
         recommendedSets: val.recommendedSets || "3-4",
         recommendedReps: val.recommendedReps || "10-12",
-        recommendedSetsReps: `${val.recommendedSets || "3-4"} Sets x ${val.recommendedReps || "10-12"} Reps`,
+        recommendedSetsReps: val.recommendedSetsReps || `${val.recommendedSets || "3-4"} Sets x ${val.recommendedReps || "10-12"} Reps`,
         instructions: Array.isArray(val.instructions) && val.instructions.length > 0
           ? val.instructions
           : [`Perform ${meta.name} through a full, controlled range of motion.`],

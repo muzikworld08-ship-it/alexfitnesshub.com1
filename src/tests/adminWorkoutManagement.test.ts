@@ -3,8 +3,11 @@
  * Covers TEST A through TEST K from specification.
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "../data/challengeEngineDatabase";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
+import { hydrateHiddenOverrideExercises } from "../utils/exerciseHydration";
 import { 
   getScheduleOverrides, 
   addExerciseToProgramSchedule, 
@@ -315,8 +318,17 @@ export async function runAllTests() {
     assert(false, "TEST O: Advanced Routines Empty", err.message);
   }
 
-  // TEST P: STRICT TIER SEPARATION (BEGINNER & INTERMEDIATE PRESERVE DRILLS)
+  // TEST P: STRICT TIER SEPARATION (BEGINNER & INTERMEDIATE PRESERVE DRILLS FROM CUSTOM_EX_ LIBRARY)
   try {
+    const overridesObj = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/data/custom_exercise_overrides.json"), "utf8"));
+    const deletedArr = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/data/custom_deleted_exercises.json"), "utf8"));
+    const customPool = hydrateHiddenOverrideExercises(
+      overridesObj,
+      [],
+      deletedArr,
+      (u: any): u is string => typeof u === "string" && Boolean(u.trim()) && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
+    );
+
     const testPrograms = [
       { id: "belly_fat_shred", day: 1 },
       { id: "women_confidence", day: 1 },
@@ -325,9 +337,9 @@ export async function runAllTests() {
     ];
 
     for (const tp of testPrograms) {
-      const begPlan = getWorkoutForProgramAndDay(tp.id, tp.day, undefined, { fitnessLevel: "Beginner" });
-      const intPlan = getWorkoutForProgramAndDay(tp.id, tp.day, undefined, { fitnessLevel: "Intermediate" });
-      const advPlan = getWorkoutForProgramAndDay(tp.id, tp.day, undefined, { fitnessLevel: "Advanced" });
+      const begPlan = getWorkoutForProgramAndDay(tp.id, tp.day, customPool, { fitnessLevel: "Beginner" });
+      const intPlan = getWorkoutForProgramAndDay(tp.id, tp.day, customPool, { fitnessLevel: "Intermediate" });
+      const advPlan = getWorkoutForProgramAndDay(tp.id, tp.day, customPool, { fitnessLevel: "Advanced" });
 
       assert(
         begPlan.exercises.length > 0,

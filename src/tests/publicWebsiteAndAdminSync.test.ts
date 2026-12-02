@@ -5,6 +5,8 @@ import path from "node:path";
 import {
   getWorkoutForProgramAndDay,
   normalizeProgramId,
+  resolveProgramOverridesObject,
+  resolveDrillGifUrl,
   CHALLENGE_PROGRAMS_METADATA
 } from "../data/challengeEngineDatabase";
 import { getChallengeWorkouts, CHALLENGE_SPLITS } from "../data/challenges";
@@ -233,5 +235,137 @@ describe("Public Website Sync & Unrestricted Admin Workout Assignment", () => {
     } finally {
       setScheduleOverridesFromAdmin(original);
     }
+  });
+
+  it("7. Admin bulk GIF deletion endpoint & AdminDashboard bulk UI wiring work without window.confirm", () => {
+    const serverSrc = readSrc("server.ts");
+    const adminDashSrc = readSrc("src/components/AdminDashboard.tsx");
+    const appCtxSrc = readSrc("src/context/AppContext.tsx");
+    const assetMgrSrc = readSrc("src/components/AdminAssetManager.tsx");
+
+    assert.ok(
+      serverSrc.includes('app.post("/api/exercises/bulk-delete-media", requireAdmin'),
+      "server.ts must expose admin-protected bulk-delete-media endpoint"
+    );
+    assert.ok(appCtxSrc.includes("bulkDeleteExerciseMedia"), "AppContext must expose bulkDeleteExerciseMedia");
+    assert.ok(
+      adminDashSrc.includes("handleBulkDeleteMedia") && adminDashSrc.includes("confirmBulkDeleteMedia"),
+      "AdminDashboard must support multi-select bulk GIF deletion with inline confirmation"
+    );
+    assert.ok(assetMgrSrc.includes("handleRemoveCustomGif"), "AdminAssetManager must support clearing custom GIFs");
+  });
+
+  it("8. resolveProgramOverridesObject & resolveDrillGifUrl guarantee Admin-Public GIF & track parity and permanent gifUpdatedAt precedence", () => {
+    const engineSrc = readSrc("src/components/admin/AdminWorkoutChallengeEngine.tsx");
+    assert.ok(engineSrc.includes("resolveProgramOverridesObject"), "AdminWorkoutChallengeEngine must share resolveProgramOverridesObject");
+    assert.ok(engineSrc.includes("resolveDrillGifUrl"), "AdminWorkoutChallengeEngine must share resolveDrillGifUrl");
+    assert.ok(engineSrc.includes("effectiveTrack"), "AdminWorkoutChallengeEngine must use effectiveTrack matching public routing");
+
+    const mapById = new Map<string, any>([
+      [
+        "ex_push",
+        {
+          id: "ex_push",
+          name: "Barbell Bench Press",
+          gifUrl: "https://cdn.example.com/global-older.gif",
+          updatedAt: "2026-01-01T10:00:00.000Z"
+        }
+      ],
+      [
+        "ex_pull",
+        {
+          id: "ex_pull",
+          name: "Lat Pulldown",
+          gifUrl: "https://cdn.example.com/global-newer.gif",
+          updatedAt: "2026-06-01T10:00:00.000Z"
+        }
+      ]
+    ]);
+    const mapByName = new Map<string, any>([
+      ["barbell bench press", mapById.get("ex_push")],
+      ["lat pulldown", mapById.get("ex_pull")]
+    ]);
+
+    // Case A: Newer drill-level GIF beats older global catalog override
+    const newerDrillUrl = resolveDrillGifUrl(
+      {
+        id: "ex_push",
+        exerciseName: "Barbell Bench Press",
+        customMediaUrl: "https://cdn.example.com/drill-newer.gif",
+        gifUrl: "https://cdn.example.com/drill-newer.gif",
+        gifUpdatedAt: "2026-03-01T10:00:00.000Z"
+      },
+      {},
+      mapById,
+      mapByName
+    );
+    assert.strictEqual(newerDrillUrl, "https://cdn.example.com/drill-newer.gif", "Newer drill GIF must beat older catalog override");
+
+    // Case B: Newer global catalog override beats older drill GIF
+    const newerGlobalUrl = resolveDrillGifUrl(
+      {
+        id: "ex_pull",
+        exerciseName: "Lat Pulldown",
+        gifUrl: "https://cdn.example.com/drill-older.gif",
+        gifUpdatedAt: "2026-02-01T10:00:00.000Z"
+      },
+      {},
+      mapById,
+      mapByName
+    );
+    assert.strictEqual(newerGlobalUrl, "https://cdn.example.com/global-newer.gif", "Newer global catalog GIF must override older drill GIF");
+
+    // Case C: Admin-cleared drill GIF stays cleared
+    const clearedUrl = resolveDrillGifUrl(
+      {
+        id: "ex_push",
+        exerciseName: "Barbell Bench Press",
+        gifClearedByAdmin: true,
+        gifUrl: "",
+        customMediaUrl: ""
+      },
+      {},
+      mapById,
+      mapByName
+    );
+    assert.strictEqual(clearedUrl, "", "Cleared drill GIF must remain cleared and not be resurrected");
+
+    // Case D: resolveProgramOverridesObject isolates women_confidence & home_180 tracks identically
+    const ovrWomen = resolveProgramOverridesObject(
+      {
+        home_180: { cycle_1: { title: "Men Day 1" } },
+        home_180_women: { cycle_1: { title: "Women Day 1" } }
+      },
+      "home_180",
+      "women",
+      1
+    );
+    assert.strictEqual(ovrWomen?.cycle_1?.title, "Women Day 1");
+  });
+
+  it("9. Paystack checkout sends Firebase Bearer token, uses iframe-safe launcher without window.open, and clears cart on order confirmation", () => {
+    const pricingSrc = readSrc("src/components/PricingView.tsx");
+    const checkoutSrc = readSrc("src/components/store/CheckoutModal.tsx");
+    const pdfDetailSrc = readSrc("src/components/pdf/PdfProductDetailView.tsx");
+    const paystackSrc = readSrc("src/utils/paystackCheckout.ts");
+
+    assert.ok(pricingSrc.includes("getFirebaseIdToken") && pricingSrc.includes("headers.Authorization"), "PricingView must send Bearer auth token to /api/payments/initialize");
+    assert.ok(pricingSrc.includes("launchPaystackCheckout"), "PricingView must use unified launchPaystackCheckout");
+    assert.ok(checkoutSrc.includes("launchPaystackCheckout") && checkoutSrc.includes("clearCart()"), "CheckoutModal must use launchPaystackCheckout and clearCart on verification");
+    assert.ok(pdfDetailSrc.includes("launchPaystackCheckout"), "PdfProductDetailView must use launchPaystackCheckout");
+    assert.ok(!/window\.open\s*\([^)]+\)/.test(paystackSrc), "paystackCheckout helper must not call window.open() popups");
+    assert.ok(paystackSrc.includes("resumeTransaction"), "paystackCheckout helper must support Paystack Inline inside iframes");
+  });
+
+  it("10. Unwanted demo widgets, unused assets directory, and duplicate .jpg icons are permanently removed", () => {
+    assert.ok(!fs.existsSync(path.join(process.cwd(), "src/components/TodoRealtimeWidget.tsx")), "TodoRealtimeWidget.tsx must be deleted");
+    assert.ok(!fs.existsSync(path.join(process.cwd(), "src/hooks/useRealtimeTodos.ts")), "useRealtimeTodos.ts must be deleted");
+    const viteCfg = readSrc("vite.config.ts");
+    const srvSrc = readSrc("server.ts");
+    assert.ok(viteCfg.includes("allowedHosts: true") && srvSrc.includes("allowedHosts: true"), "Vite config and server middleware must set allowedHosts: true for preview/Cloud Run hosts");
+    assert.ok(!fs.existsSync(path.join(process.cwd(), "public/favicon.jpg")), "Unused favicon.jpg duplicate must be deleted");
+    assert.ok(!fs.existsSync(path.join(process.cwd(), "public/icon-192.jpg")), "Unused icon-192.jpg duplicate must be deleted");
+    assert.ok(!fs.existsSync(path.join(process.cwd(), "public/icon-512.jpg")), "Unused icon-512.jpg duplicate must be deleted");
+    assert.ok(fs.existsSync(path.join(process.cwd(), "public/assets/aistudio/image_68aeee33.png")), "Active rest day image asset must remain preserved");
   });
 });

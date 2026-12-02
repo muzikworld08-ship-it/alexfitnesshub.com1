@@ -7,6 +7,7 @@ import {
 import { useStore } from "../../context/StoreContext";
 import { useApp } from "../../context/AppContext";
 import { getFirebaseIdToken } from "../../lib/firebase";
+import { launchPaystackCheckout } from "../../utils/paystackCheckout";
 import { StoreDeliveryInfo, StoreOrder } from "../../types";
 
 const NIGERIAN_STATES = [
@@ -30,7 +31,8 @@ export const CheckoutModal: React.FC = () => {
     orderTotal,
     submitStoreOrder,
     lastCompletedOrder,
-    setLastCompletedOrder
+    setLastCompletedOrder,
+    clearCart
   } = useStore();
 
   const [deliveryInfo, setDeliveryInfo] = useState<StoreDeliveryInfo>({
@@ -116,9 +118,34 @@ export const CheckoutModal: React.FC = () => {
         );
       }
 
-      // Server /api/payments/store/initialize already persisted the pending order with authoritative pricing;
-      // redirect immediately to Paystack so verification confirms paid status on callback/webhook.
-      window.location.href = initData.authorization_url;
+      await launchPaystackCheckout({
+        authorizationUrl: initData.authorization_url,
+        accessCode: initData.access_code,
+        reference: initData.reference,
+        onSuccess: async (verifiedRef) => {
+          try {
+            const vRes = await fetch("/api/payments/store/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reference: verifiedRef })
+            });
+            const vData = await vRes.json().catch(() => ({}));
+            if (!vRes.ok || !vData?.success || !vData?.order) {
+              throw new Error(vData?.error || "Could not verify store payment.");
+            }
+            setConfirmedOrder(vData.order);
+            setLastCompletedOrder(vData.order);
+            clearCart();
+          } catch (vErr: any) {
+            setErrorMessage(vErr?.message || "Payment verification failed.");
+          } finally {
+            setIsSubmitting(false);
+          }
+        },
+        onCancel: () => {
+          setIsSubmitting(false);
+        }
+      });
     } catch (err: any) {
       console.error("[Checkout] Error:", err);
       setErrorMessage(err.message || "An unexpected error occurred during checkout.");

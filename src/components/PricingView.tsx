@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useApp, checkIsUserPremium } from "../context/AppContext";
+import { getFirebaseIdToken } from "../lib/firebase";
+import { launchPaystackCheckout } from "../utils/paystackCheckout";
 
 interface PricingViewProps {
   setView: (view: string) => void;
@@ -56,10 +58,16 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     const activeMonths = customMonths || (plan === "multi" ? selectedMonths : undefined);
 
     try {
+      const idToken = await getFirebaseIdToken().catch(() => null);
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+
       // 1. Initialize checkout session securely on the backend server
       const res = await fetch("/api/payments/initialize", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           plan,
           email: user.email,
@@ -68,13 +76,22 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
         })
       });
       const data = await res.json();
-      if (!data.success || !data.authorization_url) {
+      if (!res.ok || !data.success || !data.authorization_url) {
         throw new Error(data.error || "Unable to initialize secure transaction with Paystack.");
       }
 
-      // 2. Directly redirect user to Paystack secure payment page
-      console.log(`[Redirect Flow] Redirecting user ${user.uid} to secure Paystack payment URL: ${data.authorization_url}`);
-      window.location.href = data.authorization_url;
+      await launchPaystackCheckout({
+        authorizationUrl: data.authorization_url,
+        accessCode: data.access_code,
+        reference: data.reference,
+        onSuccess: (verifiedRef) => {
+          window.location.assign(`/payment/success?reference=${encodeURIComponent(verifiedRef)}`);
+        },
+        onCancel: () => {
+          setSubmittingPlan(null);
+          setActivePaymentModal(null);
+        }
+      });
 
     } catch (err: any) {
       console.error("Error initiating checkout:", err);

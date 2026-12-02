@@ -53,7 +53,8 @@ import {
   buildTombstoneMatcher,
   deriveExerciseNameFromEntry,
   inferExerciseMetadataFromName,
-  isLegacyNonCustomExGifEntry,
+  isCustomExerciseId,
+  hasCustomExPrefix,
   stripMediaFields,
   stripLegacyNonCustomExGifsFromSchedule
 } from "../utils/exerciseHydration";
@@ -274,11 +275,13 @@ interface AppContextType {
   adminModifySubscription: (uid: string, action: "activate" | "extend" | "suspend" | "cancel") => void;
   allSystemUsers: UserProfile[];
   uploadExerciseMedia: (exerciseId: string, mediaUrl: string | null, mediaType?: "image" | "video") => Promise<void>;
+  bulkDeleteExerciseMedia: (exerciseIds: string[]) => Promise<{ success: boolean; clearedCount: number }>;
   addExerciseToLibrary: (workout: Exercise) => Promise<void>;
   editExercise: (exerciseId: string, updates: Partial<Exercise>) => Promise<boolean>;
   addWorkout: (workout: Partial<Exercise> & { reuseIfExists?: boolean }) => Promise<Exercise>;
   deleteWorkout: (exerciseId: string, optionalName?: string) => Promise<boolean>;
   restoreDeletedExercise: (exerciseIdOrDocId: string, optionalName?: string) => Promise<{ success: boolean; exercise?: Exercise; error?: string }>;
+  purgeImportedExercises: () => Promise<{ success: boolean; removedOverrides: number; deletedFirestoreDocs: number; deletedStorageFiles: number; preservedCustomCount: number; error?: string }>;
 
   // Challenges Management
   customChallenges: PremiumChallenge[];
@@ -358,10 +361,9 @@ const safeSetItem = (key: string, value: string): void => {
   }
 };
 
-const BASE_EXERCISES_ID_SET = new Set<string>(EXERCISES.map((e) => e.id).filter(Boolean));
 const extractLeanStoredExercises = (list: Exercise[]): Exercise[] =>
   (Array.isArray(list) ? list : []).filter(
-    (ex) => Boolean(ex && ex.id && (ex.isCustom === true || !BASE_EXERCISES_ID_SET.has(ex.id) || Boolean(ex.customMediaUrl)))
+    (ex) => Boolean(ex && ex.id && isCustomExerciseId(ex.id))
   );
 const persistLeanExercises = (list: Exercise[]): void => {
   safeSetItem("fit_exercises", JSON.stringify(extractLeanStoredExercises(list)));
@@ -668,6 +670,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [exercises, setExercisesState] = useState<Exercise[]>(() => {
     try {
+      // One-time local cache sanitization: strip all imported non-custom_ex_ exercises & GIF caches
+      try {
+        if (typeof window !== "undefined" && window.localStorage && !localStorage.getItem("afh_purged_imported_exercises_v2")) {
+          const rawEx = localStorage.getItem("fit_exercises");
+          if (rawEx) {
+            const parsedEx = JSON.parse(rawEx);
+            if (Array.isArray(parsedEx)) {
+              const onlyCustom = parsedEx.filter((ex: any) => ex && isCustomExerciseId(ex.id));
+              localStorage.setItem("fit_exercises", JSON.stringify(onlyCustom));
+            }
+          }
+          const rawOv = localStorage.getItem("fit_custom_exercise_overrides");
+          if (rawOv) {
+            const parsedOv = JSON.parse(rawOv);
+            if (parsedOv && typeof parsedOv === "object") {
+              const onlyCustomOv: Record<string, any> = {};
+              for (const [k, v] of Object.entries<any>(parsedOv)) {
+                if (isCustomExerciseId(k) && v && typeof v === "object") {
+                  onlyCustomOv[k] = { ...v, id: v.id || k };
+                }
+              }
+              localStorage.setItem("fit_custom_exercise_overrides", JSON.stringify(onlyCustomOv));
+            }
+          }
+          const rawDel = localStorage.getItem("fit_deleted_exercises");
+          if (rawDel) {
+            const parsedDel = JSON.parse(rawDel);
+            if (Array.isArray(parsedDel)) {
+              const onlyCustomDel = parsedDel.filter((d: any) => typeof d === "string" && isCustomExerciseId(d));
+              localStorage.setItem("fit_deleted_exercises", JSON.stringify(onlyCustomDel));
+            }
+          }
+          AssetManifestService.pruneNonCustomEntries();
+          localStorage.setItem("afh_purged_imported_exercises_v2", new Date().toISOString());
+        }
+      } catch {}
+
       let deletedSet = new Set<string>();
       try {
         const storedDel = localStorage.getItem("fit_deleted_exercises");
@@ -675,7 +714,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const parsedDel = JSON.parse(storedDel);
           if (Array.isArray(parsedDel)) {
             parsedDel.forEach((d: string) => {
-              if (d) {
+              if (d && isCustomExerciseId(d)) {
                 deletedSet.add(d);
                 deletedSet.add(d.toLowerCase().trim());
               }
@@ -687,89 +726,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let cachedOverrides: Record<string, any> = {};
       try {
         const storedOverrides = localStorage.getItem("fit_custom_exercise_overrides");
-        if (storedOverrides) cachedOverrides = JSON.parse(storedOverrides);
+        if (storedOverrides) {
+          const rawOv = JSON.parse(storedOverrides);
+          if (rawOv && typeof rawOv === "object") {
+            for (const [k, v] of Object.entries<any>(rawOv)) {
+              if (hasCustomExPrefix(k, v)) {
+                const cid = isCustomExerciseId(v?.id) ? String(v.id).trim() : (isCustomExerciseId(v?.exerciseId) ? String(v.exerciseId).trim() : k);
+                if (isCustomExerciseId(cid)) cachedOverrides[cid] = { ...v, id: cid };
+              }
+            }
+          }
+        }
       } catch {}
 
-      const baseExercisePool = [...EXERCISES, ...AUTHENTIC_STRETCH_EXERCISES];
-      const basePoolIdSet = new Set<string>();
-      const basePoolNameSet = new Set<string>();
-      for (const b of baseExercisePool) {
-        if (b?.id) basePoolIdSet.add(b.id);
-        const bn = (b?.name || "").toLowerCase().trim();
-        if (bn) basePoolNameSet.add(bn);
-      }
       const initialMap = new Map<string, Exercise>();
       const initialNameSet = new Set<string>();
 
-      // 1. Populate base canonical exercises with cached media overrides
-      baseExercisePool.forEach(e => {
-        if (!e || !e.id) return;
-        const eName = (e.name || "").toLowerCase().trim();
-        if (deletedSet.has(e.id) || deletedSet.has(eName)) return;
-
-        const override = cachedOverrides[e.id] || cachedOverrides[eName];
-        let item: Exercise = { ...e };
-        if (override) {
-          const newMedia = override.customMediaUrl || override.gifUrl || override.imageUrl;
-          item = {
-            ...item,
-            ...(newMedia ? { customMediaUrl: newMedia, gifUrl: newMedia, imageUrl: newMedia, customMediaType: override.customMediaType || "image" } : {}),
-            ...(override.id === e.id && override.isCustom && override.name ? { name: override.name } : {})
-          };
-        }
-        initialMap.set(e.id, item);
-        if (eName) initialNameSet.add(eName);
-      });
-
-      // 2. Merge any custom admin-created workouts from cached fit_exercises
+      // 1. Merge custom_ex_* workouts from cached fit_exercises
       try {
         const cached = localStorage.getItem("fit_exercises");
         if (cached) {
           const parsed = JSON.parse(cached);
           if (Array.isArray(parsed)) {
             parsed.forEach((ex: any) => {
-              if (!ex || !ex.id || !ex.name) return;
+              if (!ex || !isCustomExerciseId(ex.id) || !ex.name) return;
               const exName = (ex.name || "").toLowerCase().trim();
-              if (deletedSet.has(ex.id) || deletedSet.has(exName)) return;
-              const isBase = basePoolIdSet.has(ex.id) || (exName ? basePoolNameSet.has(exName) : false);
-              if (ex.isCustom === true || !isBase) {
-                if (!initialMap.has(ex.id)) {
-                  initialMap.set(ex.id, { ...ex, isCustom: true });
-                  if (exName) initialNameSet.add(exName);
-                }
+              if (deletedSet.has(ex.id) || deletedSet.has(ex.id.toLowerCase())) return;
+              if (!initialMap.has(ex.id)) {
+                initialMap.set(ex.id, { ...ex, isCustom: true });
+                if (exName) initialNameSet.add(exName);
               }
             });
           }
         }
       } catch {}
 
-      // 3. Merge custom exercises from cachedOverrides
+      // 2. Merge custom_ex_* exercises from cachedOverrides
       Object.keys(cachedOverrides).forEach(key => {
+        if (!isCustomExerciseId(key)) return;
         const val = cachedOverrides[key];
         if (val && typeof val === "object" && val.name && !deletedSet.has(key) && val.isDeleted !== true) {
           const valName = (val.name || "").toLowerCase().trim();
-          const isBase = basePoolIdSet.has(key) || (valName ? basePoolNameSet.has(valName) : false);
-          if (val.isCustom === true || !isBase) {
-            if (!initialMap.has(key)) {
-              initialMap.set(key, {
-                id: key,
-                category: "Gym Workouts",
-                difficulty: "Intermediate",
-                muscleGroups: ["Chest"],
-                equipment: ["Dumbbells"],
-                recommendedSets: "3-4",
-                recommendedReps: "10-12",
-                recommendedSetsReps: "3-4 Sets x 10-12 Reps",
-                isCustom: true,
-                ...val
-              } as Exercise);
-              if (valName) initialNameSet.add(valName);
-            }
+          if (!initialMap.has(key)) {
+            initialMap.set(key, {
+              id: key,
+              category: "Gym Workouts",
+              difficulty: "Intermediate",
+              muscleGroups: ["Chest"],
+              equipment: ["Dumbbells"],
+              recommendedSets: "3-4",
+              recommendedReps: "10-12",
+              recommendedSetsReps: "3-4 Sets x 10-12 Reps",
+              isCustom: true,
+              ...val
+            } as Exercise);
+            if (valName) initialNameSet.add(valName);
           }
         }
       });
 
-      // 4. Hydrate any hidden admin-created override records lacking full metadata
+      // 3. Hydrate any custom_ex_* override records lacking full metadata
       const isInitUsableMedia = (u: any): u is string => {
         if (!u || typeof u !== "string") return false;
         const t = u.trim().toLowerCase();
@@ -777,12 +793,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       const hydratedCustom = hydrateHiddenOverrideExercises(
         cachedOverrides,
-        baseExercisePool,
+        [],
         deletedSet,
         isInitUsableMedia,
         getExerciseGifUrl
       );
       hydratedCustom.forEach(hydratedEx => {
+        if (!isCustomExerciseId(hydratedEx.id)) return;
         const hName = (hydratedEx.name || "").toLowerCase().trim();
         if (!initialMap.has(hydratedEx.id) && (!hName || !initialNameSet.has(hName))) {
           initialMap.set(hydratedEx.id, hydratedEx);
@@ -792,7 +809,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return Array.from(initialMap.values());
     } catch (e) {
-      return [...EXERCISES, ...AUTHENTIC_STRETCH_EXERCISES];
+      return [];
     }
   });
   const [customPrograms, setCustomPrograms] = useState<CustomProgram[]>([]);
@@ -1085,13 +1102,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               if (colSnap) {
                 colSnap.forEach((docSnap: any) => {
                   const docData = docSnap.data();
+                  const canonicalDocId = isCustomExerciseId(docData?.id)
+                    ? String(docData.id).trim()
+                    : docSnap.id;
                   if (docData?.isDeleted) {
-                    firestoreDeletedIds.push(docSnap.id);
-                  } else if (docData && (docData.name || docData.customMediaUrl || docData.gifUrl)) {
-                    const cleanedDoc = isLegacyNonCustomExGifEntry(docSnap.id, docData)
-                      ? stripMediaFields(docData)
-                      : docData;
-                    firestoreOverrides[docSnap.id] = { id: docSnap.id, ...cleanedDoc };
+                    if (isCustomExerciseId(canonicalDocId)) firestoreDeletedIds.push(canonicalDocId);
+                  } else if (isCustomExerciseId(canonicalDocId) && docData && (docData.name || docData.customMediaUrl || docData.gifUrl)) {
+                    firestoreOverrides[canonicalDocId] = { ...docData, id: canonicalDocId };
                   }
                 });
               }
@@ -1106,13 +1123,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const t = u.trim().toLowerCase();
           return Boolean(t && t !== "none" && t !== "deleted" && t !== "null");
         };
-        const stripPlaceholderMedia = (obj: Record<string, any>, keyHint = "") => {
-          let cleaned = { ...obj };
+        const stripPlaceholderMedia = (obj: Record<string, any>) => {
+          const cleaned = { ...obj };
           delete cleaned.isMediaDeleted;
-          const effectiveKey = keyHint || String(cleaned.id || cleaned.exerciseId || "");
-          if (isLegacyNonCustomExGifEntry(effectiveKey, cleaned)) {
-            cleaned = stripMediaFields(cleaned);
-          }
           const valid = [cleaned.customMediaUrl, cleaned.gifUrl, cleaned.imageUrl].find(isUsableMedia);
           if (valid) {
             cleaned.customMediaUrl = valid;
@@ -1128,23 +1141,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return cleaned;
         };
 
-        // Deep merge per-key: authoritative Firestore and server overrides take priority over stale local caches
+        // Deep merge strictly for custom_ex_* records: imported non-custom keys are ignored and purged
+        const normalizeCustomMap = (rawMap: Record<string, any>): Record<string, any> => {
+          const out: Record<string, any> = {};
+          for (const [k, v] of Object.entries<any>(rawMap || {})) {
+            if (!v || typeof v !== "object") continue;
+            const cid = isCustomExerciseId(v.id)
+              ? String(v.id).trim()
+              : isCustomExerciseId(v.exerciseId)
+              ? String(v.exerciseId).trim()
+              : isCustomExerciseId(k)
+              ? k.trim()
+              : "";
+            if (!isCustomExerciseId(cid)) continue;
+            out[cid] = { ...(out[cid] || {}), ...v, id: cid };
+          }
+          return out;
+        };
+
+        const safeLocalMap = normalizeCustomMap(localOverrides);
+        const safePersistentMap = normalizeCustomMap(persistentMediaOverrides);
+        const safeServerMap = normalizeCustomMap(serverOverrides);
+        const safeFirestoreMap = normalizeCustomMap(firestoreOverrides);
+
         const allOverrideKeys = new Set([
-          ...Object.keys(localOverrides),
-          ...Object.keys(persistentMediaOverrides),
-          ...Object.keys(serverOverrides),
-          ...Object.keys(firestoreOverrides)
+          ...Object.keys(safeLocalMap),
+          ...Object.keys(safePersistentMap),
+          ...Object.keys(safeServerMap),
+          ...Object.keys(safeFirestoreMap)
         ]);
         const mergedOverrides: Record<string, any> = {};
         allOverrideKeys.forEach(k => {
-          const localEntry = stripPlaceholderMedia(localOverrides[k] || {}, k);
-          const persistentEntry = stripPlaceholderMedia(persistentMediaOverrides[k] || {}, k);
-          const serverEntry = stripPlaceholderMedia(serverOverrides[k] || {}, k);
-          const firestoreEntry = stripPlaceholderMedia(firestoreOverrides[k] || {}, k);
+          if (!isCustomExerciseId(k)) return;
+          const localEntry = stripPlaceholderMedia(safeLocalMap[k] || {});
+          const persistentEntry = stripPlaceholderMedia(safePersistentMap[k] || {});
+          const serverEntry = stripPlaceholderMedia(safeServerMap[k] || {});
+          const firestoreEntry = stripPlaceholderMedia(safeFirestoreMap[k] || {});
 
-          // If authoritative server/Firestore entry explicitly has no media, prevent stale localEntry media from resurrecting
           const safeLocalEntry =
-            (k in serverOverrides && !isUsableMedia(serverEntry.gifUrl) && !isUsableMedia(serverEntry.customMediaUrl))
+            (k in safeServerMap && !isUsableMedia(serverEntry.gifUrl) && !isUsableMedia(serverEntry.customMediaUrl))
               ? stripMediaFields(localEntry)
               : localEntry;
 
@@ -1152,133 +1187,89 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ...safeLocalEntry,
             ...persistentEntry,
             ...serverEntry,
-            ...firestoreEntry
-          }, k);
+            ...firestoreEntry,
+            id: k
+          });
         });
 
-        // Persist combined overrides off the critical frame
-        if (allOverrideKeys.size > 0) {
-          setTimeout(() => {
-            try {
-              localStorage.setItem("fit_custom_exercise_overrides", JSON.stringify(mergedOverrides));
-            } catch {}
-          }, 150);
-        }
+        // Persist combined custom_ex_* overrides cleanly off the critical frame
+        setTimeout(() => {
+          try {
+            localStorage.setItem("fit_custom_exercise_overrides", JSON.stringify(mergedOverrides));
+          } catch {}
+        }, 150);
 
         let localDeleted: string[] = [];
         try {
           const raw = localStorage.getItem("fit_deleted_exercises");
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) localDeleted = parsed;
+            if (Array.isArray(parsed)) {
+              localDeleted = parsed.filter((d: any) => typeof d === "string" && isCustomExerciseId(d));
+            }
           }
         } catch {}
 
-        const activeDeletedIds = new Set<string>([...serverDeletedIds, ...firestoreDeletedIds, ...localDeleted]);
+        const activeDeletedIds = new Set<string>(
+          [...serverDeletedIds, ...firestoreDeletedIds, ...localDeleted].filter((id) => isCustomExerciseId(id))
+        );
         const isTombstoned = buildTombstoneMatcher(activeDeletedIds);
 
         setExercisesState(prev => {
-          const baseList = [...EXERCISES, ...AUTHENTIC_STRETCH_EXERCISES].filter(e => !isTombstoned(e.id, e.name));
-          const baseIdSet = new Set<string>(baseList.map(b => b.id).filter(Boolean));
-          const baseNameSet = new Set<string>(baseList.map(b => (b.name || "").toLowerCase().trim()).filter(Boolean));
-          const prevById = new Map<string, Exercise>();
-          for (const p of prev) {
-            if (p?.id) prevById.set(p.id, p);
-          }
-
-          const mapped = baseList.map(ex => {
-            const override = mergedOverrides[ex.id] || mergedOverrides[ex.name?.toLowerCase().trim()];
-            const prevMatch = prevById.get(ex.id);
-
-            let finalEx: Exercise = { ...ex };
-            if (prevMatch && prevMatch.id === ex.id) {
-              const prevMedia = [prevMatch.customMediaUrl].find(isUsableMedia);
-              finalEx = {
-                ...finalEx,
-                customMediaUrl: prevMedia || (isUsableMedia(finalEx.customMediaUrl) ? finalEx.customMediaUrl : ""),
-                customMediaType: prevMatch.customMediaType || finalEx.customMediaType,
-                ...(prevMatch.isCustom && prevMatch.name ? { name: prevMatch.name } : {})
-              };
-            }
-            if (override) {
-              const newMedia = [override.customMediaUrl, override.gifUrl, override.imageUrl].find(isUsableMedia);
-              finalEx = { 
-                ...finalEx, 
-                ...(newMedia ? { customMediaUrl: newMedia, gifUrl: newMedia, imageUrl: newMedia, customMediaType: override.customMediaType || finalEx.customMediaType } : {}),
-                ...(override.id === ex.id && override.isCustom && override.name ? { name: override.name } : {})
-              };
-            }
-            if (!isUsableMedia(finalEx.gifUrl)) {
-              const fallbackGif = getExerciseGifUrl(finalEx.name, finalEx.category);
-              if (fallbackGif) finalEx.gifUrl = fallbackGif;
-            }
-
-            if (finalEx.recommendedSets && finalEx.recommendedReps) {
-              finalEx.recommendedSetsReps = `${finalEx.recommendedSets} Sets x ${finalEx.recommendedReps} Reps`;
-            }
-
-            return finalEx;
-          });
-
-          // Hydrate ALL non-deleted custom/admin/media-saved workouts
+          // STRICT RULE: Only custom exercises starting with "custom_ex_" remain in the library
           const customMap = new Map<string, Exercise>();
-          const seenNames = new Set<string>(baseNameSet);
+          const seenNames = new Set<string>();
           const hydratedCustoms = hydrateHiddenOverrideExercises(
             mergedOverrides,
-            baseList,
+            [],
             activeDeletedIds,
             isUsableMedia,
             getExerciseGifUrl
           );
           for (const exItem of hydratedCustoms) {
+            if (!isCustomExerciseId(exItem.id)) continue;
             const normName = (exItem.name || "").toLowerCase().trim();
             if (!normName || seenNames.has(normName) || customMap.has(exItem.id)) continue;
             seenNames.add(normName);
             customMap.set(exItem.id, exItem);
           }
 
-          // Retain genuine admin-added custom exercises from in-memory state
+          // Retain genuine admin-added custom_ex_* exercises from in-memory state
           prev.forEach(p => {
-            if (!p || !p.id || !p.name) return;
+            if (!p || !isCustomExerciseId(p.id) || !p.name) return;
             const normName = (p.name || "").toLowerCase().trim();
             if (isTombstoned(p.id, p.name)) return;
-            if (baseIdSet.has(p.id) || baseNameSet.has(normName)) return;
 
-            if (p.isCustom === true) {
-              if (!seenNames.has(normName) && !customMap.has(p.id)) {
-                seenNames.add(normName);
-                customMap.set(p.id, { ...p, name: p.name.trim(), isCustom: true });
-              } else if (customMap.has(p.id)) {
-                const existing = customMap.get(p.id)!;
-                customMap.set(p.id, { ...p, ...existing, isCustom: true });
-              }
+            if (!seenNames.has(normName) && !customMap.has(p.id)) {
+              seenNames.add(normName);
+              customMap.set(p.id, { ...p, name: p.name.trim(), isCustom: true });
+            } else if (customMap.has(p.id)) {
+              const existing = customMap.get(p.id)!;
+              customMap.set(p.id, { ...p, ...existing, isCustom: true });
             }
           });
 
-          // Recover genuine admin-added custom exercises from localStorage
+          // Recover genuine admin-added custom_ex_* exercises from localStorage
           try {
             const rawStored = localStorage.getItem("fit_exercises");
             if (rawStored) {
               const parsedRaw = JSON.parse(rawStored) as Exercise[];
               if (Array.isArray(parsedRaw)) {
                 parsedRaw.forEach(p => {
-                  if (!p || !p.id || !p.name) return;
+                  if (!p || !isCustomExerciseId(p.id) || !p.name) return;
                   const normName = (p.name || "").toLowerCase().trim();
                   if (isTombstoned(p.id, p.name)) return;
-                  if (baseIdSet.has(p.id) || baseNameSet.has(normName)) return;
 
-                  if (p.isCustom === true) {
-                    if (!seenNames.has(normName) && !customMap.has(p.id)) {
-                      seenNames.add(normName);
-                      customMap.set(p.id, { ...p, isCustom: true });
-                    }
+                  if (!seenNames.has(normName) && !customMap.has(p.id)) {
+                    seenNames.add(normName);
+                    customMap.set(p.id, { ...p, isCustom: true });
                   }
                 });
               }
             }
           } catch {}
 
-          const finalExercises = [...mapped, ...Array.from(customMap.values())];
+          const finalExercises = Array.from(customMap.values());
           scheduleIdleExercisesPersist(finalExercises);
           return finalExercises;
         });
@@ -1334,57 +1325,59 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         snap.docs.forEach((docSnap: any) => {
           const d = docSnap.data() as any;
+          const canonicalDocId = isCustomExerciseId(d?.id) ? String(d.id).trim() : docSnap.id;
+          // Ignore all imported/non-custom_ex_ documents so they never re-populate the library
+          if (!isCustomExerciseId(canonicalDocId)) return;
+
           if (d?.isDeleted === true) {
-            deletedInSnap.add(docSnap.id);
-            if (d.id) deletedInSnap.add(String(d.id));
+            deletedInSnap.add(canonicalDocId);
             if (d.name) deletedInSnap.add(String(d.name).toLowerCase().trim());
             if (d.exerciseName) deletedInSnap.add(String(d.exerciseName).toLowerCase().trim());
             return;
           }
           if (d) {
-            const safeDoc = isLegacyNonCustomExGifEntry(docSnap.id, d) ? stripMediaFields(d) : d;
-            const derivedName = deriveExerciseNameFromEntry(docSnap.id, safeDoc);
-            firestoreMap[docSnap.id] = safeDoc;
-            if (derivedName && !BASE_EXERCISES_ID_SET.has(docSnap.id)) {
-              const meta = inferExerciseMetadataFromName(derivedName, safeDoc);
-              const explicitMedia = [safeDoc.customMediaUrl, safeDoc.gifUrl, safeDoc.imageUrl].find(
+            const derivedName = deriveExerciseNameFromEntry(canonicalDocId, d);
+            firestoreMap[canonicalDocId] = d;
+            if (derivedName) {
+              const meta = inferExerciseMetadataFromName(derivedName, d);
+              const explicitMedia = [d.customMediaUrl, d.gifUrl, d.imageUrl].find(
                 (u: any) => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
               ) || "";
-              const resolvedGif = explicitMedia || getExerciseGifUrl(meta.name, meta.category) || "";
+              const resolvedGif = explicitMedia || "";
               newExercises.push({
-                id: docSnap.id,
+                id: canonicalDocId,
                 name: meta.name,
                 muscleGroups: meta.muscleGroups,
-                difficulty: safeDoc.difficulty || "Intermediate",
-                instructions: safeDoc.instructions || ["Perform with proper form."],
+                difficulty: d.difficulty || "Intermediate",
+                instructions: d.instructions || ["Perform with proper form."],
                 equipment: meta.equipment,
                 category: meta.category,
                 categories: meta.categories,
-                commonMistakes: safeDoc.commonMistakes || [],
-                safetyTips: safeDoc.safetyTips || [],
-                alternativeExercises: safeDoc.alternativeExercises || [],
-                progressionVariations: safeDoc.progressionVariations || [],
-                isPremium: safeDoc.isPremium !== undefined ? Boolean(safeDoc.isPremium) : true,
-                startingPosition: safeDoc.startingPosition || "",
-                movementExecution: safeDoc.movementExecution || "",
-                finishingPosition: safeDoc.finishingPosition || "",
-                regressionVariations: safeDoc.regressionVariations || [],
-                musclesWorked: safeDoc.musclesWorked || meta.muscleGroups,
+                commonMistakes: d.commonMistakes || [],
+                safetyTips: d.safetyTips || [],
+                alternativeExercises: d.alternativeExercises || [],
+                progressionVariations: d.progressionVariations || [],
+                isPremium: d.isPremium !== undefined ? Boolean(d.isPremium) : true,
+                startingPosition: d.startingPosition || "",
+                movementExecution: d.movementExecution || "",
+                finishingPosition: d.finishingPosition || "",
+                regressionVariations: d.regressionVariations || [],
+                musclesWorked: d.musclesWorked || meta.muscleGroups,
                 gifUrl: resolvedGif,
                 imageUrl: resolvedGif,
-                customMediaUrl: typeof safeDoc.customMediaUrl === "string" && safeDoc.customMediaUrl.trim() && !["none", "deleted", "null"].includes(safeDoc.customMediaUrl.trim().toLowerCase()) ? safeDoc.customMediaUrl : "",
-                customMediaType: safeDoc.customMediaType || "image",
-                description: safeDoc.description || "",
-                duration: safeDoc.duration || "45s",
-                recommendedSets: safeDoc.recommendedSets || "3",
-                recommendedReps: safeDoc.recommendedReps || "10-12",
-                recommendedSetsReps: safeDoc.recommendedSetsReps || `${safeDoc.recommendedSets || '3'} Sets x ${safeDoc.recommendedReps || '10-12'} Reps`,
-                restTime: safeDoc.restTime || "60s",
-                caloriesBurned: safeDoc.caloriesBurned || 110,
-                benefits: safeDoc.benefits || [],
-                trainerTips: safeDoc.trainerTips || "",
-                safetyNotes: safeDoc.safetyNotes || "",
-                isCustom: forceCustom || safeDoc.isCustom === true
+                customMediaUrl: typeof d.customMediaUrl === "string" && d.customMediaUrl.trim() && !["none", "deleted", "null"].includes(d.customMediaUrl.trim().toLowerCase()) ? d.customMediaUrl : "",
+                customMediaType: d.customMediaType || "image",
+                description: d.description || "",
+                duration: d.duration || "45s",
+                recommendedSets: d.recommendedSets || "3",
+                recommendedReps: d.recommendedReps || "10-12",
+                recommendedSetsReps: d.recommendedSetsReps || `${d.recommendedSets || '3'} Sets x ${d.recommendedReps || '10-12'} Reps`,
+                restTime: d.restTime || "60s",
+                caloriesBurned: d.caloriesBurned || 110,
+                benefits: d.benefits || [],
+                trainerTips: d.trainerTips || "",
+                safetyNotes: d.safetyNotes || "",
+                isCustom: true
               });
             }
           }
@@ -1392,10 +1385,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
         setExercisesState(prev => {
           let changed = deletedInSnap.size > 0;
-          const filteredPrev = deletedInSnap.size > 0
-            ? prev.filter(ex => !deletedInSnap.has(ex.id) && !deletedInSnap.has((ex.name || "").toLowerCase().trim()))
-            : prev;
-          if (filteredPrev.length === prev.length) changed = false;
+          const filteredPrev = prev.filter(
+            ex => isCustomExerciseId(ex.id) && !deletedInSnap.has(ex.id) && !deletedInSnap.has((ex.name || "").toLowerCase().trim())
+          );
+          if (filteredPrev.length !== prev.length) changed = true;
 
           const updatedIdSet = new Set<string>();
           const updatedNameSet = new Set<string>();
@@ -1432,7 +1425,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return ex;
           });
 
-          // Add newly discovered exercises from Firestore (deduplicate by ID or lowercase trimmed name)
+          // Add newly discovered custom_ex_* exercises from Firestore (deduplicate by ID or lowercase trimmed name)
           for (const newEx of newExercises) {
             const newNorm = newEx.name.toLowerCase().trim();
             if (!deletedInSnap.has(newEx.id) && !deletedInSnap.has(newNorm) && !updatedIdSet.has(newEx.id) && !updatedNameSet.has(newNorm)) {
@@ -1458,14 +1451,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         console.warn("Real-time Firestore generated_exercises listener notice:", err?.message || err);
       });
 
-      // 2. Real-time listener for 'assets_manifest' collection (no extra full-DB scan inside listener)
+      // 2. Real-time listener for 'assets_manifest' collection (custom_ex_* only)
       const manifestUnsub = onSnapshot(collection(db, "assets_manifest"), (snap) => {
         if (snap.empty) return;
         const manifestMap: Record<string, { mediaUrl: string; mediaType: "image" | "video" }> = {};
         snap.docs.forEach(docSnap => {
           const d = docSnap.data();
-          const assetId = d.assetId || docSnap.id;
-          if (isLegacyNonCustomExGifEntry(assetId, d)) return;
+          const assetId = String(d.assetId || docSnap.id || "").trim();
+          if (!isCustomExerciseId(assetId)) return;
           const mediaUrl = d.mediaUrl || d.url;
           if (mediaUrl) {
             manifestMap[assetId] = {
@@ -1485,6 +1478,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 return {
                   ...ex,
                   customMediaUrl: override.mediaUrl,
+                  gifUrl: override.mediaUrl,
+                  imageUrl: override.mediaUrl,
                   customMediaType: override.mediaType
                 };
               }
@@ -3742,7 +3737,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           throw new Error(resData.error || "Failed to generate weekly progress report.");
         }
       } else {
-        // Math in mock mode
+        // Compute local weekly summary from athlete's workout and weight logs
         const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
         const recentLogs = activityLogs.filter(l => new Date(l.date) >= sevenDaysAgo);
         const totalWorkouts = recentLogs.length;
@@ -3767,7 +3762,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (weightLogs.length >= 3) milestones.push("Superb biometric logging frequency (3+ weight checkpoints)!");
         if (milestones.length === 0) milestones.push("Laid the foundation for a life-changing fitness journey!");
 
-        const mockReport = {
+        const localWeeklyReport = {
           id: "rep_" + Math.random().toString(36).substring(7),
           userId: user.uid,
           email: user.email,
@@ -3808,11 +3803,10 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
 `
         };
 
-        const nextReports = [mockReport, ...weeklyReports];
+        const nextReports = [localWeeklyReport, ...weeklyReports];
         setWeeklyReports(nextReports);
         safeSetItem(`fit_weekly_reports_${user.uid}`, JSON.stringify(nextReports));
 
-        // Automatically trigger and queue Workout Summary email via Firebase Trigger Email Extension in mock mode
         queueWorkoutSummaryEmail(
           user.email,
           user.displayName || "Athlete",
@@ -3821,7 +3815,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           milestones,
           ""
         ).catch(err => {
-          console.warn("Could not queue weekly report summary email in mock mode:", err);
+          console.warn("Could not queue weekly report summary email:", err);
         });
       }
     } finally {
@@ -4176,13 +4170,6 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           delete currentOverrides[exerciseId].customMediaUrl;
           delete currentOverrides[exerciseId].isMediaDeleted;
         }
-        if (targetEx && targetEx.name) {
-          const normName = targetEx.name.toLowerCase().trim();
-          if (currentOverrides[normName]) {
-            delete currentOverrides[normName].customMediaUrl;
-            delete currentOverrides[normName].isMediaDeleted;
-          }
-        }
       } else {
         const overrideData = {
           customMediaUrl: mediaValue,
@@ -4195,13 +4182,6 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           ...(currentOverrides[exerciseId] || {}),
           ...overrideData
         };
-        if (targetEx && targetEx.name) {
-          const normName = targetEx.name.toLowerCase().trim();
-          currentOverrides[normName] = {
-            ...(currentOverrides[normName] || {}),
-            ...overrideData
-          };
-        }
       }
       safeSetItem("fit_custom_exercise_overrides", JSON.stringify(currentOverrides));
     } catch (oErr) {
@@ -4271,6 +4251,84 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     } catch (schedErr) {
       console.warn("Notice updating exercise media across schedules:", schedErr);
     }
+  };
+
+  const bulkDeleteExerciseMedia = async (exerciseIds: string[]): Promise<{ success: boolean; clearedCount: number }> => {
+    const cleanIds = Array.from(new Set((exerciseIds || []).map((id) => String(id || "").trim()).filter(Boolean)));
+    if (cleanIds.length === 0) return { success: false, clearedCount: 0 };
+
+    const headers = await getAdminHeaders();
+    const res = await fetch("/api/exercises/bulk-delete-media", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ exerciseIds: cleanIds, resetProgramScheduleGifs: true })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      throw new Error(data?.error || "Failed to delete selected GIF media.");
+    }
+
+    const idSet = new Set(cleanIds.map((id) => id.toLowerCase()));
+    const matchedNames = new Set<string>();
+
+    const updatedExercises = exercises.map((ex) => {
+      const exIdLower = (ex.id || "").toLowerCase();
+      const exNameLower = (ex.name || "").toLowerCase().trim();
+      if (idSet.has(exIdLower) || (exNameLower && matchedNames.has(exNameLower))) {
+        if (exNameLower) matchedNames.add(exNameLower);
+        const restoredDefault = getExerciseGifUrl(ex.name, ex.category) || "";
+        return {
+          ...ex,
+          customMediaUrl: "",
+          gifUrl: restoredDefault,
+          imageUrl: restoredDefault,
+          customMediaType: undefined
+        };
+      }
+      return ex;
+    });
+
+    setExercisesState(updatedExercises);
+    persistLeanExercises(updatedExercises);
+
+    try {
+      const storedOverridesStr = localStorage.getItem("fit_custom_exercise_overrides");
+      if (storedOverridesStr) {
+        const currentOverrides: Record<string, any> = JSON.parse(storedOverridesStr) || {};
+        for (const id of cleanIds) {
+          if (currentOverrides[id]) {
+            delete currentOverrides[id].customMediaUrl;
+            delete currentOverrides[id].isMediaDeleted;
+            delete currentOverrides[id].gifUrl;
+            delete currentOverrides[id].imageUrl;
+          }
+        }
+        for (const name of matchedNames) {
+          if (currentOverrides[name]) {
+            delete currentOverrides[name].customMediaUrl;
+            delete currentOverrides[name].isMediaDeleted;
+            delete currentOverrides[name].gifUrl;
+            delete currentOverrides[name].imageUrl;
+          }
+        }
+        safeSetItem("fit_custom_exercise_overrides", JSON.stringify(currentOverrides));
+      }
+    } catch {}
+
+    for (const id of cleanIds) {
+      AssetManifestService.clearManifestCache(id);
+      const targetEx = exercises.find((e) => e.id === id);
+      try {
+        updateExerciseInAllSchedules(id, {
+          customMediaUrl: "",
+          gifUrl: "",
+          imageUrl: "",
+          name: targetEx?.name
+        });
+      } catch {}
+    }
+
+    return { success: true, clearedCount: data.clearedCount || cleanIds.length };
   };
 
   const adminUpdateUserTier = async (uid: string, level: "free" | "premium", tier: "monthly" | "yearly" | "none") => {
@@ -4557,11 +4615,11 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           list.push({ ...doc.data() as PopupTestimonial, id: doc.id });
         });
         
-        if (list.length === samplePopupTestimonials.length) {
+        if (list.length > 0) {
           setPopupTestimonials(list);
           safeSetItem("fit_popup_testimonials", JSON.stringify(list));
         } else {
-          // Re-seed if length changed or DB has old schema
+          // Only seed Firestore if popup_testimonials collection is completely empty
           await seedFirestorePopupTestimonials();
         }
       } catch (error) {
@@ -5088,7 +5146,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       setExercisesState(updatedExercises);
       persistLeanExercises(updatedExercises);
 
-      // Cache override permanently in localStorage under ID and normalized name
+      // Cache override permanently in localStorage under canonical ID only
       try {
         const storedOverrides = localStorage.getItem("fit_custom_exercise_overrides");
         const currentOverrides = storedOverrides ? JSON.parse(storedOverrides) : {};
@@ -5096,13 +5154,6 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           ...(currentOverrides[resolvedId] || {}),
           ...normalizedUpdates
         };
-        const normName = (normalizedUpdates.name || targetEx?.name || "").toLowerCase().trim();
-        if (normName) {
-          currentOverrides[normName] = {
-            ...(currentOverrides[normName] || {}),
-            ...normalizedUpdates
-          };
-        }
         safeSetItem("fit_custom_exercise_overrides", JSON.stringify(currentOverrides));
       } catch (oErr) {
         console.warn("Could not cache exercise override locally:", oErr);
@@ -5293,9 +5344,6 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     try {
       const currentOverrides = previousOverridesRaw ? JSON.parse(previousOverridesRaw) : {};
       currentOverrides[safeId] = sanitizedExercise;
-      if (cleanName) {
-        currentOverrides[cleanName] = sanitizedExercise;
-      }
       safeSetItem("fit_custom_exercise_overrides", JSON.stringify(currentOverrides));
     } catch {}
 
@@ -5632,6 +5680,113 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     }
   };
 
+  const purgeImportedExercises = useCallback(async (): Promise<{
+    success: boolean;
+    removedOverrides: number;
+    deletedFirestoreDocs: number;
+    deletedStorageFiles: number;
+    preservedCustomCount: number;
+    error?: string;
+  }> => {
+    try {
+      // 1. Clean client localStorage + AssetManifestService + Browser Cache API
+      setExercisesState(prev => {
+        const onlyCustom = prev.filter(e => e && isCustomExerciseId(e.id));
+        persistLeanExercises(onlyCustom);
+        return onlyCustom;
+      });
+      try {
+        const rawOv = localStorage.getItem("fit_custom_exercise_overrides");
+        if (rawOv) {
+          const parsedOv = JSON.parse(rawOv);
+          const cleanOv: Record<string, any> = {};
+          for (const [k, v] of Object.entries<any>(parsedOv || {})) {
+            if (isCustomExerciseId(k) && v && typeof v === "object") {
+              cleanOv[k] = { ...v, id: v.id || k };
+            }
+          }
+          safeSetItem("fit_custom_exercise_overrides", JSON.stringify(cleanOv));
+        }
+        const rawDel = localStorage.getItem("fit_deleted_exercises");
+        if (rawDel) {
+          const parsedDel = JSON.parse(rawDel);
+          if (Array.isArray(parsedDel)) {
+            safeSetItem("fit_deleted_exercises", JSON.stringify(parsedDel.filter((d: any) => typeof d === "string" && isCustomExerciseId(d))));
+          }
+        }
+        AssetManifestService.pruneNonCustomEntries();
+      } catch {}
+
+      if (typeof window !== "undefined" && "caches" in window) {
+        try {
+          const cacheNames = await window.caches.keys();
+          for (const name of cacheNames) {
+            if (name.toLowerCase().includes("gif") || name.toLowerCase().includes("exercise")) {
+              await window.caches.delete(name);
+            }
+          }
+        } catch {}
+      }
+
+      // 2. Execute server-side + Firestore + Storage permanent cleanup
+      let headers = await getAdminHeaders(false);
+      let res = await fetch("/api/admin/exercises/purge-imported", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({})
+      });
+      if (res.status === 401) {
+        headers = await getAdminHeaders(true);
+        res = await fetch("/api/admin/exercises/purge-imported", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({})
+        });
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return {
+          success: false,
+          removedOverrides: 0,
+          deletedFirestoreDocs: 0,
+          deletedStorageFiles: 0,
+          preservedCustomCount: exercises.filter(e => isCustomExerciseId(e.id)).length,
+          error: data?.error || `Server purge failed (HTTP ${res.status})`
+        };
+      }
+
+      localStorage.setItem("afh_cloud_imported_purge_v2", new Date().toISOString());
+      return {
+        success: true,
+        removedOverrides: Number(data.removedOverrides || 0),
+        deletedFirestoreDocs: Number(data.deletedFirestoreDocs || 0),
+        deletedStorageFiles: Number(data.deletedStorageFiles || 0),
+        preservedCustomCount: Number(data.preservedCustomCount || exercises.filter(e => isCustomExerciseId(e.id)).length)
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        removedOverrides: 0,
+        deletedFirestoreDocs: 0,
+        deletedStorageFiles: 0,
+        preservedCustomCount: exercises.filter(e => isCustomExerciseId(e.id)).length,
+        error: err?.message || "Failed to purge imported exercises."
+      };
+    }
+  }, [exercises]);
+
+  // Automatically trigger cloud cleanup once when an authenticated Admin logs in
+  useEffect(() => {
+    if (!userState?.email || !isEmailAdmin(userState.email)) return;
+    try {
+      if (localStorage.getItem("afh_cloud_imported_purge_v2")) return;
+    } catch {}
+    const t = setTimeout(() => {
+      purgeImportedExercises().catch(() => {});
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [userState?.email, purgeImportedExercises]);
+
   // Challenges CRUD Operations
   const addCustomChallenge = async (challengeData: Partial<PremiumChallenge>): Promise<PremiumChallenge> => {
     const newId = challengeData.id || `chal_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -5845,11 +6000,13 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     adminModifySubscription,
     allSystemUsers,
     uploadExerciseMedia,
+    bulkDeleteExerciseMedia,
     addExerciseToLibrary,
     editExercise,
     addWorkout,
     deleteWorkout,
     restoreDeletedExercise,
+    purgeImportedExercises,
 
     customChallenges,
     allChallenges,
@@ -5935,11 +6092,13 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     adminModifySubscription,
     allSystemUsers,
     uploadExerciseMedia,
+    bulkDeleteExerciseMedia,
     addExerciseToLibrary,
     editExercise,
     addWorkout,
     deleteWorkout,
     restoreDeletedExercise,
+    purgeImportedExercises,
     customChallenges,
     allChallenges,
     addCustomChallenge,

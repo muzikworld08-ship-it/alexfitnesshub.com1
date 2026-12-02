@@ -12,16 +12,39 @@ export async function uploadAdminMedia(
   file: File | Blob,
   pathName: string
 ): Promise<string> {
+  const { AssetManifestService } = await import("../services/AssetManifestService");
   const cleanPath = pathName.startsWith("/") ? pathName.slice(1) : pathName;
   const contentType =
     file.type ||
     (cleanPath.endsWith(".mp4") ? "video/mp4" : cleanPath.endsWith(".gif") ? "image/gif" : "image/png");
 
+  const sha256 = await AssetManifestService.computeBlobSha256(file);
+  if (sha256) {
+    const localHit = AssetManifestService.findExistingUrlByHash(sha256);
+    if (localHit) return localHit;
+    try {
+      const dupRes = await fetch(`/api/media/check-duplicate?hash=${encodeURIComponent(sha256)}`);
+      if (dupRes.ok) {
+        const dupData = await dupRes.json().catch(() => ({}));
+        if (dupData?.exists && dupData?.url) {
+          AssetManifestService.recordHashMapping(sha256, dupData.url);
+          return dupData.url;
+        }
+      }
+    } catch {}
+  }
+
   if (storage) {
     try {
-      const storageRef = ref(storage, `${MEDIA_BUCKET_NAME}/${cleanPath}`);
+      const ext = cleanPath.includes(".") ? cleanPath.split(".").pop() : (contentType.includes("gif") ? "gif" : "png");
+      const storageKey = sha256 ? `${MEDIA_BUCKET_NAME}/shared/sha256_${sha256.slice(0, 24)}.${ext}` : `${MEDIA_BUCKET_NAME}/${cleanPath}`;
+      const storageRef = ref(storage, storageKey);
       await uploadBytes(storageRef, file, { contentType });
-      return await getDownloadURL(storageRef);
+      const url = await getDownloadURL(storageRef);
+      if (sha256 && url) {
+        AssetManifestService.recordHashMapping(sha256, url);
+      }
+      return url;
     } catch (fbErr: any) {
       console.warn(`[Firebase Storage] Upload fallback to server for '${cleanPath}':`, fbErr?.message || fbErr);
     }
@@ -44,7 +67,8 @@ export async function uploadAdminMedia(
     body: JSON.stringify({
       fileData: dataUrl,
       filename: cleanPath.split("/").pop() || `media_${Date.now()}`,
-      mimeType: contentType
+      mimeType: contentType,
+      sha256
     })
   });
 
@@ -52,6 +76,7 @@ export async function uploadAdminMedia(
   if (!res.ok || !data.success || !data.url) {
     throw new Error(data.error || "Failed to upload media to Firebase Storage / server");
   }
+  if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
   return data.url;
 }
 

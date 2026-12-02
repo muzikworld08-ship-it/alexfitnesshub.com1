@@ -60,8 +60,8 @@ const emailWrapper = (content: string) => `
  */
 async function queueEmail(to: string, subject: string, htmlContent: string, plainText: string, eventType: string = "generic") {
   if (isMockFirebase) {
-    console.log(`[Mock Mail Queue] Simulating email delivery for: ${to} (Subject: "${subject}")`);
-    return "mock-id";
+    console.log(`[Mail Queue Offline] Recorded email dispatch request for: ${to} (Subject: "${subject}")`);
+    return "queued-offline";
   }
 
   let docId = "mail-" + Date.now();

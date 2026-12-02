@@ -164,7 +164,7 @@ export default function DailyPlanView() {
     fetchDailyPlan();
   };
 
-  // Setup initial mock log / seed logs
+  // Sync initial daily hydration from authenticated profile
   useEffect(() => {
     if (user?.waterIntakeToday) {
       setWaterAmount(user.waterIntakeToday);

@@ -8,6 +8,8 @@ import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramDa
 import { isExerciseMatch } from "../utils/exerciseMatching";
 import { hydrateHiddenOverrideExercises, buildTombstoneMatcher } from "../utils/exerciseHydration";
 
+import { CANONICAL_EXERCISES } from "../data/canonicalExercises";
+
 const readSrc = (relPath: string) =>
   fs.readFileSync(path.join(process.cwd(), relPath), "utf-8");
 
@@ -72,9 +74,21 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
     );
   });
 
-  it("4. hydrateHiddenOverrideExercises recovers non-deleted exerciseName-only and exercise-* slug entries with their own GIFs while honoring tombstones", () => {
+  it("4. Static imported catalogs are empty, disk JSON contains strictly custom_ex_ records, and hydrateHiddenOverrideExercises drops imported slugs while preserving custom_ex_ exercises", () => {
+    assert.strictEqual(CANONICAL_EXERCISES.length, 0, "CANONICAL_EXERCISES must be empty");
+    assert.strictEqual(EXERCISES.length, 0, "EXERCISES must be empty");
+    assert.strictEqual(AUTHENTIC_STRETCH_EXERCISES.length, 0, "AUTHENTIC_STRETCH_EXERCISES must be empty");
+
     const overridesObj = JSON.parse(readSrc("src/data/custom_exercise_overrides.json"));
     const deletedArr: string[] = JSON.parse(readSrc("src/data/custom_deleted_exercises.json"));
+
+    const overrideKeys = Object.keys(overridesObj);
+    assert.ok(overrideKeys.length >= 350, `Expected 350+ preserved custom_ex_ entries, found ${overrideKeys.length}`);
+    const nonCustomKeys = overrideKeys.filter((k) => !k.startsWith("custom_ex_"));
+    assert.strictEqual(nonCustomKeys.length, 0, `Expected 0 non-custom_ex_ override keys on disk, found: ${nonCustomKeys.slice(0, 5).join(", ")}`);
+
+    const nonCustomDeleted = deletedArr.filter((id) => !String(id).startsWith("custom_ex_"));
+    assert.strictEqual(nonCustomDeleted.length, 0, `Expected 0 non-custom_ex_ deleted tombstones, found: ${nonCustomDeleted.join(", ")}`);
 
     const isUsableMedia = (u: any): u is string => {
       if (!u || typeof u !== "string") return false;
@@ -82,8 +96,25 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
       return Boolean(t && t !== "none" && t !== "deleted" && t !== "null");
     };
 
+    // Pass both real custom overrides and synthetic imported exercise-* overrides to verify strict filtering
+    const testInputOverrides = {
+      ...overridesObj,
+      "exercise-imported-synthetic-xyz": {
+        id: "exercise-imported-synthetic-xyz",
+        name: "Imported Synthetic Exercise XYZ",
+        category: "Chest",
+        gifUrl: "https://example.com/imported-archer.gif"
+      },
+      "exercise-barbell-bench-press": {
+        id: "exercise-barbell-bench-press",
+        name: "Imported Bench Press",
+        category: "Chest",
+        gifUrl: "https://example.com/imported-bench.gif"
+      }
+    };
+
     const hydrated = hydrateHiddenOverrideExercises(
-      overridesObj,
+      testInputOverrides,
       [...EXERCISES, ...AUTHENTIC_STRETCH_EXERCISES],
       deletedArr,
       isUsableMedia,
@@ -93,7 +124,13 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
     const byName = new Map(hydrated.map((ex) => [ex.name.toLowerCase().trim(), ex]));
     const tombstoneMatcher = buildTombstoneMatcher(deletedArr);
 
-    // All custom_ex_* exercises MUST retain their exact GIF URLs
+    // Every hydrated exercise MUST start with custom_ex_
+    const nonCustomHydrated = hydrated.filter((ex) => !ex.id.startsWith("custom_ex_"));
+    assert.strictEqual(nonCustomHydrated.length, 0, `Expected 0 non-custom_ex_ hydrated exercises, found ${nonCustomHydrated.length}`);
+    assert.strictEqual(byName.has("imported synthetic exercise xyz"), false, "Imported exercise-imported-synthetic-xyz must never hydrate");
+    assert.ok(byName.has("archer push-up"), "Preserved custom_ex_ Archer Push-Up must remain hydrated");
+
+    // Representative custom_ex_* exercises MUST retain their exact GIF URLs
     for (const expectedName of [
       "face pull",
       "push up",
@@ -101,7 +138,7 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
       "leaning single arm dumbbell lateral raise",
       "seated rear lateral dumbbell raise",
       "dead bug",
-      "barbell bench press"
+      "flat barbell bench press"
     ]) {
       const found = byName.get(expectedName);
       assert.ok(found, `Custom exercise "${expectedName}" must hydrate into active library`);
@@ -109,19 +146,7 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
       assert.ok(isUsableMedia(found.gifUrl), `Custom exercise "${expectedName}" must retain its GIF URL`);
     }
 
-    // Non-custom_ex_ exercises preserve their exercise records with legacy GIFs removed
-    for (const expectedSlugName of ["arnold press", "12 3 30 treadmill walk"]) {
-      const found = byName.get(expectedSlugName);
-      assert.ok(found, `Exercise record "${expectedSlugName}" must stay in active library`);
-      assert.ok(!found.id.startsWith("custom_ex_"), `Expected "${expectedSlugName}" not to have custom_ex_ ID`);
-      assert.strictEqual(isUsableMedia(found.gifUrl), false, `Non-custom_ex_ "${expectedSlugName}" must have its legacy GIF removed`);
-    }
-
-    // Zero hydrated non-custom_ex_ exercises may retain a GIF URL
-    const leakingNonCustom = hydrated.filter((ex) => !ex.id.startsWith("custom_ex_") && isUsableMedia(ex.gifUrl));
-    assert.strictEqual(leakingNonCustom.length, 0, `Expected 0 non-custom_ex_ exercises with GIFs, found ${leakingNonCustom.length}`);
-
-    // Tombstoned exercises (including singular/plural variant exercise-bicycle-crunch) MUST remain deleted
+    // Tombstoned custom_ex_* exercises MUST remain deleted
     for (const ex of hydrated) {
       assert.strictEqual(
         tombstoneMatcher(ex.id, ex.name),
@@ -129,20 +154,24 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
         `Tombstoned exercise "${ex.name}" (${ex.id}) must stay hidden`
       );
     }
-    assert.strictEqual(byName.has("bicycle crunch"), false, "Tombstoned bicycle crunch must not resurrect");
   });
 
-  it("5. Admin & Server creation paths preserve blank/custom GIFs cleanly and skip bare media stubs on duplicate checks", () => {
+  it("5. Admin & Server creation paths, SHA-256 deduplication, and imported-exercise purge guards stay wired", () => {
     const appCtxSrc = readSrc("src/context/AppContext.tsx");
     const serverSrc = readSrc("server.ts");
     const addModalSrc = readSrc("src/components/admin/AddWorkoutModal.tsx");
     const editorSrc = readSrc("src/components/admin/AdminWorkoutEditor.tsx");
     const engineSrc = readSrc("src/components/admin/AdminWorkoutChallengeEngine.tsx");
+    const mediaSvcSrc = readSrc("src/utils/mediaStorageService.ts");
 
     assert.ok(appCtxSrc.includes("hydrateHiddenOverrideExercises"), "AppContext must use shared hidden override hydration");
     assert.ok(appCtxSrc.includes('onSnapshot(collection(db, "generated_exercises")'), "AppContext must listen to generated_exercises in real time");
-    assert.ok(serverSrc.includes("deriveExerciseNameFromEntry"), "server.ts must normalize exerciseName-only & exercise-* overrides");
+    assert.ok(appCtxSrc.includes("purgeImportedExercises"), "AppContext must expose purgeImportedExercises");
+    assert.ok(serverSrc.includes("deriveExerciseNameFromEntry"), "server.ts must normalize custom exercise metadata");
     assert.ok(serverSrc.includes("hasExerciseFields"), "server.ts /api/exercises/create must ignore bare media stubs when checking duplicates");
+    assert.ok(serverSrc.includes("/api/admin/exercises/purge-imported"), "server.ts must expose imported exercise & GIF purge endpoint");
+    assert.ok(serverSrc.includes("/api/media/check-duplicate"), "server.ts must check SHA-256 media duplicates before uploading");
+    assert.ok(mediaSvcSrc.includes("computeBlobSha256"), "mediaStorageService must deduplicate GIF uploads via SHA-256");
     assert.ok(!addModalSrc.includes("customGifUrl.trim() || getExerciseGifUrl"), "AddWorkoutModal must not auto-substitute fallback GIF URLs on blank input");
     assert.ok(editorSrc.includes("handleCloseAddModal"), "AdminWorkoutEditor must reset modal state on close so previous GIF URLs never leak");
     assert.ok(!engineSrc.includes("usedGifsInRoutine.has(assignedGif)"), "ChallengeEngine must not overwrite an exercise's own GIF on usedGifsInRoutine collision");

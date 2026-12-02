@@ -206,7 +206,7 @@ describe("ALEXFITNESSHUB Production Repair & Launch Verification Suite", () => {
     assert.ok(engineSrc.includes("handleDeleteOnly(exercise)"), "Challenge Engine must provide 1-click Remove action on drill rows");
     assert.ok(!modalSrc.includes("alert("), "AddWorkoutModal must use inline banner notices instead of window.alert");
     assert.ok(appCtxSrc.includes('"generated_exercises"') && appCtxSrc.includes("collection(db, colName)"), "AppContext must hydrate generated_exercises from Firestore");
-    assert.ok(serverSrc.includes("isMasterTombstoned"), "server /api/exercises/create must check tombstones so deleted workouts can be re-created cleanly");
+    assert.ok(serverSrc.includes("isTombstonedCreate"), "server /api/exercises/create must check tombstones so deleted workouts can be re-created cleanly");
   });
 
   it("10. WorkoutLibrary matches categories case-insensitively so admin-added workouts display publicly", () => {

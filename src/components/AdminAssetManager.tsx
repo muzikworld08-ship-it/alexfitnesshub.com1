@@ -6,7 +6,7 @@ import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { 
   Upload, Image as ImageIcon, Video, CheckCircle2, AlertTriangle, Search, 
-  Dumbbell, RefreshCw, ShieldCheck, Film, Sparkles, FileType, Check, X, ArrowRight 
+  Dumbbell, RefreshCw, ShieldCheck, Film, Sparkles, FileType, Check, X, ArrowRight, Trash2 
 } from "lucide-react";
 import UnifiedExerciseMedia from "./UnifiedExerciseMedia";
 import { Exercise } from "../data/exercises";
@@ -202,6 +202,27 @@ export const AdminAssetManager: React.FC = () => {
     } catch (err: any) {
       console.error("AdminAssetManager upload error:", err);
       setUploadErrorMsg(err?.message || "Failed to complete asset upload. Please check network connection and try again.");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRemoveCustomGif = async () => {
+    if (!selectedExercise) return;
+    setIsUploading(true);
+    setUploadErrorMsg(null);
+    setUploadSuccessMsg(null);
+    try {
+      await uploadExerciseMedia(selectedExercise.id, null);
+      AssetManifestService.clearManifestCache(selectedExercise.id);
+      setSelectedExercise({
+        ...selectedExercise,
+        customMediaUrl: "",
+        customMediaType: undefined
+      });
+      setUploadSuccessMsg(`Removed custom GIF for "${selectedExercise.name}" and reset to default.`);
+    } catch (err: any) {
+      setUploadErrorMsg(err?.message || "Failed to remove custom GIF.");
     } finally {
       setIsUploading(false);
     }
@@ -704,6 +725,18 @@ export const AdminAssetManager: React.FC = () => {
                 </>
               )}
             </button>
+
+            {selectedExercise?.customMediaUrl && (
+              <button
+                type="button"
+                onClick={handleRemoveCustomGif}
+                disabled={isUploading}
+                className="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove Custom GIF & Reset Default</span>
+              </button>
+            )}
           </div>
         </div>
 

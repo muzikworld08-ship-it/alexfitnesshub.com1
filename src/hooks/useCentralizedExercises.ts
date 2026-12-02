@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useApp } from "../context/AppContext";
-import { EXERCISES, Exercise } from "../data/exercises";
+import { Exercise } from "../data/exercises";
+import { isCustomExerciseId } from "../utils/exerciseHydration";
 
 let cachedRawList: Exercise[] | null = null;
 let cachedDeduplicated: Exercise[] | null = null;
@@ -12,8 +13,9 @@ function getCachedDeduplicatedExercises(rawList: Exercise[]): Exercise[] {
   const seen = new Set<string>();
   const deduplicated: Exercise[] = [];
   for (const ex of rawList) {
-    const clean = ex.name.toLowerCase().trim();
-    if (seen.has(clean) || seen.has(ex.id)) continue;
+    if (!ex || !isCustomExerciseId(ex.id)) continue;
+    const clean = (ex.name || "").toLowerCase().trim();
+    if (!clean || seen.has(clean) || seen.has(ex.id)) continue;
     seen.add(clean);
     seen.add(ex.id);
     deduplicated.push(ex);
@@ -24,10 +26,10 @@ function getCachedDeduplicatedExercises(rawList: Exercise[]): Exercise[] {
 }
 
 export function useCentralizedExercises(): { exercises: Exercise[]; loading: boolean; error: Error | null } {
-  let rawList: Exercise[] = EXERCISES;
+  let rawList: Exercise[] = [];
   try {
     const { exercises } = useApp();
-    if (exercises && exercises.length > 0) {
+    if (Array.isArray(exercises) && exercises.length > 0) {
       rawList = exercises;
     }
   } catch (err) {

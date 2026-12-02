@@ -25,7 +25,6 @@ const CoachView = lazyWithRetry(() => import("./CoachView"), "DashCoach");
 const CommunityView = lazyWithRetry(() => import("./CommunityView"), "DashCommunity");
 const DailyCalibrationDesk = lazyWithRetry(() => import("./DailyCalibrationDesk"), "DashCalibration");
 const ProgressTrackerView = lazyWithRetry(() => import("./ProgressTrackerView"), "DashProgressTracker");
-const TodoRealtimeWidget = lazyWithRetry(() => import("./TodoRealtimeWidget"), "DashTodoWidget");
 
 import PageHero from "./PageHero";
 import { useCentralizedExercises } from "../hooks/useCentralizedExercises";
@@ -460,21 +459,6 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
 
                   {/* 12. Habit Tracker */}
                   {activeTab === "habits" && <HabitTrackerView />}
-
-                  {/* 12b. Realtime Todos */}
-                  {activeTab === "todos" && (
-                    <div className="space-y-6">
-                      <div>
-                        <h2 className="text-xl font-sans font-black uppercase tracking-tight text-slate-900">
-                          Realtime <span className="text-[#D32F2F]">Database Todos</span>
-                        </h2>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Live, bidirectional task synchronization backed by Firebase Firestore.
-                        </p>
-                      </div>
-                      <TodoRealtimeWidget />
-                    </div>
-                  )}
 
                   {/* 13. Athlete Community */}
                   {activeTab === "community" && (
