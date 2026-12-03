@@ -4,6 +4,7 @@ import { Exercise, getExerciseGifUrl } from "../../data/exercises";
 import { ChallengeExerciseItem } from "../../types/challengeEngine";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { uploadAdminMedia } from "../../lib/mediaStorage";
+import { findExistingExerciseByGif } from "../../utils/exerciseHydration";
 
 interface AddWorkoutModalProps {
   isOpen: boolean;
@@ -231,6 +232,11 @@ export default function AddWorkoutModal({
       const ext = extMatch ? extMatch[0].toLowerCase() : (file.type.includes("video") ? ".mp4" : ".gif");
       const safeSlug = (customName.trim() || "custom_drill").toLowerCase().replace(/[^a-z0-9_-]/g, "_");
       const cloudUrl = await uploadAdminMedia(file, `drill_custom_${safeSlug}_${Date.now()}${ext}`);
+      const dupGifMatch = findExistingExerciseByGif(libraryExercises, cloudUrl);
+      if (dupGifMatch) {
+        setCustomGifUploadError(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}).`);
+        return;
+      }
       setCustomGifUrl(cloudUrl);
     } catch (err: any) {
       setCustomGifUploadError(err?.message || "Failed to upload GIF/video file.");
@@ -245,23 +251,23 @@ export default function AddWorkoutModal({
     const cleanCustom = customName.trim();
     if (!cleanCustom) return;
 
-    // Check if duplicate in this day's workout
-    const cleanLower = cleanCustom.toLowerCase();
-    if (currentExercises && currentExercises.some(ce => (ce.exerciseName || (ce as any).name || "").toLowerCase().trim() === cleanLower)) {
+    const suppliedGif = customGifUrl.trim();
+    // Enforce non-duplicate workout GIF in the active library (never block on name if GIF does not exist)
+    const duplicateGifLib = findExistingExerciseByGif(libraryExercises, suppliedGif);
+    if (duplicateGifLib) {
       setFormNotice({
         type: "info",
-        text: `A workout named "${cleanCustom}" is already included in Day ${dayNumber} of this routine.`
+        text: `This GIF already exists in the file under "${duplicateGifLib.name}" (${duplicateGifLib.category}). Add that workout directly to Day ${dayNumber} or use a new GIF.`,
+        existingExercise: duplicateGifLib
       });
       return;
     }
 
-    // Check if already in library — offer immediate 1-click button to add existing workout instead of dead-end alert
-    const existingLib = libraryExercises.find(le => le.name.toLowerCase().trim() === cleanLower);
-    if (existingLib) {
+    const duplicateDayGif = findExistingExerciseByGif(currentExercises || [], suppliedGif);
+    if (duplicateDayGif) {
       setFormNotice({
         type: "info",
-        text: `"${existingLib.name}" is already in the workout library under "${existingLib.category}". Add it directly to Day ${dayNumber} or rename your custom drill.`,
-        existingExercise: existingLib
+        text: `This GIF is already used in Day ${dayNumber} of this routine (${(duplicateDayGif as any).exerciseName || (duplicateDayGif as any).name || "existing drill"}).`
       });
       return;
     }
@@ -271,7 +277,6 @@ export default function AddWorkoutModal({
       .map(m => m.trim())
       .filter(Boolean);
 
-    const suppliedGif = customGifUrl.trim();
     const newEx: ChallengeExerciseItem = {
       id: `custom_${programId}_d${dayNumber}_${Date.now()}`,
       programId: programId as any,

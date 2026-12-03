@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useDeferredValue } from "react";
 import { useApp, isEmailAdmin } from "../context/AppContext";
 import { 
   Users, Sparkles, Dumbbell, ShieldCheck, UserCheck, Trash2, ArrowUpDown, Key, ToggleLeft, ToggleRight,
@@ -22,6 +22,7 @@ import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../utils/mediaS
 import { uploadAdminMedia, getAdminMediaUrl, resolveAdminMediaUrl } from "../lib/mediaStorage";
 import { sendEmail } from "../services/emailNotificationService";
 import { getSyncStatus, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
+import { findExistingExerciseByGif, normalizeGifUrlForComparison } from "../utils/exerciseHydration";
 
 export default function AdminDashboard() {
   const { 
@@ -53,11 +54,18 @@ export default function AdminDashboard() {
 
   // Media Manager Filters & Local Inputs
   const [mediaSearch, setMediaSearch] = useState("");
+  const deferredMediaSearch = useDeferredValue(mediaSearch);
+  const deferredExerciseQuery = useDeferredValue(exerciseQuery);
   const [mediaCategoryFilter, setMediaCategoryFilter] = useState("all");
   const [mediaStatusFilter, setMediaStatusFilter] = useState<"all" | "custom" | "default">("all");
+  const [visibleMediaCount, setVisibleMediaCount] = useState(24);
   const [urlInputs, setUrlInputs] = useState<Record<string, string>>({});
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [mediaUpdateSuccess, setMediaUpdateSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVisibleMediaCount(24);
+  }, [deferredMediaSearch, mediaCategoryFilter, mediaStatusFilter]);
 
   // Manual Enrollment Form States
   const [enrollUserUid, setEnrollUserUid] = useState("");
@@ -131,6 +139,11 @@ export default function AdminDashboard() {
 
     try {
       const finalCloudUrl = await uploadMediaToCloud(file, exerciseId, isVideo ? "video" : "image");
+      const dupMatch = findExistingExerciseByGif(exercises, finalCloudUrl, exerciseId);
+      if (dupMatch) {
+        setMediaFeedback(`Duplicate Workout GIF: That GIF already belongs to "${dupMatch.name}" (${dupMatch.category}).`);
+        return;
+      }
       await saveExerciseMediaToDatabase(exerciseId, finalCloudUrl, isVideo ? "video" : "image");
       await uploadExerciseMedia(exerciseId, finalCloudUrl, isVideo ? "video" : "image");
       AssetManifestService.recordUploadedAssetSignature(exerciseId, finalCloudUrl, isVideo ? "video" : "image");
@@ -148,6 +161,12 @@ export default function AdminDashboard() {
   const handleUrlSubmit = async (exerciseId: string) => {
     const rawUrl = urlInputs[exerciseId]?.trim();
     if (!rawUrl) return;
+
+    const dupMatch = findExistingExerciseByGif(exercises, rawUrl, exerciseId);
+    if (dupMatch) {
+      setMediaFeedback(`Duplicate Workout GIF: That URL already belongs to "${dupMatch.name}" (${dupMatch.category}).`);
+      return;
+    }
 
     setUploadingId(exerciseId);
     const isVideo = rawUrl.toLowerCase().endsWith(".mp4") || rawUrl.toLowerCase().endsWith(".webm");
@@ -335,18 +354,23 @@ export default function AdminDashboard() {
   };
 
   const filteredExercises = useMemo(() => {
-    const seen = new Set<string>();
+    const seenIds = new Set<string>();
+    const seenNameGif = new Set<string>();
+    const q = deferredExerciseQuery.toLowerCase();
     return exercises.filter(e => {
-      const cleanName = e.name.toLowerCase().trim();
-      if (seen.has(cleanName) || seen.has(e.id)) return false;
-      seen.add(cleanName);
-      seen.add(e.id);
+      if (!e || seenIds.has(e.id)) return false;
+      const cleanName = (e.name || "").toLowerCase().trim();
+      const normGif = normalizeGifUrlForComparison(e.customMediaUrl || e.gifUrl || e.imageUrl);
+      const nameGifKey = `${cleanName}::${normGif}`;
+      if (seenNameGif.has(nameGifKey)) return false;
+      seenIds.add(e.id);
+      seenNameGif.add(nameGifKey);
       return (
-        e.name.toLowerCase().includes(exerciseQuery.toLowerCase()) ||
-        e.category.toLowerCase().includes(exerciseQuery.toLowerCase())
+        e.name.toLowerCase().includes(q) ||
+        e.category.toLowerCase().includes(q)
       );
     });
-  }, [exercises, exerciseQuery]);
+  }, [exercises, deferredExerciseQuery]);
 
   // Strict Admin Safeguard (must remain below all React hooks)
   const isAdminUser = user && (
@@ -379,10 +403,12 @@ export default function AdminDashboard() {
 
   const categoriesList = Array.from(new Set(exercises.map(e => e.category))).filter(Boolean);
 
+  const qMediaLower = deferredMediaSearch.toLowerCase();
   const filteredMediaExercises = exercises.filter(e => {
-    const matchesSearch = e.name.toLowerCase().includes(mediaSearch.toLowerCase()) || 
-                          e.id.toLowerCase().includes(mediaSearch.toLowerCase()) ||
-                          e.category.toLowerCase().includes(mediaSearch.toLowerCase());
+    const matchesSearch = !qMediaLower ||
+                          e.name.toLowerCase().includes(qMediaLower) || 
+                          e.id.toLowerCase().includes(qMediaLower) ||
+                          e.category.toLowerCase().includes(qMediaLower);
     
     const matchesCategory = mediaCategoryFilter === "all" || e.category.toLowerCase() === mediaCategoryFilter.toLowerCase();
     
@@ -392,6 +418,7 @@ export default function AdminDashboard() {
     
     return matchesSearch && matchesCategory && matchesStatus;
   });
+  const visibleMediaExercises = filteredMediaExercises.slice(0, visibleMediaCount);
 
   const filteredUsers = allSystemUsers.filter(u => 
     u.displayName?.toLowerCase().includes(userQuery.toLowerCase()) ||
@@ -917,7 +944,7 @@ export default function AdminDashboard() {
                 <p className="text-xs text-slate-500">Try adjusting your search query or filter settings.</p>
               </div>
             ) : (
-              filteredMediaExercises.map((exercise) => {
+              visibleMediaExercises.map((exercise) => {
                 const isSuccess = mediaUpdateSuccess === exercise.id;
                 const isUploading = uploadingId === exercise.id;
                 const isBulkSelected = selectedMediaIds.includes(exercise.id);
@@ -1066,6 +1093,18 @@ export default function AdminDashboard() {
             )}
           </div>
 
+          {filteredMediaExercises.length > visibleMediaCount && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleMediaCount((prev) => prev + 24)}
+                className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
+              >
+                Load More Media Cards ({filteredMediaExercises.length - visibleMediaCount} remaining)
+              </button>
+            </div>
+          )}
+
         </div>
       )}
 
@@ -1181,7 +1220,7 @@ export default function AdminDashboard() {
               </div>
 
               <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-                {filteredExercises.map((ex) => (
+                {filteredExercises.slice(0, 60).map((ex) => (
                   <div key={ex.id} className="p-2.5 border border-slate-200 rounded-xl flex items-center justify-between text-xs hover:bg-slate-50 transition">
                     <div className="truncate max-w-[180px]">
                       <h5 className="font-bold text-slate-900 truncate">{ex.name}</h5>

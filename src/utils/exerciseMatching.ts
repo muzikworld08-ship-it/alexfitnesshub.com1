@@ -319,7 +319,16 @@ export function findMatchingExercise<T extends { id: string; name: string }>(
   const cleanId = exerciseId?.trim();
   const idx = getExerciseLookupIndex(exercises);
 
-  // 1. Direct Name exact match (Highest Priority: human exercise name is ground truth)
+  // 0. Exact ID match first (preserves distinct custom_ex_* GIFs when two custom workouts share a name)
+  if (cleanId) {
+    const trimmedId = cleanId.toLowerCase();
+    const directId = idx.byExactLowerId.get(trimmedId);
+    if (directId && (!cleanName || (!areExercisesConflicting(cleanName, directId.name) && isExerciseMatch(cleanName, directId.name)))) {
+      return directId;
+    }
+  }
+
+  // 1. Direct Name exact match (human exercise name is ground truth when ID wasn't an exact hit)
   if (cleanName) {
     const nameLower = cleanName.toLowerCase();
     const directName = idx.byExactLowerName.get(nameLower);
@@ -350,7 +359,7 @@ export function findMatchingExercise<T extends { id: string; name: string }>(
     }
   }
 
-  // 2. Direct ID match - BUT ONLY if it does not conflict with cleanName!
+  // 2. Clean/normalized ID fallback
   if (cleanId) {
     const trimmedId = cleanId.toLowerCase();
     const directId = idx.byExactLowerId.get(trimmedId);

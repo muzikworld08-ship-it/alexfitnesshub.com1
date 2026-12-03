@@ -242,6 +242,94 @@ export function buildTombstoneMatcher(deletedIds: Iterable<string>) {
   };
 }
 
+export function normalizeGifUrlForComparison(url?: string | null): string {
+  if (!url || typeof url !== "string") return "";
+  let trimmed = url.trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+  if (lower === "none" || lower === "deleted" || lower === "null" || lower === "undefined") {
+    return "";
+  }
+  if (lower.startsWith("data:") || lower.startsWith("blob:")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("assets/")) {
+    trimmed = `/${trimmed}`;
+  }
+  if (trimmed.startsWith("http://")) {
+    trimmed = `https://${trimmed.slice(7)}`;
+  }
+
+  try {
+    const isAbsolute = /^https?:\/\//i.test(trimmed);
+    const parsed = new URL(trimmed, isAbsolute ? undefined : "https://alexfitnesshub.local");
+    // Strip transient cachebuster parameters while preserving meaningful tokens (e.g. Firebase Storage tokens)
+    const cacheKeys = ["_cb", "cb", "t", "ts", "cachebuster", "v"];
+    for (const k of cacheKeys) {
+      if (k === "v" || k === "t") {
+        const val = parsed.searchParams.get(k);
+        if (val && /^\d{8,}$/.test(val)) {
+          parsed.searchParams.delete(k);
+        }
+      } else {
+        parsed.searchParams.delete(k);
+      }
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, "") || "/";
+    const search = parsed.searchParams.toString();
+    const suffix = search ? `?${search}` : "";
+    if (!isAbsolute) {
+      return `${cleanPath}${suffix}`.toLowerCase();
+    }
+    return `https://${parsed.hostname.toLowerCase()}${parsed.port ? `:${parsed.port}` : ""}${cleanPath.toLowerCase()}${suffix}`;
+  } catch {
+    return trimmed
+      .replace(/^http:\/\//i, "https://")
+      .replace(/[?&](?:_cb|cb|ts|cachebuster)=[^&]*/gi, "")
+      .replace(/[?&]+$/, "")
+      .replace(/\/+$/, "")
+      .toLowerCase();
+  }
+}
+
+export function findExistingExerciseByGif<T extends Record<string, any>>(
+  exercises: Iterable<T> | Record<string, T> | null | undefined,
+  candidateGifUrl?: string | null,
+  excludeExerciseId?: string | null
+): T | null {
+  const targetNorm = normalizeGifUrlForComparison(candidateGifUrl);
+  if (!targetNorm || !exercises) return null;
+
+  const excludeNorm = excludeExerciseId ? String(excludeExerciseId).trim().toLowerCase() : "";
+  const list: Iterable<T> = Array.isArray(exercises)
+    ? exercises
+    : typeof (exercises as any)[Symbol.iterator] === "function"
+    ? (exercises as Iterable<T>)
+    : Object.values(exercises as Record<string, T>);
+
+  for (const ex of list) {
+    if (!ex || typeof ex !== "object") continue;
+    if ((ex as any).isDeleted === true) continue;
+    const exId = String((ex as any).id || (ex as any).exerciseId || "").trim();
+    if (excludeNorm && exId.toLowerCase() === excludeNorm) continue;
+
+    const candidates = [
+      (ex as any).customMediaUrl,
+      (ex as any).gifUrl,
+      (ex as any).imageUrl,
+      (ex as any).originalUrlOrBase64
+    ];
+    for (const c of candidates) {
+      const cNorm = normalizeGifUrlForComparison(c);
+      if (cNorm && cNorm === targetNorm) {
+        return ex;
+      }
+    }
+  }
+
+  return null;
+}
+
 export function hydrateHiddenOverrideExercises(
   mergedOverrides: Record<string, any>,
   baseExercises: Exercise[],
@@ -252,9 +340,16 @@ export function hydrateHiddenOverrideExercises(
   const isTombstoned = buildTombstoneMatcher(deletedIds);
   const baseList = baseExercises.filter((e) => isCustomExerciseId(e.id) && !isTombstoned(e.id, e.name));
   const baseIdSet = new Set<string>(baseList.map((b) => b.id).filter(Boolean));
-  const baseNameSet = new Set<string>(baseList.map((b) => (b.name || "").toLowerCase().trim()).filter(Boolean));
   const customMap = new Map<string, Exercise>();
-  const seenNames = new Set<string>(baseNameSet);
+  const seenNameGifKeys = new Set<string>(
+    baseList
+      .map((b) => {
+        const n = (b.name || "").toLowerCase().trim();
+        const g = normalizeGifUrlForComparison(b.customMediaUrl || b.gifUrl || b.imageUrl);
+        return n ? `${n}::${g}` : "";
+      })
+      .filter(Boolean)
+  );
 
   // Process primary custom_ex_* keys first, then alias entries that explicitly reference a custom_ex_* ID
   const keys = Object.keys(mergedOverrides || {});
@@ -287,17 +382,19 @@ export function hydrateHiddenOverrideExercises(
 
     if (isTombstoned(canonicalId, derivedName)) continue;
 
-    // Skip if already covered by an active base exercise (O(1) Set lookup)
-    if (baseIdSet.has(canonicalId) || (normName && baseNameSet.has(normName))) continue;
+    // Skip if this exact ID is already in active base exercises
+    if (baseIdSet.has(canonicalId)) continue;
 
     const usableCustomMedia = [val.customMediaUrl].find(isUsableMedia) || "";
     const explicitMedia = [val.customMediaUrl, val.gifUrl, val.imageUrl, val.originalUrlOrBase64].find(isUsableMedia) || "";
     const resolvedGif = explicitMedia || "";
+    const normGif = normalizeGifUrlForComparison(resolvedGif);
+    const dedupKey = `${normName}::${normGif}`;
 
     const meta = inferExerciseMetadataFromName(derivedName, val);
 
-    if (!seenNames.has(normName) && !customMap.has(canonicalId)) {
-      seenNames.add(normName);
+    if (!seenNameGifKeys.has(dedupKey) && !customMap.has(canonicalId)) {
+      seenNameGifKeys.add(dedupKey);
       customMap.set(canonicalId, {
         difficulty: val.difficulty || "Intermediate",
         recommendedSets: val.recommendedSets || "3-4",

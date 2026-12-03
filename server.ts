@@ -66,7 +66,8 @@ import {
   inferExerciseMetadataFromName,
   isCustomExerciseId,
   hasCustomExPrefix,
-  stripLegacyNonCustomExGifsFromSchedule
+  stripLegacyNonCustomExGifsFromSchedule,
+  findExistingExerciseByGif
 } from "./src/utils/exerciseHydration";
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
@@ -4515,27 +4516,47 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
         }
       }
 
-      // Save permanent HTTPS cloud URL to Firestore exercise_media and exercises collections
-      const targetEx = findCustomOverrideByIdOrName(exerciseId);
-      const mediaWrite = await setServerFirestoreDoc("exercise_media", exerciseId, {
-        exerciseId,
-        exerciseName: targetEx?.name || exerciseId,
-        customMediaUrl: customMediaUrl,
-        gifUrl: customMediaUrl,
-        imageUrl: customMediaUrl,
-        originalUrlOrBase64: customMediaUrl,
-        customMediaType: customMediaType || "image",
-        updatedAt: new Date().toISOString()
-      }, false, req.authToken);
+      // Enforce non-duplicate workout GIF across active non-tombstoned custom exercises
+      const isTombstonedSave = buildTombstoneMatcher(getCachedDeletedList());
+      const activeOverridesForGif = Object.values(overrides).filter((o: any) => {
+        if (!o || o.isDeleted === true) return false;
+        const oId = String(o.id || o.exerciseId || "").trim();
+        const oName = String(o.name || o.exerciseName || "").trim();
+        return !isTombstonedSave(oId, oName);
+      });
+      const dupMediaEx = findExistingExerciseByGif(activeOverridesForGif, customMediaUrl, exerciseId);
+      if (dupMediaEx) {
+        return res.status(409).json({
+          success: false,
+          duplicateGif: true,
+          existingExercise: dupMediaEx,
+          error: `Duplicate Workout GIF: This GIF already belongs to "${dupMediaEx.name || dupMediaEx.exerciseName || dupMediaEx.id}".`
+        });
+      }
 
-      const exWrite = await setServerFirestoreDoc("exercises", exerciseId, {
-        id: exerciseId,
-        customMediaUrl: customMediaUrl,
-        gifUrl: customMediaUrl,
-        imageUrl: customMediaUrl,
-        customMediaType: customMediaType || "image",
-        updatedAt: new Date().toISOString()
-      }, true, req.authToken);
+      // Save permanent HTTPS cloud URL to Firestore exercise_media and exercises collections in parallel
+      const targetEx = findCustomOverrideByIdOrName(exerciseId);
+      const nowIso = new Date().toISOString();
+      const [mediaWrite, exWrite] = await Promise.all([
+        setServerFirestoreDoc("exercise_media", exerciseId, {
+          exerciseId,
+          exerciseName: targetEx?.name || exerciseId,
+          customMediaUrl: customMediaUrl,
+          gifUrl: customMediaUrl,
+          imageUrl: customMediaUrl,
+          originalUrlOrBase64: customMediaUrl,
+          customMediaType: customMediaType || "image",
+          updatedAt: nowIso
+        }, false, req.authToken),
+        setServerFirestoreDoc("exercises", exerciseId, {
+          id: exerciseId,
+          customMediaUrl: customMediaUrl,
+          gifUrl: customMediaUrl,
+          imageUrl: customMediaUrl,
+          customMediaType: customMediaType || "image",
+          updatedAt: nowIso
+        }, true, req.authToken)
+      ]);
 
       if (!mediaWrite.success && !exWrite.success) {
         const errJoined = `${mediaWrite.error || ""} ${exWrite.error || ""}`;
@@ -4780,10 +4801,30 @@ app.post("/api/exercises/update", requireAdmin, async (req: any, res) => {
     const overrides: Record<string, any> = { ...getCachedOverridesMap() };
 
     const mediaVal = updates.customMediaUrl || updates.gifUrl || updates.imageUrl;
+    if (mediaVal) {
+      const isTombstonedUpdate = buildTombstoneMatcher(getCachedDeletedList());
+      const activeOverridesForGif = Object.values(overrides).filter((o: any) => {
+        if (!o || o.isDeleted === true) return false;
+        const oId = String(o.id || o.exerciseId || "").trim();
+        const oName = String(o.name || o.exerciseName || "").trim();
+        return !isTombstonedUpdate(oId, oName);
+      });
+      const dupGifEx = findExistingExerciseByGif(activeOverridesForGif, mediaVal, exerciseId);
+      if (dupGifEx) {
+        return res.status(409).json({
+          success: false,
+          duplicateGif: true,
+          existingExercise: dupGifEx,
+          error: `Duplicate Workout GIF: This GIF already belongs to "${dupGifEx.name || dupGifEx.exerciseName || dupGifEx.id}".`
+        });
+      }
+    }
+
+    const nowIso = new Date().toISOString();
     const cleanUpdates = {
       ...updates,
       ...(mediaVal ? { customMediaUrl: mediaVal, gifUrl: mediaVal, imageUrl: mediaVal } : {}),
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso,
       lastModifiedBy: req.user?.email || "admin"
     };
 
@@ -4792,32 +4833,40 @@ app.post("/api/exercises/update", requireAdmin, async (req: any, res) => {
       ...cleanUpdates
     };
 
-    // Persist to Cloud Firestore exercises and exercise_media collections FIRST
-    const exWrite = await setServerFirestoreDoc("exercises", exerciseId, {
-      id: exerciseId,
-      ...nextEntry
-    }, true, req.authToken);
-
-    if (nextEntry.isCustom) {
-      setServerFirestoreDoc("generated_exercises", exerciseId, {
+    // Persist to Cloud Firestore collections in parallel for high save speed
+    const writeTasks: Promise<any>[] = [
+      setServerFirestoreDoc("exercises", exerciseId, {
         id: exerciseId,
         ...nextEntry
-      }, true, req.authToken).catch(() => {});
+      }, true, req.authToken)
+    ];
+
+    if (nextEntry.isCustom) {
+      writeTasks.push(
+        setServerFirestoreDoc("generated_exercises", exerciseId, {
+          id: exerciseId,
+          ...nextEntry
+        }, true, req.authToken).catch(() => ({ success: false }))
+      );
     }
 
-    let mediaWriteOk = true;
     if (mediaVal) {
-      const mediaWrite = await setServerFirestoreDoc("exercise_media", exerciseId, {
-        exerciseId,
-        exerciseName: cleanUpdates.name || exerciseId,
-        customMediaUrl: mediaVal,
-        gifUrl: mediaVal,
-        imageUrl: mediaVal,
-        customMediaType: cleanUpdates.customMediaType || "image",
-        updatedAt: new Date().toISOString()
-      }, true, req.authToken);
-      mediaWriteOk = mediaWrite.success === true;
+      writeTasks.push(
+        setServerFirestoreDoc("exercise_media", exerciseId, {
+          exerciseId,
+          exerciseName: cleanUpdates.name || exerciseId,
+          customMediaUrl: mediaVal,
+          gifUrl: mediaVal,
+          imageUrl: mediaVal,
+          customMediaType: cleanUpdates.customMediaType || "image",
+          updatedAt: nowIso
+        }, true, req.authToken)
+      );
     }
+
+    const writeResults = await Promise.all(writeTasks);
+    const exWrite = writeResults[0];
+    const mediaWriteOk = !mediaVal || Boolean(writeResults[writeResults.length - 1]?.success);
 
     let firestoreOk = true;
     let quotaDegraded = false;
@@ -4883,21 +4932,12 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
   const cleanName = workout.name.trim().toLowerCase();
 
   try {
-    // 0. Gather tombstones so previously deleted exercises can always be re-created cleanly without false 409 blocks
+    // 0. Gather tombstones from cached server state (O(N) in RAM, no slow collection scans on every create)
     const tombstoneSet = new Set<string>();
-    try {
-      getCachedDeletedList().forEach((d: any) => {
-        const s = String(d || "").trim().toLowerCase();
-        if (s) tombstoneSet.add(s);
-      });
-      const deletedDocs = await getServerFirestoreCollection("deleted_exercises", req.authToken);
-      deletedDocs.forEach((d: any) => {
-        const dd = d.data();
-        if (d.id) tombstoneSet.add(String(d.id).trim().toLowerCase());
-        if (dd?.id) tombstoneSet.add(String(dd.id).trim().toLowerCase());
-        if (dd?.name) tombstoneSet.add(String(dd.name).trim().toLowerCase());
-      });
-    } catch {}
+    getCachedDeletedList().forEach((d: any) => {
+      const s = String(d || "").trim().toLowerCase();
+      if (s) tombstoneSet.add(s);
+    });
     const isTombstonedCreate = buildTombstoneMatcher(tombstoneSet);
 
     // 1. Ensure custom exercises always use custom_ex_ ID prefix
@@ -4910,6 +4950,7 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
     const newId = isCustomExerciseId(rawNewId)
       ? rawNewId
       : `custom_ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const nowIso = new Date().toISOString();
     const fullWorkout = {
       ...workout,
       name: workout.name.trim(),
@@ -4917,61 +4958,39 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
       gifUrl: resolvedGif,
       imageUrl: resolvedGif,
       customMediaUrl: validExplicitGif,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
       createdBy: req.user?.email || "admin",
       isCustom: true,
       isDeleted: false,
       isMediaDeleted: false,
-      updatedAt: new Date().toISOString()
+      updatedAt: nowIso
     };
 
-    // 2. Check duplicates in Cloud Firestore exercises collection (skip deleted, tombstoned, or bare media-only stubs)
-    const [cloudExercises, cloudGenExercises] = await Promise.all([
-      getServerFirestoreCollection("exercises", req.authToken),
-      getServerFirestoreCollection("generated_exercises", req.authToken)
-    ]);
-    const duplicateInCloud = [...cloudExercises, ...cloudGenExercises].find((d) => {
-      const dd = d.data();
-      if (!dd || dd.isDeleted === true) return false;
-      const dName = String(dd.name || dd.exerciseName || "").trim();
-      if (!dName) return false;
-      const dId = String(dd.id || d.id || "").trim().toLowerCase();
-      if (isTombstonedCreate(dId, dName)) return false;
-      const hasExerciseFields = dd.isCustom === true || Boolean(dd.category) || (Array.isArray(dd.muscleGroups) && dd.muscleGroups.length > 0);
-      if (!hasExerciseFields) return false;
-      return dName.toLowerCase() === cleanName;
-    });
-    if (duplicateInCloud && !workout.upsertIfExists) {
-      return res.status(409).json({
-        success: false,
-        existingExercise: duplicateInCloud.data(),
-        error: `Workout already exists: A workout named "${duplicateInCloud.data().name || duplicateInCloud.data().exerciseName}" already exists in Cloud Firestore.`
-      });
-    }
-
-    // Read RAM overrides cache
+    // 2. Enforce non-duplicate workout GIF against active non-tombstoned exercises (never block on name when GIF is new)
     const overrides: Record<string, any> = { ...getCachedOverridesMap() };
-
-    const existingOverride = Object.values(overrides).find((o: any) => {
+    const activeOverrides = Object.values(overrides).filter((o: any) => {
       if (!o || o.isDeleted === true) return false;
       const oName = String(o.name || o.exerciseName || "").trim();
-      if (!oName) return false;
       const oId = String(o.id || o.exerciseId || "").trim().toLowerCase();
       if (isTombstonedCreate(oId, oName)) return false;
       // Ignore bare media-only stubs lacking category, muscleGroups, and isCustom flag
       const hasExerciseFields = o.isCustom === true || Boolean(o.category) || (Array.isArray(o.muscleGroups) && o.muscleGroups.length > 0);
-      if (!hasExerciseFields) return false;
-      return oName.toLowerCase() === cleanName;
+      return hasExerciseFields;
     });
-    if (existingOverride && !workout.upsertIfExists) {
-      return res.status(409).json({
-        success: false,
-        existingExercise: existingOverride,
-        error: `Workout already exists: A workout named "${existingOverride.name || existingOverride.exerciseName}" already exists in the exercise library.`
-      });
+
+    if (validExplicitGif && !workout.upsertIfExists) {
+      const duplicateGifOverride = findExistingExerciseByGif(activeOverrides, validExplicitGif, newId);
+      if (duplicateGifOverride) {
+        return res.status(409).json({
+          success: false,
+          duplicateGif: true,
+          existingExercise: duplicateGifOverride,
+          error: `Duplicate Workout GIF: This GIF already belongs to "${duplicateGifOverride.name || duplicateGifOverride.exerciseName}" (${duplicateGifOverride.category || "Library"}).`
+        });
+      }
     }
 
-    // 3. Persist to Cloud Firestore collections FIRST
+    // 3. Persist to Cloud Firestore collections in parallel
     const [exWrite, genWrite] = await Promise.all([
       setServerFirestoreDoc("exercises", newId, fullWorkout, true, req.authToken),
       setServerFirestoreDoc("generated_exercises", newId, fullWorkout, true, req.authToken)
@@ -4999,20 +5018,17 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
 
     console.log(`[Create OK] Created new custom workout: ${fullWorkout.name} (${newId})`);
 
-    // 4. Clear any prior deletion tombstones for this ID / normalized name so created workout renders cleanly
+    // 4. Clear any prior deletion tombstone for this ID cleanly
     try {
-      const cleanNameDoc = cleanName.replace(/[^a-z0-9_-]/g, "_");
       Promise.all([
-        deleteServerFirestoreDoc("deleted_exercises", newId, req.authToken),
-        cleanNameDoc ? deleteServerFirestoreDoc("deleted_exercises", cleanNameDoc, req.authToken) : Promise.resolve({ success: true })
+        deleteServerFirestoreDoc("deleted_exercises", newId, req.authToken)
       ]).catch(() => {});
       const delArr = getCachedDeletedList();
       if (delArr.length > 0) {
-        const filteredDel = delArr.filter(d => {
-          const dl = String(d || "").toLowerCase().trim();
-          return dl !== newId.toLowerCase() && dl !== cleanName;
-        });
-        setCachedDeletedList(filteredDel, true);
+        const filteredDel = delArr.filter(d => String(d || "").toLowerCase().trim() !== newId.toLowerCase());
+        if (filteredDel.length !== delArr.length) {
+          setCachedDeletedList(filteredDel, true);
+        }
       }
     } catch (tombErr) {
       console.warn("[Workout Create] Tombstone cleanup warning:", tombErr);
@@ -5024,8 +5040,10 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
     lastCustomMediaCloudSync = Date.now();
     customMediaRevision++;
 
-    // Synchronize to target program schedules if programs are assigned
-    await addWorkoutToProgramScheduleServer(fullWorkout, req.user?.email || "admin", req.authToken).catch(() => {});
+    // Synchronize to target program schedules asynchronously when assigned so create responds fast
+    if (Array.isArray(fullWorkout.programAssignments) && fullWorkout.programAssignments.length > 0) {
+      addWorkoutToProgramScheduleServer(fullWorkout, req.user?.email || "admin", req.authToken).catch(() => {});
+    }
 
     // Log admin activity (non-blocking)
     logAdminActivityOnFirebase(

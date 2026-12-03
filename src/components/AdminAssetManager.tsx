@@ -13,6 +13,7 @@ import { Exercise } from "../data/exercises";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../utils/mediaStorageService";
 import { uploadAdminMedia, getAdminMediaUrl, resolveAdminMediaUrl } from "../lib/mediaStorage";
+import { findExistingExerciseByGif } from "../utils/exerciseHydration";
 
 export const AdminAssetManager: React.FC = () => {
   const { user, uploadExerciseMedia } = useApp();
@@ -173,6 +174,12 @@ export const AdminAssetManager: React.FC = () => {
       } else {
         finalMediaUrl = manualUrlInput.trim();
         setUploadProgress(50);
+      }
+
+      const dupMatch = findExistingExerciseByGif(exercises, finalMediaUrl, exerciseId);
+      if (dupMatch) {
+        setUploadErrorMsg(`Duplicate Workout GIF: That GIF is already assigned to "${dupMatch.name}" (${dupMatch.category}).`);
+        return;
       }
 
       // Phase 3: Persist URL to Cloud Firestore + App State

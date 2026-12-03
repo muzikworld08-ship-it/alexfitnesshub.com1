@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useDeferredValue } from "react";
 import { useApp } from "../../context/AppContext";
 import { Exercise } from "../../data/exercises";
+import { findExistingExerciseByGif, normalizeGifUrlForComparison } from "../../utils/exerciseHydration";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { 
   Plus, Edit3, Trash2, Search, Filter, Check, X, Dumbbell, 
@@ -89,17 +90,23 @@ export default function AdminWorkoutEditor() {
   }, [allChallenges]);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedDifficulty, setSelectedDifficulty] = useState("All");
   const [selectedProgram, setSelectedProgram] = useState("All");
   const [premiumFilter, setPremiumFilter] = useState<"All" | "Premium" | "Free">("All");
   const [audienceFilter, setAudienceFilter] = useState<"All" | "Women" | "Unisex" | "Men">("All");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [visibleCount, setVisibleCount] = useState(30);
   const [sortBy, setSortBy] = useState<"name" | "category" | "difficulty" | "customMedia">("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [adminWorkoutSubTab, setAdminWorkoutSubTab] = useState<"catalog" | "schedules">("catalog");
 
   const [isUpdatingAudience, setIsUpdatingAudience] = useState(false);
+
+  useEffect(() => {
+    setVisibleCount(30);
+  }, [deferredSearchQuery, selectedCategory, selectedDifficulty, selectedProgram, premiumFilter, audienceFilter, sortBy, sortOrder, viewMode]);
 
   // Admin Audience Designation: Unisex, Men, or Women
   const handleSetAudience = async (ex: Exercise, newSuitability: "Unisex" | "Men" | "Women") => {
@@ -350,16 +357,40 @@ export default function AdminWorkoutEditor() {
   const [quickName, setQuickName] = useState("");
   const [isSavingQuick, setIsSavingQuick] = useState(false);
 
+  // Memoized filter dropdown counts (single O(N) pass)
+  const catalogCounts = useMemo(() => {
+    let unisex = 0;
+    let men = 0;
+    let women = 0;
+    let premium = 0;
+    let free = 0;
+    for (const e of exercises) {
+      if (e.genderSuitability === "Women") women++;
+      else if (e.genderSuitability === "Men") men++;
+      else unisex++;
+      if (e.isPremium) premium++;
+      else free++;
+    }
+    return { unisex, men, women, premium, free };
+  }, [exercises]);
+
   // Filtered and Sorted Exercises
   const filteredExercises = useMemo(() => {
-    const seen = new Set<string>();
-    const list = exercises.filter((ex) => {
-      const cleanName = ex.name.toLowerCase().trim();
-      if (seen.has(cleanName) || seen.has(ex.id)) return false;
-      seen.add(cleanName);
-      seen.add(ex.id);
+    const seenIds = new Set<string>();
+    const seenNameGif = new Set<string>();
+    const q = deferredSearchQuery.toLowerCase().trim();
+    const selCatLower = selectedCategory.toLowerCase();
+    const selProgLower = selectedProgram.toLowerCase();
 
-      const q = searchQuery.toLowerCase().trim();
+    const list = exercises.filter((ex) => {
+      if (!ex || seenIds.has(ex.id)) return false;
+      const cleanName = (ex.name || "").toLowerCase().trim();
+      const normGif = normalizeGifUrlForComparison(ex.customMediaUrl || ex.gifUrl || ex.imageUrl);
+      const nameGifKey = `${cleanName}::${normGif}`;
+      if (seenNameGif.has(nameGifKey)) return false;
+      seenIds.add(ex.id);
+      seenNameGif.add(nameGifKey);
+
       const matchesSearch = !q || 
         ex.name.toLowerCase().includes(q) ||
         ex.id.toLowerCase().includes(q) ||
@@ -367,9 +398,9 @@ export default function AdminWorkoutEditor() {
         ex.muscleGroups?.some(m => m.toLowerCase().includes(q));
 
       const matchesCat = selectedCategory === "All" || 
-        ex.category.toLowerCase().includes(selectedCategory.toLowerCase()) ||
-        ex.categories?.some(c => c.toLowerCase().includes(selectedCategory.toLowerCase())) ||
-        ex.muscleGroups?.some(m => m.toLowerCase().includes(selectedCategory.toLowerCase()));
+        ex.category.toLowerCase().includes(selCatLower) ||
+        ex.categories?.some(c => c.toLowerCase().includes(selCatLower)) ||
+        ex.muscleGroups?.some(m => m.toLowerCase().includes(selCatLower));
 
       const matchesDiff = selectedDifficulty === "All" || ex.difficulty === selectedDifficulty;
 
@@ -386,7 +417,7 @@ export default function AdminWorkoutEditor() {
         (audienceFilter === "Men" && ex.genderSuitability === "Men");
 
       const matchesProgram = selectedProgram === "All" || (
-        ex.programAssignments && ex.programAssignments.some(p => p.toLowerCase().includes(selectedProgram.toLowerCase()))
+        ex.programAssignments && ex.programAssignments.some(p => p.toLowerCase().includes(selProgLower))
       );
 
       return matchesSearch && matchesCat && matchesDiff && matchesPrem && matchesAudience && matchesProgram;
@@ -407,7 +438,23 @@ export default function AdminWorkoutEditor() {
       }
       return sortOrder === "asc" ? comparison : -comparison;
     });
-  }, [exercises, searchQuery, selectedCategory, selectedDifficulty, selectedProgram, premiumFilter, audienceFilter, sortBy, sortOrder]);
+  }, [exercises, deferredSearchQuery, selectedCategory, selectedDifficulty, selectedProgram, premiumFilter, audienceFilter, sortBy, sortOrder]);
+
+  const displayedExercises = useMemo(
+    () => filteredExercises.slice(0, visibleCount),
+    [filteredExercises, visibleCount]
+  );
+
+  // Live duplicate-GIF detection for Create & Edit modals (checks normalized GIF URL against active exercises)
+  const newModalMediaUrl = (newMediaInput || newWorkout.customMediaUrl || "").trim();
+  const newModalDuplicateGifMatch = useMemo(
+    () => findExistingExerciseByGif(exercises, newModalMediaUrl),
+    [exercises, newModalMediaUrl]
+  );
+  const editModalDuplicateGifMatch = useMemo(
+    () => (editingExercise ? findExistingExerciseByGif(exercises, editForm.customMediaUrl || "", editingExercise.id) : null),
+    [exercises, editForm.customMediaUrl, editingExercise]
+  );
 
   // Open Edit Modal
   const handleOpenEdit = (ex: Exercise) => {
@@ -441,6 +488,12 @@ export default function AdminWorkoutEditor() {
     if (!editingExercise) return;
     if (!editForm.name?.trim()) {
       setCloudErrorMsg("Workout name cannot be empty.");
+      return;
+    }
+
+    const dupGifMatch = findExistingExerciseByGif(exercises, editForm.customMediaUrl || "", editingExercise.id);
+    if (dupGifMatch) {
+      setCloudErrorMsg(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}). Each workout must use a unique GIF.`);
       return;
     }
 
@@ -517,35 +570,18 @@ export default function AdminWorkoutEditor() {
       return;
     }
 
-    const cleanLower = rawName.toLowerCase();
-    let deletedLookup = new Set<string>();
-    try {
-      const rawDel = localStorage.getItem("fit_deleted_exercises");
-      if (rawDel) {
-        const parsedDel = JSON.parse(rawDel);
-        if (Array.isArray(parsedDel)) {
-          parsedDel.forEach((d: string) => {
-            if (d) deletedLookup.add(String(d).toLowerCase().trim());
-          });
-        }
-      }
-    } catch {}
-    const existing = exercises.find(ex => {
-      if (!ex || (ex as any).isDeleted === true) return false;
-      const eName = (ex.name || "").toLowerCase().trim();
-      if (eName !== cleanLower) return false;
-      if (deletedLookup.has(eName) || (ex.id && deletedLookup.has(ex.id.toLowerCase().trim()))) return false;
-      return true;
-    });
-    if (existing) {
-      setCloudErrorMsg(`Workout "${existing.name}" already exists in the library. Please choose a different name or edit it.`);
+    const mediaUrl = (newMediaInput.trim() || newWorkout.customMediaUrl || "").trim();
+    // Enforce non-duplicate workout GIF (only blocks if this exact GIF already exists in the active workout library)
+    const duplicateGifEx = findExistingExerciseByGif(exercises, mediaUrl);
+    if (duplicateGifEx) {
+      setCloudErrorMsg(`Duplicate Workout GIF: This GIF already belongs to "${duplicateGifEx.name}" (${duplicateGifEx.category}). Please use a new GIF or edit the existing workout.`);
       return;
     }
 
     setIsSavingNew(true);
     try {
-      const mediaUrl = newMediaInput.trim() || newWorkout.customMediaUrl || "";
-      const isVideo = mediaUrl.endsWith(".mp4") || mediaUrl.endsWith(".webm");
+      const lowerMedia = mediaUrl.toLowerCase();
+      const isVideo = lowerMedia.endsWith(".mp4") || lowerMedia.endsWith(".webm");
 
       await addWorkout({
         ...newWorkout,
@@ -571,6 +607,7 @@ export default function AdminWorkoutEditor() {
   const handleModalFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, isNew: boolean) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
     if (file.size > 25 * 1024 * 1024) {
       setCloudErrorMsg("Uploaded media file exceeds 25MB limit.");
       return;
@@ -580,7 +617,17 @@ export default function AdminWorkoutEditor() {
     try {
       const tempId = isNew ? `temp_new_${Date.now()}` : (editingExercise?.id || `ex_${Date.now()}`);
       const cloudUrl = await uploadMediaToCloud(file, tempId, isVideo ? "video" : "image");
-      
+
+      const dupGifMatch = findExistingExerciseByGif(
+        exercises,
+        cloudUrl,
+        isNew ? undefined : editingExercise?.id
+      );
+      if (dupGifMatch) {
+        setCloudErrorMsg(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}). Upload a different GIF.`);
+        return;
+      }
+
       if (isNew) {
         setNewWorkout(prev => ({ ...prev, customMediaUrl: cloudUrl, customMediaType: isVideo ? "video" : "image" }));
         setNewMediaInput(cloudUrl);
@@ -879,9 +926,9 @@ export default function AdminWorkoutEditor() {
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-red-600 cursor-pointer"
             >
               <option value="All">Audience: All ({exercises.length})</option>
-              <option value="Unisex">Audience: 👥 Unisex ({exercises.filter(e => e.genderSuitability === "Unisex" || (!e.genderSuitability && e.genderSuitability !== "Women")).length})</option>
-              <option value="Men">Audience: ⚡ Men ({exercises.filter(e => e.genderSuitability === "Men").length})</option>
-              <option value="Women">Audience: 🌸 Women ({exercises.filter(e => e.genderSuitability === "Women").length})</option>
+              <option value="Unisex">Audience: 👥 Unisex ({catalogCounts.unisex})</option>
+              <option value="Men">Audience: ⚡ Men ({catalogCounts.men})</option>
+              <option value="Women">Audience: 🌸 Women ({catalogCounts.women})</option>
             </select>
           </div>
 
@@ -906,8 +953,8 @@ export default function AdminWorkoutEditor() {
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-red-600 cursor-pointer"
             >
               <option value="All">Tier: All</option>
-              <option value="Premium">Tier: Premium ({exercises.filter(e => e.isPremium).length})</option>
-              <option value="Free">Tier: Free ({exercises.filter(e => !e.isPremium).length})</option>
+              <option value="Premium">Tier: Premium ({catalogCounts.premium})</option>
+              <option value="Free">Tier: Free ({catalogCounts.free})</option>
             </select>
           </div>
 
@@ -917,7 +964,7 @@ export default function AdminWorkoutEditor() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
           <div className="flex items-center gap-3">
             <span className="text-slate-500 font-medium">
-              Showing <strong className="text-slate-900 font-bold">{filteredExercises.length}</strong> of {exercises.length} workouts
+              Showing <strong className="text-slate-900 font-bold">{displayedExercises.length}</strong> of <strong className="text-slate-900 font-bold">{filteredExercises.length}</strong> matched ({exercises.length} total)
             </span>
             {searchQuery && (
               <button 
@@ -1036,7 +1083,7 @@ export default function AdminWorkoutEditor() {
                     </td>
                   </tr>
                 ) : (
-                  filteredExercises.map((exercise, index) => {
+                  displayedExercises.map((exercise, index) => {
                     const isQuickEditing = quickEditId === exercise.id;
 
                     return (
@@ -1262,6 +1309,20 @@ export default function AdminWorkoutEditor() {
               </tbody>
             </table>
           </div>
+          {filteredExercises.length > visibleCount && (
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+              <span className="text-xs font-medium text-slate-500">
+                Showing {displayedExercises.length} of {filteredExercises.length} workouts
+              </span>
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 30)}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
+              >
+                Load More Workouts ({filteredExercises.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1269,8 +1330,9 @@ export default function AdminWorkoutEditor() {
           GRID VIEW: Responsive Card Grid Layout
           ========================================================================= */}
       {viewMode === "grid" && (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {filteredExercises.map((exercise) => {
+          {displayedExercises.map((exercise) => {
             const isQuickEditing = quickEditId === exercise.id;
 
             return (
@@ -1456,6 +1518,18 @@ export default function AdminWorkoutEditor() {
               </div>
             );
           })}
+        </div>
+        {filteredExercises.length > visibleCount && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + 30)}
+              className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
+            >
+              Load More Workouts ({filteredExercises.length - visibleCount} remaining)
+            </button>
+          </div>
+        )}
         </div>
       )}
       </>
@@ -1888,7 +1962,9 @@ export default function AdminWorkoutEditor() {
                       placeholder="Paste Image/GIF/Video URL"
                       value={editForm.customMediaUrl || ""}
                       onChange={(e) => setEditForm({ ...editForm, customMediaUrl: e.target.value })}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-red-600"
+                      className={`w-full bg-white border rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none ${
+                        editModalDuplicateGifMatch ? "border-red-500 focus:border-red-600" : "border-slate-200 focus:border-red-600"
+                      }`}
                     />
                     
                     <label className="inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer transition">
@@ -1903,6 +1979,15 @@ export default function AdminWorkoutEditor() {
                     </label>
                   </div>
                 </div>
+
+                {editModalDuplicateGifMatch && (
+                  <div className="mt-2 p-3 bg-red-50 border border-red-300 rounded-xl text-xs text-red-800 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="font-bold">Duplicate Workout GIF:</strong> This GIF already belongs to &quot;{editModalDuplicateGifMatch.name}&quot; ({editModalDuplicateGifMatch.category}). Each workout must have a unique GIF.
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Premium Tier Toggle */}
@@ -1995,60 +2080,14 @@ export default function AdminWorkoutEditor() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-black uppercase text-slate-700">Workout Name *</label>
-                  {(() => {
-                    const clean = (newWorkout.name || "").trim().toLowerCase();
-                    if (!clean) return null;
-                    const exists = exercises.some(ex => ex.name.toLowerCase().trim() === clean);
-                    if (exists) {
-                      return (
-                        <span className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3 text-red-500" />
-                          Already Exists
-                        </span>
-                      );
-                    }
-                    return null;
-                  })()}
                 </div>
                 <input
                   type="text"
                   value={newWorkout.name || ""}
                   onChange={(e) => setNewWorkout({ ...newWorkout, name: e.target.value })}
                   placeholder="e.g., Bulgarian Split Squats"
-                  className={`w-full bg-slate-50 border rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 focus:outline-none transition ${
-                    exercises.some(ex => (newWorkout.name || "").trim().length > 0 && ex.name.toLowerCase().trim() === (newWorkout.name || "").trim().toLowerCase())
-                      ? "border-red-500 bg-red-50/30 focus:border-red-600"
-                      : "border-slate-200 focus:border-red-600"
-                  }`}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-red-600 transition"
                 />
-                {(() => {
-                  const clean = (newWorkout.name || "").trim().toLowerCase();
-                  if (!clean) return null;
-                  const match = exercises.find(ex => ex.name.toLowerCase().trim() === clean);
-                  if (match) {
-                    return (
-                      <div className="mt-2 p-3 bg-red-50 border border-red-300 rounded-xl text-xs text-red-800 flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2">
-                          <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                          <div>
-                            <strong className="font-bold">Workout Already Exists:</strong> A workout named &quot;{match.name}&quot; already exists in the workout library under &quot;{match.category}&quot;. You can edit its GIF URL or details directly instead.
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleCloseAddModal();
-                            handleOpenEdit(match);
-                          }}
-                          className="shrink-0 bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] cursor-pointer transition"
-                        >
-                          Edit Existing
-                        </button>
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
               </div>
 
               {/* Sets and Reps */}
@@ -2404,7 +2443,15 @@ export default function AdminWorkoutEditor() {
 
               {/* Image / GIF / Video */}
               <div className="space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <label className="block text-xs font-black uppercase text-slate-700">Workout Image / GIF URL</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-black uppercase text-slate-700">Workout Image / GIF URL</label>
+                  {newModalDuplicateGifMatch && (
+                    <span className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3 text-red-500" />
+                      GIF Already Exists
+                    </span>
+                  )}
+                </div>
                 
                 <div className="flex items-center gap-4">
                   <div className="w-24 h-24 rounded-2xl bg-slate-900 overflow-hidden shrink-0 relative border border-slate-200">
@@ -2419,10 +2466,12 @@ export default function AdminWorkoutEditor() {
                   <div className="space-y-2 flex-1">
                     <input
                       type="text"
-                      placeholder="Paste Image or GIF URL"
+                      placeholder="Paste unique Image or GIF URL"
                       value={newMediaInput}
                       onChange={(e) => setNewMediaInput(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-red-600"
+                      className={`w-full bg-white border rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none ${
+                        newModalDuplicateGifMatch ? "border-red-500 bg-red-50/30 focus:border-red-600" : "border-slate-200 focus:border-red-600"
+                      }`}
                     />
                     
                     <label className="inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer transition">
@@ -2437,6 +2486,27 @@ export default function AdminWorkoutEditor() {
                     </label>
                   </div>
                 </div>
+
+                {newModalDuplicateGifMatch && (
+                  <div className="mt-2 p-3 bg-red-50 border border-red-300 rounded-xl text-xs text-red-800 flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="font-bold">Duplicate Workout GIF:</strong> This GIF already exists in the file under &quot;{newModalDuplicateGifMatch.name}&quot; ({newModalDuplicateGifMatch.category}). Only non-duplicate workout GIFs can be added.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCloseAddModal();
+                        handleOpenEdit(newModalDuplicateGifMatch);
+                      }}
+                      className="shrink-0 bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] cursor-pointer transition"
+                    >
+                      Edit Existing
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Premium Toggle */}
@@ -2452,6 +2522,13 @@ export default function AdminWorkoutEditor() {
                   className="w-5 h-5 accent-red-600 rounded cursor-pointer"
                 />
               </div>
+
+              {cloudErrorMsg && (
+                <div className="p-3 bg-red-50 border border-red-300 rounded-xl text-xs font-bold text-red-800 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>{cloudErrorMsg}</span>
+                </div>
+              )}
             </div>
 
             {/* Modal Actions */}
@@ -2464,8 +2541,8 @@ export default function AdminWorkoutEditor() {
               </button>
               <button
                 onClick={handleSaveNewWorkout}
-                disabled={isSavingNew}
-                className="bg-red-600 hover:bg-red-700 text-white font-black uppercase tracking-wider text-xs px-6 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
+                disabled={isSavingNew || Boolean(newModalDuplicateGifMatch)}
+                className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-black uppercase tracking-wider text-xs px-6 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
               >
                 {isSavingNew ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />

@@ -6,7 +6,12 @@ import { EXERCISES, AUTHENTIC_STRETCH_EXERCISES, getExerciseGifUrl } from "../da
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
 import { isExerciseMatch } from "../utils/exerciseMatching";
-import { hydrateHiddenOverrideExercises, buildTombstoneMatcher } from "../utils/exerciseHydration";
+import {
+  hydrateHiddenOverrideExercises,
+  buildTombstoneMatcher,
+  findExistingExerciseByGif,
+  normalizeGifUrlForComparison
+} from "../utils/exerciseHydration";
 
 import { CANONICAL_EXERCISES } from "../data/canonicalExercises";
 
@@ -175,5 +180,85 @@ describe("Exercise Visibility, Duplicate Prevention & GIF Integrity Suite", () =
     assert.ok(!addModalSrc.includes("customGifUrl.trim() || getExerciseGifUrl"), "AddWorkoutModal must not auto-substitute fallback GIF URLs on blank input");
     assert.ok(editorSrc.includes("handleCloseAddModal"), "AdminWorkoutEditor must reset modal state on close so previous GIF URLs never leak");
     assert.ok(!engineSrc.includes("usedGifsInRoutine.has(assignedGif)"), "ChallengeEngine must not overwrite an exercise's own GIF on usedGifsInRoutine collision");
+  });
+
+  it("6. findExistingExerciseByGif & hydrateHiddenOverrideExercises block duplicate GIFs while allowing same-name workouts with new GIFs (e.g., 5 Dot Drills)", () => {
+    const overridesObj = JSON.parse(readSrc("src/data/custom_exercise_overrides.json"));
+    const deletedArr: string[] = JSON.parse(readSrc("src/data/custom_deleted_exercises.json"));
+    const isUsableMedia = (u: any): u is string => {
+      if (!u || typeof u !== "string") return false;
+      const t = u.trim().toLowerCase();
+      return Boolean(t && t !== "none" && t !== "deleted" && t !== "null");
+    };
+
+    const hydrated = hydrateHiddenOverrideExercises(
+      overridesObj,
+      [],
+      deletedArr,
+      isUsableMedia,
+      getExerciseGifUrl
+    );
+
+    // Brand-new GIF for "5 Dot Drills" must NOT report a duplicate match
+    const newGifMatch = findExistingExerciseByGif(
+      hydrated,
+      "https://example.com/brand-new-5-dot-drills-variation.gif"
+    );
+    assert.strictEqual(newGifMatch, null, "New unique GIF for 5 Dot Drills must not trigger any duplicate warning");
+
+    // Existing GIF of "5 Dot Drills" (even with http:// and cachebuster) MUST return custom_ex_1796295004943_kr2el
+    const existing5DotGif = "http://fitnessprogramer.com/wp-content/uploads/2023/12/5-Dot-drills-agility-exercise.gif?_cb=123456";
+    assert.strictEqual(
+      normalizeGifUrlForComparison(existing5DotGif),
+      "https://fitnessprogramer.com/wp-content/uploads/2023/12/5-dot-drills-agility-exercise.gif"
+    );
+    const existingMatch = findExistingExerciseByGif(hydrated, existing5DotGif);
+    assert.ok(existingMatch, "Existing GIF URL must match 5 Dot Drills in custom_exercise_overrides");
+    assert.strictEqual(existingMatch?.id, "custom_ex_1796295004943_kr2el");
+
+    // Excluding self on edit must return null
+    assert.strictEqual(
+      findExistingExerciseByGif(hydrated, existing5DotGif, "custom_ex_1796295004943_kr2el"),
+      null,
+      "Editing the same exercise with its own GIF must be allowed"
+    );
+
+    // Two custom_ex_ entries sharing "5 Dot Drills" with different GIFs must both hydrate
+    const withSecond5Dot = {
+      ...overridesObj,
+      custom_ex_second_5_dot_test: {
+        id: "custom_ex_second_5_dot_test",
+        name: "5 Dot Drills",
+        category: "Legs",
+        gifUrl: "https://example.com/5-dot-drills-alt-angle.gif",
+        customMediaUrl: "https://example.com/5-dot-drills-alt-angle.gif"
+      }
+    };
+    const hydratedBoth = hydrateHiddenOverrideExercises(withSecond5Dot, [], deletedArr, isUsableMedia, getExerciseGifUrl);
+    const all5Dots = hydratedBoth.filter((e) => e.name.toLowerCase().trim() === "5 dot drills");
+    assert.strictEqual(all5Dots.length, 2, "Both 5 Dot Drills entries with distinct GIFs must be preserved");
+  });
+
+  it("7. Name-only Workout Already Exists block is removed and GIF-uniqueness + Admin performance guards are wired", () => {
+    const editorSrc = readSrc("src/components/admin/AdminWorkoutEditor.tsx");
+    const addModalSrc = readSrc("src/components/admin/AddWorkoutModal.tsx");
+    const serverSrc = readSrc("server.ts");
+
+    assert.ok(
+      !editorSrc.includes("Workout Already Exists:"),
+      "AdminWorkoutEditor must not show name-only Workout Already Exists warning"
+    );
+    assert.ok(
+      editorSrc.includes("newModalDuplicateGifMatch") && editorSrc.includes("useDeferredValue") && editorSrc.includes("visibleCount"),
+      "AdminWorkoutEditor must use GIF duplicate matching, useDeferredValue, and incremental pagination"
+    );
+    assert.ok(
+      addModalSrc.includes("findExistingExerciseByGif") && !addModalSrc.includes("A workout with this name already exists in this day."),
+      "AddWorkoutModal must enforce non-duplicate GIF checks rather than blocking by workout name"
+    );
+    assert.ok(
+      serverSrc.includes("findExistingExerciseByGif") && serverSrc.includes("duplicateGif: true"),
+      "server.ts must enforce non-duplicate workout GIF checks with duplicateGif: true"
+    );
   });
 });

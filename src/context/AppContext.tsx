@@ -56,7 +56,9 @@ import {
   isCustomExerciseId,
   hasCustomExPrefix,
   stripMediaFields,
-  stripLegacyNonCustomExGifsFromSchedule
+  stripLegacyNonCustomExGifsFromSchedule,
+  findExistingExerciseByGif,
+  normalizeGifUrlForComparison
 } from "../utils/exerciseHydration";
 import { fetchAllExerciseMediaFromDatabase } from "../utils/mediaStorageService";
 import { samplePopupTestimonials } from "../data/sampleTestimonials";
@@ -740,7 +742,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {}
 
       const initialMap = new Map<string, Exercise>();
-      const initialNameSet = new Set<string>();
+      const initialNameGifSet = new Set<string>();
 
       // 1. Merge custom_ex_* workouts from cached fit_exercises
       try {
@@ -751,10 +753,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             parsed.forEach((ex: any) => {
               if (!ex || !isCustomExerciseId(ex.id) || !ex.name) return;
               const exName = (ex.name || "").toLowerCase().trim();
+              const normGif = normalizeGifUrlForComparison(ex.customMediaUrl || ex.gifUrl || ex.imageUrl);
               if (deletedSet.has(ex.id) || deletedSet.has(ex.id.toLowerCase())) return;
               if (!initialMap.has(ex.id)) {
                 initialMap.set(ex.id, { ...ex, isCustom: true });
-                if (exName) initialNameSet.add(exName);
+                if (exName) initialNameGifSet.add(`${exName}::${normGif}`);
               }
             });
           }
@@ -767,6 +770,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const val = cachedOverrides[key];
         if (val && typeof val === "object" && val.name && !deletedSet.has(key) && val.isDeleted !== true) {
           const valName = (val.name || "").toLowerCase().trim();
+          const normGif = normalizeGifUrlForComparison(val.customMediaUrl || val.gifUrl || val.imageUrl);
           if (!initialMap.has(key)) {
             initialMap.set(key, {
               id: key,
@@ -780,7 +784,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               isCustom: true,
               ...val
             } as Exercise);
-            if (valName) initialNameSet.add(valName);
+            if (valName) initialNameGifSet.add(`${valName}::${normGif}`);
           }
         }
       });
@@ -801,9 +805,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hydratedCustom.forEach(hydratedEx => {
         if (!isCustomExerciseId(hydratedEx.id)) return;
         const hName = (hydratedEx.name || "").toLowerCase().trim();
-        if (!initialMap.has(hydratedEx.id) && (!hName || !initialNameSet.has(hName))) {
+        const hGif = normalizeGifUrlForComparison(hydratedEx.customMediaUrl || hydratedEx.gifUrl || hydratedEx.imageUrl);
+        const key = `${hName}::${hGif}`;
+        if (!initialMap.has(hydratedEx.id) && (!hName || !initialNameGifSet.has(key))) {
           initialMap.set(hydratedEx.id, hydratedEx);
-          if (hName) initialNameSet.add(hName);
+          if (hName) initialNameGifSet.add(key);
         }
       });
 
@@ -1218,7 +1224,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setExercisesState(prev => {
           // STRICT RULE: Only custom exercises starting with "custom_ex_" remain in the library
           const customMap = new Map<string, Exercise>();
-          const seenNames = new Set<string>();
+          const seenNameGif = new Set<string>();
           const hydratedCustoms = hydrateHiddenOverrideExercises(
             mergedOverrides,
             [],
@@ -1229,8 +1235,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           for (const exItem of hydratedCustoms) {
             if (!isCustomExerciseId(exItem.id)) continue;
             const normName = (exItem.name || "").toLowerCase().trim();
-            if (!normName || seenNames.has(normName) || customMap.has(exItem.id)) continue;
-            seenNames.add(normName);
+            const normGif = normalizeGifUrlForComparison(exItem.customMediaUrl || exItem.gifUrl || exItem.imageUrl);
+            const key = `${normName}::${normGif}`;
+            if (!normName || seenNameGif.has(key) || customMap.has(exItem.id)) continue;
+            seenNameGif.add(key);
             customMap.set(exItem.id, exItem);
           }
 
@@ -1239,9 +1247,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             if (!p || !isCustomExerciseId(p.id) || !p.name) return;
             const normName = (p.name || "").toLowerCase().trim();
             if (isTombstoned(p.id, p.name)) return;
+            const normGif = normalizeGifUrlForComparison(p.customMediaUrl || p.gifUrl || p.imageUrl);
+            const key = `${normName}::${normGif}`;
 
-            if (!seenNames.has(normName) && !customMap.has(p.id)) {
-              seenNames.add(normName);
+            if (!seenNameGif.has(key) && !customMap.has(p.id)) {
+              seenNameGif.add(key);
               customMap.set(p.id, { ...p, name: p.name.trim(), isCustom: true });
             } else if (customMap.has(p.id)) {
               const existing = customMap.get(p.id)!;
@@ -1259,9 +1269,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   if (!p || !isCustomExerciseId(p.id) || !p.name) return;
                   const normName = (p.name || "").toLowerCase().trim();
                   if (isTombstoned(p.id, p.name)) return;
+                  const normGif = normalizeGifUrlForComparison(p.customMediaUrl || p.gifUrl || p.imageUrl);
+                  const key = `${normName}::${normGif}`;
 
-                  if (!seenNames.has(normName) && !customMap.has(p.id)) {
-                    seenNames.add(normName);
+                  if (!seenNameGif.has(key) && !customMap.has(p.id)) {
+                    seenNameGif.add(key);
                     customMap.set(p.id, { ...p, isCustom: true });
                   }
                 });
@@ -1279,10 +1291,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const timer = setTimeout(() => {
-      fetchCustomDatabaseOverrides();
-    }, 40);
-    return () => clearTimeout(timer);
+    void fetchCustomDatabaseOverrides();
   }, [isMockFirebase]);
 
   // Real-time listener for Firestore custom exercise overrides & challenges
@@ -1303,12 +1312,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         console.warn("Could not fetch server challenges:", e);
       }
     };
-    const challengesTimer = setTimeout(fetchServerChallenges, 60);
+    void fetchServerChallenges();
 
     if (isMockFirebase || isFirestoreQuotaExhausted()) {
       return () => {
         cancelled = true;
-        clearTimeout(challengesTimer);
       };
     }
 
@@ -1391,12 +1399,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (filteredPrev.length !== prev.length) changed = true;
 
           const updatedIdSet = new Set<string>();
-          const updatedNameSet = new Set<string>();
+          const updatedNameGifSet = new Set<string>();
 
           const updated = filteredPrev.map(ex => {
             if (ex.id) updatedIdSet.add(ex.id);
             const exNorm = (ex.name || "").toLowerCase().trim();
-            if (exNorm) updatedNameSet.add(exNorm);
+            const exGifNorm = normalizeGifUrlForComparison(ex.customMediaUrl || ex.gifUrl || ex.imageUrl);
+            if (exNorm) updatedNameGifSet.add(`${exNorm}::${exGifNorm}`);
 
             const override = firestoreMap[ex.id];
             if (override) {
@@ -1425,13 +1434,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return ex;
           });
 
-          // Add newly discovered custom_ex_* exercises from Firestore (deduplicate by ID or lowercase trimmed name)
+          // Add newly discovered custom_ex_* exercises from Firestore (deduplicate by ID or lowercase name + normalized GIF)
           for (const newEx of newExercises) {
             const newNorm = newEx.name.toLowerCase().trim();
-            if (!deletedInSnap.has(newEx.id) && !deletedInSnap.has(newNorm) && !updatedIdSet.has(newEx.id) && !updatedNameSet.has(newNorm)) {
+            const newGifNorm = normalizeGifUrlForComparison(newEx.customMediaUrl || newEx.gifUrl || newEx.imageUrl);
+            const key = `${newNorm}::${newGifNorm}`;
+            if (!deletedInSnap.has(newEx.id) && !deletedInSnap.has(newNorm) && !updatedIdSet.has(newEx.id) && !updatedNameGifSet.has(key)) {
               updated.unshift(newEx);
               updatedIdSet.add(newEx.id);
-              updatedNameSet.add(newNorm);
+              updatedNameGifSet.add(key);
               changed = true;
             }
           }
@@ -1643,7 +1654,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
-      clearTimeout(challengesTimer);
       clearTimeout(attachTimer);
       if (cleanupListeners) cleanupListeners();
     };
@@ -4098,6 +4108,14 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       throw new Error("Large inline data URLs cannot be saved directly. Upload the GIF/video file to cloud storage first.");
     }
 
+    const isInputCleared = !finalMediaUrl || ["none", "deleted", "null"].includes(finalMediaUrl.trim().toLowerCase());
+    if (!isInputCleared) {
+      const dupMatch = findExistingExerciseByGif(exercises, finalMediaUrl, exerciseId);
+      if (dupMatch) {
+        throw new Error(`Duplicate Workout GIF: This GIF already belongs to "${dupMatch.name}" (${dupMatch.category}).`);
+      }
+    }
+
     // 1. Persist to server and Firebase Storage/Firestore via authenticated endpoint
     try {
       const headers = await getAdminHeaders();
@@ -4119,32 +4137,34 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         const textErr = await res.text();
         data = { success: false, error: textErr || `Server returned status ${res.status}` };
       }
+      if (res.status === 409 || data?.duplicateGif) {
+        throw new Error(data.error || "Duplicate Workout GIF: This GIF already belongs to another workout.");
+      }
       if (!res.ok || !data.success) {
         console.warn("Server custom media save notice:", data.error);
       } else {
         serverMediaOk = true;
+        firestoreMediaOk = data.firestoreOk !== false;
         if (data.customMediaUrl) {
           finalMediaUrl = data.customMediaUrl;
         }
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.message && err.message.includes("Duplicate Workout GIF")) {
+        throw err;
+      }
       console.warn("Notice: custom media server save:", err);
     }
 
-    // 2. Update React Local Client State and LocalStorage cleanly without masking active exercises with "none"
-    const isCleared = !finalMediaUrl || finalMediaUrl === "none" || finalMediaUrl === "deleted";
+    // 2. Update React Local Client State and LocalStorage cleanly without touching other workouts
+    const isCleared = !finalMediaUrl || ["none", "deleted", "null"].includes(finalMediaUrl.trim().toLowerCase());
     const targetEx = exercises.find(e => e.id === exerciseId);
     const restoredDefaultGif = getExerciseGifUrl(targetEx?.name || exerciseId, targetEx?.category);
-    const mediaValue = isCleared ? restoredDefaultGif : finalMediaUrl;
+    const mediaValue = isCleared ? restoredDefaultGif : finalMediaUrl!;
 
     const updatedExercises = exercises.map(ex => {
-      const isMatch = ex.id === exerciseId ||
-                      isExerciseMatch(exerciseId, ex.id) ||
-                      isExerciseMatch(exerciseId, ex.name) ||
-                      (targetEx && isExerciseMatch(targetEx.name, ex.name));
-
-      if (isMatch) {
-        const nextGif = isCleared ? (getExerciseGifUrl(ex.name, ex.category) || ex.gifUrl || "") : finalMediaUrl!;
+      if (ex.id === exerciseId) {
+        const nextGif = isCleared ? (getExerciseGifUrl(ex.name, ex.category) || "") : finalMediaUrl!;
         return { 
           ...ex, 
           customMediaUrl: isCleared ? "" : finalMediaUrl!,
@@ -4188,33 +4208,26 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       console.warn("Could not save to fit_custom_exercise_overrides:", oErr);
     }
 
-    // 3. Persist same clean path to real Cloud Firestore (never stamp "none" onto active exercises)
-    if (!isMockFirebase) {
+    // 3. Persist directly via client Firestore SDK ONLY if server did not already confirm Firestore write
+    if (!isMockFirebase && (!serverMediaOk || !firestoreMediaOk)) {
       try {
-        const matchingIds = isCleared
-          ? [exerciseId]
-          : updatedExercises.filter(ex => ex.customMediaUrl === mediaValue).map(ex => ex.id);
-        const uniqueIds = Array.from(new Set([exerciseId, ...matchingIds]));
-
         if (mediaValue && mediaValue.startsWith("data:") && mediaValue.length > 500000) {
           throw new Error("Media payload exceeds Firestore limit. Upload via Cloud Storage.");
         }
 
+        const safeDocId = exerciseId.replace(/[^a-zA-Z0-9_-]/g, "_");
         let allWritten = true;
         if (!isCleared) {
-          for (const mId of uniqueIds) {
-            const safeDocId = mId.replace(/[^a-zA-Z0-9_-]/g, "_");
-            const ok = await safeFirestoreSetDoc(doc(db, "exercises", safeDocId), {
-              id: safeDocId,
-              customMediaUrl: mediaValue,
-              gifUrl: mediaValue,
-              imageUrl: mediaValue,
-              isMediaDeleted: false,
-              customMediaType: mediaType || null,
-              updatedAt: new Date().toISOString()
-            }, { merge: true }, true);
-            if (!ok) allWritten = false;
-          }
+          const ok = await safeFirestoreSetDoc(doc(db, "exercises", safeDocId), {
+            id: safeDocId,
+            customMediaUrl: mediaValue,
+            gifUrl: mediaValue,
+            imageUrl: mediaValue,
+            isMediaDeleted: false,
+            customMediaType: mediaType || null,
+            updatedAt: new Date().toISOString()
+          }, { merge: true }, true);
+          if (!ok) allWritten = false;
         }
 
         const safeMediaDocId = exerciseId.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -4230,7 +4243,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         }, { merge: true }, true);
 
         firestoreMediaOk = Boolean(allWritten && mediaDocOk);
-        console.log(`Saved custom exercise media to Cloud Firestore across ${uniqueIds.length} exercise documents!`);
+        console.log(`Saved custom exercise media to Cloud Firestore for ${safeDocId}.`);
       } catch (err) {
         console.warn("Notice saving custom media to Cloud Firestore:", err);
       }
@@ -5101,6 +5114,13 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         (targetNameLower ? exercises.find(e => (e.name || "").toLowerCase().trim() === targetNameLower) : undefined);
       const resolvedId = targetEx?.id || exerciseId;
 
+      if (mediaVal) {
+        const dupGifMatch = findExistingExerciseByGif(exercises, mediaVal, resolvedId);
+        if (dupGifMatch) {
+          throw new Error(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}).`);
+        }
+      }
+
       let foundTargetInState = false;
       const updatedExercises = exercises.map(ex => {
         if (ex.id === resolvedId) {
@@ -5162,6 +5182,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       // Persist to server API with confirmation (retry once on 401 with refreshed Firebase token)
       let serverOk = false;
       let firestoreOk = false;
+      let serverErrorMsg = "";
       try {
         let headers = await getAdminHeaders(false);
         let res = await fetch("/api/exercises/update", {
@@ -5178,36 +5199,48 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           });
         }
         const resData = await res.json().catch(() => ({}));
+        if (res.status === 409 || resData?.duplicateGif) {
+          throw new Error(resData?.error || "Duplicate Workout GIF: This GIF already belongs to another workout.");
+        }
         if (res.ok && resData?.success) {
           serverOk = true;
+          if (resData.firestoreOk !== false) {
+            firestoreOk = true;
+          }
+        } else {
+          serverErrorMsg = resData?.error || "";
         }
-      } catch (e) {
+      } catch (e: any) {
+        if (e?.message && e.message.includes("Duplicate Workout GIF")) {
+          throw e;
+        }
         console.warn("Server exercise update notice:", e);
       }
 
-      // Persist directly to Firestore
-      if (!isMockFirebase) {
+      // Client Firestore SDK fallback ONLY if backend did not already confirm Firestore write
+      if (!isMockFirebase && !firestoreOk) {
         try {
           const safeDocId = (resolvedId || "").replace(/[^a-zA-Z0-9_-]/g, "_");
           if (safeDocId) {
             const sanitizedUpdates = cleanFirestoreData({ id: safeDocId, ...normalizedUpdates });
-            const exOk = await safeFirestoreSetDoc(doc(db, "exercises", safeDocId), sanitizedUpdates, { merge: true }, true);
-
+            const writes: Promise<boolean>[] = [
+              safeFirestoreSetDoc(doc(db, "exercises", safeDocId), sanitizedUpdates, { merge: true }, true)
+            ];
             if (targetEx?.isCustom) {
-              safeFirestoreSetDoc(doc(db, "generated_exercises", safeDocId), sanitizedUpdates, { merge: true }, true).catch(() => {});
+              writes.push(safeFirestoreSetDoc(doc(db, "generated_exercises", safeDocId), sanitizedUpdates, { merge: true }, true));
             }
-
             if (mediaVal) {
-              await safeFirestoreSetDoc(doc(db, "exercise_media", safeDocId), {
+              writes.push(safeFirestoreSetDoc(doc(db, "exercise_media", safeDocId), {
                 exerciseId: safeDocId,
                 customMediaUrl: mediaVal,
                 gifUrl: mediaVal,
                 imageUrl: mediaVal,
                 customMediaType: normalizedUpdates.customMediaType || "image",
                 updatedAt: new Date().toISOString()
-              }, { merge: true }, true).catch(() => false);
+              }, { merge: true }, true));
             }
-            firestoreOk = Boolean(exOk);
+            const results = await Promise.all(writes);
+            firestoreOk = Boolean(results[0]);
           }
         } catch (dbErr) {
           console.warn("Firestore exercise update notice:", dbErr);
@@ -5225,13 +5258,16 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       }
 
       if (!serverOk && !firestoreOk) {
-        console.error("[Firestore Edit Error] Exercise edit could not be confirmed in Firestore or backend.");
+        console.error("[Firestore Edit Error] Exercise edit could not be confirmed in Firestore or backend.", serverErrorMsg);
         return false;
       }
 
-      logAdminAction("EDIT_WORKOUT", `Edited workout ${resolvedId} (Name: ${updates.name || 'same'}, Sets: ${updates.recommendedSets || 'same'}, Reps: ${updates.recommendedReps || 'same'})`, { exerciseId: resolvedId, updates });
+      void logAdminAction("EDIT_WORKOUT", `Edited workout ${resolvedId} (Name: ${updates.name || 'same'}, Sets: ${updates.recommendedSets || 'same'}, Reps: ${updates.recommendedReps || 'same'})`, { exerciseId: resolvedId, updates });
       return true;
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.message && err.message.includes("Duplicate Workout GIF")) {
+        throw err;
+      }
       console.warn("Notice: Failed to edit exercise:", err);
       return false;
     }
@@ -5239,32 +5275,18 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
 
   const addWorkout = async (workoutData: Partial<Exercise> & { reuseIfExists?: boolean }): Promise<Exercise> => {
     const workoutName = (workoutData.name || "").trim();
-    if (workoutName) {
-      let deletedLookup = new Set<string>();
-      try {
-        const rawDel = localStorage.getItem("fit_deleted_exercises");
-        if (rawDel) {
-          const parsedDel = JSON.parse(rawDel);
-          if (Array.isArray(parsedDel)) {
-            parsedDel.forEach((d: string) => {
-              if (d) deletedLookup.add(String(d).toLowerCase().trim());
-            });
-          }
-        }
-      } catch {}
-      const cleanWorkoutName = workoutName.toLowerCase();
-      const existing = exercises.find(e => {
-        if (!e || (e as any).isDeleted === true) return false;
-        const eName = (e.name || "").toLowerCase().trim();
-        if (eName !== cleanWorkoutName) return false;
-        if (deletedLookup.has(eName) || (e.id && deletedLookup.has(e.id.toLowerCase().trim()))) return false;
-        return true;
-      });
-      if (existing) {
+    const cleanInputMedia = [workoutData.customMediaUrl, workoutData.gifUrl, workoutData.imageUrl].find(
+      u => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
+    ) || "";
+
+    // Enforce non-duplicate workout GIF (only block if the GIF URL already belongs to an active workout)
+    if (cleanInputMedia) {
+      const duplicateGifEx = findExistingExerciseByGif(exercises, cleanInputMedia);
+      if (duplicateGifEx) {
         if (workoutData.reuseIfExists) {
-          return existing;
+          return duplicateGifEx;
         }
-        throw new Error(`Workout already exists: A workout named "${existing.name}" already exists in the workout library.`);
+        throw new Error(`Duplicate Workout GIF: This GIF already belongs to "${duplicateGifEx.name}" (${duplicateGifEx.category}).`);
       }
     }
 
@@ -5273,9 +5295,6 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     const sets = workoutData.recommendedSets || "3";
     const reps = workoutData.recommendedReps || "10-12";
     const setsReps = workoutData.recommendedSetsReps || `${sets} Sets x ${reps} Reps`;
-    const cleanInputMedia = [workoutData.customMediaUrl, workoutData.gifUrl, workoutData.imageUrl].find(
-      u => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
-    ) || "";
     const exactCanonicalGif = cleanInputMedia || (workoutName ? getExerciseGifUrl(workoutName, workoutData.category || "") : "");
 
     const { reuseIfExists: _ignoreReuse, ...cleanWorkoutPayload } = workoutData;
@@ -5347,7 +5366,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       safeSetItem("fit_custom_exercise_overrides", JSON.stringify(currentOverrides));
     } catch {}
 
-    // Clear matching ID / normalized name from local deleted tombstones before saving
+    // Clear matching ID from local deleted tombstones before saving
     try {
       const storedDel = localStorage.getItem("fit_deleted_exercises");
       if (storedDel) {
@@ -5355,7 +5374,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         if (Array.isArray(parsedDel)) {
           const filteredDel = parsedDel.filter((d: string) => {
             const c = String(d || "").toLowerCase().trim();
-            return c !== safeId.toLowerCase() && (!cleanName || c !== cleanName);
+            return c !== safeId.toLowerCase();
           });
           safeSetItem("fit_deleted_exercises", JSON.stringify(filteredDel));
         }
@@ -5384,6 +5403,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         serverOk = true;
+        firestoreOk = data.firestoreOk !== false;
       } else {
         persistError = data.error || `Server create failed (HTTP ${res.status})`;
       }
@@ -5392,8 +5412,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       console.warn("Server workout creation notice:", e);
     }
 
-    // Confirm write directly in Firestore and remove any tombstone in deleted_exercises
-    if (!isMockFirebase) {
+    // Confirm write directly via client Firestore SDK ONLY if server did not already confirm Firestore persistence
+    if (!isMockFirebase && !firestoreOk) {
       try {
         const [exOk, genOk] = await Promise.race([
           Promise.all([
@@ -5402,7 +5422,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           ]),
           new Promise<[boolean, boolean]>((_, reject) => setTimeout(() => reject(new Error("Firestore write timeout")), 10000))
         ]);
-        await Promise.all([
+        void Promise.all([
           safeFirestoreDeleteDoc(doc(db, "deleted_exercises", safeId)).catch(() => {}),
           cleanNameDoc && cleanNameDoc !== safeId
             ? safeFirestoreDeleteDoc(doc(db, "deleted_exercises", cleanNameDoc)).catch(() => {})
@@ -5476,7 +5496,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       console.warn("Notice adding exercise to program schedules:", schedErr);
     }
 
-    logAdminAction("ADD_WORKOUT", `Created new workout "${sanitizedExercise.name}" with Sets: ${sets}, Reps: ${reps}`, { workout: sanitizedExercise });
+    void logAdminAction("ADD_WORKOUT", `Created new workout "${sanitizedExercise.name}" with Sets: ${sets}, Reps: ${reps}`, { workout: sanitizedExercise });
     return sanitizedExercise;
   };
 
