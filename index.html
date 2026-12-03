@@ -8,10 +8,34 @@
     <meta name="format-detection" content="telephone=no" />
     <script>
       (function() {
+        var extractText = function(msg) {
+          if (!msg) return "";
+          if (typeof msg === "string") return msg;
+          if (msg.message) return String(msg.message);
+          if (msg.stack) return String(msg.stack);
+          try {
+            return JSON.stringify(msg) || String(msg);
+          } catch (_) {
+            return String(msg);
+          }
+        };
+
+        var isThirdPartyWidgetNoise = function(msg) {
+          var lower = extractText(msg).toLowerCase();
+          if (!lower) return false;
+          return (
+            lower.includes("[tawk/logger]") ||
+            lower.includes("[tawk/widget-settings]") ||
+            lower.includes("embed.tawk.to") ||
+            lower.includes("va.tawk.to") ||
+            (lower.includes("tawk") && (lower.includes("error report sent") || lower.includes("transporterror") || lower.includes("i18next")))
+          );
+        };
+
         var isBenign = function(msg) {
           if (!msg) return false;
-          var str = typeof msg === "string" ? msg : (msg.message || msg.stack || JSON.stringify(msg) || String(msg));
-          var lower = str.toLowerCase();
+          if (isThirdPartyWidgetNoise(msg)) return true;
+          var lower = extractText(msg).toLowerCase();
           var matched = (
             lower.includes("resource_exhausted") ||
             lower.includes("resource-exhausted") ||
@@ -50,7 +74,7 @@
         };
 
         window.addEventListener("error", function(e) {
-          if (isBenign(e.message) || isBenign(e.error)) {
+          if (isBenign(e.message) || isBenign(e.error) || isBenign(e.filename)) {
             e.preventDefault();
             e.stopImmediatePropagation();
             return true;
@@ -237,20 +261,35 @@
     <!-- Defensive polyfill for Tawk.to i18next to prevent third-party script crashes -->
     <script type="text/javascript">
       (function() {
-        var fallbackI18n = function(key, opts) {
+        var fallbackI18n = function(key) {
           if (typeof key === 'string') return key;
           return '';
         };
-        fallbackI18n.t = function(k) { return k; };
+        fallbackI18n.language = 'en';
+        fallbackI18n.isInitialized = false;
+        fallbackI18n.t = function(k) { return typeof k === 'string' ? k : ''; };
         fallbackI18n.exists = function() { return true; };
-        fallbackI18n.changeLanguage = function(l, cb) { if (cb) cb(); return Promise.resolve(); };
+        fallbackI18n.use = function() { return fallbackI18n; };
+        fallbackI18n.init = function(opts, cb) {
+          if (typeof opts === 'function') opts(null, fallbackI18n.t);
+          else if (typeof cb === 'function') cb(null, fallbackI18n.t);
+          return Promise.resolve(fallbackI18n.t);
+        };
+        fallbackI18n.on = function() {};
+        fallbackI18n.off = function() {};
+        fallbackI18n.getFixedT = function() { return fallbackI18n.t; };
+        fallbackI18n.changeLanguage = function(l, cb) { if (cb) cb(null, fallbackI18n.t); return Promise.resolve(fallbackI18n.t); };
 
         window.$_Tawk = window.$_Tawk || {};
-        window.$_Tawk.i18next = fallbackI18n;
+        if (!window.$_Tawk.i18next) {
+          window.$_Tawk.i18next = fallbackI18n;
+        }
 
         // Catch and suppress unhandled third-party tawk script errors
         window.addEventListener('error', function(event) {
-          if (event && event.message && (event.message.indexOf('i18next') !== -1 || event.message.indexOf('Tawk') !== -1 || (event.filename && event.filename.indexOf('tawk.to') !== -1))) {
+          var msg = (event && event.message ? String(event.message) : '').toLowerCase();
+          var file = (event && event.filename ? String(event.filename) : '').toLowerCase();
+          if (msg.indexOf('i18next') !== -1 || msg.indexOf('tawk') !== -1 || file.indexOf('tawk.to') !== -1) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return true;
@@ -272,7 +311,12 @@
           s1.src = 'https://embed.tawk.to/6a967a9e19d20834439c4ed8/1k1dstuuo';
           s1.charset = 'UTF-8';
           s1.setAttribute('crossorigin','*');
-          s0.parentNode.insertBefore(s1, s0);
+          s1.onerror = function() {};
+          if (s0 && s0.parentNode) {
+            s0.parentNode.insertBefore(s1, s0);
+          } else {
+            document.head.appendChild(s1);
+          }
         }
 
         // Defer until browser is idle or user scrolls/taps
