@@ -7,6 +7,13 @@ import { motion } from "motion/react";
 import { useApp, checkIsUserPremium } from "../context/AppContext";
 import { getFirebaseIdToken } from "../lib/firebase";
 import { launchPaystackCheckout } from "../utils/paystackCheckout";
+import { getNativePlatform, isCapacitorNative } from "../platform/apiClient";
+import {
+  getNativeStoreOfferings,
+  isNativeIapConfigured,
+  type NativeBillingPlan,
+  type NativeOfferingPackageInfo
+} from "../platform/nativeBilling";
 
 interface PricingViewProps {
   setView: (view: string) => void;
@@ -14,14 +21,20 @@ interface PricingViewProps {
 }
 
 export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
-  const { user } = useApp();
+  const { user, syncNativeIapSubscription } = useApp();
   const isPremium = checkIsUserPremium(user);
+  const isNativeDevice = isCapacitorNative();
+  const nativePlatform = getNativePlatform();
+  const nativeIapReady = isNativeIapConfigured();
 
   const [selectedPlan, setSelectedPlan] = useState<"monthly" | "volume" | "annual">("volume");
   const [selectedMonths, setSelectedMonths] = useState(3);
   const [submittingPlan, setSubmittingPlan] = useState<string | null>(null);
   const [activePaymentModal, setActivePaymentModal] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [restoreFeedback, setRestoreFeedback] = useState<string | null>(null);
+  const [isRestoringPurchases, setIsRestoringPurchases] = useState(false);
+  const [nativeOfferings, setNativeOfferings] = useState<Partial<Record<NativeBillingPlan, NativeOfferingPackageInfo>>>({});
   const [openFAQ, setOpenFAQ] = useState<number | null>(null);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(() => {
     return typeof window !== "undefined" ? localStorage.getItem("fit_upgrade_reason") : null;
@@ -33,7 +46,14 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     if (reason) {
       setUpgradeReason(reason);
     }
-  }, []);
+    if (nativeIapReady) {
+      getNativeStoreOfferings(user?.uid).then((offerings) => {
+        if (offerings && Object.keys(offerings).length > 0) {
+          setNativeOfferings(offerings);
+        }
+      }).catch(() => {});
+    }
+  }, [nativeIapReady, user?.uid]);
 
   useEffect(() => {
     if (activePaymentModal) {
@@ -52,8 +72,33 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     }
     
     setCheckoutError(null);
+    setRestoreFeedback(null);
     setActivePaymentModal(plan);
     setSubmittingPlan(plan);
+
+    // Native App Store (StoreKit) / Google Play Billing flow when configured for native release
+    if (nativeIapReady) {
+      try {
+        const iapResult = await syncNativeIapSubscription({ plan, restoreOnly: false });
+        if (iapResult.cancelled) {
+          setSubmittingPlan(null);
+          setActivePaymentModal(null);
+          return;
+        }
+        if (iapResult.restored && iapResult.profile) {
+          setSubmittingPlan(null);
+          setActivePaymentModal(null);
+          setView("dashboard");
+          return;
+        }
+        throw new Error("Store purchase did not activate entitlement. Try 'Restore Purchases' below.");
+      } catch (err: any) {
+        console.error("Native store billing error:", err);
+        setCheckoutError(err?.message || "Unable to complete store purchase right now.");
+        setSubmittingPlan(null);
+        return;
+      }
+    }
 
     const activeMonths = customMonths || (plan === "multi" ? selectedMonths : undefined);
 
@@ -85,7 +130,13 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
         accessCode: data.access_code,
         reference: data.reference,
         onSuccess: (verifiedRef) => {
-          window.location.assign(`/payment/success?reference=${encodeURIComponent(verifiedRef)}`);
+          const nextPath = `/payment/success?reference=${encodeURIComponent(verifiedRef)}`;
+          if (isCapacitorNative()) {
+            window.history.replaceState({ view: "payment-success" }, "", nextPath);
+            window.dispatchEvent(new CustomEvent("fit-navigate-view", { detail: "payment-success" }));
+            return;
+          }
+          window.location.assign(nextPath);
         },
         onCancel: () => {
           setSubmittingPlan(null);
@@ -100,15 +151,63 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     }
   };
 
+  const handleRestoreStorePurchases = async () => {
+    if (!user) {
+      onOpenAuth();
+      return;
+    }
+    setCheckoutError(null);
+    setRestoreFeedback(null);
+    if (!nativeIapReady) {
+      setRestoreFeedback(
+        nativePlatform === "ios"
+          ? "App Store Restore activates once RevenueCat StoreKit keys are added to your native build."
+          : "Google Play Restore activates once RevenueCat Billing keys are added to your native build."
+      );
+      return;
+    }
+    setIsRestoringPurchases(true);
+    try {
+      const result = await syncNativeIapSubscription({ restoreOnly: true });
+      if (result.restored) {
+        setRestoreFeedback("Previous store subscription restored and unlocked!");
+      } else {
+        setRestoreFeedback("No active App Store or Google Play subscription was found for this account.");
+      }
+    } catch (err: any) {
+      setCheckoutError(err?.message || "Failed to restore store purchases.");
+    } finally {
+      setIsRestoringPurchases(false);
+    }
+  };
+
+  const selectedNativeKey: NativeBillingPlan =
+    selectedPlan === "monthly" ? "monthly" : selectedPlan === "annual" ? "yearly" : "multi";
+  const activeNativeOffering = nativeIapReady ? nativeOfferings[selectedNativeKey] : undefined;
+
   const getDueTodayAmount = () => {
-    if (selectedPlan === "monthly") return "₦19,999";
-    if (selectedPlan === "annual") return "₦215,989";
+    if (selectedPlan === "monthly") return (nativeIapReady && nativeOfferings.monthly?.priceString) || "₦19,999";
+    if (selectedPlan === "annual") return (nativeIapReady && nativeOfferings.yearly?.priceString) || "₦215,989";
+    if (nativeIapReady && nativeOfferings.multi?.priceString) return nativeOfferings.multi.priceString;
     if (selectedMonths === 2) return "₦35,999";
     if (selectedMonths === 3) return "₦49,999";
     if (selectedMonths === 4) return "₦63,999";
     if (selectedMonths === 5) return "₦77,999";
     if (selectedMonths === 6) return "₦89,999";
     return "₦49,999";
+  };
+
+  const getModalPayableAmount = (planModal: string | null) => {
+    if (planModal === "yearly") return (nativeIapReady && nativeOfferings.yearly?.priceString) || "₦215,989";
+    if (planModal === "multi") {
+      if (nativeIapReady && nativeOfferings.multi?.priceString) return nativeOfferings.multi.priceString;
+      if (selectedMonths === 2) return "₦35,999";
+      if (selectedMonths === 3) return "₦49,999";
+      if (selectedMonths === 4) return "₦63,999";
+      if (selectedMonths === 5) return "₦77,999";
+      return "₦89,999";
+    }
+    return (nativeIapReady && nativeOfferings.monthly?.priceString) || "₦19,999";
   };
 
   const getSubtotalAmount = () => {
@@ -133,21 +232,33 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
       q: "What is the difference between Free and Premium memberships?",
       a: "Free members have access to basic bodyweight movements and sample routines. Premium members unlock our full 1,200+ scientific exercise library with 0.5x Slow-Motion kinetic breakdowns, 3s eccentric tempo coaching, AI kinesiology calibrations, 90-Day Transformation Challenges, and personalized macronutrient matrices."
     },
-    {
-      q: "How does the flexible multi-month volume discount work?",
-      a: "You choose your exact commitment from 2 to 6 months upfront. The longer the duration, the greater the compounding discount (up to 25% off the standard monthly rate), with zero hidden recurring fees or cancellation lock-ins."
-    },
-    {
-      q: "Is Paystack payment secure and encrypted?",
-      a: "Yes. All transactions are routed directly through Paystack with bank-grade 256-bit SSL encryption. We never store or view your debit/credit card or banking credentials."
-    },
+    nativeIapReady
+      ? {
+          q: "How do App Store and Google Play subscriptions renew and cancel?",
+          a: "Store subscriptions renew automatically at the end of each billing period unless auto-renew is turned off at least 24 hours before renewal. You can manage or cancel anytime from your Apple ID Account Settings or Google Play Subscriptions."
+        }
+      : {
+          q: "How does the flexible multi-month volume discount work?",
+          a: "You choose your exact commitment from 2 to 6 months upfront. The longer the duration, the greater the compounding discount (up to 25% off the standard monthly rate), with zero hidden recurring fees or cancellation lock-ins."
+        },
+    nativeIapReady
+      ? {
+          q: "How are store payments secured and restored on a new device?",
+          a: "All native purchases are processed directly through Apple App Store (StoreKit) or Google Play Billing. If you reinstall the app or switch phones, tap 'Restore Purchases' on the Pricing screen while signed into the same store account."
+        }
+      : {
+          q: "Is Paystack payment secure and encrypted?",
+          a: "Yes. All transactions are routed directly through Paystack with bank-grade 256-bit SSL encryption. We never store or view your debit/credit card or banking credentials."
+        },
     {
       q: "Can I renew or upgrade my plan before it expires?",
       a: "Yes! If you are already a member, renewing or purchasing another tier adds the new duration directly on top of your existing expiration date without losing any active days."
     },
     {
       q: "What is your 14-day refund guarantee?",
-      a: "If you join AlexFitnessHub Premium and feel the kinesiology guides, nutritional systems, or AI calibrations haven't significantly elevated your workouts, contact us within 14 days for a prompt, hassle-free reimbursement."
+      a: nativeIapReady
+        ? "Web purchases carry our 14-day refund promise. Purchases completed via Apple App Store or Google Play follow Apple or Google store refund policies directly."
+        : "If you join AlexFitnessHub Premium and feel the kinesiology guides, nutritional systems, or AI calibrations haven't significantly elevated your workouts, contact us within 14 days for a prompt, hassle-free reimbursement."
     }
   ];
 
@@ -280,7 +391,9 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                 MONTHLY STARTER
               </span>
               <div className="mt-4">
-                <span className="text-3xl font-display font-black text-slate-900">₦19,999</span>
+                <span className="text-3xl font-display font-black text-slate-900">
+                  {(nativeIapReady && nativeOfferings.monthly?.priceString) || "₦19,999"}
+                </span>
                 <span className="text-slate-500 text-[10px] ml-1">/ 1 Month</span>
               </div>
               <p className="text-[11px] text-slate-600 mt-3 leading-relaxed font-sans font-medium">
@@ -337,80 +450,98 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               {/* Dynamic Price Display */}
               <div className="mt-4">
                 <span className="text-3xl font-display font-black text-slate-900">
-                  {selectedMonths === 2 && "₦35,999"}
-                  {selectedMonths === 3 && "₦49,999"}
-                  {selectedMonths === 4 && "₦63,999"}
-                  {selectedMonths === 5 && "₦77,999"}
-                  {selectedMonths === 6 && "₦89,999"}
+                  {nativeIapReady && nativeOfferings.multi?.priceString ? (
+                    nativeOfferings.multi.priceString
+                  ) : (
+                    <>
+                      {selectedMonths === 2 && "₦35,999"}
+                      {selectedMonths === 3 && "₦49,999"}
+                      {selectedMonths === 4 && "₦63,999"}
+                      {selectedMonths === 5 && "₦77,999"}
+                      {selectedMonths === 6 && "₦89,999"}
+                    </>
+                  )}
                 </span>
-                <span className="text-slate-500 text-[10px] ml-1">/ {selectedMonths} Months</span>
+                <span className="text-slate-500 text-[10px] ml-1">
+                  / {nativeIapReady ? "3 Months" : `${selectedMonths} Months`}
+                </span>
                 
                 {/* Saving Badge */}
                 <div className="mt-1">
                   <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-mono font-bold px-2 py-0.5 rounded inline-block">
-                    {selectedMonths === 2 && "Save ₦3,999 (10% Off)"}
-                    {selectedMonths === 3 && "Save ₦9,998 (17% Off)"}
-                    {selectedMonths === 4 && "Save ₦15,997 (20% Off)"}
-                    {selectedMonths === 5 && "Save ₦21,996 (22% Off)"}
-                    {selectedMonths === 6 && "Save ₦29,995 (25% Off)"}
+                    {nativeIapReady ? (
+                      "Quarterly Store Plan · Best Value"
+                    ) : (
+                      <>
+                        {selectedMonths === 2 && "Save ₦3,999 (10% Off)"}
+                        {selectedMonths === 3 && "Save ₦9,998 (17% Off)"}
+                        {selectedMonths === 4 && "Save ₦15,997 (20% Off)"}
+                        {selectedMonths === 5 && "Save ₦21,996 (22% Off)"}
+                        {selectedMonths === 6 && "Save ₦29,995 (25% Off)"}
+                      </>
+                    )}
                   </span>
                 </div>
               </div>
 
               <p className="text-[11px] text-slate-600 mt-3 leading-relaxed font-sans font-medium">
-                Unlock dynamic, high-volume duration plans with compounding package savings to match your exact transformation goal.
+                {nativeIapReady
+                  ? "Quarterly 3-month store subscription with full coaching programs, biomechanics playback, and nutrition calibration."
+                  : "Unlock dynamic, high-volume duration plans with compounding package savings to match your exact transformation goal."}
               </p>
 
-              {/* Interactive Dynamic Controls */}
-              <div className="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/60 space-y-3">
-                <span className="text-[9px] font-sans font-extrabold text-slate-500 uppercase block tracking-wider text-center">
-                  SELECT COMMITMENT DURATION
-                </span>
-                
-                {/* Row of Buttons */}
-                <div className="grid grid-cols-5 gap-1.5">
-                  {[2, 3, 4, 5, 6].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedMonths(m);
+              {/* Interactive Dynamic Controls (Paystack Multi-Month Duration Selector) */}
+              {!nativeIapReady && (
+                <div className="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/60 space-y-3">
+                  <span className="text-[9px] font-sans font-extrabold text-slate-500 uppercase block tracking-wider text-center">
+                    SELECT COMMITMENT DURATION
+                  </span>
+                  
+                  {/* Row of Buttons */}
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[2, 3, 4, 5, 6].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedMonths(m);
+                          setSelectedPlan("volume");
+                        }}
+                        className={`py-2 rounded-xl text-xs font-sans font-black transition-all cursor-pointer ${
+                          selectedMonths === m && selectedPlan === "volume"
+                            ? "bg-[#D32F2F] text-white shadow-sm scale-105"
+                            : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {m}M
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Range Slider */}
+                  <div className="pt-1.5">
+                    <input
+                      type="range"
+                      min="2"
+                      max="6"
+                      value={selectedMonths}
+                      onChange={(e) => {
+                        setSelectedMonths(parseInt(e.target.value));
                         setSelectedPlan("volume");
                       }}
-                      className={`py-2 rounded-xl text-xs font-sans font-black transition-all cursor-pointer ${
-                        selectedMonths === m && selectedPlan === "volume"
-                          ? "bg-[#D32F2F] text-white shadow-sm scale-105"
-                          : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                      }`}
-                    >
-                      {m}M
-                    </button>
-                  ))}
-                </div>
-
-                {/* Range Slider */}
-                <div className="pt-1.5">
-                  <input
-                    type="range"
-                    min="2"
-                    max="6"
-                    value={selectedMonths}
-                    onChange={(e) => {
-                      setSelectedMonths(parseInt(e.target.value));
-                      setSelectedPlan("volume");
-                    }}
-                    className="w-full accent-[#D32F2F] cursor-pointer bg-slate-200 h-1.5 rounded-lg appearance-none"
-                  />
-                  <div className="flex justify-between text-[8px] font-mono font-bold text-slate-400 mt-1">
-                    <span>2 MO</span>
-                    <span>3 MO</span>
-                    <span>4 MO</span>
-                    <span>5 MO</span>
-                    <span>6 MO</span>
+                      className="w-full accent-[#D32F2F] cursor-pointer bg-slate-200 h-1.5 rounded-lg appearance-none"
+                    />
+                    <div className="flex justify-between text-[8px] font-mono font-bold text-slate-400 mt-1">
+                      <span>2 MO</span>
+                      <span>3 MO</span>
+                      <span>4 MO</span>
+                      <span>5 MO</span>
+                      <span>6 MO</span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               <div className="mt-5 border-t border-slate-100 pt-4 space-y-2.5 text-[11px] text-slate-700 font-medium">
                 <div className="flex items-center gap-2">
@@ -460,7 +591,9 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                 VIP ELITE CLUB
               </span>
               <div className="mt-4">
-                <span className="text-3xl font-display font-black text-slate-900">₦215,989</span>
+                <span className="text-3xl font-display font-black text-slate-900">
+                  {(nativeIapReady && nativeOfferings.yearly?.priceString) || "₦215,989"}
+                </span>
                 <span className="text-slate-500 text-[10px] ml-1">/ 12 Months</span>
               </div>
               <p className="text-[11px] text-slate-600 mt-3 leading-relaxed font-sans font-medium">
@@ -562,22 +695,27 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                 <span>Selected Plan:</span>
                 <span className="text-slate-900 font-extrabold uppercase">
                   {selectedPlan === "monthly" && "Monthly Starter (1 Month)"}
-                  {selectedPlan === "volume" && `Volume Selection (${selectedMonths} Months)`}
+                  {selectedPlan === "volume" &&
+                    (nativeIapReady ? "Quarterly Volume (3 Months)" : `Volume Selection (${selectedMonths} Months)`)}
                   {selectedPlan === "annual" && "VIP Elite Club (12 Months)"}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span>Subtotal Cost:</span>
-                <span className="line-through text-slate-400">
-                  {getSubtotalAmount()}
-                </span>
-              </div>
-              <div className="flex justify-between text-emerald-600">
-                <span>Package Discount:</span>
-                <span className="font-bold">
-                  {getDiscountAmount()}
-                </span>
-              </div>
+              {!activeNativeOffering?.priceString && (
+                <>
+                  <div className="flex justify-between">
+                    <span>Subtotal Cost:</span>
+                    <span className="line-through text-slate-400">
+                      {getSubtotalAmount()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-600">
+                    <span>Package Discount:</span>
+                    <span className="font-bold">
+                      {getDiscountAmount()}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between text-slate-900 text-sm font-black pt-2 border-t border-dashed border-slate-200">
                 <span>DUE TODAY:</span>
                 <span className="text-base text-[#D32F2F]">
@@ -586,10 +724,16 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               </div>
             </div>
 
-            {/* Paystack Payment Notice */}
+            {/* Payment Gateway Notice */}
             <div className="flex items-center gap-2.5 bg-emerald-500/5 p-3 rounded-xl border border-emerald-500/10 text-[10px] text-emerald-800 font-medium">
               <Shield className="w-5 h-5 text-emerald-500 shrink-0" />
-              <span>Billed securely via Paystack. Your details are encrypted with bank-level protocol protections. Premium benefits activate instantly upon completion.</span>
+              <span>
+                {nativeIapReady
+                  ? nativePlatform === "ios"
+                    ? "Billed securely through your Apple ID via App Store In-App Purchase. Manage or cancel anytime in iOS Settings."
+                    : "Billed securely through Google Play Billing. Manage or cancel anytime in Google Play Subscriptions."
+                  : "Billed securely via Paystack. Your details are encrypted with bank-level protocol protections. Premium benefits activate instantly upon completion."}
+              </span>
             </div>
 
             {/* Checkout CTA */}
@@ -611,15 +755,43 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               {submittingPlan ? (
                 <span className="flex items-center gap-2">
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  <span>CONTACTING PAYSTACK GATEWAY...</span>
+                  <span>{nativeIapReady ? "CONTACTING STORE BILLING..." : "CONTACTING PAYSTACK GATEWAY..."}</span>
                 </span>
               ) : (
                 <>
-                  <span>ACTIVATE PREMIUM ACCESS NOW</span>
+                  <span>
+                    {nativeIapReady
+                      ? nativePlatform === "ios"
+                        ? "SUBSCRIBE WITH APPLE PAY / STORE"
+                        : "SUBSCRIBE WITH GOOGLE PLAY"
+                      : "ACTIVATE PREMIUM ACCESS NOW"}
+                  </span>
                   <ArrowRight className="w-4 h-4 text-white" />
                 </>
               )}
             </motion.button>
+
+            {isNativeDevice && (
+              <button
+                type="button"
+                onClick={handleRestoreStorePurchases}
+                disabled={isRestoringPurchases}
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-sans font-bold text-[11px] uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
+              >
+                {isRestoringPurchases
+                  ? "Restoring Store Purchases..."
+                  : nativePlatform === "ios"
+                    ? "Restore App Store Purchases"
+                    : "Restore Google Play Purchases"}
+              </button>
+            )}
+
+            {restoreFeedback && (
+              <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-semibold">
+                {restoreFeedback}
+              </div>
+            )}
+
             {checkoutError && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[11px] font-bold flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -742,7 +914,11 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-[#D32F2F] fill-[#D32F2F]" />
                 <span className="font-display font-black tracking-wider text-xs uppercase text-slate-800">
-                  PAYSTACK SECURE GATEWAY
+                  {nativeIapReady
+                    ? nativePlatform === "ios"
+                      ? "APP STORE SECURE BILLING"
+                      : "GOOGLE PLAY SECURE BILLING"
+                    : "PAYSTACK SECURE GATEWAY"}
                 </span>
               </div>
               {checkoutError && (
@@ -787,7 +963,11 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                         ALEXFITNESSHUB SECURE CONSOLE
                       </h3>
                       <p className="text-[10px] text-slate-500 uppercase tracking-widest font-mono font-bold">
-                        INITIALIZING PAYSTACK CHECKOUT GATEWAY
+                        {nativeIapReady
+                          ? nativePlatform === "ios"
+                            ? "CONNECTING TO APPLE APP STORE"
+                            : "CONNECTING TO GOOGLE PLAY BILLING"
+                          : "INITIALIZING PAYSTACK CHECKOUT GATEWAY"}
                       </p>
                     </div>
                   </div>
@@ -809,7 +989,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                         {activePaymentModal === "yearly" 
                           ? "VIP Elite Club (12M)" 
                           : activePaymentModal === "multi" 
-                          ? `Flexible Volume (${selectedMonths}M)` 
+                          ? (nativeIapReady ? "Quarterly Volume (3M)" : `Flexible Volume (${selectedMonths}M)`) 
                           : "Monthly Starter (1M)"}
                       </span>
                     </div>
@@ -817,11 +997,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                     <div className="flex justify-between items-center text-xs pt-1 border-t border-slate-200 font-bold text-slate-900">
                       <span>TOTAL PAYABLE:</span>
                       <span className="text-sm text-[#D32F2F]">
-                        {activePaymentModal === "yearly" 
-                          ? "₦215,989" 
-                          : activePaymentModal === "multi" 
-                          ? (selectedMonths === 2 ? "₦35,999" : selectedMonths === 3 ? "₦49,999" : selectedMonths === 4 ? "₦63,999" : selectedMonths === 5 ? "₦77,999" : "₦89,999") 
-                          : "₦19,999"}
+                        {getModalPayableAmount(activePaymentModal)}
                       </span>
                     </div>
                   </div>

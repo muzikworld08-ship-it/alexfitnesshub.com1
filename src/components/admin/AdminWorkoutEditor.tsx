@@ -23,6 +23,14 @@ import {
   isWomenWorkoutEligibleExercise, 
   isExplicitlyMarkedWomenWorkout 
 } from "../../data/womenConfidenceProgramData";
+import {
+  FORM_INSTRUCTIONS_LABEL,
+  FORM_INSTRUCTIONS_PLACEHOLDER,
+  FORM_INSTRUCTIONS_MAX_LENGTH,
+  clampFormInstructionsInput,
+  formatFormInstructionsCounter,
+  sanitizeFormInstructions
+} from "../../utils/formInstructions";
 
 const CATEGORIES = [
   "All",
@@ -323,6 +331,7 @@ export default function AdminWorkoutEditor() {
       "Perform deliberate eccentric movement under control.",
       "Drive contraction to peak and pause for 1 second."
     ],
+    formInstructions: "",
     safetyTips: ["Maintain neutral spine and controlled breathing."]
   };
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -478,6 +487,7 @@ export default function AdminWorkoutEditor() {
       customMediaUrl: ex.customMediaUrl || ex.gifUrl || ex.imageUrl || "",
       customMediaType: ex.customMediaType || "image",
       instructions: ex.instructions && ex.instructions.length > 0 ? ex.instructions : ["Perform movement with strict technique."],
+      formInstructions: clampFormInstructionsInput(ex.formInstructions || ""),
       safetyTips: ex.safetyTips && ex.safetyTips.length > 0 ? ex.safetyTips : ["Maintain neutral spine."]
     });
     setEditSuccessMsg("");
@@ -511,6 +521,7 @@ export default function AdminWorkoutEditor() {
       if (cat === "Core" && !muscles.includes("Core")) muscles.push("Core");
       updatedForm.muscleGroups = muscles;
       updatedForm.categories = Array.from(new Set([cat, ...(updatedForm.categories || [])]));
+      updatedForm.formInstructions = sanitizeFormInstructions(updatedForm.formInstructions);
 
       const ok = await editExercise(editingExercise.id, updatedForm);
       if (!ok) {
@@ -585,6 +596,7 @@ export default function AdminWorkoutEditor() {
 
       await addWorkout({
         ...newWorkout,
+        formInstructions: sanitizeFormInstructions(newWorkout.formInstructions),
         customMediaUrl: mediaUrl,
         customMediaType: isVideo ? "video" : "image",
         gifUrl: mediaUrl,
@@ -1990,6 +2002,48 @@ export default function AdminWorkoutEditor() {
                 )}
               </div>
 
+              {/* Admin-Managed Exercise Form & Equipment Instructions */}
+              {(() => {
+                const editFormInstructions = clampFormInstructionsInput(editForm.formInstructions || "");
+                return (
+                  <div className="space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="edit-modal-form-instructions"
+                        className="block text-xs font-black uppercase tracking-wide text-slate-900"
+                      >
+                        {FORM_INSTRUCTIONS_LABEL}
+                      </label>
+                      <span
+                        className={`text-xs font-mono font-bold tabular-nums shrink-0 ${
+                          editFormInstructions.length >= FORM_INSTRUCTIONS_MAX_LENGTH
+                            ? "text-red-600"
+                            : editFormInstructions.length >= 175
+                            ? "text-amber-600"
+                            : "text-slate-500"
+                        }`}
+                      >
+                        {formatFormInstructionsCounter(editFormInstructions)}
+                      </span>
+                    </div>
+                    <textarea
+                      id="edit-modal-form-instructions"
+                      rows={3}
+                      maxLength={FORM_INSTRUCTIONS_MAX_LENGTH}
+                      placeholder={FORM_INSTRUCTIONS_PLACEHOLDER}
+                      value={editFormInstructions}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          formInstructions: clampFormInstructionsInput(e.target.value)
+                        })
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-600 resize-none leading-relaxed"
+                    />
+                  </div>
+                );
+              })()}
+
               {/* Premium Tier Toggle */}
               <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-200">
                 <div>
@@ -2508,6 +2562,48 @@ export default function AdminWorkoutEditor() {
                   </div>
                 )}
               </div>
+
+              {/* Admin-Managed Exercise Form & Equipment Instructions */}
+              {(() => {
+                const newFormInstructions = clampFormInstructionsInput(newWorkout.formInstructions || "");
+                return (
+                  <div className="space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="add-new-modal-form-instructions"
+                        className="block text-xs font-black uppercase tracking-wide text-slate-900"
+                      >
+                        {FORM_INSTRUCTIONS_LABEL}
+                      </label>
+                      <span
+                        className={`text-xs font-mono font-bold tabular-nums shrink-0 ${
+                          newFormInstructions.length >= FORM_INSTRUCTIONS_MAX_LENGTH
+                            ? "text-red-600"
+                            : newFormInstructions.length >= 175
+                            ? "text-amber-600"
+                            : "text-slate-500"
+                        }`}
+                      >
+                        {formatFormInstructionsCounter(newFormInstructions)}
+                      </span>
+                    </div>
+                    <textarea
+                      id="add-new-modal-form-instructions"
+                      rows={3}
+                      maxLength={FORM_INSTRUCTIONS_MAX_LENGTH}
+                      placeholder={FORM_INSTRUCTIONS_PLACEHOLDER}
+                      value={newFormInstructions}
+                      onChange={(e) =>
+                        setNewWorkout({
+                          ...newWorkout,
+                          formInstructions: clampFormInstructionsInput(e.target.value)
+                        })
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-600 resize-none leading-relaxed"
+                    />
+                  </div>
+                );
+              })()}
 
               {/* Premium Toggle */}
               <div className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-200">

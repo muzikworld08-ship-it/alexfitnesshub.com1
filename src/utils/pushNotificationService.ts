@@ -1,11 +1,16 @@
 import { WorkoutReminderSchedule } from "../types";
 export type { WorkoutReminderSchedule };
 import { doc, updateDoc } from "firebase/firestore";
+import { LocalNotifications, type Weekday } from "@capacitor/local-notifications";
 import { db } from "../lib/firebase";
+import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
 
 export const STORAGE_KEY_REMINDER_SCHEDULE = "alexfit_workout_reminder_schedule";
 export const REMINDER_SCHEDULE_EVENT = "alexfit:workout_reminder_schedule_updated";
 export const NOTIFICATION_CLICK_NAV_EVENT = "alexfit:notification_navigate";
+
+const NATIVE_REMINDER_CHANNEL_ID = "alexfit_workout_reminders";
+const NATIVE_REMINDER_ID_BASE = 4100; // IDs 4100..4106 represent Sun..Sat
 
 export const DEFAULT_REMINDER_SCHEDULE: WorkoutReminderSchedule = {
   enabled: false,
@@ -19,17 +24,69 @@ export const DEFAULT_REMINDER_SCHEDULE: WorkoutReminderSchedule = {
 
 export type PushPermissionStatus = "default" | "granted" | "denied" | "unsupported";
 
+let cachedNativePermission: PushPermissionStatus = "default";
+
+function mapCapacitorPermission(display?: string): PushPermissionStatus {
+  if (display === "granted") return "granted";
+  if (display === "denied") return "denied";
+  return "default";
+}
+
 /**
- * Check if browser supports notifications
+ * Refreshes cached native permission state asynchronously and notifies listeners if changed.
+ */
+export async function syncNativeNotificationPermission(): Promise<PushPermissionStatus> {
+  if (!isCapacitorNative()) {
+    return getNotificationPermission();
+  }
+  try {
+    const status = await LocalNotifications.checkPermissions();
+    const mapped = mapCapacitorPermission(status.display);
+    if (mapped !== cachedNativePermission) {
+      cachedNativePermission = mapped;
+      window.dispatchEvent(new CustomEvent(REMINDER_SCHEDULE_EVENT));
+    }
+    return mapped;
+  } catch {
+    return cachedNativePermission;
+  }
+}
+
+/**
+ * Ensures Android notification channel exists for workout reminders.
+ */
+async function ensureNativeNotificationChannel(): Promise<void> {
+  if (!isCapacitorNative() || getNativePlatform() !== "android") return;
+  try {
+    await LocalNotifications.createChannel({
+      id: NATIVE_REMINDER_CHANNEL_ID,
+      name: "Workout Reminders",
+      description: "Scheduled daily training alerts and accountability checkpoints",
+      importance: 4,
+      visibility: 1,
+      vibration: true
+    });
+  } catch {
+    // Non-blocking on Android < 8 or already created
+  }
+}
+
+/**
+ * Check if browser or native runtime supports notifications
  */
 export function isPushNotificationSupported(): boolean {
+  if (isCapacitorNative()) return true;
   return typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window;
 }
 
 /**
- * Get current browser notification permission status
+ * Get current notification permission status (synchronous; backed by live cache on native)
  */
 export function getNotificationPermission(): PushPermissionStatus {
+  if (isCapacitorNative()) {
+    void syncNativeNotificationPermission();
+    return cachedNativePermission;
+  }
   if (!isPushNotificationSupported()) return "unsupported";
   try {
     return Notification.permission as PushPermissionStatus;
@@ -39,9 +96,22 @@ export function getNotificationPermission(): PushPermissionStatus {
 }
 
 /**
- * Request notification permission from the user
+ * Request notification permission from the user (Native OS or Web)
  */
 export async function requestNotificationPermission(): Promise<PushPermissionStatus> {
+  if (isCapacitorNative()) {
+    try {
+      await ensureNativeNotificationChannel();
+      const result = await LocalNotifications.requestPermissions();
+      cachedNativePermission = mapCapacitorPermission(result.display);
+      window.dispatchEvent(new CustomEvent(REMINDER_SCHEDULE_EVENT));
+      return cachedNativePermission;
+    } catch (err) {
+      console.error("[Native Notification] Error requesting permission:", err);
+      return await syncNativeNotificationPermission();
+    }
+  }
+
   if (!isPushNotificationSupported()) return "unsupported";
 
   try {
@@ -77,7 +147,74 @@ export function getSavedReminderSchedule(): WorkoutReminderSchedule {
 }
 
 /**
- * Save workout reminder schedule and sync with Firestore if authenticated
+ * Schedules or clears OS-level repeating daily local notifications on Capacitor iOS & Android.
+ */
+export async function scheduleNativeDailyReminders(
+  schedule: WorkoutReminderSchedule
+): Promise<void> {
+  if (!isCapacitorNative()) return;
+
+  try {
+    // Clear existing scheduled workout reminder slots (4100..4106)
+    const idsToCancel = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      id: NATIVE_REMINDER_ID_BASE + day
+    }));
+    await LocalNotifications.cancel({ notifications: idsToCancel }).catch(() => {});
+
+    if (!schedule.enabled || !schedule.activeDays || schedule.activeDays.length === 0) {
+      return;
+    }
+
+    const perm = await syncNativeNotificationPermission();
+    if (perm !== "granted") return;
+
+    await ensureNativeNotificationChannel();
+
+    const trigger = calculateTriggerTime(schedule.scheduledTime, schedule.leadTimeMinutes);
+    const workoutTimeDisplay = formatTime12Hour(schedule.scheduledTime);
+    const title =
+      schedule.leadTimeMinutes > 0
+        ? `Workout in ${schedule.leadTimeMinutes}m (${workoutTimeDisplay})`
+        : `Scheduled Workout Alert - ${workoutTimeDisplay}`;
+    const body =
+      schedule.leadTimeMinutes > 0
+        ? `Your ${schedule.customLabel || "training session"} begins at ${workoutTimeDisplay}. Prepare your gear and hydrate!`
+        : `Time for your ${schedule.customLabel || "training session"}. Step in and dominate today's workout!`;
+
+    const notifications = schedule.activeDays
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      .map((jsDay) => ({
+        id: NATIVE_REMINDER_ID_BASE + jsDay,
+        title,
+        body,
+        channelId: NATIVE_REMINDER_CHANNEL_ID,
+        isExactNotification: false,
+        schedule: {
+          on: {
+            weekday: (jsDay + 1) as Weekday,
+            hour: trigger.hour,
+            minute: trigger.minute
+          },
+          repeats: true,
+          allowWhileIdle: true
+        },
+        extra: {
+          url: "/?view=challenges",
+          action: "scheduled_workout_reminder",
+          scheduledTime: schedule.scheduledTime
+        }
+      }));
+
+    if (notifications.length > 0) {
+      await LocalNotifications.schedule({ notifications });
+    }
+  } catch (err) {
+    console.warn("[Native Notification] Failed to schedule repeating reminders:", err);
+  }
+}
+
+/**
+ * Save workout reminder schedule and sync with Firestore + native OS scheduler if applicable
  */
 export async function saveReminderSchedule(
   schedule: WorkoutReminderSchedule,
@@ -88,6 +225,10 @@ export async function saveReminderSchedule(
     window.dispatchEvent(
       new CustomEvent(REMINDER_SCHEDULE_EVENT, { detail: schedule })
     );
+
+    if (isCapacitorNative()) {
+      void scheduleNativeDailyReminders(schedule);
+    }
 
     // Sync to Firestore user profile document if available
     if (userUid && db) {
@@ -167,13 +308,12 @@ export interface DispatchNotificationOptions {
 }
 
 /**
- * Dispatches a native browser notification (using ServiceWorker if available, falling back to Notification constructor)
+ * Dispatches an immediate notification (Capacitor LocalNotifications on native, ServiceWorker/Notification on Web)
  */
 export async function dispatchBrowserWorkoutNotification(
   options: DispatchNotificationOptions
 ): Promise<boolean> {
   if (!isPushNotificationSupported()) return false;
-  if (Notification.permission !== "granted") return false;
 
   const title = options.title;
   const body = options.body;
@@ -181,6 +321,38 @@ export async function dispatchBrowserWorkoutNotification(
   const badge = options.badge || "/favicon.png";
   const tag = options.tag || "alexfit-scheduled-workout";
   const data = options.data || { url: "/?view=challenges" };
+
+  if (isCapacitorNative()) {
+    const perm = await syncNativeNotificationPermission();
+    if (perm !== "granted") return false;
+    try {
+      await ensureNativeNotificationChannel();
+      if (options.playSound !== false) {
+        playWorkoutReminderChime();
+      }
+      const nativeId = Math.max(10000, Math.floor(Date.now() % 2147480000));
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: nativeId,
+            title,
+            body,
+            channelId: NATIVE_REMINDER_CHANNEL_ID,
+            foreground: true,
+            isExactNotification: false,
+            schedule: { at: new Date(Date.now() + 200) },
+            extra: data
+          }
+        ]
+      });
+      return true;
+    } catch (nativeErr) {
+      console.error("[Native Notification] Immediate dispatch failed:", nativeErr);
+      return false;
+    }
+  }
+
+  if (Notification.permission !== "granted") return false;
 
   if (options.playSound !== false) {
     playWorkoutReminderChime();
@@ -359,7 +531,7 @@ export async function checkAndTriggerScheduledReminder(
 ): Promise<boolean> {
   if (!schedule.enabled) return false;
   if (!isPushNotificationSupported()) return false;
-  if (Notification.permission !== "granted") return false;
+  if (getNotificationPermission() !== "granted") return false;
 
   const now = new Date();
   const currentDayOfWeek = now.getDay();
@@ -446,7 +618,7 @@ export async function sendTestWorkoutReminder(
       return {
         success: false,
         message:
-          "Notification permission was denied. Please allow notifications in your browser address bar settings to receive workout reminders."
+          "Notification permission was denied. Please allow notifications in your device settings to receive workout reminders."
       };
     }
   }
@@ -455,7 +627,7 @@ export async function sendTestWorkoutReminder(
   const formattedTime = formatTime12Hour(schedule.scheduledTime);
 
   const title = `🏋️ AlexFitnessHub Workout Reminder (Test)`;
-  const body = `Awesome, ${athleteName}! Browser push alerts are working. Your scheduled daily reminder is set for ${formattedTime}.`;
+  const body = `Awesome, ${athleteName}! Push alerts are active. Your scheduled daily reminder is set for ${formattedTime}.`;
 
   const success = await dispatchBrowserWorkoutNotification({
     title,
@@ -518,7 +690,7 @@ export async function checkAndTriggerSevenDayProgressReminder(
   }
 
   let dispatched = false;
-  if (isPushNotificationSupported() && Notification.permission === "granted") {
+  if (isPushNotificationSupported() && getNotificationPermission() === "granted") {
     dispatched = await dispatchBrowserWorkoutNotification({
       title,
       body,
@@ -569,4 +741,3 @@ export async function checkAndTriggerSevenDayProgressReminder(
     message: `7-Day progress notification dispatched: "${title}"`
   };
 }
-

@@ -88,7 +88,7 @@ export default function FloatingWorkoutTimerOverlay() {
   return (
     <div
       id="floating-workout-timer-container"
-      className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-50 select-none font-sans pointer-events-auto"
+      className="fixed bottom-24 left-3 sm:left-auto sm:bottom-6 sm:right-6 z-40 select-none font-sans pointer-events-auto"
     >
       <AnimatePresence mode="wait">
         {isMinimized ? (

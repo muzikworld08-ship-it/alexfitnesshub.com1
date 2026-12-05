@@ -1,8 +1,12 @@
 /**
- * Apple Health & Web Health API Synchronization Service
- * Interfaces with the Web Health API (navigator.health / WebKit HealthKit Bridge)
+ * Apple Health, Health Connect & Web Health API Synchronization Service
+ * Interfaces with native iOS HealthKit & Android Health Connect (@capgo/capacitor-health)
+ * on Capacitor builds, or the Web Health API (navigator.health / WebKit HealthKit Bridge) on Web,
  * to synchronize daily step count, active energy burned (calories), and distance.
  */
+
+import { Health } from "@capgo/capacitor-health";
+import { getNativePlatform, isCapacitorNative } from "../platform/apiClient";
 
 export interface AppleHealthData {
   steps: number;
@@ -12,7 +16,12 @@ export interface AppleHealthData {
   distanceKm: number;
   lastSyncedAt: string;
   isConnected: boolean;
-  syncSource: "Web Health API (Native)" | "WebKit HealthKit Bridge" | "Apple Health Manual Calibrator";
+  syncSource:
+    | "Apple HealthKit (Native)"
+    | "Android Health Connect (Native)"
+    | "Web Health API (Native)"
+    | "WebKit HealthKit Bridge"
+    | "Apple Health Manual Calibrator";
 }
 
 const STORAGE_KEY = "alexfit_apple_health_sync_data";
@@ -53,24 +62,112 @@ export function saveStoredAppleHealthData(data: AppleHealthData): void {
 }
 
 /**
- * Checks if the browser or platform supports the Web Health API
+ * Checks if the platform supports native HealthKit / Health Connect or the Web Health API
  */
 export function isWebHealthApiAvailable(): boolean {
+  if (isCapacitorNative()) return true;
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
   return Boolean(
-    (navigator as any).health || 
-    (window as any).AppleHealth || 
-    (window as any).webkit?.messageHandlers?.healthKit ||
-    (navigator as any).healthConnect
+    (navigator as any).health ||
+      (window as any).AppleHealth ||
+      (window as any).webkit?.messageHandlers?.healthKit ||
+      (navigator as any).healthConnect
   );
 }
 
 /**
- * Attempts real-time synchronization with the Web Health API / Apple HealthKit
+ * Attempts real-time synchronization with Native HealthKit / Health Connect or Web Health API
  */
-export async function syncFromWebHealthApi(customSteps?: number, customCalories?: number): Promise<AppleHealthData> {
+export async function syncFromWebHealthApi(
+  customSteps?: number,
+  customCalories?: number
+): Promise<AppleHealthData> {
   const current = getStoredAppleHealthData();
   const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  // 0. Native iOS HealthKit / Android Health Connect via @capgo/capacitor-health
+  if (isCapacitorNative() && customSteps === undefined && customCalories === undefined) {
+    try {
+      const availability = await Health.isAvailable();
+      if (availability?.available) {
+        const authStatus = await Health.requestAuthorization({
+          read: ["steps", "calories", "distance"],
+          write: []
+        });
+
+        const hasStepsAuth = authStatus?.readAuthorized?.includes("steps");
+        const hasCaloriesAuth = authStatus?.readAuthorized?.includes("calories");
+        const hasDistanceAuth = authStatus?.readAuthorized?.includes("distance");
+
+        const startIso = todayStart.toISOString();
+        const endIso = now.toISOString();
+
+        const [stepsRes, caloriesRes, distanceRes] = await Promise.all([
+          hasStepsAuth
+            ? Health.queryAggregated({
+                dataType: "steps",
+                startDate: startIso,
+                endDate: endIso,
+                bucket: "day",
+                aggregation: "sum"
+              }).catch(() => null)
+            : Promise.resolve(null),
+          hasCaloriesAuth
+            ? Health.queryAggregated({
+                dataType: "calories",
+                startDate: startIso,
+                endDate: endIso,
+                bucket: "day",
+                aggregation: "sum"
+              }).catch(() => null)
+            : Promise.resolve(null),
+          hasDistanceAuth
+            ? Health.queryAggregated({
+                dataType: "distance",
+                startDate: startIso,
+                endDate: endIso,
+                bucket: "day",
+                aggregation: "sum"
+              }).catch(() => null)
+            : Promise.resolve(null)
+        ]);
+
+        const sumSamples = (samples?: Array<{ value?: number }>) =>
+          (samples || []).reduce((acc, s) => acc + (Number(s?.value) || 0), 0);
+
+        const nativeSteps = stepsRes ? Math.round(sumSamples(stepsRes.samples)) : current.steps;
+        const nativeCalories = caloriesRes
+          ? Math.round(sumSamples(caloriesRes.samples))
+          : Math.round(nativeSteps * 0.048);
+        const nativeMeters = distanceRes ? sumSamples(distanceRes.samples) : 0;
+        const distanceKm =
+          nativeMeters > 0
+            ? Math.round((nativeMeters / 1000) * 10) / 10
+            : Math.round(nativeSteps * 0.00078 * 10) / 10;
+
+        const nativeSource =
+          getNativePlatform() === "ios"
+            ? "Apple HealthKit (Native)"
+            : "Android Health Connect (Native)";
+
+        const nativeSynced: AppleHealthData = {
+          ...current,
+          steps: nativeSteps,
+          activeCalories: nativeCalories,
+          distanceKm,
+          lastSyncedAt: now.toISOString(),
+          isConnected: Boolean(hasStepsAuth || hasCaloriesAuth || hasDistanceAuth),
+          syncSource: nativeSource
+        };
+
+        saveStoredAppleHealthData(nativeSynced);
+        return nativeSynced;
+      }
+    } catch (nativeErr) {
+      console.warn("[NativeHealthSync] Native health query notice, using fallback:", nativeErr);
+    }
+  }
 
   // 1. If native Web Health API is detected (e.g. Safari on iOS with WebKit HealthKit or Chromium Health Connect)
   const navHealth = (navigator as any).health;
@@ -83,7 +180,6 @@ export async function syncFromWebHealthApi(customSteps?: number, customCalories?
         ]);
       }
 
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const queryResult = await navHealth.query({
         metrics: ["steps", "active_calories"],
         startDate: todayStart,
@@ -91,8 +187,10 @@ export async function syncFromWebHealthApi(customSteps?: number, customCalories?
       });
 
       const steps = Number(queryResult?.steps || queryResult?.stepCount || current.steps);
-      const activeCalories = Number(queryResult?.activeCalories || queryResult?.activeEnergyBurned || current.activeCalories);
-      const distanceKm = Math.round((steps * 0.00078) * 10) / 10;
+      const activeCalories = Number(
+        queryResult?.activeCalories || queryResult?.activeEnergyBurned || current.activeCalories
+      );
+      const distanceKm = Math.round(steps * 0.00078 * 10) / 10;
 
       const syncedData: AppleHealthData = {
         ...current,
@@ -122,16 +220,17 @@ export async function syncFromWebHealthApi(customSteps?: number, customCalories?
   }
 
   // 3. Fallback / Custom Calibration Sync
-  // Dynamically compute or integrate provided updates
-  const steps = typeof customSteps === "number" && customSteps >= 0 
-    ? customSteps 
-    : Math.max(current.steps, Math.min(18500, Math.round(current.steps + (Math.random() * 450 + 50))));
-  
-  const activeCalories = typeof customCalories === "number" && customCalories >= 0
-    ? customCalories
-    : Math.max(current.activeCalories, Math.round(steps * 0.048));
+  const steps =
+    typeof customSteps === "number" && customSteps >= 0
+      ? customSteps
+      : Math.max(current.steps, Math.min(18500, Math.round(current.steps + (Math.random() * 450 + 50))));
 
-  const distanceKm = Math.round((steps * 0.00078) * 10) / 10;
+  const activeCalories =
+    typeof customCalories === "number" && customCalories >= 0
+      ? customCalories
+      : Math.max(current.activeCalories, Math.round(steps * 0.048));
+
+  const distanceKm = Math.round(steps * 0.00078 * 10) / 10;
 
   const result: AppleHealthData = {
     ...current,
@@ -140,7 +239,8 @@ export async function syncFromWebHealthApi(customSteps?: number, customCalories?
     distanceKm,
     lastSyncedAt: now.toISOString(),
     isConnected: true,
-    syncSource: customSteps !== undefined ? "Apple Health Manual Calibrator" : "WebKit HealthKit Bridge"
+    syncSource:
+      customSteps !== undefined ? "Apple Health Manual Calibrator" : "WebKit HealthKit Bridge"
   };
 
   saveStoredAppleHealthData(result);

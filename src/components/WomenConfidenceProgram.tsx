@@ -24,7 +24,7 @@ import {
   getDailyLifestyleForDay,
   WOMEN_EXERCISE_CATALOG
 } from "../data/womenConfidenceProgramData";
-import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
+import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
@@ -33,6 +33,7 @@ import CardioDayCard from "./CardioDayCard";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
+import { resolveExerciseFormInstructions } from "../utils/formInstructions";
 
 interface WomenConfidenceProgressState {
   userId: string;
@@ -1758,114 +1759,104 @@ export default function WomenConfidenceProgram() {
             <div className="flex items-center justify-between pt-2">
               <h3 className="text-base sm:text-lg font-black text-gray-900 uppercase tracking-tight flex items-center gap-2">
                 <Dumbbell className="w-4 h-4 text-rose-600" />
-                <span>Today's 10 Sculpt & Confidence Drills</span>
-                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">10 Drills</span>
+                <span>Today's Sculpt & Confidence Player</span>
+                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">
+                  {currentWorkout.exercises.length} Drills
+                </span>
               </h3>
             </div>
-            {currentWorkout.exercises.map((ex, index) => {
-                const dayKey = `day_${selectedDayNumber}`;
-                const isCompleted = (progState.completedExercises[dayKey] || []).includes(ex.id);
 
-                return (
-                  <div 
-                    key={ex.id}
-                    className={`bg-white rounded-2xl border transition-all overflow-hidden w-full ${
-                      isCompleted ? "border-emerald-300 bg-emerald-50/20" : "border-gray-200 shadow-sm"
-                    }`}
-                  >
-                    {(() => {
-                      const auth = resolveAuthenticExercise(ex.name, ex.gifUrl);
-                      return (
-                        <div className="p-4 sm:p-6 flex flex-col lg:flex-row gap-5 sm:gap-6 items-start w-full">
-                          {/* Media / Unified Media Demonstration */}
-                          <div className="w-full lg:w-72 aspect-video rounded-xl overflow-hidden workout-media-frameless flex-shrink-0 relative">
-                            <UnifiedExerciseMedia 
-                              exerciseName={ex.name || auth.name}
-                              exerciseId={ex.id}
-                              mediaUrl={ex.gifUrl !== undefined ? ex.gifUrl : auth.gifUrl}
-                              className="w-full h-full object-contain workout-gif-display"
-                              fallbackType="dumbbell"
-                            />
-                            <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-black/80 backdrop-blur-xs text-white text-[10px] font-mono font-bold z-10 border border-white/10">
-                              Drill #{index + 1}
-                            </div>
-                            {isCompleted && (
-                              <div className="absolute inset-0 bg-emerald-950/40 backdrop-blur-[1px] flex items-center justify-center z-10">
-                                <div className="px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1 shadow-md">
-                                  <Check className="w-3.5 h-3.5" /> COMPLETED
-                                </div>
-                              </div>
-                            )}
+            {(() => {
+              const dayKey = `day_${selectedDayNumber}`;
+              const playerExercises = currentWorkout.exercises.map((ex) => {
+                const auth = resolveAuthenticExercise(ex.name, ex.gifUrl);
+                const firstFormTip =
+                  Array.isArray(ex.formTips) && ex.formTips[0]
+                    ? ex.formTips[0]
+                    : typeof ex.formTips === "string" && ex.formTips
+                      ? ex.formTips
+                      : undefined;
+                return {
+                  ...ex,
+                  rawExercise: ex,
+                  name: auth.name || ex.name,
+                  mediaUrl: ex.gifUrl !== undefined ? ex.gifUrl : auth.gifUrl,
+                  targetMuscles: ex.targetMuscles,
+                  sets: ex.sets ? `${ex.sets} Sets` : undefined,
+                  reps: ex.reps,
+                  rest: ex.restPeriod,
+                  instructions: ex.instructions,
+                  formInstructions: resolveExerciseFormInstructions(ex as any, exercises),
+                  tip: firstFormTip
+                };
+              });
+
+              return (
+                <SequentialWorkoutPlayer
+                  exercises={playerExercises}
+                  workoutTitle={currentWorkout.title}
+                  subtitle={`Day ${selectedDayNumber} of 180`}
+                  workoutKey={`women-${selectedDayNumber}`}
+                  activeIndex={activeExerciseIndex}
+                  onActiveIndexChange={setActiveExerciseIndex}
+                  onCompleteWorkout={() => handleCompleteFullDay(selectedDayNumber)}
+                  completeWorkoutLabel={`Mark Day ${selectedDayNumber} Complete`}
+                  isWorkoutCompleted={(progState.completedDays || []).includes(selectedDayNumber)}
+                  onReturnToSummary={() => {
+                    setActiveExerciseIndex(0);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  renderHeaderActions={(item) => {
+                    const isCompleted = (progState.completedExercises[dayKey] || []).includes(
+                      item.rawExercise.id
+                    );
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleExercise(item.rawExercise.id)}
+                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer touch-manipulation border ${
+                          isCompleted
+                            ? "bg-emerald-600 border-emerald-500 text-white"
+                            : "bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-neutral-500"
+                        }`}
+                      >
+                        <Check className="w-4 h-4" />
+                        <span>{isCompleted ? "Completed" : "Mark Done"}</span>
+                      </button>
+                    );
+                  }}
+                  renderExtraDetails={(item) => {
+                    const raw = item.rawExercise;
+                    if (!raw.equipment && !raw.beginnerModification) return null;
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {raw.equipment && (
+                          <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
+                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
+                              Equipment
+                            </span>
+                            <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block">
+                              {raw.equipment}
+                            </span>
                           </div>
-
-                        {/* Exercise Spec & Details */}
-                        <div className="flex-1 space-y-3 min-w-0 w-full">
-                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold text-rose-600 uppercase tracking-wider">{ex.targetMuscles}</div>
-                              <h3 className="text-base sm:text-lg font-bold text-gray-900 break-words">{auth.name}</h3>
-                            </div>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleExercise(ex.id)}
-                          className={`w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all shadow-sm flex-shrink-0 ${
-                            isCompleted 
-                              ? "bg-emerald-600 text-white hover:bg-emerald-700" 
-                              : "bg-gray-100 text-gray-700 hover:bg-rose-50 hover:text-rose-600 border border-gray-200"
-                          }`}
-                        >
-                          <Check className="w-4 h-4" /> {isCompleted ? "Completed" : "Mark Done"}
-                        </button>
-                      </div>
-
-                      {/* Sets / Reps / Rest Bar */}
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-extrabold border border-rose-100">
-                          {ex.sets} Sets
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 font-extrabold border border-purple-100">
-                          {ex.reps}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-extrabold border border-blue-100">
-                          Rest: {ex.restPeriod}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 font-semibold">
-                          Equip: {ex.equipment}
-                        </span>
-                      </div>
-
-                      {/* Instructions */}
-                      <div className="space-y-1 text-xs text-gray-600 leading-relaxed">
-                        {(Array.isArray(ex.instructions)
-                          ? ex.instructions
-                          : (typeof ex.instructions === "string" && (ex.instructions as string).trim()
-                              ? [ex.instructions]
-                              : ["Execute movement with controlled tempo and stable posture."])
-                        ).map((ins, i) => (
-                          <div key={i} className="flex items-start gap-2">
-                            <span className="font-bold text-gray-400 flex-shrink-0">{i + 1}.</span>
-                            <span className="break-words">{ins}</span>
+                        )}
+                        {raw.beginnerModification && (
+                          <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
+                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E53935] block">
+                              Modification
+                            </span>
+                            <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
+                              {raw.beginnerModification}
+                            </p>
                           </div>
-                        ))}
+                        )}
                       </div>
-
-                      {/* Form Tips & Modifications */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-gray-100 text-[11px] w-full">
-                        <div className="p-2.5 rounded-lg bg-amber-50/60 border border-amber-100 text-amber-900 break-words">
-                          <span className="font-bold">Form Tip:</span> {(Array.isArray(ex.formTips) && ex.formTips[0]) ? ex.formTips[0] : (typeof ex.formTips === "string" && ex.formTips ? ex.formTips : "Keep core engaged and move smoothly.")}
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-rose-50/60 border border-rose-100 text-rose-900 break-words">
-                          <span className="font-bold">Modification:</span> {ex.beginnerModification || "Reduce range or pace as needed."}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          );
-        })}
-      </div>
+                    );
+                  }}
+                />
+              );
+            })()}
+          </div>
 
           {/* Complete Day Workout Button */}
           <div className="p-5 sm:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 w-full">

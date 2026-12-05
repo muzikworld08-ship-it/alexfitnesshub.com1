@@ -2,6 +2,11 @@ import React, { StrictMode, Component, ErrorInfo, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { installNativeFetchInterceptor } from './platform/apiClient';
+import { initializeNativeBridge } from './platform/nativeBridge';
+
+installNativeFetchInterceptor();
+void initializeNativeBridge();
 
 interface RootBoundaryState {
   hasError: boolean;

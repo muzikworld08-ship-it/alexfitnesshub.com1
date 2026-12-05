@@ -287,6 +287,7 @@ import { getScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { getCachedExerciseStorageTables } from "./authoritativeExerciseMap";
 import { normalizeProgramId } from "../utils/programNormalization";
 import { hasCustomExPrefix } from "../utils/exerciseHydration";
+import { sanitizeFormInstructions } from "../utils/formInstructions";
 
 export { normalizeProgramId };
 
@@ -602,6 +603,17 @@ export function getWorkoutForProgramAndDay(
           seenGifs.add(gif);
         }
 
+        const matchedCatalogEntry =
+          (ex.exerciseId && exsById.get(ex.exerciseId)) ||
+          (ex.id && exsById.get(ex.id)) ||
+          (ex.exerciseId && ovrObj[ex.exerciseId]) ||
+          (ex.id && ovrObj[ex.id]) ||
+          exercisesByLowerName.get(lower);
+
+        const resolvedFormInstructions =
+          sanitizeFormInstructions(ex.formInstructions) ||
+          sanitizeFormInstructions(matchedCatalogEntry?.formInstructions);
+
         sanitizedChosen.push({
           ...ex,
           name,
@@ -610,6 +622,7 @@ export function getWorkoutForProgramAndDay(
           sets: ex.sets || (requestedTier === "beginner" ? 3 : (requestedTier === "advanced" ? 4 : 3)),
           reps: ex.reps || (requestedTier === "beginner" ? "10-12 reps" : (requestedTier === "advanced" ? "6-8 heavy reps" : "8-10 reps")),
           restTime: ex.restTime || (requestedTier === "beginner" ? "60s" : (requestedTier === "advanced" ? "90s" : "45s")),
+          formInstructions: resolvedFormInstructions,
           gifUrl: gif,
           imageUrl: gif
         });

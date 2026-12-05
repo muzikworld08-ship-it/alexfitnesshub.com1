@@ -7,6 +7,11 @@ import { resolveAdminMediaUrl } from "../lib/mediaStorage";
 import { getExerciseGifUrl } from "../data/exercises";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { isImageCached } from "../utils/imageCache";
+import {
+  getCachedOfflineMediaSrcSync,
+  OFFLINE_MEDIA_UPDATED_EVENT,
+  resolveOfflineMediaUri
+} from "../services/offlineMediaCache";
 
 const isValidMediaUrl = (u?: string | null): u is string => {
   if (!u || typeof u !== "string") return false;
@@ -63,23 +68,55 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   );
 
   const [fallbackOverrideUrl, setFallbackOverrideUrl] = useState<string | null>(null);
-  const resolvedMediaUrl = fallbackOverrideUrl !== null ? fallbackOverrideUrl : computedResolvedUrl;
+  const [offlineLocalUri, setOfflineLocalUri] = useState<string | null>(() =>
+    getCachedOfflineMediaSrcSync(computedResolvedUrl)
+  );
+  const resolvedMediaUrl =
+    fallbackOverrideUrl !== null
+      ? fallbackOverrideUrl
+      : offlineLocalUri || computedResolvedUrl;
 
-  const [isLoaded, setIsLoaded] = useState<boolean>(() => isImageCached(computedResolvedUrl));
+  const [isLoaded, setIsLoaded] = useState<boolean>(() => isImageCached(computedResolvedUrl) || Boolean(offlineLocalUri));
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    setFallbackOverrideUrl(null);
-    setHasError(false);
-    setIsLoaded(isImageCached(computedResolvedUrl));
+    let active = true;
+    const syncOfflineResolution = () => {
+      setFallbackOverrideUrl(null);
+      setHasError(false);
+      const syncLocal = getCachedOfflineMediaSrcSync(computedResolvedUrl);
+      setOfflineLocalUri(syncLocal);
+      setIsLoaded(isImageCached(computedResolvedUrl) || Boolean(syncLocal));
+
+      if (!syncLocal && computedResolvedUrl) {
+        resolveOfflineMediaUri(computedResolvedUrl).then((localUri) => {
+          if (active) {
+            setOfflineLocalUri(localUri || null);
+            if (localUri) {
+              setIsLoaded(true);
+            }
+          }
+        });
+      }
+    };
+
+    syncOfflineResolution();
+    window.addEventListener(OFFLINE_MEDIA_UPDATED_EVENT, syncOfflineResolution);
+    return () => {
+      active = false;
+      window.removeEventListener(OFFLINE_MEDIA_UPDATED_EVENT, syncOfflineResolution);
+    };
   }, [computedResolvedUrl]);
 
-  const isVideoUrl = resolvedMediaUrl
-    ? (resolvedMediaUrl.toLowerCase().endsWith(".mp4") ||
-       resolvedMediaUrl.toLowerCase().endsWith(".webm") ||
-       resolvedMediaUrl.toLowerCase().endsWith(".mov") ||
-       resolvedMediaUrl.startsWith("data:video/"))
-    : false;
+  const checkVideoExt = (u?: string | null) =>
+    Boolean(
+      u &&
+        (u.toLowerCase().endsWith(".mp4") ||
+          u.toLowerCase().endsWith(".webm") ||
+          u.toLowerCase().endsWith(".mov") ||
+          u.startsWith("data:video/"))
+    );
+  const isVideoUrl = checkVideoExt(resolvedMediaUrl) || checkVideoExt(computedResolvedUrl);
   const resolvedMediaType = exercise?.customMediaType || (isVideoUrl ? "video" : "image");
 
   const handleMediaError = () => {

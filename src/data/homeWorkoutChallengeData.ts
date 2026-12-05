@@ -5,6 +5,7 @@ import { CANONICAL_EXERCISES } from "./canonicalExercises";
 import { getWorkoutForProgramAndDay } from "./challengeEngineDatabase";
 import { getScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveAthleteTier } from "../utils/athleteContext";
+import { sanitizeFormInstructions } from "../utils/formInstructions";
 
 export interface HomeOnboardingProfile {
   gender: "Male" | "Female" | "Other";
@@ -253,6 +254,7 @@ export function getHomeWorkoutForDay(
 
     return {
       id: ex.id || `home_${trackKey}_d${safeDay}_ex_${idx + 1}`,
+      ...(ex.exerciseId ? { exerciseId: ex.exerciseId } : {}),
       name: ex.exerciseName || ex.name,
       targetMuscles: Array.isArray(ex.muscleGroup) ? ex.muscleGroup : [ex.muscleGroup || focus],
       difficulty: ex.difficulty || (level.toLowerCase().includes("beg") ? "Beginner" : "Intermediate"),
@@ -262,6 +264,7 @@ export function getHomeWorkoutForDay(
         `Execute movement with strict form and full range of motion.`,
         `Hold peak contraction briefly, return under control.`
       ],
+      formInstructions: sanitizeFormInstructions(ex.formInstructions),
       sets: typeof ex.sets === "number" ? `${ex.sets} Sets` : (ex.sets || "3-4 Sets"),
       repsOrDuration: durationOrReps,
       restPeriod: ex.restTime || "45-60s",
@@ -270,7 +273,7 @@ export function getHomeWorkoutForDay(
       coachingCues: ex.coachingCues || ["Maintain rigid core stability and steady breathing."],
       gifUrl: mediaUrl,
       equipment: "Zero Equipment (Bodyweight)"
-    };
+    } as HomeExercise & { exerciseId?: string; formInstructions?: string };
   });
 
   const sections: HomeWorkoutSection[] = exercises.length > 0 ? [

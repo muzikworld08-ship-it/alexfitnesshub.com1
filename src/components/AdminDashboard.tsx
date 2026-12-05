@@ -23,6 +23,14 @@ import { uploadAdminMedia, getAdminMediaUrl, resolveAdminMediaUrl } from "../lib
 import { sendEmail } from "../services/emailNotificationService";
 import { getSyncStatus, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { findExistingExerciseByGif, normalizeGifUrlForComparison } from "../utils/exerciseHydration";
+import {
+  FORM_INSTRUCTIONS_LABEL,
+  FORM_INSTRUCTIONS_PLACEHOLDER,
+  FORM_INSTRUCTIONS_MAX_LENGTH,
+  clampFormInstructionsInput,
+  formatFormInstructionsCounter,
+  sanitizeFormInstructions
+} from "../utils/formInstructions";
 
 export default function AdminDashboard() {
   const { 
@@ -34,6 +42,7 @@ export default function AdminDashboard() {
     adminUpdateUserTier, 
     adminModifySubscription,
     uploadExerciseMedia,
+    editExercise,
     bulkDeleteExerciseMedia,
     purgeImportedExercises
   } = useApp();
@@ -60,6 +69,9 @@ export default function AdminDashboard() {
   const [mediaStatusFilter, setMediaStatusFilter] = useState<"all" | "custom" | "default">("all");
   const [visibleMediaCount, setVisibleMediaCount] = useState(24);
   const [urlInputs, setUrlInputs] = useState<Record<string, string>>({});
+  const [formInstructionDrafts, setFormInstructionDrafts] = useState<Record<string, string>>({});
+  const [savingInstructionId, setSavingInstructionId] = useState<string | null>(null);
+  const [savedInstructionId, setSavedInstructionId] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [mediaUpdateSuccess, setMediaUpdateSuccess] = useState<string | null>(null);
 
@@ -184,6 +196,34 @@ export default function AdminDashboard() {
       setMediaFeedback(err?.message || "Failed to set media URL.");
     } finally {
       setUploadingId(null);
+    }
+  };
+
+  const handleSaveFormInstructions = async (exerciseId: string) => {
+    const targetEx = exercises.find((ex) => ex.id === exerciseId);
+    const rawValue =
+      formInstructionDrafts[exerciseId] !== undefined
+        ? formInstructionDrafts[exerciseId]
+        : (targetEx?.formInstructions || "");
+    const sanitized = sanitizeFormInstructions(rawValue);
+
+    setSavingInstructionId(exerciseId);
+    setMediaFeedback(null);
+    try {
+      const ok = await editExercise(exerciseId, { formInstructions: sanitized });
+      if (!ok) {
+        setMediaFeedback("Saved locally, but Cloud Firestore did not confirm instruction update. Please verify connection or retry.");
+      } else {
+        setFormInstructionDrafts((prev) => ({ ...prev, [exerciseId]: sanitized }));
+        setSavedInstructionId(exerciseId);
+        setTimeout(() => {
+          setSavedInstructionId((curr) => (curr === exerciseId ? null : curr));
+        }, 3500);
+      }
+    } catch (err: any) {
+      setMediaFeedback(err?.message || "Failed to save exercise form instructions.");
+    } finally {
+      setSavingInstructionId(null);
     }
   };
 
@@ -1054,6 +1094,84 @@ export default function AdminDashboard() {
                           </button>
                         </div>
                       </div>
+
+                      {/* Admin-Managed Exercise Form & Equipment Instructions */}
+                      {(() => {
+                        const draftValue =
+                          formInstructionDrafts[exercise.id] !== undefined
+                            ? formInstructionDrafts[exercise.id]
+                            : clampFormInstructionsInput(exercise.formInstructions || "");
+                        const isSavingInstr = savingInstructionId === exercise.id;
+                        const isSavedInstr = savedInstructionId === exercise.id;
+                        const charCount = draftValue.length;
+                        return (
+                          <div className="space-y-1.5 pt-2.5 border-t border-slate-100">
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor={`form-instr-media-${exercise.id}`}
+                                className="block text-[10px] font-black uppercase tracking-wide text-slate-900"
+                              >
+                                {FORM_INSTRUCTIONS_LABEL}
+                              </label>
+                              <span
+                                className={`text-[10px] font-mono font-bold tabular-nums shrink-0 ${
+                                  charCount >= FORM_INSTRUCTIONS_MAX_LENGTH
+                                    ? "text-red-600"
+                                    : charCount >= 175
+                                    ? "text-amber-600"
+                                    : "text-slate-500"
+                                }`}
+                              >
+                                {formatFormInstructionsCounter(draftValue)}
+                              </span>
+                            </div>
+                            <textarea
+                              id={`form-instr-media-${exercise.id}`}
+                              rows={3}
+                              maxLength={FORM_INSTRUCTIONS_MAX_LENGTH}
+                              placeholder={FORM_INSTRUCTIONS_PLACEHOLDER}
+                              value={draftValue}
+                              onChange={(e) => {
+                                const clamped = clampFormInstructionsInput(e.target.value);
+                                setFormInstructionDrafts((prev) => ({
+                                  ...prev,
+                                  [exercise.id]: clamped
+                                }));
+                              }}
+                              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-600 focus:bg-white resize-none leading-relaxed"
+                            />
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              {isSavedInstr ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                  Instructions saved
+                                </span>
+                              ) : sanitizeFormInstructions(exercise.formInstructions) ? (
+                                <span className="text-[10px] font-semibold text-slate-500 truncate">
+                                  Saved on exercise ID
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-slate-400">
+                                  Optional (max 200 chars)
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleSaveFormInstructions(exercise.id)}
+                                disabled={isSavingInstr}
+                                className="min-h-[36px] px-3.5 py-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-[11px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-2xs"
+                              >
+                                {isSavingInstr ? (
+                                  <RefreshCw className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Check className="w-3 h-3" />
+                                )}
+                                <span>{sanitizeFormInstructions(exercise.formInstructions) ? "Update" : "Save"}</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Footer: Reset Button */}

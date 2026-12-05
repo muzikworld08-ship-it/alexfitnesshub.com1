@@ -165,10 +165,61 @@ app.use((req, res, next) => {
   next();
 });
 
-// Configure CORS for authenticated client access
+// Configure CORS with explicit allowlist for Web, AI Studio preview, and Capacitor iOS/Android origins
+const STATIC_ALLOWED_ORIGINS = new Set<string>([
+  "capacitor://localhost",
+  "ionic://localhost",
+  "http://localhost",
+  "https://localhost",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000"
+]);
+if (APP_URL) {
+  try {
+    STATIC_ALLOWED_ORIGINS.add(new URL(APP_URL).origin);
+  } catch {}
+}
+for (const extraOrigin of (process.env.ALLOWED_ORIGINS || "").split(",")) {
+  const clean = extraOrigin.trim();
+  if (clean) {
+    try {
+      STATIC_ALLOWED_ORIGINS.add(new URL(clean).origin);
+    } catch {
+      STATIC_ALLOWED_ORIGINS.add(clean);
+    }
+  }
+}
+
+const isAllowedCorsOrigin = (origin: string): boolean => {
+  if (STATIC_ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host.endsWith(".run.app") ||
+      host.endsWith(".onrender.com") ||
+      host.endsWith(".web.app") ||
+      host.endsWith(".firebaseapp.com") ||
+      host === "alexfitnesshub.com" ||
+      host.endsWith(".alexfitnesshub.com")
+    );
+  } catch {
+    return false;
+  }
+};
+
 app.use(cors({
-  origin: true,
+  origin: (origin, callback) => {
+    if (!origin || isAllowedCorsOrigin(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin not allowed by CORS policy: ${origin}`));
+  },
   credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"]
 }));
 
 // Standard Express gzip/deflate compression for compressible payloads >= 1KB (proper backpressure/drain, 304, and SSE handling)
@@ -4821,8 +4872,13 @@ app.post("/api/exercises/update", requireAdmin, async (req: any, res) => {
     }
 
     const nowIso = new Date().toISOString();
+    const hasFormInstructionsUpdate = updates.formInstructions !== undefined;
+    const sanitizedFormInstructions = hasFormInstructionsUpdate
+      ? (typeof updates.formInstructions === "string" ? updates.formInstructions.trim().slice(0, 200) : "")
+      : undefined;
     const cleanUpdates = {
       ...updates,
+      ...(hasFormInstructionsUpdate ? { formInstructions: sanitizedFormInstructions } : {}),
       ...(mediaVal ? { customMediaUrl: mediaVal, gifUrl: mediaVal, imageUrl: mediaVal } : {}),
       updatedAt: nowIso,
       lastModifiedBy: req.user?.email || "admin"
@@ -4902,7 +4958,8 @@ app.post("/api/exercises/update", requireAdmin, async (req: any, res) => {
       mediaVal || cleanUpdates.customMediaUrl || overrides[exerciseId]?.customMediaUrl, 
       cleanUpdates.name, 
       req.user?.email || "admin",
-      req.authToken
+      req.authToken,
+      sanitizedFormInstructions
     ).catch(() => {});
 
     // Log admin activity (non-blocking)
@@ -4951,10 +5008,15 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
       ? rawNewId
       : `custom_ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
+    const sanitizedNewFormInstructions =
+      typeof workout.formInstructions === "string"
+        ? workout.formInstructions.trim().slice(0, 200)
+        : "";
     const fullWorkout = {
       ...workout,
       name: workout.name.trim(),
       id: newId,
+      formInstructions: sanitizedNewFormInstructions,
       gifUrl: resolvedGif,
       imageUrl: resolvedGif,
       customMediaUrl: validExplicitGif,
@@ -5916,7 +5978,14 @@ async function purgeExerciseFromProgramSchedules(exerciseId: string, exerciseNam
   }
 }
 
-async function syncExerciseMediaToProgramSchedules(exerciseId: string, mediaUrl: string, exerciseName?: string, userEmail: string = "admin", userToken?: string) {
+async function syncExerciseMediaToProgramSchedules(
+  exerciseId: string,
+  mediaUrl: string,
+  exerciseName?: string,
+  userEmail: string = "admin",
+  userToken?: string,
+  formInstructions?: string
+) {
   try {
     const { overrides: allOverrides } = await loadAuthoritativeProgramOverrides(userToken);
 
@@ -5942,11 +6011,14 @@ async function syncExerciseMediaToProgramSchedules(exerciseId: string, mediaUrl:
       currentProgModified = true;
       return {
         ...item,
-        gifUrl: mediaUrl || "",
-        imageUrl: mediaUrl || "",
-        customMediaUrl: mediaUrl || "",
-        gifClearedByAdmin: !mediaUrl,
-        gifUpdatedAt: syncNowIso
+        ...(mediaUrl !== undefined ? {
+          gifUrl: mediaUrl || "",
+          imageUrl: mediaUrl || "",
+          customMediaUrl: mediaUrl || "",
+          gifClearedByAdmin: !mediaUrl,
+          gifUpdatedAt: syncNowIso
+        } : {}),
+        ...(formInstructions !== undefined ? { formInstructions } : {})
       };
     };
 
@@ -9375,6 +9447,235 @@ app.post("/api/payments/verify", async (req, res) => {
       success: false,
       error: "Failed to verify transaction with Paystack: " + err.message
     });
+  }
+});
+
+// Verify App Store (StoreKit) / Google Play (Billing) entitlement via RevenueCat REST API
+const REVENUECAT_SECRET_API_KEY = (process.env.REVENUECAT_SECRET_API_KEY || "").trim();
+const REVENUECAT_WEBHOOK_AUTH_TOKEN = (process.env.REVENUECAT_WEBHOOK_AUTH_TOKEN || "").trim();
+const REVENUECAT_ENTITLEMENT_ID = (process.env.REVENUECAT_ENTITLEMENT_ID || process.env.VITE_REVENUECAT_ENTITLEMENT_ID || "premium").trim();
+
+function inferIapPlanFromProductId(productId: string, requestedPlan?: string): { plan: "monthly" | "yearly" | "multi"; months: number } {
+  const normalized = String(productId || "").toLowerCase();
+  if (normalized.includes("annual") || normalized.includes("year")) {
+    return { plan: "yearly", months: 12 };
+  }
+  if (normalized.includes("quarter") || normalized.includes("3m") || normalized.includes("three") || normalized.includes("multi")) {
+    return { plan: "multi", months: 3 };
+  }
+  if (requestedPlan === "yearly") return { plan: "yearly", months: 12 };
+  if (requestedPlan === "multi") return { plan: "multi", months: 3 };
+  return { plan: "monthly", months: 1 };
+}
+
+function inferStoreProvider(storeName?: string): "app_store" | "play_store" {
+  const s = String(storeName || "").toLowerCase();
+  if (s.includes("play") || s.includes("android") || s.includes("google")) {
+    return "play_store";
+  }
+  return "app_store";
+}
+
+app.post("/api/payments/iap/verify", async (req: any, res: any) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : "";
+  if (!token) {
+    return res.status(401).json({ success: false, error: "Authentication token required to verify mobile store purchase." });
+  }
+
+  const decoded = await verifyFirebaseIdToken(token);
+  if (!decoded || !decoded.uid) {
+    return res.status(401).json({ success: false, error: "Invalid Firebase authentication token." });
+  }
+
+  if (!REVENUECAT_SECRET_API_KEY) {
+    return res.status(503).json({
+      success: false,
+      error: "Server-side store verification key (REVENUECAT_SECRET_API_KEY) is not configured yet."
+    });
+  }
+
+  try {
+    const rcRes = await fetch(
+      `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(decoded.uid)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${REVENUECAT_SECRET_API_KEY}`,
+          Accept: "application/json"
+        }
+      }
+    );
+
+    const rcData: any = await rcRes.json().catch(() => null);
+    if (!rcRes.ok || !rcData?.subscriber) {
+      return res.status(502).json({
+        success: false,
+        error: "Unable to confirm subscription status with Apple / Google Play billing service."
+      });
+    }
+
+    const subscriber = rcData.subscriber;
+    const entitlements = subscriber.entitlements || {};
+    const activeEntitlement = entitlements[REVENUECAT_ENTITLEMENT_ID] || Object.values(entitlements)[0];
+
+    const expiresIso = activeEntitlement?.expires_date || null;
+    const expiresAt = expiresIso ? new Date(expiresIso) : null;
+    const isEntitlementActive = Boolean(
+      activeEntitlement && (!expiresAt || (!isNaN(expiresAt.getTime()) && expiresAt > new Date()))
+    );
+
+    if (!isEntitlementActive) {
+      return res.json({
+        success: true,
+        hasActiveSubscription: false,
+        profile: null
+      });
+    }
+
+    const productIdentifier = String(activeEntitlement.product_identifier || req.body?.productIdentifier || "");
+    const { plan } = inferIapPlanFromProductId(productIdentifier, req.body?.plan);
+    const subscriptionInfo = subscriber.subscriptions?.[productIdentifier] || {};
+    const provider = inferStoreProvider(subscriptionInfo?.store || req.body?.platform);
+
+    const existingSnap = await getServerFirestoreDoc("users", decoded.uid, token);
+    const existingProfile = existingSnap.exists ? existingSnap.data() : {};
+    const now = new Date();
+    const fallbackExpiry = new Date(now.getTime() + (plan === "yearly" ? 365 : plan === "multi" ? 90 : 30) * 86400000);
+    const resolvedExpiryIso = expiresAt && !isNaN(expiresAt.getTime()) ? expiresAt.toISOString() : fallbackExpiry.toISOString();
+
+    const userEmail = decoded.email || existingProfile?.email || "";
+    const isDesignatedAdmin = isServerAdminEmail(userEmail);
+
+    const updatedProfile = {
+      ...existingProfile,
+      uid: decoded.uid,
+      email: userEmail,
+      displayName: existingProfile?.displayName || (userEmail ? userEmail.split("@")[0] : "Athlete"),
+      role: isDesignatedAdmin ? "admin" : existingProfile?.role === "admin" ? "admin" : "user",
+      subscription: "premium",
+      subscriptionStatus: "premium",
+      isPremium: true,
+      premiumAccess: true,
+      subscriptionPlan: plan,
+      subscriptionTier: plan === "yearly" ? "yearly" : "monthly",
+      paymentStatus: "paid",
+      paymentProvider: provider,
+      paymentReference: `iap_${provider}_${productIdentifier || "premium"}`,
+      accountType: isDesignatedAdmin ? "Admin Athlete" : "Premium Athlete",
+      badge: isDesignatedAdmin ? "Admin Athlete" : "Premium Athlete",
+      isFreeTrial: false,
+      freeTrialDaysRemaining: 0,
+      freeTrialStatus: "none",
+      subscriptionActivationDate: existingProfile?.subscriptionActivationDate || now.toISOString(),
+      subscriptionExpiry: resolvedExpiryIso,
+      updatedAt: now.toISOString()
+    };
+
+    const writeRes = await setServerFirestoreDoc("users", decoded.uid, updatedProfile, true, token);
+    if (!writeRes.success) {
+      return res.status(writeRes.status === 429 ? 429 : 500).json({
+        success: false,
+        error: writeRes.error || "Verified store entitlement, but failed to persist profile update."
+      });
+    }
+
+    return res.json({
+      success: true,
+      hasActiveSubscription: true,
+      provider,
+      productIdentifier,
+      profile: updatedProfile
+    });
+  } catch (err: any) {
+    console.error("[IAP Verification Error]:", err?.message || err);
+    return res.status(500).json({
+      success: false,
+      error: "Internal error verifying store subscription."
+    });
+  }
+});
+
+// RevenueCat Server-to-Server Webhook (App Store / Google Play renewals & expirations)
+app.post("/api/payments/iap/webhook", async (req: any, res: any) => {
+  if (!REVENUECAT_WEBHOOK_AUTH_TOKEN) {
+    return res.status(503).json({ error: "REVENUECAT_WEBHOOK_AUTH_TOKEN is not configured." });
+  }
+
+  const incomingAuth = String(req.headers.authorization || "").trim();
+  const expectedBearer = `Bearer ${REVENUECAT_WEBHOOK_AUTH_TOKEN}`;
+  const rawMatch =
+    incomingAuth.length === REVENUECAT_WEBHOOK_AUTH_TOKEN.length &&
+    crypto.timingSafeEqual(Buffer.from(incomingAuth), Buffer.from(REVENUECAT_WEBHOOK_AUTH_TOKEN));
+  const bearerMatch =
+    incomingAuth.length === expectedBearer.length &&
+    crypto.timingSafeEqual(Buffer.from(incomingAuth), Buffer.from(expectedBearer));
+
+  if (!rawMatch && !bearerMatch) {
+    return res.status(401).json({ error: "Invalid RevenueCat webhook authorization token." });
+  }
+
+  const event = req.body?.event;
+  const appUserId = String(event?.app_user_id || "").trim();
+  if (!event || !appUserId || appUserId.startsWith("$RCAnonymousID:")) {
+    return res.status(200).json({ received: true, ignored: true });
+  }
+
+  try {
+    const eventType = String(event.type || "").toUpperCase();
+    const productId = String(event.product_id || "");
+    const { plan } = inferIapPlanFromProductId(productId);
+    const provider = inferStoreProvider(event.store);
+    const expirationMs = Number(event.expiration_at_ms || 0);
+    const expiryIso = expirationMs > 0 ? new Date(expirationMs).toISOString() : null;
+
+    const existingSnap = await getServerFirestoreDoc("users", appUserId);
+    const existingProfile = existingSnap.exists ? existingSnap.data() : { uid: appUserId };
+    const isAdmin = isServerAdminEmail(existingProfile?.email || "");
+
+    if (eventType === "EXPIRATION" || eventType === "BILLING_ISSUE") {
+      if (!isAdmin && (!expiryIso || new Date(expiryIso) <= new Date())) {
+        await setServerFirestoreDoc(
+          "users",
+          appUserId,
+          {
+            subscriptionStatus: "free",
+            subscription: "free",
+            isPremium: false,
+            premiumAccess: false,
+            subscriptionTier: "none",
+            updatedAt: new Date().toISOString()
+          },
+          true
+        );
+      }
+      return res.status(200).json({ received: true, processed: eventType });
+    }
+
+    if (["INITIAL_PURCHASE", "RENEWAL", "PRODUCT_CHANGE", "UNCANCELLATION", "NON_RENEWING_PURCHASE"].includes(eventType)) {
+      await setServerFirestoreDoc(
+        "users",
+        appUserId,
+        {
+          subscriptionStatus: "premium",
+          subscription: "premium",
+          isPremium: true,
+          premiumAccess: true,
+          subscriptionPlan: plan,
+          subscriptionTier: plan === "yearly" ? "yearly" : "monthly",
+          paymentProvider: provider,
+          paymentStatus: "paid",
+          ...(expiryIso ? { subscriptionExpiry: expiryIso } : {}),
+          updatedAt: new Date().toISOString()
+        },
+        true
+      );
+    }
+
+    return res.status(200).json({ received: true, processed: eventType });
+  } catch (err: any) {
+    console.error("[RevenueCat Webhook Error]:", err?.message || err);
+    return res.status(500).json({ error: "Failed processing store webhook event." });
   }
 });
 

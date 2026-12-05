@@ -24,7 +24,7 @@ import {
   HOME_MILESTONE_BADGES,
   getHomeWorkoutForDay 
 } from "../data/homeWorkoutChallengeData";
-import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
+import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { saveExerciseMediaToDatabase } from "../utils/mediaStorageService";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
@@ -39,6 +39,7 @@ import CardioDayCard from "./CardioDayCard";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
+import { resolveExerciseFormInstructions } from "../utils/formInstructions";
 
 interface HomeChallengeState {
   userId: string;
@@ -1448,13 +1449,13 @@ export default function HomeWorkoutChallengeView() {
           {!currentWorkout.isRestDay && !currentWorkout.is5KmCardioDay && currentWorkout.exercises.length > 0 && (
             <div className="space-y-6">
               
-              {/* Section Navigation Ribbon with Smooth Jump Anchors & Progress */}
+              {/* Section Navigation Ribbon with Active Jump & Progress */}
               {currentWorkout.sections && currentWorkout.sections.length > 0 && (
                 <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                       <Layers className="w-4 h-4 text-red-600" />
-                      Workout Flow ({currentWorkout.exercises.length} Movements in Straight Line)
+                      Workout Flow ({currentWorkout.exercises.length} Guided Movements)
                     </span>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-mono font-bold text-slate-600">
@@ -1471,27 +1472,33 @@ export default function HomeWorkoutChallengeView() {
                     </div>
                   </div>
 
-                  {/* Section Jump Anchors */}
+                  {/* Section Jump Controls */}
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
                     {currentWorkout.sections.map((sec, secIdx) => {
                       const completedCountInSec = sec.exerciseIndices.filter(idx => {
                         const ex = currentWorkout.exercises[idx];
                         return ex && completedDrills[`${selectedDayNumber}_${ex.id || ex.name}_${idx}`];
                       }).length;
+                      const isCurrentSection = sec.exerciseIndices.includes(activeExerciseIndex);
 
                       return (
                         <button
                           key={sec.id || secIdx}
                           type="button"
                           onClick={() => {
-                            const target = document.getElementById(`section-anchor-${secIdx}`);
-                            if (target) {
-                              target.scrollIntoView({ behavior: "smooth", block: "start" });
+                            if (sec.exerciseIndices.length > 0) {
+                              setActiveExerciseIndex(sec.exerciseIndices[0]);
                             }
                           }}
-                          className="px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-2 border bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300"
+                          className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-2 border ${
+                            isCurrentSection
+                              ? "bg-red-50 border-red-300 text-red-700"
+                              : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300"
+                          }`}
                         >
-                          <span className="px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold bg-slate-200 text-slate-700">
+                          <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold ${
+                            isCurrentSection ? "bg-red-600 text-white" : "bg-slate-200 text-slate-700"
+                          }`}>
                             SEC {secIdx + 1}
                           </span>
                           <span>{sec.title || sec.name}</span>
@@ -1572,260 +1579,89 @@ export default function HomeWorkoutChallengeView() {
                 </div>
               </div>
 
-              {/* ALL WORKOUTS ARRANGED IN A STRAIGHT LINE */}
-              <div className="flex flex-col space-y-8 max-w-4xl mx-auto w-full pt-2">
-                {currentWorkout.exercises.map((rawEx, exIdx) => {
-                  const ex = userSwappedDrills[`${selectedDayNumber}_${exIdx}`] || rawEx;
-                  const drillKey = `${selectedDayNumber}_${ex.id || ex.name}_${exIdx}`;
-                  const isCompleted = !!completedDrills[drillKey];
-                  const restSecs = parseRestSeconds(ex.restPeriod);
-
-                  // Find section info for this drill
-                  const currentSecIdx = currentWorkout.sections?.findIndex(s => s.exerciseIndices.includes(exIdx)) ?? -1;
-                  const currentSec = currentSecIdx >= 0 && currentWorkout.sections ? currentWorkout.sections[currentSecIdx] : null;
-                  const isFirstInSec = currentSec ? currentSec.exerciseIndices[0] === exIdx : false;
+              {/* Single-Exercise Workout Player */}
+              <div id="home-workout-player-section" className="max-w-4xl mx-auto w-full pt-2">
+                {(() => {
+                  const playerExercises = currentWorkout.exercises.map((rawEx, exIdx) => {
+                    const ex = userSwappedDrills[`${selectedDayNumber}_${exIdx}`] || rawEx;
+                    const auth = resolveAuthenticExercise(ex.name, ex.gifUrl, ex.workoutType);
+                    const currentSecIdx = currentWorkout.sections?.findIndex(s => s.exerciseIndices.includes(exIdx)) ?? -1;
+                    const currentSec = currentSecIdx >= 0 && currentWorkout.sections ? currentWorkout.sections[currentSecIdx] : null;
+                    return {
+                      ...ex,
+                      rawExercise: ex,
+                      name: ex.name || auth.name,
+                      mediaUrl: ex.gifUrl !== undefined ? ex.gifUrl : auth.gifUrl,
+                      targetMuscles: Array.isArray((ex as any).targetMuscles)
+                        ? (ex as any).targetMuscles.join(", ")
+                        : ((ex as any).targetMuscles || undefined),
+                      reps: ex.repsOrDuration,
+                      rest: ex.restPeriod,
+                      formInstructions: resolveExerciseFormInstructions(ex as any, exercises),
+                      tip: ex.beginnerModification || undefined,
+                      sectionLabel: currentSec ? (currentSec.title || currentSec.name) : undefined
+                    };
+                  });
 
                   return (
-                    <div key={`${ex.id || ex.name}-${exIdx}`} className="space-y-4">
-                      
-                      {/* Section Header Divider when a new section begins */}
-                      {isFirstInSec && currentSec && (
-                        <div 
-                          id={`section-anchor-${currentSecIdx}`}
-                          className="pt-6 pb-2 scroll-mt-24 border-t-2 border-dashed border-slate-200"
-                        >
-                          <div className="flex items-center justify-between gap-3 bg-red-50/80 border border-red-200/80 px-4 py-3 rounded-2xl">
-                            <div className="flex items-center gap-2.5">
-                              <span className="w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center text-xs font-black font-mono">
-                                {currentSecIdx + 1}
-                              </span>
-                              <div>
-                                <h4 className="text-sm font-black uppercase text-red-950 tracking-tight">
-                                  Section {currentSecIdx + 1}: {currentSec.title || currentSec.name}
-                                </h4>
-                                {currentSec.description && (
-                                  <p className="text-xs text-red-800/80">{currentSec.description}</p>
-                                )}
-                              </div>
-                            </div>
-                            <span className="text-xs font-mono font-bold text-red-700 bg-white px-2.5 py-1 rounded-lg border border-red-200">
-                              {currentSec.exerciseIndices.length} Movements
-                            </span>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Movement Card in Straight Line Flow */}
-                      <div
-                        id={`exercise-card-${exIdx}`}
-                        className={`bg-white p-6 sm:p-8 rounded-3xl border transition-all duration-200 shadow-xs space-y-6 w-full relative ${
-                          isCompleted 
-                            ? "border-emerald-300 bg-emerald-50/15 shadow-sm" 
-                            : "border-slate-200 hover:border-slate-300"
-                        }`}
-                      >
-                        {/* Header: Movement Number, Name, Difficulty & Checkmark */}
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                          <div className="space-y-1.5 flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-mono font-black">
-                                Drill #{String(exIdx + 1).padStart(2, "0")}
-                              </span>
-                              {userSwappedDrills[`${selectedDayNumber}_${exIdx}`] && (
-                                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-mono font-bold uppercase border border-emerald-300">
-                                  SWAPPED
-                                </span>
-                              )}
-                              {currentSec && (
-                                <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 text-[10px] font-mono font-bold uppercase border border-red-200">
-                                  {currentSec.title || currentSec.name}
-                                </span>
-                              )}
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-mono font-bold">
-                                {ex.difficulty}
-                              </span>
-                            </div>
-
-                            {(() => {
-                              const auth = resolveAuthenticExercise(ex.name, ex.gifUrl, ex.workoutType);
-                              return (
-                                <>
-                                  <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                                    {auth.name}
-                                  </h3>
-                                </>
-                              );
-                            })()}
-                          </div>
-
-                          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                            {/* Exercise Swapper Trigger */}
-                            <button
-                              type="button"
-                              onClick={() => setSwappingExerciseItem({ exercise: ex, index: exIdx })}
-                              className="px-3 py-2 rounded-2xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 flex items-center gap-1.5 transition cursor-pointer shrink-0 shadow-2xs"
-                              title="Swap this workout for another home workout in the same category if you lack equipment or need an alternative"
-                            >
-                              <ArrowRightLeft className="w-3.5 h-3.5 text-red-600" />
-                              <span>Swap Drill</span>
-                            </button>
-
-                            {/* Completed Drill Toggle */}
-                            <button
-                              type="button"
-                              onClick={() => toggleDrillComplete(drillKey)}
-                              className={`px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 transition cursor-pointer shrink-0 border ${
-                                isCompleted
-                                  ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
-                                  : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400"
-                              }`}
-                            >
-                              <CheckCircle2 className={`w-4 h-4 ${isCompleted ? "text-white" : "text-slate-400"}`} />
-                              <span>{isCompleted ? "Completed ✓" : "Mark as Done"}</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Frameless GIF Display - Centered, Crisp, Seamless */}
-                        <div className="relative aspect-video sm:aspect-[16/10] w-full max-w-2xl mx-auto overflow-hidden workout-media-frameless workout-gif-frameless flex items-center justify-center bg-transparent py-2">
-                          {(() => {
-                            const auth = resolveAuthenticExercise(ex.name, ex.gifUrl, ex.workoutType);
-                            return (
-                              <UnifiedExerciseMedia
-                                key={`${ex.id}-${auth.name}-${exIdx}`}
-                                exerciseId={ex.id}
-                                exerciseName={ex.name || auth.name}
-                                mediaUrl={ex.gifUrl !== undefined ? ex.gifUrl : auth.gifUrl}
-                                className="w-full h-full object-contain workout-gif-display workout-gif-frameless"
-                                priority={exIdx < 2}
-                                fallbackType="dumbbell"
-                              />
-                            );
-                          })()}
-                        </div>
-
-                        {/* Sets, Reps/Duration, Rest Interval */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
-                            <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">Sets</span>
-                            <span className="text-sm font-black text-slate-900 font-mono">{ex.sets} Sets</span>
-                          </div>
-
-                          <div className={`p-3 rounded-2xl border text-center ${
-                            ex.workoutType === "reps" 
-                              ? "bg-amber-50/70 border-amber-200 text-amber-950" 
-                              : "bg-blue-50/70 border-blue-200 text-blue-950"
-                          }`}>
-                            <span className="text-[10px] font-mono uppercase font-bold block">
-                              {ex.workoutType === "reps" ? "Target Reps" : "Target Duration"}
-                            </span>
-                            <span className="text-sm font-black font-mono">
-                              {ex.repsOrDuration}
-                            </span>
-                            <span className="text-[9px] font-mono font-bold uppercase tracking-wider block mt-0.5 opacity-80">
-                              {ex.workoutType === "reps" ? "Reps Based" : "Time Based"}
-                            </span>
-                          </div>
-
-                          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center flex flex-col justify-between items-center">
-                            <div>
-                              <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">Rest Interval</span>
-                              <span className="text-sm font-black text-slate-900 font-mono">{ex.restPeriod}</span>
-                            </div>
+                    <SequentialWorkoutPlayer
+                      exercises={playerExercises}
+                      workoutTitle={currentWorkout.title}
+                      subtitle={`Day ${selectedDayNumber} of 180`}
+                      workoutKey={`home-${selectedDayNumber}-${selectedTrack}`}
+                      activeIndex={activeExerciseIndex}
+                      onActiveIndexChange={setActiveExerciseIndex}
+                      onCompleteWorkout={() => handleToggleWorkoutComplete(selectedDayNumber)}
+                      completeWorkoutLabel={`Finish Day ${selectedDayNumber} Workout`}
+                      isWorkoutCompleted={state.completedDays.includes(selectedDayNumber)}
+                      onReturnToSummary={() => {
+                        setActiveExerciseIndex(0);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      renderHeaderActions={(item, exIdx) => {
+                        const rawEx = item.rawExercise;
+                        const drillKey = `${selectedDayNumber}_${rawEx.id || rawEx.name}_${exIdx}`;
+                        const isCompleted = !!completedDrills[drillKey];
+                        const restSecs = parseRestSeconds(rawEx.restPeriod);
+                        return (
+                          <>
                             <button
                               type="button"
                               onClick={() => startTimer(restSecs)}
-                              className="mt-1 px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[10px] font-mono font-bold uppercase flex items-center gap-1 cursor-pointer transition shadow-2xs"
+                              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 flex items-center gap-1.5 transition cursor-pointer touch-manipulation"
                             >
-                              <Play className="w-2.5 h-2.5 fill-current" />
-                              Start {restSecs}s Rest
+                              <Clock className="w-3.5 h-3.5 text-[#E53935]" />
+                              <span>{restSecs}s Rest</span>
                             </button>
-                          </div>
-                        </div>
 
-                        {/* Beginner Friendly Modification Alert */}
-                        {ex.beginnerModification && (
-                          <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl text-xs space-y-1">
-                            <span className="font-black text-emerald-900 uppercase font-mono text-[10px] flex items-center gap-1.5">
-                              <Smile className="w-4 h-4 text-emerald-600" />
-                              Beginner Friendly Modification:
-                            </span>
-                            <p className="text-emerald-800 text-xs font-medium leading-relaxed">
-                              {ex.beginnerModification}
-                            </p>
-                          </div>
-                        )}
+                            <button
+                              type="button"
+                              onClick={() => setSwappingExerciseItem({ exercise: rawEx, index: exIdx })}
+                              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 flex items-center gap-1.5 transition cursor-pointer touch-manipulation"
+                              title="Swap this workout for another home workout in the same category"
+                            >
+                              <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
+                              <span>Swap Drill</span>
+                            </button>
 
-                        {/* Kinetic Form Instructions & Coaching Cues */}
-                        {(Array.isArray(ex.instructions) ? ex.instructions : (typeof ex.instructions === "string" && (ex.instructions as string).trim() ? [ex.instructions] : [])).length > 0 && (
-                          <div className="space-y-2 pt-2">
-                            <span className="text-xs font-extrabold text-slate-900 uppercase tracking-tight block">
-                              Form Instructions & Kinetic Execution:
-                            </span>
-                            <ul className="space-y-2 text-xs text-slate-600">
-                              {(Array.isArray(ex.instructions) ? ex.instructions : [String(ex.instructions)]).map((step, idx) => (
-                                <li key={idx} className="flex items-start gap-2.5">
-                                  <span className="h-4 w-4 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-[10px] font-mono font-bold shrink-0 mt-0.5">
-                                    {idx + 1}
-                                  </span>
-                                  <span className="leading-relaxed">{step}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {/* Quick Action Footer */}
-                        <div className="flex items-center justify-between pt-4 border-t border-slate-100 gap-3">
-                          <button
-                            type="button"
-                            onClick={() => startTimer(restSecs)}
-                            className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer flex items-center gap-1.5 transition"
-                          >
-                            <Clock className="w-3.5 h-3.5 text-red-500" />
-                            <span>Start Rest Timer ({restSecs}s)</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => toggleDrillComplete(drillKey)}
-                            className={`px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer shadow-xs ${
-                              isCompleted
-                                ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                : "bg-slate-900 text-white hover:bg-black"
-                            }`}
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>{isCompleted ? "Done ✓" : "Mark Done"}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                            <button
+                              type="button"
+                              onClick={() => toggleDrillComplete(drillKey)}
+                              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer touch-manipulation border ${
+                                isCompleted
+                                  ? "bg-emerald-600 border-emerald-500 text-white"
+                                  : "bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-neutral-500"
+                              }`}
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>{isCompleted ? "Done" : "Mark Done"}</span>
+                            </button>
+                          </>
+                        );
+                      }}
+                    />
                   );
-                })}
-
-                {/* Day Routine Completion Section at bottom of Straight Line */}
-                <div className="p-8 rounded-3xl bg-slate-900 text-white border border-slate-800 text-center space-y-4 shadow-md mt-6">
-                  <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
-                    <Trophy className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight">
-                      Ready to Finish Day {selectedDayNumber}?
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto mt-1">
-                      You've reviewed all {currentWorkout.exercises.length} movements in sequence. Log your completion to increment your streak and unlock Day {selectedDayNumber + 1}!
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleWorkoutComplete(selectedDayNumber)}
-                    className="px-8 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black uppercase text-sm tracking-wider cursor-pointer transition shadow-lg inline-flex items-center gap-2"
-                  >
-                    <CheckCircle2 className="w-5 h-5" />
-                    <span>Finish Day {selectedDayNumber} Workout</span>
-                  </button>
-                </div>
+                })()}
               </div>
             </div>
           )}

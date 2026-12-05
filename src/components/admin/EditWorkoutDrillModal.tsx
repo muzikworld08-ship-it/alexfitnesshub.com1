@@ -4,6 +4,14 @@ import { ChallengeExerciseItem } from "../../types/challengeEngine";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { getExerciseGifUrl } from "../../data/exercises";
 import { uploadAdminMedia } from "../../lib/mediaStorage";
+import {
+  FORM_INSTRUCTIONS_LABEL,
+  FORM_INSTRUCTIONS_PLACEHOLDER,
+  FORM_INSTRUCTIONS_MAX_LENGTH,
+  clampFormInstructionsInput,
+  formatFormInstructionsCounter,
+  sanitizeFormInstructions
+} from "../../utils/formInstructions";
 
 interface EditWorkoutDrillModalProps {
   isOpen: boolean;
@@ -35,6 +43,9 @@ export default function EditWorkoutDrillModal({
   const [coachingCues, setCoachingCues] = useState<string>(
     exercise?.coachingCues?.[0] || exercise?.instructions?.[0] || "Execute with strict posture, full control, and controlled eccentric tempo."
   );
+  const [formInstructions, setFormInstructions] = useState<string>(
+    clampFormInstructionsInput(exercise?.formInstructions || "")
+  );
   const [gifUrl, setGifUrl] = useState<string>(
     exercise?.gifUrl || exercise?.imageUrl || (exercise as any)?.customMediaUrl || ""
   );
@@ -59,6 +70,7 @@ export default function EditWorkoutDrillModal({
       setCoachingCues(
         exercise.coachingCues?.[0] || exercise.instructions?.[0] || "Execute with strict posture, full control, and controlled eccentric tempo."
       );
+      setFormInstructions(clampFormInstructionsInput(exercise.formInstructions || ""));
       setGifUrl(
         (exercise as any).customMediaUrl || exercise.gifUrl || exercise.imageUrl || ""
       );
@@ -134,7 +146,8 @@ export default function EditWorkoutDrillModal({
       equipment: equipment.split(",").map(e => e.trim()).filter(Boolean),
       muscleGroup: muscleGroup.split(",").map(m => m.trim()).filter(Boolean),
       coachingCues: [coachingCues.trim()],
-      instructions: [coachingCues.trim()]
+      instructions: [coachingCues.trim()],
+      formInstructions: sanitizeFormInstructions(formInstructions)
     };
 
     onSave(updated);
@@ -398,6 +411,39 @@ export default function EditWorkoutDrillModal({
                 className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-700 text-white text-xs font-bold focus:outline-none focus:border-blue-500"
               />
             </div>
+          </div>
+
+          {/* Exercise Form & Equipment Instructions (Displayed below GIF on Public Site) */}
+          <div className="p-3.5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="edit-drill-form-instructions"
+                className="text-[11px] font-black uppercase tracking-wider text-white flex items-center gap-1.5"
+              >
+                <span className="w-1.5 h-3.5 rounded-full bg-red-600 inline-block shrink-0" />
+                {FORM_INSTRUCTIONS_LABEL}
+              </label>
+              <span
+                className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                  formInstructions.length >= FORM_INSTRUCTIONS_MAX_LENGTH
+                    ? "text-red-400"
+                    : formInstructions.length >= 175
+                    ? "text-amber-400"
+                    : "text-neutral-400"
+                }`}
+              >
+                {formatFormInstructionsCounter(formInstructions)}
+              </span>
+            </div>
+            <textarea
+              id="edit-drill-form-instructions"
+              rows={3}
+              maxLength={FORM_INSTRUCTIONS_MAX_LENGTH}
+              value={formInstructions}
+              onChange={(e) => setFormInstructions(clampFormInstructionsInput(e.target.value))}
+              placeholder={FORM_INSTRUCTIONS_PLACEHOLDER}
+              className="w-full px-3 py-2.5 rounded-xl bg-black border border-neutral-700 text-white text-xs placeholder:text-neutral-500 focus:outline-none focus:border-red-500 resize-none leading-relaxed"
+            />
           </div>
 
           {/* Coaching Cues / Form Instructions */}

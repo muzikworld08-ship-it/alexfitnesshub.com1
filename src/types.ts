@@ -13,6 +13,7 @@ export interface UserProfile {
   subscriptionPlan?: "monthly" | "yearly" | "multi" | "none";
   subscriptionActivationDate?: string;
   paymentReference?: string;
+  paymentProvider?: "paystack" | "app_store" | "play_store";
   accountType?: string;
   badge?: string;
   isFreeTrial?: boolean;

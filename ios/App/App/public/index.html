@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval' data: blob:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://*.firebaseapp.com https://*.google.com https://accounts.google.com https://*.paystack.co https://*.paystack.com https://checkout.paystack.com https://appleid.apple.com https://*.tawk.to https://tawk.to; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: wss: ws: https://*.tawk.to wss://*.tawk.to;" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="format-detection" content="telephone=no" />
+    <script>
+      (function() {
+        var extractText = function(msg) {
+          if (!msg) return "";
+          if (typeof msg === "string") return msg;
+          if (msg.message) return String(msg.message);
+          if (msg.stack) return String(msg.stack);
+          try {
+            return JSON.stringify(msg) || String(msg);
+          } catch (_) {
+            return String(msg);
+          }
+        };
+
+        var isThirdPartyWidgetNoise = function(msg) {
+          var lower = extractText(msg).toLowerCase();
+          if (!lower) return false;
+          return (
+            lower.includes("[tawk/logger]") ||
+            lower.includes("[tawk/widget-settings]") ||
+            lower.includes("embed.tawk.to") ||
+            lower.includes("va.tawk.to") ||
+            (lower.includes("tawk") && (lower.includes("error report sent") || lower.includes("transporterror") || lower.includes("i18next")))
+          );
+        };
+
+        var isBenign = function(msg) {
+          if (!msg) return false;
+          if (isThirdPartyWidgetNoise(msg)) return true;
+          var lower = extractText(msg).toLowerCase();
+          var matched = (
+            lower.includes("resource_exhausted") ||
+            lower.includes("resource-exhausted") ||
+            lower.includes("quota limit exceeded") ||
+            lower.includes("quota exceeded") ||
+            lower.includes("free daily write units") ||
+            lower.includes("free tier database") ||
+            lower.includes("rpc 'write' stream") ||
+            lower.includes("code: 8 message: 8") ||
+            lower.includes("code: 8") ||
+            lower.includes("disconnecting idle stream") ||
+            lower.includes("timed out waiting for new targets") ||
+            lower.includes("rpc 'listen' stream") ||
+            lower.includes("code: 1 message: 1 cancelled")
+          );
+          if (matched) {
+            window.__AFH_SYNC_DEGRADED__ = true;
+          }
+          return matched;
+        };
+
+        var origError = console.error;
+        console.error = function() {
+          for (var i = 0; i < arguments.length; i++) {
+            if (isBenign(arguments[i])) return;
+          }
+          return origError.apply(console, arguments);
+        };
+
+        var origWarn = console.warn;
+        console.warn = function() {
+          for (var i = 0; i < arguments.length; i++) {
+            if (isBenign(arguments[i])) return;
+          }
+          return origWarn.apply(console, arguments);
+        };
+
+        window.addEventListener("error", function(e) {
+          if (isBenign(e.message) || isBenign(e.error) || isBenign(e.filename)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+
+        window.addEventListener("unhandledrejection", function(e) {
+          if (isBenign(e.reason)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+      })();
+    </script>
+    <!-- High Performance Resource Hints -->
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
+    <link rel="dns-prefetch" href="https://images.unsplash.com" />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://js.paystack.co" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap" />
+    <title>AlexFitnessHub | Premium Fitness Training Platform</title>
+    <meta name="description" content="A modern, premium, and fully functional fitness platform with custom workout libraries, AI coaching, secure payments, and progress tracking." />
+    <meta name="keywords" content="fitness, workout planner, AI coaching, ALEXFITNESSHUB, muscle gain, fat loss, weight tracking, sports science" />
+    <meta name="author" content="AlexFitnessHub" />
+    <meta name="publisher" content="AlexFitnessHub" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="AlexFitnessHub | Premium Fitness Training Platform" />
+    <meta property="og:description" content="A modern, premium, and fully functional fitness platform with custom workout libraries, AI coaching, secure payments, and progress tracking." />
+    <meta property="og:site_name" content="AlexFitnessHub" />
+    
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AlexFitnessHub | Premium Fitness Training Platform" />
+    <meta name="twitter:description" content="A modern, premium, and fully functional fitness platform with custom workout libraries, AI coaching, secure payments, and progress tracking." />
+
+    <!-- Web App Manifest & PWA Configuration -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="AFH" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <script>
+      // Lazy-load Paystack script on idle or first interaction so initial paint stays fast on slow mobile networks
+      (function() {
+        var loaded = false;
+        function loadPaystack() {
+          if (loaded || document.querySelector('script[src*="js.paystack.co"]')) return;
+          loaded = true;
+          var s = document.createElement("script");
+          s.async = true;
+          s.src = "https://js.paystack.co/v2/inline.js";
+          document.head.appendChild(s);
+        }
+        if ("requestIdleCallback" in window) {
+          window.requestIdleCallback(loadPaystack, { timeout: 3500 });
+        } else {
+          setTimeout(loadPaystack, 2000);
+        }
+        window.addEventListener("pointerdown", loadPaystack, { once: true, passive: true });
+      })();
+    </script>
+    <script>
+      // Build Hash Version Identifier - Unified Single Codebase
+      window.__APP_BUILD_ID__ = "mxak2ehp";
+
+      // Immediate cache purge on version update across mobile and desktop (preserves saved workout/schedule data)
+      (function() {
+        var CURRENT_VERSION = "mxak2ehp";
+        if (CURRENT_VERSION === "mxak2ehp" || CURRENT_VERSION === "dev-local") return;
+        try {
+          var stored = localStorage.getItem("afh_build_version");
+          if (stored !== CURRENT_VERSION) {
+            localStorage.setItem("afh_build_version", CURRENT_VERSION);
+            if ("caches" in window) {
+              caches.keys().then(function(keys) {
+                keys.forEach(function(k) { caches.delete(k); });
+              });
+            }
+          }
+        } catch (e) {}
+      })();
+
+      // Service Worker Handling: non-blocking registration with guarded updates (no mid-boot reload loops)
+      if ("serviceWorker" in navigator) {
+        const isDevHost = window.location.hostname === "localhost" || 
+                          window.location.hostname.includes("ais-dev") ||
+                          window.location.hostname.includes("ais-pre") ||
+                          window.location.hostname.includes("webcontainer");
+        
+        if (isDevHost) {
+          navigator.serviceWorker.getRegistrations().then((registrations) => {
+            for (const reg of registrations) {
+              reg.unregister();
+            }
+          });
+        } else {
+          // Let newly activated service workers take over cleanly on the next navigation without forcing a mid-boot reload
+          navigator.serviceWorker.addEventListener("controllerchange", () => {});
+
+          window.addEventListener("load", () => {
+            const registerSW = () => {
+              navigator.serviceWorker.register("/service-worker.js").then((registration) => {
+                let lastUpdateCheck = Date.now();
+
+                registration.onupdatefound = () => {
+                  const installingWorker = registration.installing;
+                  if (installingWorker) {
+                    installingWorker.onstatechange = () => {
+                      if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+                        installingWorker.postMessage({ type: "SKIP_WAITING" });
+                      }
+                    };
+                  }
+                };
+
+                // Throttled check (max once every 5 minutes) when returning to tab
+                document.addEventListener("visibilitychange", () => {
+                  if (document.visibilityState === "visible" && Date.now() - lastUpdateCheck > 300000) {
+                    lastUpdateCheck = Date.now();
+                    registration.update().catch(() => {});
+                  }
+                });
+              }).catch(() => {});
+            };
+
+            if ("requestIdleCallback" in window) {
+              window.requestIdleCallback(registerSW, { timeout: 4000 });
+            } else {
+              setTimeout(registerSW, 2000);
+            }
+          });
+        }
+      }
+
+      // Recover gracefully from stale Vite dynamic chunk load errors after new deployments
+      window.addEventListener("error", (e) => {
+        const msg = ((e && e.message) || "").toLowerCase();
+        if (
+          msg.includes("failed to fetch dynamically imported module") ||
+          msg.includes("error loading dynamically imported module") ||
+          msg.includes("loading chunk")
+        ) {
+          const key = "afh_stale_chunk_reload";
+          const last = parseInt(sessionStorage.getItem(key) || "0", 10);
+          if (Date.now() - last > 8000) {
+            sessionStorage.setItem(key, Date.now().toString());
+            console.warn("[AFH Build Sync] Stale chunk detected after deployment. Reloading...");
+            window.location.reload();
+          }
+        }
+      });
+
+      // Force pure white light theme across all devices
+      try {
+        localStorage.setItem("fit_theme", "light");
+        document.documentElement.classList.remove("dark");
+        document.documentElement.setAttribute("data-theme", "light");
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/static/index-CHZH7f0D.js"></script>
+    <link rel="modulepreload" crossorigin href="/static/createLucideIcon-B66d0f_y.js">
+    <link rel="modulepreload" crossorigin href="/static/vendor-firebase-BFVQ6Ofd.js">
+    <link rel="modulepreload" crossorigin href="/static/dist-C1qkMJPE.js">
+    <link rel="modulepreload" crossorigin href="/static/firebase-Cdl4tDos.js">
+    <link rel="modulepreload" crossorigin href="/static/AssetManifestService-DjY-yyCI.js">
+    <link rel="stylesheet" crossorigin href="/static/index-D2kq49Bz.css">
+  </head>
+  <body>
+    <div id="root">
+      <div id="afh-boot-shell" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff;color:#0f172a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center;">
+        <div style="width:48px;height:48px;border-radius:14px;background:#D32F2F;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:18px;letter-spacing:-0.5px;box-shadow:0 8px 24px rgba(211,47,47,0.22);margin-bottom:14px;">AFH</div>
+        <div style="font-weight:900;font-size:18px;letter-spacing:0.04em;text-transform:uppercase;color:#0f172a;">Alex<span style="color:#D32F2F;">Fitness</span>Hub</div>
+        <div style="font-size:12px;color:#64748b;margin-top:6px;font-weight:600;">Loading your training workspace...</div>
+        <div style="width:140px;height:3px;border-radius:999px;background:#f1f5f9;overflow:hidden;margin-top:16px;">
+          <div style="width:45%;height:100%;background:#D32F2F;border-radius:999px;animation:afhBootSlide 1.1s ease-in-out infinite;"></div>
+        </div>
+        <style>@keyframes afhBootSlide{0%{transform:translate(-100%)}to{transform:translate(260%)}}</style>
+      </div>
+    </div>
+    <!-- Defensive polyfill for Tawk.to i18next to prevent third-party script crashes -->
+    <script type="text/javascript">
+      (function() {
+        var fallbackI18n = function(key) {
+          if (typeof key === 'string') return key;
+          return '';
+        };
+        fallbackI18n.language = 'en';
+        fallbackI18n.isInitialized = false;
+        fallbackI18n.t = function(k) { return typeof k === 'string' ? k : ''; };
+        fallbackI18n.exists = function() { return true; };
+        fallbackI18n.use = function() { return fallbackI18n; };
+        fallbackI18n.init = function(opts, cb) {
+          if (typeof opts === 'function') opts(null, fallbackI18n.t);
+          else if (typeof cb === 'function') cb(null, fallbackI18n.t);
+          return Promise.resolve(fallbackI18n.t);
+        };
+        fallbackI18n.on = function() {};
+        fallbackI18n.off = function() {};
+        fallbackI18n.getFixedT = function() { return fallbackI18n.t; };
+        fallbackI18n.changeLanguage = function(l, cb) { if (cb) cb(null, fallbackI18n.t); return Promise.resolve(fallbackI18n.t); };
+
+        window.$_Tawk = window.$_Tawk || {};
+        if (!window.$_Tawk.i18next) {
+          window.$_Tawk.i18next = fallbackI18n;
+        }
+
+        // Catch and suppress unhandled third-party tawk script errors
+        window.addEventListener('error', function(event) {
+          var msg = (event && event.message ? String(event.message) : '').toLowerCase();
+          var file = (event && event.filename ? String(event.filename) : '').toLowerCase();
+          if (msg.indexOf('i18next') !== -1 || msg.indexOf('tawk') !== -1 || file.indexOf('tawk.to') !== -1) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+      })();
+    </script>
+    <!--Start of Tawk.to Script (Lazy loaded to accelerate initial page speed)-->
+    <script type="text/javascript">
+      (function(){
+        window.Tawk_API = window.Tawk_API || {};
+        window.Tawk_LoadStart = new Date();
+        var tawkLoaded = false;
+        function loadTawk() {
+          if (tawkLoaded) return;
+          tawkLoaded = true;
+          var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
+          s1.async = true;
+          s1.src = 'https://embed.tawk.to/6a967a9e19d20834439c4ed8/1k1dstuuo';
+          s1.charset = 'UTF-8';
+          s1.setAttribute('crossorigin','*');
+          s1.onerror = function() {};
+          if (s0 && s0.parentNode) {
+            s0.parentNode.insertBefore(s1, s0);
+          } else {
+            document.head.appendChild(s1);
+          }
+        }
+
+        // Defer until browser is idle or user scrolls/taps
+        if ('requestIdleCallback' in window) {
+          window.requestIdleCallback(function() { setTimeout(loadTawk, 2500); }, { timeout: 4000 });
+        } else {
+          setTimeout(loadTawk, 3000);
+        }
+
+        window.addEventListener('scroll', loadTawk, { once: true, passive: true });
+        window.addEventListener('click', loadTawk, { once: true, passive: true });
+        window.addEventListener('touchstart', loadTawk, { once: true, passive: true });
+      })();
+    </script>
+    <!--End of Tawk.to Script-->
+  </body>
+</html>
+

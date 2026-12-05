@@ -10,7 +10,11 @@ import {
   formatTime12Hour,
   REMINDER_SCHEDULE_EVENT,
   WorkoutReminderSchedule,
-  isPushNotificationSupported
+  isPushNotificationSupported,
+  getNotificationPermission,
+  requestNotificationPermission,
+  dispatchBrowserWorkoutNotification,
+  PushPermissionStatus
 } from "../utils/pushNotificationService";
 import { isIOSDevice, isStandalonePWA, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import WorkoutReminderModal from "./WorkoutReminderModal";
@@ -29,15 +33,16 @@ export default function DailyNotificationController() {
   const [isOpen, setIsOpen] = useState(false);
   const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
   const [workoutSchedule, setWorkoutSchedule] = useState<WorkoutReminderSchedule>(() => getSavedReminderSchedule());
-  const [permission, setPermission] = useState<"default" | "granted" | "denied">("default");
+  const [permission, setPermission] = useState<PushPermissionStatus>(() => getNotificationPermission());
   const [reminderTime, setReminderTime] = useState(() => safeStorageGet("alexfit_reminder_time") || "08:00");
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => safeStorageGet("alexfit_notify_enabled") === "true");
   const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
 
-  // Sync workout schedule updates
+  // Sync workout schedule and native permission updates
   useEffect(() => {
-    const handleScheduleUpdate = (e: any) => {
+    const handleScheduleUpdate = () => {
       setWorkoutSchedule(getSavedReminderSchedule());
+      setPermission(getNotificationPermission());
     };
     window.addEventListener(REMINDER_SCHEDULE_EVENT, handleScheduleUpdate);
     return () => window.removeEventListener(REMINDER_SCHEDULE_EVENT, handleScheduleUpdate);
@@ -162,11 +167,11 @@ export default function DailyNotificationController() {
   // Sync notification permission status
   useEffect(() => {
     if (isPushNotificationSupported()) {
-      setPermission(window.Notification.permission as "default" | "granted" | "denied");
+      setPermission(getNotificationPermission());
     }
   }, []);
 
-  // Request browser notification permission
+  // Request browser/native notification permission
   const requestPermission = async () => {
     setNotificationNotice(null);
     if (!isPushNotificationSupported()) {
@@ -179,15 +184,15 @@ export default function DailyNotificationController() {
     }
 
     try {
-      const result = await window.Notification.requestPermission();
+      const result = await requestNotificationPermission();
       setPermission(result);
       if (result === "granted") {
         safeStorageSet("alexfit_notify_enabled", "true");
         setNotificationsEnabled(true);
-        triggerLocalNotification(
-          "Notifications Enabled!",
-          "Excellent choice. AlexFitnessHub will keep you fully calibrated."
-        );
+        void dispatchBrowserWorkoutNotification({
+          title: "Notifications Enabled!",
+          body: "Excellent choice. AlexFitnessHub will keep you fully calibrated."
+        });
       } else {
         safeStorageSet("alexfit_notify_enabled", "false");
         setNotificationsEnabled(false);
@@ -203,28 +208,16 @@ export default function DailyNotificationController() {
     setNotificationsEnabled(false);
   };
 
-  // Helper to trigger browser push notification
+  // Helper to trigger browser or native notification
   const triggerLocalNotification = (title: string, body: string) => {
-    if (isPushNotificationSupported() && window.Notification.permission === "granted" && notificationsEnabled) {
-      try {
-        new window.Notification(title, {
-          body,
-          icon: "/favicon.png"
-        });
-      } catch (e) {
-        // Fallback for iOS PWA & browsers that require ServiceWorkerRegistration.showNotification
-        if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.ready
-            .then((reg) => reg?.showNotification?.(title, { body, icon: "/icons/icon-192.png" }))
-            .catch(() => {});
-        }
-      }
+    if (isPushNotificationSupported() && getNotificationPermission() === "granted" && notificationsEnabled) {
+      void dispatchBrowserWorkoutNotification({ title, body });
     }
   };
 
   // Trigger test notification
   const handleTestNotification = () => {
-    if (!isPushNotificationSupported() || window.Notification.permission !== "granted") {
+    if (!isPushNotificationSupported() || getNotificationPermission() !== "granted") {
       requestPermission();
       return;
     }

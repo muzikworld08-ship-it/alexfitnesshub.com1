@@ -43,7 +43,7 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
     try {
       const updated = await syncFromWebHealthApi();
       setHealthData(updated);
-      setSyncFeedback("Synced with Apple Health via Web Health API!");
+      setSyncFeedback(`Synced via ${updated.syncSource}!`);
 
       // Update user vitals and activity logs in AppContext
       if (addVitalsLogAction) {

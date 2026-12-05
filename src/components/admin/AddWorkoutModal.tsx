@@ -5,6 +5,14 @@ import { ChallengeExerciseItem } from "../../types/challengeEngine";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { uploadAdminMedia } from "../../lib/mediaStorage";
 import { findExistingExerciseByGif } from "../../utils/exerciseHydration";
+import {
+  FORM_INSTRUCTIONS_LABEL,
+  FORM_INSTRUCTIONS_PLACEHOLDER,
+  FORM_INSTRUCTIONS_MAX_LENGTH,
+  clampFormInstructionsInput,
+  formatFormInstructionsCounter,
+  sanitizeFormInstructions
+} from "../../utils/formInstructions";
 
 interface AddWorkoutModalProps {
   isOpen: boolean;
@@ -91,6 +99,7 @@ export default function AddWorkoutModal({
       setFormNotice(null);
       setCustomName("");
       setCustomInstructions("");
+      setCustomFormInstructions("");
       setCustomGifUrl("");
     }
   }, [targetDifficulty, isOpen]);
@@ -110,6 +119,7 @@ export default function AddWorkoutModal({
   const [customReps, setCustomReps] = useState("10-12 reps");
   const [customDuration, setCustomDuration] = useState("45s set");
   const [customInstructions, setCustomInstructions] = useState("");
+  const [customFormInstructions, setCustomFormInstructions] = useState("");
   const [customGifUrl, setCustomGifUrl] = useState("");
   const [isUploadingCustomGif, setIsUploadingCustomGif] = useState(false);
   const [customGifUploadError, setCustomGifUploadError] = useState<string | null>(null);
@@ -203,6 +213,7 @@ export default function AddWorkoutModal({
       instructions: ex.instructions && ex.instructions.length > 0 
         ? ex.instructions 
         : ["Execute controlled biomechanics through full active range of motion."],
+      formInstructions: sanitizeFormInstructions(ex.formInstructions),
       restTime: defaultRest,
       gifUrl: selectedLibGif,
       imageUrl: selectedLibGif,
@@ -293,6 +304,7 @@ export default function AddWorkoutModal({
       instructions: customInstructions.trim() 
         ? [customInstructions.trim()] 
         : ["Execute controlled movement with strict posture and tempo."],
+      formInstructions: sanitizeFormInstructions(customFormInstructions),
       restTime: activeTier === "Beginner" ? "60s" : (activeTier === "Advanced" ? "90s" : "45s"),
       gifUrl: suppliedGif,
       imageUrl: suppliedGif,
@@ -876,6 +888,38 @@ export default function AddWorkoutModal({
                   className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm text-white focus:outline-none focus:border-rose-500"
                 />
               </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="add-modal-form-instructions"
+                  className="text-[11px] font-black uppercase tracking-wider text-white flex items-center gap-1.5"
+                >
+                  <span className="w-1.5 h-3.5 rounded-full bg-red-600 inline-block shrink-0" />
+                  {FORM_INSTRUCTIONS_LABEL}
+                </label>
+                <span
+                  className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                    customFormInstructions.length >= FORM_INSTRUCTIONS_MAX_LENGTH
+                      ? "text-red-400"
+                      : customFormInstructions.length >= 175
+                      ? "text-amber-400"
+                      : "text-neutral-400"
+                  }`}
+                >
+                  {formatFormInstructionsCounter(customFormInstructions)}
+                </span>
+              </div>
+              <textarea
+                id="add-modal-form-instructions"
+                rows={3}
+                maxLength={FORM_INSTRUCTIONS_MAX_LENGTH}
+                placeholder={FORM_INSTRUCTIONS_PLACEHOLDER}
+                value={customFormInstructions}
+                onChange={(e) => setCustomFormInstructions(clampFormInstructionsInput(e.target.value))}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-black border border-neutral-700 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-red-500 resize-none leading-relaxed"
+              />
             </div>
 
             <div>

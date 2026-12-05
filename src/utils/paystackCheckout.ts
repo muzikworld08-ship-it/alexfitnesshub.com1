@@ -1,8 +1,14 @@
 /**
- * Unified Paystack checkout launcher for Web, iOS Safari / standalone PWA, and embedded iframes.
- * Avoids window.open() popups; uses Paystack Inline JS v2 inside cross-origin iframes when available,
- * and standard top-window redirect navigation otherwise.
+ * Unified Paystack checkout launcher for Web, iOS Safari / standalone PWA,
+ * embedded iframes, and Capacitor native iOS & Android apps.
+ * Avoids window.open() popups; uses Capacitor Browser + deep-link return on native,
+ * Paystack Inline JS v2 inside cross-origin iframes, and standard redirect navigation otherwise.
  */
+import { App as CapApp } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+import type { PluginListenerHandle } from "@capacitor/core";
+import { isCapacitorNative } from "../platform/apiClient";
+
 export interface PaystackLaunchOptions {
   authorizationUrl: string;
   accessCode?: string;
@@ -41,9 +47,72 @@ function loadPaystackInlineScript(): Promise<boolean> {
   });
 }
 
+async function launchNativePaystackBrowser(opts: PaystackLaunchOptions): Promise<void> {
+  const { authorizationUrl, reference, onSuccess, onCancel } = opts;
+
+  let settled = false;
+  let browserHandle: PluginListenerHandle | null = null;
+  let urlHandle: PluginListenerHandle | null = null;
+
+  const cleanup = () => {
+    browserHandle?.remove().catch(() => {});
+    urlHandle?.remove().catch(() => {});
+    browserHandle = null;
+    urlHandle = null;
+  };
+
+  urlHandle = await CapApp.addListener("appUrlOpen", async ({ url }) => {
+    if (!url || settled) return;
+    try {
+      const parsed = new URL(url);
+      const callbackRef = parsed.searchParams.get("reference") || parsed.searchParams.get("trxref") || reference;
+      if (url.includes("payment/cancel")) {
+        settled = true;
+        cleanup();
+        await Browser.close().catch(() => {});
+        onCancel?.();
+        return;
+      }
+      if (url.includes("payment/success") || parsed.searchParams.has("reference") || parsed.searchParams.has("trxref")) {
+        settled = true;
+        cleanup();
+        await Browser.close().catch(() => {});
+        onSuccess?.(callbackRef);
+      }
+    } catch {
+      // Ignore unrelated URL opens
+    }
+  });
+
+  browserHandle = await Browser.addListener("browserFinished", () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    // Re-check authoritative transaction status on the server if user closed SFSafariViewController / Custom Tab
+    if (onSuccess) {
+      onSuccess(reference);
+    } else {
+      onCancel?.();
+    }
+  });
+
+  await Browser.open({
+    url: authorizationUrl,
+    toolbarColor: "#FFFFFF",
+    presentationStyle: "popover"
+  });
+}
+
 export async function launchPaystackCheckout(opts: PaystackLaunchOptions): Promise<void> {
   const { authorizationUrl, accessCode, reference, onSuccess, onCancel } = opts;
   if (typeof window === "undefined") return;
+
+  // Native Capacitor iOS / Android: open checkout inside SFSafariViewController / Chrome Custom Tabs
+  // so the WebView never navigates away from capacitor://localhost.
+  if (isCapacitorNative()) {
+    await launchNativePaystackBrowser(opts);
+    return;
+  }
 
   const isInsideIframe = (() => {
     try {

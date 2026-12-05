@@ -24,6 +24,15 @@
   --accent-warning: #F4B400;
   
   --overlay-bg: rgba(255, 255, 255, 0.95);
+  --afh-header-h: 3.5rem;
+  --afh-bottom-clearance: 6.5rem;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --afh-header-h: 5rem;
+    --afh-bottom-clearance: 4rem;
+  }
 }
 
 @theme {

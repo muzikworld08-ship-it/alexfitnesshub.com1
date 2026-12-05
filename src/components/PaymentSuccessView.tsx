@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useApp } from "../context/AppContext";
 import { motion } from "motion/react";
 import { CheckCircle2, XCircle, Loader2, Sparkles, ArrowRight } from "lucide-react";
+import { isCapacitorNative } from "../platform/apiClient";
 
 const VIEW_TO_PATH_MAP: Record<string, string> = {
   "home": "/",
@@ -26,7 +27,7 @@ const VIEW_TO_PATH_MAP: Record<string, string> = {
 };
 
 export default function PaymentSuccessView() {
-  const { user, upgradeWithPaystack } = useApp();
+  const { user, upgradeWithPaystack, setView } = useApp();
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [reference, setReference] = useState("");
@@ -74,11 +75,17 @@ export default function PaymentSuccessView() {
         const attemptedView = localStorage.getItem("fit_attempted_view");
         localStorage.removeItem("fit_attempted_view");
         const path = attemptedView ? (VIEW_TO_PATH_MAP[attemptedView] || "/premium/dashboard") : "/premium/dashboard";
+        if (isCapacitorNative()) {
+          const targetView = attemptedView && VIEW_TO_PATH_MAP[attemptedView] ? attemptedView : "dashboard";
+          window.history.replaceState({ view: targetView }, "", path);
+          setView(targetView);
+          return;
+        }
         window.location.assign(path);
       }, 3000); // Redirect after 3 seconds
       return () => clearTimeout(timer);
     }
-  }, [status]);
+  }, [status, setView]);
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center bg-white px-4 py-12 font-sans">

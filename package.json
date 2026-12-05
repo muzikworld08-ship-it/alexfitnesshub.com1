@@ -9,13 +9,32 @@
     "build:client": "vite build",
     "build:server": "esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "lint": "tsc --noEmit",
-    "start": "node dist/server.cjs"
+    "start": "node dist/server.cjs",
+    "cap:sync": "vite build && npx cap sync",
+    "cap:android": "vite build && npx cap sync android",
+    "cap:ios": "vite build && npx cap sync ios"
   },
   "engines": {
     "node": ">=20.19.0"
   },
   "dependencies": {
+    "@capacitor-firebase/authentication": "^8",
+    "@capacitor/android": "^8",
+    "@capacitor/app": "^8",
+    "@capacitor/browser": "^8",
+    "@capacitor/camera": "^8",
+    "@capacitor/cli": "^8",
+    "@capacitor/core": "^8",
+    "@capacitor/filesystem": "^8",
+    "@capacitor/haptics": "^8",
+    "@capacitor/ios": "^8",
+    "@capacitor/local-notifications": "^8",
+    "@capacitor/network": "^8",
+    "@capacitor/splash-screen": "^8",
+    "@capacitor/status-bar": "^8",
+    "@capgo/capacitor-health": "^8",
     "@google/genai": "^2.17.1",
+    "@revenuecat/purchases-capacitor": "^15.1.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",

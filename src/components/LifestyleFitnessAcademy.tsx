@@ -10,7 +10,6 @@ import { motion, AnimatePresence } from "motion/react";
 import { doc, getDoc } from "firebase/firestore";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { queueLifestyleAcademyReminderEmail } from "../lib/mailTriggers";
-import WorkoutVisual from "./WorkoutVisual";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { findMatchingExercise, isExerciseMatch } from "../utils/exerciseMatching";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
@@ -19,7 +18,9 @@ import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/prog
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveAthleteTier } from "../utils/athleteContext";
-import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
+import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
+import { SequentialWorkoutExercise } from "../utils/sequentialWorkoutPlayer";
+import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
 
 // Define TypeScript structures for Lifestyle Academy
 interface ChallengeData {
@@ -408,12 +409,14 @@ const getDynamicWorkoutProgram = (
       ? "Dynamic Hip & Ankle Aerobic Prep - 5 mins"
       : "Y-T-W Scapular Raises & Cat-Cow Mobility - 2 sets of 12 reps";
 
-    // If level is Advanced and no workouts are added by admin, exercises is strictly empty []!
     const mappedExercises = (enginePlan.exercises || []).map(ex => ({
+      id: ex.id,
+      exerciseId: (ex as any).exerciseId || ex.id,
       name: ex.exerciseName || (ex as any).name,
       reps: ex.reps || (level === "Beginner" ? "3 sets of 10" : level === "Intermediate" ? "4 sets of 12" : "4 sets of 15"),
       rest: ex.restTime || "60 seconds",
       coaching: ex.instructions?.[0] || (ex.coachingCues?.[0] as string) || "Execute with deliberate tempo and strict postural alignment.",
+      formInstructions: sanitizeFormInstructions((ex as any).formInstructions),
       gifUrl: ex.gifUrl || (ex as any).customMediaUrl || ""
     }));
 
@@ -430,6 +433,7 @@ export default function LifestyleFitnessAcademy() {
   const { user, setView, exercises, recordProgramStopPoint, markProgramWorkoutComplete } = useApp();
   const [activeChallengeId, setActiveChallengeId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"education" | "stretching" | "workout" | "habits">("education");
+  const [selectedAcademyDayIdx, setSelectedAcademyDayIdx] = useState<number>(0);
   const [scheduleOverridesTick, setScheduleOverridesTick] = useState<number>(0);
 
   useEffect(() => {
@@ -614,6 +618,7 @@ export default function LifestyleFitnessAcademy() {
       return;
     }
     setActiveChallengeId(challenge.id);
+    setSelectedAcademyDayIdx(0);
     setActiveTab("education");
   };
 
@@ -1041,51 +1046,29 @@ export default function LifestyleFitnessAcademy() {
                     </button>
                   </div>
 
-                  <div className="space-y-4">
-                    {getStretchingRoutine(activeChallenge.title).map((stretch, i) => (
-                      <div 
-                        key={i}
-                        className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-4 sm:gap-5 items-stretch text-left w-full min-w-0"
-                      >
-                        {/* Dynamic GIF/Video Demonstration */}
-                        <div className="w-full sm:w-48 md:w-52 shrink-0 rounded-xl workout-media-frameless relative aspect-video sm:aspect-auto">
-                          <WorkoutVisual 
-                            exerciseName={getMatchedExerciseName(stretch.name)} 
-                            className="w-full h-full" 
-                            isCard={true} 
-                          />
-                        </div>
-
-                        <div className="space-y-2 flex-grow flex flex-col justify-between min-w-0 w-full">
-                          <div>
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="px-2 py-0.5 bg-[#D32F2F]/10 text-[9px] font-mono font-black text-[#D32F2F] rounded-md uppercase">
-                                Phase {stretch.phase}
-                              </span>
-                            </div>
-                            <h4 className="text-sm font-black uppercase text-slate-900">
-                              {getMatchedExerciseName(stretch.name)}
-                            </h4>
-                            <p className="text-xs text-slate-600 font-semibold leading-relaxed mt-1">
-                              {stretch.instructions}
-                            </p>
-                          </div>
-                          
-                          <div className="flex flex-wrap gap-2 pt-2 text-[9px] font-mono font-bold uppercase">
-                            <span className="bg-white border border-slate-100 px-2.5 py-1 rounded text-slate-500">
-                              Duration: {stretch.duration}
-                            </span>
-                            <span className="bg-white border border-slate-100 px-2.5 py-1 rounded text-slate-500">
-                              Sets: {stretch.sets}
-                            </span>
-                            <span className="bg-emerald-50 px-2.5 py-1 rounded text-emerald-600 border border-emerald-100">
-                              {stretch.benefits}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <SequentialWorkoutPlayer
+                    workoutKey={`lfa-stretch-${activeChallenge.id}`}
+                    workoutTitle={`${activeChallenge.title} — Stretching Guide`}
+                    subtitle="Mobility & Posture Sequence"
+                    exercises={getStretchingRoutine(activeChallenge.title).map(
+                      (stretch, i): SequentialWorkoutExercise => ({
+                        id: `lfa-${activeChallenge.id}-stretch-${i}`,
+                        name: getMatchedExerciseName(stretch.name),
+                        sectionLabel: `Phase ${stretch.phase}`,
+                        sets: stretch.sets,
+                        reps: stretch.duration,
+                        instructions: stretch.instructions,
+                        formInstructions: resolveExerciseFormInstructions(
+                          { name: getMatchedExerciseName(stretch.name), exerciseName: stretch.name },
+                          exercises
+                        ),
+                        tip: stretch.benefits
+                      })
+                    )}
+                    onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_stretching_complete`)}
+                    completeWorkoutLabel="Mark Stretching Done"
+                    isWorkoutCompleted={!!progress[`c${activeChallenge.id}_stretching_complete`]}
+                  />
 
                   <div className="pt-4 border-t border-slate-100">
                     <button
@@ -1150,72 +1133,98 @@ export default function LifestyleFitnessAcademy() {
                     </button>
                   </div>
 
-                  <div className="space-y-6">
-                    {getDynamicWorkoutProgram(activeChallenge.title, userLevel, userLocation).map((dayProg, idx) => (
-                      <div 
-                        key={idx}
-                        className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-4"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-[#D32F2F]" />
-                          <h4 className="text-sm font-black uppercase text-slate-900">
-                            {dayProg.day}
-                          </h4>
+                  {(() => {
+                    const academyDays = getDynamicWorkoutProgram(activeChallenge.title, userLevel, userLocation);
+                    const safeDayIdx = Math.min(selectedAcademyDayIdx, Math.max(0, academyDays.length - 1));
+                    const dayProg = academyDays[safeDayIdx];
+                    if (!dayProg) return null;
+
+                    const playerExercises: SequentialWorkoutExercise[] = dayProg.exercises.map((ex, exIdx) => ({
+                      id: ex.id || `lfa-${activeChallenge.id}-day-${safeDayIdx}-ex-${exIdx}`,
+                      name: getMatchedExerciseName(ex.name),
+                      reps: ex.reps,
+                      rest: ex.rest,
+                      instructions: ex.coaching,
+                      formInstructions: resolveExerciseFormInstructions(
+                        {
+                          id: ex.exerciseId || ex.id,
+                          exerciseId: ex.exerciseId,
+                          name: getMatchedExerciseName(ex.name),
+                          exerciseName: ex.name,
+                          formInstructions: ex.formInstructions
+                        },
+                        exercises
+                      ),
+                      mediaUrl: ex.gifUrl
+                    }));
+
+                    return (
+                      <div className="space-y-5">
+                        {/* Training Day Selector */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {academyDays.map((d, dIdx) => {
+                            const isSelected = dIdx === safeDayIdx;
+                            return (
+                              <button
+                                key={dIdx}
+                                type="button"
+                                onClick={() => setSelectedAcademyDayIdx(dIdx)}
+                                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer touch-manipulation border ${
+                                  isSelected
+                                    ? "bg-[#D32F2F] text-white border-[#D32F2F] shadow-sm"
+                                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                                }`}
+                              >
+                                Day {dIdx + 1}
+                              </button>
+                            );
+                          })}
                         </div>
-                        
-                        <div className="space-y-1 text-xs text-slate-600 font-semibold">
-                          <span className="block text-[9px] uppercase font-bold text-slate-400">DYNAMIC WARM-UP</span>
-                          <p>{dayProg.warmUp}</p>
-                        </div>
 
-                        <div className="h-px bg-slate-200/50" />
+                        <div className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-4">
+                          <div className="flex items-center gap-2">
+                            <Calendar className="w-4 h-4 text-[#D32F2F]" />
+                            <h4 className="text-sm font-black uppercase text-slate-900">
+                              {dayProg.day}
+                            </h4>
+                          </div>
 
-                        <div className="space-y-4">
-                          <span className="block text-[9px] uppercase font-bold text-slate-400">MAIN EXERCISES</span>
-                          {dayProg.exercises.length === 0 ? (
-                            <div className="p-5 rounded-xl bg-white border border-dashed border-slate-300 text-center text-xs text-slate-500 font-medium">
-                              No workouts currently assigned to this routine. Drills added by the admin in the dashboard will appear here.
-                            </div>
-                          ) : (
-                            dayProg.exercises.map((ex, exIdx) => (
-                              <div key={exIdx} className="bg-white p-4 sm:p-5 border border-slate-200 rounded-xl flex flex-col sm:flex-row gap-4 sm:gap-5 items-stretch w-full min-w-0">
-                                {/* Centralized Exercise Demonstration GIF/Video */}
-                                <div className="w-full sm:w-48 shrink-0 rounded-lg workout-media-frameless relative aspect-video sm:aspect-auto">
-                                  <UnifiedExerciseMedia 
-                                    exerciseName={getMatchedExerciseName(ex.name)} 
-                                    mediaUrl={ex.gifUrl}
-                                    className="w-full h-full object-cover rounded-lg" 
-                                  />
-                                </div>
+                          <div className="space-y-1 text-xs text-slate-600 font-semibold">
+                            <span className="block text-[9px] uppercase font-bold text-slate-400">DYNAMIC WARM-UP</span>
+                            <p>{dayProg.warmUp}</p>
+                          </div>
 
-                                <div className="flex-grow flex flex-col justify-between min-w-0 w-full">
-                                  <div className="space-y-1">
-                                    <div className="flex justify-between items-start gap-4">
-                                      <h5 className="font-bold text-xs uppercase text-[#D32F2F]">{getMatchedExerciseName(ex.name)}</h5>
-                                      <span className="bg-slate-50 px-2.5 py-0.5 rounded text-[9px] font-mono text-slate-500 font-bold uppercase">{ex.reps}</span>
-                                    </div>
-                                    <p className="text-xs text-slate-600 font-semibold leading-relaxed">
-                                      {ex.coaching}
-                                    </p>
-                                  </div>
-                                  <div className="text-[9px] font-mono font-bold text-slate-400 uppercase mt-2">
-                                    Rest Protocol: {ex.rest}
-                                  </div>
-                                </div>
+                          <div className="h-px bg-slate-200/50" />
+
+                          <div className="space-y-3">
+                            <span className="block text-[9px] uppercase font-bold text-slate-400">MAIN EXERCISES</span>
+                            {playerExercises.length === 0 ? (
+                              <div className="p-5 rounded-xl bg-white border border-dashed border-slate-300 text-center text-xs text-slate-500 font-medium">
+                                No workouts currently assigned to this routine. Drills added by the admin in the dashboard will appear here.
                               </div>
-                            ))
-                          )}
-                        </div>
+                            ) : (
+                              <SequentialWorkoutPlayer
+                                workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}`}
+                                workoutTitle={dayProg.day}
+                                subtitle={`${userLevel} • ${userLocation}`}
+                                exercises={playerExercises}
+                                onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
+                                completeWorkoutLabel="Mark Workout Done"
+                                isWorkoutCompleted={!!progress[`c${activeChallenge.id}_workout_complete`]}
+                              />
+                            )}
+                          </div>
 
-                        <div className="h-px bg-slate-200/50" />
+                          <div className="h-px bg-slate-200/50" />
 
-                        <div className="text-xs text-slate-600 font-semibold">
-                          <span className="block text-[9px] uppercase font-bold text-slate-400">ACTIVE COOL-DOWN</span>
-                          <p>{dayProg.coolDown}</p>
+                          <div className="text-xs text-slate-600 font-semibold">
+                            <span className="block text-[9px] uppercase font-bold text-slate-400">ACTIVE COOL-DOWN</span>
+                            <p>{dayProg.coolDown}</p>
+                          </div>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })()}
 
                   <div className="pt-4 border-t border-slate-100">
                     <button

@@ -21,6 +21,7 @@ const CartDrawer = lazyWithRetry(() => import("./components/store/CartDrawer").t
 const CartAddedToast = lazyWithRetry(() => import("./components/store/CartAddedToast").then(m => ({ default: m.CartAddedToast })), "CartAddedToast");
 const CheckoutModal = lazyWithRetry(() => import("./components/store/CheckoutModal").then(m => ({ default: m.CheckoutModal })), "CheckoutModal");
 const FloatingWorkoutTimerOverlay = lazyWithRetry(() => import("./components/FloatingWorkoutTimerOverlay"), "FloatingWorkoutTimerOverlay");
+const MobileBottomNav = lazyWithRetry(() => import("./components/MobileBottomNav"), "MobileBottomNav");
 const OfflineIndicator = lazyWithRetry(() => import("./components/OfflineIndicator").then(m => ({ default: m.OfflineIndicator })), "OfflineIndicator");
 
 // Lazy-load heavy views with automatic retry to drastically reduce initial bundle size and prevent chunk-load errors
@@ -663,8 +664,10 @@ function FitnessAppContent() {
         style={{
           paddingTop: currentView === "admin"
             ? "env(safe-area-inset-top, 0px)"
-            : "calc(5rem + env(safe-area-inset-top, 0px))",
-          paddingBottom: "calc(4rem + env(safe-area-inset-bottom, 0px))"
+            : "calc(var(--afh-header-h, 3.5rem) + env(safe-area-inset-top, 0px))",
+          paddingBottom: currentView === "admin"
+            ? "env(safe-area-inset-bottom, 0px)"
+            : "calc(var(--afh-bottom-clearance, 6.5rem) + env(safe-area-inset-bottom, 0px))"
         }}
       >
         <div
@@ -867,6 +870,11 @@ function FitnessAppContent() {
 
       {/* Persistent Floating Workout Rest Timer Overlay (Isolated so timer ticks don't re-render root app) */}
       <WorkoutTimerFloatingMount currentView={currentView} />
+
+      {/* Mobile-Only Floating Bottom Dock & Quick-Action Sheet */}
+      <React.Suspense fallback={null}>
+        <MobileBottomNav currentView={currentView} setView={handleSetView} />
+      </React.Suspense>
 
       {/* Network Connectivity & PWA Offline Status Indicator */}
       <React.Suspense fallback={null}>

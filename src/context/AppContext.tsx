@@ -19,6 +19,9 @@ import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFir
 import { AssetManifestService } from "../services/AssetManifestService";
 import { resolveAthleteTier, persistAthleteTier } from "../utils/athleteContext";
 import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isIOSDevice, isStandalonePWA, isInCrossOriginFrame } from "../utils/iosCompat";
+import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
+import { signInWithNativeGoogle, signInWithNativeApple, signOutNative } from "../platform/nativeAuth";
+import { purchaseNativePlan, restoreNativeIapPurchases, type NativeBillingPlan } from "../platform/nativeBilling";
 import { 
   UserProfile, 
   SavedWorkout, 
@@ -65,6 +68,7 @@ import { samplePopupTestimonials } from "../data/sampleTestimonials";
 import { queueWelcomeEmail, queueWorkoutSummaryEmail, queueBellyFatShredReminderEmail } from "../lib/mailTriggers";
 import { sendEmail } from "../services/emailNotificationService";
 import { isRestrictedHomeWorkout } from "../utils/adminWorkoutCleaner";
+import { sanitizeFormInstructions } from "../utils/formInstructions";
 
 export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
   "90_day_immortal": {
@@ -243,6 +247,7 @@ interface AppContextType {
   
   // Subscriptions & Payments
   upgradeWithPaystack: (reference: string, plan?: "monthly" | "yearly" | "multi") => Promise<UserProfile | void>;
+  syncNativeIapSubscription: (opts: { plan?: "monthly" | "yearly" | "multi"; restoreOnly?: boolean }) => Promise<{ cancelled?: boolean; restored: boolean; profile?: UserProfile }>;
   cancelSubscription: () => Promise<void>;
   
   // AI Coach Chat
@@ -3276,6 +3281,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!auth) {
       throw new Error("Authentication service is not configured yet.");
     }
+    if (isCapacitorNative()) {
+      try {
+        localStorage.removeItem("fit_explicitly_logged_out");
+        const nativeCred = await signInWithNativeGoogle(auth);
+        if (nativeCred && nativeCred.user) {
+          let isNewSignUp = false;
+          try {
+            const userDocRef = doc(db, "users", nativeCred.user.uid);
+            const snap = await getDoc(userDocRef);
+            if (!snap.exists() || snap.data()?.onboarded === false) {
+              isNewSignUp = true;
+            }
+          } catch (e) {
+            console.warn("Could not check user doc during native Google login:", e);
+          }
+          await processAuthSuccess(nativeCred.user, undefined, true, isNewSignUp);
+          return;
+        }
+      } catch (err: any) {
+        const info = describeAuthError(err, "google");
+        setAuthError(info);
+        throw new Error(info.message);
+      }
+    }
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({
       prompt: 'select_account'
@@ -3331,6 +3360,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     if (!auth) {
       throw new Error("Authentication service is not configured yet.");
+    }
+    if (isCapacitorNative()) {
+      try {
+        localStorage.removeItem("fit_explicitly_logged_out");
+        const nativeCred = await signInWithNativeApple(auth);
+        if (nativeCred && nativeCred.user) {
+          let isNewSignUp = false;
+          try {
+            const userDocRef = doc(db, "users", nativeCred.user.uid);
+            const snap = await getDoc(userDocRef);
+            if (!snap.exists() || snap.data()?.onboarded === false) {
+              isNewSignUp = true;
+            }
+          } catch (e) {
+            console.warn("Could not check user doc during native Apple login:", e);
+          }
+          await processAuthSuccess(nativeCred.user, undefined, true, isNewSignUp);
+          return;
+        }
+      } catch (err: any) {
+        const info = describeAuthError(err, "apple");
+        setAuthError(info);
+        throw new Error(info.message);
+      }
     }
     const provider = new OAuthProvider('apple.com');
     provider.addScope('email');
@@ -3460,6 +3513,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("fit_attempted_view");
     clearFirebaseIdToken();
     try {
+      await signOutNative();
       if (auth) await signOut(auth);
     } catch (e) {
       console.warn("SignOut notice:", e);
@@ -3930,6 +3984,63 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     } catch (err: any) {
       console.warn("Paystack verification issue:", err?.message || err);
       throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const syncNativeIapSubscription = async (opts: { plan?: "monthly" | "yearly" | "multi"; restoreOnly?: boolean }): Promise<{ cancelled?: boolean; restored: boolean; profile?: UserProfile }> => {
+    const currentUid = user?.uid || auth?.currentUser?.uid;
+    if (!currentUid) {
+      throw new Error("Please sign in to complete or restore your membership.");
+    }
+
+    setLoading(true);
+    try {
+      let productIdentifier: string | undefined;
+      if (opts.restoreOnly) {
+        const restoreRes = await restoreNativeIapPurchases(currentUid);
+        if (!restoreRes.hasActiveEntitlement) {
+          return { restored: false };
+        }
+        productIdentifier = restoreRes.productIdentifier;
+      } else {
+        const chosenPlan: NativeBillingPlan = opts.plan || "monthly";
+        const purchaseRes = await purchaseNativePlan(chosenPlan, currentUid);
+        if (purchaseRes.cancelled) {
+          return { cancelled: true, restored: false };
+        }
+        productIdentifier = purchaseRes.productIdentifier;
+      }
+
+      const idToken = await getFirebaseIdToken();
+      if (!idToken) {
+        throw new Error("Authentication session expired. Please sign in again.");
+      }
+
+      const verifyRes = await fetch("/api/payments/iap/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({
+          plan: opts.plan || "monthly",
+          productIdentifier,
+          platform: getNativePlatform()
+        })
+      });
+      const payload = await verifyRes.json();
+      if (!verifyRes.ok || !payload.success) {
+        throw new Error(payload.error || "Unable to verify App Store / Google Play subscription.");
+      }
+      if (!payload.hasActiveSubscription || !payload.profile) {
+        return { restored: false };
+      }
+
+      const verifiedProfile: UserProfile = payload.profile;
+      await syncUserToStorageAndPlatform(verifiedProfile);
+      return { restored: true, profile: verifiedProfile };
     } finally {
       setLoading(false);
     }
@@ -5105,6 +5216,9 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       const mediaVal = updates.customMediaUrl || updates.gifUrl || updates.imageUrl;
       const normalizedUpdates: Partial<Exercise> = {
         ...updates,
+        ...(updates.formInstructions !== undefined
+          ? { formInstructions: sanitizeFormInstructions(updates.formInstructions) }
+          : {}),
         ...(mediaVal ? { customMediaUrl: mediaVal, gifUrl: mediaVal, imageUrl: mediaVal } : {})
       };
 
@@ -5314,6 +5428,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         `Execute ${workoutName || "the exercise"} through the full range of motion.`,
         `Hold contraction at peak for 1 second, then lower under control.`
       ],
+      formInstructions: sanitizeFormInstructions(cleanWorkoutPayload.formInstructions),
       equipment: cleanWorkoutPayload.equipment && cleanWorkoutPayload.equipment.length > 0 ? cleanWorkoutPayload.equipment : ["Bodyweight"],
       commonMistakes: cleanWorkoutPayload.commonMistakes || ["Rushing the movement or using excessive momentum."],
       safetyTips: cleanWorkoutPayload.safetyTips || ["Maintain a neutral spine and controlled breathing."],
@@ -5991,6 +6106,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     updateProfilePicture,
     
     upgradeWithPaystack,
+    syncNativeIapSubscription,
     cancelSubscription,
     
     sendCoachMessage,
@@ -6088,6 +6204,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     deleteVitalsLogAction,
     updateProfilePicture,
     upgradeWithPaystack,
+    syncNativeIapSubscription,
     cancelSubscription,
     sendCoachMessage,
     clearCoachChat,

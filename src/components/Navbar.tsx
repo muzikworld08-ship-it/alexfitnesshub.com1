@@ -162,10 +162,10 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
         className="fixed top-0 left-0 right-0 z-40 bg-white border-b border-[#E8E8E8] shadow-sm flex items-center w-full max-w-full"
         style={{
           paddingTop: "env(safe-area-inset-top, 0px)",
-          height: "calc(5rem + env(safe-area-inset-top, 0px))"
+          height: "calc(var(--afh-header-h, 3.5rem) + env(safe-area-inset-top, 0px))"
         }}
       >
-        <div className="max-w-[1400px] mx-auto w-full px-3 sm:px-6 flex items-center justify-between h-20 gap-2 sm:gap-4 overflow-hidden min-w-0">
+        <div className="max-w-[1400px] mx-auto w-full px-3 sm:px-6 flex items-center justify-between h-14 md:h-20 gap-2 sm:gap-4 overflow-hidden min-w-0">
           
           {/* Logo Left */}
           <div className="flex items-center shrink-0">
@@ -218,7 +218,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
             <button
               id="top-hamburger-menu-button"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl border transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 shrink-0 z-20 shadow-sm ${
+              className={`px-2.5 py-1.5 sm:px-4 sm:py-2.5 min-h-[40px] rounded-xl border transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 z-20 shadow-sm ${
                 isMenuOpen 
                   ? "bg-[#E53935] text-white border-[#E53935] shadow-md ring-2 ring-red-300" 
                   : "bg-slate-900 hover:bg-slate-800 text-white border-slate-900 hover:border-slate-800"
@@ -578,7 +578,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="fixed top-22 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)] bg-slate-950 text-white border-2 border-red-500 rounded-2xl shadow-2xl p-4 flex items-center gap-3.5"
+            className="fixed top-16 md:top-22 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)] bg-slate-950 text-white border-2 border-red-500 rounded-2xl shadow-2xl p-4 flex items-center gap-3.5"
           >
             <div className="p-2 rounded-xl bg-red-600/20 border border-red-500/40 text-red-400 shrink-0">
               <Crown className="w-5 h-5 text-amber-400" />

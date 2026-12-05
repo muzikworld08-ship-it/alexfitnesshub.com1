@@ -1,6 +1,7 @@
 import { Exercise } from "../data/exercises";
 import { ChallengeExerciseItem, DayWorkoutMeta, DayExecutionPlan } from "../types/challengeEngine";
 import { isWomenWorkoutEligibleExercise, isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
+import { sanitizeFormInstructions } from "./formInstructions";
 
 /**
  * Checks whether an exercise is primarily a Chest movement.
@@ -495,6 +496,7 @@ export function exerciseToChallengeItem(
 
   return {
     id: `${programId}_d${dayNumber}_${ex.id || index + 1}`,
+    exerciseId: ex.id,
     programId: programId as any,
     programName: programId,
     dayNumber,
@@ -514,6 +516,7 @@ export function exerciseToChallengeItem(
       `Execute deliberate contraction through the target range of motion.`,
       `Squeeze at peak contraction and return under control.`
     ],
+    formInstructions: sanitizeFormInstructions(ex.formInstructions),
     restTime: ex.restTime || "60s",
     gifUrl: mediaUrl,
     imageUrl: mediaUrl,

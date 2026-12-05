@@ -6,6 +6,7 @@ export interface Exercise {
   muscleGroups: string[];
   difficulty: "Beginner" | "Intermediate" | "Advanced";
   instructions: string[];
+  formInstructions?: string;
   equipment: string[];
   category: string;
   categories: string[];

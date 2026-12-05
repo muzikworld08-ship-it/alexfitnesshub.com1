@@ -5,8 +5,10 @@ import PageHero from "./PageHero";
 import { 
   Apple, Flame, Award, HelpCircle, Utensils, RotateCcw, 
   Sparkles, Check, ChevronRight, CheckCircle2, ChevronDown,
-  Camera, UploadCloud, TrendingUp, PlusCircle, Droplet
+  Camera, UploadCloud, TrendingUp, PlusCircle, Droplet, Image as ImageIcon
 } from "lucide-react";
+import { isCapacitorNative } from "../platform/apiClient";
+import { captureNativePhoto } from "../platform/nativeMedia";
 
 interface SeedMeal {
   name: string;
@@ -62,6 +64,21 @@ export default function NutritionView() {
       setAnalyzerError("Failed to convert the selected food image.");
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleNativeFoodPhoto = async (mode: "camera" | "gallery") => {
+    setAnalyzerError("");
+    try {
+      const captured = await captureNativePhoto(mode, "food_snap");
+      if (!captured) return;
+      setAnalyzerImageName(captured.fileName);
+      setAnalyzerImage({
+        data: captured.base64,
+        mimeType: captured.mimeType
+      });
+    } catch (err: any) {
+      setAnalyzerError(err?.message || "Unable to access camera or photos.");
+    }
   };
 
   const handleAnalyzeFood = async () => {
@@ -497,21 +514,49 @@ export default function NutritionView() {
               {/* Upload image slot */}
               <div>
                 <label className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Or Snap / Upload Food Image</label>
-                <div className="relative border border-dashed border-slate-200 rounded-xl p-4 text-center bg-slate-50/50 hover:bg-slate-50 transition duration-150">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                  <div className="flex flex-col items-center justify-center gap-1">
-                    <UploadCloud className="w-6 h-6 text-slate-400" />
-                    <span className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">
-                      {analyzerImageName ? `Selected: ${analyzerImageName}` : "Click to snap or drag food photo"}
-                    </span>
-                    <span className="text-[9px] text-slate-400">Supports PNG, JPG (Max 5MB)</span>
+                {isCapacitorNative() ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleNativeFoodPhoto("camera")}
+                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold cursor-pointer hover:bg-slate-800 transition"
+                      >
+                        <Camera className="w-4 h-4 text-rose-400" />
+                        Take Food Photo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleNativeFoodPhoto("gallery")}
+                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-[11px] font-bold cursor-pointer hover:bg-slate-50 transition"
+                      >
+                        <ImageIcon className="w-4 h-4 text-[#C0392B]" />
+                        Photo Library
+                      </button>
+                    </div>
+                    {analyzerImageName && (
+                      <p className="text-[11px] text-emerald-600 font-medium truncate">
+                        Selected: {analyzerImageName}
+                      </p>
+                    )}
                   </div>
-                </div>
+                ) : (
+                  <div className="relative border border-dashed border-slate-200 rounded-xl p-4 text-center bg-slate-50/50 hover:bg-slate-50 transition duration-150">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                    <div className="flex flex-col items-center justify-center gap-1">
+                      <UploadCloud className="w-6 h-6 text-slate-400" />
+                      <span className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">
+                        {analyzerImageName ? `Selected: ${analyzerImageName}` : "Click to snap or drag food photo"}
+                      </span>
+                      <span className="text-[9px] text-slate-400">Supports PNG, JPG (Max 5MB)</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

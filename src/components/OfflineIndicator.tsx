@@ -24,11 +24,11 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div
       id="offline-status-banner"
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 border border-slate-700 px-4 py-2.5 text-xs font-semibold text-white shadow-2xl animate-bounce"
+      className="fixed bottom-22 md:bottom-4 left-4 z-40 flex items-center gap-2 rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xl"
     >
-      <div className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-      <WifiOff className="w-4 h-4 text-amber-400" />
-      <span>Offline Mode — Cached data is active</span>
+      <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+      <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
+      <span>Offline Mode — Cached workout pack active</span>
     </div>
   );
 };

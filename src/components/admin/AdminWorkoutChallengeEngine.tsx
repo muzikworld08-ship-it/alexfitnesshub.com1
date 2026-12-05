@@ -40,6 +40,7 @@ import AddWorkoutModal from "./AddWorkoutModal";
 import EditWorkoutDrillModal from "./EditWorkoutDrillModal";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { subscribeScheduleOverrides } from "../../utils/scheduleOverridesStore";
+import { sanitizeFormInstructions, resolveExerciseFormInstructions } from "../../utils/formInstructions";
 
 interface CardioProtocolState {
   isCardio: boolean;
@@ -189,7 +190,7 @@ const PROGRAM_CANONICAL_SPLITS: Record<string, Record<number, { title: string; f
 };
 
 export default function AdminWorkoutChallengeEngine() {
-  const { exercises: libraryExercises, allChallenges, user, addWorkout, deleteWorkout, uploadExerciseMedia } = useApp();
+  const { exercises: libraryExercises, allChallenges, user, addWorkout, editExercise, deleteWorkout, uploadExerciseMedia } = useApp();
 
   // Selected Program & Mode
   const [selectedProgramId, setSelectedProgramId] = useState<string>("immortal_90");
@@ -615,13 +616,14 @@ export default function AdminWorkoutChallengeEngine() {
         ...ex,
         name,
         exerciseName: name,
+        formInstructions: resolveExerciseFormInstructions(ex, libraryExercises),
         gifUrl: gif || "",
         imageUrl: gif || ""
       });
     }
 
     return deduplicated;
-  }, [currentDayOverride, baseDayPlan, selectedDifficultyLevel]);
+  }, [currentDayOverride, baseDayPlan, selectedDifficultyLevel, libraryExercises]);
 
   // Sync state whenever selected day, cycle, or override changes
   useEffect(() => {
@@ -1088,6 +1090,7 @@ export default function AdminWorkoutChallengeEngine() {
           instructions: Array.isArray(newEx.instructions) && newEx.instructions.length > 0
             ? newEx.instructions
             : ["Execute movement with controlled tempo and strict posture."],
+          formInstructions: sanitizeFormInstructions(newEx.formInstructions),
           recommendedSets: String(newEx.sets || 3),
           recommendedReps: String(newEx.reps || "10-12"),
           restTime: newEx.restTime || "60s",
@@ -1114,6 +1117,7 @@ export default function AdminWorkoutChallengeEngine() {
       name,
       exerciseName: name,
       difficulty: assignedDiff,
+      formInstructions: sanitizeFormInstructions(newEx.formInstructions),
       gifUrl: assignedGif,
       imageUrl: assignedGif,
       customMediaUrl: assignedGif,
@@ -1144,8 +1148,10 @@ export default function AdminWorkoutChallengeEngine() {
     const cleanGif = (updatedEx as any).gifClearedByAdmin || !updatedEx.gifUrl
       ? ""
       : String(updatedEx.gifUrl).trim();
+    const sanitizedFormInstr = sanitizeFormInstructions(updatedEx.formInstructions);
     const stampedUpdatedEx: ChallengeExerciseItem = {
       ...updatedEx,
+      formInstructions: sanitizedFormInstr,
       gifUrl: cleanGif,
       imageUrl: cleanGif,
       customMediaUrl: cleanGif,
@@ -1165,6 +1171,12 @@ export default function AdminWorkoutChallengeEngine() {
     if (cleanGif && !["none", "deleted", "null"].includes(cleanGif.toLowerCase())) {
       try {
         await uploadExerciseMedia(targetId, cleanGif, "image");
+      } catch {}
+    }
+
+    if (editExercise && targetId && updatedEx.formInstructions !== undefined) {
+      try {
+        await editExercise(targetId, { formInstructions: sanitizedFormInstr });
       } catch {}
     }
 
@@ -1192,6 +1204,7 @@ export default function AdminWorkoutChallengeEngine() {
 
       const replacementItem: ChallengeExerciseItem = {
         id: `rep_${selectedProgramId}_${selectedDifficultyLevel}_d${effectiveDayNumber}_${Date.now()}`,
+        exerciseId: chosenEx.id || chosenEx.exerciseId,
         programId: selectedProgramId as any,
         programName: selectedProgramId,
         dayNumber: effectiveDayNumber,
@@ -1207,6 +1220,7 @@ export default function AdminWorkoutChallengeEngine() {
         instructions: chosenEx.instructions && chosenEx.instructions.length > 0 
           ? chosenEx.instructions 
           : targetToReplace.instructions,
+        formInstructions: sanitizeFormInstructions(chosenEx.formInstructions),
         restTime: targetToReplace.restTime || (assignedDiff === "Beginner" ? "60s" : (assignedDiff === "Advanced" ? "90s" : "45s")),
         gifUrl: finalGif,
         imageUrl: finalGif,
@@ -2757,6 +2771,11 @@ export default function AdminWorkoutChallengeEngine() {
                             </>
                           )}
                         </div>
+                        {sanitizeFormInstructions(exercise.formInstructions) && (
+                          <p className="text-[11px] text-neutral-300 mt-1 line-clamp-1 border-l-2 border-red-600 pl-2">
+                            {sanitizeFormInstructions(exercise.formInstructions)}
+                          </p>
+                        )}
                       </div>
                     </div>
 

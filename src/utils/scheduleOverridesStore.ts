@@ -1,3 +1,4 @@
+import { sanitizeFormInstructions } from "./formInstructions";
 // The canonical localStorage key for schedule overrides cache.
 // Per project requirement, this string must ONLY exist in this store file.
 const STORAGE_KEY = "fit_program_schedule_overrides";
@@ -461,7 +462,10 @@ export function updateExerciseInAllSchedules(
       ...(updates.recommendedSets ? { sets: updates.recommendedSets } : {}),
       ...(updates.recommendedReps ? { reps: updates.recommendedReps } : {}),
       ...(updates.restTime ? { restTime: updates.restTime } : {}),
-      ...(updates.category ? { category: updates.category } : {})
+      ...(updates.category ? { category: updates.category } : {}),
+      ...(updates.formInstructions !== undefined
+        ? { formInstructions: sanitizeFormInstructions(updates.formInstructions) }
+        : {})
     };
   };
 

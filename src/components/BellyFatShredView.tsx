@@ -17,6 +17,8 @@ import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
 import { bellyFatCardioCircuit } from "../data/homeWorkouts";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import HomeWorkoutPlayer from "./HomeWorkoutPlayer";
+import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
+import { SequentialWorkoutExercise } from "../utils/sequentialWorkoutPlayer";
 import GlobalSkeletonLoader, { DashboardSkeleton } from "./SkeletonLoader";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
@@ -41,6 +43,7 @@ import { ChallengeExerciseItem } from "../types/challengeEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { getScheduleOverrides, setScheduleOverridesFromAdmin, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
+import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
 
 // High-fidelity local types
 interface WeightEntry {
@@ -334,6 +337,7 @@ const getWorkoutForWeekAndDay = (
   const calBurn = `${enginePlan.meta.estimatedCalories || 480} kcal estimated`;
 
   const exerciseMediaMap: Record<string, string> = {};
+  const exerciseFormMap: Record<string, string> = {};
   const drills: string[] = [];
   const exercisesList: string[] = [];
 
@@ -343,6 +347,10 @@ const getWorkoutForWeekAndDay = (
     const lower = cleanName.toLowerCase();
     if (ex.gifUrl !== undefined) {
       exerciseMediaMap[lower] = ex.gifUrl;
+    }
+    const sanitizedInstr = sanitizeFormInstructions((ex as any).formInstructions);
+    if (sanitizedInstr) {
+      exerciseFormMap[lower] = sanitizedInstr;
     }
     exercisesList.push(cleanName);
     const setsStr = ex.sets || 3;
@@ -422,6 +430,7 @@ const getWorkoutForWeekAndDay = (
     },
     exercisesList: exercisesList.length > 0 ? exercisesList : drills.map(d => d.split(":")[0]),
     exerciseMediaMap,
+    exerciseFormMap,
     isCardioDay,
     isRestDay
   };
@@ -770,6 +779,8 @@ export default function BellyFatShredView() {
   const [guideTimerSeconds, setGuideTimerSeconds] = useState<number>(0);
   const [guideTimerRunning, setGuideTimerRunning] = useState<boolean>(false);
   const [completedGuideDrills, setCompletedGuideDrills] = useState<Record<string, boolean>>({});
+  const [workoutPlayerIndex, setWorkoutPlayerIndex] = useState<number>(0);
+  const [guidePlayerIndex, setGuidePlayerIndex] = useState<number>(0);
 
   // Default weight / waist if history empty
   const defaultWeight = user?.weight || 80;
@@ -1056,6 +1067,66 @@ export default function BellyFatShredView() {
       athleteLevel
     );
   }, [resolvedWeek, resolvedDay, centralizedExercises, bellyOverrides, athleteLevel]);
+
+  const shredScheduleData = useMemo(() => {
+    type ShredPlayerExercise = SequentialWorkoutExercise & {
+      drillId: string;
+      intensity: string;
+      caloriesEst: string;
+      sectionKey: string;
+    };
+
+    const rawSections = [
+      { key: "warmup", stepIndex: 0, title: "01. Warm-Up Mobility", label: "01 • Warm-Up", drills: workoutInfo.warmup },
+      { key: "core", stepIndex: 1, title: "02. Midsection Compression", label: "02 • Midsection", drills: workoutInfo.core },
+      { key: "hiit", stepIndex: 2, title: "03. Metabolic HIIT", label: "03 • HIIT Burn", drills: workoutInfo.hiit },
+      { key: "strength", stepIndex: 3, title: "04. Compound Strength", label: "04 • Strength", drills: workoutInfo.strength },
+      { key: "fullBodyCircuit", stepIndex: 4, title: "05. Finisher & 12-3-30", label: "05 • Finisher", drills: workoutInfo.fullBodyCircuit },
+      { key: "cooldown", stepIndex: 5, title: "06. Recovery Cooldown", label: "06 • Cooldown", drills: workoutInfo.cooldown }
+    ];
+
+    const playerExercises: ShredPlayerExercise[] = [];
+    const sections: Array<{ key: string; title: string; label: string; count: number; startIndex: number }> = [];
+
+    for (const sec of rawSections) {
+      if (!Array.isArray(sec.drills) || sec.drills.length === 0) continue;
+      const startIndex = playerExercises.length;
+      sections.push({
+        key: sec.key,
+        title: sec.title,
+        label: sec.label,
+        count: sec.drills.length,
+        startIndex
+      });
+      sec.drills.forEach((drill, idx) => {
+        const details = parseDrillDetails(drill, sec.key);
+        const overrideUrl = workoutInfo.exerciseMediaMap?.[drill] || workoutInfo.exerciseMediaMap?.[details.name];
+        const authentic = resolveAuthenticExercise(details.libName || details.name, overrideUrl);
+        playerExercises.push({
+          id: `step_${sec.stepIndex}_drill_${idx}`,
+          drillId: `step_${sec.stepIndex}_drill_${idx}`,
+          name: authentic.name,
+          sectionLabel: sec.label,
+          sectionKey: sec.key,
+          reps: details.prescription,
+          muscleGroups: details.muscles,
+          instructions: details.coachingCue,
+          formInstructions:
+            (workoutInfo as any).exerciseFormMap?.[details.name.toLowerCase()] ||
+            (workoutInfo as any).exerciseFormMap?.[(details.libName || "").toLowerCase()] ||
+            resolveExerciseFormInstructions(
+              { name: authentic.name, exerciseName: details.libName || details.name },
+              centralizedExercises
+            ),
+          mediaUrl: overrideUrl !== undefined ? overrideUrl : authentic.gifUrl,
+          intensity: details.intensity,
+          caloriesEst: details.caloriesEst
+        });
+      });
+    }
+
+    return { exercises: playerExercises, sections };
+  }, [workoutInfo, centralizedExercises]);
 
   const isRunScheduled = workoutInfo.isCardioDay;
   const isLemonScheduled = resolvedDay % 2 !== 0 && resolvedDay <= 5;
@@ -2065,40 +2136,55 @@ export default function BellyFatShredView() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                        {(activeGuideStep === 0 ? workoutInfo.warmup :
-                          activeGuideStep === 1 ? workoutInfo.core :
-                          activeGuideStep === 2 ? workoutInfo.hiit :
-                          activeGuideStep === 3 ? workoutInfo.strength :
-                          activeGuideStep === 4 ? workoutInfo.fullBodyCircuit :
-                          workoutInfo.cooldown).map((drill, idx) => {
-                            const drillId = `step_${activeGuideStep}_drill_${idx}`;
-                            const isChecked = !!completedGuideDrills[drillId];
-                            const sectionName = activeGuideStep === 0 ? "Warm-Up" :
-                                                activeGuideStep === 1 ? "Midsection" :
-                                                activeGuideStep === 2 ? "HIIT" :
-                                                activeGuideStep === 3 ? "Strength" :
-                                                activeGuideStep === 4 ? "Finisher" : "Cooldown";
-                            const sectionType = activeGuideStep === 0 ? "warmup" :
-                                                activeGuideStep === 1 ? "core" :
-                                                activeGuideStep === 2 ? "hiit" :
-                                                activeGuideStep === 3 ? "strength" :
-                                                activeGuideStep === 4 ? "fullBodyCircuit" : "cooldown";
-                            return (
-                              <BoldDrillCard
-                                key={idx}
-                                drill={drill}
-                                sectionType={sectionType}
-                                sectionTitle={sectionName}
-                                stepNumber={`0${activeGuideStep + 1}`}
-                                drillIndex={idx}
-                                isDark={isDark}
-                                isCompleted={isChecked}
-                                onToggleComplete={() => handleToggleGuideDrill(drillId)}
-                              />
-                            );
-                        })}
-                      </div>
+                      <SequentialWorkoutPlayer
+                        workoutKey={`belly-guide-${progress.currentWeek}-${progress.currentDay}-${activeGuideStep}`}
+                        workoutTitle={
+                          activeGuideStep === 0 ? "01. Warm-Up Mobility" :
+                          activeGuideStep === 1 ? "02. Midsection Compression" :
+                          activeGuideStep === 2 ? "03. Metabolic HIIT" :
+                          activeGuideStep === 3 ? "04. Compound Strength" :
+                          activeGuideStep === 4 ? "05. Finisher & 12-3-30" : "06. Recovery Cooldown"
+                        }
+                        subtitle={`Week ${progress.currentWeek} • Day ${progress.currentDay}`}
+                        exercises={shredScheduleData.exercises.filter((ex) =>
+                          ex.drillId.startsWith(`step_${activeGuideStep}_drill_`)
+                        )}
+                        activeIndex={guidePlayerIndex}
+                        onActiveIndexChange={setGuidePlayerIndex}
+                        renderHeaderActions={(ex) => {
+                          const isChecked = !!completedGuideDrills[ex.drillId];
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleGuideDrill(ex.drillId)}
+                              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
+                                isChecked
+                                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                  : "bg-neutral-900 text-neutral-200 hover:bg-[#E53935] hover:text-white border border-neutral-700"
+                              }`}
+                            >
+                              {isChecked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Play className="w-3 h-3 fill-current" />}
+                              <span>{isChecked ? "Done" : "Check Off"}</span>
+                            </button>
+                          );
+                        }}
+                        renderExtraDetails={(ex) => (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                                Intensity
+                              </span>
+                              <span className="font-bold text-amber-400 uppercase">{ex.intensity}</span>
+                            </div>
+                            <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                                Est. Burn
+                              </span>
+                              <span className="font-bold text-emerald-400">{ex.caloriesEst}</span>
+                            </div>
+                          </div>
+                        )}
+                      />
                     </div>
 
                     {/* Next Section Upcoming Drills Preview Banner */}
@@ -2969,235 +3055,79 @@ export default function BellyFatShredView() {
                 />
               </div>
             ) : (
-              <>
-            {/* SECTION 01: WARM-UP MOBILITY */}
-            {workoutInfo.warmup.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] font-mono text-[#D32F2F] font-black uppercase tracking-widest block">
-                    SECTION 01 • CARDIOVASCULAR & SPINAL PREP
-                  </span>
-                  <h3 className={`text-xl font-black uppercase font-display tracking-tight ${textPrimary}`}>
-                    01. Warm-Up Mobility (5-8 Mins)
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase hidden sm:block">
-                  {workoutInfo.warmup.length} Target Drills
-                </span>
-              </div>
+              <div className="space-y-4">
+                {shredScheduleData.sections.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {shredScheduleData.sections.map((sec) => {
+                      const activeEx = shredScheduleData.exercises[workoutPlayerIndex];
+                      const isCurrentSection = activeEx?.sectionKey === sec.key;
+                      return (
+                        <button
+                          key={sec.key}
+                          type="button"
+                          onClick={() => setWorkoutPlayerIndex(sec.startIndex)}
+                          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition cursor-pointer touch-manipulation border ${
+                            isCurrentSection
+                              ? "bg-[#E53935] text-white border-[#E53935] shadow-sm"
+                              : isDark
+                              ? "bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800"
+                              : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
+                          }`}
+                        >
+                          {sec.label} ({sec.count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
-              <div className="flex flex-col space-y-6 max-w-3xl mx-auto w-full">
-                {workoutInfo.warmup.map((drill, idx) => {
-                  const drillId = `step_0_drill_${idx}`;
-                  return (
-                    <BoldDrillCard
-                      key={drillId}
-                      drill={drill}
-                      sectionType="warmup"
-                      sectionTitle="Warm-Up"
-                      stepNumber="01"
-                      drillIndex={idx}
-                      isDark={isDark}
-                      isCompleted={!!completedGuideDrills[drillId]}
-                      onToggleComplete={() => handleToggleGuideDrill(drillId)}
-                    />
-                  );
-                })}
+                <SequentialWorkoutPlayer
+                  workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}`}
+                  workoutTitle={workoutInfo.title}
+                  subtitle={`Week ${progress.currentWeek} • Day ${progress.currentDay}`}
+                  exercises={shredScheduleData.exercises}
+                  activeIndex={workoutPlayerIndex}
+                  onActiveIndexChange={setWorkoutPlayerIndex}
+                  onCompleteWorkout={handleToggleWorkout}
+                  completeWorkoutLabel={`Finish Week ${progress.currentWeek} Day ${progress.currentDay}`}
+                  isWorkoutCompleted={progress.completedWorkouts.includes(
+                    `week_${progress.currentWeek}_day_${progress.currentDay}`
+                  )}
+                  renderHeaderActions={(ex) => {
+                    const isChecked = !!completedGuideDrills[ex.drillId];
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleGuideDrill(ex.drillId)}
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
+                          isChecked
+                            ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                            : "bg-neutral-900 text-neutral-200 hover:bg-[#E53935] hover:text-white border border-neutral-700"
+                        }`}
+                      >
+                        {isChecked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Play className="w-3 h-3 fill-current" />}
+                        <span>{isChecked ? "Done" : "Check Off"}</span>
+                      </button>
+                    );
+                  }}
+                  renderExtraDetails={(ex) => (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                          Intensity
+                        </span>
+                        <span className="font-bold text-amber-400 uppercase">{ex.intensity}</span>
+                      </div>
+                      <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                          Est. Burn
+                        </span>
+                        <span className="font-bold text-emerald-400">{ex.caloriesEst}</span>
+                      </div>
+                    </div>
+                  )}
+                />
               </div>
-            </div>
-            )}
-
-            {/* SECTION 02: MIDSECTION COMPRESSION */}
-            {workoutInfo.core.length > 0 && (
-            <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] font-mono text-[#D32F2F] font-black uppercase tracking-widest block">
-                    SECTION 02 • TRANSVERSE & INNER CORE
-                  </span>
-                  <h3 className={`text-xl font-black uppercase font-display tracking-tight ${textPrimary}`}>
-                    02. Midsection Compression (10 Mins)
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase hidden sm:block">
-                  {workoutInfo.core.length} Target Drills
-                </span>
-              </div>
-
-              <div className="flex flex-col space-y-6 max-w-3xl mx-auto w-full">
-                {workoutInfo.core.map((drill, idx) => {
-                  const drillId = `step_1_drill_${idx}`;
-                  return (
-                    <BoldDrillCard
-                      key={drillId}
-                      drill={drill}
-                      sectionType="core"
-                      sectionTitle="Midsection"
-                      stepNumber="02"
-                      drillIndex={idx}
-                      isDark={isDark}
-                      isCompleted={!!completedGuideDrills[drillId]}
-                      onToggleComplete={() => handleToggleGuideDrill(drillId)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            )}
-
-            {/* SECTION 03: METABOLIC HIIT INTERVALS */}
-            {workoutInfo.hiit.length > 0 && (
-            <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] font-mono text-[#D32F2F] font-black uppercase tracking-widest block">
-                    SECTION 03 • HIGH VELOCITY CALORIE ACCELERATION
-                  </span>
-                  <h3 className={`text-xl font-black uppercase font-display tracking-tight ${textPrimary}`}>
-                    03. Metabolic HIIT Intervals (15-20 Mins)
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase hidden sm:block">
-                  {workoutInfo.hiit.length} Target Drills
-                </span>
-              </div>
-
-              <div className="flex flex-col space-y-6 max-w-3xl mx-auto w-full">
-                {workoutInfo.hiit.map((drill, idx) => {
-                  const drillId = `step_2_drill_${idx}`;
-                  return (
-                    <BoldDrillCard
-                      key={drillId}
-                      drill={drill}
-                      sectionType="hiit"
-                      sectionTitle="HIIT Burn"
-                      stepNumber="03"
-                      drillIndex={idx}
-                      isDark={isDark}
-                      isCompleted={!!completedGuideDrills[drillId]}
-                      onToggleComplete={() => handleToggleGuideDrill(drillId)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            )}
-
-            {/* SECTION 04: COMPOUND OVERLOAD STRENGTH */}
-            {workoutInfo.strength.length > 0 && (
-            <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] font-mono text-[#D32F2F] font-black uppercase tracking-widest block">
-                    SECTION 04 • LARGE MUSCLE RECRUITMENT
-                  </span>
-                  <h3 className={`text-xl font-black uppercase font-display tracking-tight ${textPrimary}`}>
-                    04. Compound Overload Strength (20 Mins)
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase hidden sm:block">
-                  {workoutInfo.strength.length} Target Drills
-                </span>
-              </div>
-
-              <div className="flex flex-col space-y-6 max-w-3xl mx-auto w-full">
-                {workoutInfo.strength.map((drill, idx) => {
-                  const drillId = `step_3_drill_${idx}`;
-                  return (
-                    <BoldDrillCard
-                      key={drillId}
-                      drill={drill}
-                      sectionType="strength"
-                      sectionTitle="Compound Strength"
-                      stepNumber="04"
-                      drillIndex={idx}
-                      isDark={isDark}
-                      isCompleted={!!completedGuideDrills[drillId]}
-                      onToggleComplete={() => handleToggleGuideDrill(drillId)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            )}
-
-            {/* SECTION 05: FULL-BODY FINISHER & 12-3-30 */}
-            {workoutInfo.fullBodyCircuit.length > 0 && (
-            <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] font-mono text-[#D32F2F] font-black uppercase tracking-widest block">
-                    SECTION 05 • INCLINE METABOLIC FINISHER
-                  </span>
-                  <h3 className={`text-xl font-black uppercase font-display tracking-tight ${textPrimary}`}>
-                    05. Full-Body Finisher & 12-3-30 (15-45 Mins)
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase hidden sm:block">
-                  {workoutInfo.fullBodyCircuit.length} Target Drills
-                </span>
-              </div>
-
-              <div className="flex flex-col space-y-6 max-w-3xl mx-auto w-full">
-                {workoutInfo.fullBodyCircuit.map((drill, idx) => {
-                  const drillId = `step_4_drill_${idx}`;
-                  return (
-                    <BoldDrillCard
-                      key={drillId}
-                      drill={drill}
-                      sectionType="fullBodyCircuit"
-                      sectionTitle="Metabolic Finisher"
-                      stepNumber="05"
-                      drillIndex={idx}
-                      isDark={isDark}
-                      isCompleted={!!completedGuideDrills[drillId]}
-                      onToggleComplete={() => handleToggleGuideDrill(drillId)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            )}
-
-            {/* SECTION 06: RECOVERY COOLDOWN */}
-            {workoutInfo.cooldown.length > 0 && (
-            <div className="space-y-4 pt-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[9px] font-mono text-[#D32F2F] font-black uppercase tracking-widest block">
-                    SECTION 06 • PARASYMPATHETIC FLUSH
-                  </span>
-                  <h3 className={`text-xl font-black uppercase font-display tracking-tight ${textPrimary}`}>
-                    06. Recovery Cooldown (5 Mins)
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase hidden sm:block">
-                  {workoutInfo.cooldown.length} Target Drills
-                </span>
-              </div>
-
-              <div className="flex flex-col space-y-6 max-w-3xl mx-auto w-full">
-                {workoutInfo.cooldown.map((drill, idx) => {
-                  const drillId = `step_5_drill_${idx}`;
-                  return (
-                    <BoldDrillCard
-                      key={drillId}
-                      drill={drill}
-                      sectionType="cooldown"
-                      sectionTitle="Cooldown"
-                      stepNumber="06"
-                      drillIndex={idx}
-                      isDark={isDark}
-                      isCompleted={!!completedGuideDrills[drillId]}
-                      onToggleComplete={() => handleToggleGuideDrill(drillId)}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-            )}
-            </>
             )}
 
             {/* Modifications & Intensity Scaling panel */}
@@ -3500,108 +3430,116 @@ export default function BellyFatShredView() {
                 </div>
               )}
 
-              {/* Grid content */}
-              <div className={`grid md:grid-cols-2 gap-6 ${user.subscriptionStatus !== "premium" && user.role !== "admin" ? "blur-md select-none pointer-events-none opacity-35" : ""}`}>
-                {bellyFatCardioCircuit.exercises.length === 0 && (
-                  <div className="col-span-full py-16 px-6 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-slate-50/50 dark:bg-slate-900/30">
+              {/* Sequential Single-Exercise Circuit Player */}
+              <div className={user.subscriptionStatus !== "premium" && user.role !== "admin" ? "blur-md select-none pointer-events-none opacity-35" : ""}>
+                {bellyFatCardioCircuit.exercises.length === 0 ? (
+                  <div className="py-16 px-6 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-slate-50/50 dark:bg-slate-900/30">
                     <p className={`text-sm font-bold uppercase tracking-wider ${textPrimary}`}>No Pre-Existing Exercises Loaded</p>
                     <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
                       Legacy default exercises and GIFs have been cleared. As admin uploads exercises, they will appear dynamically here.
                     </p>
                   </div>
+                ) : (
+                  <SequentialWorkoutPlayer
+                    workoutKey="belly-fat-home-cardio-circuit"
+                    workoutTitle={bellyFatCardioCircuit.title || "Belly Fat Home Cardio Circuit"}
+                    subtitle="Zero-Equipment Fat Burn"
+                    exercises={bellyFatCardioCircuit.exercises.map(
+                      (exercise): SequentialWorkoutExercise & {
+                        caloriesEst: string;
+                        beginnerMod: string;
+                        advancedVar: string;
+                        safetyTips: string;
+                      } => {
+                        const auth = resolveAuthenticExercise(
+                          exercise.name || exercise.mediaName,
+                          (exercise as any).gifUrl
+                        );
+                        return {
+                          id: exercise.id,
+                          name: auth.name,
+                          mediaUrl: auth.gifUrl,
+                          reps:
+                            typeof exercise.duration === "number"
+                              ? `${exercise.duration}s`
+                              : String(exercise.duration || ""),
+                          muscleGroups: Array.isArray(exercise.muscles) ? exercise.muscles : ["Full Body"],
+                          instructions: Array.isArray(exercise.instructions)
+                            ? exercise.instructions
+                            : typeof exercise.instructions === "string" && (exercise.instructions as string).trim()
+                            ? [exercise.instructions]
+                            : ["Execute movement with controlled tempo and proper alignment."],
+                          formInstructions: resolveExerciseFormInstructions(
+                            {
+                              id: exercise.id,
+                              name: auth.name,
+                              exerciseName: exercise.name || exercise.mediaName,
+                              formInstructions: (exercise as any).formInstructions
+                            },
+                            centralizedExercises
+                          ),
+                          caloriesEst: exercise.caloriesEst,
+                          beginnerMod: exercise.beginnerMod,
+                          advancedVar: exercise.advancedVar,
+                          safetyTips: Array.isArray(exercise.safetyTips)
+                            ? exercise.safetyTips.join(" ")
+                            : String(exercise.safetyTips || "Maintain controlled breathing and neutral spine alignment.")
+                        };
+                      }
+                    )}
+                    renderHeaderActions={(ex) => {
+                      const isFav = favoriteExercises.includes(ex.id);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => toggleFavoriteExercise(ex.id)}
+                          aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+                          className={`min-h-[40px] min-w-[40px] p-2 rounded-xl border transition cursor-pointer touch-manipulation flex items-center justify-center ${
+                            isFav
+                              ? "border-red-500/40 bg-red-500/15 text-[#E53935]"
+                              : "border-neutral-700 bg-neutral-900 text-neutral-300 hover:text-[#E53935]"
+                          }`}
+                        >
+                          <Heart className={`w-4 h-4 ${isFav ? "fill-current" : ""}`} />
+                        </button>
+                      );
+                    }}
+                    renderExtraDetails={(ex) => (
+                      <div className="space-y-3 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-1">
+                            <span className="text-[10px] font-mono font-bold uppercase text-emerald-400 block">
+                              Calorie Burn
+                            </span>
+                            <p className="text-neutral-200 font-semibold">{ex.caloriesEst}</p>
+                          </div>
+                          <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-1">
+                            <span className="text-[10px] font-mono font-bold uppercase text-amber-400 block">
+                              Beginner Mod
+                            </span>
+                            <p className="text-neutral-300">{ex.beginnerMod}</p>
+                          </div>
+                          <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-1">
+                            <span className="text-[10px] font-mono font-bold uppercase text-blue-400 block">
+                              Advanced Var
+                            </span>
+                            <p className="text-neutral-300">{ex.advancedVar}</p>
+                          </div>
+                        </div>
+
+                        <div className="p-3.5 rounded-2xl bg-red-950/25 border border-red-500/20 text-xs text-red-300 leading-relaxed flex gap-2 items-start">
+                          <Shield className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+                          <div>
+                            <strong className="uppercase font-mono text-[10px] text-[#E53935] block">
+                              Safety Cue
+                            </strong>
+                            <span>{ex.safetyTips}</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  />
                 )}
-                {bellyFatCardioCircuit.exercises.map((exercise, idx) => {
-                  const isFav = favoriteExercises.includes(exercise.id);
-                  const auth = resolveAuthenticExercise(exercise.name || exercise.mediaName, (exercise as any).gifUrl);
-                  return (
-                    <div key={exercise.id} className={`border rounded-3xl p-5 flex flex-col justify-between gap-4 ${cardBg} hover:shadow-xl transition-all duration-300`}>
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-start gap-4">
-                          <div className="space-y-1">
-                            <span className="text-[10px] font-mono text-slate-500 block uppercase font-black">Movement {idx + 1}</span>
-                            <h3 className={`text-lg font-black uppercase font-display leading-tight ${textPrimary}`}>
-                              {auth.name}
-                            </h3>
-                          </div>
-                          
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-mono text-emerald-500 bg-emerald-500/10 px-2.5 py-1 rounded-full uppercase font-black">
-                              {exercise.duration}
-                            </span>
-                            <button
-                              onClick={() => toggleFavoriteExercise(exercise.id)}
-                              className={`p-2 rounded-xl border transition ${
-                                isFav 
-                                  ? "border-red-500/30 bg-red-500/10 text-red-500" 
-                                  : "border-slate-200 text-slate-400 hover:text-red-500 hover:bg-slate-100:bg-slate-900"
-                              }`}
-                            >
-                              <Heart className={`w-4 h-4 ${isFav ? "fill-current" : ""}`} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Interactive Visual Media */}
-                        <div className="rounded-2xl overflow-hidden workout-media-frameless w-full aspect-video flex items-center justify-center relative shadow-md">
-                          <UnifiedExerciseMedia 
-                            exerciseName={auth.name} 
-                            mediaUrl={auth.gifUrl}
-                            className="w-full h-full object-contain workout-gif-display"
-                          />
-                          <div className="absolute top-2.5 left-2.5 px-2.5 py-1 bg-black/80 backdrop-blur-md rounded-lg text-[9px] font-mono font-bold text-white z-10 flex items-center gap-1 shadow-sm border border-white/10">
-                            <span>🔥</span>
-                            <span>{exercise.caloriesEst}</span>
-                          </div>
-                        </div>
-
-                        {/* Instructions */}
-                        <div className="space-y-1.5 pt-2">
-                          <span className="text-[10px] font-mono text-slate-500 uppercase font-bold block">Steps</span>
-                          <ol className="text-xs space-y-1 text-slate-600 list-decimal pl-4 leading-relaxed">
-                            {(Array.isArray(exercise.instructions)
-                              ? exercise.instructions
-                              : (typeof exercise.instructions === "string" && (exercise.instructions as string).trim()
-                                  ? [exercise.instructions]
-                                  : ["Execute movement with controlled tempo and proper alignment."])
-                            ).map((step, sIdx) => (
-                              <li key={sIdx}>{step}</li>
-                            ))}
-                          </ol>
-                        </div>
-
-                        {/* Muscle groups badges */}
-                        <div className="flex flex-wrap gap-1.5 pt-2">
-                          {(Array.isArray(exercise.muscles) ? exercise.muscles : ["Full Body"]).map((muscle, mIdx) => (
-                            <span key={mIdx} className="text-[9px] font-mono px-2 py-0.5 rounded bg-slate-200/60 text-slate-500 uppercase">
-                              {muscle}
-                            </span>
-                          ))}
-                        </div>
-
-                        {/* Variations and modifications bento blocks */}
-                        <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200 text-[11px] leading-relaxed">
-                          <div className="space-y-1">
-                            <span className="text-[9px] font-mono text-amber-500 font-bold block uppercase">Beginner Mod</span>
-                            <p className={textSecondary}>{exercise.beginnerMod}</p>
-                          </div>
-                          <div className="space-y-1">
-                            <span className="text-[9px] font-mono text-blue-500 font-bold block uppercase">Advanced Var</span>
-                            <p className={textSecondary}>{exercise.advancedVar}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Safety Alert block */}
-                      <div className="p-3 rounded-2xl bg-red-500/5 border border-red-500/10 text-[10px] text-red-500 leading-relaxed flex gap-2 items-start mt-2">
-                        <span className="text-xs shrink-0">🛡️</span>
-                        <div>
-                          <strong className="uppercase font-mono block">Safety Cue:</strong>
-                          {Array.isArray(exercise.safetyTips) ? exercise.safetyTips.join(" ") : String(exercise.safetyTips || "Maintain controlled breathing and neutral spine alignment.")}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             </div>
           </div>

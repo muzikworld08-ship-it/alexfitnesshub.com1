@@ -14,6 +14,9 @@ import {
 import { MyDigitalProductsView } from "./pdf/MyDigitalProductsView";
 import { uploadMediaToCloud } from "../utils/mediaStorageService";
 import { lazyWithRetry } from "../utils/lazyWithRetry";
+import { isCapacitorNative } from "../platform/apiClient";
+import { captureNativePhoto } from "../platform/nativeMedia";
+import MobileDashboardStrip from "./MobileDashboardStrip";
 
 // Lazy-load heavy workspace views so opening the dashboard never downloads all 9 tabs at once
 const WorkoutLibrary = lazyWithRetry(() => import("./WorkoutLibrary"), "DashWorkoutLibrary");
@@ -33,6 +36,7 @@ import PersistentDashboardTabs from "./PersistentDashboardTabs";
 import ContinueProgramTracker from "./ContinueProgramTracker";
 import ConsistencyStreakCounter from "./ConsistencyStreakCounter";
 import AppleHealthSyncCard from "./AppleHealthSyncCard";
+import OfflineMediaPackCard from "./OfflineMediaPackCard";
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveAthleteTier, resolveActiveProgramId } from "../utils/athleteContext";
@@ -123,6 +127,29 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
     }
   };
 
+  const handleAvatarClick = async () => {
+    if (!isCapacitorNative()) {
+      fileInputRef.current?.click();
+      return;
+    }
+    setProfileUploadError(null);
+    try {
+      const captured = await captureNativePhoto("gallery", "avatar");
+      if (!captured) return;
+      const permanentCloudUrl = await uploadMediaToCloud(
+        captured.file,
+        `avatar_${user?.uid || "guest"}`,
+        "image"
+      );
+      if (permanentCloudUrl) {
+        await updateProfilePicture(permanentCloudUrl);
+      }
+    } catch (err: any) {
+      console.error("Failed to update native profile picture:", err);
+      setProfileUploadError(err?.message || "Failed to upload image. Please try again.");
+    }
+  };
+
   // Active workspace tab out of the 13 sections
   // Defaulting to "workouts"
   const [activeTab, setActiveTab] = useState<string>("workouts");
@@ -169,7 +196,7 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
             className="hidden" 
           />
           <div 
-            onClick={() => fileInputRef.current?.click()}
+            onClick={handleAvatarClick}
             className="relative w-11 h-11 rounded-full group cursor-pointer overflow-hidden shadow-sm flex items-center justify-center shrink-0 border border-slate-200 bg-slate-100"
             title="Click to upload/change profile photo"
           >
@@ -217,6 +244,12 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
           </button>
         </div>
       </div>
+
+      <MobileDashboardStrip
+        setView={setView}
+        activityLogs={activityLogs}
+        userName={user?.displayName}
+      />
 
       {profileUploadError && (
         <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold flex items-center justify-between gap-2">
@@ -303,8 +336,11 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
           {/* Active Programs - Continue Where You Stopped Widget */}
           <ContinueProgramTracker onNavigate={setView} />
 
-          {/* Synchronized Apple Health & Web Health API Live Metric Card */}
-          <AppleHealthSyncCard onNavigate={setView} className="my-6" />
+          {/* Synchronized Apple Health & Offline Workout GIF Pack Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 my-6">
+            <AppleHealthSyncCard onNavigate={setView} />
+            <OfflineMediaPackCard />
+          </div>
 
           {/* Persistent sub-navigation tabs */}
           <PersistentDashboardTabs 

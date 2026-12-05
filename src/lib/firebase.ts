@@ -3,6 +3,7 @@ import { getAuth, setPersistence, browserLocalPersistence, browserSessionPersist
 import { initializeFirestore, getFirestore, setLogLevel } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import firebaseConfig from "../../firebase-applet-config.json";
+import { resolveApiUrl } from "../platform/apiClient";
 
 // Silence benign internal gRPC idle stream cancellation messages
 try {
@@ -464,6 +465,7 @@ export async function getFirebaseIdToken(forceRefresh: boolean = false): Promise
  * Automatically injects Firebase Bearer ID token and retries once with forceRefresh=true on 401.
  */
 export async function fetchWithFirebaseAuth(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const resolvedInput = typeof input === "string" ? resolveApiUrl(input) : input;
   const token = await getFirebaseIdToken(false);
   const headers = new Headers(init.headers || {});
   if (!headers.has("Content-Type")) {
@@ -473,7 +475,7 @@ export async function fetchWithFirebaseAuth(input: RequestInfo | URL, init: Requ
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  let res = await fetch(input, { ...init, headers });
+  let res = await fetch(resolvedInput, { ...init, headers });
   if (res.status === 401) {
     const refreshedToken = await getFirebaseIdToken(true);
     if (refreshedToken && refreshedToken !== token) {
@@ -482,7 +484,7 @@ export async function fetchWithFirebaseAuth(input: RequestInfo | URL, init: Requ
         retryHeaders.set("Content-Type", "application/json");
       }
       retryHeaders.set("Authorization", `Bearer ${refreshedToken}`);
-      res = await fetch(input, { ...init, headers: retryHeaders });
+      res = await fetch(resolvedInput, { ...init, headers: retryHeaders });
     }
   }
   return res;

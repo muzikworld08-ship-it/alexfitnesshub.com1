@@ -26,6 +26,13 @@ import { OptimizedImage } from "./OptimizedImage";
 import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../utils/mediaStorageService";
 import { resolveAdminMediaUrl } from "../lib/mediaStorage";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
+import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
+import { SequentialWorkoutExercise } from "../utils/sequentialWorkoutPlayer";
+import {
+  PUBLIC_INSTRUCTIONS_HEADING,
+  resolveExerciseFormInstructions,
+  sanitizeFormInstructions
+} from "../utils/formInstructions";
 
 // O(min(n,m))-space Levenshtein helper with O(1) length-diff fast reject for <= 1 typo matching
 function isWithinOneEdit(s1: string, s2: string): boolean {
@@ -2086,6 +2093,21 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 </div>
               </div>
 
+              {(() => {
+                const detailFormInstructions = resolveExerciseFormInstructions(activeExercise, exercises);
+                if (!detailFormInstructions) return null;
+                return (
+                  <div className="p-5 rounded-2xl bg-black border border-neutral-800 border-l-4 border-l-[#D32F2F] shadow-xs space-y-2">
+                    <h4 className="text-xs font-black text-[#E53935] uppercase tracking-widest font-mono">
+                      {PUBLIC_INSTRUCTIONS_HEADING}
+                    </h4>
+                    <p className="text-xs sm:text-sm text-white leading-relaxed whitespace-pre-line break-words font-medium">
+                      {detailFormInstructions}
+                    </p>
+                  </div>
+                );
+              })()}
+
               {/* 11 parameters in detail cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-5 rounded-2xl bg-white border border-[#ECECEC] shadow-xs">
@@ -2361,80 +2383,75 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               Exercise List
             </h2>
 
-            {/* Exercises Horizontal Cards Stack */}
-            <div className="space-y-4">
-              {(Array.isArray(activeWorkout.exercises) ? activeWorkout.exercises : []).map((workoutEx: any, index: number) => {
-                const exDetail = getOrCreateExercise(workoutEx.name, exercises);
-                const stableKey = exDetail?.id || workoutEx.id || `active-workout-${activeWorkout.id}-${workoutEx.name}-${index}`;
-                return (
-                  <div
-                    key={stableKey}
-                    className="bg-white border border-[#ECECEC] rounded-2xl p-6 transition-all duration-200 hover:shadow-sm flex flex-col md:flex-row justify-between items-stretch gap-6"
-                  >
-                    {/* Left Side: Info */}
-                    <div className="flex-1 flex flex-col justify-between text-left space-y-4">
-                      <div className="space-y-1">
-                        <span className="text-xs font-black uppercase text-red-500 tracking-wider block font-sans">
-                          EXERCISE {index + 1}
-                        </span>
-                        <h3 className="text-xl font-black text-slate-905 uppercase font-sans">
-                          {exDetail.name}
-                        </h3>
-                      </div>
+            {(() => {
+              const workoutEntries = (Array.isArray(activeWorkout.exercises) ? activeWorkout.exercises : []).map(
+                (workoutEx: any, index: number) => {
+                  const exDetail = getOrCreateExercise(workoutEx.name, exercises);
+                  const stableKey =
+                    exDetail?.id ||
+                    workoutEx.id ||
+                    `active-workout-${activeWorkout.id}-${workoutEx.name}-${index}`;
+                  const playerItem: SequentialWorkoutExercise & {
+                    exDetail: Exercise;
+                    equipmentText: string;
+                  } = {
+                    id: stableKey,
+                    name: exDetail.name,
+                    mediaUrl: exDetail.customMediaUrl,
+                    muscleGroups:
+                      Array.isArray(exDetail.muscleGroups) && exDetail.muscleGroups.length > 0
+                        ? exDetail.muscleGroups
+                        : Array.isArray(exDetail.musclesWorked) && exDetail.musclesWorked.length > 0
+                        ? exDetail.musclesWorked
+                        : activeWorkout.targetMuscle
+                        ? [activeWorkout.targetMuscle]
+                        : undefined,
+                    sets: workoutEx.sets || "2–3",
+                    reps: workoutEx.reps || "12",
+                    rest: workoutEx.rest || "30 Seconds",
+                    instructions: exDetail.instructions,
+                    formInstructions:
+                      sanitizeFormInstructions(workoutEx.formInstructions) ||
+                      resolveExerciseFormInstructions(exDetail, exercises),
+                    tip: exDetail.trainerTips?.[0],
+                    exDetail,
+                    equipmentText: Array.isArray(exDetail.equipment)
+                      ? exDetail.equipment.join(", ")
+                      : String(exDetail.equipment || "No Equipment")
+                  };
+                  return playerItem;
+                }
+              );
 
-                      {/* Details row from uploaded design */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-2 text-xs font-sans">
-                        <div>
-                          <span className="text-slate-400 block mb-0.5">Equipment</span>
-                          <span className="font-bold text-slate-800 uppercase">
-                            {Array.isArray(exDetail.equipment) ? exDetail.equipment.join(", ") : String(exDetail.equipment || "No Equipment")}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block mb-0.5">Sets</span>
-                          <span className="font-bold text-slate-800">
-                            {workoutEx.sets || "2–3"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block mb-0.5">Reps</span>
-                          <span className="font-bold text-slate-800">
-                            {workoutEx.reps || "12"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block mb-0.5">Rest</span>
-                          <span className="font-bold text-slate-800">
-                            {workoutEx.rest || "30 Seconds"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveExercise(exDetail)}
-                        className="text-[#C0392B] hover:text-[#A82E22] text-xs font-bold uppercase flex items-center gap-1 transition-colors self-start cursor-pointer pt-2"
-                      >
-                        View Details &gt;
-                      </button>
-                    </div>
-
-                    {/* Right Side: Animated GIF */}
-                    <div
-                      onClick={() => setActiveExercise(exDetail)}
-                      className="w-full md:w-44 lg:w-48 aspect-video md:aspect-square workout-media-frameless rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity"
+              return (
+                <SequentialWorkoutPlayer
+                  workoutKey={`library-workout-${activeWorkout.id}`}
+                  workoutTitle={activeWorkout.name}
+                  subtitle={`${activeWorkout.difficulty} • ${activeWorkout.targetMuscle}`}
+                  exercises={workoutEntries}
+                  renderHeaderActions={(ex) => (
+                    <button
+                      type="button"
+                      onClick={() => setActiveExercise(ex.exDetail)}
+                      className="min-h-[40px] px-3.5 py-2 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer touch-manipulation"
                     >
-                      <UnifiedExerciseMedia
-                        exerciseId={exDetail.id}
-                        exerciseName={exDetail.name}
-                        mediaUrl={exDetail.customMediaUrl}
-                        className="w-full h-full object-contain workout-gif-display"
-                      />
+                      <span>View Details</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-[#E53935]" />
+                    </button>
+                  )}
+                  renderExtraDetails={(ex) => (
+                    <div className="p-3.5 rounded-2xl bg-neutral-900/60 border border-neutral-800 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                        Equipment
+                      </span>
+                      <span className="text-xs font-bold uppercase text-neutral-100">
+                        {ex.equipmentText}
+                      </span>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  )}
+                />
+              );
+            })()}
           </div>
         </div>
       ) : (

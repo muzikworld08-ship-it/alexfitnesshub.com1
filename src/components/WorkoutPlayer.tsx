@@ -25,6 +25,7 @@ import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import { detectWorkoutType } from "../utils/dynamicWorkoutEngine";
 import UniversalExerciseSwapperModal from "./UniversalExerciseSwapperModal";
+import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/formInstructions";
 
 interface WorkoutPlayerProps {
   exercises: Exercise[];
@@ -592,6 +593,21 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
                   </div>
                 )}
               </div>
+
+              {(() => {
+                const liveFormInstr = sanitizeFormInstructions(currentExercise?.formInstructions);
+                if (!liveFormInstr) return null;
+                return (
+                  <div className="mb-3 p-3.5 rounded-xl bg-black border border-slate-800 border-l-4 border-l-[#E53935] text-left space-y-1">
+                    <span className="text-[10px] font-mono font-black text-[#E53935] uppercase tracking-widest block">
+                      {PUBLIC_INSTRUCTIONS_HEADING}
+                    </span>
+                    <p className="text-xs text-white leading-relaxed whitespace-pre-line break-words font-medium">
+                      {liveFormInstr}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Tips */}
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-850 flex items-start gap-3">

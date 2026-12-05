@@ -4,6 +4,7 @@ import { CANONICAL_EXERCISES } from "./canonicalExercises";
 import { getWorkoutForProgramAndDay } from "./challengeEngineDatabase";
 import { getScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveAthleteTier } from "../utils/athleteContext";
+import { sanitizeFormInstructions } from "../utils/formInstructions";
 
 export interface WomenOnboardingProfile {
   age: number;
@@ -385,6 +386,7 @@ export function getDailyWorkoutForDay(
     const mediaUrl = ex.customMediaUrl !== undefined ? ex.customMediaUrl : (ex.gifUrl !== undefined ? ex.gifUrl : (ex.imageUrl || ""));
     return {
       id: ex.id || `wc_d${safeDay}_ex${idx + 1}`,
+      ...(ex.exerciseId ? { exerciseId: ex.exerciseId } : {}),
       name: exName,
       muscleGroups: Array.isArray(ex.muscleGroup) ? ex.muscleGroup : [ex.muscleGroup || focus],
       sets: typeof ex.sets === "number" ? ex.sets : parseInt(String(ex.sets || "3"), 10) || 3,
@@ -395,12 +397,13 @@ export function getDailyWorkoutForDay(
       instructions: Array.isArray(ex.instructions) && ex.instructions.length > 0 
         ? ex.instructions 
         : [`Perform ${exName} with strict posture, full range of motion, and smooth control.`],
+      formInstructions: sanitizeFormInstructions(ex.formInstructions),
       formTips: ex.coachingCues || ["Maintain tight core posture, depressed scapula, and elongated spine."],
       beginnerModification: "Perform at bodyweight or reduce repetition range slightly.",
       advancedProgression: "Add a 2-second isometric pause at peak contraction.",
       gifUrl: mediaUrl,
       targetMuscles: Array.isArray(ex.muscleGroup) ? ex.muscleGroup.join(", ") : String(ex.muscleGroup || focus)
-    };
+    } as WomenDailyExercise & { exerciseId?: string; formInstructions?: string };
   });
 
   const coachingCues = [

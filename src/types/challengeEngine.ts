@@ -35,6 +35,7 @@ export interface ChallengeExerciseItem {
   restSeconds?: number;
   restTime?: string;
   instructions?: string[];
+  formInstructions?: string;
   safetyTips?: string[];
   mediaUrl?: string;
   mediaType?: "image" | "video";

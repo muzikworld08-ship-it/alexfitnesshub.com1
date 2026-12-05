@@ -1,0 +1,167 @@
+export interface SequentialWorkoutExercise {
+  id?: string;
+  name: string;
+  exerciseName?: string;
+  mediaUrl?: string;
+  gifUrl?: string;
+  mediaType?: "image" | "video";
+  muscleGroups?: string[];
+  targetMuscles?: string;
+  sets?: string | number;
+  reps?: string;
+  rest?: string;
+  instructions?: string | string[];
+  formInstructions?: string;
+  tip?: string;
+  difficulty?: string;
+  equipment?: string | string[];
+  sectionLabel?: string;
+  isCompleted?: boolean;
+}
+
+export interface WorkoutPlayerState {
+  currentIndex: number;
+  isCompletedView: boolean;
+  totalExercises: number;
+}
+
+export function createWorkoutPlayerState(
+  totalExercises: number,
+  initialIndex = 0
+): WorkoutPlayerState {
+  const safeTotal = Math.max(0, Math.floor(totalExercises || 0));
+  if (safeTotal === 0) {
+    return {
+      currentIndex: 0,
+      isCompletedView: false,
+      totalExercises: 0
+    };
+  }
+  const boundedIndex = Math.min(Math.max(0, Math.floor(initialIndex || 0)), safeTotal - 1);
+  return {
+    currentIndex: boundedIndex,
+    isCompletedView: false,
+    totalExercises: safeTotal
+  };
+}
+
+export function goToNextWorkoutExercise(state: WorkoutPlayerState): WorkoutPlayerState {
+  const safeTotal = Math.max(0, state.totalExercises);
+  if (safeTotal === 0) {
+    return {
+      currentIndex: 0,
+      isCompletedView: true,
+      totalExercises: 0
+    };
+  }
+  if (state.isCompletedView) {
+    return state;
+  }
+  if (state.currentIndex >= safeTotal - 1) {
+    return {
+      currentIndex: safeTotal - 1,
+      isCompletedView: true,
+      totalExercises: safeTotal
+    };
+  }
+  return {
+    currentIndex: state.currentIndex + 1,
+    isCompletedView: false,
+    totalExercises: safeTotal
+  };
+}
+
+export function goToPreviousWorkoutExercise(state: WorkoutPlayerState): WorkoutPlayerState {
+  const safeTotal = Math.max(0, state.totalExercises);
+  if (safeTotal === 0) {
+    return {
+      currentIndex: 0,
+      isCompletedView: false,
+      totalExercises: 0
+    };
+  }
+  if (state.isCompletedView) {
+    return {
+      currentIndex: Math.max(0, safeTotal - 1),
+      isCompletedView: false,
+      totalExercises: safeTotal
+    };
+  }
+  if (state.currentIndex <= 0) {
+    return {
+      currentIndex: 0,
+      isCompletedView: false,
+      totalExercises: safeTotal
+    };
+  }
+  return {
+    currentIndex: state.currentIndex - 1,
+    isCompletedView: false,
+    totalExercises: safeTotal
+  };
+}
+
+export function returnToWorkoutSummary(state: WorkoutPlayerState): WorkoutPlayerState {
+  return {
+    currentIndex: 0,
+    isCompletedView: false,
+    totalExercises: Math.max(0, state.totalExercises)
+  };
+}
+
+export function selectWorkoutExerciseIndex(
+  state: WorkoutPlayerState,
+  targetIndex: number
+): WorkoutPlayerState {
+  const safeTotal = Math.max(0, state.totalExercises);
+  if (safeTotal === 0) {
+    return {
+      currentIndex: 0,
+      isCompletedView: false,
+      totalExercises: 0
+    };
+  }
+  const boundedIndex = Math.min(Math.max(0, Math.floor(targetIndex || 0)), safeTotal - 1);
+  return {
+    currentIndex: boundedIndex,
+    isCompletedView: false,
+    totalExercises: safeTotal
+  };
+}
+
+export function getWorkoutPlayerProgressPercent(state: WorkoutPlayerState): number {
+  if (state.totalExercises <= 0) return 0;
+  if (state.isCompletedView) return 100;
+  return Math.min(
+    100,
+    Math.max(0, Math.round(((state.currentIndex + 1) / state.totalExercises) * 100))
+  );
+}
+
+export function formatInstructionsList(instructions?: string | string[]): string[] {
+  if (Array.isArray(instructions)) {
+    return instructions
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+  }
+  if (typeof instructions === "string") {
+    const trimmed = instructions.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  return [];
+}
+
+export function resolveTargetMuscleLabel(exercise: SequentialWorkoutExercise): string {
+  if (typeof exercise.targetMuscles === "string" && exercise.targetMuscles.trim()) {
+    return exercise.targetMuscles.trim();
+  }
+  if (Array.isArray(exercise.muscleGroups) && exercise.muscleGroups.length > 0) {
+    const cleaned = exercise.muscleGroups
+      .map((m) => String(m || "").trim())
+      .filter(Boolean);
+    if (cleaned.length > 0) {
+      return cleaned.join(", ");
+    }
+  }
+  return "";
+}
