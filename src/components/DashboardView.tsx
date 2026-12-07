@@ -877,7 +877,7 @@ function RoutinesAndSetsView() {
           {/* Canonical Program & Split Selector */}
           <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 shadow-xs space-y-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-xs font-sans font-black text-[#D4AF37] uppercase tracking-wider">Programs & 7-Day Splits</h3>
+              <h3 className="text-xs font-sans font-black text-[#D4AF37] uppercase tracking-wider">Programs & Active Day</h3>
               <span className="text-[9px] font-mono font-bold bg-[#E53935]/15 text-[#FF8A80] border border-[#E53935]/30 px-2 py-0.5 rounded-full uppercase">Live Synced</span>
             </div>
             
@@ -899,23 +899,27 @@ function RoutinesAndSetsView() {
               ))}
             </div>
 
-            {/* 7-Day Split Cycle Buttons */}
+            {/* Single Active Day Stepper */}
             <div className="pt-2 border-t border-neutral-800">
-              <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block mb-1.5">7-Day Split Day:</span>
-              <div className="grid grid-cols-7 gap-1">
-                {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => setSelectedDayNumber(d)}
-                    className={`py-1.5 text-center rounded-lg text-xs font-mono font-black transition cursor-pointer ${
-                      selectedDayNumber === d
-                        ? "bg-[#E53935] text-white shadow-xs"
-                        : "bg-[#121216] border border-neutral-800 text-neutral-300 hover:bg-neutral-800"
-                    }`}
-                  >
-                    D{d}
-                  </button>
-                ))}
+              <span className="text-[9px] font-mono font-black uppercase text-neutral-400 block mb-1.5">Active Program Day:</span>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDayNumber((prev) => (prev <= 1 ? 7 : prev - 1))}
+                  className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#121216] border border-neutral-800 text-neutral-300 hover:bg-neutral-800 cursor-pointer"
+                >
+                  ← Prev
+                </button>
+                <span className="px-3 py-1.5 rounded-lg text-xs font-mono font-black bg-[#E53935] text-white shadow-xs tabular-nums">
+                  {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(selectedDayNumber - 1) % 7]} · Day {selectedDayNumber}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDayNumber((prev) => (prev >= 7 ? 1 : prev + 1))}
+                  className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#121216] border border-neutral-800 text-neutral-300 hover:bg-neutral-800 cursor-pointer"
+                >
+                  Next →
+                </button>
               </div>
             </div>
 

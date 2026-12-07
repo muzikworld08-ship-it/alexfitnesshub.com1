@@ -1215,49 +1215,35 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
             </div>
           </div>
 
-          {/* Dynamic 7-Day Cadence Teaser Preview */}
-          <div id="sample_preview" className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-lg text-left space-y-6">
-            <div className="border-b border-neutral-800 pb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          {/* Single Active Day Teaser Preview */}
+          <div id="sample_preview" className="bg-[#121216] border border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-lg text-left space-y-4">
+            <div className="border-b border-neutral-800 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
-                <span className="text-[10px] text-[#E53935] font-mono font-black uppercase tracking-widest">Immortal 90-Day Challenge • 7-Day Rolling Cadence</span>
-                <h3 className="text-xl sm:text-2xl font-black text-white uppercase mt-1">
+                <span className="text-[10px] text-[#E53935] font-mono font-black uppercase tracking-widest">
+                  Immortal 90-Day Challenge · {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(previewDay - 1) % 7]}
+                </span>
+                <h3 className="text-lg sm:text-2xl font-black text-white uppercase mt-0.5">
                   Day {previewDay}: {previewWorkoutDetail.focus}
                 </h3>
               </div>
-              <span className="bg-[#D4AF37]/15 text-[#F4D06F] font-bold text-xs px-3 py-1.5 rounded-full border border-[#D4AF37]/30 flex items-center gap-1">
-                <Crown className="w-3.5 h-3.5" /> 7-Day Cadence Preview
-              </span>
-            </div>
-
-            {/* 7-Day Quick Cadence Selector Pills */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
-                Explore The 7-Day Repeating Structure:
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                {[1, 2, 3, 4, 5, 6, 7].map((dayNum) => {
-                  const dayDetail = getDailyWorkoutDetail(dayNum, currentChallengeKey);
-                  const isSelected = previewDay === dayNum;
-                  return (
-                    <button
-                      key={dayNum}
-                      type="button"
-                      onClick={() => setPreviewDay(dayNum)}
-                      className={`p-2.5 rounded-xl text-left border transition-all cursor-pointer ${
-                        isSelected
-                          ? "bg-[#E53935] text-white border-[#E53935] shadow-md"
-                          : "bg-[#18181D] hover:border-neutral-600 text-neutral-300 border-neutral-800"
-                      }`}
-                    >
-                      <div className={`text-[10px] font-mono font-black uppercase ${isSelected ? "text-red-100" : "text-neutral-400"}`}>
-                        Day {dayNum}
-                      </div>
-                      <div className="text-xs font-bold truncate mt-0.5">
-                        {dayDetail.focus}
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDay((d) => (d <= 1 ? 7 : d - 1))}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-neutral-300 hover:text-white cursor-pointer"
+                >
+                  ← Prev Day
+                </button>
+                <span className="bg-[#D4AF37]/15 text-[#F4D06F] font-bold text-xs px-3 py-1.5 rounded-xl border border-[#D4AF37]/30 flex items-center gap-1 tabular-nums">
+                  <Crown className="w-3.5 h-3.5" /> Day {previewDay}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDay((d) => (d >= 7 ? 1 : d + 1))}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-xs font-bold text-white cursor-pointer"
+                >
+                  Next Day →
+                </button>
               </div>
             </div>
 
@@ -1647,22 +1633,22 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       return null;
                     })()}
 
-                    {/* 7-Day Repeating Cadence Navigator & Day Selector */}
-                    <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
-                      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-                        <div>
+                    {/* Single Active Day Navigator */}
+                    <div className="bg-[#121216] border border-neutral-800 rounded-2xl p-3.5 sm:p-5 shadow-lg space-y-3">
+                      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2.5">
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <Calendar className="w-4 h-4 text-[#E53935]" />
+                            <Calendar className="w-3.5 h-3.5 text-[#E53935] shrink-0" />
                             <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#D4AF37]">
-                              {resolvedSchedule.weekdayLabel} • {resolvedSchedule.dateKey}
+                              {resolvedSchedule.weekdayLabel} · Week {todayWorkoutDetail.weekNum} · {resolvedSchedule.dateKey}
                             </span>
                           </div>
-                          <h4 className="text-base sm:text-lg font-black text-white mt-0.5">
-                            7-Day Repeating Cadence (Week {todayWorkoutDetail.weekNum}, Day {activeDisplayDay} of 90)
+                          <h4 className="text-base sm:text-lg font-black text-white mt-0.5 truncate">
+                            {resolvedSchedule.weekdayLabel}: {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}
                           </h4>
                         </div>
 
-                        {/* Day and Week selection buttons */}
+                        {/* Compact Day & Week selection controls */}
                         <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
                           <button
                             type="button"
@@ -1674,7 +1660,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             className="px-2 py-1 text-[11px] font-bold rounded-lg border border-neutral-800 bg-[#18181D] text-neutral-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                             title="Go back 7 days"
                           >
-                            « Prev Week
+                            « Prev Wk
                           </button>
                           <button
                             type="button"
@@ -1685,9 +1671,9 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             disabled={activeDisplayDay <= 1}
                             className="px-2.5 py-1 text-xs font-bold rounded-lg border border-neutral-700 bg-[#18181D] text-neutral-200 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
                           >
-                            ← Prev Day
+                            ← Prev
                           </button>
-                          <span className="text-xs font-mono font-bold text-[#D4AF37] bg-black border border-neutral-800 px-2.5 py-1 rounded-lg">
+                          <span className="text-xs font-mono font-bold text-[#D4AF37] bg-black border border-neutral-800 px-2.5 py-1 rounded-lg tabular-nums">
                             Day {activeDisplayDay} / 90
                           </span>
                           <button
@@ -1699,7 +1685,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             disabled={activeDisplayDay >= 90}
                             className="px-2.5 py-1 text-xs font-bold rounded-lg border border-[#E53935] bg-[#E53935] text-white hover:bg-[#C62828] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 shadow-sm"
                           >
-                            Next Day →
+                            Next →
                           </button>
                           <button
                             type="button"
@@ -1711,81 +1697,56 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             className="px-2 py-1 text-[11px] font-bold rounded-lg border border-neutral-800 bg-[#18181D] text-neutral-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                             title="Advance 7 days"
                           >
-                            Next Week »
+                            Next Wk »
                           </button>
                         </div>
                       </div>
 
-                      {/* 7-Day Cycle Strip */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                        {[0, 1, 2, 3, 4, 5, 6].map((offset) => {
-                          const currentWeekStart = Math.floor((activeDisplayDay - 1) / 7) * 7 + 1;
-                          const calculatedDay = currentWeekStart + offset;
-                          if (calculatedDay > 90) return null;
+                      {/* Single Active Day Card (7-day repeat hidden on public view) */}
+                      {(() => {
+                        const isTrackedToday = dbState.currentDay === activeDisplayDay;
+                        const computedBadge = todayWorkoutDetail.isRestDay
+                          ? "Recovery"
+                          : todayWorkoutDetail.isCardioDay || todayWorkoutDetail.focus?.toLowerCase().includes("cardio") || todayWorkoutDetail.focus?.toLowerCase().includes("walk") || todayWorkoutDetail.focus?.toLowerCase().includes("run")
+                          ? "Cardio"
+                          : todayWorkoutDetail.focus?.toLowerCase().includes("chest") || todayWorkoutDetail.focus?.toLowerCase().includes("push")
+                          ? "Push"
+                          : todayWorkoutDetail.focus?.toLowerCase().includes("back") || todayWorkoutDetail.focus?.toLowerCase().includes("pull")
+                          ? "Pull"
+                          : todayWorkoutDetail.focus?.toLowerCase().includes("leg") || todayWorkoutDetail.focus?.toLowerCase().includes("lower")
+                          ? "Legs/Core"
+                          : todayWorkoutDetail.focus?.toLowerCase().includes("core") || todayWorkoutDetail.focus?.toLowerCase().includes("abs") || todayWorkoutDetail.focus?.toLowerCase().includes("mobility")
+                          ? "Core"
+                          : "Strength";
 
-                          const isViewingThis = activeDisplayDay === calculatedDay;
-                          const isTrackedToday = dbState.currentDay === calculatedDay;
-                          const itemDetail = getDailyWorkoutDetail(calculatedDay, dbState.challengeId);
-
-                          const computedBadge = itemDetail.isRestDay
-                            ? "Recovery"
-                            : itemDetail.isCardioDay || itemDetail.focus?.toLowerCase().includes("cardio") || itemDetail.focus?.toLowerCase().includes("walk") || itemDetail.focus?.toLowerCase().includes("run")
-                            ? "Cardio"
-                            : itemDetail.focus?.toLowerCase().includes("chest") || itemDetail.focus?.toLowerCase().includes("push")
-                            ? "Push"
-                            : itemDetail.focus?.toLowerCase().includes("back") || itemDetail.focus?.toLowerCase().includes("pull")
-                            ? "Pull"
-                            : itemDetail.focus?.toLowerCase().includes("leg") || itemDetail.focus?.toLowerCase().includes("lower")
-                            ? "Legs/Core"
-                            : itemDetail.focus?.toLowerCase().includes("core") || itemDetail.focus?.toLowerCase().includes("abs") || itemDetail.focus?.toLowerCase().includes("mobility")
-                            ? "Core"
-                            : "Strength";
-
-                          return (
-                            <button
-                              key={calculatedDay}
-                              type="button"
-                              onClick={() => setBrowsingDay(calculatedDay)}
-                              className={`p-3 rounded-2xl text-left border transition-all cursor-pointer relative ${
-                                isViewingThis
-                                  ? "bg-[#E53935] text-white border-[#E53935] shadow-md ring-2 ring-[#D4AF37]/40"
-                                  : isTrackedToday
-                                  ? "bg-[#18181D] hover:bg-neutral-800 text-white border-[#D4AF37]/50"
-                                  : "bg-[#0B0B0F] hover:bg-[#18181D] text-neutral-300 border-neutral-800"
-                              }`}
-                            >
-                              {isTrackedToday && (
-                                <span className={`absolute top-2 right-2 text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded ${
-                                  isViewingThis ? "bg-black text-[#D4AF37]" : "bg-[#D4AF37] text-black"
-                                }`}>
-                                  Today
-                                </span>
-                              )}
-                              <div className={`text-[10px] font-mono font-black uppercase ${
-                                isViewingThis ? "text-red-100" : "text-neutral-400"
-                              }`}>
-                                Day {calculatedDay}
+                        return (
+                          <div className="p-3 rounded-2xl bg-[#E53935] text-white border border-[#E53935] ring-1 ring-[#D4AF37]/45 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-mono font-black uppercase text-red-100">
+                                Day {activeDisplayDay} · {resolvedSchedule.weekdayLabel} · {computedBadge}
                               </div>
-                              <div className="text-xs font-bold truncate mt-0.5">
-                                {itemDetail.focus || `Day ${calculatedDay}`}
+                              <div className="text-sm font-black truncate mt-0.5">
+                                {resolvedSchedule.isMemberCustomized && resolvedSchedule.title
+                                  ? resolvedSchedule.title
+                                  : todayWorkoutDetail.focus || `Day ${activeDisplayDay}`}
                               </div>
-                              <div className={`text-[9px] font-mono mt-1 ${
-                                isViewingThis ? "text-red-100" : "text-neutral-500"
-                              }`}>
-                                {computedBadge}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                            </div>
+                            {isTrackedToday && (
+                              <span className="shrink-0 text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded bg-black text-[#D4AF37]">
+                                TODAY
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {/* Not viewing today notice + Action to switch active training day */}
                       {!isViewingToday && (
-                        <div className="p-3.5 bg-[#18181D] border border-[#D4AF37]/30 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-neutral-200">
+                        <div className="p-3 bg-[#18181D] border border-[#D4AF37]/30 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs text-neutral-200">
                           <div className="flex items-center gap-2">
                             <Calendar className="w-4 h-4 text-[#D4AF37] shrink-0" />
                             <span>
-                              You are viewing <strong>Day {activeDisplayDay}</strong> ({todayWorkoutDetail.focus}). Your active tracked workout is currently <strong>Day {dbState.currentDay}</strong>.
+                              Viewing <strong>Day {activeDisplayDay}</strong> ({todayWorkoutDetail.focus}). Active tracked day: <strong>Day {dbState.currentDay}</strong>.
                             </span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -1808,46 +1769,12 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-left">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-left">
                       {/* Left: Active Workout Info */}
-                      <div className="lg:col-span-2 space-y-6">
+                      <div className="lg:col-span-2 space-y-5">
                         
                         {/* Active Workout Goal block */}
-                        <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-lg space-y-6">
-                          {/* Quick Day Stepper Bar */}
-                          <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#18181D] border border-neutral-800 rounded-2xl">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setBrowsingDay(Math.max(1, activeDisplayDay - 1))}
-                                disabled={activeDisplayDay <= 1}
-                                className="px-3 py-1.5 bg-black hover:bg-neutral-900 text-neutral-200 font-bold text-xs rounded-xl border border-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 transition-all"
-                              >
-                                ← Prev Day
-                              </button>
-                              <span className="text-xs font-mono font-black text-[#D4AF37] px-2.5 py-1 bg-black rounded-lg border border-neutral-800">
-                                Day {activeDisplayDay} of 90
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setBrowsingDay(Math.min(90, activeDisplayDay + 1))}
-                                disabled={activeDisplayDay >= 90}
-                                className="px-3 py-1.5 bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-xs rounded-xl disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 shadow-sm transition-all"
-                              >
-                                Next Day →
-                              </button>
-                            </div>
-                            
-                            {!isViewingToday && (
-                              <button
-                                type="button"
-                                onClick={() => setBrowsingDay(null)}
-                                className="text-xs font-bold text-[#F4D06F] bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 px-3 py-1.5 rounded-xl border border-[#D4AF37]/30 cursor-pointer transition-all flex items-center gap-1"
-                              >
-                                Return to Today (Day {dbState.currentDay})
-                              </button>
-                            )}
-                          </div>
+                        <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-lg space-y-4">
 
                           <div className="flex flex-wrap justify-between items-start gap-4 border-b border-neutral-800 pb-5">
                             <div>

@@ -149,67 +149,52 @@ export default function MobileDashboardStrip({
         </div>
       </div>
 
-      {/* Interactive 7-Day Week Cadence Strip */}
-      <div className="bg-[#121216] rounded-2xl p-3.5 border border-neutral-800 shadow-2xs space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <CalendarCheck className="w-4 h-4 text-[#E53935]" />
-            <span className="text-xs font-black uppercase tracking-wider text-white">
-              7-Day Cadence
+      {/* Single Active Day Bar */}
+      <div className="bg-[#121216] rounded-2xl p-3 border border-neutral-800 shadow-2xs flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-[#E53935] text-white flex items-center justify-center shrink-0">
+            <CalendarCheck className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#D4AF37] block">
+              {selectedDayInfo?.isToday ? "Today's Focus" : "Selected Day"}
+            </span>
+            <span className="text-xs font-bold text-white truncate block tabular-nums">
+              {selectedDayInfo?.label} {selectedDayInfo?.dateNum} ·{" "}
+              {selectedDayInfo?.loggedCount
+                ? `${selectedDayInfo.loggedCount} session${selectedDayInfo.loggedCount > 1 ? "s" : ""}`
+                : "Ready"}
             </span>
           </div>
-          <span className="text-[11px] font-bold text-neutral-400 tabular-nums">
-            {selectedDayInfo?.loggedCount
-              ? `${selectedDayInfo.loggedCount} session${selectedDayInfo.loggedCount > 1 ? "s" : ""} · ${selectedDayInfo.displayDate}`
-              : `${selectedDayInfo?.displayDate || "Today"} · Ready`}
-          </span>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5">
-          {weekDays.map((day) => {
-            const isSelected = day.key === selectedDayKey;
-            const hasLogs = day.loggedCount > 0;
-            return (
-              <button
-                key={day.key}
-                type="button"
-                onClick={() => {
-                  void triggerHaptic("light");
-                  setSelectedDayKey(day.key);
-                }}
-                aria-pressed={isSelected}
-                className={`min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-1 border transition active:scale-95 cursor-pointer ${
-                  isSelected
-                    ? "bg-[#E53935] text-white border-[#E53935] shadow-xs"
-                    : day.isToday
-                      ? "bg-[#18181D] text-[#D4AF37] border-[#D4AF37]/50"
-                      : "bg-black/60 text-neutral-300 border-neutral-800"
-                }`}
-              >
-                <span
-                  className={`text-[10px] font-bold uppercase leading-none ${
-                    isSelected ? "text-white/90" : day.isToday ? "text-[#D4AF37]" : "text-neutral-500"
-                  }`}
-                >
-                  {day.label}
-                </span>
-                <span className="text-xs font-black leading-none tabular-nums">
-                  {day.dateNum}
-                </span>
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    hasLogs
-                      ? isSelected
-                        ? "bg-white"
-                        : "bg-[#D4AF37]"
-                      : isSelected
-                        ? "bg-white/40"
-                        : "bg-transparent"
-                  }`}
-                />
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHaptic("light");
+              const curIdx = weekDays.findIndex((d) => d.key === selectedDayKey);
+              const prevIdx = curIdx <= 0 ? weekDays.length - 1 : curIdx - 1;
+              if (weekDays[prevIdx]) setSelectedDayKey(weekDays[prevIdx].key);
+            }}
+            aria-label="Previous day"
+            className="min-h-[36px] min-w-[36px] rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-neutral-200 flex items-center justify-center cursor-pointer"
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void triggerHaptic("light");
+              const curIdx = weekDays.findIndex((d) => d.key === selectedDayKey);
+              const nextIdx = curIdx >= weekDays.length - 1 ? 0 : curIdx + 1;
+              if (weekDays[nextIdx]) setSelectedDayKey(weekDays[nextIdx].key);
+            }}
+            aria-label="Next day"
+            className="min-h-[36px] min-w-[36px] rounded-xl bg-[#E53935] text-xs font-bold text-white flex items-center justify-center cursor-pointer"
+          >
+            →
+          </button>
         </div>
       </div>
 

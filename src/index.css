@@ -203,10 +203,11 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
 
 .exercise-media {
   width: 100%;
-  min-height: 300px;
-  max-height: 70vh;
+  aspect-ratio: 16 / 9;
+  min-height: 170px;
+  max-height: 360px;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 16px;
   background: #111;
   position: relative;
   display: flex;
@@ -216,24 +217,27 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
 
 .exercise-media--portrait {
   aspect-ratio: 9 / 16;
-  max-height: 68vh;
+  max-height: 340px;
 }
 
 .exercise-media--square {
   aspect-ratio: 1 / 1;
-  min-height: 300px;
+  min-height: 170px;
+  max-height: 320px;
 }
 
 .exercise-media--stage {
-  aspect-ratio: 16 / 10;
-  min-height: 300px;
+  aspect-ratio: 16 / 9;
+  min-height: 170px;
+  max-height: 360px;
 }
 
 @media (max-width: 767px) {
+  .exercise-media,
   .exercise-media--stage {
-    aspect-ratio: 4 / 3;
-    min-height: 300px;
-    max-height: 62vh;
+    aspect-ratio: 16 / 9;
+    min-height: 170px;
+    max-height: 230px;
   }
 }
 

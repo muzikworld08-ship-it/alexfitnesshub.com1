@@ -3040,43 +3040,27 @@ export default function BellyFatShredView() {
                   </div>
                 </div>
 
-                {/* Day selector pills (Day 1 - Day 7) */}
+                {/* Single Active Day Stepper */}
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[9px] font-mono text-neutral-400 uppercase font-bold shrink-0">
-                    DAY:
+                  <button
+                    type="button"
+                    onClick={handlePrevDay}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold cursor-pointer ${btnSecondary}`}
+                    title="Previous Day"
+                  >
+                    ◀ Prev
+                  </button>
+                  <span className="px-3 py-1.5 rounded-lg text-xs font-mono font-black bg-[#D4AF37] text-black shadow-sm tabular-nums">
+                    Day {progress.currentDay} · {resolvedSchedule.weekdayLabel}
                   </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={handlePrevDay}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold cursor-pointer ${btnSecondary}`}
-                      title="Previous Day"
-                    >
-                      ◀
-                    </button>
-                    {Array.from({ length: 7 }, (_, i) => i + 1).map((d) => {
-                      const isSelectedD = progress.currentDay === d;
-                      return (
-                        <button
-                          key={d}
-                          onClick={() => handleSelectDay(d)}
-                          className={`w-7 h-7 rounded-lg text-xs font-mono font-black transition cursor-pointer flex items-center justify-center ${
-                            isSelectedD
-                              ? "bg-[#D4AF37] text-black shadow-sm"
-                              : "bg-[#18181D] text-neutral-300 hover:bg-neutral-800 border border-neutral-800"
-                          }`}
-                        >
-                          D{d}
-                        </button>
-                      );
-                    })}
-                    <button
-                      onClick={handleNextDay}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold cursor-pointer ${btnSecondary}`}
-                      title="Next Day"
-                    >
-                      ▶
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleNextDay}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#E53935] hover:bg-[#C62828] text-white cursor-pointer"
+                    title="Next Day"
+                  >
+                    Next ▶
+                  </button>
                 </div>
               </div>
 

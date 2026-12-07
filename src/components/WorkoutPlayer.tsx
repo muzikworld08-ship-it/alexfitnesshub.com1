@@ -577,15 +577,15 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
                 <span className="text-[10px] font-mono text-[#D4AF37] font-black">SET {currentSet} OF {totalSets}</span>
               </div>
 
-              {/* Large Aspect-Preserved GIF / Video / Custom Media */}
-              <div className="exercise-media flex-1 my-4 sm:my-5 flex items-center justify-center bg-[#111] rounded-[18px] overflow-hidden min-h-[280px] sm:min-h-[360px] max-h-[520px] relative border border-neutral-800">
+              {/* Compact Horizontal 16:9 Aspect-Preserved GIF / Video / Custom Media */}
+              <div className="exercise-media flex-1 my-3 flex items-center justify-center bg-[#111] rounded-2xl overflow-hidden aspect-video max-h-[225px] sm:max-h-[340px] relative border border-neutral-800 ring-1 ring-[#D4AF37]/30">
                 {currentExercise ? (
                   <UnifiedExerciseMedia 
                     exerciseId={currentExercise.id} 
                     exerciseName={currentExercise.name} 
                     mediaUrl={currentExercise.gifUrl || (currentExercise as any).customMediaUrl}
-                    className="w-full h-full object-contain"
-                    aspectClass="min-h-[280px] sm:min-h-[360px]"
+                    className="w-full h-full object-contain workout-gif-display"
+                    aspectRatio="16/9"
                     showControls={true}
                     showFullscreenButton={true}
                   />

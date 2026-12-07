@@ -1211,24 +1211,28 @@ export default function LifestyleFitnessAcademy() {
                     return (
                       <div className="space-y-5">
                         {/* Training Day Selector */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          {academyDays.map((d, dIdx) => {
-                            const isSelected = dIdx === safeDayIdx;
-                            return (
-                              <button
-                                key={dIdx}
-                                type="button"
-                                onClick={() => setSelectedAcademyDayIdx(dIdx)}
-                                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer touch-manipulation border ${
-                                  isSelected
-                                    ? "bg-[#E53935] text-white border-[#E53935] shadow-sm"
-                                    : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
-                                }`}
-                              >
-                                Day {dIdx + 1}
-                              </button>
-                            );
-                          })}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                          <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
+                            {resolvedSchedule.weekdayLabel} · Day {safeDayIdx + 1} of {academyDays.length}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAcademyDayIdx(Math.max(0, safeDayIdx - 1))}
+                              disabled={safeDayIdx <= 0}
+                              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#18181D] text-neutral-200 border border-neutral-800 hover:border-neutral-600 text-xs font-bold uppercase disabled:opacity-40 cursor-pointer touch-manipulation"
+                            >
+                              ← Prev Day
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAcademyDayIdx(Math.min(academyDays.length - 1, safeDayIdx + 1))}
+                              disabled={safeDayIdx >= academyDays.length - 1}
+                              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white border border-[#E53935] text-xs font-black uppercase disabled:opacity-40 cursor-pointer touch-manipulation"
+                            >
+                              Next Day →
+                            </button>
+                          </div>
                         </div>
 
                         {resolvedSchedule.isUnassigned ? (

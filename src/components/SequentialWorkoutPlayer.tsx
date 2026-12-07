@@ -1,10 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  BarChart3,
+  Calendar,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Dumbbell,
+  Lightbulb,
+  Repeat,
   RotateCcw,
+  Target,
   Trophy
 } from "lucide-react";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
@@ -62,6 +69,8 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   const [playerState, setPlayerState] = useState<WorkoutPlayerState>(() =>
     createWorkoutPlayerState(totalExercises, activeIndex ?? 0)
   );
+  const [showInstructionsPanel, setShowInstructionsPanel] = useState(false);
+  const [showTipPanel, setShowTipPanel] = useState(false);
 
   // Reset to Exercise 1 whenever the workoutKey (day, program, track, or tab) changes
   useEffect(() => {
@@ -272,213 +281,227 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     currentExercise.rest !== null &&
     String(currentExercise.rest).trim() !== "";
 
+  const difficultyLabel = (currentExercise.difficulty || "ALL LEVELS").toUpperCase();
+
   return (
     <div
       ref={containerRef}
       data-testid="sequential-workout-player"
-      className="bg-neutral-950 text-white border border-neutral-800 rounded-3xl p-4 sm:p-6 lg:p-8 shadow-2xl w-full max-w-full min-w-0 overflow-hidden space-y-5 sm:space-y-6"
+      className="bg-neutral-950 text-white border border-neutral-800 rounded-2xl p-3 sm:p-4 shadow-2xl w-full max-w-full min-w-0 overflow-hidden space-y-2.5"
     >
-      {/* Top Bar: Exercise Number, Title & Progress Indicator */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider">
-              <span className="text-[#E53935] tabular-nums">
-                Exercise {String(currentIndex + 1).padStart(2, "0")} of{" "}
-                {String(totalExercises).padStart(2, "0")}
-              </span>
-              {currentExercise.sectionLabel && (
-                <>
-                  <span className="text-neutral-600">/</span>
-                  <span className="text-neutral-300 truncate">
-                    {currentExercise.sectionLabel}
-                  </span>
-                </>
-              )}
-              {subtitle && !currentExercise.sectionLabel && (
-                <>
-                  <span className="text-neutral-600">/</span>
-                  <span className="text-neutral-400 truncate">{subtitle}</span>
-                </>
-              )}
-            </div>
-            <p className="text-xs text-neutral-400 font-semibold truncate mt-0.5">
-              {workoutTitle}
-            </p>
+      {/* Top Meta Bar: Exercise Counter, Difficulty & % Ring Pill (Screenshot Matched) */}
+      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-neutral-800/80">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#E53935]/15 border border-[#E53935]/40 text-[#E53935] flex items-center justify-center shrink-0">
+            <Calendar className="w-3.5 h-3.5" />
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <CloudSyncStatusBadge compact />
-            {renderHeaderActions && renderHeaderActions(currentExercise, currentIndex)}
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider text-[#E53935] tabular-nums truncate">
+              EXERCISE {String(currentIndex + 1).padStart(2, "0")} OF {String(totalExercises).padStart(2, "0")}
+            </div>
+            <div className="text-[11px] text-neutral-300 font-semibold truncate">
+              {currentExercise.sectionLabel || subtitle || workoutTitle}
+            </div>
           </div>
         </div>
 
-        {/* Progress Bar */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-mono text-neutral-400 tabular-nums">
-            <span>Progress</span>
-            <span className="text-[#D4AF37] font-bold">{progressPercent}%</span>
-          </div>
-          <div className="w-full h-1.5 bg-neutral-800 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#E53935] rounded-full transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="hidden xs:inline-flex items-center gap-1 text-[10px] font-mono font-black uppercase text-neutral-200 px-2 py-1 rounded-lg bg-[#16161B] border border-neutral-800">
+            <BarChart3 className="w-3 h-3 text-[#D4AF37]" />
+            <span>{difficultyLabel}</span>
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full border border-[#D4AF37]/70 bg-black text-[#D4AF37] text-[11px] font-mono font-black tabular-nums">
+            {progressPercent}%
+          </span>
+          <CloudSyncStatusBadge compact />
         </div>
       </div>
 
-      {/* Exercise Title & Target Muscle Group */}
-      <div className="space-y-1.5 border-t border-neutral-800/90 pt-4">
-        <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white break-words leading-snug">
-          {displayName}
-        </h3>
-        {muscleLabel && (
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#D4AF37]">
-            Target Muscle: <span className="text-neutral-200">{muscleLabel}</span>
-          </p>
+      {/* Title Row + Target Muscle Tag + Program Header Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-white break-words leading-tight">
+            {displayName}
+          </h3>
+          {muscleLabel && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border border-[#E53935]/70 bg-[#16161B] text-[10px] font-mono font-black uppercase tracking-wider text-white">
+              <Dumbbell className="w-3 h-3 text-[#E53935]" />
+              <span className="truncate max-w-[220px]">{muscleLabel}</span>
+            </div>
+          )}
+        </div>
+
+        {renderHeaderActions && (
+          <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+            {renderHeaderActions(currentExercise, currentIndex)}
+          </div>
         )}
       </div>
 
-      {/* Large Responsive Aspect-Preserved Media Stage */}
-      <div className="w-full rounded-[18px] bg-[#111] border border-neutral-800 overflow-hidden flex items-center justify-center p-1 sm:p-2 min-h-[280px] sm:min-h-[380px] lg:min-h-[440px]">
+      {/* Compact Horizontal 16:9 Aspect-Preserved Media Showcase */}
+      <div className="w-full aspect-video max-h-[215px] sm:max-h-[300px] lg:max-h-[340px] rounded-2xl bg-[#111] border border-neutral-800 ring-1 ring-[#D4AF37]/30 overflow-hidden flex items-center justify-center">
         <UnifiedExerciseMedia
           key={`${currentExercise.id || displayName}-${currentIndex}`}
           exerciseId={currentExercise.id}
           exerciseName={displayName}
           mediaUrl={rawMedia}
-          className="w-full min-h-[270px] sm:min-h-[370px] lg:min-h-[430px] max-h-[62vh] object-contain workout-gif-display"
+          className="w-full h-full object-contain workout-gif-display"
+          aspectRatio="16/9"
           priority={true}
           fallbackType="dumbbell"
           showInteractiveControls={true}
         />
       </div>
 
-      {/* Admin-Managed Verbatim Form & Equipment Instructions */}
+      {/* Unified 3-Segment Horizontal Sets / Reps / Rest Strip with Red Dividers */}
+      {(hasSets || hasReps || hasRest) && (
+        <div className="rounded-2xl bg-[#16161B] border border-neutral-800 grid grid-cols-3 divide-x divide-[#E53935]/70 overflow-hidden">
+          <div className="py-2 px-2 text-center flex flex-col items-center justify-center">
+            <Dumbbell className="w-3.5 h-3.5 text-neutral-300 mb-0.5" />
+            <span className="text-xs sm:text-sm font-black text-white font-mono tabular-nums leading-tight truncate max-w-full">
+              {hasSets ? String(currentExercise.sets) : "—"}
+            </span>
+            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+              SETS
+            </span>
+          </div>
+
+          <div className="py-2 px-2 text-center flex flex-col items-center justify-center">
+            <Repeat className="w-3.5 h-3.5 text-neutral-300 mb-0.5" />
+            <span className="text-xs sm:text-sm font-black text-white font-mono tabular-nums leading-tight truncate max-w-full">
+              {hasReps ? currentExercise.reps : "—"}
+            </span>
+            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+              REPS
+            </span>
+          </div>
+
+          <div className="py-2 px-2 text-center flex flex-col items-center justify-center">
+            <Clock className="w-3.5 h-3.5 text-neutral-300 mb-0.5" />
+            <span className="text-xs sm:text-sm font-black text-[#E53935] font-mono tabular-nums leading-tight truncate max-w-full">
+              {hasRest ? currentExercise.rest : "—"}
+            </span>
+            <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+              REST
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Admin-Managed Verbatim Form & Equipment Instructions (Visible Directly Below GIF/Metrics) */}
       {savedFormInstructions && (
         <div
           data-testid="form-instructions-box"
-          className="rounded-2xl bg-[#121216] border border-[#E53935]/40 p-4 sm:p-5 space-y-2"
+          className="rounded-xl bg-[#121216] border border-[#E53935]/40 px-3 py-2.5 space-y-0.5"
         >
-          <h4 className="text-[11px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
+          <h4 className="text-[10px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
             {PUBLIC_INSTRUCTIONS_HEADING}
           </h4>
-          <p className="text-xs sm:text-sm text-white leading-relaxed whitespace-pre-line break-words font-medium">
+          <p className="text-xs text-white leading-relaxed whitespace-pre-line break-words font-medium">
             {savedFormInstructions}
           </p>
         </div>
       )}
 
-      {/* Sets, Repetitions, and Rest Duration */}
-      {(hasSets || hasReps || hasRest) && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {hasSets && (
-            <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-center sm:text-left">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
-                Sets
-              </span>
-              <span className="text-sm sm:text-base font-black text-white font-mono tabular-nums mt-0.5 block">
-                {String(currentExercise.sets)}
-              </span>
-            </div>
-          )}
-
-          {hasReps && (
-            <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-center sm:text-left">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
-                Repetitions / Target
-              </span>
-              <span className="text-sm sm:text-base font-black text-white font-mono tabular-nums mt-0.5 block">
-                {currentExercise.reps}
-              </span>
-            </div>
-          )}
-
-          {hasRest && (
-            <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 text-center sm:text-left">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
-                Rest Duration
-              </span>
-              <span className="text-sm sm:text-base font-black text-[#E53935] font-mono tabular-nums mt-0.5 block">
-                {currentExercise.rest}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Instructions & Training Tip */}
-      {(instructionsList.length > 0 || currentExercise.tip) && (
-        <div className="space-y-3 bg-neutral-900/70 border border-neutral-800 rounded-2xl p-4 sm:p-5">
-          {instructionsList.length > 0 && (
-            <div className="space-y-2">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
-                Exercise Instructions
-              </span>
-              {instructionsList.length === 1 ? (
-                <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed break-words">
+      {/* Compact Collapsible HOW TO PERFORM & COACHING TIP Rows (Zero Mobile Bloat) */}
+      {instructionsList.length > 0 && (
+        <div className="rounded-xl bg-[#16161B] border border-neutral-800 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowInstructionsPanel((prev) => !prev)}
+            className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-neutral-900/60 transition"
+          >
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <Lightbulb className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#D4AF37] block">
+                  HOW TO PERFORM
+                </span>
+                <p className={`text-xs text-neutral-200 leading-snug break-words ${showInstructionsPanel ? "" : "truncate"}`}>
                   {instructionsList[0]}
                 </p>
-              ) : (
-                <ol className="space-y-2 text-xs sm:text-sm text-neutral-200 leading-relaxed">
-                  {instructionsList.map((step, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5">
-                      <span className="w-5 h-5 rounded-full bg-neutral-800 border border-neutral-700 text-[#E53935] font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                        {idx + 1}
-                      </span>
-                      <span className="break-words">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
+              </div>
             </div>
-          )}
+            <ChevronDown
+              className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                showInstructionsPanel ? "rotate-180" : ""
+              }`}
+            />
+          </button>
 
-          {currentExercise.tip && (
-            <div
-              className={`${
-                instructionsList.length > 0 ? "pt-3 border-t border-neutral-800" : ""
-              } space-y-1`}
-            >
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E53935] block">
-                Training Tip
-              </span>
-              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed break-words">
-                {currentExercise.tip}
-              </p>
-            </div>
+          {showInstructionsPanel && instructionsList.length > 1 && (
+            <ol className="px-3 pb-2.5 pt-1 border-t border-neutral-800/80 space-y-1 text-xs text-neutral-200 leading-relaxed">
+              {instructionsList.slice(1).map((step, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="w-4 h-4 rounded-full bg-neutral-800 border border-neutral-700 text-[#E53935] font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                    {idx + 2}
+                  </span>
+                  <span className="break-words">{step}</span>
+                </li>
+              ))}
+            </ol>
           )}
         </div>
       )}
 
-      {/* Optional Program-Specific Callouts (e.g. Safety Tip, Mistake, Equipment) */}
-      {renderExtraDetails && renderExtraDetails(currentExercise, currentIndex)}
+      {currentExercise.tip && (
+        <div className="rounded-xl bg-[#16161B] border border-neutral-800 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowTipPanel((prev) => !prev)}
+            className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-neutral-900/60 transition"
+          >
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <Target className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#D4AF37] block">
+                  COACHING TIP
+                </span>
+                <p className={`text-xs text-neutral-300 leading-snug break-words ${showTipPanel ? "" : "truncate"}`}>
+                  {currentExercise.tip}
+                </p>
+              </div>
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                showTipPanel ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        </div>
+      )}
 
-      {/* Bottom Previous / Next Navigation Bar */}
-      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-neutral-800">
+      {/* Single-Row Bottom Action Bar: PREV | NEXT WORKOUT | Trophy Progress */}
+      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 pt-1.5">
         <button
           type="button"
           onClick={handlePrevious}
           disabled={currentIndex === 0}
-          className="min-h-[48px] px-5 py-3 rounded-2xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
+          className="min-h-[42px] px-3.5 sm:px-4 py-2 rounded-full border border-[#D4AF37]/60 bg-[#16161B] hover:bg-neutral-800 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Previous</span>
         </button>
 
-        <div className="text-center text-xs font-mono text-neutral-400 tabular-nums py-1">
-          {currentIndex + 1} / {totalExercises}
-        </div>
-
         <button
           type="button"
           onClick={handleNext}
-          className="min-h-[48px] px-6 py-3 rounded-2xl bg-[#E53935] hover:bg-[#D32F2F] active:scale-[0.99] text-white text-xs sm:text-sm font-black uppercase tracking-wider shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation"
+          className="min-h-[42px] px-4 sm:px-6 py-2 rounded-full bg-[#E53935] hover:bg-[#D32F2F] active:scale-[0.99] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-red-600/25 flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation"
         >
           <span>NEXT WORKOUT</span>
           <ChevronRight className="w-4 h-4" />
         </button>
+
+        <div className="min-h-[42px] px-3 rounded-full border border-[#D4AF37]/60 bg-[#16161B] flex items-center justify-center gap-1.5 text-xs font-mono font-black text-white tabular-nums shrink-0">
+          <Trophy className="w-3.5 h-3.5 text-[#D4AF37]" />
+          <span>
+            {currentIndex + 1}/{totalExercises}
+          </span>
+        </div>
       </div>
+
+      {/* Optional Program-Specific Callouts (e.g. Safety Tip, Mistake, Equipment) */}
+      {renderExtraDetails && renderExtraDetails(currentExercise, currentIndex)}
     </div>
   );
 }

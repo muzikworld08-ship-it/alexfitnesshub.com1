@@ -558,6 +558,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   }, [exercises, selectedExerciseId]);
 
   const [selectedProgram, setSelectedProgram] = useState<Program | null>(null);
+  const [selectedProgramDayIdx, setSelectedProgramDayIdx] = useState<number>(0);
   const [libraryNotice, setLibraryNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -4560,61 +4561,92 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 <p className="text-xs text-neutral-300 leading-relaxed">{selectedProgram.description}</p>
               </div>
 
-              {/* Weekly Schedule with Associated Exercises */}
-              <div className="space-y-4">
-                <h5 className="text-[10px] font-bold text-neutral-400 font-mono uppercase tracking-widest">WEEKLY TRAINING SCHEDULE</h5>
-                
-                <div className="space-y-3">
-                  {selectedProgram.schedule.map((sch, i) => {
-                    const cycleDay = i + 1;
-                    const enginePlan = getWorkoutForProgramAndDay(selectedProgram.id, cycleDay, exercises, { fitnessLevel: resolveAthleteTier(user) });
-                    const dayFocus = enginePlan.meta.title || enginePlan.meta.category || sch.focus;
-                    const allOverrides = getScheduleOverrides();
-                    const normProgId = normalizeProgramId(selectedProgram.id);
-                    const progOvr = allOverrides[selectedProgram.id] || (normProgId !== selectedProgram.id ? allOverrides[normProgId] : undefined);
-                    const hasExplicitOverride = Boolean(resolveProgramDayOverride(progOvr, cycleDay));
-                    const dayExercises = hasExplicitOverride
-                      ? (enginePlan.exercises || []).map(e => e.exerciseName || (e as any).name)
-                      : ((enginePlan.exercises && enginePlan.exercises.length > 0)
-                          ? enginePlan.exercises.map(e => e.exerciseName || (e as any).name)
-                          : sch.exercises);
+              {/* Single Active Day Training View (7-day repeat hidden on public modal) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h5 className="text-[10px] font-bold text-neutral-400 font-mono uppercase tracking-widest">ACTIVE DAY TRAINING</h5>
+                  {selectedProgram.schedule.length > 1 && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedProgramDayIdx((prev) =>
+                            prev <= 0 ? selectedProgram.schedule.length - 1 : prev - 1
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-[#18181D] border border-neutral-800 text-[11px] font-bold text-neutral-300 hover:text-white cursor-pointer"
+                      >
+                        ← Prev Day
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedProgramDayIdx((prev) =>
+                            prev >= selectedProgram.schedule.length - 1 ? 0 : prev + 1
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-[#E53935] text-[11px] font-bold text-white hover:bg-[#C62828] cursor-pointer"
+                      >
+                        Next Day →
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-                    return (
-                      <div key={`sch-${selectedProgram.id}-${sch.day}`} className="p-4 rounded-xl bg-[#121216] border border-neutral-800 text-xs text-left">
-                        <div className="flex items-center justify-between border-b border-neutral-800 pb-2 mb-2">
-                          <span className="font-extrabold text-[#D4AF37] uppercase font-mono tracking-wider">{sch.day}</span>
-                          <span className="text-[10px] font-semibold text-neutral-200">{dayFocus}</span>
+                {(() => {
+                  const safeIdx = Math.min(
+                    Math.max(0, selectedProgramDayIdx),
+                    Math.max(0, selectedProgram.schedule.length - 1)
+                  );
+                  const sch = selectedProgram.schedule[safeIdx];
+                  if (!sch) return null;
+                  const cycleDay = safeIdx + 1;
+                  const enginePlan = getWorkoutForProgramAndDay(selectedProgram.id, cycleDay, exercises, { fitnessLevel: resolveAthleteTier(user) });
+                  const dayFocus = enginePlan.meta.title || enginePlan.meta.category || sch.focus;
+                  const allOverrides = getScheduleOverrides();
+                  const normProgId = normalizeProgramId(selectedProgram.id);
+                  const progOvr = allOverrides[selectedProgram.id] || (normProgId !== selectedProgram.id ? allOverrides[normProgId] : undefined);
+                  const hasExplicitOverride = Boolean(resolveProgramDayOverride(progOvr, cycleDay));
+                  const dayExercises = hasExplicitOverride
+                    ? (enginePlan.exercises || []).map(e => e.exerciseName || (e as any).name)
+                    : ((enginePlan.exercises && enginePlan.exercises.length > 0)
+                        ? enginePlan.exercises.map(e => e.exerciseName || (e as any).name)
+                        : sch.exercises);
+
+                  return (
+                    <div key={`sch-${selectedProgram.id}-${sch.day}`} className="p-4 rounded-xl bg-[#121216] border border-neutral-800 text-xs text-left">
+                      <div className="flex items-center justify-between border-b border-neutral-800 pb-2 mb-2">
+                        <span className="font-extrabold text-[#D4AF37] uppercase font-mono tracking-wider">{sch.day}</span>
+                        <span className="text-[10px] font-semibold text-neutral-200">{dayFocus}</span>
+                      </div>
+
+                      <div className="space-y-2 mt-2">
+                        <p className="text-[10px] font-bold text-neutral-400 uppercase font-mono">TARGET EXERCISES:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {dayExercises.map((exName) => {
+                            const match = findMatchingExercise(exercises, null, exName);
+                            return (
+                              <button
+                                key={match?.id || `sch-ex-${selectedProgram.id}-${sch.day}-${exName}`}
+                                type="button"
+                                onClick={() => {
+                                  if (match) {
+                                    handleOpenDetail(match);
+                                  } else {
+                                    setLibraryNotice(`To practice ${exName}, search for it in the Exercises library list.`);
+                                  }
+                                }}
+                                className="px-3 py-1 bg-[#18181D] hover:bg-neutral-800 text-white font-sans text-[11px] rounded border border-neutral-700 hover:border-[#E53935]/50 transition flex items-center gap-1 group cursor-pointer"
+                              >
+                                <Play className="w-2.5 h-2.5 text-[#E53935] group-hover:scale-110" />
+                                {exName}
+                                <span className="text-[8px] text-neutral-400 group-hover:text-[#D4AF37] ml-1">→ VIEW</span>
+                              </button>
+                            );
+                          })}
                         </div>
+                      </div>
 
-                        <div className="space-y-2 mt-2">
-                          <p className="text-[10px] font-bold text-neutral-400 uppercase font-mono">TARGET EXERCISES:</p>
-                          <div className="flex flex-wrap gap-2">
-                            {dayExercises.map((exName, idx) => {
-                              // Find matching exercise in DB using centralized matching
-                              const match = findMatchingExercise(exercises, null, exName);
-                              return (
-                                <button
-                                  key={match?.id || `sch-ex-${selectedProgram.id}-${sch.day}-${exName}`}
-                                  type="button"
-                                  onClick={() => {
-                                    if (match) {
-                                      handleOpenDetail(match);
-                                    } else {
-                                      setLibraryNotice(`To practice ${exName}, search for it in the Exercises library list.`);
-                                    }
-                                  }}
-                                  className="px-3 py-1 bg-[#18181D] hover:bg-neutral-800 text-white font-sans text-[11px] rounded border border-neutral-700 hover:border-[#E53935]/50 transition flex items-center gap-1 group cursor-pointer"
-                                >
-                                  <Play className="w-2.5 h-2.5 text-[#E53935] group-hover:scale-110" />
-                                  {exName}
-                                  <span className="text-[8px] text-neutral-400 group-hover:text-[#D4AF37] ml-1">→ VIEW</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                      {/* Display Nutrition integration plan inside program! */}
                       {sch.mealPlan && (
                         <div className="mt-4 pt-3 border-t border-neutral-800">
                           <p className="text-[10px] font-bold text-[#D4AF37] uppercase font-mono flex items-center gap-1 mb-1">
@@ -4628,9 +4660,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                       )}
                     </div>
                   );
-                })}
+                })()}
               </div>
-            </div>
 
               {libraryNotice && (
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold flex items-center justify-between gap-2">

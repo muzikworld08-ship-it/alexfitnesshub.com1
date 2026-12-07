@@ -1940,36 +1940,50 @@ export default function HomeWorkoutChallengeView() {
       {activeTab === "calendar" && (
         <div className="space-y-6">
           <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-6">
-            <div>
-              <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
-                26-Week Progressive Blueprint
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
-                180 Day Weekly Schedule
-              </h2>
-              <p className="text-xs text-neutral-400 max-w-xl font-medium mt-1">
-                Every 7-day cycle features progressive bodyweight training, scheduled cardio sessions, and active joint recovery.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#E53935]">
+                  {resolvedSchedule.weekdayLabel} · Active Day Schedule
+                </span>
+                <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
+                  Day {selectedDayNumber}: {resolvedSchedule.title || currentWorkout.title}
+                </h2>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDayNumber((d) => Math.max(1, d - 1))}
+                  disabled={selectedDayNumber <= 1}
+                  className="px-3 py-1.5 rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-neutral-200 disabled:opacity-40 cursor-pointer"
+                >
+                  ← Prev Day
+                </button>
+                <span className="px-3 py-1.5 rounded-xl bg-black border border-[#D4AF37]/40 text-[#D4AF37] text-xs font-mono font-black tabular-nums">
+                  Day {selectedDayNumber} / 180
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDayNumber((d) => Math.min(180, d + 1))}
+                  disabled={selectedDayNumber >= 180}
+                  className="px-3 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-xs font-bold text-white disabled:opacity-40 cursor-pointer"
+                >
+                  Next Day →
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-7 gap-3">
-              {[
-                { day: "Day 1", focus: "Full Body Strength", type: "Bodyweight", accent: "border-[#E53935]/40 text-[#FF8A80]" },
-                { day: "Day 2", focus: "Core & Posture", type: "Isometrics", accent: "border-[#D4AF37]/40 text-[#F4D06F]" },
-                { day: "Day 3", focus: "5 KM Run or Walk", type: "Cardio", accent: "border-sky-500/40 text-sky-300" },
-                { day: "Day 4", focus: "Upper Body Push", type: "Calisthenics", accent: "border-[#D4AF37]/40 text-[#F4D06F]" },
-                { day: "Day 5", focus: "Lower Body Stamina", type: "Legs & Glutes", accent: "border-[#E53935]/40 text-[#FF8A80]" },
-                { day: "Day 6", focus: "5 KM Run or Walk", type: "Cardio", accent: "border-sky-500/40 text-sky-300" },
-                { day: "Day 7", focus: "Active Recovery", type: "Joint Reset", accent: "border-emerald-500/40 text-emerald-300" }
-              ].map((item, idx) => (
-                <div key={idx} className={`p-4 rounded-2xl border bg-[#18181D] ${item.accent} space-y-2 flex flex-col justify-between`}>
-                  <div>
-                    <span className="text-[10px] font-mono font-extrabold uppercase block">{item.day}</span>
-                    <h4 className="text-xs font-black text-white mt-1">{item.focus}</h4>
-                  </div>
-                  <span className="text-[9px] font-mono uppercase font-bold opacity-80">{item.type}</span>
-                </div>
-              ))}
+            <div className="p-4 rounded-2xl border border-[#E53935]/50 bg-[#18181D] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-mono font-extrabold uppercase text-[#D4AF37] block">
+                  {resolvedSchedule.weekdayLabel} · Day {selectedDayNumber}
+                </span>
+                <h4 className="text-sm font-black text-white mt-0.5">
+                  {resolvedSchedule.title || currentWorkout.focus}
+                </h4>
+              </div>
+              <span className="text-xs font-mono uppercase font-bold text-[#FF8A80]">
+                {resolvedSchedule.activityType}
+              </span>
             </div>
 
             {/* Quick 180-Day Grid Navigator */}
