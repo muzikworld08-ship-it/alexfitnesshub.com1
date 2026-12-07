@@ -7,6 +7,7 @@ import {
   Pause, Award, Home, Lock
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { LineChart as ReLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { doc, getDoc } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType, isMockFirebase, auth, safeFirestoreSetDoc } from "../lib/firebase";
@@ -1471,7 +1472,7 @@ export default function BellyFatShredView() {
     };
     syncProgress(restarted);
     setConfirmRestartProgram(false);
-    setShredNotice({ type: "success", text: "Belly Fat Shred progress has been reset to Week 1, Day 1." });
+    setShredNotice({ type: "success", text: "Belly Fat Shred progress has been reset to Day 1." });
   };
 
   // Interactive Daily Shred Guide Companion Handlers
@@ -1805,6 +1806,17 @@ export default function BellyFatShredView() {
             </p>
             
             <div className="flex flex-wrap gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("workouts");
+                  scrollToGifPlayer("belly-gif-player-stage");
+                }}
+                className="px-5 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs transition font-black uppercase tracking-wider cursor-pointer shadow-md shadow-[#E53935]/25 flex items-center gap-1.5"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Start Day {(progress.currentWeek - 1) * 7 + progress.currentDay} Workout</span>
+              </button>
               <button 
                 onClick={() => setView("dashboard")} 
                 className="px-5 py-2.5 border border-[#E53935] text-[#E53935] hover:bg-[#E53935] hover:text-white rounded-xl text-xs transition font-black uppercase tracking-wider cursor-pointer shadow-sm bg-[#18181D]"
@@ -1860,11 +1872,11 @@ export default function BellyFatShredView() {
         {/* Horizontal Quick Progress Bar */}
         <div className="mt-8 pt-6 border-t border-neutral-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10 w-full">
           <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
-            <span className="text-[10px] text-neutral-400 font-mono uppercase">Current Period</span>
+            <span className="text-[10px] text-neutral-400 font-mono uppercase">Current Training Day</span>
             <div className="text-xl font-black uppercase mt-1 text-white">
-              Week {progress.currentWeek} <span className="text-neutral-500 text-xs font-normal">/ 20</span>
+              Day {(progress.currentWeek - 1) * 7 + progress.currentDay} <span className="text-neutral-500 text-xs font-normal">/ 140</span>
             </div>
-            <p className="text-[10px] text-[#E53935] font-semibold uppercase mt-1">Day {progress.currentDay} of 7</p>
+            <p className="text-[10px] text-[#E53935] font-semibold uppercase mt-1">{resolvedSchedule.weekdayLabel}</p>
           </div>
 
           <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
@@ -1944,7 +1956,12 @@ export default function BellyFatShredView() {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => {
+                setActiveTab(tab.id as any);
+                if (tab.id === "workouts") {
+                  scrollToGifPlayer("belly-gif-player-stage");
+                }
+              }}
               className={`flex items-center gap-2 py-3.5 px-5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap cursor-pointer ${
                 isActive 
                   ? "border-[#E53935] text-[#E53935] bg-[#E53935]/10" 
@@ -2221,7 +2238,7 @@ export default function BellyFatShredView() {
                           activeGuideStep === 3 ? "04. Compound Strength" :
                           activeGuideStep === 4 ? "05. Finisher & 12-3-30" : "06. Recovery Cooldown"
                         }
-                        subtitle={`Week ${progress.currentWeek} • Day ${progress.currentDay}`}
+                        subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140`}
                         exercises={shredScheduleData.exercises.filter((ex) =>
                           ex.drillId.startsWith(`step_${activeGuideStep}_drill_`)
                         )}
@@ -2389,9 +2406,9 @@ export default function BellyFatShredView() {
               <div className={`border rounded-3xl p-6 shadow-md ${cardBg}`}>
                 <div className={`flex items-center justify-between border-b pb-4 mb-4 ${borderCol}`}>
                   <div>
-                    <span className="text-[9px] font-mono text-slate-500 uppercase">CALENDAR MATRIX</span>
+                    <span className="text-[9px] font-mono text-slate-500 uppercase">DAILY MATRIX</span>
                     <h2 className={`text-lg font-black uppercase font-display mt-0.5 ${textPrimary}`}>
-                      Active Period: W{progress.currentWeek} D{progress.currentDay}
+                      Day {(progress.currentWeek - 1) * 7 + progress.currentDay} of 140
                     </h2>
                   </div>
                   
@@ -2403,7 +2420,7 @@ export default function BellyFatShredView() {
                       <ChevronLeft className="w-4 h-4" />
                     </button>
                     <span className={`text-xs font-mono font-black px-2 ${isDark ? "text-slate-300" : "text-slate-800"}`}>
-                      DAY {progress.currentDay} / 7
+                      DAY {(progress.currentWeek - 1) * 7 + progress.currentDay} / 140
                     </span>
                     <button 
                       onClick={handleNextDay} 
@@ -2781,7 +2798,7 @@ export default function BellyFatShredView() {
                 </span>
                 
                 <h4 className={`text-sm font-black uppercase mt-3 font-display ${textPrimary}`}>
-                  Weekly Refresh Routine (3x/Week)
+                  Hydration Refresh Routine (Every 2–3 Days)
                 </h4>
                 
                 <p className={`text-[11px] mt-2 leading-relaxed ${textSecondary}`}>
@@ -2968,11 +2985,11 @@ export default function BellyFatShredView() {
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                   {[
-                    { month: 1, weeks: "W1-W4", title: "Month 1: Foundation", sub: "Metabolic Prep" },
-                    { month: 2, weeks: "W5-W8", title: "Month 2: HIIT Accelerate", sub: "Base Conditioning" },
-                    { month: 3, weeks: "W9-W12", title: "Month 3: Resistance", sub: "Progressive Overload" },
-                    { month: 4, weeks: "W13-W16", title: "Month 4: Conditioning", sub: "High Velocity" },
-                    { month: 5, weeks: "W17-W20", title: "Month 5: Peak Shred", sub: "Maximum Definition" }
+                    { month: 1, days: "Days 1–28", title: "Month 1: Foundation", sub: "Metabolic Prep" },
+                    { month: 2, days: "Days 29–56", title: "Month 2: HIIT Accelerate", sub: "Base Conditioning" },
+                    { month: 3, days: "Days 57–84", title: "Month 3: Resistance", sub: "Progressive Overload" },
+                    { month: 4, days: "Days 85–112", title: "Month 4: Conditioning", sub: "High Velocity" },
+                    { month: 5, days: "Days 113–140", title: "Month 5: Peak Shred", sub: "Maximum Definition" }
                   ].map((m) => {
                     const currentMonth = Math.ceil(progress.currentWeek / 4);
                     const isSelectedMonth = currentMonth === m.month;
@@ -2991,7 +3008,7 @@ export default function BellyFatShredView() {
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className={`text-[9px] font-mono font-black uppercase ${isSelectedMonth ? "text-white/85" : "text-[#D4AF37]"}`}>
-                            {m.weeks}
+                            {m.days}
                           </span>
                           {isSelectedMonth && (
                             <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
@@ -3011,34 +3028,11 @@ export default function BellyFatShredView() {
                 </div>
               </div>
 
-              {/* Week & Day Selector Bar */}
-              <div className={`pt-4 border-t flex flex-col md:flex-row md:items-center justify-between gap-4 ${borderCol}`}>
-                {/* Week Selector Chips (W1 - W20) */}
-                <div className="space-y-1.5 overflow-x-auto pb-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-mono text-neutral-400 uppercase font-bold shrink-0">
-                      WEEK:
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {Array.from({ length: 20 }, (_, i) => i + 1).map((w) => {
-                        const isCurrentW = progress.currentWeek === w;
-                        return (
-                          <button
-                            key={w}
-                            onClick={() => handleSelectWeek(w)}
-                            className={`w-7 h-7 rounded-lg text-[10px] font-mono font-bold transition shrink-0 cursor-pointer flex items-center justify-center ${
-                              isCurrentW
-                                ? "bg-[#E53935] text-white shadow-sm"
-                                : "bg-[#18181D] text-neutral-300 hover:bg-neutral-800 border border-neutral-800"
-                            }`}
-                          >
-                            W{w}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
+              {/* Single Active Day Stepper Bar */}
+              <div className={`pt-4 border-t flex flex-wrap items-center justify-between gap-3 ${borderCol}`}>
+                <span className="text-[11px] font-mono font-black uppercase tracking-wider text-[#D4AF37]">
+                  Day {(progress.currentWeek - 1) * 7 + progress.currentDay} of 140 · {resolvedSchedule.weekdayLabel}
+                </span>
 
                 {/* Single Active Day Stepper */}
                 <div className="flex items-center gap-2 shrink-0">
@@ -3048,10 +3042,10 @@ export default function BellyFatShredView() {
                     className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold cursor-pointer ${btnSecondary}`}
                     title="Previous Day"
                   >
-                    ◀ Prev
+                    ◀ Prev Day
                   </button>
                   <span className="px-3 py-1.5 rounded-lg text-xs font-mono font-black bg-[#D4AF37] text-black shadow-sm tabular-nums">
-                    Day {progress.currentDay} · {resolvedSchedule.weekdayLabel}
+                    Day {(progress.currentWeek - 1) * 7 + progress.currentDay} / 140
                   </span>
                   <button
                     type="button"
@@ -3059,7 +3053,7 @@ export default function BellyFatShredView() {
                     className="px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#E53935] hover:bg-[#C62828] text-white cursor-pointer"
                     title="Next Day"
                   >
-                    Next ▶
+                    Next Day ▶
                   </button>
                 </div>
               </div>
@@ -3165,15 +3159,16 @@ export default function BellyFatShredView() {
                   </div>
                 )}
 
+                <div id="belly-gif-player-stage" className="scroll-mt-20">
                 <SequentialWorkoutPlayer
                   workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}`}
                   workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
-                  subtitle={`Week ${progress.currentWeek} • Day ${progress.currentDay}${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
+                  subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
                   exercises={shredScheduleData.exercises}
                   activeIndex={workoutPlayerIndex}
                   onActiveIndexChange={setWorkoutPlayerIndex}
                   onCompleteWorkout={handleToggleWorkout}
-                  completeWorkoutLabel={`Finish Week ${progress.currentWeek} Day ${progress.currentDay}`}
+                  completeWorkoutLabel={`Finish Day ${(progress.currentWeek - 1) * 7 + progress.currentDay}`}
                   isWorkoutCompleted={
                     progress.completedWorkouts.includes(
                       `week_${progress.currentWeek}_day_${progress.currentDay}`
@@ -3213,6 +3208,7 @@ export default function BellyFatShredView() {
                     </div>
                   )}
                 />
+                </div>
 
                 {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
                   <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#18181D] p-5 space-y-2">
@@ -3411,7 +3407,7 @@ export default function BellyFatShredView() {
 
         {/* TAB: HOME WORKOUT MODULE */}
         {activeTab === "home-workouts" && (
-          <div className="space-y-8 relative animate-fade-in">
+          <div className="space-y-8 relative">
             {/* Main Circuit Header */}
             <div className={`border rounded-3xl p-6 sm:p-8 ${cardBg} relative overflow-hidden`}>
               <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
@@ -3654,7 +3650,7 @@ export default function BellyFatShredView() {
               <span className="text-[9px] font-mono text-[#D32F2F] uppercase block tracking-widest mb-1">CARDIOVASCULAR METRICS</span>
               <h2 className={`text-2xl font-black uppercase font-display ${textPrimary}`}>Aerobic Running Protocol</h2>
               <p className={`text-xs mt-2 max-w-xl ${textSecondary}`}>
-                Frequency: 2 to 3 sessions every week. Target distance: 3 to 5 Kilometer continuous run. Mark each session to maintain weekly statistics.
+                Frequency: Scheduled aerobic sessions across your 140-day cycle. Target distance: 3 to 5 Kilometer continuous run. Mark each session to update your daily statistics.
               </p>
 
               <div className={`grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t ${borderCol}`}>
@@ -3667,8 +3663,8 @@ export default function BellyFatShredView() {
                   <span className="text-xl font-black text-[#D32F2F] mt-1 block">{totalKmCompleted} KM</span>
                 </div>
                 <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                  <span className="text-[9px] text-slate-500 font-mono uppercase block">Weekly Average</span>
-                  <span className={`text-xl font-black mt-1 block ${textPrimary}`}>{(totalCompletedRuns / Math.max(1, progress.currentWeek)).toFixed(1)} / Wk</span>
+                  <span className="text-[9px] text-slate-500 font-mono uppercase block">Session Pace</span>
+                  <span className={`text-xl font-black mt-1 block ${textPrimary}`}>{totalCompletedRuns} Logged</span>
                 </div>
                 <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
                   <span className="text-[9px] text-slate-500 font-mono uppercase block">Streak Score</span>
@@ -3685,7 +3681,7 @@ export default function BellyFatShredView() {
                 <div className={`flex justify-between items-center border-b pb-4 ${borderCol}`}>
                   <div>
                     <h3 className={`text-sm font-black uppercase font-display ${textPrimary}`}>
-                      Today's Cardio Assignment: W{progress.currentWeek} Day {progress.currentDay}
+                      Today&apos;s Cardio Assignment: Day {(progress.currentWeek - 1) * 7 + progress.currentDay}
                     </h3>
                     <p className="text-[10px] text-slate-500 mt-1 uppercase font-mono">
                       {isRunScheduled ? "★ ACTIVE RUN SCHEDULED TODAY" : "Active Walk / Rest Day"}
@@ -3754,7 +3750,7 @@ export default function BellyFatShredView() {
                         <div key={idx} className={`p-3 rounded-xl border flex items-center justify-between ${secondaryCardBg}`}>
                           <div className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                            <span className={`text-xs font-black ${isDark ? "text-slate-200" : "text-slate-800"}`}>WEEK {wk} DAY {dy}</span>
+                            <span className={`text-xs font-black ${isDark ? "text-slate-200" : "text-slate-800"}`}>DAY {((Number(wk) || 1) - 1) * 7 + (Number(dy) || 1)}</span>
                           </div>
                           <span className="text-[10px] font-mono text-emerald-400 uppercase font-bold">5.0 KM • COMPLETED</span>
                         </div>
@@ -4038,7 +4034,7 @@ export default function BellyFatShredView() {
 
             {/* Photo Upload Dialog Modal */}
             {showPhotoModal && (
-              <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
+              <div className="fixed inset-0 bg-black/80 z-[120] flex items-center justify-center p-4 backdrop-blur-xs">
                 <div className={`border rounded-3xl p-6 max-w-md w-full space-y-4 shadow-xl ${cardBg} ${borderCol}`}>
                   <div className={`flex justify-between items-center border-b pb-3 ${borderCol}`}>
                     <h4 className={`text-sm font-black uppercase font-display ${textPrimary}`}>Log Progress Photo</h4>
@@ -4070,7 +4066,7 @@ export default function BellyFatShredView() {
                       <label className="text-[9px] text-neutral-400 uppercase font-mono">Caption / Short Note</label>
                       <input 
                         type="text" 
-                        placeholder="e.g. Week 4 update - feeling tight" 
+                        placeholder="e.g. Day 28 update - feeling tight" 
                         value={logPhotoNote}
                         onChange={(e) => setLogPhotoNote(e.target.value)}
                         className="border rounded-xl text-xs p-3 w-full mt-1.5 focus:border-[#E53935] focus:outline-none bg-black text-white border-neutral-800"
@@ -4157,8 +4153,8 @@ export default function BellyFatShredView() {
                 </p>
 
                 <div className="p-4 rounded-xl border space-y-2 text-[10px] font-mono bg-black border-neutral-800 text-neutral-400">
-                  <p className="text-[#E53935] font-bold">W{progress.currentWeek} REMINDER THREADS ACTIVE:</p>
-                  {progress.reminders.workout && <p>• [07:30] WORKOUT_ALARM: Ignite W{progress.currentWeek} Day {progress.currentDay} Full Body Burn</p>}
+                  <p className="text-[#E53935] font-bold">DAY {(progress.currentWeek - 1) * 7 + progress.currentDay} REMINDER THREADS ACTIVE:</p>
+                  {progress.reminders.workout && <p>• [07:30] WORKOUT_ALARM: Ignite Day {(progress.currentWeek - 1) * 7 + progress.currentDay} Full Body Burn</p>}
                   {progress.reminders.water && <p>• [09:00 - 19:00] HYDRO_DAEMON: Consume 250ml fluid increment (Male: 4L, Female: 3L)</p>}
                   {progress.reminders.running && isRunScheduled && <p>• [17:00] CARDIO_TRACKER: 3-5 KM Run assignment scheduled</p>}
                   {progress.reminders.walk && <p>• [13:30, 20:00] THERMAL_WALK: 15-minute post-meal calorie dispersion alerts ready</p>}
@@ -4185,7 +4181,7 @@ export default function BellyFatShredView() {
                 </div>
 
                 <p className={`text-xs leading-relaxed ${textSecondary}`}>
-                  AlexFitnessHub integrates directly with <strong>Firebase Mail Extension Queue</strong>. In addition to fully automated emails sent on registration and weekly reports, you can manually trigger a high-fidelity sports-science <strong>Belly Fat Shred program reminder email</strong> tailored to your current progress stage (<strong>Week {progress.currentWeek} Day {progress.currentDay}</strong>) directly to your inbox.
+                  AlexFitnessHub integrates directly with <strong>Firebase Mail Extension Queue</strong>. In addition to fully automated emails sent on registration and daily reports, you can manually trigger a high-fidelity sports-science <strong>Belly Fat Shred program reminder email</strong> tailored to your current progress stage (<strong>Day {(progress.currentWeek - 1) * 7 + progress.currentDay} of 140</strong>) directly to your inbox.
                 </p>
 
                 {emailSuccess && (
@@ -4212,7 +4208,7 @@ export default function BellyFatShredView() {
                     </>
                   ) : (
                     <>
-                      <span>Send W{progress.currentWeek} Day {progress.currentDay} Program Email Reminder Now</span>
+                      <span>Send Day {(progress.currentWeek - 1) * 7 + progress.currentDay} Program Email Reminder Now</span>
                     </>
                   )}
                 </button>

@@ -4,7 +4,7 @@ import { auth } from "../lib/firebase";
 import { 
   Sparkles, Check, CheckCircle2, Dumbbell, Droplet, 
   Clock, Coffee, Utensils, Moon, Activity, Award, Scale, RefreshCw, 
-  Trash2, Bell, ArrowUpRight, ShieldAlert, Footprints
+  Trash2, Bell, ArrowUpRight, ShieldAlert, Footprints, Play
 } from "lucide-react";
 import PersistentDashboardTabs from "./PersistentDashboardTabs";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
@@ -26,6 +26,9 @@ import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
 import { CORE_PROGRAM_CATALOG } from "../services/universalSchedulingEngine";
+import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
+import { resolveExerciseFormInstructions } from "../utils/formInstructions";
+import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 
 interface DailyPlanSchema {
   wakeUpTime: string;
@@ -131,6 +134,15 @@ export default function DailyPlanView() {
       })
       .catch(() => {});
   }, [user?.email]);
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("afh_focus_gif_player") === "1") {
+        window.sessionStorage.removeItem("afh_focus_gif_player");
+        scrollToGifPlayer("daily-plan-gif-player");
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     if (!cooldownState.isWaiting) return;
@@ -548,6 +560,15 @@ export default function DailyPlanView() {
 
         <div className="flex flex-wrap gap-2 items-center">
           <button
+            type="button"
+            onClick={() => scrollToGifPlayer("daily-plan-gif-player")}
+            className="p-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            START GIF WORKOUT
+          </button>
+
+          <button
             onClick={() => triggerGoalNotification("Morning Motivation")}
             className="p-2.5 rounded-xl bg-[#121216] border border-neutral-800 hover:border-neutral-600 font-mono text-[10px] font-bold text-neutral-200 flex items-center gap-1.5 transition-all cursor-pointer"
           >
@@ -558,7 +579,7 @@ export default function DailyPlanView() {
           <button
             onClick={() => fetchDailyPlan()}
             disabled={loading}
-            className="p-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             REFRESH AI PLAN
@@ -850,55 +871,59 @@ export default function DailyPlanView() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-                  {resolvedSchedule.workoutExercises.length > 0 ? (
-                    resolvedSchedule.workoutExercises.map((ex, index) => {
-                      const exId = String(ex.id || ex.exerciseId || `ex_${index}`);
-                      const exName = ex.exerciseName || ex.name;
-                      const isChecked = !!completedExercises[exName] || completedExerciseIdSet.has(exId);
-                      return (
-                        <div 
-                          key={exId} 
-                          onClick={() => toggleExerciseCheck(exId, exName, index)}
-                          className={`p-3.5 rounded-xl border cursor-pointer transition-all duration-200 select-none ${
-                            isChecked 
-                              ? "border-emerald-500/60 bg-emerald-500/10" 
-                              : "border-neutral-800 hover:border-neutral-600 bg-[#18181D]"
-                          }`}
-                        >
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="flex-1 min-w-0">
-                              <h4 className={`text-xs font-black uppercase tracking-tight ${isChecked ? "text-emerald-400 line-through" : "text-white"}`}>
-                                {exName}
-                              </h4>
-                              <span className="text-[10px] font-mono font-extrabold text-[#D4AF37] mt-0.5 block">
-                                {ex.sets} SETS &bull; {ex.reps} &bull; {ex.restTime || "60s"} REST
-                              </span>
-                              {ex.formInstructions && (
-                                <p className="text-[10px] text-neutral-400 mt-1 leading-normal whitespace-pre-line break-words">
-                                  {ex.formInstructions}
-                                </p>
-                              )}
-                            </div>
-                            <div className={`w-5 h-5 border-2 rounded-md shrink-0 flex items-center justify-center transition-all ${
-                              isChecked ? "bg-emerald-600 border-emerald-500 text-white" : "border-neutral-600"
-                            }`}>
-                              {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="col-span-2 text-center py-10 px-4 bg-[#18181D] border border-neutral-800 rounded-2xl">
-                      <ShieldAlert className="w-8 h-8 text-[#D4AF37] mx-auto mb-2" />
-                      <h4 className="text-sm font-bold text-white">No Approved Movements Scheduled</h4>
-                      <p className="text-xs text-neutral-400 max-w-md mx-auto mt-1">
-                        Movement drills must be assigned to this slot before they are displayed. Adjust your schedule in My Training Week if needed.
-                      </p>
-                    </div>
-                  )}
-                </div>
+                {resolvedSchedule.workoutExercises.length > 0 ? (
+                  <div id="daily-plan-gif-player" className="mb-6 scroll-mt-20">
+                    <SequentialWorkoutPlayer
+                      workoutKey={`daily-plan-${resolvedSchedule.programId}-day-${resolvedSchedule.dayNumber}`}
+                      workoutTitle={`Day ${resolvedSchedule.dayNumber}: ${resolvedSchedule.title}`}
+                      subtitle={resolvedSchedule.weekdayLabel}
+                      exercises={resolvedSchedule.workoutExercises.map((ex, index) => {
+                        const exId = String(ex.id || ex.exerciseId || `ex_${index}`);
+                        const exName = ex.exerciseName || ex.name;
+                        return {
+                          id: exId,
+                          rawIndex: index,
+                          name: exName,
+                          mediaUrl: ex.mediaUrl || ex.gifUrl,
+                          muscleGroups: ex.muscleGroups,
+                          sets: ex.sets ? `${ex.sets} Sets` : undefined,
+                          reps: ex.reps,
+                          rest: ex.restTime || "60s",
+                          instructions: ex.instructions?.[0],
+                          formInstructions: resolveExerciseFormInstructions(ex as any, exercises)
+                        };
+                      })}
+                      onCompleteWorkout={handleFinishDailyWorkout}
+                      completeWorkoutLabel={`Finish Day ${resolvedSchedule.dayNumber} Workout`}
+                      isWorkoutCompleted={isDayCompleted}
+                      renderHeaderActions={(item, idx) => {
+                        const isChecked = !!completedExercises[item.name] || completedExerciseIdSet.has(String(item.id));
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => toggleExerciseCheck(String(item.id), item.name, idx)}
+                            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
+                              isChecked
+                                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                : "bg-neutral-900 text-neutral-200 hover:bg-[#E53935] hover:text-white border border-neutral-700"
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            <span>{isChecked ? "Done" : "Mark Done"}</span>
+                          </button>
+                        );
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="col-span-2 text-center py-10 px-4 bg-[#18181D] border border-neutral-800 rounded-2xl mb-6">
+                    <ShieldAlert className="w-8 h-8 text-[#D4AF37] mx-auto mb-2" />
+                    <h4 className="text-sm font-bold text-white">No Approved Movements Scheduled</h4>
+                    <p className="text-xs text-neutral-400 max-w-md mx-auto mt-1">
+                      Movement drills must be assigned to this slot before they are displayed. Adjust your schedule in My Training Week if needed.
+                    </p>
+                  </div>
+                )}
 
                 {/* Strict separation: show Cardio block ONLY when activityType === COMBINED */}
                 {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (

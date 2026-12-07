@@ -1519,7 +1519,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
   if (selectedExercise) {
     return (
-      <div id="exercise-technique-page" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in text-white space-y-8">
+      <div id="exercise-technique-page" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-white space-y-8">
         
         {/* Navigation Head Back Button */}
         <div className="flex items-center justify-between">
@@ -2022,7 +2022,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       
       {/* Real-time Click Loading Overlay Simulation */}
       {isLiveLoading && (
-        <div className="fixed inset-0 z-55 flex flex-col items-center justify-center bg-black/90 backdrop-blur-[2px] animate-fade-in">
+        <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-black/90 backdrop-blur-[2px]">
           <div className="flex flex-col items-center gap-4">
             <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#E53935] border-t-transparent" />
             <span className="font-sans font-black text-xs uppercase tracking-widest text-[#E53935] animate-pulse">
@@ -2048,7 +2048,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         /* ==========================================
            1. DEDICATED EXERCISE DETAILS PAGE
            ========================================== */
-        <div id="exercise-details-page" className="animate-fade-in space-y-8 text-left">
+        <div id="exercise-details-page" className="space-y-8 text-left">
           {/* Breadcrumb / Navigation bar */}
           <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
             <button
@@ -2292,7 +2292,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         /* ==========================================
            2. DEDICATED WORKOUT DETAILS PAGE
            ========================================== */
-        <div id="workout-details-page" className="animate-fade-in space-y-6 text-left max-w-4xl mx-auto">
+        <div id="workout-details-page" className="space-y-6 text-left max-w-4xl mx-auto">
           {/* Breadcrumbs / Back button */}
           <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
             <button
@@ -4521,7 +4521,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         <div 
           id="program-cohort-detail" 
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedProgram(null); }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm cursor-pointer animate-fade-in p-2 sm:p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-sm cursor-pointer p-2 sm:p-4"
         >
           <div className="w-full max-w-2xl max-h-[92vh] sm:max-h-[88vh] bg-[#0B0B0F] border border-neutral-800 rounded-3xl shadow-2xl flex flex-col relative cursor-default animate-slide-down overflow-hidden">
             
@@ -4704,7 +4704,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
       {/* 6. Premium Single-Click Add to Custom Program Dialog Overlay */}
       {addingToProgramExercise && (
-        <div className="fixed inset-0 z-55 overflow-y-auto bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+        <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/85 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#121216] rounded-3xl border border-neutral-800 max-w-md w-full overflow-hidden shadow-2xl relative">
             
             {/* Modal Header */}

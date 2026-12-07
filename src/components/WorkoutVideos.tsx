@@ -807,7 +807,7 @@ export default function WorkoutVideos() {
 
       {/* EMBEDDED POPUP MODAL YOUTUBE OVERLAY */}
       {currentVideo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10">
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 md:p-10">
           
           {/* Backdrop screen filter lock */}
           <div 

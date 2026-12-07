@@ -10,6 +10,7 @@ import {
   Lock, Zap, Users, MessageSquare, ExternalLink, HelpCircle
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { doc, getDoc } from "firebase/firestore";
 import { db, isMockFirebase, safeFirestoreSetDoc } from "../lib/firebase";
@@ -1387,7 +1388,7 @@ export default function WomenConfidenceProgram() {
           { id: "lifestyle", label: "Daily Lifestyle", icon: Heart },
           { id: "nutrition", label: "Nutrition Matrix", icon: Apple },
           { id: "recovery", label: "Recovery & Sleep", icon: Moon },
-          { id: "reviews", label: "Weekly Reports", icon: BarChart3 },
+          { id: "reviews", label: "Progress Reports", icon: BarChart3 },
           { id: "achievements", label: "Achievements", icon: Trophy },
           { id: "measurements", label: "Measurements", icon: Activity },
           { id: "journal", label: "Confidence Journal", icon: BookOpen }
@@ -1397,7 +1398,12 @@ export default function WomenConfidenceProgram() {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => {
+                setActiveTab(tab.id as any);
+                if (tab.id === "workout") {
+                  scrollToGifPlayer("women-gif-player-stage");
+                }
+              }}
               className={`flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all flex-shrink-0 cursor-pointer ${
                 isActive 
                   ? "bg-[#E53935] text-white shadow-sm" 
@@ -1433,7 +1439,10 @@ export default function WomenConfidenceProgram() {
             <div className="flex items-center gap-3 w-full md:w-auto flex-shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveTab("workout")}
+                onClick={() => {
+                  setActiveTab("workout");
+                  scrollToGifPlayer("women-gif-player-stage");
+                }}
                 className="w-full md:w-auto px-6 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-white" /> Start Today's Workout
@@ -1879,6 +1888,7 @@ export default function WomenConfidenceProgram() {
                     </h3>
                   </div>
 
+                  <div id="women-gif-player-stage" className="scroll-mt-20">
                   <SequentialWorkoutPlayer
                     exercises={playerExercises}
                     workoutTitle={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
@@ -1942,6 +1952,7 @@ export default function WomenConfidenceProgram() {
                       );
                     }}
                   />
+                  </div>
                 </div>
 
                 {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
@@ -2033,6 +2044,7 @@ export default function WomenConfidenceProgram() {
                         onClick={() => {
                           setSelectedDayNumber(dayNum);
                           setActiveTab("workout");
+                          scrollToGifPlayer("women-gif-player-stage");
                         }}
                         className={`p-2 sm:p-2.5 rounded-xl border text-center font-bold text-xs transition-all flex flex-col items-center justify-center gap-1 min-w-0 w-full cursor-pointer ${
                           isDone 
@@ -2224,8 +2236,8 @@ export default function WomenConfidenceProgram() {
       {activeTab === "reviews" && (
         <div className="space-y-6 w-full min-w-0">
           <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Weekly Transformation Reviews</h2>
-            <p className="text-xs sm:text-sm text-neutral-400">Every 7 days, review your trends, consistency scores, and strength progression.</p>
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Day-by-Day Transformation Reviews</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">Track your daily consistency trends, completion scores, and strength progression.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">

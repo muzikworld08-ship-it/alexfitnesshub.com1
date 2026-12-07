@@ -401,7 +401,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
 
   if (!currentExercise) {
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-white">
+      <div className="fixed inset-0 z-[120] bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-white">
         <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-500 mb-4">
           <AlertCircle className="w-8 h-8" />
         </div>
@@ -420,7 +420,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 text-slate-100 flex flex-col justify-between overflow-y-auto">
+    <div className="fixed inset-0 z-[120] bg-slate-950 text-slate-100 flex flex-col justify-between overflow-y-auto">
       {/* Confetti overlay */}
       <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-50 w-full h-full" />
 

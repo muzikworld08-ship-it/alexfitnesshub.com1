@@ -13,6 +13,7 @@ import UniversalExerciseSwapperModal from "./UniversalExerciseSwapperModal";
 import { Exercise } from "../data/exercises";
 import { detectWorkoutType } from "../utils/dynamicWorkoutEngine";
 import { motion, AnimatePresence } from "motion/react";
+import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { doc, getDoc } from "firebase/firestore";
 import { db, isMockFirebase, safeFirestoreSetDoc } from "../lib/firebase";
 import { 
@@ -524,6 +525,8 @@ export default function HomeWorkoutChallengeView() {
     };
 
     saveState(newState);
+    setActiveTab("workout");
+    scrollToGifPlayer("home-workout-player-section");
   };
 
   // Toggle workout completion
@@ -740,7 +743,7 @@ export default function HomeWorkoutChallengeView() {
                 100% Zero Equipment
               </span>
               <span className="px-3 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-xs font-bold font-mono">
-                2x Weekly 5 KM Run/Walk
+                Scheduled 5 KM Run/Walk Days
               </span>
               <span className="px-3 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-xs font-bold font-mono">
                 7:30 PM Lifestyle Protocol
@@ -761,7 +764,7 @@ export default function HomeWorkoutChallengeView() {
                       Phase {phase.phaseNumber}
                     </span>
                     <span className="text-[10px] font-mono text-[#D4AF37] bg-black px-2 py-0.5 rounded-full border border-neutral-800">
-                      {phase.weekRange}
+                      {phase.dayRange}
                     </span>
                   </div>
                   <h3 className="text-sm font-black text-white leading-snug">
@@ -794,9 +797,9 @@ export default function HomeWorkoutChallengeView() {
               <div className="h-10 w-10 rounded-xl bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 flex items-center justify-center font-bold">
                 <Footprints className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-white">Weekly 5 KM Run or Walk</h4>
+              <h4 className="font-bold text-sm text-white">Scheduled 5 KM Run or Walk</h4>
               <p className="text-xs text-neutral-400 leading-relaxed">
-                Built-in twice weekly aerobic sessions with personal logging and milestones to maximize cardiovascular vitality.
+                Built-in aerobic run and walk days with personal logging and milestones to maximize cardiovascular vitality.
               </p>
             </div>
 
@@ -1197,7 +1200,7 @@ export default function HomeWorkoutChallengeView() {
                   <span>180 Day Transformation Ready</span>
                 </p>
                 <p className="text-neutral-400 text-[11px] leading-relaxed">
-                  Your customized zero-equipment program is assembled. Prepare for progressive weekly workouts, twice-weekly 5 KM sessions, and the 7:30 PM nutrition guideline.
+                  Your customized zero-equipment program is assembled. Prepare for progressive daily workouts, scheduled 5 KM cardio days, and the 7:30 PM nutrition guideline.
                 </p>
               </div>
 
@@ -1289,6 +1292,17 @@ export default function HomeWorkoutChallengeView() {
                 <span>Admin GIF Manager</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("workout");
+                scrollToGifPlayer("home-workout-player-section");
+              }}
+              className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 shadow-md shadow-[#E53935]/25 cursor-pointer transition active:scale-[0.98]"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Start Day {selectedDayNumber} Workout</span>
+            </button>
             <div className="text-right">
               <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 block">Progress</span>
               <span className="text-lg font-black text-[#E53935] font-mono">{progressPercent}% Conquered</span>
@@ -1373,7 +1387,7 @@ export default function HomeWorkoutChallengeView() {
           {[
             { id: "workout", label: "Today's Workout", icon: Dumbbell },
             { id: "cardio", label: "5 KM Run / Walk", icon: Footprints },
-            { id: "calendar", label: "Weekly Schedule", icon: Calendar },
+            { id: "calendar", label: "Daily Schedule", icon: Calendar },
             { id: "lifestyle", label: "Lifestyle & 7:30 PM", icon: Clock },
             { id: "nutrition", label: "Nutrition & Foods", icon: Apple },
             { id: "progress", label: "Milestones & Metrics", icon: Trophy },
@@ -1384,7 +1398,12 @@ export default function HomeWorkoutChallengeView() {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => {
+                  setActiveTab(tab.id as any);
+                  if (tab.id === "workout") {
+                    scrollToGifPlayer("home-workout-player-section");
+                  }
+                }}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
                   isActive
                     ? "bg-[#E53935] text-white shadow-xs"
@@ -1690,7 +1709,7 @@ export default function HomeWorkoutChallengeView() {
               </div>
 
               {/* Single-Exercise Workout Player */}
-              <div id="home-workout-player-section" className="max-w-4xl mx-auto w-full pt-2">
+              <div id="home-workout-player-section" className="max-w-4xl mx-auto w-full pt-2 scroll-mt-20">
                 {(() => {
                   const playerExercises = effectiveHomeExercises.map((rawEx: any, exIdx: number) => {
                     const ex = userSwappedDrills[`${selectedDayNumber}_${exIdx}`] || rawEx;
@@ -1816,13 +1835,13 @@ export default function HomeWorkoutChallengeView() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
-                  Bi-Weekly Aerobic Pillar
+                  Aerobic Cardio Pillar
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
                   5 Kilometer Run or Walk Tracker
                 </h2>
                 <p className="text-xs text-neutral-400 max-w-xl font-medium mt-1">
-                  Complete a 5 KM session twice per week. Choose either a brisk walk or an aerobic run according to your current stamina.
+                  Complete a 5 KM session on your scheduled cardio days. Choose either a brisk walk or an aerobic run according to your current stamina.
                 </p>
               </div>
 
@@ -2005,6 +2024,7 @@ export default function HomeWorkoutChallengeView() {
                       onClick={() => {
                         setSelectedDayNumber(d);
                         setActiveTab("workout");
+                        scrollToGifPlayer("home-workout-player-section");
                       }}
                       className={`h-8 rounded-lg text-[10px] font-mono font-bold transition flex items-center justify-center cursor-pointer ${
                         isSelected

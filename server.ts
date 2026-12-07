@@ -426,7 +426,9 @@ function scheduleAsyncJsonWrite(filePath: string, data: any): void {
     .catch(() => {})
     .then(async () => {
       await fs.promises.mkdir(path.dirname(filePath), { recursive: true }).catch(() => {});
-      await fs.promises.writeFile(filePath, JSON.stringify(data), "utf-8");
+      const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+      await fs.promises.writeFile(tmpPath, JSON.stringify(data), "utf-8");
+      await fs.promises.rename(tmpPath, filePath);
     })
     .catch((err) => {
       console.warn(`[Async Disk Cache] Write notice for ${path.basename(filePath)}:`, err?.message || err);

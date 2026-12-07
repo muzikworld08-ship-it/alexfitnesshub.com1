@@ -67,48 +67,48 @@ export default function ProgramCooldownWaitingScreen({
   return (
     <div 
       id="program-cooldown-waiting-screen"
-      className="w-full max-w-4xl mx-auto my-8 px-4 sm:px-6"
+      className="w-full max-w-4xl mx-auto my-3 sm:my-6 px-3 sm:px-6"
     >
       <motion.div 
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative bg-neutral-900 border border-neutral-800 rounded-3xl p-6 sm:p-10 text-white shadow-2xl overflow-hidden"
+        className="relative bg-neutral-900 border border-neutral-800 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white shadow-2xl overflow-hidden"
       >
         {/* Ambient Top Glow */}
-        <div className="absolute top-0 inset-x-0 h-48 bg-gradient-to-b from-red-600/15 via-amber-500/10 to-transparent pointer-events-none" />
+        <div className="absolute top-0 inset-x-0 h-36 bg-gradient-to-b from-red-600/15 via-amber-500/10 to-transparent pointer-events-none" />
 
         {/* Status Header */}
-        <div className="relative text-center space-y-3 mb-8">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold tracking-widest uppercase">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Day {completedDay} Completed &bull; Recovery Cooldown Active</span>
+        <div className="relative text-center space-y-2 mb-5 sm:mb-7">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] sm:text-xs font-mono font-bold tracking-wider uppercase">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Day {completedDay} Completed &bull; Recovery Lock Active</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl font-black font-sans uppercase tracking-tight text-white">
-            Congratulations On Crushing Today's Workout!
+          <h2 className="text-xl sm:text-3xl font-black font-sans uppercase tracking-tight text-white">
+            Congratulations On Crushing Today&apos;s Workout!
           </h2>
           
-          <p className="text-sm sm:text-base text-neutral-300 max-w-2xl mx-auto leading-relaxed">
-            You pushed through today's challenge in <strong className="text-white">{programName}</strong>. 
-            To trigger deep muscular adaptation and maximize metabolic fat burning, your next routine is locked for a <strong>{waitHours}-hour recovery window</strong>.
+          <p className="text-xs sm:text-sm text-neutral-300 max-w-2xl mx-auto leading-relaxed">
+            You pushed through today&apos;s challenge in <strong className="text-white">{programName}</strong>. 
+            Your next session is locked for a <strong>{waitHours}-hour recovery window</strong>.
           </p>
         </div>
 
         {/* Countdown Card */}
-        <div className="bg-gradient-to-b from-neutral-950 to-neutral-900/90 border border-amber-500/40 rounded-2xl p-6 sm:p-8 text-center mb-8 shadow-inner relative overflow-hidden">
+        <div className="bg-gradient-to-b from-neutral-950 to-neutral-900/90 border border-amber-500/40 rounded-2xl p-4 sm:p-6 text-center mb-5 sm:mb-6 shadow-inner relative overflow-hidden">
           <div className="absolute -top-10 -right-10 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
           
-          <div className="inline-flex items-center gap-2 text-amber-400 text-xs font-mono font-bold uppercase tracking-wider mb-2">
-            <Clock className="w-4 h-4" />
+          <div className="inline-flex items-center gap-2 text-amber-400 text-[11px] font-mono font-bold uppercase tracking-wider mb-1">
+            <Clock className="w-3.5 h-3.5" />
             <span>{waitHours}-Hour System Cooldown in Progress</span>
           </div>
 
-          <div className="text-4xl sm:text-6xl font-black font-mono tracking-tight text-white my-3 drop-shadow-md">
+          <div className="text-3xl sm:text-5xl font-black font-mono tracking-tight text-white my-2 drop-shadow-md">
             {formatRemainingTime(remainingMs)}
           </div>
 
-          <p className="text-xs sm:text-sm text-amber-200/90 max-w-lg mx-auto font-medium">
-            🌅 Tomorrow morning at 5:00 AM (or once this {waitHours}-hour rest window concludes), <strong>Day {nextDay}</strong> will be unlocked and waiting for you to crush!
+          <p className="text-xs text-amber-200/90 max-w-lg mx-auto font-medium">
+            Tomorrow morning at 5:00 AM (or when this {waitHours}-hour rest window finishes), <strong>Day {nextDay}</strong> unlocks automatically.
           </p>
 
           <div className="mt-4 pt-4 border-t border-neutral-800/80 flex items-center justify-center gap-6 text-xs text-neutral-400 font-mono">

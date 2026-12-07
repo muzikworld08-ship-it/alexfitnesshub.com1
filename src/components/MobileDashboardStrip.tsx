@@ -112,7 +112,7 @@ export default function MobileDashboardStrip({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
-              {formattedToday} · {weeklySessionCount}/7 Active Days
+              {formattedToday}{weeklySessionCount > 0 ? ` · ${weeklySessionCount} Sessions Logged` : ""}
             </p>
             <h3 className="text-lg font-black tracking-tight text-white mt-0.5 truncate">
               Ready to train, {firstName}
@@ -131,7 +131,12 @@ export default function MobileDashboardStrip({
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={() => navigate("daily-plan")}
+            onClick={() => {
+              try {
+                window.sessionStorage.setItem("afh_focus_gif_player", "1");
+              } catch {}
+              navigate("daily-plan");
+            }}
             className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current shrink-0" />

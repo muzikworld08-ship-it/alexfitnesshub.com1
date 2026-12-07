@@ -647,7 +647,7 @@ const CANONICAL_PROGRAM_OPTIONS = [
   { id: "women_confidence", name: "Women Confidence Program", desc: "180-Day progressive transformation & glute shaping" },
   { id: "belly_fat_shred", name: "Belly Fat Shred System", desc: "5-Month core, fat oxidation & metabolic conditioning" },
   { id: "posture_vitality", name: "Posture Correction Challenge", desc: "Spinal decompression & structural realignment" },
-  { id: "lifestyle_academy", name: "Programs & Academy", desc: "12-Week structured physique splits & longevity" }
+  { id: "lifestyle_academy", name: "Programs & Academy", desc: "Daily structured physique splits & longevity" }
 ];
 
 function RoutinesAndSetsView() {

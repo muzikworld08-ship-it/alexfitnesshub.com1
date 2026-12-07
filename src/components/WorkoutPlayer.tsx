@@ -371,7 +371,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
   return (
     <div 
       ref={containerRef}
-      className="fixed inset-0 z-50 bg-slate-950 text-white flex flex-col justify-between overflow-y-auto"
+      className="fixed inset-0 z-[120] bg-slate-950 text-white flex flex-col justify-between overflow-y-auto"
       id="immersive-workout-player-container"
     >
       {/* Top Header */}

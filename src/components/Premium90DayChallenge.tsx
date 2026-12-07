@@ -10,8 +10,9 @@ import {
   Info, Medal, RefreshCw, Crown, Shield, Eye, Heart, Camera, 
   Download, Share2, Clipboard, ChevronDown, Check, AlertTriangle, 
   MessageSquare, UserCheck, ChevronLeft, Target, ArrowRight, ExternalLink,
-  Layers, X, ArrowRightLeft
+  Layers, X, ArrowRightLeft, Play
 } from "lucide-react";
+import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import UniversalExerciseSwapperModal from "./UniversalExerciseSwapperModal";
 import { detectWorkoutType, getPreWorkoutStretchesForDay } from "../utils/dynamicWorkoutEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
@@ -617,6 +618,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     try {
       await saveChallengeData(user.uid, initialProgress);
       setDbState(initialProgress);
+      setActiveSubTab("workout");
+      scrollToGifPlayer("p90-gif-player-stage");
     } catch (err) {
       console.error("Error enrolling in premium 90 day challenge:", err);
     } finally {
@@ -1532,11 +1535,19 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                     </p>
                   </div>
                 </div>
-                <div className="shrink-0 flex items-center gap-2">
+                <div className="shrink-0 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSubTab("workout");
+                      scrollToGifPlayer("p90-gif-player-stage");
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-[#E53935]/25 cursor-pointer transition active:scale-[0.98]"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Start Day {activeDisplayDay} Workout</span>
+                  </button>
                   <CloudSyncStatusBadge compact />
-                  <span className="text-[9px] font-mono font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-full px-3 py-1 uppercase tracking-wider">
-                    Active 1-on-1 Guidance
-                  </span>
                 </div>
               </div>
 
@@ -1578,7 +1589,13 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   return (
                     <button
                       key={subTab.id}
-                      onClick={() => !isCertLocked && setActiveSubTab(subTab.id as any)}
+                      onClick={() => {
+                        if (isCertLocked) return;
+                        setActiveSubTab(subTab.id as any);
+                        if (subTab.id === "workout") {
+                          scrollToGifPlayer("p90-gif-player-stage");
+                        }
+                      }}
                       className={`flex-1 py-3 px-4 text-xs font-black uppercase tracking-wider rounded-lg transition-all flex items-center justify-center gap-2 ${
                         isCertLocked ? "opacity-40 cursor-not-allowed" : "cursor-pointer"
                       } ${
@@ -1640,7 +1657,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           <div className="flex items-center gap-2">
                             <Calendar className="w-3.5 h-3.5 text-[#E53935] shrink-0" />
                             <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#D4AF37]">
-                              {resolvedSchedule.weekdayLabel} · Week {todayWorkoutDetail.weekNum} · {resolvedSchedule.dateKey}
+                              {resolvedSchedule.weekdayLabel} · Day {activeDisplayDay} of 90 · {resolvedSchedule.dateKey}
                             </span>
                           </div>
                           <h4 className="text-base sm:text-lg font-black text-white mt-0.5 truncate">
@@ -1648,20 +1665,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           </h4>
                         </div>
 
-                        {/* Compact Day & Week selection controls */}
+                        {/* Compact Day selection controls */}
                         <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const newDay = Math.max(1, activeDisplayDay - 7);
-                              setBrowsingDay(newDay);
-                            }}
-                            disabled={activeDisplayDay <= 7}
-                            className="px-2 py-1 text-[11px] font-bold rounded-lg border border-neutral-800 bg-[#18181D] text-neutral-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            title="Go back 7 days"
-                          >
-                            « Prev Wk
-                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -1671,7 +1676,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             disabled={activeDisplayDay <= 1}
                             className="px-2.5 py-1 text-xs font-bold rounded-lg border border-neutral-700 bg-[#18181D] text-neutral-200 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
                           >
-                            ← Prev
+                            ← Prev Day
                           </button>
                           <span className="text-xs font-mono font-bold text-[#D4AF37] bg-black border border-neutral-800 px-2.5 py-1 rounded-lg tabular-nums">
                             Day {activeDisplayDay} / 90
@@ -1685,19 +1690,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             disabled={activeDisplayDay >= 90}
                             className="px-2.5 py-1 text-xs font-bold rounded-lg border border-[#E53935] bg-[#E53935] text-white hover:bg-[#C62828] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 shadow-sm"
                           >
-                            Next →
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const newDay = Math.min(90, activeDisplayDay + 7);
-                              setBrowsingDay(newDay);
-                            }}
-                            disabled={activeDisplayDay >= 84}
-                            className="px-2 py-1 text-[11px] font-bold rounded-lg border border-neutral-800 bg-[#18181D] text-neutral-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            title="Advance 7 days"
-                          >
-                            Next Wk »
+                            Next Day →
                           </button>
                         </div>
                       </div>
@@ -1787,7 +1780,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               <p className="text-xs text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
                             </div>
                             <div className="flex flex-wrap gap-2 text-[10px] font-mono font-bold">
-                              <span className="bg-[#E53935]/15 text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Week {todayWorkoutDetail.weekNum}</span>
+                              <span className="bg-[#E53935]/15 text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
                               <span className="bg-[#18181D] text-neutral-300 px-3 py-1.5 rounded-full border border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
                               <span className="bg-[#D4AF37]/15 text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
                             </div>
@@ -1918,93 +1911,95 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                   });
 
                                   return (
-                                    <SequentialWorkoutPlayer
-                                      exercises={playerExercises}
-                                      workoutTitle={String(
-                                        (resolvedSchedule.isMemberCustomized && resolvedSchedule.title) ||
-                                        todayWorkoutDetail.focus ||
-                                        todayWorkoutDetail.phase ||
-                                        `Day ${activeDisplayDay}`
-                                      )}
-                                      subtitle={`Day ${activeDisplayDay}`}
-                                      workoutKey={`p90-${dbState?.challengeId || "immortal_90"}-day-${activeDisplayDay}`}
-                                      onCompleteWorkout={handleCompleteWorkout}
-                                      completeWorkoutLabel={`Finish Day ${dbState.currentDay} Workout`}
-                                      isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
-                                      onReturnToSummary={() => {
-                                        window.scrollTo({ top: 0, behavior: "smooth" });
-                                      }}
-                                      renderHeaderActions={(item, idx) => {
-                                        const exId = String(item.rawExercise?.id || item.name || `ex_${idx}`);
-                                        const isExDone = completedExerciseIdSet.has(exId);
-                                        return (
-                                          <>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                setSwappingExerciseItem({
-                                                  exercise: item.rawExercise,
-                                                  index: idx
-                                                })
-                                              }
-                                              className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition touch-manipulation"
-                                              title="Swap workout: get another drill in the same category"
-                                            >
-                                              <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
-                                              <span>Swap Drill</span>
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                recordCompletedExercise({
-                                                  id: exId,
-                                                  name: item.name,
-                                                  dayNumber: activeDisplayDay
-                                                })
-                                              }
-                                              className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition touch-manipulation border ${
-                                                isExDone
-                                                  ? "bg-emerald-600 border-emerald-500 text-white"
-                                                  : "bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-neutral-500"
-                                              }`}
-                                            >
-                                              <CheckCircle2 className="w-4 h-4" />
-                                              <span>{isExDone ? "Done" : "Mark Done"}</span>
-                                            </button>
-                                          </>
-                                        );
-                                      }}
-                                      renderExtraDetails={(item) => {
-                                        const ex = item.rawExercise;
-                                        const hasWeight = Boolean(ex.weight);
-                                        const hasMistake = Boolean(ex.mistake);
-                                        if (!hasWeight && !hasMistake) return null;
-                                        return (
-                                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                                            {hasWeight && (
-                                              <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
-                                                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
-                                                  Recommended Load
-                                                </span>
-                                                <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block">
-                                                  {ex.weight}
-                                                </span>
-                                              </div>
-                                            )}
-                                            {hasMistake && (
-                                              <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
-                                                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#D4AF37] block">
-                                                  Common Mistakes to Avoid
-                                                </span>
-                                                <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
-                                                  {ex.mistake}
-                                                </p>
-                                              </div>
-                                            )}
-                                          </div>
-                                        );
-                                      }}
-                                    />
+                                    <div id="p90-gif-player-stage" className="scroll-mt-20">
+                                      <SequentialWorkoutPlayer
+                                        exercises={playerExercises}
+                                        workoutTitle={String(
+                                          (resolvedSchedule.isMemberCustomized && resolvedSchedule.title) ||
+                                          todayWorkoutDetail.focus ||
+                                          todayWorkoutDetail.phase ||
+                                          `Day ${activeDisplayDay}`
+                                        )}
+                                        subtitle={`Day ${activeDisplayDay}`}
+                                        workoutKey={`p90-${dbState?.challengeId || "immortal_90"}-day-${activeDisplayDay}`}
+                                        onCompleteWorkout={handleCompleteWorkout}
+                                        completeWorkoutLabel={`Finish Day ${dbState.currentDay} Workout`}
+                                        isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
+                                        onReturnToSummary={() => {
+                                          window.scrollTo({ top: 0, behavior: "smooth" });
+                                        }}
+                                        renderHeaderActions={(item, idx) => {
+                                          const exId = String(item.rawExercise?.id || item.name || `ex_${idx}`);
+                                          const isExDone = completedExerciseIdSet.has(exId);
+                                          return (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setSwappingExerciseItem({
+                                                    exercise: item.rawExercise,
+                                                    index: idx
+                                                  })
+                                                }
+                                                className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition touch-manipulation"
+                                                title="Swap workout: get another drill in the same category"
+                                              >
+                                                <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
+                                                <span>Swap Drill</span>
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  recordCompletedExercise({
+                                                    id: exId,
+                                                    name: item.name,
+                                                    dayNumber: activeDisplayDay
+                                                  })
+                                                }
+                                                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition touch-manipulation border ${
+                                                  isExDone
+                                                    ? "bg-emerald-600 border-emerald-500 text-white"
+                                                    : "bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-neutral-500"
+                                                }`}
+                                              >
+                                                <CheckCircle2 className="w-4 h-4" />
+                                                <span>{isExDone ? "Done" : "Mark Done"}</span>
+                                              </button>
+                                            </>
+                                          );
+                                        }}
+                                        renderExtraDetails={(item) => {
+                                          const ex = item.rawExercise;
+                                          const hasWeight = Boolean(ex.weight);
+                                          const hasMistake = Boolean(ex.mistake);
+                                          if (!hasWeight && !hasMistake) return null;
+                                          return (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                              {hasWeight && (
+                                                <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
+                                                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
+                                                    Recommended Load
+                                                  </span>
+                                                  <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block">
+                                                    {ex.weight}
+                                                  </span>
+                                                </div>
+                                              )}
+                                              {hasMistake && (
+                                                <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
+                                                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#D4AF37] block">
+                                                    Common Mistakes to Avoid
+                                                  </span>
+                                                  <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
+                                                    {ex.mistake}
+                                                  </p>
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        }}
+                                      />
+                                    </div>
                                   );
                                 })()}
                               </div>

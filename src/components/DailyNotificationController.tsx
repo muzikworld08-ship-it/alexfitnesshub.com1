@@ -291,7 +291,7 @@ export default function DailyNotificationController() {
 
       {/* Slide-over Reminders Panel */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-md animate-fade-in">
+        <div className="fixed inset-0 z-[115] flex justify-end bg-black/80 backdrop-blur-md">
           <div 
             className="absolute inset-0 cursor-pointer" 
             onClick={() => setIsOpen(false)} 

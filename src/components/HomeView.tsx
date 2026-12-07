@@ -703,7 +703,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
   ];
 
   return (
-    <div id="home-view-root" className="bg-background text-foreground min-h-screen relative font-sans animate-fade-in">
+    <div id="home-view-root" className="bg-background text-foreground min-h-screen relative font-sans">
       
       {/* MORNING / SCHEDULED WORKOUT NOTIFICATION BANNER - DELIVERS TO USER EMAIL */}
       <MorningWorkoutBanner 

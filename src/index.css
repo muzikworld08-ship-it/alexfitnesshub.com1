@@ -236,8 +236,8 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   .exercise-media,
   .exercise-media--stage {
     aspect-ratio: 16 / 9;
-    min-height: 170px;
-    max-height: 230px;
+    min-height: 155px;
+    max-height: 195px;
   }
 }
 

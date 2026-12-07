@@ -447,7 +447,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       {/* Mobile Quick-Action Bottom Sheet */}
       <AnimatePresence>
         {isQuickSheetOpen && (
-          <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
+          <div className="md:hidden fixed inset-0 z-[120] flex flex-col justify-end">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -498,7 +498,14 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
                     <button
                       key={action.id}
                       type="button"
-                      onClick={() => navigateTo(action.target)}
+                      onClick={() => {
+                        if (action.id === "quick-daily-plan") {
+                          try {
+                            window.sessionStorage.setItem("afh_focus_gif_player", "1");
+                          } catch {}
+                        }
+                        navigateTo(action.target);
+                      }}
                       className="w-full min-h-[58px] py-2.5 px-2 flex items-center gap-3.5 text-left rounded-xl hover:bg-[#18181D] active:scale-[0.99] transition cursor-pointer"
                     >
                       <span

@@ -672,7 +672,7 @@ function FitnessAppContent() {
       >
         <div
           key={currentView}
-          className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip animate-fade-in"
+          className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip"
         >
           <React.Suspense fallback={renderSkeletonForView(currentView)}>
             <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Module Temporarily Unavailable">

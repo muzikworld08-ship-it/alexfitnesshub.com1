@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { X, Search, Check, Dumbbell, Filter, Sparkles, RefreshCw, ArrowRightLeft, ShieldCheck, Flame } from "lucide-react";
 import { EXERCISES, Exercise } from "../data/exercises";
 import UnifiedExerciseMedia from "./UnifiedExerciseMedia";
@@ -176,9 +177,9 @@ export default function UniversalExerciseSwapperModal({
 
   if (!isOpen || !currentExercise) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-fade-in text-white">
-      <div className="bg-[#121216] rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-neutral-800 overflow-hidden animate-scale-up">
+  const modalNode = (
+    <div className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 text-white">
+      <div className="bg-[#121216] rounded-2xl sm:rounded-3xl max-w-3xl w-full max-h-[90dvh] flex flex-col shadow-2xl border border-neutral-800 overflow-hidden">
         
         {/* Header */}
         <div className="p-4 sm:p-6 border-b border-neutral-800 flex items-start justify-between bg-[#0B0B0F] gap-4">
@@ -348,4 +349,6 @@ export default function UniversalExerciseSwapperModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 }

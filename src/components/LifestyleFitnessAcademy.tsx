@@ -7,6 +7,7 @@ import {
   Lightbulb, ChevronLeft, Calendar, Sparkle, Mail, Send
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { doc, getDoc } from "firebase/firestore";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { queueLifestyleAcademyReminderEmail } from "../lib/mailTriggers";
@@ -721,7 +722,7 @@ export default function LifestyleFitnessAcademy() {
       {/* Subscription Limit Warning Modal */}
       <AnimatePresence>
         {showSubscriptionAlert && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setShowSubscriptionAlert(null)} />
             <motion.div 
               initial={{ scale: 0.95, opacity: 0 }}
@@ -899,6 +900,19 @@ export default function LifestyleFitnessAcademy() {
                   <Award className="w-4 h-4 shrink-0 text-[#D4AF37]" />
                   <span className="truncate">Tailored Level: {userLevel}</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isScienceCompleted) toggleCheck(`c${activeChallenge.id}_science_complete`);
+                    if (!isStretchingCompleted) toggleCheck(`c${activeChallenge.id}_stretching_complete`);
+                    setActiveTab("workout");
+                    scrollToGifPlayer("academy-gif-player-stage");
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg cursor-pointer transition"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Start Workout</span>
+                </button>
               </div>
             </div>
           </div>
@@ -933,6 +947,7 @@ export default function LifestyleFitnessAcademy() {
               <button
                 onClick={() => {
                   setActiveTab("workout");
+                  scrollToGifPlayer("academy-gif-player-stage");
                 }}
                 className={`px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "workout" 
@@ -940,7 +955,7 @@ export default function LifestyleFitnessAcademy() {
                     : "border-transparent text-neutral-400 hover:text-white"
                 }`}
               >
-                3. Weekly Workout {isWorkoutCompleted ? "✓" : ""}
+                3. Daily Workout {isWorkoutCompleted ? "✓" : ""}
               </button>
             )}
             {habitsUnlocked && (
@@ -1103,10 +1118,11 @@ export default function LifestyleFitnessAcademy() {
                           toggleCheck(`c${activeChallenge.id}_stretching_complete`);
                         }
                         setActiveTab("workout");
+                        scrollToGifPlayer("academy-gif-player-stage");
                       }}
                       className="w-full py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      <span>Mark Stretching Routine Done & Unlock Weekly Workout & Daily Action Plan</span>
+                      <span>Mark Stretching Routine Done & Unlock Daily Workout & Action Plan</span>
                       <ChevronRight className="w-5 h-5" />
                     </button>
                   </div>
@@ -1124,7 +1140,7 @@ export default function LifestyleFitnessAcademy() {
                       return (
                         <ProgramCooldownWaitingScreen
                           programId="programs_academy"
-                          programName="Programs & Academy (12-Week Physique Splits)"
+                          programName="Programs & Academy (Daily Physique Splits)"
                           completedDay={waitState.completedDay}
                           nextDay={waitState.nextDay}
                           nextUnlockAt={waitState.nextUnlockAt}
@@ -1140,7 +1156,7 @@ export default function LifestyleFitnessAcademy() {
                     <div>
                       <h3 className="text-xl font-black uppercase text-white flex items-center gap-2">
                         <Dumbbell className="w-5 h-5 text-[#E53935]" />
-                        ADAPTIVE WEEKLY TRAINING
+                        ADAPTIVE DAILY TRAINING
                       </h3>
                       <p className="text-xs text-neutral-400 mt-1">
                         Scaled for <span className="text-[#D4AF37] font-bold">{userLevel}</span> athletes training at <span className="text-[#E53935] font-bold">{userLocation}</span>.
@@ -1155,7 +1171,7 @@ export default function LifestyleFitnessAcademy() {
                           : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200"
                       }`}
                     >
-                      {progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted ? "Weekly Workout Done ✓" : "Mark Workout Done"}
+                      {progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted ? "Daily Workout Done ✓" : "Mark Workout Done"}
                     </button>
                   </div>
 
@@ -1299,15 +1315,17 @@ export default function LifestyleFitnessAcademy() {
                                   No workouts currently assigned to this routine. Drills added by the admin in the dashboard will appear here.
                                 </div>
                               ) : (
-                                <SequentialWorkoutPlayer
-                                  workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}`}
-                                  workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
-                                  subtitle={`${userLevel} • ${userLocation}`}
-                                  exercises={playerExercises}
-                                  onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
-                                  completeWorkoutLabel="Mark Workout Done"
-                                  isWorkoutCompleted={Boolean(progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted)}
-                                />
+                                <div id="academy-gif-player-stage" className="scroll-mt-20">
+                                  <SequentialWorkoutPlayer
+                                    workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}`}
+                                    workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
+                                    subtitle={`${userLevel} • ${userLocation}`}
+                                    exercises={playerExercises}
+                                    onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
+                                    completeWorkoutLabel="Mark Workout Done"
+                                    isWorkoutCompleted={Boolean(progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted)}
+                                  />
+                                </div>
                               )}
                             </div>
 
@@ -1592,7 +1610,7 @@ export default function LifestyleFitnessAcademy() {
                       className="rounded border-neutral-700 bg-black text-[#E53935] focus:ring-[#E53935] h-4 w-4"
                     />
                     <label htmlFor="prog_workout" className="text-xs font-bold text-neutral-200 uppercase cursor-pointer">
-                      Completed Weekly Workout
+                      Completed Daily Workout
                     </label>
                   </div>
 
@@ -1685,7 +1703,7 @@ export default function LifestyleFitnessAcademy() {
           isOpen={celebrationModalData.isOpen}
           onClose={() => setCelebrationModalData(null)}
           programId="programs_academy"
-          programName="Programs & Academy (12-Week Physique Splits)"
+          programName="Programs & Academy (Daily Physique Splits)"
           completedDay={celebrationModalData.completedDay}
           totalDays={celebrationModalData.totalDays}
           streakCount={celebrationModalData.streakCount}
