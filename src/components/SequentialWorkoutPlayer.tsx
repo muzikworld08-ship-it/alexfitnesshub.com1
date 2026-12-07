@@ -8,6 +8,7 @@ import {
   Trophy
 } from "lucide-react";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
+import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import {
   SequentialWorkoutExercise,
   WorkoutPlayerState,
@@ -307,6 +308,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <CloudSyncStatusBadge compact />
             {renderHeaderActions && renderHeaderActions(currentExercise, currentIndex)}
           </div>
         </div>
@@ -315,7 +317,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-mono text-neutral-400 tabular-nums">
             <span>Progress</span>
-            <span className="text-white font-bold">{progressPercent}%</span>
+            <span className="text-[#D4AF37] font-bold">{progressPercent}%</span>
           </div>
           <div className="w-full h-1.5 bg-neutral-800 rounded-full overflow-hidden">
             <div
@@ -332,22 +334,23 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           {displayName}
         </h3>
         {muscleLabel && (
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#E53935]">
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#D4AF37]">
             Target Muscle: <span className="text-neutral-200">{muscleLabel}</span>
           </p>
         )}
       </div>
 
-      {/* Single Responsive Landscape Media Stage — Uncropped Aspect Ratio Preserved */}
-      <div className="w-full rounded-2xl bg-black border border-neutral-800 overflow-hidden flex items-center justify-center p-2 sm:p-3 aspect-video sm:aspect-[16/10] max-h-[420px]">
+      {/* Large Responsive Aspect-Preserved Media Stage */}
+      <div className="w-full rounded-[18px] bg-[#111] border border-neutral-800 overflow-hidden flex items-center justify-center p-1 sm:p-2 min-h-[280px] sm:min-h-[380px] lg:min-h-[440px]">
         <UnifiedExerciseMedia
           key={`${currentExercise.id || displayName}-${currentIndex}`}
           exerciseId={currentExercise.id}
           exerciseName={displayName}
           mediaUrl={rawMedia}
-          className="w-full h-full object-contain workout-gif-display"
+          className="w-full min-h-[270px] sm:min-h-[370px] lg:min-h-[430px] max-h-[62vh] object-contain workout-gif-display"
           priority={true}
           fallbackType="dumbbell"
+          showInteractiveControls={true}
         />
       </div>
 
@@ -355,9 +358,9 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       {savedFormInstructions && (
         <div
           data-testid="form-instructions-box"
-          className="rounded-2xl bg-black border border-neutral-800 border-l-4 border-l-[#E53935] p-4 sm:p-5 space-y-2"
+          className="rounded-2xl bg-[#121216] border border-[#E53935]/40 p-4 sm:p-5 space-y-2"
         >
-          <h4 className="text-[11px] font-mono font-black uppercase tracking-widest text-[#E53935]">
+          <h4 className="text-[11px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
             {PUBLIC_INSTRUCTIONS_HEADING}
           </h4>
           <p className="text-xs sm:text-sm text-white leading-relaxed whitespace-pre-line break-words font-medium">

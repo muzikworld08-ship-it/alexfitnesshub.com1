@@ -159,7 +159,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
     <>
       {/* Unified Sticky Top Horizontal Navigation Header */}
       <header
-        className="fixed top-0 left-0 right-0 z-40 bg-white border-b border-[#E8E8E8] shadow-sm flex items-center w-full max-w-full"
+        className="fixed top-0 left-0 right-0 z-40 bg-black/95 backdrop-blur-md border-b border-neutral-800 shadow-lg flex items-center w-full max-w-full"
         style={{
           paddingTop: "env(safe-area-inset-top, 0px)",
           height: "calc(var(--afh-header-h, 3.5rem) + env(safe-area-inset-top, 0px))"
@@ -185,13 +185,13 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
           {/* Flexible spacer between logo and controls */}
           <div className="flex-1" />
 
-          {/* Right Control Bar (Only Sign In and Hamburger Menu button) */}
+          {/* Right Control Bar (Only Sign In / Profile and Hamburger Menu button) */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {!user ? (
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleCustomNav("login")}
-                  className="bg-[#E53935] hover:bg-[#C62828] text-white text-[11px] sm:text-[13px] font-bold uppercase tracking-wider px-3 sm:px-5 py-2 rounded-[10px] transition-all duration-250 cursor-pointer flex items-center gap-1.5 shadow-sm"
+                  className="bg-[#E53935] hover:bg-[#C62828] text-white text-[11px] sm:text-[13px] font-bold uppercase tracking-wider px-3 sm:px-5 py-2 min-h-[40px] rounded-[10px] transition-all duration-250 cursor-pointer flex items-center gap-1.5 shadow-sm"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>Sign In</span>
@@ -201,13 +201,13 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleCustomNav("progress-tracker")}
-                  className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-[12px] font-bold px-3 py-1.5 rounded-xl transition-all flex items-center gap-2 border border-slate-200"
+                  className="bg-[#18181D] hover:bg-neutral-800 text-white text-[11px] sm:text-[12px] font-bold px-3 py-1.5 min-h-[40px] rounded-xl transition-all flex items-center gap-2 border border-neutral-800 hover:border-[#D4AF37]/50 cursor-pointer"
                   title="My Progress & Activity Record"
                 >
                   <div className="w-6 h-6 rounded-full bg-[#E53935] text-white flex items-center justify-center text-[10px] font-black uppercase">
                     {(user.displayName || user.email || "A").charAt(0)}
                   </div>
-                  <span className="hidden sm:inline-block max-w-[100px] truncate text-slate-700">
+                  <span className="hidden sm:inline-block max-w-[100px] truncate text-neutral-200">
                     {user.displayName?.split(" ")[0] || "Athlete"}
                   </span>
                 </button>
@@ -220,8 +220,8 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className={`px-2.5 py-1.5 sm:px-4 sm:py-2.5 min-h-[40px] rounded-xl border transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 z-20 shadow-sm ${
                 isMenuOpen 
-                  ? "bg-[#E53935] text-white border-[#E53935] shadow-md ring-2 ring-red-300" 
-                  : "bg-slate-900 hover:bg-slate-800 text-white border-slate-900 hover:border-slate-800"
+                  ? "bg-[#E53935] text-white border-[#E53935] shadow-md ring-2 ring-[#E53935]/40" 
+                  : "bg-[#121216] hover:bg-[#18181D] text-white border-neutral-700 hover:border-[#D4AF37]/60"
               }`}
               aria-label="Toggle Navigation Hamburger Drawer Menu"
               title="Open Navigation Menu"
@@ -233,7 +233,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                 </>
               ) : (
                 <>
-                  <Menu className="w-5 h-5 stroke-[2.5] text-amber-300" />
+                  <Menu className="w-5 h-5 stroke-[2.5] text-[#D4AF37]" />
                   <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-white">MENU</span>
                 </>
               )}
@@ -253,7 +253,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsMenuOpen(false)}
-              className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs transition-opacity"
             />
 
             {/* Slide-out Drawer Panel (Unified across mobile, tablet and desktop) */}
@@ -262,20 +262,20 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm sm:max-w-md lg:max-w-lg bg-white shadow-2xl border-l border-slate-200 flex flex-col justify-between overflow-hidden will-change-transform"
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm sm:max-w-md lg:max-w-lg bg-[#121216] text-white shadow-2xl border-l border-neutral-800 flex flex-col justify-between overflow-hidden will-change-transform"
               style={{
                 paddingTop: "env(safe-area-inset-top, 0px)",
                 paddingBottom: "env(safe-area-inset-bottom, 0px)"
               }}
             >
               {/* Drawer Top Header */}
-              <div className="p-4 sm:p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50/80">
+              <div className="p-4 sm:p-5 border-b border-neutral-800 flex items-center justify-between bg-black/80">
                 <div className="flex items-center gap-2">
                   <Logo size="sm" showText={true} showSubtext={false} />
                 </div>
                 <button
                   onClick={() => setIsMenuOpen(false)}
-                  className="p-2 rounded-xl bg-white border border-slate-200 hover:border-red-300 text-slate-600 hover:text-[#E53935] transition-all cursor-pointer shadow-xs"
+                  className="p-2 rounded-xl bg-[#18181D] border border-neutral-700 hover:border-[#E53935] text-neutral-300 hover:text-white transition-all cursor-pointer shadow-xs"
                   aria-label="Close Hamburger Menu"
                 >
                   <X className="w-5 h-5" />
@@ -285,7 +285,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               {/* User Account / Membership Status Header Card */}
               <div className="px-4 sm:px-5 pt-4">
                 {user ? (
-                  <div className="p-3.5 bg-gradient-to-r from-slate-900 to-slate-800 rounded-2xl text-white shadow-md flex items-center justify-between gap-3">
+                  <div className="p-3.5 bg-gradient-to-r from-[#18181D] to-black border border-[#D4AF37]/30 rounded-2xl text-white shadow-md flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       {user.photoURL && user.photoURL.trim() !== "" ? (
                         <OptimizedImage 
@@ -296,7 +296,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                           fetchPriority="high"
                           width={80}
                           height={80}
-                          className="w-10 h-10 rounded-full object-cover border-2 border-red-500" 
+                          className="w-10 h-10 rounded-full object-cover border-2 border-[#E53935]" 
                         />
                       ) : (
                         <div className="w-10 h-10 rounded-full bg-[#E53935] text-white flex items-center justify-center font-black text-sm uppercase">
@@ -309,11 +309,11 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                         </h4>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           {user.subscriptionStatus === "premium" || user.role === "admin" ? (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-md border border-emerald-500/30">
-                              <Crown className="w-2.5 h-2.5 text-emerald-400" /> Premium Athlete
+                            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase tracking-wider text-[#F4D06F] bg-[#D4AF37]/15 px-2 py-0.5 rounded-md border border-[#D4AF37]/35">
+                              <Crown className="w-2.5 h-2.5 text-[#D4AF37]" /> Premium Athlete
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase tracking-wider text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-md border border-amber-500/30">
+                            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase tracking-wider text-neutral-300 bg-neutral-800 px-2 py-0.5 rounded-md border border-neutral-700">
                               Free Tier Athlete
                             </span>
                           )}
@@ -324,20 +324,20 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                     {user.subscriptionStatus !== "premium" && user.role !== "admin" && (
                       <button
                         onClick={() => handleCustomNav("pricing")}
-                        className="shrink-0 bg-[#E53935] hover:bg-red-700 text-white text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded-lg transition-all"
+                        className="shrink-0 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded-lg transition-all cursor-pointer"
                       >
                         Upgrade
                       </button>
                     )}
                   </div>
                 ) : (
-                  <div className="p-4 bg-red-50/80 border border-red-200/80 rounded-2xl flex items-center justify-between gap-3">
+                  <div className="p-4 bg-[#18181D] border border-[#E53935]/35 rounded-2xl flex items-center justify-between gap-3">
                     <div>
-                      <h4 className="text-xs font-black uppercase text-slate-900 tracking-tight">
+                      <h4 className="text-xs font-black uppercase text-white tracking-tight">
                         Join AlexFitnessHub
                       </h4>
-                      <p className="text-[11px] text-slate-600 mt-0.5">
-                        Unlock custom workouts, AI coach & daily plans.
+                      <p className="text-[11px] text-neutral-400 mt-0.5">
+                        Unlock custom workouts, AI coach &amp; daily plans.
                       </p>
                     </div>
                     <button
@@ -356,24 +356,24 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
 
               {/* NOTIFICATION SETTINGS CARD IN HAMBURGER DRAWER */}
               <div className="px-4 sm:px-5 pt-3">
-                <div className="p-3.5 bg-gradient-to-br from-amber-500/10 via-red-500/5 to-slate-50 border border-amber-300/50 rounded-2xl shadow-2xs">
+                <div className="p-3.5 bg-[#18181D] border border-[#D4AF37]/30 rounded-2xl shadow-2xs">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-2xs shrink-0">
+                      <div className="w-8 h-8 rounded-xl bg-[#D4AF37] text-black flex items-center justify-center shadow-2xs shrink-0">
                         <BellRing className="w-4 h-4 animate-pulse" />
                       </div>
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <h4 className="text-xs font-black uppercase text-slate-900 tracking-tight">
+                          <h4 className="text-xs font-black uppercase text-white tracking-tight">
                             Workout Notifications
                           </h4>
                           {reminderSchedule.enabled ? (
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                           ) : (
-                            <span className="w-2 h-2 rounded-full bg-slate-300" />
+                            <span className="w-2 h-2 rounded-full bg-neutral-600" />
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-600 mt-0.5">
+                        <p className="text-[10px] text-neutral-400 mt-0.5">
                           {reminderSchedule.enabled 
                             ? `Active at ${formatTime12Hour(reminderSchedule.scheduledTime)}` 
                             : "Alerts & Dispatches Off"}
@@ -398,7 +398,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                         await saveReminderSchedule(updated, user?.uid);
                       }}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                        reminderSchedule.enabled ? "bg-emerald-600" : "bg-slate-300"
+                        reminderSchedule.enabled ? "bg-emerald-600" : "bg-neutral-700"
                       }`}
                       aria-label="Toggle workout reminders"
                     >
@@ -411,9 +411,9 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                   </div>
 
                   {/* Email & Settings action bar */}
-                  <div className="mt-2.5 pt-2 border-t border-amber-200/50 flex items-center justify-between text-[10px] text-slate-600">
+                  <div className="mt-2.5 pt-2 border-t border-neutral-800 flex items-center justify-between text-[10px] text-neutral-400">
                     <span className="flex items-center gap-1 truncate max-w-[200px]" title={user?.email || reminderSchedule.notificationEmail || "Direct to Email"}>
-                      <Mail className="w-3 h-3 text-red-600 shrink-0" />
+                      <Mail className="w-3 h-3 text-[#E53935] shrink-0" />
                       <span className="truncate">
                         Email: {reminderSchedule.emailNotificationsEnabled !== false ? (user?.email || reminderSchedule.notificationEmail || "Active") : "Muted"}
                       </span>
@@ -424,7 +424,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                         setIsMenuOpen(false);
                         setIsReminderModalOpen(true);
                       }}
-                      className="text-red-600 hover:text-red-700 font-bold uppercase tracking-wider text-[10px] cursor-pointer hover:underline shrink-0"
+                      className="text-[#D4AF37] hover:text-[#F4D06F] font-bold uppercase tracking-wider text-[10px] cursor-pointer hover:underline shrink-0"
                     >
                       Settings &rarr;
                     </button>
@@ -435,10 +435,10 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               {/* Scrollable Single Navigation Section */}
               <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3 custom-scrollbar">
                 <div className="flex items-center justify-between px-1 pb-1">
-                  <h5 className="text-[10px] font-mono font-black uppercase tracking-widest text-slate-400">
+                  <h5 className="text-[10px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
                     {isPremium ? "ATHLETE PLATFORM MENU" : "EXPLORE ALEXFITNESSHUB"}
                   </h5>
-                  <span className="text-[9px] font-mono font-bold text-slate-400">
+                  <span className="text-[9px] font-mono font-bold text-neutral-500">
                     {drawerMenuItems.length} items
                   </span>
                 </div>
@@ -460,24 +460,24 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                         }}
                         className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all cursor-pointer border ${
                           isCurrent 
-                            ? "bg-red-50/80 border-red-200 text-[#E53935] shadow-2xs font-bold" 
+                            ? "bg-[#E53935]/15 border-[#E53935]/50 text-white shadow-2xs font-bold" 
                             : item.isHighlight
-                              ? "bg-gradient-to-r from-red-50 to-rose-50 border-red-200 hover:border-red-300 text-slate-900 shadow-2xs"
-                              : "bg-white hover:bg-slate-50 border-transparent hover:border-slate-200 text-slate-800"
+                              ? "bg-gradient-to-r from-[#E53935]/15 via-[#18181D] to-[#18181D] border-[#D4AF37]/40 hover:border-[#D4AF37] text-white shadow-2xs"
+                              : "bg-[#18181D]/80 hover:bg-[#1E1E26] border-neutral-800/80 hover:border-neutral-700 text-neutral-100"
                         }`}
                       >
-                        <span className={`p-2 rounded-lg shrink-0 ${item.color}`}>
+                        <span className={`p-2 rounded-lg shrink-0 ${item.id === "pricing" ? "text-white bg-[#E53935]" : "text-[#E53935] bg-black/60 border border-neutral-800"}`}>
                           <IconComp className="w-4 h-4" />
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1.5">
-                            <span className="text-xs font-bold uppercase tracking-tight truncate">
+                            <span className="text-xs font-bold uppercase tracking-tight truncate text-white">
                               {item.label}
                             </span>
                             <div className="flex items-center gap-1 shrink-0">
                               {item.isProBadge && !isPremium && (
-                                <span className="inline-flex items-center gap-0.5 text-[8px] font-mono font-black uppercase text-amber-700 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded">
-                                  <Crown className="w-2.5 h-2.5 text-amber-600" /> PRO
+                                <span className="inline-flex items-center gap-0.5 text-[8px] font-mono font-black uppercase text-[#F4D06F] bg-[#D4AF37]/15 border border-[#D4AF37]/35 px-1.5 py-0.5 rounded">
+                                  <Crown className="w-2.5 h-2.5 text-[#D4AF37]" /> PRO
                                 </span>
                               )}
                               {isCurrent && (
@@ -485,11 +485,11 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                               )}
                             </div>
                           </div>
-                          <p className="text-[10px] text-slate-500 truncate mt-0.5 font-sans">
+                          <p className="text-[10px] text-neutral-400 truncate mt-0.5 font-sans">
                             {item.desc}
                           </p>
                         </div>
-                        <ArrowRight className={`w-3.5 h-3.5 shrink-0 transition-transform ${isCurrent ? "text-[#E53935] translate-x-0.5" : "text-slate-300"}`} />
+                        <ArrowRight className={`w-3.5 h-3.5 shrink-0 transition-transform ${isCurrent ? "text-[#E53935] translate-x-0.5" : "text-neutral-500"}`} />
                       </button>
                     );
                   })}
@@ -498,13 +498,13 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
 
               {/* In-App Mobile PWA Install Prompt (disappears completely when installed) */}
               {!isInstalled && (isInstallable || isIOS) && (
-                <div className="px-4 py-3 border-t border-slate-100 bg-orange-50/40">
+                <div className="px-4 py-3 border-t border-neutral-800 bg-[#18181D]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <img src="/icons/icon-192.png" alt="AFH" className="w-8 h-8 rounded-lg shadow-2xs" />
                       <div>
-                        <span className="text-[11px] font-black uppercase text-slate-900 block leading-tight">Install AFH App</span>
-                        <span className="text-[10px] text-slate-500 block leading-tight">Instant 1-tap home screen access</span>
+                        <span className="text-[11px] font-black uppercase text-white block leading-tight">Install AFH App</span>
+                        <span className="text-[10px] text-neutral-400 block leading-tight">Instant 1-tap home screen access</span>
                       </div>
                     </div>
                     <PWAInstallButton variant="compact" />
@@ -513,23 +513,23 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
               )}
 
               {/* Drawer Bottom Footer */}
-              <div className="p-4 border-t border-slate-200 bg-slate-50/80 flex flex-col gap-2.5">
+              <div className="p-4 border-t border-neutral-800 bg-black/90 flex flex-col gap-2.5">
                 {/* Official Social Links & Community */}
                 <div className="pt-0.5">
                   <div className="flex items-center justify-between mb-1.5 px-0.5">
-                    <span className="text-[10px] font-mono font-bold uppercase text-slate-500 tracking-wider">
+                    <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 tracking-wider">
                       Follow @alexfitnesshub
                     </span>
                     <a
                       href={BRAND_CONTACTS.whatsapp.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[10px] font-mono font-bold text-emerald-600 hover:text-emerald-700 hover:underline"
+                      className="text-[10px] font-mono font-bold text-emerald-400 hover:text-emerald-300 hover:underline"
                     >
                       WhatsApp: {BRAND_CONTACTS.whatsapp.formatted}
                     </a>
                   </div>
-                  <SocialLinksBar variant="light" className="justify-between" />
+                  <SocialLinksBar variant="dark" className="justify-between" />
                 </div>
 
                 <button
@@ -537,11 +537,11 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                     setIsMenuOpen(false);
                     await resetAllSettings();
                   }}
-                  className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 text-slate-700 hover:text-[#D32F2F] rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer shadow-xs"
+                  className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 hover:border-[#E53935]/50 text-neutral-200 hover:text-white rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer shadow-xs"
                   title="Reset filters and app preferences to start fresh without deleting user data"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-[#D32F2F]" />
-                  <span>Reset Settings & Start New</span>
+                  <RotateCcw className="w-3.5 h-3.5 text-[#E53935]" />
+                  <span>Reset Settings &amp; Start New</span>
                 </button>
 
                 {user ? (
@@ -551,15 +551,15 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                       logout();
                       setView("home");
                     }}
-                    className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-xs"
+                    className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-300 hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-xs"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>Sign Out of Account</span>
                   </button>
                 ) : (
                   <div className="text-center w-full pt-1">
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      AlexFitnessHub • Premium Kinesiology & Fitness System
+                    <p className="text-[10px] text-neutral-400 font-medium">
+                      AlexFitnessHub • Premium Kinesiology &amp; Fitness System
                     </p>
                   </div>
                 )}

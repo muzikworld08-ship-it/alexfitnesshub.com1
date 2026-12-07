@@ -173,52 +173,52 @@ export default function LiveWorkoutPlayerModal({
 
   if (isFinished) {
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-        <div className="bg-white rounded-3xl max-w-lg w-full p-8 text-center space-y-6 shadow-2xl border border-slate-100 animate-scale-up">
-          <div className="w-20 h-20 mx-auto rounded-full bg-emerald-500/10 border border-emerald-550/20 flex items-center justify-center text-emerald-500 shadow-inner animate-bounce">
+      <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+        <div className="bg-[#121216] rounded-3xl max-w-lg w-full p-8 text-center space-y-6 shadow-2xl border border-neutral-800 animate-scale-up text-white">
+          <div className="w-20 h-20 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner animate-bounce">
             <Award className="w-10 h-10" />
           </div>
 
           <div className="space-y-2">
-            <span className="text-xs font-mono font-bold tracking-widest text-emerald-600 uppercase bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+            <span className="text-xs font-mono font-bold tracking-widest text-emerald-400 uppercase bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/30">
               Session Accomplished
             </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
               Day {workout.dayNumber} Crushed!
             </h2>
-            <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
+            <p className="text-xs text-neutral-400 leading-relaxed max-w-sm mx-auto">
               Outstanding discipline. Your session progress, streak, and mandatory 5-hour recovery window have been logged.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+          <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
             <div>
-              <span className="text-[10px] font-mono uppercase text-slate-400 font-bold block">Duration</span>
-              <span className="text-sm font-black text-slate-800">{formatTime(elapsedSeconds)}</span>
+              <span className="text-[10px] font-mono uppercase text-neutral-400 font-bold block">Duration</span>
+              <span className="text-sm font-black text-white">{formatTime(elapsedSeconds)}</span>
             </div>
             <div>
-              <span className="text-[10px] font-mono uppercase text-slate-400 font-bold block">Exercises</span>
-              <span className="text-sm font-black text-slate-800">{exercises.length} Drills</span>
+              <span className="text-[10px] font-mono uppercase text-neutral-400 font-bold block">Exercises</span>
+              <span className="text-sm font-black text-white">{exercises.length} Drills</span>
             </div>
             <div>
-              <span className="text-[10px] font-mono uppercase text-slate-400 font-bold block">Est. Burn</span>
-              <span className="text-sm font-black text-emerald-600">{workout.estimatedCalories}</span>
+              <span className="text-[10px] font-mono uppercase text-neutral-400 font-bold block">Est. Burn</span>
+              <span className="text-sm font-black text-emerald-400">{workout.estimatedCalories}</span>
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left space-y-1">
-            <span className="text-[10px] font-mono uppercase font-bold text-amber-800 flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+          <div className="p-4 rounded-2xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-left space-y-1">
+            <span className="text-[10px] font-mono uppercase font-bold text-[#F4D06F] flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#F4D06F]" />
               Coach Alex Recovery Directive
             </span>
-            <p className="text-xs text-amber-900 leading-relaxed">
+            <p className="text-xs text-neutral-200 leading-relaxed">
               {workout.nutritionTip}
             </p>
           </div>
 
           <button
             onClick={onClose}
-            className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl text-xs uppercase tracking-wider transition shadow-lg"
+            className="w-full py-3.5 bg-[#E53935] hover:bg-[#C62828] text-white font-bold rounded-2xl text-xs uppercase tracking-wider transition shadow-lg shadow-red-950/40 cursor-pointer"
           >
             Return to Workout Deck
           </button>
@@ -228,19 +228,19 @@ export default function LiveWorkoutPlayerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex flex-col justify-between overflow-y-auto animate-fade-in text-slate-900">
+    <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between overflow-y-auto animate-fade-in text-white">
       {/* Top Header */}
-      <div className="bg-white/95 border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
+      <div className="bg-[#0B0B0F] border-b border-neutral-800 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-mono font-extrabold uppercase px-2.5 py-1 rounded-full bg-red-500/10 text-red-600 border border-red-500/20 flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+          <span className="text-[10px] font-mono font-extrabold uppercase px-2.5 py-1 rounded-full bg-red-500/15 text-[#E53935] border border-red-500/30 flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#E53935] animate-ping" />
             Live Session
           </span>
           <div>
-            <h3 className="text-xs sm:text-sm font-black text-slate-900 leading-tight">
+            <h3 className="text-xs sm:text-sm font-black text-white leading-tight">
               {workout.title}
             </h3>
-            <span className="text-[10px] text-slate-400 font-mono">
+            <span className="text-[10px] text-neutral-400 font-mono">
               Exercise {currentExerciseIdx + 1} of {exercises.length} • {workout.programName}
             </span>
           </div>
@@ -250,22 +250,22 @@ export default function LiveWorkoutPlayerModal({
           {/* Sound Toggle */}
           <button
             onClick={() => setIsSoundEnabled(!isSoundEnabled)}
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
+            className="p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-[#18181D] transition cursor-pointer"
             title={isSoundEnabled ? "Mute Timer Chime" : "Enable Timer Chime"}
           >
-            {isSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-slate-300" />}
+            {isSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-neutral-600" />}
           </button>
 
           {/* Overall Elapsed Timer */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 rounded-xl font-mono text-xs font-bold text-slate-700">
-            <Clock className="w-3.5 h-3.5 text-blue-500" />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#18181D] border border-neutral-800 rounded-xl font-mono text-xs font-bold text-neutral-200">
+            <Clock className="w-3.5 h-3.5 text-[#F4D06F]" />
             <span>{formatTime(elapsedSeconds)}</span>
           </div>
 
           {/* Close button */}
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
+            className="p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-[#18181D] transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -276,22 +276,22 @@ export default function LiveWorkoutPlayerModal({
       <div className="max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-6 flex-1 flex flex-col justify-center">
         {/* Progress Bar */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-mono text-slate-300">
-            <span>Progress: {progressPercent}%</span>
+          <div className="flex items-center justify-between text-[11px] font-mono text-neutral-300">
+            <span>Progress: <strong className="text-[#F4D06F]">{progressPercent}%</strong></span>
             <span>{currentExerciseIdx + 1} / {exercises.length} Movements</span>
           </div>
-          <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-[#18181D] border border-neutral-800 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-300 rounded-full"
+              className="h-full bg-gradient-to-r from-[#E53935] to-[#F4D06F] transition-all duration-300 rounded-full"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
 
         {currentExercise && (
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 gap-0">
+          <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 gap-0">
             {/* Left: GIF Display */}
-            <div className="md:col-span-5 bg-slate-950 flex flex-col items-center justify-center p-4 relative min-h-[280px] sm:min-h-[340px]">
+            <div className="md:col-span-5 bg-[#111] flex flex-col items-center justify-center p-4 relative min-h-[280px] sm:min-h-[340px] border-b md:border-b-0 md:border-r border-neutral-800">
               {currentExercise.gifUrl ? (
                 <img
                   src={currentExercise.gifUrl}
@@ -301,49 +301,49 @@ export default function LiveWorkoutPlayerModal({
                   loading="eager"
                 />
               ) : (
-                <div className="text-center p-8 text-slate-400 space-y-2">
-                  <Dumbbell className="w-12 h-12 mx-auto text-slate-600 animate-pulse" />
+                <div className="text-center p-8 text-neutral-400 space-y-2">
+                  <Dumbbell className="w-12 h-12 mx-auto text-neutral-600 animate-pulse" />
                   <p className="text-xs">Dynamic Movement</p>
                 </div>
               )}
 
-              <span className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-sm text-white text-[9px] font-mono font-bold px-2.5 py-1 rounded-lg border border-white/10">
+              <span className="absolute bottom-3 left-3 bg-black/80 backdrop-blur-sm text-white text-[9px] font-mono font-bold px-2.5 py-1 rounded-lg border border-white/15">
                 237 Master GIF Library
               </span>
             </div>
 
             {/* Right: Exercise Controls & Cues */}
-            <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6 bg-white">
+            <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6 bg-[#121216]">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase bg-blue-50 text-blue-600 px-2.5 py-0.5 rounded-full border border-blue-200">
+                  <span className="text-[10px] font-mono font-bold uppercase bg-red-500/15 text-[#E53935] px-2.5 py-0.5 rounded-full border border-red-500/30">
                     {currentExercise.targetMuscle}
                   </span>
-                  <span className="text-[10px] font-mono font-bold uppercase bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[10px] font-mono font-bold uppercase bg-[#18181D] text-neutral-300 border border-neutral-800 px-2.5 py-0.5 rounded-full">
                     {(Array.isArray(currentExercise.equipment) ? currentExercise.equipment.join(", ") : String(currentExercise.equipment || "")) || "Bodyweight"}
                   </span>
                   {currentExercise.tempo && (
-                    <span className="text-[10px] font-mono font-bold uppercase bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full border border-amber-200">
+                    <span className="text-[10px] font-mono font-bold uppercase bg-[#D4AF37]/15 text-[#F4D06F] px-2.5 py-0.5 rounded-full border border-[#D4AF37]/30">
                       Tempo: {currentExercise.tempo}
                     </span>
                   )}
                 </div>
 
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                   {currentExercise.name}
                 </h2>
 
-                <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-2xl border border-slate-100 font-sans">
-                  <strong className="text-slate-800 font-bold block mb-1">Coach Alex Cue:</strong>
+                <p className="text-xs text-neutral-300 leading-relaxed bg-[#18181D] p-3 rounded-2xl border border-neutral-800 font-sans">
+                  <strong className="text-[#F4D06F] font-bold block mb-1">Coach Alex Cue:</strong>
                   {currentExercise.coachingCues}
                 </p>
               </div>
 
               {/* Set-by-Set Interactive Checkboxes */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-mono font-bold text-slate-400 uppercase">
+                <div className="flex items-center justify-between text-xs font-mono font-bold text-neutral-400 uppercase">
                   <span>Sets Tracker ({completedSetsCount}/{currentSets.length})</span>
-                  <span className="text-blue-600 font-extrabold">{currentExercise.reps}</span>
+                  <span className="text-[#F4D06F] font-extrabold">{currentExercise.reps}</span>
                 </div>
 
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -351,13 +351,13 @@ export default function LiveWorkoutPlayerModal({
                     <button
                       key={sIdx}
                       onClick={() => toggleSetCompleted(sIdx)}
-                      className={`p-3 rounded-2xl border flex items-center justify-center gap-2 transition-all font-sans text-xs font-extrabold ${
+                      className={`p-3 rounded-2xl border flex items-center justify-center gap-2 transition-all font-sans text-xs font-extrabold cursor-pointer ${
                         done
                           ? "bg-emerald-500 text-white border-emerald-500 shadow-md scale-102"
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          : "bg-[#18181D] text-neutral-200 border-neutral-800 hover:border-neutral-600"
                       }`}
                     >
-                      {done ? <Check className="w-4 h-4 stroke-[3]" /> : <span className="text-slate-400">Set</span>}
+                      {done ? <Check className="w-4 h-4 stroke-[3]" /> : <span className="text-neutral-500">Set</span>}
                       <span>{sIdx + 1}</span>
                     </button>
                   ))}
@@ -366,27 +366,27 @@ export default function LiveWorkoutPlayerModal({
 
               {/* Rest Countdown Timer Card */}
               {restSecondsRemaining !== null && (
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 flex items-center justify-between animate-slide-down">
+                <div className="p-4 rounded-2xl bg-[#18181D] border border-[#D4AF37]/30 flex items-center justify-between animate-slide-down">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-mono font-black text-sm shadow-md animate-pulse">
+                    <div className="w-10 h-10 rounded-xl bg-[#E53935] text-white flex items-center justify-center font-mono font-black text-sm shadow-md animate-pulse">
                       {restSecondsRemaining}s
                     </div>
                     <div>
-                      <span className="text-[10px] font-mono uppercase font-bold text-blue-900 block">Rest Interval</span>
-                      <span className="text-xs text-blue-700">Breathe deeply through nose</span>
+                      <span className="text-[10px] font-mono uppercase font-bold text-[#F4D06F] block">Rest Interval</span>
+                      <span className="text-xs text-neutral-300">Breathe deeply through nose</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => setIsRestTimerActive(!isRestTimerActive)}
-                      className="p-2 bg-white text-blue-700 rounded-xl border border-blue-200 hover:bg-blue-100 text-xs font-bold transition"
+                      className="p-2 bg-[#121216] text-white rounded-xl border border-neutral-700 hover:bg-[#22222A] text-xs font-bold transition cursor-pointer"
                     >
                       {isRestTimerActive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     </button>
                     <button
                       onClick={() => setRestSecondsRemaining(prev => (prev || 0) + 15)}
-                      className="px-2.5 py-1.5 bg-white text-blue-700 rounded-xl border border-blue-200 hover:bg-blue-100 text-[10px] font-bold font-mono transition"
+                      className="px-2.5 py-1.5 bg-[#121216] text-[#F4D06F] rounded-xl border border-neutral-700 hover:bg-[#22222A] text-[10px] font-bold font-mono transition cursor-pointer"
                     >
                       +15s
                     </button>
@@ -395,7 +395,7 @@ export default function LiveWorkoutPlayerModal({
                         setIsRestTimerActive(false);
                         setRestSecondsRemaining(null);
                       }}
-                      className="p-2 bg-white text-slate-500 rounded-xl border border-blue-200 hover:bg-red-50 hover:text-red-500 text-xs transition"
+                      className="p-2 bg-[#121216] text-neutral-400 rounded-xl border border-neutral-700 hover:bg-red-500/15 hover:text-red-400 text-xs transition cursor-pointer"
                       title="Skip Rest"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -409,12 +409,12 @@ export default function LiveWorkoutPlayerModal({
       </div>
 
       {/* Bottom Sticky Action Bar */}
-      <div className="bg-white/95 border-t border-slate-200 p-4 sm:p-5 sticky bottom-0 z-20">
+      <div className="bg-[#0B0B0F] border-t border-neutral-800 p-4 sm:p-5 sticky bottom-0 z-20">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <button
             onClick={handlePrev}
             disabled={currentExerciseIdx === 0}
-            className="px-4 py-3 bg-slate-100 text-slate-700 rounded-2xl hover:bg-slate-200 disabled:opacity-30 disabled:pointer-events-none transition text-xs font-bold flex items-center gap-1.5"
+            className="px-4 py-3 bg-[#18181D] border border-neutral-800 text-neutral-300 rounded-2xl hover:bg-[#22222A] hover:text-white disabled:opacity-30 disabled:pointer-events-none transition text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Previous Drill</span>
@@ -423,15 +423,15 @@ export default function LiveWorkoutPlayerModal({
           <div className="flex items-center gap-2">
             <button
               onClick={handleCompleteWorkout}
-              className="px-4 py-3 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-2xl transition text-xs font-extrabold flex items-center gap-1.5"
+              className="px-4 py-3 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 rounded-2xl transition text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               Finish Workout
             </button>
 
             <button
               onClick={handleNext}
-              className="px-6 py-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 transition text-xs font-extrabold flex items-center gap-1.5 shadow-md active:scale-95"
+              className="px-6 py-3 bg-[#E53935] text-white rounded-2xl hover:bg-[#C62828] transition text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-red-950/40 active:scale-95 cursor-pointer"
             >
               <span>{currentExerciseIdx === exercises.length - 1 ? "Finish & Log Workout" : "Next Exercise"}</span>
               <ChevronRight className="w-4 h-4" />

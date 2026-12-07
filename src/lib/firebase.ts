@@ -401,6 +401,160 @@ export async function safeFirestoreDeleteDoc(docRef: any): Promise<boolean> {
   }
 }
 
+export type WriteSyncStatus = "idle" | "pending" | "synced" | "error";
+
+export interface FirestoreWriteResult {
+  ok: boolean;
+  pendingSync: boolean;
+  error?: string;
+  code?: string;
+  docPath?: string;
+}
+
+export async function firestoreServerTimestamp(): Promise<any> {
+  try {
+    const { serverTimestamp } = await import("firebase/firestore");
+    return serverTimestamp();
+  } catch {
+    return new Date().toISOString();
+  }
+}
+
+export function isQuotaErrorObject(err: any): boolean {
+  const msg = String(err?.message || err || "").toLowerCase();
+  const code = String(err?.code || "").toLowerCase();
+  return (
+    code === "resource-exhausted" ||
+    msg.includes("resource-exhausted") ||
+    msg.includes("resource_exhausted") ||
+    msg.includes("quota limit exceeded") ||
+    msg.includes("quota exceeded")
+  );
+}
+
+/**
+ * Result-returning Firestore write helper using serverTimestamp() injection and honest failure reporting.
+ */
+export async function safeFirestoreWriteWithResult(
+  docRef: any,
+  data: Record<string, any>,
+  options: { merge?: boolean; addUpdatedAt?: boolean } = { merge: true, addUpdatedAt: true },
+  bypassQuota: boolean = false
+): Promise<FirestoreWriteResult> {
+  const docPath = docRef?.path || null;
+  if (!db || !docRef) {
+    return { ok: false, pendingSync: false, error: "Firestore instance not initialized", code: "unavailable", docPath: docPath || undefined };
+  }
+  if (!bypassQuota && isFirestoreQuotaExhausted()) {
+    return {
+      ok: false,
+      pendingSync: true,
+      error: "Firestore write cooldown active; changes queued for retry.",
+      code: "resource-exhausted",
+      docPath: docPath || undefined
+    };
+  }
+  try {
+    const { setDoc, serverTimestamp } = await import("firebase/firestore");
+    const payload = {
+      ...data,
+      ...(options.addUpdatedAt !== false ? { updatedAt: serverTimestamp() } : {})
+    };
+    const cleaned = cleanFirestoreData(payload);
+    await setDoc(docRef, cleaned, { merge: options.merge !== false });
+    firestoreQuotaCooldownUntil = 0;
+    return { ok: true, pendingSync: false, docPath: docPath || undefined };
+  } catch (err: any) {
+    if (isQuotaErrorObject(err)) {
+      markFirestoreQuotaExhausted();
+      return {
+        ok: false,
+        pendingSync: true,
+        error: "Cloud Firestore write quota temporarily reached.",
+        code: "resource-exhausted",
+        docPath: docPath || undefined
+      };
+    }
+    const info = handleFirestoreError(err, OperationType.WRITE, docPath);
+    return {
+      ok: false,
+      pendingSync: false,
+      error: info.error || "Firestore write failed",
+      code: err?.code ? String(err.code) : "write-failed",
+      docPath: docPath || undefined
+    };
+  }
+}
+
+export async function safeFirestoreBatchCommit(
+  operations: Array<{ docRef: any; data: Record<string, any>; merge?: boolean }>,
+  bypassQuota: boolean = false
+): Promise<FirestoreWriteResult> {
+  if (!db) {
+    return { ok: false, pendingSync: false, error: "Firestore instance not initialized", code: "unavailable" };
+  }
+  if (operations.length === 0) {
+    return { ok: true, pendingSync: false };
+  }
+  if (!bypassQuota && isFirestoreQuotaExhausted()) {
+    return {
+      ok: false,
+      pendingSync: true,
+      error: "Firestore cooldown active; batch write queued.",
+      code: "resource-exhausted"
+    };
+  }
+  try {
+    const { writeBatch, serverTimestamp } = await import("firebase/firestore");
+    const batch = writeBatch(db);
+    for (const op of operations) {
+      if (!op?.docRef) continue;
+      const cleaned = cleanFirestoreData({
+        ...op.data,
+        updatedAt: serverTimestamp()
+      });
+      batch.set(op.docRef, cleaned, { merge: op.merge !== false });
+    }
+    await batch.commit();
+    firestoreQuotaCooldownUntil = 0;
+    return { ok: true, pendingSync: false };
+  } catch (err: any) {
+    if (isQuotaErrorObject(err)) {
+      markFirestoreQuotaExhausted();
+      return {
+        ok: false,
+        pendingSync: true,
+        error: "Cloud Firestore batch quota temporarily reached.",
+        code: "resource-exhausted"
+      };
+    }
+    const info = handleFirestoreError(err, OperationType.WRITE, "batch");
+    return {
+      ok: false,
+      pendingSync: false,
+      error: info.error || "Batch commit failed",
+      code: err?.code ? String(err.code) : "batch-failed"
+    };
+  }
+}
+
+export function sanitizeFirestoreIdSegment(raw: string): string {
+  return String(raw || "default")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 80) || "default";
+}
+
+export function makeDailyRoutineDocId(programId: string, dateKey: string, dayNumber: number): string {
+  return `${sanitizeFirestoreIdSegment(programId)}_${sanitizeFirestoreIdSegment(dateKey)}_d${Math.max(1, Math.floor(dayNumber))}`;
+}
+
+export function makeExerciseCompletionDocId(programId: string, dateKey: string, exerciseId: string): string {
+  return `${sanitizeFirestoreIdSegment(programId)}_${sanitizeFirestoreIdSegment(dateKey)}_${sanitizeFirestoreIdSegment(exerciseId)}`;
+}
+
 function isJwtUnexpired(token: string): boolean {
   try {
     const parts = token.split(".");

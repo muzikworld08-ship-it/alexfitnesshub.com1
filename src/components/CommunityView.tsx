@@ -109,14 +109,14 @@ export default function CommunityView() {
         category="COMMUNITY ARENA"
       />
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50 p-4 sm:px-5 sm:py-4 rounded-2xl border border-slate-200/60 w-full max-w-full">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#121216] p-4 sm:px-5 sm:py-4 rounded-2xl border border-neutral-800 w-full max-w-full">
         <div className="text-left">
-          <h3 className="text-xs font-black uppercase text-slate-800 font-sans">Share your Progress</h3>
-          <p className="text-[10px] text-slate-500 font-medium font-sans">Publish an update, post a lifting photo, or discuss training tips with elite athletes.</p>
+          <h3 className="text-xs font-black uppercase text-white font-sans">Share your Progress</h3>
+          <p className="text-[10px] text-neutral-400 font-medium font-sans">Publish an update, post a lifting photo, or discuss training tips with elite athletes.</p>
         </div>
         <button
           onClick={() => setShowAddForm(!showAddForm)}
-          className="py-3 px-5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center gap-2 transition duration-200 shadow-md shadow-emerald-900/10 shrink-0 cursor-pointer"
+          className="py-3 px-5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center gap-2 transition duration-200 shadow-md shadow-[#E53935]/20 shrink-0 cursor-pointer"
         >
           <PlusCircle className="w-4 h-4" />
           {showAddForm ? "CLOSE PUBLISHER" : "SHARE UPDATE"}
@@ -124,27 +124,27 @@ export default function CommunityView() {
       </div>
 
       {successToast && (
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-500 animate-pulse flex items-center gap-2">
-          <CheckCircle className="w-4 h-4" />
+        <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-xs text-emerald-300 animate-pulse flex items-center gap-2">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
           {successToast}
         </div>
       )}
 
       {/* NEW POST FORM DRAWER */}
       {showAddForm && (
-        <form onSubmit={handleCreatePost} id="community_publisher_form" className="bg-white p-6 rounded-3xl border border-emerald-500/30 shadow-lg space-y-4 animate-slide-in">
-          <h3 className="text-xs font-black uppercase font-mono tracking-wider text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
-            <Sparkles className="w-4 h-4 text-emerald-500" />
+        <form onSubmit={handleCreatePost} id="community_publisher_form" className="bg-[#121216] p-6 rounded-3xl border border-[#D4AF37]/30 shadow-lg space-y-4 animate-slide-in">
+          <h3 className="text-xs font-black uppercase font-mono tracking-wider text-white flex items-center gap-2 border-b border-neutral-800 pb-3">
+            <Sparkles className="w-4 h-4 text-[#F4D06F]" />
             Vibe or Metric Updates
           </h3>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[10px] font-bold text-slate-405 uppercase mb-1.5">Posting Category</label>
+              <label className="block text-[10px] font-bold text-neutral-400 uppercase mb-1.5">Posting Category</label>
               <select
                 value={newPostCategory}
                 onChange={(e) => setNewPostCategory(e.target.value as any)}
-                className="w-full p-2.5 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900"
+                className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white focus:border-[#E53935] focus:outline-none"
               >
                 <option value="General Discussion">General Discussion</option>
                 <option value="Progress Picture">Progress Picture</option>
@@ -156,13 +156,13 @@ export default function CommunityView() {
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Attach Image File or URL (Optional)</label>
+              <label className="block text-[10px] font-bold text-neutral-400 uppercase mb-1.5">Attach Image File or URL (Optional)</label>
               <div className="flex gap-2 items-center">
-                <label className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition shrink-0 border border-slate-200">
+                <label className="flex items-center gap-1.5 px-3 py-2.5 bg-[#18181D] hover:bg-neutral-800 text-neutral-200 rounded-xl text-xs font-bold cursor-pointer transition shrink-0 border border-neutral-700">
                   {isUploadingImage ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-500" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#E53935]" />
                   ) : (
-                    <Upload className="w-4 h-4 text-emerald-500" />
+                    <Upload className="w-4 h-4 text-[#F4D06F]" />
                   )}
                   <span>{isUploadingImage ? "UPLOADING..." : "UPLOAD FILE"}</span>
                   <input
@@ -178,16 +178,16 @@ export default function CommunityView() {
                   value={newPostImage}
                   onChange={(e) => setNewPostImage(e.target.value)}
                   placeholder="https://images.unsplash.com/your-athletic-photo"
-                  className="w-full p-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                 />
               </div>
               {newPostImage && (
-                <p className="text-[10px] text-emerald-600 font-medium mt-1 truncate">
+                <p className="text-[10px] text-emerald-400 font-medium mt-1 truncate">
                   Image attached: {newPostImage.substring(0, 50)}...
                 </p>
               )}
               {uploadError && (
-                <p className="text-[10px] text-rose-600 font-semibold mt-1">
+                <p className="text-[10px] text-rose-400 font-semibold mt-1">
                   {uploadError}
                 </p>
               )}
@@ -195,20 +195,20 @@ export default function CommunityView() {
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-slate-405 uppercase mb-1.5">Update Message Content</label>
+            <label className="block text-[10px] font-bold text-neutral-400 uppercase mb-1.5">Update Message Content</label>
             <textarea
               required
               rows={4}
               value={newPostContent}
               onChange={(e) => setNewPostContent(e.target.value)}
               placeholder="What compound lifts did you complete? Share raw thoughts or recovery protein smoothies recipes..."
-              className="w-full p-3 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full p-3 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full py-3 bg-[#1E3A8A] hover:bg-[#1E40AF] text-white text-xs font-black font-mono uppercase tracking-widest rounded-xl transition"
+            className="w-full py-3 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black font-mono uppercase tracking-widest rounded-xl transition cursor-pointer"
           >
             PUBLISH TO FEED
           </button>
@@ -220,19 +220,19 @@ export default function CommunityView() {
         
         {/* FILTERS COLUMN */}
         <div className="lg:col-span-3 space-y-4">
-          <div className="bg-white p-4 rounded-3xl border border-slate-200">
-            <h3 className="text-[10px] font-black uppercase font-mono tracking-widest text-slate-500 mb-3 flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5" /> Filter Category
+          <div className="bg-[#121216] p-4 rounded-3xl border border-neutral-800">
+            <h3 className="text-[10px] font-black uppercase font-mono tracking-widest text-neutral-400 mb-3 flex items-center gap-1.5">
+              <Filter className="w-3.5 h-3.5 text-[#E53935]" /> Filter Category
             </h3>
             <div className="flex flex-row lg:flex-col flex-wrap gap-1.5">
               {categories.map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setFilter(cat)}
-                  className={`w-auto lg:w-full text-left px-3 py-2 text-xs rounded-xl transition font-mono ${
+                  className={`w-auto lg:w-full text-left px-3 py-2 text-xs rounded-xl transition font-mono cursor-pointer ${
                     filter === cat
-                      ? "bg-[#1E3A8A]/10 text-[#1E3A8A] font-bold border border-transparent"
-                      : "text-slate-500 hover:bg-slate-50"
+                      ? "bg-[#E53935]/15 text-[#E53935] font-bold border border-[#E53935]/30"
+                      : "text-neutral-400 hover:bg-[#18181D] hover:text-white border border-transparent"
                   }`}
                 >
                   {cat}
@@ -242,9 +242,9 @@ export default function CommunityView() {
           </div>
 
           {/* SYSTEM GUIDELINES */}
-          <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200 text-[10px] text-slate-500 space-y-2 leading-relaxed">
-            <h4 className="font-bold text-slate-700 uppercase font-mono tracking-wide flex items-center gap-1">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
+          <div className="bg-[#121216] p-4 rounded-3xl border border-neutral-800 text-[10px] text-neutral-400 space-y-2 leading-relaxed">
+            <h4 className="font-bold text-neutral-200 uppercase font-mono tracking-wide flex items-center gap-1">
+              <ShieldAlert className="w-3.5 h-3.5 text-[#F4D06F]" />
               FEED GUIDELINES
             </h4>
             <p>1. Highly motivational attitude expected. Hostile commentary is auto-reported.</p>
@@ -255,7 +255,7 @@ export default function CommunityView() {
         {/* FEED COLUMN */}
         <div className="lg:col-span-9 space-y-6">
           {filteredPosts.length === 0 ? (
-            <div className="p-12 text-center bg-white rounded-3xl border border-slate-250 text-slate-500 text-xs font-mono">
+            <div className="p-12 text-center bg-[#121216] rounded-3xl border border-neutral-800 text-neutral-400 text-xs font-mono">
               No matching community posts found for "{filter}". Click share to make the very first statement!
             </div>
           ) : (
@@ -265,20 +265,20 @@ export default function CommunityView() {
                 <div 
                   key={post.id} 
                   id={`community_feed_post_${post.id}`} 
-                  className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 space-y-4 shadow-sm"
+                  className="bg-[#121216] p-5 sm:p-6 rounded-3xl border border-neutral-800 space-y-4 shadow-sm"
                 >
                   {/* Poster header */}
                   <div className="flex justify-between items-start gap-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="h-9 w-9 bg-[#1E3A8A] text-white font-mono font-black rounded-xl flex items-center justify-center text-xs">
+                      <div className="h-9 w-9 bg-[#E53935] text-white font-mono font-black rounded-xl flex items-center justify-center text-xs">
                         {post.userDisplayName ? post.userDisplayName.substring(0,2).toUpperCase() : "AT"}
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5 leading-none">
+                        <div className="text-xs font-bold text-white flex items-center gap-1.5 leading-none flex-wrap">
                           {post.userDisplayName}
-                          <span className="text-[9px] font-mono uppercase bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">{post.category}</span>
+                          <span className="text-[9px] font-mono uppercase bg-[#18181D] border border-neutral-800 px-1.5 py-0.5 rounded text-[#F4D06F]">{post.category}</span>
                         </div>
-                        <span className="text-[9px] text-slate-450 font-mono mt-1 block">
+                        <span className="text-[9px] text-neutral-500 font-mono mt-1 block">
                           {new Date(post.createdAt).toLocaleDateString(undefined, { hour: "2-digit", minute:"2-digit" })}
                         </span>
                       </div>
@@ -286,7 +286,7 @@ export default function CommunityView() {
 
                     <button 
                       onClick={() => handleReport(post.id)}
-                      className="p-1.5 text-slate-400 hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition"
+                      className="p-1.5 text-neutral-500 hover:text-amber-400 hover:bg-amber-500/10 rounded-lg transition cursor-pointer"
                       title="Report Post for review"
                     >
                       <AlertTriangle className="w-4 h-4" />
@@ -294,31 +294,31 @@ export default function CommunityView() {
                   </div>
 
                   {/* Post Content */}
-                  <div className="text-xs text-slate-700 leading-relaxed font-sans whitespace-pre-wrap break-words">
+                  <div className="text-xs text-neutral-300 leading-relaxed font-sans whitespace-pre-wrap break-words">
                     {post.content}
                   </div>
 
                   {/* Post Image attachment */}
                   {post.imageUrl ? (
-                    <div className="rounded-2xl overflow-hidden border border-slate-100 max-h-80">
+                    <div className="rounded-2xl overflow-hidden border border-neutral-800 max-h-80 bg-[#111]">
                       <img 
                         src={post.imageUrl} 
                         alt="Community upload Attachment" 
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover" 
+                        className="w-full h-full object-contain max-h-80 mx-auto" 
                       />
                     </div>
                   ) : null}
 
                   {/* Likes, Report Counters */}
-                  <div className="flex items-center gap-6 border-t border-b border-slate-100 py-2.5 text-xs text-slate-500">
+                  <div className="flex items-center gap-6 border-t border-b border-neutral-800 py-2.5 text-xs text-neutral-400">
                     <button 
                       onClick={() => handleLike(post.id)}
-                      className={`flex items-center gap-1.5 hover:text-rose-500 transition-colors ${
-                        hasLiked ? "text-rose-500 font-bold" : ""
+                      className={`flex items-center gap-1.5 hover:text-[#E53935] transition-colors cursor-pointer ${
+                        hasLiked ? "text-[#E53935] font-bold" : ""
                       }`}
                     >
-                      <Heart className={`w-4 h-4 ${hasLiked ? "fill-rose-500 text-rose-500" : ""}`} />
+                      <Heart className={`w-4 h-4 ${hasLiked ? "fill-[#E53935] text-[#E53935]" : ""}`} />
                       <span>{post.likes.length} Likes</span>
                     </button>
 
@@ -331,12 +331,12 @@ export default function CommunityView() {
                   {/* Comments Stack */}
                   <div className="space-y-2.5">
                     {post.comments.map((comm) => (
-                      <div key={comm.id} className="p-3 bg-slate-50 rounded-xl border border-slate-150 text-xs">
+                      <div key={comm.id} className="p-3 bg-[#18181D] rounded-xl border border-neutral-800 text-xs">
                         <div className="flex justify-between items-center mb-1">
-                          <strong className="text-slate-800 text-[11px]">{comm.userDisplayName}</strong>
-                          <span className="text-[8px] font-mono text-slate-400">{new Date(comm.createdAt).toLocaleDateString()}</span>
+                          <strong className="text-white text-[11px]">{comm.userDisplayName}</strong>
+                          <span className="text-[8px] font-mono text-neutral-500">{new Date(comm.createdAt).toLocaleDateString()}</span>
                         </div>
-                        <p className="text-slate-600 font-sans break-words">{comm.content}</p>
+                        <p className="text-neutral-300 font-sans break-words">{comm.content}</p>
                       </div>
                     ))}
 
@@ -350,11 +350,11 @@ export default function CommunityView() {
                         value={commentInputs[post.id] || ""}
                         onChange={(e) => setCommentInputs(prev => ({ ...prev, [post.id]: e.target.value }))}
                         placeholder="Say something motivating to this athlete..."
-                        className="flex-1 p-2 bg-slate-50 border border-slate-150 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-sans"
+                        className="flex-1 p-2.5 bg-[#18181D] border border-neutral-800 rounded-xl text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] font-sans"
                       />
                       <button 
                         type="submit"
-                        className="p-2 bg-[#1E3A8A] text-white rounded-xl hover:bg-[#1E40AF] transition"
+                        className="p-2.5 bg-[#E53935] text-white rounded-xl hover:bg-[#C62828] transition cursor-pointer"
                       >
                         <Send className="w-3.5 h-3.5" />
                       </button>
@@ -368,33 +368,33 @@ export default function CommunityView() {
 
           {/* ADMIN MODERATION BAR ONLY SHOWN IF CONTENT IS FLAGGED */}
           {user && user.role === "admin" && reportedPosts.length > 0 && (
-            <div className="bg-rose-500/10 border border-rose-500/20 p-6 rounded-3xl space-y-4">
-              <h3 className="text-xs font-black uppercase font-mono tracking-widest text-rose-500 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-500" />
+            <div className="bg-rose-950/30 border border-rose-500/30 p-6 rounded-3xl space-y-4">
+              <h3 className="text-xs font-black uppercase font-mono tracking-widest text-rose-400 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400" />
                 Moderator Review Lab ({reportedPosts.length} Items)
               </h3>
               
               <div className="space-y-3">
                 {reportedPosts.map(p => (
-                  <div key={p.id} className="p-4 bg-white border border-rose-500/25 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-xs">
+                  <div key={p.id} className="p-4 bg-[#121216] border border-rose-500/30 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-xs">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-900">{p.userDisplayName}</span>
-                        <span className="text-[10px] bg-amber-500/20 text-amber-500 font-bold px-1.5 rounded">{p.reports?.length || 0} Flags</span>
+                        <span className="font-bold text-white">{p.userDisplayName}</span>
+                        <span className="text-[10px] bg-amber-500/20 text-amber-400 font-bold px-1.5 rounded">{p.reports?.length || 0} Flags</span>
                       </div>
-                      <p className="text-slate-500 font-sans italic">"{p.content.substring(0,80)}..."</p>
+                      <p className="text-neutral-400 font-sans italic">"{p.content.substring(0,80)}..."</p>
                     </div>
 
                     <div className="flex gap-2">
                       <button 
                         onClick={() => moderatePost(p.id, "approve")}
-                        className="px-3 py-1.5 bg-emerald-500 text-white rounded-xl text-[10px] font-bold font-mono tracking-wider hover:bg-emerald-600 transition"
+                        className="px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-[10px] font-bold font-mono tracking-wider hover:bg-emerald-500 transition cursor-pointer"
                       >
                         APPROVE
                       </button>
                       <button 
                         onClick={() => moderatePost(p.id, "delete")}
-                        className="px-3 py-1.5 bg-rose-500 text-white rounded-xl text-[10px] font-bold font-mono tracking-wider hover:bg-rose-600 transition flex items-center gap-1"
+                        className="px-3 py-1.5 bg-[#E53935] text-white rounded-xl text-[10px] font-bold font-mono tracking-wider hover:bg-[#C62828] transition flex items-center gap-1 cursor-pointer"
                       >
                         <Trash className="w-3 h-3" />
                         PURGE

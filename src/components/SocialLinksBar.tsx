@@ -79,8 +79,8 @@ export default function SocialLinksBar({
             aria-label={`${social.name} @alexfitnesshub`}
             className={`flex items-center gap-1.5 p-2 rounded-xl transition-all duration-200 border cursor-pointer select-none ${
               isDark
-                ? "bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white hover:bg-slate-800"
-                : "bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:text-slate-950 hover:bg-slate-50 shadow-xs"
+                ? "bg-[#121216] text-neutral-300 border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#18181D]"
+                : "bg-[#18181D] text-neutral-200 border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#222229] shadow-xs"
             } ${social.color}`}
           >
             <div className="shrink-0">{getIcon(social.id)}</div>

@@ -128,25 +128,25 @@ export default function ProgressTrendGraph({
   const latestWeight = chartData[chartData.length - 1]?.weight || userWeight;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6 text-slate-900">
+    <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6 text-white">
       {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-neutral-800">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-red-50 border border-red-200/60 text-[#E53935] flex items-center justify-center shrink-0 shadow-sm">
+          <div className="w-11 h-11 rounded-2xl bg-[#E53935]/15 border border-[#E53935]/30 text-[#E53935] flex items-center justify-center shrink-0 shadow-sm">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-slate-900 flex items-center gap-2">
+            <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-white flex items-center gap-2">
               Visual Trend & Biometric Progress Graph
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-neutral-400">
               Correlating daily hydration, workout frequency, caloric output, and body stats.
             </p>
           </div>
         </div>
 
         {/* Time Range Filter */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 self-start md:self-auto">
+        <div className="flex items-center gap-1.5 p-1 bg-[#18181D] rounded-2xl border border-neutral-800 self-start md:self-auto">
           {([7, 14, 30] as const).map(days => (
             <button
               key={days}
@@ -154,8 +154,8 @@ export default function ProgressTrendGraph({
               onClick={() => setTimeRange(days)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 timeRange === days
-                  ? "bg-white text-slate-900 shadow-sm font-black"
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-[#E53935] text-white shadow-sm font-black"
+                  : "text-neutral-400 hover:text-white"
               }`}
             >
               {days} Days
@@ -166,49 +166,49 @@ export default function ProgressTrendGraph({
 
       {/* 4 Mini Summary Metric Badges */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-blue-500/20 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">Avg Water Intake</span>
-            <span className="text-xl font-black text-slate-900 font-mono">{avgPeriodWater} <span className="text-xs font-medium text-slate-500">L/day</span></span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 block">Avg Water Intake</span>
+            <span className="text-xl font-black text-white font-mono">{avgPeriodWater} <span className="text-xs font-medium text-neutral-400">L/day</span></span>
           </div>
-          <Droplets className="w-5 h-5 text-blue-500 shrink-0" />
+          <Droplets className="w-5 h-5 text-sky-400 shrink-0" />
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-red-50/60 border border-red-100 flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-[#E53935]/20 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 block">Workouts Done</span>
-            <span className="text-xl font-black text-slate-900 font-mono">{totalPeriodWorkouts} <span className="text-xs font-medium text-slate-500">sessions</span></span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#E53935] block">Workouts Done</span>
+            <span className="text-xl font-black text-white font-mono">{totalPeriodWorkouts} <span className="text-xs font-medium text-neutral-400">sessions</span></span>
           </div>
-          <Dumbbell className="w-5 h-5 text-red-500 shrink-0" />
+          <Dumbbell className="w-5 h-5 text-[#E53935] shrink-0" />
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-100 flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-[#D4AF37]/20 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 block">Burned Calories</span>
-            <span className="text-xl font-black text-slate-900 font-mono">{totalPeriodCalories} <span className="text-xs font-medium text-slate-500">kcal</span></span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37] block">Burned Calories</span>
+            <span className="text-xl font-black text-white font-mono">{totalPeriodCalories} <span className="text-xs font-medium text-neutral-400">kcal</span></span>
           </div>
-          <Flame className="w-5 h-5 text-amber-500 shrink-0" />
+          <Flame className="w-5 h-5 text-[#D4AF37] shrink-0" />
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">Current Weight</span>
-            <span className="text-xl font-black text-slate-900 font-mono">{latestWeight} <span className="text-xs font-medium text-slate-500">kg</span></span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Current Weight</span>
+            <span className="text-xl font-black text-white font-mono">{latestWeight} <span className="text-xs font-medium text-neutral-400">kg</span></span>
           </div>
-          <Scale className="w-5 h-5 text-slate-600 shrink-0" />
+          <Scale className="w-5 h-5 text-neutral-300 shrink-0" />
         </div>
       </div>
 
       {/* Layer Visibility Toggle Pills */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <span className="text-xs font-semibold text-slate-400 mr-1">Toggle Series:</span>
+        <span className="text-xs font-semibold text-neutral-400 mr-1">Toggle Series:</span>
         <button
           type="button"
           onClick={() => setShowWater(!showWater)}
           className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
             showWater 
-              ? "bg-blue-600 text-white border-blue-600 shadow-sm" 
-              : "bg-slate-100 text-slate-400 border-slate-200"
+              ? "bg-blue-600 text-white border-blue-500 shadow-sm" 
+              : "bg-[#18181D] text-neutral-400 border-neutral-800"
           }`}
         >
           <Droplets className="w-3.5 h-3.5" />
@@ -220,8 +220,8 @@ export default function ProgressTrendGraph({
           onClick={() => setShowWorkouts(!showWorkouts)}
           className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
             showWorkouts 
-              ? "bg-red-600 text-white border-red-600 shadow-sm" 
-              : "bg-slate-100 text-slate-400 border-slate-200"
+              ? "bg-[#E53935] text-white border-[#E53935] shadow-sm" 
+              : "bg-[#18181D] text-neutral-400 border-neutral-800"
           }`}
         >
           <Dumbbell className="w-3.5 h-3.5" />
@@ -233,8 +233,8 @@ export default function ProgressTrendGraph({
           onClick={() => setShowCalories(!showCalories)}
           className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
             showCalories 
-              ? "bg-amber-500 text-white border-amber-500 shadow-sm" 
-              : "bg-slate-100 text-slate-400 border-slate-200"
+              ? "bg-amber-600 text-white border-amber-500 shadow-sm" 
+              : "bg-[#18181D] text-neutral-400 border-neutral-800"
           }`}
         >
           <Flame className="w-3.5 h-3.5" />
@@ -246,8 +246,8 @@ export default function ProgressTrendGraph({
           onClick={() => setShowWeight(!showWeight)}
           className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
             showWeight 
-              ? "bg-slate-900 text-white border-slate-900 shadow-sm" 
-              : "bg-slate-100 text-slate-400 border-slate-200"
+              ? "bg-[#D4AF37] text-black border-[#D4AF37] shadow-sm" 
+              : "bg-[#18181D] text-neutral-400 border-neutral-800"
           }`}
         >
           <Scale className="w-3.5 h-3.5" />
@@ -261,28 +261,28 @@ export default function ProgressTrendGraph({
           <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
               <linearGradient id="colorWater" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#2563EB" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="#2563EB" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.35} />
+                <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0} />
               </linearGradient>
               <linearGradient id="colorCalories" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.2} />
+                <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.25} />
                 <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.0} />
               </linearGradient>
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#27272A" vertical={false} />
 
             <XAxis 
               dataKey="label" 
-              tick={{ fontSize: 11, fill: "#64748B" }} 
-              axisLine={{ stroke: "#E2E8F0" }}
+              tick={{ fontSize: 11, fill: "#A1A1AA" }} 
+              axisLine={{ stroke: "#3F3F46" }}
               tickLine={false}
             />
 
             {/* Left Y Axis for Water (0-5 L) & Workouts (0-5) */}
             <YAxis 
               yAxisId="left" 
-              tick={{ fontSize: 11, fill: "#64748B" }} 
+              tick={{ fontSize: 11, fill: "#A1A1AA" }} 
               axisLine={false}
               tickLine={false}
               domain={[0, 5]}
@@ -292,14 +292,14 @@ export default function ProgressTrendGraph({
             <YAxis 
               yAxisId="right" 
               orientation="right" 
-              tick={{ fontSize: 11, fill: "#64748B" }} 
+              tick={{ fontSize: 11, fill: "#A1A1AA" }} 
               axisLine={false}
               tickLine={false}
               domain={["dataMin - 10", "dataMax + 100"]}
             />
 
             <Tooltip content={<CustomTooltip />} />
-            <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 12, paddingBottom: 10 }} />
+            <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 12, paddingBottom: 10, color: "#E4E4E7" }} />
 
             {/* 1. Water Intake Area */}
             {showWater && (
@@ -308,7 +308,7 @@ export default function ProgressTrendGraph({
                 type="monotone"
                 dataKey="waterLiters"
                 name="Water Intake (L)"
-                stroke="#2563EB"
+                stroke="#3B82F6"
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#colorWater)"
@@ -348,10 +348,10 @@ export default function ProgressTrendGraph({
                 type="monotone"
                 dataKey="weight"
                 name="Body Weight (kg)"
-                stroke="#0F172A"
+                stroke="#D4AF37"
                 strokeWidth={2.5}
                 strokeDasharray="4 4"
-                dot={{ r: 3, fill: "#0F172A" }}
+                dot={{ r: 3, fill: "#D4AF37" }}
                 activeDot={{ r: 6 }}
               />
             )}

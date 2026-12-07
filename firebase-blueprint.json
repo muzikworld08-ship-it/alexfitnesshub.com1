@@ -659,6 +659,30 @@
     "admin_activities/{activityId}": {
       "schema": "GenericStateDocument",
       "description": "Administrative audit log entries."
+    },
+    "programs/{programId}": {
+      "schema": "GenericStateDocument",
+      "description": "Canonical program metadata document across all 6 core programs."
+    },
+    "programs/{programId}/schedules/{scheduleId}": {
+      "schema": "GenericStateDocument",
+      "description": "Granular per-day and repeating weekly schedule documents (cycle_1..7, week_{W}_day_{D}, day_{N}) preventing monolithic writes."
+    },
+    "users/{userId}/enrollments/{programId}": {
+      "schema": "GenericStateDocument",
+      "description": "Member program enrollment anchored to enrollmentStartDate, timezone, fitnessLevel, and selectedTrainingDays."
+    },
+    "users/{userId}/weeklySchedules/{programId}": {
+      "schema": "GenericStateDocument",
+      "description": "Member-specific customized 7-day weekday schedule supporting WORKOUT, CARDIO, REST, COMBINED, and UNASSIGNED days."
+    },
+    "users/{userId}/dailyRoutines/{routineId}": {
+      "schema": "GenericStateDocument",
+      "description": "Historical daily routine snapshots and completion records preserving prior days even if future schedules change."
+    },
+    "users/{userId}/completedExercises/{completionId}": {
+      "schema": "GenericStateDocument",
+      "description": "Idempotent deterministic exercise completion records keyed by {programId}_{dateKey}_{exerciseId}."
     }
   }
 }

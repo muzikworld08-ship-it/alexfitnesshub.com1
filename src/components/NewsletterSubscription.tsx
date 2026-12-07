@@ -44,10 +44,10 @@ export function NewsletterSubscription() {
   return (
     <div id="newsletter-subscription-block" className="space-y-4">
       <div className="space-y-1">
-        <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#C0392B] flex items-center gap-1.5">
+        <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#F4D06F] flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5" /> Newsletter Dispatch
         </h4>
-        <p className="text-xs text-slate-700 leading-relaxed font-sans">
+        <p className="text-xs text-neutral-300 leading-relaxed font-sans">
           Sign up for weekly fitness tips, biomechanical calibration, and exclusive platform feature updates.
         </p>
       </div>
@@ -58,13 +58,13 @@ export function NewsletterSubscription() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 text-xs space-y-1"
+            className="p-4 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 text-xs space-y-1"
           >
             <div className="flex items-center gap-2 font-bold font-sans">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>You're in!</span>
             </div>
-            <p className="font-medium text-slate-600 leading-snug">
+            <p className="font-medium text-neutral-300 leading-snug">
               Check your inbox for a beautiful welcome newsletter. Let's conquer your health goals!
             </p>
           </motion.div>
@@ -82,7 +82,7 @@ export function NewsletterSubscription() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={status === "submitting"}
-                className="w-full text-xs font-sans px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C0392B]:border-[#C0392B] transition-colors duration-200"
+                className="w-full text-xs font-sans px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-colors duration-200"
               />
             </div>
 
@@ -95,9 +95,9 @@ export function NewsletterSubscription() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={status === "submitting"}
-                  className="w-full text-xs font-sans pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C0392B]:border-[#C0392B] transition-colors duration-200"
+                  className="w-full text-xs font-sans pl-8 pr-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-colors duration-200"
                 />
-                <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               </div>
 
               <motion.button
@@ -105,7 +105,7 @@ export function NewsletterSubscription() {
                 disabled={status === "submitting"}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="px-4 py-2 bg-[#C0392B] hover:bg-[#B71C1C] disabled:bg-slate-300 disabled:text-slate-500 text-white font-sans font-black text-xs uppercase tracking-wider rounded-xl transition duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-red-950/10 border-0"
+                className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] disabled:bg-neutral-800 disabled:text-neutral-500 text-white font-sans font-black text-xs uppercase tracking-wider rounded-xl transition duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-red-950/30 border-0"
               >
                 {status === "submitting" ? (
                   <>
@@ -121,7 +121,7 @@ export function NewsletterSubscription() {
               <motion.div
                 initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center gap-1.5 text-[10px] font-bold text-rose-600"
+                className="flex items-center gap-1.5 text-[10px] font-bold text-rose-400"
               >
                 <AlertCircle className="w-3 h-3 shrink-0" />
                 <span>{errorMessage}</span>

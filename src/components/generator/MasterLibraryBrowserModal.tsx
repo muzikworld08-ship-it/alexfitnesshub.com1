@@ -97,36 +97,36 @@ export default function MasterLibraryBrowserModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in text-slate-900">
-      <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-scale-up">
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in text-white">
+      <div className="bg-[#121216] rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-neutral-800 overflow-hidden animate-scale-up">
         {/* Top Bar */}
-        <div className="p-4 sm:p-6 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="p-4 sm:p-6 border-b border-neutral-800 flex items-center justify-between bg-[#0B0B0F]">
           <div>
-            <span className="text-[10px] font-mono font-black uppercase text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+            <span className="text-[10px] font-mono font-black uppercase text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
               Custom Admin Library • {customLibrary.length} Custom Exercises
             </span>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
+            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight mt-1">
               Admin Master Exercise Library
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-2.5 text-slate-400 hover:text-slate-700 rounded-2xl hover:bg-slate-200 transition"
+            className="p-2.5 text-neutral-400 hover:text-white rounded-2xl hover:bg-[#18181D] transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Filter Controls */}
-        <div className="p-4 border-b border-slate-150 bg-white space-y-3">
+        <div className="p-4 border-b border-neutral-800 bg-[#121216] space-y-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search custom exercises by name, body part, equipment..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 text-slate-900 border border-slate-200 rounded-2xl text-xs focus:outline-none focus:border-blue-500 font-sans"
+              className="w-full pl-10 pr-4 py-2.5 bg-[#18181D] text-white placeholder-neutral-500 border border-neutral-800 rounded-2xl text-xs focus:outline-none focus:border-[#E53935] font-sans"
             />
           </div>
 
@@ -135,10 +135,10 @@ export default function MasterLibraryBrowserModal({
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition font-sans ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition font-sans cursor-pointer ${
                   selectedCategory === cat.id
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-[#E53935] text-white shadow-sm"
+                    : "bg-[#18181D] text-neutral-300 border border-neutral-800 hover:border-neutral-600"
                 }`}
               >
                 {cat.label}
@@ -150,7 +150,7 @@ export default function MasterLibraryBrowserModal({
         {/* Two-Column Grid: List & Detail Preview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 overflow-hidden">
           {/* Left: Exercise Cards List */}
-          <div className="lg:col-span-6 p-4 overflow-y-auto space-y-2 border-r border-slate-150 max-h-[520px]">
+          <div className="lg:col-span-6 p-4 overflow-y-auto space-y-2 border-r border-neutral-800 max-h-[520px]">
             {filteredExercises.map(ex => {
               const isSelected = selectedExercise?.id === ex.id;
               return (
@@ -159,38 +159,38 @@ export default function MasterLibraryBrowserModal({
                   onClick={() => setSelectedExercise(ex)}
                   className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                     isSelected
-                      ? "bg-blue-50 border-blue-400 shadow-md ring-1 ring-blue-400"
-                      : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                      ? "bg-[#18181D] border-[#F4D06F] shadow-md ring-1 ring-[#F4D06F]/50"
+                      : "bg-[#0B0B0F] border-neutral-800 hover:border-neutral-600 hover:bg-[#18181D]"
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-14 h-14 rounded-xl bg-slate-950 overflow-hidden flex-shrink-0 flex items-center justify-center relative">
+                    <div className="w-14 h-14 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden flex-shrink-0 flex items-center justify-center relative">
                       {ex.gifUrl ? (
                         <img
                           src={ex.gifUrl}
                           alt={ex.name}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
                           referrerPolicy="no-referrer"
                           loading="lazy"
                         />
                       ) : (
-                        <Dumbbell className="w-5 h-5 text-slate-600" />
+                        <Dumbbell className="w-5 h-5 text-neutral-600" />
                       )}
                     </div>
 
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[9px] font-mono font-bold uppercase text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
+                        <span className="text-[9px] font-mono font-bold uppercase text-[#F4D06F] bg-[#D4AF37]/15 px-1.5 py-0.5 rounded border border-[#D4AF37]/30">
                           {ex.musclesWorked?.[0] || ex.muscleGroups?.[0] || ex.category}
                         </span>
-                        <span className="text-[9px] font-mono text-slate-400">
+                        <span className="text-[9px] font-mono text-neutral-400">
                           {(Array.isArray(ex.equipment) ? ex.equipment.join(", ") : String(ex.equipment || "")) || "Bodyweight"}
                         </span>
                       </div>
-                      <h4 className="text-xs font-black text-slate-900 leading-tight">
+                      <h4 className="text-xs font-black text-white leading-tight">
                         {ex.name}
                       </h4>
-                      <p className="text-[10px] text-slate-500 line-clamp-1">
+                      <p className="text-[10px] text-neutral-400 line-clamp-1">
                         {ex.movementExecution || ex.startingPosition}
                       </p>
                     </div>
@@ -202,7 +202,7 @@ export default function MasterLibraryBrowserModal({
                         e.stopPropagation();
                         handleAdd(ex);
                       }}
-                      className="p-2 rounded-xl bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 transition flex-shrink-0"
+                      className="p-2 rounded-xl bg-[#18181D] border border-neutral-700 hover:bg-emerald-600 hover:text-white text-neutral-300 transition flex-shrink-0 cursor-pointer"
                       title="Add to workout"
                     >
                       <Plus className="w-4 h-4" />
@@ -214,10 +214,10 @@ export default function MasterLibraryBrowserModal({
           </div>
 
           {/* Right: Selected Exercise Detailed Inspector */}
-          <div className="lg:col-span-6 p-6 overflow-y-auto max-h-[520px] bg-slate-50 space-y-6">
+          <div className="lg:col-span-6 p-6 overflow-y-auto max-h-[520px] bg-[#0B0B0F] space-y-6">
             {selectedExercise ? (
               <div className="space-y-6">
-                <div className="bg-slate-950 rounded-2xl overflow-hidden p-4 flex items-center justify-center relative">
+                <div className="bg-[#111] border border-neutral-800 rounded-2xl overflow-hidden p-4 flex items-center justify-center relative">
                   {selectedExercise.gifUrl ? (
                     <img
                       src={selectedExercise.gifUrl}
@@ -226,58 +226,58 @@ export default function MasterLibraryBrowserModal({
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="text-center p-8 text-slate-400">
-                      <Dumbbell className="w-12 h-12 mx-auto text-slate-600" />
+                    <div className="text-center p-8 text-neutral-500">
+                      <Dumbbell className="w-12 h-12 mx-auto text-neutral-600" />
                     </div>
                   )}
-                  <span className="absolute bottom-2 right-2 text-[9px] font-mono font-bold px-2 py-0.5 bg-black/70 text-white rounded">
+                  <span className="absolute bottom-2 right-2 text-[9px] font-mono font-bold px-2 py-0.5 bg-black/80 text-white border border-white/15 rounded">
                     Admin GIF Asset
                   </span>
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] font-mono font-bold uppercase bg-emerald-500/10 text-emerald-600 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[10px] font-mono font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
                       {selectedExercise.category}
                     </span>
-                    <span className="text-[10px] font-mono font-bold uppercase bg-blue-500/10 text-blue-600 px-2.5 py-0.5 rounded-full">
+                    <span className="text-[10px] font-mono font-bold uppercase bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30 px-2.5 py-0.5 rounded-full">
                       {selectedExercise.difficulty}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-500">
+                    <span className="text-[10px] font-mono text-neutral-400">
                       {(Array.isArray(selectedExercise.equipment) ? selectedExercise.equipment.join(", ") : String(selectedExercise.equipment || "")) || "Bodyweight"}
                     </span>
                   </div>
 
-                  <h3 className="text-xl font-black text-slate-900 tracking-tight">
+                  <h3 className="text-xl font-black text-white tracking-tight">
                     {selectedExercise.name}
                   </h3>
 
-                  <p className="text-xs text-slate-600 leading-relaxed font-sans">
-                    <strong>Primary Focus: </strong>
+                  <p className="text-xs text-neutral-300 leading-relaxed font-sans">
+                    <strong className="text-white">Primary Focus: </strong>
                     {(selectedExercise.musclesWorked || selectedExercise.muscleGroups || []).join(", ")}
                   </p>
                 </div>
 
                 {/* Biomechanics Breakdown */}
-                <div className="space-y-3 text-xs text-slate-700 bg-white p-4 rounded-2xl border border-slate-200">
+                <div className="space-y-3 text-xs text-neutral-300 bg-[#121216] p-4 rounded-2xl border border-neutral-800">
                   <div className="space-y-1">
-                    <strong className="text-slate-900 block font-mono text-[10px] uppercase">Starting Position:</strong>
-                    <p className="text-slate-600 leading-relaxed">{selectedExercise.startingPosition || "Establish balanced postural tension."}</p>
+                    <strong className="text-[#F4D06F] block font-mono text-[10px] uppercase">Starting Position:</strong>
+                    <p className="text-neutral-300 leading-relaxed">{selectedExercise.startingPosition || "Establish balanced postural tension."}</p>
                   </div>
-                  <div className="space-y-1 pt-2 border-t border-slate-100">
-                    <strong className="text-slate-900 block font-mono text-[10px] uppercase">Movement Execution:</strong>
-                    <p className="text-slate-600 leading-relaxed">{selectedExercise.movementExecution || "Lift under full continuous muscular tension."}</p>
+                  <div className="space-y-1 pt-2 border-t border-neutral-800">
+                    <strong className="text-[#F4D06F] block font-mono text-[10px] uppercase">Movement Execution:</strong>
+                    <p className="text-neutral-300 leading-relaxed">{selectedExercise.movementExecution || "Lift under full continuous muscular tension."}</p>
                   </div>
-                  <div className="space-y-1 pt-2 border-t border-slate-100">
-                    <strong className="text-slate-900 block font-mono text-[10px] uppercase">Finishing Position:</strong>
-                    <p className="text-slate-600 leading-relaxed">{selectedExercise.finishingPosition || "Complete full repetition under eccentric control."}</p>
+                  <div className="space-y-1 pt-2 border-t border-neutral-800">
+                    <strong className="text-[#F4D06F] block font-mono text-[10px] uppercase">Finishing Position:</strong>
+                    <p className="text-neutral-300 leading-relaxed">{selectedExercise.finishingPosition || "Complete full repetition under eccentric control."}</p>
                   </div>
                 </div>
 
                 {onAddExerciseToRoutine && (
                   <button
                     onClick={() => handleAdd(selectedExercise)}
-                    className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md"
+                    className="w-full py-3 bg-[#E53935] hover:bg-[#C62828] text-white font-bold rounded-2xl text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-md shadow-red-950/40 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     Add This Drill to Today's Routine
@@ -285,10 +285,10 @@ export default function MasterLibraryBrowserModal({
                 )}
               </div>
             ) : (
-              <div className="text-center py-20 text-slate-400 space-y-3">
-                <Dumbbell className="w-12 h-12 mx-auto text-slate-300 animate-pulse" />
-                <h4 className="text-sm font-bold text-slate-600">Select any exercise from the library</h4>
-                <p className="text-xs max-w-xs mx-auto">
+              <div className="text-center py-20 text-neutral-400 space-y-3">
+                <Dumbbell className="w-12 h-12 mx-auto text-neutral-600 animate-pulse" />
+                <h4 className="text-sm font-bold text-neutral-200">Select any exercise from the library</h4>
+                <p className="text-xs max-w-xs mx-auto text-neutral-400">
                   Click on any of the 237 master exercises on the left to inspect its live animated GIF, starting position, and coaching cues.
                 </p>
               </div>
@@ -297,11 +297,11 @@ export default function MasterLibraryBrowserModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500 font-mono">
+        <div className="p-4 border-t border-neutral-800 bg-[#0B0B0F] flex items-center justify-between text-xs text-neutral-400 font-mono">
           <span>Showing {filteredExercises.length} of 237 Verified Exercises</span>
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-900 text-white font-bold rounded-xl text-xs hover:bg-slate-800 transition"
+            className="px-4 py-2 bg-[#18181D] hover:bg-[#22222A] border border-neutral-700 text-white font-bold rounded-xl text-xs transition cursor-pointer"
           >
             Done Browsing
           </button>

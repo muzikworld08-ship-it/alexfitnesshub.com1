@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { Dumbbell, Play } from "lucide-react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { Dumbbell, Maximize2, Pause, Play, RefreshCw, Volume2, VolumeX, X } from "lucide-react";
 import { useCentralizedExercises } from "../hooks/useCentralizedExercises";
 import { OptimizedImage } from "./OptimizedImage";
 import { findMatchingExercise } from "../utils/exerciseMatching";
@@ -24,9 +24,13 @@ interface UnifiedExerciseMediaProps {
   exerciseName?: string;
   mediaUrl?: string;
   className?: string;
+  aspectClass?: string;
   fallbackType?: "pulsing" | "dumbbell" | "none";
-  aspectRatio?: "16/9" | "4/3" | "1/1" | "auto" | string;
+  aspectRatio?: "16/9" | "4/3" | "1/1" | "9/16" | "auto" | string;
   priority?: boolean;
+  showInteractiveControls?: boolean;
+  showControls?: boolean;
+  showFullscreenButton?: boolean;
 }
 
 export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.memo(({
@@ -34,20 +38,27 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   exerciseName = "",
   mediaUrl,
   className = "w-full h-full",
+  aspectClass = "",
   fallbackType = "pulsing",
   aspectRatio = "auto",
   priority = false,
+  showInteractiveControls = false,
+  showControls,
+  showFullscreenButton,
 }) => {
+  const effectiveInteractiveControls = Boolean(
+    showInteractiveControls || showControls || showFullscreenButton
+  );
   const { exercises, loading: hookLoading } = useCentralizedExercises();
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // Search for the centralized exercise matching ID or Name cleanly
   const exercise = useMemo(
     () => findMatchingExercise(exercises, exerciseId, exerciseName),
     [exercises, exerciseId, exerciseName]
   );
   const canonicalName = exerciseName || exercise?.name || exerciseId || "";
 
-  // Guaranteed authentic matching GIF resolved cleanly across all sources
   const authentic = useMemo(() => {
     const candidate =
       (isValidMediaUrl(mediaUrl) ? mediaUrl : "") ||
@@ -71,6 +82,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   const [offlineLocalUri, setOfflineLocalUri] = useState<string | null>(() =>
     getCachedOfflineMediaSrcSync(computedResolvedUrl)
   );
+  const [retryCount, setRetryCount] = useState(0);
   const resolvedMediaUrl =
     fallbackOverrideUrl !== null
       ? fallbackOverrideUrl
@@ -78,12 +90,16 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
 
   const [isLoaded, setIsLoaded] = useState<boolean>(() => isImageCached(computedResolvedUrl) || Boolean(offlineLocalUri));
   const [hasError, setHasError] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+  const [isFullscreenModalOpen, setIsFullscreenModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
     const syncOfflineResolution = () => {
       setFallbackOverrideUrl(null);
       setHasError(false);
+      setIsPaused(false);
       const syncLocal = getCachedOfflineMediaSrcSync(computedResolvedUrl);
       setOfflineLocalUri(syncLocal);
       setIsLoaded(isImageCached(computedResolvedUrl) || Boolean(syncLocal));
@@ -106,7 +122,16 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       active = false;
       window.removeEventListener(OFFLINE_MEDIA_UPDATED_EVENT, syncOfflineResolution);
     };
-  }, [computedResolvedUrl]);
+  }, [computedResolvedUrl, retryCount]);
+
+  useEffect(() => {
+    if (!isFullscreenModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsFullscreenModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isFullscreenModalOpen]);
 
   const checkVideoExt = (u?: string | null) =>
     Boolean(
@@ -127,72 +152,226 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     }
   };
 
+  const handleRetryMedia = () => {
+    setHasError(false);
+    setFallbackOverrideUrl(null);
+    setIsLoaded(false);
+    setRetryCount((prev) => prev + 1);
+  };
+
+  const toggleVideoPlay = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play?.().catch(() => {});
+      setIsPaused(false);
+    } else {
+      vid.pause?.();
+      setIsPaused(true);
+    }
+  };
+
+  const toggleVideoMute = () => {
+    const vid = videoRef.current;
+    const next = !isMuted;
+    setIsMuted(next);
+    if (vid) vid.muted = next;
+  };
+
+  const handleOpenFullscreen = async () => {
+    const el = stageRef.current;
+    if (el && typeof el.requestFullscreen === "function") {
+      try {
+        await el.requestFullscreen();
+        return;
+      } catch {
+        // Fallback to accessible dark lightbox modal
+      }
+    }
+    setIsFullscreenModalOpen(true);
+  };
+
   if (hookLoading && !exercise) {
     return (
-      <div className={`flex flex-col items-center justify-center bg-transparent workout-gif-frameless ${className}`}>
-        <Dumbbell className="w-5 h-5 text-slate-400 animate-spin" />
-        <span className="text-[10px] font-mono font-bold text-slate-400 mt-2">LOADING DEMO</span>
+      <div className={`exercise-media flex flex-col items-center justify-center ${className}`}>
+        <Dumbbell className="w-6 h-6 text-[#D4AF37] animate-spin" />
+        <span className="text-[10px] font-mono font-bold text-neutral-400 mt-2 uppercase tracking-wider">
+          Loading Exercise Demo
+        </span>
       </div>
     );
   }
 
   if (!resolvedMediaUrl || hasError) {
     return (
-      <div className={`flex flex-col items-center justify-center bg-transparent workout-gif-frameless ${className}`}>
-        <Dumbbell className="w-5 h-5 text-slate-400 animate-pulse" />
-        <span className="text-[10px] font-mono font-bold text-slate-400 mt-2 uppercase tracking-tight text-center px-2 truncate w-full">
-          {canonicalName || "EXERCISE DEMO"}
-        </span>
-      </div>
-    );
-  }
-
-  if (resolvedMediaType === "video") {
-    return (
-      <div className={`relative ${className} workout-media-frameless workout-gif-frameless flex items-center justify-center`}>
-        <video
-          src={resolvedMediaUrl}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="auto"
-          {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
-          className="w-full h-full object-contain workout-gif-display workout-gif-frameless"
-          onCanPlay={(e) => {
-            setIsLoaded(true);
-            (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
-          }}
-          onError={handleMediaError}
-        />
-        {!isLoaded && (
-          <div className="absolute inset-0 bg-transparent flex flex-col items-center justify-center space-y-1.5 z-10 animate-pulse">
-            <Dumbbell className="w-5 h-5 text-slate-400 animate-spin" />
-            <span className="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest">STREAM LOADING</span>
-          </div>
-        )}
-        <div className="absolute bottom-2 right-2 bg-black/75 backdrop-blur-xs px-2 py-0.5 rounded text-[8px] font-mono font-bold text-emerald-400 flex items-center gap-1 border border-emerald-500/20">
-          <Play className="w-2.5 h-2.5 fill-emerald-400 stroke-none" /> VIDEO ACTIVE
+      <div className={`exercise-media flex flex-col items-center justify-center p-4 text-center space-y-2.5 ${className}`}>
+        <div className="w-11 h-11 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-center">
+          <Dumbbell className="w-5 h-5 text-[#E53935]" />
         </div>
+        <div className="space-y-1 max-w-xs">
+          <span className="text-xs font-mono font-bold text-white uppercase tracking-tight block truncate">
+            {canonicalName || "EXERCISE DEMO"}
+          </span>
+          <span className="text-[11px] text-neutral-400 block">
+            Media preview unavailable on this connection.
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleRetryMedia}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer transition"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Retry Media</span>
+        </button>
       </div>
     );
   }
 
   return (
-    <div className={`${className} workout-media-frameless workout-gif-frameless flex items-center justify-center`}>
-      <OptimizedImage
-        src={resolvedMediaUrl}
-        alt={exercise?.name || exerciseName || "Exercise Media"}
-        className="w-full h-full object-contain workout-gif-display workout-gif-frameless"
-        format={resolvedMediaUrl?.toLowerCase()?.includes(".gif") ? "origin" : "webp"}
-        fallbackType={fallbackType}
-        aspectRatio={aspectRatio}
-        priority={priority}
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        onError={handleMediaError}
-      />
-    </div>
+    <>
+      <div
+        ref={stageRef}
+        className={`exercise-media relative group ${className} ${aspectClass}`.trim()}
+      >
+        {resolvedMediaType === "video" ? (
+          <>
+            <video
+              key={`${resolvedMediaUrl}-${retryCount}`}
+              ref={videoRef}
+              src={resolvedMediaUrl}
+              autoPlay
+              loop
+              muted={isMuted}
+              playsInline
+              preload={priority ? "auto" : "metadata"}
+              {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
+              className="w-full h-full object-contain workout-gif-display"
+              onCanPlay={(e) => {
+                setIsLoaded(true);
+                if (!isPaused) {
+                  (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
+                }
+              }}
+              onError={handleMediaError}
+            />
+            {!isLoaded && (
+              <div className="absolute inset-0 bg-[#111]/85 flex flex-col items-center justify-center space-y-2 z-10">
+                <Dumbbell className="w-6 h-6 text-[#D4AF37] animate-spin" />
+                <span className="text-[10px] font-mono font-bold text-neutral-300 uppercase tracking-widest">
+                  Stream Loading
+                </span>
+              </div>
+            )}
+          </>
+        ) : (
+          <OptimizedImage
+            key={`${resolvedMediaUrl}-${retryCount}`}
+            src={resolvedMediaUrl}
+            alt={exercise?.name || exerciseName || "Exercise Media"}
+            className="w-full h-full object-contain workout-gif-display"
+            format={resolvedMediaUrl?.toLowerCase()?.includes(".gif") ? "origin" : "webp"}
+            fallbackType={fallbackType}
+            aspectRatio={aspectRatio}
+            priority={priority}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
+            onLoad={() => setIsLoaded(true)}
+            onError={handleMediaError}
+          />
+        )}
+
+        {effectiveInteractiveControls && (
+          <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5">
+            {resolvedMediaType === "video" && (
+              <>
+                <button
+                  type="button"
+                  onClick={toggleVideoPlay}
+                  aria-label={isPaused ? "Play video" : "Pause video"}
+                  className="min-h-[34px] min-w-[34px] px-2.5 py-1 rounded-xl bg-black/80 hover:bg-[#E53935] text-white border border-white/15 backdrop-blur-xs flex items-center justify-center gap-1 text-[10px] font-mono font-bold uppercase cursor-pointer transition"
+                >
+                  {isPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5 fill-current" />}
+                  <span className="hidden sm:inline">{isPaused ? "Play" : "Pause"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleVideoMute}
+                  aria-label={isMuted ? "Unmute video" : "Mute video"}
+                  className="min-h-[34px] min-w-[34px] p-1.5 rounded-xl bg-black/80 hover:bg-neutral-800 text-neutral-200 border border-white/15 backdrop-blur-xs flex items-center justify-center cursor-pointer transition"
+                >
+                  {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={handleOpenFullscreen}
+              aria-label="View exercise demonstration fullscreen"
+              className="min-h-[34px] min-w-[34px] px-2.5 py-1 rounded-xl bg-black/80 hover:bg-[#D4AF37] hover:text-black text-white border border-white/15 backdrop-blur-xs flex items-center justify-center gap-1 text-[10px] font-mono font-bold uppercase cursor-pointer transition"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Fullscreen</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {isFullscreenModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${canonicalName || "Exercise"} fullscreen view`}
+          className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4 sm:p-8"
+          onClick={() => setIsFullscreenModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl flex items-center justify-between gap-3 mb-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#D4AF37] block">
+                Fullscreen Exercise Preview
+              </span>
+              <h3 className="text-base sm:text-xl font-black uppercase text-white truncate">
+                {canonicalName || "Exercise Demonstration"}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsFullscreenModalOpen(false)}
+              aria-label="Exit fullscreen preview"
+              className="min-h-[44px] min-w-[44px] rounded-xl bg-[#18181D] border border-neutral-700 hover:border-[#E53935] text-white flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            className="w-full max-w-4xl max-h-[80vh] rounded-[18px] bg-[#111] border border-neutral-800 overflow-hidden flex items-center justify-center p-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {resolvedMediaType === "video" ? (
+              <video
+                src={resolvedMediaUrl}
+                controls
+                autoPlay
+                loop
+                muted={isMuted}
+                playsInline
+                className="w-full h-full max-h-[75vh] object-contain block"
+              />
+            ) : (
+              <img
+                src={resolvedMediaUrl}
+                alt={canonicalName || "Exercise Media"}
+                className="w-full h-full max-h-[75vh] object-contain block"
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 });
 

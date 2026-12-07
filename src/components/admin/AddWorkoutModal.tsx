@@ -578,10 +578,10 @@ export default function AddWorkoutModal({
                       className="bg-neutral-950/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-3 flex flex-col justify-between gap-3 group transition"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-14 h-14 rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden shrink-0">
+                        <div className="w-14 h-14 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0">
                           <UnifiedExerciseMedia
                             exerciseName={ex.name}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain"
                           />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -959,8 +959,8 @@ export default function AddWorkoutModal({
                 <p className="text-[11px] text-rose-400 font-semibold">{customGifUploadError}</p>
               )}
               {customGifUrl && (
-                <div className="h-24 w-36 rounded-xl overflow-hidden bg-neutral-950 border border-neutral-800">
-                  <UnifiedExerciseMedia exerciseName={customName || "Preview"} mediaUrl={customGifUrl} className="w-full h-full object-cover" />
+                <div className="h-24 w-36 rounded-xl overflow-hidden bg-[#111] border border-neutral-800">
+                  <UnifiedExerciseMedia exerciseName={customName || "Preview"} mediaUrl={customGifUrl} className="w-full h-full object-contain" />
                 </div>
               )}
             </div>

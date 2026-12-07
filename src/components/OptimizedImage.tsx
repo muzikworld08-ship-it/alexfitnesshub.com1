@@ -156,10 +156,10 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
       {/* Non-shifting skeleton placeholder */}
       {showSkeleton && !isLoaded && !isGifMedia && (
         <div
-          className="absolute inset-0 bg-slate-100 dark:bg-slate-800 animate-pulse rounded-[inherit] z-10 flex items-center justify-center transition-opacity duration-300"
+          className="absolute inset-0 bg-neutral-900 animate-pulse rounded-[inherit] z-10 flex items-center justify-center transition-opacity duration-300"
           aria-hidden="true"
         >
-          <div className="w-4 h-4 border-2 border-emerald-500/40 border-t-transparent rounded-full animate-spin" />
+          <div className="w-4 h-4 border-2 border-[#D4AF37]/50 border-t-transparent rounded-full animate-spin" />
         </div>
       )}
 

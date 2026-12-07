@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { auth } from "../lib/firebase";
 import { 
-  Sparkles, Check, CheckCircle2, RotateCcw, Flame, Dumbbell, Droplet, 
-  Clock, Coffee, Utensils, Moon, HelpCircle, Activity, Award, Scale, RefreshCw, 
-  Trash2, Bell, MessageSquare, AlertTriangle, ArrowUpRight, TrendingUp, Info, ShieldAlert
+  Sparkles, Check, CheckCircle2, Dumbbell, Droplet, 
+  Clock, Coffee, Utensils, Moon, Activity, Award, Scale, RefreshCw, 
+  Trash2, Bell, ArrowUpRight, ShieldAlert, Footprints
 } from "lucide-react";
 import PersistentDashboardTabs from "./PersistentDashboardTabs";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
@@ -13,16 +13,19 @@ import {
   recordDailyWorkoutCompletion, 
   recordDailyWorkoutCompletionAsync,
   syncCooldownWithBackend,
-  clearProgramWaitState,
-  formatRemainingTime
+  clearProgramWaitState
 } from "../utils/programWaitManager";
 import { sendEmail } from "../services/emailNotificationService";
 import WorkoutReminderCard from "./WorkoutReminderCard";
-import WorkoutVisual from "./WorkoutVisual";
 import { SectionErrorBoundary } from "./ErrorBoundary";
-import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
-import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
-import { resolveAthleteTier, resolveActiveProgramId } from "../utils/athleteContext";
+import { resolveActiveProgramId } from "../utils/athleteContext";
+import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
+import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
+import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
+import RestDayCard from "./RestDayCard";
+import CardioDayCard from "./CardioDayCard";
+import UnassignedDayCard from "./UnassignedDayCard";
+import { CORE_PROGRAM_CATALOG } from "../services/universalSchedulingEngine";
 
 interface DailyPlanSchema {
   wakeUpTime: string;
@@ -101,6 +104,25 @@ export default function DailyPlanView() {
     const saved = localStorage.getItem("fit_daily_plan_current_day");
     return saved ? parseInt(saved, 10) : 1;
   });
+  const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState<number>(0);
+
+  const activeProgId = resolveActiveProgramId(user);
+  const activeProgramMeta =
+    CORE_PROGRAM_CATALOG.find((p) => p.id === activeProgId) || CORE_PROGRAM_CATALOG[0];
+
+  const {
+    resolvedSchedule,
+    memberState,
+    isDayCompleted,
+    completedExerciseIdSet,
+    savingPreferences,
+    saveWeeklySchedulePreferences,
+    recordCompletedDay,
+    recordCompletedExercise
+  } = useUniversalProgramSchedule({
+    programId: activeProgId,
+    dayNumber: currentPlanDay
+  });
 
   useEffect(() => {
     syncCooldownWithBackend("daily_plan", user?.email || undefined)
@@ -116,7 +138,6 @@ export default function DailyPlanView() {
       const nextState = getProgramWaitState("daily_plan");
       setCooldownState(nextState);
       if (!nextState.isWaiting) {
-        // 5-hour cooldown period has elapsed; advance to next training day
         const nextDay = currentPlanDay + 1;
         setCurrentPlanDay(nextDay);
         localStorage.setItem("fit_daily_plan_current_day", nextDay.toString());
@@ -128,6 +149,18 @@ export default function DailyPlanView() {
   }, [cooldownState.isWaiting, currentPlanDay]);
 
   const handleFinishDailyWorkout = async () => {
+    const completedIds = Object.entries(completedExercises)
+      .filter(([, done]) => done)
+      .map(([id]) => id);
+
+    // Explicitly persist completion to Firestore `users/{uid}/dailyRoutines` (transactionally protected)
+    await recordCompletedDay({
+      caloriesBurned: 320,
+      durationMinutes: plan?.workoutDurationMinutes || 45,
+      completedExerciseIds: completedIds,
+      dayNumber: resolvedSchedule.dayNumber
+    });
+
     try {
       await recordDailyWorkoutCompletionAsync({
         programId: "daily_plan",
@@ -145,11 +178,11 @@ export default function DailyPlanView() {
       sendEmail({
         to: user.email,
         recipientName: user.displayName || undefined,
-        programName: "Daily Adaptive Training Protocol",
+        programName: activeProgramMeta.name,
         dayNumber: currentPlanDay,
         caloriesBurned: 320,
-        exercisesCompleted: plan?.workoutExercises ? plan.workoutExercises.map(e => e.name) : ["Full daily movement session"],
-        subject: `🎉 Congratulations on Completing Day ${currentPlanDay} - Daily Adaptive Plan!`
+        exercisesCompleted: resolvedSchedule.workoutExercises.map((e) => e.exerciseName || e.name),
+        subject: `🎉 Congratulations on Completing Day ${currentPlanDay} - ${activeProgramMeta.shortName}!`
       }).catch(err => console.warn("[DailyPlan] Failed to trigger email:", err));
     }
   };
@@ -250,31 +283,23 @@ export default function DailyPlanView() {
         waterTargetMl: waterMl,
         recommendedFruits: fruits,
         recommendedVegetables: veggies,
-        cardioRecommendation: "20-30 minutes brisk walking or moderate cardio",
+        cardioRecommendation: resolvedSchedule.isCombined && resolvedSchedule.cardioPlan
+          ? `${resolvedSchedule.cardioPlan.title} (${resolvedSchedule.cardioPlan.distance}, ${resolvedSchedule.cardioPlan.durationMinutes} min)`
+          : resolvedSchedule.isCardioOnly && resolvedSchedule.cardioPlan
+          ? `${resolvedSchedule.cardioPlan.title} — ${resolvedSchedule.cardioPlan.distance}`
+          : resolvedSchedule.isRestDay
+          ? "Scheduled Recovery Day — prioritize sleep, hydration, and light walking."
+          : resolvedSchedule.isUnassigned
+          ? "Unassigned Calendar Slot — choose an activity in My Training Week."
+          : "Strength & Resistance Session — focus on lifting quality without unplanned cardio.",
         injuryRestoration: restrictions !== "None" ? `Injury precaution: Avoid overloading joints affected by ${restrictions}. Focus on controlled tempo.` : "Engage core and stabilize joints through warm-up mobility sets.",
-        workoutExercises: (() => {
-          const userLevel = resolveAthleteTier(user);
-          const activeProgId = resolveActiveProgramId(user);
-
-          const enginePlan = getWorkoutForProgramAndDay(
-            activeProgId,
-            currentPlanDay,
-            exercises,
-            { fitnessLevel: userLevel }
-          );
-
-          if (enginePlan.exercises && enginePlan.exercises.length > 0) {
-            return enginePlan.exercises.map((ex: any) => ({
-              name: ex.exerciseName || ex.name,
-              sets: typeof ex.sets === "number" ? ex.sets : parseInt(String(ex.sets || "3"), 10) || 3,
-              reps: typeof ex.reps === "number" ? ex.reps : parseInt(String(ex.reps || "10"), 10) || 10,
-              rest: typeof ex.restTime === "number" ? ex.restTime : parseInt(String(ex.restTime || "60"), 10) || 60,
-              desc: ex.coachingCues?.[0] || ex.instructions?.[0] || `${ex.exerciseName || ex.name} - execute with strict form.`
-            }));
-          }
-
-          return [];
-        })(),
+        workoutExercises: resolvedSchedule.workoutExercises.map((ex: any) => ({
+          name: ex.exerciseName || ex.name,
+          sets: typeof ex.sets === "number" ? ex.sets : parseInt(String(ex.sets || "3"), 10) || 3,
+          reps: typeof ex.reps === "number" ? ex.reps : parseInt(String(ex.reps || "10"), 10) || 10,
+          rest: typeof ex.restTime === "number" ? ex.restTime : parseInt(String(ex.restTime || "60"), 10) || 60,
+          desc: ex.formInstructions || ex.coachingCues?.[0] || ex.instructions?.[0] || `${ex.exerciseName || ex.name} - execute with strict form.`
+        })),
         workoutDurationMinutes: 45,
         dailyStepGoal: goal.includes("Loss") ? 10000 : 8000,
         recoveryActivities: "Foam rolling, gentle hip openers, and hamstring stretches.",
@@ -338,16 +363,7 @@ export default function DailyPlanView() {
 
   useEffect(() => {
     fetchDailyPlan();
-  }, [user?.uid, user?.subscriptionStatus, currentPlanDay]);
-
-  useEffect(() => {
-    const unsub = subscribeScheduleOverrides(() => {
-      fetchDailyPlan();
-    });
-    return () => {
-      unsub();
-    };
-  }, [currentPlanDay, scaleDaysState]);
+  }, [user?.uid, user?.subscriptionStatus, currentPlanDay, resolvedSchedule.activityType, resolvedSchedule.dateKey]);
 
   // Handle Water increment
   const handleAddHydration = async (amount: number) => {
@@ -403,21 +419,29 @@ export default function DailyPlanView() {
     setLoggedCalories(prev => Math.max(0, prev - calories));
   };
 
-  // Completing routine exercises
-  const toggleExerciseCheck = (name: string, index: number) => {
-    setCompletedExercises(prev => {
-      const isDone = !prev[name];
-      if (isDone) {
-        // Log this set completion to general exercises stats
-        logWorkoutCompletion(
-          `ex_sub_${index}`,
-          plan?.workoutExercises?.[index]?.reps || 10,
-          user?.weight ? Math.round(user.weight * 0.5) : 35,
-          `Completed during daily dynamic plan checklist`
-        );
-      }
-      return { ...prev, [name]: isDone };
-    });
+  // Completing routine exercises (explicit user tap only — never triggered automatically)
+  const toggleExerciseCheck = (exerciseId: string, name: string, index: number) => {
+    const currentDone = !!completedExercises[name] || completedExerciseIdSet.has(exerciseId);
+    const nextDone = !currentDone;
+    setCompletedExercises((prev) => ({ ...prev, [name]: nextDone }));
+
+    if (nextDone) {
+      const targetEx = resolvedSchedule.workoutExercises[index];
+      recordCompletedExercise({
+        id: exerciseId,
+        name,
+        setsCompleted: Number(targetEx?.sets) || 3,
+        repsCompleted: String(targetEx?.reps || "10"),
+        dayNumber: resolvedSchedule.dayNumber
+      }).catch(() => {});
+
+      logWorkoutCompletion(
+        exerciseId || `ex_sub_${index}`,
+        parseInt(String(targetEx?.reps || "10"), 10) || 10,
+        user?.weight ? Math.round(user.weight * 0.5) : 35,
+        `Completed during daily dynamic plan checklist`
+      );
+    }
   };
 
   // Smart personalized notifications scheduler based on goals
@@ -485,20 +509,20 @@ export default function DailyPlanView() {
 
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-black text-white">
       
       {/* Persistent sub-navigation tabs */}
       <PersistentDashboardTabs />
 
       {/* Dynamic Alerts Banner */}
       {activeNotification && (
-        <div id="alert_notification_bar" className="fixed top-24 left-4 right-4 md:left-auto md:right-10 max-w-[calc(100vw-2rem)] md:w-[420px] z-50 p-4 bg-slate-900 border-2 border-emerald-500 text-white rounded-2xl shadow-2xl animate-bounce flex gap-3 items-start">
-          <Bell className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+        <div id="alert_notification_bar" className="fixed top-24 left-4 right-4 md:left-auto md:right-10 max-w-[calc(100vw-2rem)] md:w-[420px] z-50 p-4 bg-[#121216] border-2 border-[#D4AF37] text-white rounded-2xl shadow-2xl flex gap-3 items-start">
+          <Bell className="w-5 h-5 text-[#D4AF37] shrink-0 mt-0.5" />
           <div className="text-xs">
-            <span className="font-mono text-emerald-400 uppercase font-black tracking-widest block mb-1">
+            <span className="font-mono text-[#D4AF37] uppercase font-black tracking-widest block mb-1">
               AI SMART ALERT: {notificationType}
             </span>
-            <p className="font-bold leading-normal text-slate-200">
+            <p className="font-bold leading-normal text-neutral-200">
               {activeNotification}
             </p>
           </div>
@@ -506,29 +530,35 @@ export default function DailyPlanView() {
       )}
 
       {/* Greeting Header */}
-      <div id="plan_header_block" className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 border-b border-slate-200 pb-6">
+      <div id="plan_header_block" className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6 border-b border-neutral-800 pb-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase tracking-tight mt-1 flex items-center gap-2">
-            <Sparkles className="w-7 h-7 text-emerald-500" /> My Daily Plan
+          <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <span className="text-[10px] font-mono font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30">
+              {activeProgramMeta.name} &bull; {resolvedSchedule.weekdayLabel} ({resolvedSchedule.dateKey})
+            </span>
+            <CloudSyncStatusBadge compact />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight mt-1 flex items-center gap-2">
+            <Sparkles className="w-7 h-7 text-[#E53935]" /> My Daily Plan
           </h1>
-          <p className="text-xs text-slate-500 mt-2 max-w-2xl">
-            Welcome, <span className="font-extrabold text-slate-900">{user?.displayName}</span>! This dashboard is your daily personal trainer, expert nutritionist, and lifestyle coach, fully synced to your physical limits, regional profile setup, and dietary preferences.
+          <p className="text-xs text-neutral-400 mt-2 max-w-2xl">
+            Welcome, <span className="font-extrabold text-white">{user?.displayName || "Athlete"}</span>! Your daily trainer, nutritionist, and 7-day schedule are synced in real time to Cloud Firestore.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2 items-center">
           <button
             onClick={() => triggerGoalNotification("Morning Motivation")}
-            className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-mono text-[10px] font-bold text-slate-700 flex items-center gap-1.5 transition-all"
+            className="p-2.5 rounded-xl bg-[#121216] border border-neutral-800 hover:border-neutral-600 font-mono text-[10px] font-bold text-neutral-200 flex items-center gap-1.5 transition-all cursor-pointer"
           >
-            <Bell className="w-3.5 h-3.5 text-emerald-500" />
+            <Bell className="w-3.5 h-3.5 text-[#D4AF37]" />
             TEST MORNING ALARM
           </button>
 
           <button
             onClick={() => fetchDailyPlan()}
             disabled={loading}
-            className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono text-[10px] font-bold text-slate-900 flex items-center gap-1.5 transition-all"
+            className="p-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             REFRESH AI PLAN
@@ -536,68 +566,80 @@ export default function DailyPlanView() {
         </div>
       </div>
 
+      {/* Member Personalized Training Week Customizer */}
+      <div className="mb-6">
+        <MemberScheduleCustomizer
+          programName={activeProgramMeta.name}
+          weeklySchedule={memberState.weeklySchedule}
+          enrollment={memberState.enrollment}
+          saving={savingPreferences}
+          externalOpenTrigger={customizerOpenTrigger}
+          onSavePreferences={saveWeeklySchedulePreferences}
+        />
+      </div>
+
       {/* BENTO GRID LAYOUT */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        {/* LEFT COLUMN: THE MASTER PLAN & NOTIFICATION DESK */}
+        {/* LEFT COLUMN: THE MASTER PLAN & WORKOUT SESSION */}
         <div className="lg:col-span-2 space-y-6">
           
           {/* SCHEDULED WORKOUT PUSH NOTIFICATIONS CARD */}
           <WorkoutReminderCard />
 
           {/* TODAY'S PLAN TIMELINE ROUTINE */}
-          <div id="todays_plan_card" className="bg-white border border-slate-200 rounded-2xl p-6 relative overflow-hidden transition-all shadow-sm">
+          <div id="todays_plan_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 relative overflow-hidden transition-all shadow-xl">
             
             {loading ? (
               <div className="min-h-[400px] flex flex-col justify-center items-center">
-                <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3" />
-                <span className="text-xs font-bold text-slate-500 animate-pulse uppercase tracking-wider font-mono">
+                <div className="w-10 h-10 border-4 border-[#E53935] border-t-transparent rounded-full animate-spin mb-3" />
+                <span className="text-xs font-bold text-neutral-400 animate-pulse uppercase tracking-wider font-mono">
                   Formulating personalized circadian plan...
                 </span>
               </div>
             ) : (
               <>
-                <div className="flex justify-between items-center mb-6">
+                <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
                   <div className="flex items-center gap-2">
-                    <Clock className="w-5 h-5 text-emerald-500" />
-                    <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
+                    <Clock className="w-5 h-5 text-[#D4AF37]" />
+                    <h2 className="text-base font-black text-white uppercase tracking-tight">
                       Today's Circular Schedule
                     </h2>
                   </div>
-                  <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-mono font-bold px-2.5 py-1 rounded-full border border-emerald-500/20">
+                  <span className="text-[10px] bg-[#18181D] text-[#F4D06F] font-mono font-bold px-2.5 py-1 rounded-full border border-[#D4AF37]/30">
                     {method || "Adaptive Baseline Engine"}
                   </span>
                 </div>
 
-                <div className="space-y-4 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-100">
+                <div className="space-y-4 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-neutral-800">
                   
                   {/* Wake up */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-orange-500/10 border border-orange-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Clock className="w-3.5 h-3.5 text-orange-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center shrink-0 z-10">
+                      <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">
+                        <span className="text-[10px] font-black font-mono text-neutral-400">
                           {plan?.wakeUpTime || "06:00 AM"}
                         </span>
-                        <strong className="text-xs font-bold text-slate-900">Wake Up & Reset</strong>
+                        <strong className="text-xs font-bold text-white">Wake Up &amp; Reset</strong>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1">{plan?.morningRoutine || "Hydrate, perform 5 minutes dynamic joint activation stretching."}</p>
+                      <p className="text-xs text-neutral-400 mt-1">{plan?.morningRoutine || "Hydrate, perform 5 minutes dynamic joint activation stretching."}</p>
                     </div>
                   </div>
 
                   {/* Breakfast */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Coffee className="w-3.5 h-3.5 text-emerald-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Coffee className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">BREAKFAST</span>
-                        <strong className="text-xs font-bold text-slate-900">Fulfilling Nutritional Intake</strong>
+                        <span className="text-[10px] font-black font-mono text-neutral-400">BREAKFAST</span>
+                        <strong className="text-xs font-bold text-white">Fulfilling Nutritional Intake</strong>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1 italic font-medium">
+                      <p className="text-xs text-neutral-400 mt-1 italic font-medium">
                         "{plan?.breakfastRecommendation || "High-protein egg white scramble & whole grains."}"
                       </p>
                     </div>
@@ -605,45 +647,47 @@ export default function DailyPlanView() {
 
                   {/* Hydration */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-blue-500/10 border border-blue-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Droplet className="w-3.5 h-3.5 text-blue-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-sky-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Droplet className="w-3.5 h-3.5 text-sky-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">HYDRATION</span>
-                        <strong className="text-xs font-bold text-slate-900">Fluid Balance Reminders</strong>
+                        <span className="text-[10px] font-black font-mono text-neutral-400">HYDRATION</span>
+                        <strong className="text-xs font-bold text-white">Fluid Balance Reminders</strong>
                       </div>
-                      <p className="text-xs text-slate-550 mt-1">{plan?.waterIntakeSchedule || "Drink 500ml upon arising, 1L during activity."}</p>
+                      <p className="text-xs text-neutral-400 mt-1">{plan?.waterIntakeSchedule || "Drink 500ml upon arising, 1L during activity."}</p>
                     </div>
                   </div>
 
                   {/* Workout */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-purple-500/10 border border-purple-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Dumbbell className="w-3.5 h-3.5 text-purple-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-[#E53935]/50 flex items-center justify-center shrink-0 z-10">
+                      <Dumbbell className="w-3.5 h-3.5 text-[#E53935]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">WORKOUT</span>
-                        <strong className="text-xs font-bold text-slate-900">Physical Drill Focus</strong>
+                        <span className="text-[10px] font-black font-mono text-neutral-400">
+                          {resolvedSchedule.activityType}
+                        </span>
+                        <strong className="text-xs font-bold text-white">Physical Drill Focus</strong>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1 font-semibold text-purple-600">
-                        {plan?.workoutRecommendation || "Full-body compound lifting routine."}
+                      <p className="text-xs mt-1 font-semibold text-[#FF8A80]">
+                        {resolvedSchedule.title}
                       </p>
                     </div>
                   </div>
 
                   {/* Lunch */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Utensils className="w-3.5 h-3.5 text-emerald-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Utensils className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">LUNCH</span>
-                        <strong className="text-xs font-bold text-slate-900">Anabolic Energy Midpoint</strong>
+                        <span className="text-[10px] font-black font-mono text-neutral-400">LUNCH</span>
+                        <strong className="text-xs font-bold text-white">Anabolic Energy Midpoint</strong>
                       </div>
-                      <p className="text-xs text-slate-550 mt-1 italic">
+                      <p className="text-xs text-neutral-400 mt-1 italic">
                         "{plan?.lunchRecommendation || "Oven roasted chicken breast with brown rice & spinach."}"
                       </p>
                     </div>
@@ -651,15 +695,15 @@ export default function DailyPlanView() {
 
                   {/* Snack */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Coffee className="w-3.5 h-3.5 text-yellow-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center shrink-0 z-10">
+                      <Coffee className="w-3.5 h-3.5 text-[#D4AF37]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">MID-DAY SNACK</span>
-                        <strong className="text-xs font-bold text-slate-900">Metabolism Replenishment</strong>
+                        <span className="text-[10px] font-black font-mono text-neutral-400">MID-DAY SNACK</span>
+                        <strong className="text-xs font-bold text-white">Metabolism Replenishment</strong>
                       </div>
-                      <p className="text-xs text-slate-550 mt-1">
+                      <p className="text-xs text-neutral-400 mt-1">
                         "{plan?.snackRecommendation || "High-protein Greek yogurt blended with berries."}"
                       </p>
                     </div>
@@ -667,15 +711,15 @@ export default function DailyPlanView() {
 
                   {/* Dinner */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Utensils className="w-3.5 h-3.5 text-emerald-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Utensils className="w-3.5 h-3.5 text-emerald-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">DINNER</span>
-                        <strong className="text-xs font-bold text-slate-900">Nighttime Re-synthesis Food</strong>
+                        <span className="text-[10px] font-black font-mono text-neutral-400">DINNER</span>
+                        <strong className="text-xs font-bold text-white">Nighttime Re-synthesis Food</strong>
                       </div>
-                      <p className="text-xs text-slate-550 mt-1 italic">
+                      <p className="text-xs text-neutral-400 mt-1 italic">
                         "{plan?.dinnerRecommendation || "Flaked white fish with baked yam wedges and avocado."}"
                       </p>
                     </div>
@@ -683,32 +727,32 @@ export default function DailyPlanView() {
 
                   {/* Evening Routine */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-slate-500/10 border border-slate-500/30 flex items-center justify-center shrink-0 z-10 bg-white">
-                      <Moon className="w-3.5 h-3.5 text-slate-500" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-neutral-700 flex items-center justify-center shrink-0 z-10">
+                      <Moon className="w-3.5 h-3.5 text-neutral-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">WINDDOWN</span>
-                        <strong className="text-xs font-bold text-slate-900">Parasympathetic Activation</strong>
+                        <span className="text-[10px] font-black font-mono text-neutral-400">WINDDOWN</span>
+                        <strong className="text-xs font-bold text-white">Parasympathetic Activation</strong>
                       </div>
-                      <p className="text-xs text-slate-550 mt-1">{plan?.eveningRoutine || "Dim artificial lights, cease screen exposure."}</p>
+                      <p className="text-xs text-neutral-400 mt-1">{plan?.eveningRoutine || "Dim artificial lights, cease screen exposure."}</p>
                     </div>
                   </div>
 
                   {/* Sleep */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-blue-900/20 border border-blue-900/40 flex items-center justify-center shrink-0 z-10 bg-white">
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-indigo-500/40 flex items-center justify-center shrink-0 z-10">
                       <Moon className="w-3.5 h-3.5 text-indigo-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-slate-400">
+                        <span className="text-[10px] font-black font-mono text-neutral-400">
                           {plan?.bedTime || "10:00 PM"}
                         </span>
-                        <strong className="text-xs font-bold text-slate-900">Sleep Activation & Healing</strong>
+                        <strong className="text-xs font-bold text-white">Sleep Activation &amp; Healing</strong>
                       </div>
-                      <p className="text-xs text-rose-500 font-bold mt-1">
-                        💤 Sleep reminder: {plan?.sleepReminder || "Sleep at least 8 hours for maximum muscle cell repair cycles."}
+                      <p className="text-xs text-[#FF8A80] font-bold mt-1">
+                        Sleep reminder: {plan?.sleepReminder || "Sleep at least 8 hours for maximum muscle cell repair cycles."}
                       </p>
                     </div>
                   </div>
@@ -718,27 +762,32 @@ export default function DailyPlanView() {
             )}
           </div>
 
-          {/* WORKOUT LIST SECTION */}
-          <div id="exercise_list_card" className="bg-white border border-slate-200 rounded-2xl p-6 transition-all shadow-sm">
-            <div className="flex justify-between items-center mb-6">
+          {/* WORKOUT / REST / CARDIO / UNASSIGNED SESSION SECTION */}
+          <div id="exercise_list_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl">
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
               <div className="flex items-center gap-2">
-                <Dumbbell className="w-5 h-5 text-purple-500" />
-                <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
-                  Day {currentPlanDay} Workout Session Movements
-                </h2>
+                <Dumbbell className="w-5 h-5 text-[#E53935]" />
+                <div>
+                  <h2 className="text-base font-black text-white uppercase tracking-tight">
+                    Day {resolvedSchedule.dayNumber}: {resolvedSchedule.title}
+                  </h2>
+                  <p className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
+                    {resolvedSchedule.weekdayLabel} &bull; {resolvedSchedule.activityType}
+                    {isDayCompleted ? " • COMPLETED ✓" : ""}
+                  </p>
+                </div>
               </div>
               <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 font-mono block">EST. TIME</span>
-                <span className="text-xs font-black text-slate-900 font-mono">{plan?.workoutDurationMinutes || "45"} MINS</span>
+                <span className="text-[10px] font-bold text-neutral-400 font-mono block">EST. TIME</span>
+                <span className="text-xs font-black text-[#D4AF37] font-mono">{plan?.workoutDurationMinutes || "45"} MINS</span>
               </div>
             </div>
 
-            {/* If 5-hour cool-down is active, show the ProgramCooldownWaitingScreen */}
             {cooldownState.isWaiting ? (
               <div className="mt-2 mb-4">
                 <ProgramCooldownWaitingScreen
                   programId="daily_plan"
-                  programName="Daily Adaptive Training Protocol"
+                  programName={activeProgramMeta.name}
                   completedDay={cooldownState.completedDay}
                   nextDay={cooldownState.nextDay}
                   nextUnlockAt={cooldownState.nextUnlockAt}
@@ -746,47 +795,93 @@ export default function DailyPlanView() {
                   onUnlocked={handleBypassDailyCooldown}
                 />
               </div>
+            ) : resolvedSchedule.isUnassigned ? (
+              <UnassignedDayCard
+                programName={activeProgramMeta.name}
+                dayNumber={resolvedSchedule.dayNumber}
+                totalDays={activeProgramMeta.totalDays}
+                weekdayLabel={resolvedSchedule.weekdayLabel}
+                dateKey={resolvedSchedule.dateKey}
+                nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+              />
+            ) : resolvedSchedule.isRestDay ? (
+              <RestDayCard
+                programId={resolvedSchedule.programId}
+                programName={activeProgramMeta.name}
+                dayNumber={resolvedSchedule.dayNumber}
+                totalDays={activeProgramMeta.totalDays}
+                isCompleted={isDayCompleted}
+                weekdayLabel={resolvedSchedule.weekdayLabel}
+                dateKey={resolvedSchedule.dateKey}
+                restNotes={resolvedSchedule.restNotes}
+                nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                onComplete={() => {
+                  recordCompletedDay({ caloriesBurned: 80, durationMinutes: 20 });
+                }}
+              />
+            ) : resolvedSchedule.isCardioOnly ? (
+              <CardioDayCard
+                programId={resolvedSchedule.programId}
+                programName={activeProgramMeta.name}
+                dayNumber={resolvedSchedule.dayNumber}
+                totalDays={activeProgramMeta.totalDays}
+                isCompleted={isDayCompleted}
+                notes={resolvedSchedule.cardioPlan?.instructions}
+                onComplete={() => {
+                  recordCompletedDay({
+                    caloriesBurned: 380,
+                    durationMinutes: resolvedSchedule.cardioPlan?.durationMinutes || 45
+                  });
+                }}
+              />
             ) : (
               <>
                 {/* Health restrictions note */}
                 {user?.healthRestrictions && user.healthRestrictions !== "None" && (
-                  <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl mb-4 flex gap-2 items-start">
-                    <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                    <div className="text-[11px] text-rose-950">
-                      <span className="font-extrabold block">Health restrictions adaptation:</span>
+                  <div className="p-3 bg-[#E53935]/10 border border-[#E53935]/30 rounded-xl mb-4 flex gap-2 items-start">
+                    <ShieldAlert className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+                    <div className="text-[11px] text-neutral-200">
+                      <span className="font-extrabold text-[#FF8A80] block">Health restrictions adaptation:</span>
                       {plan?.injuryRestoration || `Bypassing biomechanical stresses that trigger your ${user?.healthRestrictions || "health condition"}. Monitor strain levels carefully.`}
                     </div>
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-                  {plan?.workoutExercises ? (
-                    plan.workoutExercises.map((ex, index) => {
-                      const isChecked = !!completedExercises[ex.name];
+                  {resolvedSchedule.workoutExercises.length > 0 ? (
+                    resolvedSchedule.workoutExercises.map((ex, index) => {
+                      const exId = String(ex.id || ex.exerciseId || `ex_${index}`);
+                      const exName = ex.exerciseName || ex.name;
+                      const isChecked = !!completedExercises[exName] || completedExerciseIdSet.has(exId);
                       return (
                         <div 
-                          key={ex.name} 
-                          onClick={() => toggleExerciseCheck(ex.name, index)}
-                          className={`p-3.5 rounded-xl border-2 cursor-pointer transition-all duration-200 select-none ${
+                          key={exId} 
+                          onClick={() => toggleExerciseCheck(exId, exName, index)}
+                          className={`p-3.5 rounded-xl border cursor-pointer transition-all duration-200 select-none ${
                             isChecked 
-                              ? "border-emerald-500 bg-emerald-500/5 hover:bg-emerald-500/10" 
-                              : "border-slate-100 hover:border-slate-200 bg-slate-50"
+                              ? "border-emerald-500/60 bg-emerald-500/10" 
+                              : "border-neutral-800 hover:border-neutral-600 bg-[#18181D]"
                           }`}
                         >
                           <div className="flex justify-between items-start gap-3">
-                            <div className="flex-1">
-                              <h4 className={`text-xs font-black uppercase tracking-tight ${isChecked ? "text-emerald-500 line-through" : "text-slate-900"}`}>
-                                {ex.name}
+                            <div className="flex-1 min-w-0">
+                              <h4 className={`text-xs font-black uppercase tracking-tight ${isChecked ? "text-emerald-400 line-through" : "text-white"}`}>
+                                {exName}
                               </h4>
-                              <span className="text-[10px] font-mono font-extrabold text-[#10B981] mt-0.5 block">
-                                {ex.sets} SETS &bull; {ex.reps} REPS &bull; {ex.rest}s REST
+                              <span className="text-[10px] font-mono font-extrabold text-[#D4AF37] mt-0.5 block">
+                                {ex.sets} SETS &bull; {ex.reps} &bull; {ex.restTime || "60s"} REST
                               </span>
-                              <p className="text-[10px] text-slate-400 mt-1 leading-normal">
-                                {ex.desc}
-                              </p>
+                              {ex.formInstructions && (
+                                <p className="text-[10px] text-neutral-400 mt-1 leading-normal whitespace-pre-line break-words">
+                                  {ex.formInstructions}
+                                </p>
+                              )}
                             </div>
                             <div className={`w-5 h-5 border-2 rounded-md shrink-0 flex items-center justify-center transition-all ${
-                              isChecked ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-300"
+                              isChecked ? "bg-emerald-600 border-emerald-500 text-white" : "border-neutral-600"
                             }`}>
                               {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                             </div>
@@ -795,43 +890,56 @@ export default function DailyPlanView() {
                       );
                     })
                   ) : (
-                    <div className="col-span-2 text-center py-10 px-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
-                      <ShieldAlert className="w-8 h-8 text-amber-500 mx-auto mb-2" />
-                      <h4 className="text-sm font-bold text-slate-800">No Approved Movements Scheduled</h4>
-                      <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-                        Movement drills must be approved in the program library before they can be displayed. Random exercises are strictly prohibited.
+                    <div className="col-span-2 text-center py-10 px-4 bg-[#18181D] border border-neutral-800 rounded-2xl">
+                      <ShieldAlert className="w-8 h-8 text-[#D4AF37] mx-auto mb-2" />
+                      <h4 className="text-sm font-bold text-white">No Approved Movements Scheduled</h4>
+                      <p className="text-xs text-neutral-400 max-w-md mx-auto mt-1">
+                        Movement drills must be assigned to this slot before they are displayed. Adjust your schedule in My Training Week if needed.
                       </p>
                     </div>
                   )}
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
-                  <span className="font-mono text-[9px] text-slate-400 uppercase tracking-widest block mb-1">
-                    CARDIO RECOMMENDATION TODAY:
-                  </span>
-                  <p className="font-bold text-slate-800">
-                    🚀 {plan?.cardioRecommendation || "15-20 min post-lifting steady walk or jog."}
-                  </p>
-                </div>
+                {/* Strict separation: show Cardio block ONLY when activityType === COMBINED */}
+                {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
+                  <div className="p-4 bg-[#18181D] rounded-xl border border-emerald-500/35 text-xs mb-4 flex items-start gap-3">
+                    <Footprints className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-mono text-[10px] text-emerald-400 font-black uppercase tracking-widest block mb-1">
+                        COMBINED DAY CARDIO BLOCK: {resolvedSchedule.cardioPlan.distance} &bull; {resolvedSchedule.cardioPlan.durationMinutes} MIN
+                      </span>
+                      <p className="font-semibold text-neutral-200 leading-relaxed">
+                        {resolvedSchedule.cardioPlan.instructions}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {/* Workout Finish & 5-Hour Recovery Activation Bar */}
-                <div className="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="mt-6 pt-4 border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div>
-                    <h4 className="text-xs font-black uppercase tracking-tight text-slate-900">
-                      Day {currentPlanDay} Routine Progress
+                    <h4 className="text-xs font-black uppercase tracking-tight text-white">
+                      Day {resolvedSchedule.dayNumber} Routine Progress
                     </h4>
-                    <p className="text-[11px] text-slate-500">
-                      {Object.values(completedExercises).filter(Boolean).length} of {plan?.workoutExercises?.length || 0} drills completed. Finishing activates your 5-hour recovery window.
+                    <p className="text-[11px] text-neutral-400">
+                      {resolvedSchedule.workoutExercises.filter((ex, idx) => {
+                        const exId = String(ex.id || ex.exerciseId || `ex_${idx}`);
+                        return !!completedExercises[ex.exerciseName || ex.name] || completedExerciseIdSet.has(exId);
+                      }).length} of {resolvedSchedule.workoutExercises.length} drills completed.
                     </p>
                   </div>
 
                   <button
                     onClick={handleFinishDailyWorkout}
-                    disabled={!plan?.workoutExercises || plan.workoutExercises.length === 0}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-500 hover:to-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-wider shadow-md shadow-red-600/20 transition flex items-center justify-center gap-2 cursor-pointer"
+                    disabled={resolvedSchedule.workoutExercises.length === 0 || isDayCompleted}
+                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-red-600/20 transition flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Complete Day {currentPlanDay} & Start 5-Hr Recovery</span>
+                    <span>
+                      {isDayCompleted
+                        ? `Day ${resolvedSchedule.dayNumber} Saved to Cloud ✓`
+                        : `Complete Day ${resolvedSchedule.dayNumber} & Start Recovery`}
+                    </span>
                   </button>
                 </div>
               </>
@@ -839,15 +947,15 @@ export default function DailyPlanView() {
           </div>
 
           {/* DYNAMIC MEAL CALCULATOR & TRACKER */}
-          <div id="meal_tracker_card" className="bg-white border border-slate-200 rounded-2xl p-6 transition-all shadow-sm">
+          <div id="meal_tracker_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl">
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center gap-2">
-                <Utensils className="w-5 h-5 text-emerald-500" />
-                <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">
-                  Daily Meal Tracker & Log
+                <Utensils className="w-5 h-5 text-[#D4AF37]" />
+                <h2 className="text-base font-black text-white uppercase tracking-tight">
+                  Daily Meal Tracker &amp; Log
                 </h2>
               </div>
-              <span className="text-[10px] font-black font-mono text-emerald-500">
+              <span className="text-[10px] font-black font-mono text-[#D4AF37]">
                 {user?.dietaryPreference || "Standard"} ARCHE-TYPE
               </span>
             </div>
@@ -856,7 +964,7 @@ export default function DailyPlanView() {
               
               {/* Form log a custom meal */}
               <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-450 mb-3">
+                <h3 className="text-xs font-black uppercase tracking-wider text-neutral-400 mb-3">
                   Log What You Ate Today
                 </h3>
                 <form onSubmit={handleAddMeal} className="space-y-2.5">
@@ -865,7 +973,7 @@ export default function DailyPlanView() {
                     required
                     value={mealName}
                     onChange={(e) => setMealName(e.target.value)}
-                    className="w-full p-2 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900"
+                    className="w-full p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                     placeholder="Meal Name e.g. Oatmeal Swallow & Fish"
                   />
                   <div className="grid grid-cols-2 gap-2">
@@ -873,14 +981,14 @@ export default function DailyPlanView() {
                       type="number"
                       value={mealCals}
                       onChange={(e) => setMealCals(e.target.value)}
-                      className="p-2 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900"
+                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Cals (kcal)"
                     />
                     <input
                       type="number"
                       value={mealProt}
                       onChange={(e) => setMealProt(e.target.value)}
-                      className="p-2 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900"
+                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Protein (g)"
                     />
                   </div>
@@ -889,20 +997,20 @@ export default function DailyPlanView() {
                       type="number"
                       value={mealCarbs}
                       onChange={(e) => setMealCarbs(e.target.value)}
-                      className="p-2 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900"
+                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Carbs (g)"
                     />
                     <input
                       type="number"
                       value={mealFat}
                       onChange={(e) => setMealFat(e.target.value)}
-                      className="p-2 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900"
+                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Fat (g)"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow"
+                    className="w-full py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow cursor-pointer"
                   >
                     ADD MEAL TO LOGS
                   </button>
@@ -911,28 +1019,28 @@ export default function DailyPlanView() {
 
               {/* Logged meals list */}
               <div className="flex flex-col">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-450 mb-3 block">
+                <h3 className="text-xs font-black uppercase tracking-wider text-neutral-400 mb-3 block">
                   Logged Food List ({loggedMeals.length})
                 </h3>
-                <div className="flex-1 max-h-[175px] overflow-y-auto pr-1 space-y-1.5 border border-slate-100 rounded-xl p-2.5 bg-slate-50/50">
+                <div className="flex-1 max-h-[175px] overflow-y-auto pr-1 space-y-1.5 border border-neutral-800 rounded-xl p-2.5 bg-[#0B0B0F]">
                   {loggedMeals.length === 0 ? (
-                    <div className="text-center py-10 text-[10px] text-slate-400 font-mono">
+                    <div className="text-center py-10 text-[10px] text-neutral-500 font-mono">
                       No foods logged yet. Fill out the form above.
                     </div>
                   ) : (
                     loggedMeals.map(m => (
-                      <div key={m.id} className="flex justify-between items-center p-2 rounded-lg bg-white border border-slate-100">
+                      <div key={m.id} className="flex justify-between items-center p-2 rounded-lg bg-[#18181D] border border-neutral-800">
                         <div className="max-w-[70%] text-left">
-                          <span className="text-xs font-bold text-slate-900 block truncate">
+                          <span className="text-xs font-bold text-white block truncate">
                             {m.name}
                           </span>
-                          <span className="text-[9px] font-mono text-slate-400">
+                          <span className="text-[9px] font-mono text-neutral-400">
                             {m.calories} kcal &bull; P: {m.protein}g F: {m.fat}g
                           </span>
                         </div>
                         <button
                           onClick={() => handleRemoveMeal(m.id, m.calories)}
-                          className="p-1 hover:text-rose-500 text-slate-300 transition-colors"
+                          className="p-1 hover:text-[#E53935] text-neutral-500 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -951,26 +1059,26 @@ export default function DailyPlanView() {
         <div className="space-y-6">
 
           {/* DYNAMIC NUTRITION TARGETS AND METABOLIC BALANCES */}
-          <div id="nutrition_balances_card" className="bg-white border border-slate-200 rounded-2xl p-6 transition-all shadow-sm text-left">
-            <h2 className="text-base font-black text-slate-900 uppercase tracking-tight mb-4 flex items-center gap-2">
-              <Activity className="w-5 h-5 text-emerald-500" /> Target Calorie Balance
+          <div id="nutrition_balances_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
+            <h2 className="text-base font-black text-white uppercase tracking-tight mb-4 flex items-center gap-2">
+              <Activity className="w-5 h-5 text-[#E53935]" /> Target Calorie Balance
             </h2>
 
-            <div className="relative p-6 bg-slate-50 border border-slate-100 rounded-3xl mb-6 text-center">
-              <span className="text-[10px] font-black font-mono text-slate-400 uppercase tracking-widest block mb-1">
+            <div className="relative p-6 bg-[#18181D] border border-neutral-800 rounded-3xl mb-6 text-center">
+              <span className="text-[10px] font-black font-mono text-neutral-400 uppercase tracking-widest block mb-1">
                 CALORIES ALLOWED TODAY
               </span>
-              <div className="text-4xl font-mono font-black text-slate-900">
-                {loggedCalories} <span className="text-xs text-slate-400">/ {plan?.dailyCalories || "2200"}</span>
+              <div className="text-4xl font-mono font-black text-white tabular-nums">
+                {loggedCalories} <span className="text-xs text-neutral-400">/ {plan?.dailyCalories || "2200"}</span>
               </div>
-              <p className="text-[10px] text-emerald-500 font-bold mt-2">
+              <p className="text-[10px] text-[#D4AF37] font-bold mt-2">
                 Goal calibration is: <span className="uppercase">{user?.fitnessGoals || "Body Recomposition"}</span>
               </p>
               
               {/* Simple progress metric */}
-              <div className="w-full h-1.5 bg-slate-200 rounded-full mt-4 overflow-hidden">
+              <div className="w-full h-1.5 bg-neutral-800 rounded-full mt-4 overflow-hidden">
                 <div 
-                  className="h-full bg-emerald-500 transition-all duration-300"
+                  className="h-full bg-[#E53935] transition-all duration-300"
                   style={{ width: `${Math.min(100, (loggedCalories / (plan?.dailyCalories || 2200)) * 100)}%` }}
                 />
               </div>
@@ -978,89 +1086,88 @@ export default function DailyPlanView() {
 
             {/* Macros Subdivision grid */}
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="text-[9px] font-black text-slate-400 block font-mono">PROTEIN GOAL</span>
-                <span className="text-sm font-mono font-black text-slate-900">
+              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
+                <span className="text-[9px] font-black text-neutral-400 block font-mono">PROTEIN GOAL</span>
+                <span className="text-sm font-mono font-black text-white">
                   {currentMacros.protein}g / {plan?.proteinTarget || "150"}g
                 </span>
               </div>
-              <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="text-[9px] font-black text-slate-400 block font-mono">CARBOHYDRATE GOAL</span>
-                <span className="text-sm font-mono font-black text-slate-900">
+              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
+                <span className="text-[9px] font-black text-neutral-400 block font-mono">CARBOHYDRATE GOAL</span>
+                <span className="text-sm font-mono font-black text-white">
                   {currentMacros.carbs}g / {plan?.carbohydrateTarget || "220"}g
                 </span>
               </div>
-              <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="text-[9px] font-black text-slate-400 block font-mono">FAT GOAL</span>
-                <span className="text-sm font-mono font-black text-slate-900">
+              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
+                <span className="text-[9px] font-black text-neutral-400 block font-mono">FAT GOAL</span>
+                <span className="text-sm font-mono font-black text-white">
                   {currentMacros.fat}g / {plan?.fatTarget || "65"}g
                 </span>
               </div>
-              <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="text-[9px] font-black text-slate-400 block font-mono">FIBER TARGET</span>
-                <span className="text-sm font-mono font-black text-slate-900">
+              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
+                <span className="text-[9px] font-black text-neutral-400 block font-mono">FIBER TARGET</span>
+                <span className="text-sm font-mono font-black text-white">
                   {plan?.fiberTarget || "25"}g
                 </span>
               </div>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-2">
-              <div className="flex justify-between text-[11px]">
-                <span className="font-mono">RECOMMENDED FRUITS:</span>
-                <strong className="text-slate-900">{plan?.recommendedFruits?.join(", ") || "Apples, Papaya"}</strong>
+            <div className="mt-4 pt-4 border-t border-neutral-800 text-xs text-neutral-400 space-y-2">
+              <div className="flex justify-between gap-2 text-[11px]">
+                <span className="font-mono shrink-0">FRUITS:</span>
+                <strong className="text-white text-right">{plan?.recommendedFruits?.join(", ") || "Apples, Papaya"}</strong>
               </div>
-              <div className="flex justify-between text-[11px]">
-                <span className="font-mono">RECOMMENDED VEGGIES:</span>
-                <strong className="text-slate-900">{plan?.recommendedVegetables?.join(", ") || "Broccoli, Spinach"}</strong>
+              <div className="flex justify-between gap-2 text-[11px]">
+                <span className="font-mono shrink-0">VEGGIES:</span>
+                <strong className="text-white text-right">{plan?.recommendedVegetables?.join(", ") || "Broccoli, Spinach"}</strong>
               </div>
             </div>
           </div>
 
-
           {/* DYNAMIC REGENERATION DECISION ENGINE & ACTIVE FEEDBACK */}
-          <div id="dynamic_regeneration_card" className="bg-white border border-slate-200 rounded-2xl p-6 transition-all shadow-sm text-left">
-            <h2 className="text-base font-black text-slate-900 uppercase tracking-tight mb-2 flex items-center gap-2">
-              <RefreshCw className="w-5 h-5 text-emerald-500" /> Adaptive Regeneration
+          <div id="dynamic_regeneration_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
+            <h2 className="text-base font-black text-white uppercase tracking-tight mb-2 flex items-center gap-2">
+              <RefreshCw className="w-5 h-5 text-[#D4AF37]" /> Adaptive Regeneration
             </h2>
-            <p className="text-[11px] text-slate-500 mb-4 leading-normal">
+            <p className="text-[11px] text-neutral-400 mb-4 leading-normal">
               If things are too difficult today, or if you logged massive completions, trigger an immediate AI adaptation.
             </p>
 
             <div className="space-y-2 text-xs">
               <button
                 onClick={() => executeAdherenceRegeneration("Easier Alternative")}
-                className="w-full text-left p-3 rounded-xl border border-amber-200 hover:border-amber-300 bg-amber-500/10 text-amber-800 transition-all flex justify-between items-center"
+                className="w-full text-left p-3 rounded-xl border border-[#D4AF37]/30 hover:border-[#D4AF37] bg-[#D4AF37]/10 text-[#F4D06F] transition-all flex justify-between items-center cursor-pointer"
               >
                 <div>
                   <span className="font-extrabold block uppercase tracking-wide font-mono text-[10px]">
                     I'm Missing Goals
                   </span>
-                  <span className="text-[10px] text-slate-500">Provide easier alternatives & reduce workload.</span>
+                  <span className="text-[10px] text-neutral-300">Provide easier alternatives &amp; reduce workload.</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-amber-500 shrink-0 rotate-90" />
+                <ArrowUpRight className="w-4 h-4 text-[#D4AF37] shrink-0 rotate-90" />
               </button>
 
               <button
                 onClick={() => executeAdherenceRegeneration("Intensify Training")}
-                className="w-full text-left p-3 rounded-xl border border-emerald-200 hover:border-emerald-300 bg-emerald-500/10 text-[#047857] transition-all flex justify-between items-center"
+                className="w-full text-left p-3 rounded-xl border border-emerald-500/30 hover:border-emerald-400 bg-emerald-500/10 text-emerald-300 transition-all flex justify-between items-center cursor-pointer"
               >
                 <div>
                   <span className="font-extrabold block uppercase tracking-wide font-mono text-[10px]">
                     Progressing Fast
                   </span>
-                  <span className="text-[10px] text-slate-500">Increase training load & nutritional targets.</span>
+                  <span className="text-[10px] text-neutral-300">Increase training load &amp; nutritional targets.</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-emerald-500 shrink-0" />
+                <ArrowUpRight className="w-4 h-4 text-emerald-400 shrink-0" />
               </button>
             </div>
           </div>
 
           {/* LOG BODY WEIGHT WEIGHT LOG ATOM */}
-          <div id="body_weight_logs_card" className="bg-white border border-slate-200 rounded-2xl p-6 transition-all shadow-sm text-left">
-            <h2 className="text-base font-black text-slate-900 uppercase tracking-tight mb-2 flex items-center gap-2">
-              <Scale className="w-5 h-5 text-slate-500" /> Biometrics Progress
+          <div id="body_weight_logs_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
+            <h2 className="text-base font-black text-white uppercase tracking-tight mb-2 flex items-center gap-2">
+              <Scale className="w-5 h-5 text-[#D4AF37]" /> Biometrics Progress
             </h2>
-            <p className="text-[11px] text-slate-500 mb-4 leading-normal">
+            <p className="text-[11px] text-neutral-400 mb-4 leading-normal">
               Report your bodyweight metrics today to track weight progress and update structural coefficients.
             </p>
 
@@ -1071,12 +1178,12 @@ export default function DailyPlanView() {
                 required
                 value={newWeight}
                 onChange={(e) => setNewWeight(e.target.value)}
-                className="flex-1 p-2 rounded-xl text-xs bg-slate-50 border border-slate-150 text-slate-900 font-mono"
+                className="flex-1 p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-[#E53935]"
                 placeholder="Weight today (KG) (e.g. 78.5)"
               />
               <button
                 type="submit"
-                className="px-4 bg-slate-900 hover:bg-slate-800 text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow"
+                className="px-4 bg-[#E53935] hover:bg-[#C62828] text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow cursor-pointer"
               >
                 LOG WEIGHT
               </button>
@@ -1084,24 +1191,23 @@ export default function DailyPlanView() {
           </div>
 
           {/* GUIDANCE HUB: HOW TO USE THE HUB */}
-          <div id="premium_guidance_card" className="bg-slate-900 text-slate-100 rounded-3xl p-6 transition-all relative overflow-hidden text-left border border-slate-800">
-            {/* Ambient Background Glow inside guidelines */}
-            <div className="absolute -top-16 -right-16 w-32 h-32 bg-emerald-500/15 rounded-full blur-2xl pointer-events-none" />
+          <div id="premium_guidance_card" className="bg-[#121216] text-neutral-100 rounded-3xl p-6 transition-all relative overflow-hidden text-left border border-neutral-800">
+            <div className="absolute -top-16 -right-16 w-32 h-32 bg-[#D4AF37]/10 rounded-full blur-2xl pointer-events-none" />
 
             <div className="flex items-center gap-2 mb-3">
-              <Award className="w-5 h-5 text-emerald-400" />
-              <h3 className="text-xs font-black uppercase tracking-widest text-emerald-400 font-mono">
+              <Award className="w-5 h-5 text-[#D4AF37]" />
+              <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] font-mono">
                 Alex's Premium Insights
               </h3>
             </div>
 
-            <p className="text-[11px] text-slate-300 leading-normal mb-4">
+            <p className="text-[11px] text-neutral-300 leading-normal mb-4">
               Welcome to the premium hub! Here are high-fidelity capabilities designed exclusively for you:
             </p>
 
-            <div className="space-y-3.5 text-xs text-slate-200">
+            <div className="space-y-3.5 text-xs text-neutral-200">
               <div className="flex gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 mt-2" />
+                <div className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] shrink-0 mt-2" />
                 <p className="text-[11px] leading-snug">
                   <span className="font-extrabold text-white block">520+ Exercise Database</span>
                   Access video-guided movement tutorials on the main library segment with absolute target sets.
@@ -1109,7 +1215,7 @@ export default function DailyPlanView() {
               </div>
 
               <div className="flex gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 mt-2" />
+                <div className="w-1.5 h-1.5 rounded-full bg-[#E53935] shrink-0 mt-2" />
                 <p className="text-[11px] leading-snug">
                   <span className="font-extrabold text-white block">Dynamic AI Regeneration Daily</span>
                   Utilize feedback triggers to automatically loosen or tighten calories parameters and target protocols.

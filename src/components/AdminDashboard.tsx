@@ -421,13 +421,13 @@ export default function AdminDashboard() {
   if (!isAdminUser) {
     return (
       <div className="max-w-md mx-auto py-16 text-center px-4">
-        <div className="p-8 rounded-3xl bg-white border border-slate-200 text-slate-800 shadow-xl space-y-4">
-          <div className="h-12 w-12 bg-rose-500/10 text-rose-600 border border-rose-200 rounded-full flex items-center justify-center mx-auto">
+        <div className="p-8 rounded-3xl bg-[#121216] border border-neutral-800 text-white shadow-xl space-y-4">
+          <div className="h-12 w-12 bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 rounded-full flex items-center justify-center mx-auto">
             <ShieldCheck className="w-6 h-6" />
           </div>
-          <h4 className="text-sm font-extrabold uppercase tracking-wider font-mono text-rose-600">Access Restricted</h4>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            This module represents the primary administrative dashboard, accessible strictly to verified administrators (<code className="bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-900 border border-slate-200">alexfitnesshub@gmail.com</code>).
+          <h4 className="text-sm font-extrabold uppercase tracking-wider font-mono text-[#E53935]">Access Restricted</h4>
+          <p className="text-xs text-neutral-300 leading-relaxed">
+            This module represents the primary administrative dashboard, accessible strictly to verified administrators (<code className="bg-[#18181D] px-1.5 py-0.5 rounded font-bold text-[#F4D06F] border border-neutral-800">alexfitnesshub@gmail.com</code>).
           </p>
         </div>
       </div>
@@ -477,28 +477,28 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div id="admin_dashboard_root" className="w-full min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row overflow-x-hidden">
+    <div id="admin_dashboard_root" className="w-full min-h-screen bg-[#000000] text-white flex flex-col md:flex-row overflow-x-hidden">
       
       {/* =========================================================================
           DESKTOP FIXED/STABLE SIDEBAR (COLLAPSIBLE)
           ========================================================================= */}
       <aside 
-        className={`hidden md:flex flex-col bg-white border-r border-slate-200 transition-all duration-300 z-30 shrink-0 sticky top-0 h-screen overflow-y-auto ${
+        className={`hidden md:flex flex-col bg-[#0B0B0F] border-r border-neutral-800 transition-all duration-300 z-30 shrink-0 sticky top-0 h-screen overflow-y-auto ${
           isSidebarCollapsed ? "w-20" : "w-64"
         }`}
       >
         {/* Brand Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 sm:p-5 border-b border-neutral-800 flex items-center justify-between">
           <div className="flex items-center gap-3 overflow-hidden">
-            <div className="h-10 w-10 rounded-2xl bg-red-600 text-white flex items-center justify-center font-black shrink-0 shadow-xs">
+            <div className="h-10 w-10 rounded-2xl bg-[#E53935] text-white flex items-center justify-center font-black shrink-0 shadow-xs">
               <ShieldCheck className="w-5 h-5" />
             </div>
             {!isSidebarCollapsed && (
               <div className="min-w-0">
-                <h2 className="font-black text-sm text-slate-900 tracking-tight truncate font-sans">
+                <h2 className="font-black text-sm text-white tracking-tight truncate font-sans">
                   AlexFitnessHub
                 </h2>
-                <span className="text-[10px] font-mono font-bold uppercase text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-100">
+                <span className="text-[10px] font-mono font-bold uppercase text-[#F4D06F] bg-[#D4AF37]/15 px-1.5 py-0.5 rounded border border-[#D4AF37]/30">
                   Admin Control Desk
                 </span>
               </div>
@@ -507,7 +507,7 @@ export default function AdminDashboard() {
 
           <button
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-[#18181D] transition cursor-pointer"
             title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {isSidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -526,13 +526,13 @@ export default function AdminDashboard() {
                 onClick={() => setActiveAdminTab(item.id)}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-left group ${
                   isActive
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                    ? "bg-[#E53935] text-white shadow-xs"
+                    : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
                 } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
                 title={item.label}
               >
                 <Icon className={`w-4 h-4 shrink-0 transition-colors ${
-                  isActive ? "text-red-500" : "text-slate-400 group-hover:text-slate-600"
+                  isActive ? "text-white" : "text-neutral-500 group-hover:text-[#F4D06F]"
                 }`} />
                 
                 {!isSidebarCollapsed && (
@@ -542,8 +542,8 @@ export default function AdminDashboard() {
                 {!isSidebarCollapsed && item.badge && (
                   <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-md font-bold shrink-0 ${
                     isActive 
-                      ? "bg-slate-800 text-slate-300" 
-                      : "bg-slate-100 text-slate-500 group-hover:bg-slate-200"
+                      ? "bg-black/25 text-white" 
+                      : "bg-[#18181D] text-neutral-400 border border-neutral-800 group-hover:text-white"
                   }`}>
                     {item.badge}
                   </span>
@@ -554,18 +554,18 @@ export default function AdminDashboard() {
         </nav>
 
         {/* Sidebar Footer Status Card */}
-        <div className="p-3 border-t border-slate-100">
+        <div className="p-3 border-t border-neutral-800">
           {!isSidebarCollapsed ? (
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-[10px]">
-              <div className="flex items-center gap-1.5 text-emerald-700 font-mono font-bold">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="p-3 rounded-2xl bg-[#121216] border border-neutral-800 space-y-1.5 text-[10px]">
+              <div className="flex items-center gap-1.5 text-emerald-400 font-mono font-bold">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 Live Gateway Active
               </div>
-              <p className="text-slate-500 truncate font-mono text-[9px]">{user?.email || "alexfitnesshub@gmail.com"}</p>
+              <p className="text-neutral-400 truncate font-mono text-[9px]">{user?.email || "alexfitnesshub@gmail.com"}</p>
             </div>
           ) : (
             <div className="flex justify-center" title="Live Gateway Active">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
             </div>
           )}
         </div>
@@ -577,18 +577,18 @@ export default function AdminDashboard() {
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-[70] md:hidden flex">
           <div 
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity"
             onClick={() => setMobileSidebarOpen(false)}
           />
-          <div className="relative w-72 max-w-[80vw] bg-white h-full shadow-2xl flex flex-col z-[70]">
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+          <div className="relative w-72 max-w-[80vw] bg-[#0B0B0F] border-r border-neutral-800 h-full shadow-2xl flex flex-col z-[70]">
+            <div className="p-4 border-b border-neutral-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-red-600" />
-                <span className="font-black text-sm text-slate-900">Admin Control</span>
+                <ShieldCheck className="w-5 h-5 text-[#E53935]" />
+                <span className="font-black text-sm text-white">Admin Control</span>
               </div>
               <button
                 onClick={() => setMobileSidebarOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1 rounded-lg text-neutral-400 hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -607,13 +607,13 @@ export default function AdminDashboard() {
                       setMobileSidebarOpen(false);
                     }}
                     className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
-                      isActive ? "bg-slate-900 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                      isActive ? "bg-[#E53935] text-white shadow-xs" : "text-neutral-400 hover:bg-[#18181D] hover:text-white"
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-red-500" : "text-slate-400"}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-neutral-500"}`} />
                     <span className="flex-1 truncate">{item.label}</span>
                     {item.badge && (
-                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${isActive ? "bg-black/25 text-white" : "bg-[#18181D] text-neutral-400"}`}>
                         {item.badge}
                       </span>
                     )}
@@ -631,24 +631,24 @@ export default function AdminDashboard() {
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         
         {/* TOP BAR HEADER */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4 shadow-2xs">
+        <header className="sticky top-0 z-20 bg-[#0B0B0F]/95 backdrop-blur-md border-b border-neutral-800 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4 shadow-2xs">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileSidebarOpen(true)}
-              className="md:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+              className="md:hidden p-2 rounded-xl text-neutral-300 hover:bg-[#18181D] transition cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
 
             <div>
-              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase font-bold text-slate-400">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase font-bold text-neutral-400">
                 <span>Admin Operations</span>
                 <span>/</span>
-                <span className="text-red-600 capitalize">
+                <span className="text-[#F4D06F] capitalize">
                   {navigationTabs.find(t => t.id === activeAdminTab)?.label}
                 </span>
               </div>
-              <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+              <h1 className="text-base sm:text-lg font-black text-white tracking-tight">
                 {navigationTabs.find(t => t.id === activeAdminTab)?.label} Desk
               </h1>
             </div>
@@ -659,25 +659,25 @@ export default function AdminDashboard() {
               onClick={() => {
                 window.dispatchEvent(new CustomEvent("fit-navigate-view", { detail: "home" }));
               }}
-              className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-neutral-800 bg-[#18181D] hover:bg-neutral-800 text-xs font-bold text-neutral-200 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
               title="Return to Public Hub & Workouts"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+              <ExternalLink className="w-3.5 h-3.5 text-[#F4D06F]" />
               <span className="hidden sm:inline">Public Hub</span>
             </button>
 
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-slate-800 font-bold truncate max-w-[200px]">{user?.email || "alexfitnesshub@gmail.com"}</span>
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-[#121216] border border-neutral-800 rounded-xl text-xs font-mono">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-neutral-200 font-bold truncate max-w-[200px]">{user?.email || "alexfitnesshub@gmail.com"}</span>
             </div>
 
             <button
               onClick={fetchPaystackStatus}
               disabled={loadingStatus}
-              className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-neutral-800 bg-[#18181D] hover:bg-neutral-800 text-xs font-bold text-neutral-200 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
               title="Refresh telemetry and gateway"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? "animate-spin text-red-600" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? "animate-spin text-[#E53935]" : ""}`} />
               <span className="hidden sm:inline">Sync</span>
             </button>
           </div>
@@ -686,17 +686,17 @@ export default function AdminDashboard() {
         {/* RESPONSIVE MAIN BODY */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
           {/* Live Build & Overrides Sync Status Line */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-mono text-slate-600 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#121216] border border-neutral-800 text-[11px] font-mono text-neutral-400 shadow-2xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span>Build ID: <strong className="text-slate-900">{(window as any).__APP_BUILD_ID__ || "dev"}</strong></span>
-              <span className="text-slate-300">•</span>
-              <span>Schedule Source: <strong className="text-slate-900 capitalize">{syncStatus.source}</strong></span>
-              <span className="text-slate-300">•</span>
-              <span>Updated: <strong className="text-slate-900">{syncStatus.updatedAt ? new Date(syncStatus.updatedAt).toLocaleTimeString() : "Bundled Default"}</strong></span>
+              <span>Build ID: <strong className="text-white">{(window as any).__APP_BUILD_ID__ || "dev"}</strong></span>
+              <span className="text-neutral-700">•</span>
+              <span>Schedule Source: <strong className="text-white capitalize">{syncStatus.source}</strong></span>
+              <span className="text-neutral-700">•</span>
+              <span>Updated: <strong className="text-white">{syncStatus.updatedAt ? new Date(syncStatus.updatedAt).toLocaleTimeString() : "Bundled Default"}</strong></span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${syncStatus.degraded ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
-              <span>Sync State: <strong className={syncStatus.degraded ? "text-amber-700 font-bold" : "text-emerald-700 font-bold"}>{syncStatus.degraded ? "Degraded (Quota Swallowed)" : "Active"}</strong></span>
+              <span className={`h-2 w-2 rounded-full ${syncStatus.degraded ? "bg-amber-400 animate-pulse" : "bg-emerald-400"}`} />
+              <span>Sync State: <strong className={syncStatus.degraded ? "text-amber-300 font-bold" : "text-emerald-400 font-bold"}>{syncStatus.degraded ? "Degraded (Quota Swallowed)" : "Active"}</strong></span>
             </div>
           </div>
 
@@ -750,31 +750,31 @@ export default function AdminDashboard() {
           <AdminAssetManager />
           
           {/* Overview & Instructions Header */}
-          <div className="p-6 bg-white rounded-3xl border border-slate-200 shadow-xs space-y-5">
+          <div className="p-6 bg-[#121216] rounded-3xl border border-neutral-800 shadow-xs space-y-5">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
-                <h3 className="text-base font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
-                  <Upload className="w-5 h-5 text-red-600" />
+                <h3 className="text-base font-black text-white uppercase tracking-tight flex items-center gap-2">
+                  <Upload className="w-5 h-5 text-[#E53935]" />
                   Global Workout Image & GIF Demonstrator
                 </h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-2xl font-medium">
+                <p className="text-xs text-neutral-400 mt-1 leading-relaxed max-w-2xl font-medium">
                   Upload an animated GIF, MP4 video, or image for any workout. Files are permanently synced to Firebase Storage & Cloud Firestore and survive container resets.
                 </p>
               </div>
 
-              <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-3 rounded-2xl text-xs font-bold flex items-center gap-2 shrink-0">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 p-3 rounded-2xl text-xs font-bold flex items-center gap-2 shrink-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>Cloud Firestore Sync Active</span>
               </div>
             </div>
 
             {mediaFeedback && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700 flex items-center justify-between gap-2">
+              <div className="p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-xs font-semibold text-red-300 flex items-center justify-between gap-2">
                 <span>{mediaFeedback}</span>
                 <button
                   type="button"
                   onClick={() => setMediaFeedback(null)}
-                  className="text-red-500 hover:text-red-800 font-bold px-2 cursor-pointer"
+                  className="text-red-400 hover:text-white font-bold px-2 cursor-pointer"
                 >
                   Dismiss
                 </button>
@@ -782,26 +782,26 @@ export default function AdminDashboard() {
             )}
 
             {/* Exact GIF Count Progress Bar & Quick Status Pills */}
-            <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+            <div className="bg-[#18181D] border border-neutral-800 rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold uppercase font-mono text-slate-700">GIF Catalog Coverage:</span>
-                  <span className="font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                  <span className="font-extrabold uppercase font-mono text-neutral-300">GIF Catalog Coverage:</span>
+                  <span className="font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-full">
                     {totalCustomMedia} / {exercises.length} Workouts ({mediaCoveragePercent}%)
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold uppercase font-mono text-amber-800">Pending Uploads:</span>
-                  <span className="font-black text-amber-800 bg-amber-200/80 px-2.5 py-0.5 rounded-full font-mono text-xs shadow-xs">
+                  <span className="font-extrabold uppercase font-mono text-[#F4D06F]">Pending Uploads:</span>
+                  <span className="font-black text-[#F4D06F] bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-2.5 py-0.5 rounded-full font-mono text-xs shadow-xs">
                     {remainingGifsToUpload} GIFs to upload
                   </span>
                 </div>
               </div>
 
               {/* Visual Progress Bar */}
-              <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+              <div className="w-full bg-[#0B0B0F] h-2.5 rounded-full overflow-hidden border border-neutral-800">
                 <div 
-                  className="bg-gradient-to-r from-emerald-500 to-teal-500 h-full rounded-full transition-all duration-500" 
+                  className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500" 
                   style={{ width: `${mediaCoveragePercent}%` }}
                 />
               </div>
@@ -812,8 +812,8 @@ export default function AdminDashboard() {
                   onClick={() => setMediaStatusFilter("all")}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                     mediaStatusFilter === "all"
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                      ? "bg-[#E53935] text-white shadow-xs"
+                      : "bg-[#121216] text-neutral-300 border border-neutral-800 hover:bg-neutral-800"
                   }`}
                 >
                   <Layers className="w-3.5 h-3.5" />
@@ -825,7 +825,7 @@ export default function AdminDashboard() {
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                     mediaStatusFilter === "custom"
                       ? "bg-emerald-600 text-white shadow-xs"
-                      : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
+                      : "bg-[#121216] text-emerald-300 border border-emerald-500/30 hover:bg-emerald-950/40"
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -837,10 +837,10 @@ export default function AdminDashboard() {
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                     mediaStatusFilter === "default"
                       ? "bg-amber-600 text-white shadow-xs ring-2 ring-amber-500/30"
-                      : "bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 font-extrabold"
+                      : "bg-amber-950/40 text-amber-300 border border-amber-500/30 hover:bg-amber-950/60 font-extrabold"
                   }`}
                 >
-                  <Upload className="w-3.5 h-3.5 text-amber-600" />
+                  <Upload className="w-3.5 h-3.5 text-amber-400" />
                   Missing GIFs / Needs Upload ({remainingGifsToUpload})
                 </button>
 
@@ -848,7 +848,7 @@ export default function AdminDashboard() {
                   type="button"
                   disabled={isPurgingImported}
                   onClick={handlePurgeImportedStorage}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-60"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer bg-[#121216] border border-neutral-700 hover:bg-neutral-800 text-white disabled:opacity-60"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isPurgingImported ? "animate-spin" : ""}`} />
                   {isPurgingImported ? "Cleaning Storage..." : "Clean Imported GIFs & Storage"}
@@ -859,13 +859,13 @@ export default function AdminDashboard() {
             {/* Filter controls */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search workouts by name or ID..."
                   value={mediaSearch}
                   onChange={(e) => setMediaSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-red-600"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
@@ -873,7 +873,7 @@ export default function AdminDashboard() {
                 <select
                   value={mediaCategoryFilter}
                   onChange={(e) => setMediaCategoryFilter(e.target.value)}
-                  className="w-full py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-red-600"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
                 >
                   <option value="all">All Target Muscles ({exercises.length})</option>
                   {categoriesList.map(cat => (
@@ -886,7 +886,7 @@ export default function AdminDashboard() {
                 <select
                   value={mediaStatusFilter}
                   onChange={(e) => setMediaStatusFilter(e.target.value as any)}
-                  className="w-full py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-red-600"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
                 >
                   <option value="all">All Exercises ({exercises.length})</option>
                   <option value="custom">Custom Media Uploaded ({totalCustomMedia})</option>
@@ -896,10 +896,10 @@ export default function AdminDashboard() {
             </div>
 
             {/* Bulk Multi-GIF Selection & Deletion Toolbar */}
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3.5 bg-[#18181D] border border-neutral-800 rounded-2xl flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5 mr-1">
-                  <CheckSquare className="w-4 h-4 text-red-600" />
+                <span className="text-[11px] font-black uppercase tracking-wider text-neutral-200 flex items-center gap-1.5 mr-1">
+                  <CheckSquare className="w-4 h-4 text-[#E53935]" />
                   Bulk GIF Controls:
                 </span>
                 <button
@@ -908,7 +908,7 @@ export default function AdminDashboard() {
                     setConfirmBulkDeleteMedia(false);
                     setSelectedMediaIds(filteredMediaExercises.map((e) => e.id));
                   }}
-                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer transition"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#121216] hover:bg-neutral-800 border border-neutral-800 text-[11px] font-bold text-neutral-200 cursor-pointer transition"
                 >
                   Select All Visible ({filteredMediaExercises.length})
                 </button>
@@ -918,7 +918,7 @@ export default function AdminDashboard() {
                     setConfirmBulkDeleteMedia(false);
                     setSelectedMediaIds(filteredMediaExercises.filter((e) => Boolean(e.customMediaUrl)).map((e) => e.id));
                   }}
-                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700 cursor-pointer transition"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#121216] hover:bg-rose-950/50 border border-rose-500/30 text-[11px] font-bold text-rose-300 cursor-pointer transition"
                 >
                   Select Uploaded GIFs ({filteredMediaExercises.filter((e) => Boolean(e.customMediaUrl)).length})
                 </button>
@@ -929,7 +929,7 @@ export default function AdminDashboard() {
                       setConfirmBulkDeleteMedia(false);
                       setSelectedMediaIds([]);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-500 cursor-pointer transition"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#121216] hover:bg-neutral-800 border border-neutral-800 text-[11px] font-bold text-neutral-400 cursor-pointer transition"
                   >
                     Deselect ({selectedMediaIds.length})
                   </button>
@@ -939,8 +939,8 @@ export default function AdminDashboard() {
               {selectedMediaIds.length > 0 && (
                 <div className="flex items-center gap-2 flex-wrap">
                   {confirmBulkDeleteMedia ? (
-                    <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl">
-                      <span className="text-[11px] font-extrabold text-rose-800">
+                    <div className="flex items-center gap-2 bg-rose-950/50 border border-rose-500/30 px-3 py-1.5 rounded-xl">
+                      <span className="text-[11px] font-extrabold text-rose-300">
                         Delete GIFs on {selectedMediaIds.length} workout{selectedMediaIds.length === 1 ? "" : "s"}?
                       </span>
                       <button
@@ -954,7 +954,7 @@ export default function AdminDashboard() {
                       <button
                         type="button"
                         onClick={() => setConfirmBulkDeleteMedia(false)}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[#121216] border border-neutral-700 text-neutral-200 text-[11px] font-bold cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -978,10 +978,10 @@ export default function AdminDashboard() {
           {/* Exercises Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredMediaExercises.length === 0 ? (
-              <div className="col-span-full py-12 text-center bg-white rounded-3xl border border-slate-200 space-y-2">
-                <Dumbbell className="w-8 h-8 text-slate-400 mx-auto" />
-                <p className="text-sm font-bold text-slate-700">No matching workouts found.</p>
-                <p className="text-xs text-slate-500">Try adjusting your search query or filter settings.</p>
+              <div className="col-span-full py-12 text-center bg-[#121216] rounded-3xl border border-neutral-800 space-y-2">
+                <Dumbbell className="w-8 h-8 text-neutral-500 mx-auto" />
+                <p className="text-sm font-bold text-white">No matching workouts found.</p>
+                <p className="text-xs text-neutral-400">Try adjusting your search query or filter settings.</p>
               </div>
             ) : (
               visibleMediaExercises.map((exercise) => {
@@ -992,12 +992,12 @@ export default function AdminDashboard() {
                 return (
                   <div 
                     key={exercise.id} 
-                    className={`p-5 bg-white rounded-3xl border transition-all duration-200 flex flex-col justify-between shadow-xs ${
+                    className={`p-5 bg-[#121216] rounded-3xl border transition-all duration-200 flex flex-col justify-between shadow-xs ${
                       isSuccess
                         ? "border-emerald-500 ring-2 ring-emerald-500/20"
                         : isBulkSelected
-                        ? "border-rose-500 ring-2 ring-rose-500/25 bg-rose-50/20"
-                        : "border-slate-200 hover:border-slate-300"
+                        ? "border-rose-500 ring-2 ring-rose-500/25 bg-rose-950/20"
+                        : "border-neutral-800 hover:border-neutral-700"
                     }`}
                   >
                     <div className="space-y-3">
@@ -1009,46 +1009,46 @@ export default function AdminDashboard() {
                               type="checkbox"
                               checked={isBulkSelected}
                               onChange={() => toggleMediaSelection(exercise.id)}
-                              className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                              className="w-4 h-4 rounded border-neutral-700 bg-[#18181D] text-rose-600 focus:ring-rose-500 cursor-pointer"
                             />
                           </label>
                           <div className="min-w-0">
-                            <h4 className="font-extrabold text-sm text-slate-900 leading-snug">{exercise.name}</h4>
-                            <span className="inline-block mt-0.5 text-[10px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 truncate max-w-full">
+                            <h4 className="font-extrabold text-sm text-white leading-snug">{exercise.name}</h4>
+                            <span className="inline-block mt-0.5 text-[10px] font-mono font-bold text-neutral-400 bg-[#18181D] px-2 py-0.5 rounded-full border border-neutral-800 truncate max-w-full">
                               {exercise.category} • ID: {exercise.id}
                             </span>
                           </div>
                         </div>
 
                         {exercise.customMediaUrl ? (
-                          <span className="text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 shrink-0">
+                          <span className="text-[9px] font-mono font-bold text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-500/30 shrink-0">
                             Custom GIF/Media
                           </span>
                         ) : (
-                          <span className="text-[9px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shrink-0">
+                          <span className="text-[9px] font-mono font-bold text-neutral-400 bg-[#18181D] px-2 py-0.5 rounded-full border border-neutral-800 shrink-0">
                             Default
                           </span>
                         )}
                       </div>
 
                       {/* Live Media Visual Preview */}
-                      <div className="relative h-44 w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 flex items-center justify-center">
+                      <div className="relative h-44 w-full rounded-2xl overflow-hidden bg-[#111] border border-neutral-800 flex items-center justify-center">
                         <UnifiedExerciseMedia 
                           exerciseId={exercise.id} 
                           exerciseName={exercise.name}
                           mediaUrl={exercise.customMediaUrl}
-                          className="w-full h-full object-cover" 
+                          className="w-full h-full object-contain" 
                         />
 
                         {isUploading && (
-                          <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-2 z-20">
-                            <RefreshCw className="w-6 h-6 animate-spin text-red-500" />
+                          <div className="absolute inset-0 bg-black/80 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-2 z-20">
+                            <RefreshCw className="w-6 h-6 animate-spin text-[#E53935]" />
                             <span className="text-xs font-bold font-mono">Uploading & Updating...</span>
                           </div>
                         )}
 
                         {isSuccess && (
-                          <div className="absolute inset-0 bg-emerald-900/80 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-1 z-20">
+                          <div className="absolute inset-0 bg-emerald-950/85 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-1 z-20">
                             <CheckCircle2 className="w-8 h-8 text-emerald-400" />
                             <span className="text-xs font-black uppercase tracking-wider">Live Site Broadcasted!</span>
                           </div>
@@ -1057,10 +1057,10 @@ export default function AdminDashboard() {
 
                       {/* Controls: File Upload */}
                       <div className="space-y-2 pt-1">
-                        <label className="block text-[10px] font-extrabold uppercase font-mono text-slate-600">
+                        <label className="block text-[10px] font-extrabold uppercase font-mono text-neutral-400">
                           Option A: 1-Click File Upload (GIF, Image, Video)
                         </label>
-                        <label className="w-full py-2.5 px-3 bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-xs">
+                        <label className="w-full py-2.5 px-3 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs uppercase rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-xs">
                           <Upload className="w-3.5 h-3.5" />
                           <span>Choose GIF / Video File</span>
                           <input 
@@ -1074,7 +1074,7 @@ export default function AdminDashboard() {
 
                       {/* Controls: URL Input */}
                       <div className="space-y-1.5 pt-1">
-                        <label className="block text-[10px] font-extrabold uppercase font-mono text-slate-600">
+                        <label className="block text-[10px] font-extrabold uppercase font-mono text-neutral-400">
                           Option B: Paste Direct GIF or Video URL
                         </label>
                         <div className="flex gap-1.5">
@@ -1083,12 +1083,12 @@ export default function AdminDashboard() {
                             placeholder="https://example.com/workout.gif"
                             value={urlInputs[exercise.id] || ""}
                             onChange={(e) => setUrlInputs(prev => ({ ...prev, [exercise.id]: e.target.value }))}
-                            className="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-900 focus:outline-none focus:border-red-600"
+                            className="flex-1 px-3 py-1.5 text-xs bg-[#18181D] border border-neutral-800 rounded-xl font-medium text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                           />
                           <button
                             onClick={() => handleUrlSubmit(exercise.id)}
                             disabled={!urlInputs[exercise.id]?.trim() || isUploading}
-                            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold uppercase rounded-xl transition cursor-pointer shrink-0"
+                            className="px-3 py-1.5 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 disabled:opacity-40 text-white text-xs font-bold uppercase rounded-xl transition cursor-pointer shrink-0"
                           >
                             Save
                           </button>
@@ -1105,21 +1105,21 @@ export default function AdminDashboard() {
                         const isSavedInstr = savedInstructionId === exercise.id;
                         const charCount = draftValue.length;
                         return (
-                          <div className="space-y-1.5 pt-2.5 border-t border-slate-100">
+                          <div className="space-y-1.5 pt-2.5 border-t border-neutral-800">
                             <div className="flex items-center justify-between gap-2">
                               <label
                                 htmlFor={`form-instr-media-${exercise.id}`}
-                                className="block text-[10px] font-black uppercase tracking-wide text-slate-900"
+                                className="block text-[10px] font-black uppercase tracking-wide text-white"
                               >
                                 {FORM_INSTRUCTIONS_LABEL}
                               </label>
                               <span
                                 className={`text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                                   charCount >= FORM_INSTRUCTIONS_MAX_LENGTH
-                                    ? "text-red-600"
+                                    ? "text-[#E53935]"
                                     : charCount >= 175
-                                    ? "text-amber-600"
-                                    : "text-slate-500"
+                                    ? "text-amber-400"
+                                    : "text-neutral-400"
                                 }`}
                               >
                                 {formatFormInstructionsCounter(draftValue)}
@@ -1138,20 +1138,20 @@ export default function AdminDashboard() {
                                   [exercise.id]: clamped
                                 }));
                               }}
-                              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-red-600 focus:bg-white resize-none leading-relaxed"
+                              className="w-full px-3 py-2 text-xs bg-[#18181D] border border-neutral-800 rounded-xl font-medium text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935] resize-none leading-relaxed"
                             />
                             <div className="flex items-center justify-between gap-2 pt-0.5">
                               {isSavedInstr ? (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
                                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                                   Instructions saved
                                 </span>
                               ) : sanitizeFormInstructions(exercise.formInstructions) ? (
-                                <span className="text-[10px] font-semibold text-slate-500 truncate">
+                                <span className="text-[10px] font-semibold text-neutral-400 truncate">
                                   Saved on exercise ID
                                 </span>
                               ) : (
-                                <span className="text-[10px] text-slate-400">
+                                <span className="text-[10px] text-neutral-500">
                                   Optional (max 200 chars)
                                 </span>
                               )}
@@ -1159,7 +1159,7 @@ export default function AdminDashboard() {
                                 type="button"
                                 onClick={() => handleSaveFormInstructions(exercise.id)}
                                 disabled={isSavingInstr}
-                                className="min-h-[36px] px-3.5 py-1.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-[11px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-2xs"
+                                className="min-h-[36px] px-3.5 py-1.5 bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 text-white text-[11px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-2xs"
                               >
                                 {isSavingInstr ? (
                                   <RefreshCw className="w-3 h-3 animate-spin" />
@@ -1176,10 +1176,10 @@ export default function AdminDashboard() {
 
                     {/* Footer: Reset Button */}
                     {exercise.customMediaUrl && (
-                      <div className="pt-3 border-t border-slate-100 mt-3 flex justify-end items-center gap-2">
+                      <div className="pt-3 border-t border-neutral-800 mt-3 flex justify-end items-center gap-2">
                         {confirmResetMediaId === exercise.id ? (
                           <>
-                            <span className="text-[10px] font-bold text-slate-600">Reset media?</span>
+                            <span className="text-[10px] font-bold text-neutral-300">Reset media?</span>
                             <button
                               onClick={() => handleResetMedia(exercise.id)}
                               className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
@@ -1188,7 +1188,7 @@ export default function AdminDashboard() {
                             </button>
                             <button
                               onClick={() => setConfirmResetMediaId(null)}
-                              className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-[#18181D] border border-neutral-700 text-neutral-300 text-[10px] font-bold cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -1196,7 +1196,7 @@ export default function AdminDashboard() {
                         ) : (
                           <button
                             onClick={() => handleResetMedia(exercise.id)}
-                            className="text-[10px] font-mono font-bold text-rose-600 hover:text-rose-800 hover:underline flex items-center gap-1 cursor-pointer"
+                            className="text-[10px] font-mono font-bold text-rose-400 hover:text-rose-300 hover:underline flex items-center gap-1 cursor-pointer"
                           >
                             <RotateCcw className="w-3 h-3" />
                             Reset to Default
@@ -1216,7 +1216,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setVisibleMediaCount((prev) => prev + 24)}
-                className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
+                className="px-5 py-2.5 rounded-2xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
               >
                 Load More Media Cards ({filteredMediaExercises.length - visibleMediaCount} remaining)
               </button>
@@ -1233,11 +1233,11 @@ export default function AdminDashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             
             {/* LEFT COLUMN: ATHLETE USER ACCOUNTS */}
-            <div className="lg:col-span-7 bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 space-y-4 shadow-xs">
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-100 pb-4">
+            <div className="lg:col-span-7 bg-[#121216] p-6 sm:p-7 rounded-3xl border border-neutral-800 space-y-4 shadow-xs">
+              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-neutral-800 pb-4">
                 <div>
-                  <h3 className="text-base font-black text-slate-900 tracking-tight uppercase">Active Athlete Accounts</h3>
-                  <p className="text-xs text-slate-500">Database user directory with direct subscription overrides.</p>
+                  <h3 className="text-base font-black text-white tracking-tight uppercase">Active Athlete Accounts</h3>
+                  <p className="text-xs text-neutral-400">Database user directory with direct subscription overrides.</p>
                 </div>
                 
                 <input
@@ -1245,33 +1245,33 @@ export default function AdminDashboard() {
                   placeholder="Filter athletes..."
                   value={userQuery}
                   onChange={(e) => setUserQuery(e.target.value)}
-                  className="text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600 max-w-[200px]"
+                  className="text-xs p-2.5 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] max-w-[200px]"
                 />
               </div>
 
               <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                 {filteredUsers.length === 0 ? (
-                  <p className="text-center py-8 text-xs text-slate-500">No matching athlete records identified.</p>
+                  <p className="text-center py-8 text-xs text-neutral-400">No matching athlete records identified.</p>
                 ) : (
                   filteredUsers.map((userProfile) => {
                     const isUserPremium = userProfile.subscriptionStatus === "premium";
                     return (
-                      <div key={userProfile.uid} className="p-3.5 border border-slate-200 rounded-2xl bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-slate-300 transition">
+                      <div key={userProfile.uid} className="p-3.5 border border-neutral-800 rounded-2xl bg-[#18181D] flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-neutral-700 transition">
                         <div className="min-w-0 flex-1">
-                          <h5 className="text-xs font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                          <h5 className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
                             <span className="truncate">{userProfile.displayName || "Athlete"}</span>
                             {userProfile.role === "admin" && (
-                              <span className="text-[8px] font-bold bg-red-100 text-red-700 px-1.5 py-0.5 rounded uppercase font-mono">ADMIN</span>
+                              <span className="text-[8px] font-bold bg-[#E53935]/20 text-[#E53935] border border-[#E53935]/30 px-1.5 py-0.5 rounded uppercase font-mono">ADMIN</span>
                             )}
                           </h5>
-                          <span className="text-[10px] text-slate-500 font-mono tracking-wide block truncate">{userProfile.email}</span>
+                          <span className="text-[10px] text-neutral-400 font-mono tracking-wide block truncate">{userProfile.email}</span>
                         </div>
 
-                        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-between sm:justify-end w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
+                        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-between sm:justify-end w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-800">
                           <span className={`text-[9px] font-mono uppercase font-bold py-0.5 px-2 rounded-md shrink-0 ${
                             isUserPremium 
-                              ? "bg-emerald-500/15 text-emerald-700 border border-emerald-200" 
-                              : "bg-slate-200 text-slate-600"
+                              ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30" 
+                              : "bg-[#121216] text-neutral-400 border border-neutral-800"
                           }`}>
                             {userProfile.subscriptionStatus || "free"}
                           </span>
@@ -1282,14 +1282,14 @@ export default function AdminDashboard() {
                               <button
                                 onClick={() => adminModifySubscription(userProfile.uid, "activate")}
                                 title="Activate Premium (30 days)"
-                                className="px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-emerald-200 transition-all cursor-pointer"
+                                className="px-2 py-1 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-emerald-500/30 transition-all cursor-pointer"
                               >
                                 Activate
                               </button>
                               <button
                                 onClick={() => adminModifySubscription(userProfile.uid, "extend")}
                                 title="Extend subscription (+30 days)"
-                                className="px-2 py-1 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-blue-200 transition-all cursor-pointer"
+                                className="px-2 py-1 bg-blue-950/50 text-blue-300 hover:bg-blue-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-blue-500/30 transition-all cursor-pointer"
                               >
                                 Extend
                               </button>
@@ -1297,7 +1297,7 @@ export default function AdminDashboard() {
                                 <button
                                   onClick={() => adminModifySubscription(userProfile.uid, "suspend")}
                                   title="Suspend Premium access immediately"
-                                  className="px-2 py-1 bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-amber-200 transition-all cursor-pointer"
+                                  className="px-2 py-1 bg-amber-950/50 text-amber-300 hover:bg-amber-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-amber-500/30 transition-all cursor-pointer"
                                 >
                                   Suspend
                                 </button>
@@ -1305,7 +1305,7 @@ export default function AdminDashboard() {
                                 <button
                                   onClick={() => adminModifySubscription(userProfile.uid, "cancel")}
                                   title="Cancel Premium subscription completely"
-                                  className="px-2 py-1 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-rose-200 transition-all cursor-pointer"
+                                  className="px-2 py-1 bg-rose-950/50 text-rose-300 hover:bg-rose-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-rose-500/30 transition-all cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -1321,11 +1321,11 @@ export default function AdminDashboard() {
             </div>
 
             {/* RIGHT COLUMN: ROUTINE LOCK AND RELEASE OVERRIDES */}
-            <div className="lg:col-span-5 bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="lg:col-span-5 bg-[#121216] p-6 sm:p-7 rounded-3xl border border-neutral-800 space-y-4 shadow-xs">
+              <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
                 <div>
-                  <h3 className="text-base font-black text-slate-900 tracking-tight uppercase">Exercise Tier Locks</h3>
-                  <p className="text-xs text-slate-500">Toggle exercises between Free and Premium.</p>
+                  <h3 className="text-base font-black text-white tracking-tight uppercase">Exercise Tier Locks</h3>
+                  <p className="text-xs text-neutral-400">Toggle exercises between Free and Premium.</p>
                 </div>
                 
                 <input
@@ -1333,16 +1333,16 @@ export default function AdminDashboard() {
                   placeholder="Filter exercises..."
                   value={exerciseQuery}
                   onChange={(e) => setExerciseQuery(e.target.value)}
-                  className="text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600 max-w-[140px]"
+                  className="text-xs p-2.5 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] max-w-[140px]"
                 />
               </div>
 
               <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                 {filteredExercises.slice(0, 60).map((ex) => (
-                  <div key={ex.id} className="p-2.5 border border-slate-200 rounded-xl flex items-center justify-between text-xs hover:bg-slate-50 transition">
+                  <div key={ex.id} className="p-2.5 border border-neutral-800 bg-[#18181D] rounded-xl flex items-center justify-between text-xs hover:border-neutral-700 transition">
                     <div className="truncate max-w-[180px]">
-                      <h5 className="font-bold text-slate-900 truncate">{ex.name}</h5>
-                      <span className="text-[9px] text-slate-500 font-mono">{ex.category}</span>
+                      <h5 className="font-bold text-white truncate">{ex.name}</h5>
+                      <span className="text-[9px] text-neutral-400 font-mono">{ex.category}</span>
                     </div>
 
                     <button
@@ -1351,12 +1351,12 @@ export default function AdminDashboard() {
                       className="flex items-center gap-1.5 focus:outline-none cursor-pointer"
                     >
                       {ex.isPremium ? (
-                        <span className="flex items-center gap-1 text-emerald-600 font-mono text-[10px] font-bold">
-                          <ToggleRight className="w-6 h-6 text-emerald-600" />
+                        <span className="flex items-center gap-1 text-emerald-400 font-mono text-[10px] font-bold">
+                          <ToggleRight className="w-6 h-6 text-emerald-400" />
                           Premium
                         </span>
                       ) : (
-                        <span className="flex items-center gap-1 text-slate-400 font-mono text-[10px]">
+                        <span className="flex items-center gap-1 text-neutral-400 font-mono text-[10px]">
                           <ToggleLeft className="w-6 h-6" />
                           Free Tier
                         </span>
@@ -1368,16 +1368,16 @@ export default function AdminDashboard() {
             </div>
 
             {/* MANUAL CHALLENGE ENROLLMENT & OVERRIDE CARD */}
-            <div className="lg:col-span-12 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 space-y-6 shadow-xs text-left">
-              <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                <div className="h-10 w-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0 border border-red-100">
-                  <ShieldCheck className="w-5 h-5 text-red-600" />
+            <div className="lg:col-span-12 bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 space-y-6 shadow-xs text-left">
+              <div className="flex items-center gap-3 border-b border-neutral-800 pb-4">
+                <div className="h-10 w-10 rounded-xl bg-[#E53935]/15 text-[#E53935] flex items-center justify-center shrink-0 border border-[#E53935]/30">
+                  <ShieldCheck className="w-5 h-5 text-[#E53935]" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
+                  <h3 className="text-base font-black text-white uppercase tracking-tight">
                     Manual 90-Day Challenge Enrollment & Overrides
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-neutral-400 mt-0.5">
                     Directly enroll any athlete into a customized flagship challenge, assign their coach, and initialize custom split days.
                   </p>
                 </div>
@@ -1387,11 +1387,11 @@ export default function AdminDashboard() {
                 
                 {/* Select Athlete */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Target Athlete Profile</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Target Athlete Profile</label>
                   <select
                     value={enrollUserUid}
                     onChange={(e) => setEnrollUserUid(e.target.value)}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="">-- Choose Athlete --</option>
                     {allSystemUsers.map((u) => (
@@ -1404,11 +1404,11 @@ export default function AdminDashboard() {
 
                 {/* Choose Challenge */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">90-Day Premium Blueprint</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">90-Day Premium Blueprint</label>
                   <select
                     value={enrollChallengeId}
                     onChange={(e) => setEnrollChallengeId(e.target.value)}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   >
                     {PREMIUM_CHALLENGES.map((ch) => (
                       <option key={ch.id} value={ch.id}>
@@ -1420,24 +1420,24 @@ export default function AdminDashboard() {
 
                 {/* Choose Day Offset */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Initial Day Offset (1-90)</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Initial Day Offset (1-90)</label>
                   <input
                     type="number"
                     min="1"
                     max="90"
                     value={enrollDayNum}
                     onChange={(e) => setEnrollDayNum(Math.max(1, Math.min(90, parseInt(e.target.value) || 1)))}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
 
                 {/* Personal Coach */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Assigned Head Coach</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Assigned Head Coach</label>
                   <select
                     value={enrollCoach}
                     onChange={(e) => setEnrollCoach(e.target.value)}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="Coach Marcus">Coach Marcus (Head Coach)</option>
                     <option value="Coach Stephanie">Coach Stephanie (Physiotherapist)</option>
@@ -1449,11 +1449,11 @@ export default function AdminDashboard() {
 
                 {/* Fitness Level */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Fitness Level</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Fitness Level</label>
                   <select
                     value={enrollFitnessLevel}
                     onChange={(e) => setEnrollFitnessLevel(e.target.value as any)}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="Beginner">Beginner Level</option>
                     <option value="Intermediate">Intermediate Level</option>
@@ -1463,11 +1463,11 @@ export default function AdminDashboard() {
 
                 {/* Location */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Training Facility</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Training Facility</label>
                   <select
                     value={enrollGymOrHome}
                     onChange={(e) => setEnrollGymOrHome(e.target.value as any)}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="Gym">Commercial Gym Facilities</option>
                     <option value="Home">Home Workout Setup</option>
@@ -1476,18 +1476,18 @@ export default function AdminDashboard() {
 
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-100 pt-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-neutral-800 pt-4">
                 <button
                   onClick={handleManualEnroll}
                   disabled={enrollLoading}
-                  className="w-full sm:w-auto px-6 py-3 bg-red-600 text-white hover:bg-red-700 disabled:bg-slate-300 font-sans font-extrabold text-xs uppercase rounded-xl shadow-xs transition duration-150 cursor-pointer text-center inline-flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-3 bg-[#E53935] text-white hover:bg-[#C62828] disabled:bg-neutral-800 disabled:text-neutral-500 font-sans font-extrabold text-xs uppercase rounded-xl shadow-xs transition duration-150 cursor-pointer text-center inline-flex items-center justify-center gap-2"
                 >
                   {enrollLoading ? "Enrolling Athlete..." : "Save Athlete Challenge Blueprint"}
                 </button>
 
                 {enrollStatus && (
                   <p className={`text-xs font-bold p-3 rounded-xl ${
-                    enrollStatus.includes("Successfully") ? "text-emerald-700 bg-emerald-50" : "text-amber-700 bg-amber-50"
+                    enrollStatus.includes("Successfully") ? "text-emerald-300 bg-emerald-950/50 border border-emerald-500/30" : "text-amber-300 bg-amber-950/50 border border-amber-500/30"
                   }`}>
                     {enrollStatus}
                   </p>
@@ -1496,16 +1496,16 @@ export default function AdminDashboard() {
             </div>
 
             {/* ATHLETE EXERCISE COMPLETION & CONGRATS EMAIL DISPATCHER */}
-            <div className="lg:col-span-12 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 space-y-6 shadow-xs text-left">
-              <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
-                  <CheckCircle2 className="w-5 h-5 text-amber-600" />
+            <div className="lg:col-span-12 bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 space-y-6 shadow-xs text-left">
+              <div className="flex items-center gap-3 border-b border-neutral-800 pb-4">
+                <div className="h-10 w-10 rounded-xl bg-[#D4AF37]/15 text-[#F4D06F] flex items-center justify-center shrink-0 border border-[#D4AF37]/30">
+                  <CheckCircle2 className="w-5 h-5 text-[#F4D06F]" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
+                  <h3 className="text-base font-black text-white uppercase tracking-tight">
                     Athlete Exercise Completion & Congrats Email Trigger
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-neutral-400 mt-0.5">
                     Test and trigger the automated 'Congrats' email sent to an athlete whenever an exercise or daily workout routine is completed.
                   </p>
                 </div>
@@ -1515,72 +1515,72 @@ export default function AdminDashboard() {
                 
                 {/* Target Email */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Recipient Email</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Recipient Email</label>
                   <input
                     type="email"
                     value={congratsEmailTo}
                     onChange={(e) => setCongratsEmailTo(e.target.value)}
                     placeholder="e.g. muzikworld08@gmail.com"
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
 
                 {/* Recipient Name */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Athlete Name</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Athlete Name</label>
                   <input
                     type="text"
                     value={congratsAthleteName}
                     onChange={(e) => setCongratsAthleteName(e.target.value)}
                     placeholder="Athlete Name"
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
 
                 {/* Challenge / Program Title */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Program / Challenge</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Program / Challenge</label>
                   <input
                     type="text"
                     value={congratsProgram}
                     onChange={(e) => setCongratsProgram(e.target.value)}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
 
                 {/* Day Number */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Day Completed (1-90)</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Day Completed (1-90)</label>
                   <input
                     type="number"
                     min="1"
                     max="90"
                     value={congratsDay}
                     onChange={(e) => setCongratsDay(Math.max(1, parseInt(e.target.value) || 1))}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
 
                 {/* Estimated Calories */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">Estimated Burn (Kcal)</label>
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">Estimated Burn (Kcal)</label>
                   <input
                     type="number"
                     min="50"
                     max="2000"
                     value={congratsCalories}
                     onChange={(e) => setCongratsCalories(Math.max(50, parseInt(e.target.value) || 300))}
-                    className="w-full text-xs font-bold p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-red-600"
+                    className="w-full text-xs font-bold p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
 
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-100 pt-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-neutral-800 pt-4">
                 <button
                   onClick={handleSendCongratsEmail}
                   disabled={congratsLoading}
-                  className="w-full sm:w-auto px-6 py-3 bg-amber-600 text-white hover:bg-amber-700 disabled:bg-slate-300 font-sans font-extrabold text-xs uppercase rounded-xl shadow-xs transition duration-150 cursor-pointer text-center inline-flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-3 bg-[#E53935] text-white hover:bg-[#C62828] disabled:bg-neutral-800 disabled:text-neutral-500 font-sans font-extrabold text-xs uppercase rounded-xl shadow-xs transition duration-150 cursor-pointer text-center inline-flex items-center justify-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{congratsLoading ? "Dispatching Email..." : "Trigger Exercise Congrats Email (sendEmail)"}</span>
@@ -1588,7 +1588,7 @@ export default function AdminDashboard() {
 
                 {congratsStatus && (
                   <p className={`text-xs font-bold p-3 rounded-xl ${
-                    congratsStatus.includes("successfully") ? "text-emerald-700 bg-emerald-50" : "text-amber-700 bg-amber-50"
+                    congratsStatus.includes("successfully") ? "text-emerald-300 bg-emerald-950/50 border border-emerald-500/30" : "text-amber-300 bg-amber-950/50 border border-amber-500/30"
                   }`}>
                     {congratsStatus}
                   </p>
@@ -1605,15 +1605,15 @@ export default function AdminDashboard() {
       {activeAdminTab === "paystack" && (
         <div className="max-w-4xl mx-auto animate-fade-in space-y-8">
           
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 space-y-6 shadow-xs">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 space-y-6 shadow-xs">
             
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800 pb-5">
               <div>
-                <h3 className="text-base font-black text-slate-900 uppercase flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-red-600" />
+                <h3 className="text-base font-black text-white uppercase flex items-center gap-2">
+                  <Globe className="w-5 h-5 text-[#E53935]" />
                   Paystack Payment Gateway Status
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-neutral-400 mt-1">
                   AlexFitnessHub uses server-side Paystack webhooks and REST verification as the source of truth for Premium Athlete subscriptions.
                 </p>
               </div>
@@ -1622,7 +1622,7 @@ export default function AdminDashboard() {
                 <button
                   onClick={fetchPaystackStatus}
                   disabled={loadingStatus}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-3.5 py-2 rounded-xl border border-neutral-800 bg-[#18181D] hover:bg-neutral-800 text-xs font-bold text-neutral-200 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? "animate-spin" : ""}`} />
                   Refresh Gateway
@@ -1632,8 +1632,8 @@ export default function AdminDashboard() {
 
             {/* MODE ALERT */}
             {paystackStatus?.keyMismatch ? (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-amber-200 flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
                   <span className="font-bold">Key Mode Mismatch Detected:</span>
                   <p>Your Paystack Secret Key and Public Key are in different modes (one is Test, one is Live). Please ensure both keys in your environment settings are in the same mode.</p>
@@ -1642,14 +1642,14 @@ export default function AdminDashboard() {
             ) : (
               <div className={`p-4 rounded-2xl border flex items-center justify-between ${
                 paystackStatus?.isLive 
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  ? "bg-emerald-950/40 border-emerald-500/30 text-emerald-200"
                   : paystackStatus?.isTest
-                  ? "bg-blue-50 border-blue-200 text-blue-900"
-                  : "bg-slate-50 border-slate-200 text-slate-700"
+                  ? "bg-blue-950/40 border-blue-500/30 text-blue-200"
+                  : "bg-[#18181D] border-neutral-800 text-neutral-300"
               }`}>
                 <div className="flex items-center gap-3">
                   <span className={`h-3 w-3 rounded-full shrink-0 ${
-                    paystackStatus?.isLive ? "bg-emerald-500 animate-pulse" : paystackStatus?.isTest ? "bg-blue-500" : "bg-slate-400"
+                    paystackStatus?.isLive ? "bg-emerald-400 animate-pulse" : paystackStatus?.isTest ? "bg-blue-400" : "bg-neutral-500"
                   }`} />
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wider font-mono">
@@ -1669,29 +1669,29 @@ export default function AdminDashboard() {
 
             {/* STATUS CARDS */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-[10px] text-slate-500 uppercase font-mono font-bold tracking-wider">Secret Key (`PAYSTACK_SECRET_KEY`)</span>
+              <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider">Secret Key (`PAYSTACK_SECRET_KEY`)</span>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-bold text-slate-800">
+                  <span className="text-xs font-mono font-bold text-white">
                     {paystackStatus?.secretKeySet ? "Securely Stored ✓" : "Not Configured"}
                   </span>
-                  <span className={`h-2.5 w-2.5 rounded-full ${paystackStatus?.secretKeySet ? "bg-emerald-500" : "bg-amber-400"}`} />
+                  <span className={`h-2.5 w-2.5 rounded-full ${paystackStatus?.secretKeySet ? "bg-emerald-400" : "bg-amber-400"}`} />
                 </div>
-                <p className="text-[9px] text-slate-500 font-mono">
-                  Environment: <code className="text-slate-700 font-bold">{paystackStatus?.secretKeySet ? "Server-side Secret (Invisible)" : "Pending Configuration"}</code>
+                <p className="text-[9px] text-neutral-400 font-mono">
+                  Environment: <code className="text-neutral-200 font-bold">{paystackStatus?.secretKeySet ? "Server-side Secret (Invisible)" : "Pending Configuration"}</code>
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-[10px] text-slate-500 uppercase font-mono font-bold tracking-wider">Public Key (`PAYSTACK_PUBLIC_KEY`)</span>
+              <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <span className="text-[10px] text-neutral-400 uppercase font-mono font-bold tracking-wider">Public Key (`PAYSTACK_PUBLIC_KEY`)</span>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-bold text-slate-800">
+                  <span className="text-xs font-mono font-bold text-white">
                     {paystackStatus?.publicKeySet ? "Securely Stored ✓" : "Standard"}
                   </span>
-                  <span className={`h-2.5 w-2.5 rounded-full ${paystackStatus?.publicKeySet ? "bg-emerald-500" : "bg-blue-400"}`} />
+                  <span className={`h-2.5 w-2.5 rounded-full ${paystackStatus?.publicKeySet ? "bg-emerald-400" : "bg-blue-400"}`} />
                 </div>
-                <p className="text-[9px] text-slate-500 font-mono">
-                  Environment: <code className="text-slate-700 font-bold">{paystackStatus?.publicKeySet ? "Active on Gateway" : "Standard"}</code>
+                <p className="text-[9px] text-neutral-400 font-mono">
+                  Environment: <code className="text-neutral-200 font-bold">{paystackStatus?.publicKeySet ? "Active on Gateway" : "Standard"}</code>
                 </p>
               </div>
             </div>
@@ -1701,7 +1701,7 @@ export default function AdminDashboard() {
               
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">
+                  <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">
                     Live Webhook URL (Paste into Paystack Dashboard Settings → API Keys & Webhooks)
                   </label>
                 </div>
@@ -1710,23 +1710,23 @@ export default function AdminDashboard() {
                     type="text"
                     readOnly
                     value={paystackStatus?.detectedWebhookUrl || ""}
-                    className="w-full text-xs font-mono p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none"
+                    className="w-full text-xs font-mono p-2.5 rounded-xl bg-[#18181D] border border-neutral-800 text-neutral-200 focus:outline-none"
                   />
                   <button
                     onClick={() => copyToClipboard(paystackStatus?.detectedWebhookUrl || "", "webhook")}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 transition flex items-center justify-center text-xs text-slate-700 font-bold cursor-pointer shrink-0 gap-1.5 shadow-xs"
+                    className="px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] hover:bg-neutral-800 transition flex items-center justify-center text-xs text-white font-bold cursor-pointer shrink-0 gap-1.5 shadow-xs"
                   >
-                    {copiedField === "webhook" ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                    {copiedField === "webhook" ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     <span>Copy</span>
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-neutral-400">
                   Paystack delivers asynchronous `charge.success` notifications to this endpoint. The server validates HMAC SHA-512 signatures and immediately upgrades the athlete.
                 </p>
               </div>
 
               <div className="space-y-1.5 pt-2">
-                <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-slate-500">
+                <label className="text-[10px] font-extrabold uppercase font-mono tracking-wider text-neutral-400">
                   Callback / Redirect URL (Optional fallback in Paystack Dashboard)
                 </label>
                 <div className="flex gap-2">
@@ -1734,13 +1734,13 @@ export default function AdminDashboard() {
                     type="text"
                     readOnly
                     value={paystackStatus?.detectedCallbackUrl || ""}
-                    className="w-full text-xs font-mono p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none"
+                    className="w-full text-xs font-mono p-2.5 rounded-xl bg-[#18181D] border border-neutral-800 text-neutral-200 focus:outline-none"
                   />
                   <button
                     onClick={() => copyToClipboard(paystackStatus?.detectedCallbackUrl || "", "callback")}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 transition flex items-center justify-center text-xs text-slate-700 font-bold cursor-pointer shrink-0 gap-1.5 shadow-xs"
+                    className="px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] hover:bg-neutral-800 transition flex items-center justify-center text-xs text-white font-bold cursor-pointer shrink-0 gap-1.5 shadow-xs"
                   >
-                    {copiedField === "callback" ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                    {copiedField === "callback" ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     <span>Copy</span>
                   </button>
                 </div>
@@ -1749,16 +1749,16 @@ export default function AdminDashboard() {
             </div>
 
             {/* RECENT PAYMENTS LOG */}
-            <div className="pt-6 border-t border-slate-100 space-y-3">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider font-mono text-slate-700 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <div className="pt-6 border-t border-neutral-800 space-y-3">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider font-mono text-neutral-300 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 Recent Verified Paystack Payments ({paystackStatus?.recentPayments?.length || 0})
               </h4>
               
               {paystackStatus?.recentPayments && paystackStatus.recentPayments.length > 0 ? (
-                <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <div className="overflow-x-auto rounded-2xl border border-neutral-800">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-[10px] uppercase font-mono text-slate-500 border-b border-slate-200">
+                    <thead className="bg-[#18181D] text-[10px] uppercase font-mono text-neutral-400 border-b border-neutral-800">
                       <tr>
                         <th className="p-3">Reference</th>
                         <th className="p-3">User Email</th>
@@ -1768,19 +1768,19 @@ export default function AdminDashboard() {
                         <th className="p-3">Date</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-neutral-800/80">
                       {paystackStatus.recentPayments.map((p: any) => (
-                        <tr key={p.id || p.reference} className="hover:bg-slate-50/50">
-                          <td className="p-3 font-mono font-bold text-slate-800">{p.reference}</td>
-                          <td className="p-3 text-slate-600">{p.email || p.userId || "—"}</td>
-                          <td className="p-3 capitalize font-semibold text-slate-700">{p.plan || "Monthly"}</td>
-                          <td className="p-3 font-bold text-emerald-600">NGN {p.amount ? p.amount.toLocaleString() : "19,999"}</td>
+                        <tr key={p.id || p.reference} className="hover:bg-[#18181D]/60">
+                          <td className="p-3 font-mono font-bold text-white">{p.reference}</td>
+                          <td className="p-3 text-neutral-300">{p.email || p.userId || "—"}</td>
+                          <td className="p-3 capitalize font-semibold text-neutral-300">{p.plan || "Monthly"}</td>
+                          <td className="p-3 font-bold text-emerald-400">NGN {p.amount ? p.amount.toLocaleString() : "19,999"}</td>
                           <td className="p-3">
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">
                               {p.status || "success"}
                             </span>
                           </td>
-                          <td className="p-3 text-slate-400 font-mono text-[11px]">
+                          <td className="p-3 text-neutral-400 font-mono text-[11px]">
                             {p.paidAt || p.timestamp ? new Date(p.paidAt || p.timestamp).toLocaleDateString() : "—"}
                           </td>
                         </tr>
@@ -1789,7 +1789,7 @@ export default function AdminDashboard() {
                   </table>
                 </div>
               ) : (
-                <div className="p-6 text-center rounded-2xl bg-slate-50 border border-slate-200 text-slate-500 text-xs">
+                <div className="p-6 text-center rounded-2xl bg-[#18181D] border border-neutral-800 text-neutral-400 text-xs">
                   No verified payments recorded in database yet. Payments will automatically appear here as athletes upgrade.
                 </div>
               )}

@@ -365,19 +365,19 @@ export default function WorkoutVideos() {
       />
 
       {/* Tabs navigation */}
-      <div className="flex border-b border-slate-200 mb-8 overflow-x-auto custom-scrollbar">
+      <div className="flex border-b border-neutral-800 mb-8 overflow-x-auto custom-scrollbar">
         <button
           onClick={() => setActiveTab("search")}
-          className={`flex items-center gap-2 px-6 py-4 font-bold text-sm uppercase tracking-wider relative transition-all ${
+          className={`flex items-center gap-2 px-6 py-4 font-bold text-sm uppercase tracking-wider relative transition-all cursor-pointer ${
             activeTab === "search"
-              ? "text-blue-600 font-extrabold"
-              : "text-slate-500 hover:text-slate-800"
+              ? "text-[#E53935] font-extrabold"
+              : "text-neutral-400 hover:text-white"
           }`}
         >
           <Compass className="w-4 h-4" />
           Search Hub
           {activeTab === "search" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#E53935] rounded-full" />
           )}
         </button>
         <button
@@ -388,16 +388,16 @@ export default function WorkoutVideos() {
             }
             setActiveTab("favorites");
           }}
-          className={`flex items-center gap-2 px-6 py-4 font-bold text-sm uppercase tracking-wider relative transition-all ${
+          className={`flex items-center gap-2 px-6 py-4 font-bold text-sm uppercase tracking-wider relative transition-all cursor-pointer ${
             activeTab === "favorites"
-              ? "text-blue-600 font-extrabold"
-              : "text-slate-500 hover:text-slate-800"
+              ? "text-[#F4D06F] font-extrabold"
+              : "text-neutral-400 hover:text-white"
           }`}
         >
-          <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+          <Star className="w-4 h-4 text-[#F4D06F] fill-[#F4D06F]" />
           My Saved Videos ({favoritesList.length})
           {activeTab === "favorites" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#F4D06F] rounded-full" />
           )}
         </button>
       </div>
@@ -414,10 +414,10 @@ export default function WorkoutVideos() {
               <form onSubmit={handleSearchSubmit} className="relative z-20">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="relative flex-1">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500 pointer-events-none" />
                     <input
                       type="text"
-                      className="w-full pl-12 pr-10 py-4 rounded-2xl bg-white border border-slate-200 text-slate-900 placeholder-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all text-sm font-medium shadow-md"
+                      className="w-full pl-12 pr-10 py-4 rounded-2xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 hover:border-neutral-700 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20 outline-none transition-all text-sm font-medium shadow-md"
                       placeholder="Search dumbbell biceps routine, full body hiit, chest builder..."
                       value={searchQuery}
                       onChange={(e) => {
@@ -430,7 +430,7 @@ export default function WorkoutVideos() {
                       <button
                         type="button"
                         onClick={handleClearSearch}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+                        className="absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-neutral-800 text-neutral-400 hover:text-white cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -438,7 +438,7 @@ export default function WorkoutVideos() {
                   </div>
                   <button
                     type="submit"
-                    className="px-8 py-4 bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-600 hover:to-blue-500 text-white font-bold rounded-2xl transition-all shadow-lg shadow-blue-500/20 active:scale-95 text-sm"
+                    className="px-8 py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-bold rounded-2xl transition-all shadow-lg shadow-[#E53935]/20 active:scale-95 text-sm cursor-pointer"
                   >
                     Search Videos
                   </button>
@@ -446,15 +446,15 @@ export default function WorkoutVideos() {
 
                 {/* Live Suggestions Dropdown */}
                 {showSuggestions && suggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50">
+                  <div className="absolute left-0 right-0 mt-2 bg-[#121216] border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden z-50">
                     {suggestions.map((item, id) => (
                       <button
                         key={id}
                         type="button"
                         onClick={() => handleSuggestionClick(item.replace("...", ""))}
-                        className="w-full text-left px-5 py-3 hover:bg-slate-50 text-slate-700 border-b border-slate-100 last:border-none text-xs font-semibold flex items-center gap-2.5 transition-colors"
+                        className="w-full text-left px-5 py-3 hover:bg-[#18181D] text-neutral-300 border-b border-neutral-800 last:border-none text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer"
                       >
-                        <Search className="w-3.5 h-3.5 text-slate-400" />
+                        <Search className="w-3.5 h-3.5 text-neutral-500" />
                         {item}
                       </button>
                     ))}
@@ -464,7 +464,7 @@ export default function WorkoutVideos() {
 
               {/* Advanced Tags Ribbon */}
               <div className="space-y-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                <span className="text-xs font-bold uppercase tracking-wider text-neutral-400 block">
                   Quick Targeted Filter Tags
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -472,10 +472,10 @@ export default function WorkoutVideos() {
                     <button
                       key={f.value}
                       onClick={() => handleFilterToggle(f.value)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                         selectedFilter === f.value
-                          ? "bg-blue-600 border-blue-600 text-white shadow-md font-extrabold"
-                          : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                          ? "bg-[#E53935] border-[#E53935] text-white shadow-md font-extrabold"
+                          : "bg-[#121216] border-neutral-800 text-neutral-300 hover:border-neutral-700 hover:text-white"
                       }`}
                     >
                       {f.label}
@@ -487,22 +487,22 @@ export default function WorkoutVideos() {
             </div>
 
             {/* Sticky Search History panel (Right) */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col justify-start">
-              <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 mb-4 flex items-center gap-2 border-b border-slate-100 pb-2">
-                <RotateCcw className="w-4 h-4 text-slate-500" />
+            <div className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-start">
+              <h3 className="text-sm font-extrabold uppercase tracking-wider text-white mb-4 flex items-center gap-2 border-b border-neutral-800 pb-2">
+                <RotateCcw className="w-4 h-4 text-[#F4D06F]" />
                 Recent History
               </h3>
               {!user ? (
                 <div className="text-center py-4">
-                  <p className="text-xs text-slate-400 font-semibold mb-2">
+                  <p className="text-xs text-neutral-400 font-semibold mb-2">
                     Want to save your search log?
                   </p>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] text-neutral-500">
                     Sign in to track your exercises trail.
                   </p>
                 </div>
               ) : historyList.length === 0 ? (
-                <p className="text-xs text-slate-400 py-4 font-medium text-center">
+                <p className="text-xs text-neutral-500 py-4 font-medium text-center">
                   Your recent search list is empty.
                 </p>
               ) : (
@@ -514,15 +514,15 @@ export default function WorkoutVideos() {
                         setSearchQuery(item.query);
                         triggerSearch(item.query, selectedFilter);
                       }}
-                      className="group/history inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-blue-500/10 border border-slate-150:border-blue-500/20 text-xs font-semibold text-slate-600 hover:text-blue-600 cursor-pointer select-none transition-all"
+                      className="group/history inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#18181D] hover:bg-[#E53935]/15 border border-neutral-800 hover:border-[#E53935]/30 text-xs font-semibold text-neutral-300 hover:text-[#E53935] cursor-pointer select-none transition-all"
                     >
                       <span>{item.query}</span>
                       <button
                         onClick={(e) => deleteHistoryItem(e, item.id)}
-                        className="p-0.5 rounded-md hover:bg-slate-200 hover:text-rose-500"
+                        className="p-0.5 rounded-md hover:bg-neutral-800 hover:text-rose-400 cursor-pointer"
                         title="Delete query log"
                       >
-                        <X className="w-3 h-3 text-slate-400" />
+                        <X className="w-3 h-3 text-neutral-400" />
                       </button>
                     </div>
                   ))}
@@ -533,15 +533,15 @@ export default function WorkoutVideos() {
 
           {/* Popular Categories Dashboard Grid */}
           {!searchQuery && !selectedFilter && (
-            <div className="bg-slate-100/50 border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-6">
-              <div className="flex justify-between items-center pb-4 border-b border-slate-200">
+            <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6">
+              <div className="flex justify-between items-center pb-4 border-b border-neutral-800">
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-blue-500" />
-                  <h2 className="text-lg font-bold tracking-tight text-slate-900">
+                  <TrendingUp className="w-5 h-5 text-[#E53935]" />
+                  <h2 className="text-lg font-bold tracking-tight text-white">
                     Popular Suggested Channels & Routines
                   </h2>
                 </div>
-                <span className="text-xs font-bold text-slate-400 uppercase">
+                <span className="text-xs font-bold text-[#F4D06F] uppercase">
                   Discover Now
                 </span>
               </div>
@@ -554,16 +554,16 @@ export default function WorkoutVideos() {
                       setSelectedFilter(p.filter);
                       triggerSearch(p.term, p.filter);
                     }}
-                    className="flex flex-col text-left p-5 rounded-2xl bg-white hover:bg-gradient-to-br hover:from-blue-600 hover:to-blue-700 hover:text-white border border-slate-150 hover:border-transparent transition-all group/pop relative overflow-hidden cursor-pointer shadow-sm shadow-black/[0.02]"
+                    className="flex flex-col text-left p-5 rounded-2xl bg-[#18181D] hover:bg-[#E53935] text-white border border-neutral-800 hover:border-[#E53935] transition-all group/pop relative overflow-hidden cursor-pointer shadow-sm"
                   >
-                    <div className="absolute top-0 right-0 h-16 w-16 bg-blue-500/5 group-hover/pop:bg-white/10 blur-xl rounded-full translate-x-4 -translate-y-4" />
-                    <span className="text-xs font-bold text-blue-500 group-hover/pop:text-blue-200 uppercase tracking-widest leading-none mb-1 block">
+                    <div className="absolute top-0 right-0 h-16 w-16 bg-[#E53935]/10 group-hover/pop:bg-white/10 blur-xl rounded-full translate-x-4 -translate-y-4" />
+                    <span className="text-xs font-bold text-[#F4D06F] group-hover/pop:text-white/90 uppercase tracking-widest leading-none mb-1 block">
                       {p.filter}
                     </span>
-                    <h4 className="text-sm font-extrabold tracking-tight text-slate-800 group-hover/pop:text-white line-clamp-1 mb-2">
+                    <h4 className="text-sm font-extrabold tracking-tight text-white line-clamp-1 mb-2">
                       {p.term}
                     </h4>
-                    <span className="text-xs text-slate-450 group-hover/pop:text-slate-250 flex items-center gap-1.5 mt-auto">
+                    <span className="text-xs text-neutral-400 group-hover/pop:text-white/90 flex items-center gap-1.5 mt-auto">
                       {p.subtitle}
                       <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover/pop:opacity-100 translate-x-[-4px] group-hover/pop:translate-x-0 transition-all" />
                     </span>
@@ -576,11 +576,11 @@ export default function WorkoutVideos() {
           {/* Videos Grid Listing Area */}
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold tracking-tight text-slate-800 flex items-center gap-2">
+              <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
                 {loading ? "Searching indices..." : searchQuery || selectedFilter ? "Search Matches" : "Trending Workout Videos"}
               </h2>
               {videos.length > 0 && (
-                <span className="text-xs font-bold text-slate-450">
+                <span className="text-xs font-bold text-neutral-400">
                   {videos.length} videos found
                 </span>
               )}
@@ -589,29 +589,29 @@ export default function WorkoutVideos() {
             {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {[...Array(6)].map((_, idx) => (
-                  <div key={idx} className="bg-white border border-slate-200 rounded-3xl p-4 space-y-4 shadow-sm animate-pulse">
-                    <div className="w-full h-48 rounded-2xl bg-slate-200" />
-                    <div className="h-4 w-3/4 rounded bg-slate-200" />
-                    <div className="h-3 w-1/2 rounded bg-slate-200" />
+                  <div key={idx} className="bg-[#121216] border border-neutral-800 rounded-3xl p-4 space-y-4 shadow-sm animate-pulse">
+                    <div className="w-full h-48 rounded-2xl bg-[#18181D]" />
+                    <div className="h-4 w-3/4 rounded bg-[#18181D]" />
+                    <div className="h-3 w-1/2 rounded bg-[#18181D]" />
                     <div className="flex justify-between items-center pt-2">
-                      <div className="h-3 w-1/4 rounded bg-slate-200" />
-                      <div className="h-8 w-24 rounded-xl bg-slate-200" />
+                      <div className="h-3 w-1/4 rounded bg-[#18181D]" />
+                      <div className="h-8 w-24 rounded-xl bg-[#18181D]" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : videos.length === 0 ? (
-              <div className="text-center bg-white border border-slate-200 rounded-3xl py-16 px-4">
-                <Search className="w-12 h-12 text-slate-350 mx-auto mb-4 stroke-1" />
-                <h3 className="text-lg font-bold text-slate-805 mb-1">
+              <div className="text-center bg-[#121216] border border-neutral-800 rounded-3xl py-16 px-4">
+                <Search className="w-12 h-12 text-neutral-600 mx-auto mb-4 stroke-1" />
+                <h3 className="text-lg font-bold text-white mb-1">
                   No matching videos located
                 </h3>
-                <p className="text-sm text-slate-500 max-w-sm mx-auto mb-6">
+                <p className="text-sm text-neutral-400 max-w-sm mx-auto mb-6">
                   Verify your filter settings or spelling of items. Click clear to reload standard recommendations.
                 </p>
                 <button
                   onClick={handleClearSearch}
-                  className="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs"
+                  className="px-6 py-2.5 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white rounded-xl font-bold text-xs cursor-pointer"
                 >
                   Reset Recommendations
                 </button>
@@ -623,10 +623,10 @@ export default function WorkoutVideos() {
                   return (
                     <div
                       key={video.id}
-                      className="group bg-white border border-slate-200 rounded-3xl p-4 flex flex-col justify-between hover:border-blue-500/30 hover:shadow-xl:bg-slate-910 transition-all duration-300 relative"
+                      className="group bg-[#121216] border border-neutral-800 rounded-3xl p-4 flex flex-col justify-between hover:border-[#E53935]/50 hover:bg-[#18181D] transition-all duration-300 relative"
                     >
                       {/* Image Box */}
-                      <div className="relative overflow-hidden rounded-2xl bg-slate-100 aspect-video mb-4 shadow">
+                      <div className="relative overflow-hidden rounded-2xl bg-[#111] aspect-video mb-4 shadow border border-neutral-800">
                         {video.thumbnail && video.thumbnail.trim() !== "" ? (
                           <img
                             src={video.thumbnail}
@@ -637,32 +637,32 @@ export default function WorkoutVideos() {
                             className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
                           />
                         ) : null}
-                        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300">
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300">
                           <button
                             onClick={() => setCurrentVideo(video)}
-                            className="h-12 w-12 rounded-full bg-blue-600 hover:bg-blue-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/40 transform scale-90 group-hover:scale-100 transition-all duration-300 cursor-pointer"
+                            className="h-12 w-12 rounded-full bg-[#E53935] hover:bg-[#C62828] flex items-center justify-center text-white shadow-lg shadow-[#E53935]/40 transform scale-90 group-hover:scale-100 transition-all duration-300 cursor-pointer"
                           >
                             <Play className="w-5 h-5 ml-1 fill-white" />
                           </button>
                         </div>
                         
                         {/* Duration badge */}
-                        <div className="absolute bottom-2.5 right-2.5 bg-black/75 px-2 py-1 rounded-md text-[10px] font-bold text-white tracking-wider flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-300" />
+                        <div className="absolute bottom-2.5 right-2.5 bg-black/80 px-2 py-1 rounded-md text-[10px] font-bold text-white tracking-wider flex items-center gap-1 border border-white/10">
+                          <Clock className="w-3 h-3 text-neutral-300" />
                           {video.duration}
                         </div>
 
                         {/* Favorite Star badge */}
                         <button
                           onClick={() => toggleFavoriteVideo(video)}
-                          className={`absolute top-2.5 right-2.5 p-2 rounded-full border border-black/10 shadow-md transition-all active:scale-90 ${
+                          className={`absolute top-2.5 right-2.5 p-2 rounded-full border shadow-md transition-all active:scale-90 cursor-pointer ${
                             isSaved 
-                              ? "bg-amber-400 text-slate-950 border-amber-300 fill-slate-950" 
-                              : "bg-black/40 hover:bg-black/60 text-white hover:text-amber-400"
+                              ? "bg-[#D4AF37] text-black border-[#F4D06F]" 
+                              : "bg-black/60 hover:bg-black/80 text-white hover:text-[#F4D06F] border-white/15"
                           }`}
                           title="Favorite this workout"
                         >
-                          <Star className="w-4 h-4" />
+                          <Star className={`w-4 h-4 ${isSaved ? "fill-black" : ""}`} />
                         </button>
                       </div>
 
@@ -670,21 +670,21 @@ export default function WorkoutVideos() {
                       <div className="flex-1 flex flex-col justify-start">
                         <h3
                           onClick={() => setCurrentVideo(video)}
-                          className="text-sm font-extrabold tracking-tight text-slate-850 hover:text-blue-600 line-clamp-2 mb-2 leading-snug cursor-pointer transition-colors"
+                          className="text-sm font-extrabold tracking-tight text-white hover:text-[#E53935] line-clamp-2 mb-2 leading-snug cursor-pointer transition-colors"
                           title={video.title}
                         >
                           {video.title}
                         </h3>
-                        <p className="text-xs text-slate-505 font-bold flex items-center gap-1 mb-3">
+                        <p className="text-xs text-neutral-400 font-bold flex items-center gap-1 mb-3">
                           {video.channelTitle}
                           {(video.channelTitle.includes("Athlean-X") || video.channelTitle.includes("Nippard") || video.channelTitle.includes("Reif")) && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 fill-blue-500/10 inline" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#F4D06F] inline" />
                           )}
                         </p>
                       </div>
 
                       {/* Statistics Footer */}
-                      <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-4 text-[10px] font-bold text-slate-400">
+                      <div className="flex items-center justify-between border-t border-neutral-800 pt-3 mt-4 text-[10px] font-bold text-neutral-500">
                         <span className="flex items-center gap-1">
                           <Eye className="w-3.5 h-3.5" />
                           {video.viewCount}
@@ -707,26 +707,26 @@ export default function WorkoutVideos() {
       {activeTab === "favorites" && (
         <div className="space-y-6">
           <div className="flex justify-between items-center">
-            <h2 className="text-xl font-bold tracking-tight text-slate-850">
+            <h2 className="text-xl font-bold tracking-tight text-white">
               My Saved Workout Videos
             </h2>
-            <span className="text-xs font-bold text-slate-450">
+            <span className="text-xs font-bold text-neutral-400">
               {favoritesList.length} total saved
             </span>
           </div>
 
           {favoritesList.length === 0 ? (
-            <div className="text-center bg-white border border-slate-200 rounded-3xl py-16 px-4">
-              <Star className="w-12 h-12 text-amber-500 fill-amber-500/10 mx-auto mb-4 stroke-1" />
-              <h3 className="text-lg font-bold text-slate-805 mb-1">
+            <div className="text-center bg-[#121216] border border-neutral-800 rounded-3xl py-16 px-4">
+              <Star className="w-12 h-12 text-[#F4D06F] fill-[#F4D06F]/15 mx-auto mb-4 stroke-1" />
+              <h3 className="text-lg font-bold text-white mb-1">
                 Pinboard is clear
               </h3>
-              <p className="text-sm text-slate-500 max-w-sm mx-auto mb-6">
+              <p className="text-sm text-neutral-400 max-w-sm mx-auto mb-6">
                 Save time by saving workout logs or guides that match your requirements. Simply tap the star icon on any video to bookmark it here.
               </p>
               <button
                 onClick={() => setActiveTab("search")}
-                className="px-6 py-2.5 bg-blue-600 hover:bg-blue-550 text-white rounded-xl font-bold text-xs shadow"
+                className="px-6 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl font-bold text-xs shadow cursor-pointer"
               >
                 Go to Search Hub
               </button>
@@ -736,10 +736,10 @@ export default function WorkoutVideos() {
               {favoritesList.map((video) => (
                 <div
                   key={video.id}
-                  className="group bg-white border border-slate-200 rounded-3xl p-4 flex flex-col justify-between hover:border-blue-500/30 hover:shadow-xl:bg-slate-910 transition-all duration-300 relative"
+                  className="group bg-[#121216] border border-neutral-800 rounded-3xl p-4 flex flex-col justify-between hover:border-[#E53935]/50 hover:bg-[#18181D] transition-all duration-300 relative"
                 >
                   {/* Image Box */}
-                  <div className="relative overflow-hidden rounded-2xl bg-slate-100 aspect-video mb-4 shadow">
+                  <div className="relative overflow-hidden rounded-2xl bg-[#111] aspect-video mb-4 shadow border border-neutral-800">
                     {video.thumbnail && video.thumbnail.trim() !== "" ? (
                       <img
                         src={video.thumbnail}
@@ -750,10 +750,10 @@ export default function WorkoutVideos() {
                         className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
                       />
                     ) : null}
-                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300">
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-300">
                       <button
                         onClick={() => setCurrentVideo(video as any)}
-                        className="h-12 w-12 rounded-full bg-blue-600 hover:bg-blue-550 flex items-center justify-center text-white font-bold cursor-pointer transition-all scale-95 hover:scale-100"
+                        className="h-12 w-12 rounded-full bg-[#E53935] hover:bg-[#C62828] flex items-center justify-center text-white font-bold cursor-pointer transition-all scale-95 hover:scale-100"
                       >
                         <Play className="w-5 h-5 ml-1 fill-white" />
                       </button>
@@ -762,14 +762,14 @@ export default function WorkoutVideos() {
                     {/* Bookmarked label / delete overlay */}
                     <button
                       onClick={() => toggleFavoriteVideo(video as any)}
-                      className="absolute top-2.5 right-2.5 p-2 rounded-full bg-amber-400 text-slate-950 border border-amber-300 shadow-md active:scale-90 select-none cursor-pointer hover:bg-rose-500 hover:border-rose-400 hover:text-white"
+                      className="absolute top-2.5 right-2.5 p-2 rounded-full bg-[#D4AF37] text-black border border-[#F4D06F] shadow-md active:scale-90 select-none cursor-pointer hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
                       title="Remove from favorites"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
 
                     {/* Duration */}
-                    <div className="absolute bottom-2.5 right-2.5 bg-black/75 px-2 py-1 rounded-md text-[10px] font-bold text-white">
+                    <div className="absolute bottom-2.5 right-2.5 bg-black/80 px-2 py-1 rounded-md text-[10px] font-bold text-white border border-white/10">
                       {video.duration}
                     </div>
                   </div>
@@ -778,17 +778,17 @@ export default function WorkoutVideos() {
                   <div className="flex-1 flex flex-col justify-start">
                     <h3
                       onClick={() => setCurrentVideo(video as any)}
-                      className="text-sm font-extrabold tracking-tight text-slate-850 hover:text-blue-600 line-clamp-2 mb-2 cursor-pointer transition-colors"
+                      className="text-sm font-extrabold tracking-tight text-white hover:text-[#E53935] line-clamp-2 mb-2 cursor-pointer transition-colors"
                     >
                       {video.title}
                     </h3>
-                    <p className="text-xs text-slate-500 font-bold mb-3">
+                    <p className="text-xs text-neutral-400 font-bold mb-3">
                       {video.channelTitle}
                     </p>
                   </div>
 
                   {/* Statistics */}
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-3 mt-4 text-[10px] font-bold text-slate-400">
+                  <div className="flex items-center justify-between border-t border-neutral-800 pt-3 mt-4 text-[10px] font-bold text-neutral-500">
                     <span className="flex items-center gap-1">
                       <Eye className="w-3.5 h-3.5" />
                       {video.viewCount}
@@ -811,18 +811,18 @@ export default function WorkoutVideos() {
           
           {/* Backdrop screen filter lock */}
           <div 
-            className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
+            className="absolute inset-0 bg-black/85 backdrop-blur-md transition-opacity"
             onClick={() => setCurrentVideo(null)}
           />
 
           {/* Player Modal Shell */}
-          <div className="relative bg-white border border-slate-100 rounded-3xl overflow-hidden max-w-4xl w-full mx-auto aspect-video sm:aspect-auto sm:h-auto z-10 flex flex-col shadow-2xl animate-scale-up">
+          <div className="relative bg-[#121216] border border-neutral-800 rounded-3xl overflow-hidden max-w-4xl w-full mx-auto aspect-video sm:aspect-auto sm:h-auto z-10 flex flex-col shadow-2xl animate-scale-up">
             
             {/* Top Close bar */}
             <div className="absolute top-4 right-4 z-20">
               <button
                 onClick={() => setCurrentVideo(null)}
-                className="p-2 sm:p-2.5 rounded-full bg-black/60 hover:bg-black/90 text-white cursor-pointer transition-colors border border-white/15 shadow"
+                className="p-2 sm:p-2.5 rounded-full bg-black/70 hover:bg-[#E53935] text-white cursor-pointer transition-colors border border-white/15 shadow"
                 title="Exit video player"
               >
                 <X className="w-5 h-5" />
@@ -838,12 +838,12 @@ export default function WorkoutVideos() {
             </div>
 
             {/* Bottom Title bar details */}
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row justify-between gap-4">
+            <div className="p-6 bg-[#18181D] border-t border-neutral-800 flex flex-col sm:flex-row justify-between gap-4">
               <div className="flex-1">
-                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mb-1.5 leading-snug line-clamp-1">
+                <h2 className="text-base sm:text-lg font-extrabold text-white mb-1.5 leading-snug line-clamp-1">
                   {currentVideo.title}
                 </h2>
-                <span className="text-xs font-bold text-blue-600">
+                <span className="text-xs font-bold text-[#F4D06F]">
                   {currentVideo.channelTitle}
                 </span>
               </div>
@@ -853,21 +853,21 @@ export default function WorkoutVideos() {
                   href={`https://www.youtube.com/watch?v=${currentVideo.id}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 transition-all shadow-sm"
+                  className="px-4 py-2 text-xs font-bold rounded-xl border border-neutral-700 bg-[#121216] text-neutral-200 hover:bg-neutral-800 flex items-center gap-1.5 transition-all shadow-sm"
                   title="Open in YouTube tab"
                 >
-                  <ExternalLink className="w-3.5 h-3.5 text-red-600" />
+                  <ExternalLink className="w-3.5 h-3.5 text-[#E53935]" />
                   YouTube
                 </a>
                 <button
                   onClick={() => toggleFavoriteVideo(currentVideo)}
                   className={`px-4 py-2 text-xs font-bold rounded-xl border flex items-center gap-2 transition-all active:scale-95 cursor-pointer ${
                     favoritesList.some(f => f.videoId === currentVideo.id)
-                      ? "bg-amber-400 text-slate-950 border-amber-300"
-                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      ? "bg-[#D4AF37] text-black border-[#F4D06F]"
+                      : "bg-[#121216] text-neutral-200 border-neutral-700 hover:bg-neutral-800"
                   }`}
                 >
-                  <Star className={`w-4 h-4 ${favoritesList.some(f => f.videoId === currentVideo.id) ? "fill-slate-950" : ""}`} />
+                  <Star className={`w-4 h-4 ${favoritesList.some(f => f.videoId === currentVideo.id) ? "fill-black" : ""}`} />
                   {favoritesList.some(f => f.videoId === currentVideo.id) ? "Favorited" : "Save Favorite"}
                 </button>
               </div>
@@ -879,8 +879,8 @@ export default function WorkoutVideos() {
 
       {/* Floating Snappy Notification Toast */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl border border-slate-800 shadow-xl flex items-center gap-2 text-xs font-bold animate-slide-in">
-          <Sparkles className="w-4 h-4 text-blue-400" />
+        <div className="fixed bottom-6 right-6 z-50 bg-[#121216] text-white px-5 py-3 rounded-2xl border border-[#D4AF37]/40 shadow-xl flex items-center gap-2 text-xs font-bold animate-slide-in">
+          <Sparkles className="w-4 h-4 text-[#F4D06F]" />
           {toastMessage}
         </div>
       )}

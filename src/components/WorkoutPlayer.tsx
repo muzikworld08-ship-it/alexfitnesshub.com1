@@ -566,29 +566,32 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
         )}
 
         {phase === "work" && (
-          <div className="grid lg:grid-cols-12 gap-8 items-stretch">
-            {/* Left Box: Animated Demonstration */}
-            <div className="lg:col-span-7 flex flex-col justify-between p-5 bg-slate-900 border border-slate-800 rounded-3xl shadow-lg min-h-[400px]">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+            {/* Left Box: Large Aspect-Preserved Animated Demonstration */}
+            <div className="lg:col-span-7 flex flex-col justify-between p-4 sm:p-5 bg-[#121216] border border-neutral-800 rounded-3xl shadow-2xl min-h-[420px]">
+              <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse" />
-                  <span className="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">ACTIVE BIOMECHANIC FEED</span>
+                  <span className="h-2 w-2 rounded-full bg-[#E53935] animate-pulse" />
+                  <span className="text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-widest">ACTIVE BIOMECHANIC FEED</span>
                 </div>
-                <span className="text-[10px] font-mono text-emerald-400 font-black">SET {currentSet} OF {totalSets}</span>
+                <span className="text-[10px] font-mono text-[#D4AF37] font-black">SET {currentSet} OF {totalSets}</span>
               </div>
 
-              {/* Large GIF / Video / Custom Media */}
-              <div className="flex-1 my-6 flex items-center justify-center bg-slate-950 rounded-2xl overflow-hidden min-h-[220px] max-h-[360px] relative border border-slate-850">
+              {/* Large Aspect-Preserved GIF / Video / Custom Media */}
+              <div className="exercise-media flex-1 my-4 sm:my-5 flex items-center justify-center bg-[#111] rounded-[18px] overflow-hidden min-h-[280px] sm:min-h-[360px] max-h-[520px] relative border border-neutral-800">
                 {currentExercise ? (
                   <UnifiedExerciseMedia 
                     exerciseId={currentExercise.id} 
-                    exerciseName={currentExercise.name}
+                    exerciseName={currentExercise.name} 
                     mediaUrl={currentExercise.gifUrl || (currentExercise as any).customMediaUrl}
                     className="w-full h-full object-contain"
+                    aspectClass="min-h-[280px] sm:min-h-[360px]"
+                    showControls={true}
+                    showFullscreenButton={true}
                   />
                 ) : (
-                  <div className="flex flex-col items-center gap-2 text-slate-500">
-                    <Activity className="w-8 h-8 text-[#C0392B] animate-pulse" />
+                  <div className="flex flex-col items-center gap-2 text-neutral-500">
+                    <Activity className="w-8 h-8 text-[#E53935] animate-pulse" />
                     <span className="text-[10px] font-mono">LOADING PREVIEW</span>
                   </div>
                 )}
@@ -598,7 +601,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
                 const liveFormInstr = sanitizeFormInstructions(currentExercise?.formInstructions);
                 if (!liveFormInstr) return null;
                 return (
-                  <div className="mb-3 p-3.5 rounded-xl bg-black border border-slate-800 border-l-4 border-l-[#E53935] text-left space-y-1">
+                  <div className="mb-3 p-3.5 rounded-xl bg-black border border-neutral-800 border-l-4 border-l-[#E53935] text-left space-y-1">
                     <span className="text-[10px] font-mono font-black text-[#E53935] uppercase tracking-widest block">
                       {PUBLIC_INSTRUCTIONS_HEADING}
                     </span>
@@ -610,11 +613,11 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
               })()}
 
               {/* Tips */}
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-850 flex items-start gap-3">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-[#0B0B0F] border border-neutral-800 flex items-start gap-3">
+                <Sparkles className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
                 <div className="text-left">
-                  <span className="text-[8px] font-mono font-bold text-amber-400 uppercase tracking-wider block">COACHING ADVICE</span>
-                  <p className="text-[11px] text-slate-300 leading-normal">{currentExercise?.trainerTips || "Focus closely on active mind-muscle connection. Keep tension on the target fibers rather than neighboring joints."}</p>
+                  <span className="text-[8px] font-mono font-bold text-[#D4AF37] uppercase tracking-wider block">COACHING ADVICE</span>
+                  <p className="text-[11px] text-neutral-300 leading-normal">{currentExercise?.trainerTips || "Focus closely on active mind-muscle connection. Keep tension on the target fibers rather than neighboring joints."}</p>
                 </div>
               </div>
             </div>

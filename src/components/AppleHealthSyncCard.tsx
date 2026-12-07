@@ -88,27 +88,27 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
 
   return (
     <>
-      <div className={`rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-sm relative overflow-hidden text-left ${className}`}>
+      <div className={`rounded-3xl border border-neutral-800 bg-[#121216] p-5 sm:p-6 shadow-xl relative overflow-hidden text-left ${className}`}>
         {/* Subtle Ambient Background Highlight */}
-        <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-rose-500/10 via-amber-500/5 to-transparent rounded-full filter blur-2xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-br from-[#E53935]/15 via-[#D4AF37]/5 to-transparent rounded-full filter blur-2xl pointer-events-none" />
 
         {/* Top Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 relative z-10">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 to-red-600 flex items-center justify-center text-white shadow-md shadow-rose-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#E53935] to-[#C62828] flex items-center justify-center text-white shadow-md shadow-red-900/30">
               <Heart className="w-5 h-5 fill-current" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black uppercase tracking-tight text-slate-900 font-sans">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-black uppercase tracking-tight text-white font-sans">
                   Apple Health & Web Health API
                 </h3>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   {webApiDetected ? "Web Health API Active" : "HealthKit Sync Active"}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[11px] text-neutral-400 font-medium">
                 Real-time biological step counter and active calorie synchronization.
               </p>
             </div>
@@ -119,10 +119,10 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
               type="button"
               onClick={handleSyncNow}
               disabled={isSyncing}
-              className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+              className="px-3.5 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer shadow-xs"
               title="Synchronize latest metrics from Apple Health / Web Health API"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-rose-400" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-white" : ""}`} />
               <span>{isSyncing ? "Syncing..." : "Sync Health"}</span>
             </button>
             <button
@@ -133,7 +133,7 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
                 setCustomGoalInput(String(healthData.stepGoal));
                 setShowModal(true);
               }}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+              className="p-2 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer"
               title="Calibrate Apple Health Metrics & Target Goals"
             >
               <Settings className="w-4 h-4" />
@@ -143,8 +143,8 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
 
         {/* Feedback Alert */}
         {syncFeedback && (
-          <div className="mb-4 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2 animate-fadeIn">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="mb-4 p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2 animate-fadeIn">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{syncFeedback}</span>
           </div>
         )}
@@ -152,81 +152,81 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
         {/* 3-Column Core Metrics Showcase */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-10">
           {/* 1. Daily Step Count */}
-          <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col justify-between">
+          <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Footprints className="w-3.5 h-3.5 text-rose-500" />
+              <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+                <Footprints className="w-3.5 h-3.5 text-[#E53935]" />
                 Daily Step Count
               </span>
-              <span className="text-[10px] font-mono font-bold text-slate-600">
+              <span className="text-[10px] font-mono font-bold text-[#D4AF37]">
                 {stepPercentage}%
               </span>
             </div>
             <div className="space-y-1">
-              <div className="text-2xl font-black text-slate-950 font-sans tracking-tight">
+              <div className="text-2xl font-black text-white font-sans tracking-tight">
                 {healthData.steps.toLocaleString()}
               </div>
-              <div className="text-[10px] text-slate-500 font-medium">
+              <div className="text-[10px] text-neutral-400 font-medium">
                 Goal: {healthData.stepGoal.toLocaleString()} steps
               </div>
             </div>
             {/* Visual Progress Bar */}
-            <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden mt-3">
+            <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden mt-3">
               <div 
-                className="bg-gradient-to-r from-rose-500 to-red-600 h-full rounded-full transition-all duration-500"
+                className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] h-full rounded-full transition-all duration-500"
                 style={{ width: `${stepPercentage}%` }}
               />
             </div>
           </div>
 
           {/* 2. Active Calories Burned */}
-          <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col justify-between">
+          <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-amber-500" />
+              <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5 text-[#D4AF37]" />
                 Active Calories
               </span>
-              <span className="text-[10px] font-mono font-bold text-slate-600">
+              <span className="text-[10px] font-mono font-bold text-[#D4AF37]">
                 {caloriePercentage}%
               </span>
             </div>
             <div className="space-y-1">
-              <div className="text-2xl font-black text-slate-950 font-sans tracking-tight">
-                {healthData.activeCalories} <span className="text-xs font-bold text-slate-500">kcal</span>
+              <div className="text-2xl font-black text-white font-sans tracking-tight">
+                {healthData.activeCalories} <span className="text-xs font-bold text-neutral-400">kcal</span>
               </div>
-              <div className="text-[10px] text-slate-500 font-medium">
+              <div className="text-[10px] text-neutral-400 font-medium">
                 Active Energy Target: {healthData.calorieGoal} kcal
               </div>
             </div>
             {/* Visual Progress Bar */}
-            <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden mt-3">
+            <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden mt-3">
               <div 
-                className="bg-gradient-to-r from-amber-500 to-orange-500 h-full rounded-full transition-all duration-500"
+                className="bg-gradient-to-r from-[#D4AF37] to-amber-500 h-full rounded-full transition-all duration-500"
                 style={{ width: `${caloriePercentage}%` }}
               />
             </div>
           </div>
 
           {/* 3. Distance & Sync Footprint */}
-          <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col justify-between">
+          <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-mono font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-blue-500" />
+              <span className="text-[10px] font-mono font-black uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5 text-sky-400" />
                 Distance Walked
               </span>
-              <span className="text-[10px] font-mono font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded">
                 Verified
               </span>
             </div>
             <div className="space-y-1">
-              <div className="text-2xl font-black text-slate-950 font-sans tracking-tight">
-                {healthData.distanceKm} <span className="text-xs font-bold text-slate-500">KM</span>
+              <div className="text-2xl font-black text-white font-sans tracking-tight">
+                {healthData.distanceKm} <span className="text-xs font-bold text-neutral-400">KM</span>
               </div>
-              <div className="text-[10px] text-slate-500 font-medium truncate">
+              <div className="text-[10px] text-neutral-400 font-medium truncate">
                 Source: {healthData.syncSource}
               </div>
             </div>
-            <div className="text-[9px] font-mono text-slate-400 mt-3 truncate">
+            <div className="text-[9px] font-mono text-neutral-500 mt-3 truncate">
               Last Synced: {new Date(healthData.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </div>
           </div>
@@ -235,21 +235,21 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
 
       {/* Manual Calibration & Configuration Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 text-left relative">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-[#121216] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-neutral-800 space-y-5 text-left relative">
+            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 flex items-center justify-center">
                   <Heart className="w-4 h-4 fill-current" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-black text-slate-900 uppercase">Apple Health Sync Calibration</h4>
-                  <p className="text-[10px] text-slate-500">Configure Web Health API metrics & daily goals</p>
+                  <h4 className="text-sm font-black text-white uppercase">Apple Health Sync Calibration</h4>
+                  <p className="text-[10px] text-neutral-400">Configure Web Health API metrics & daily goals</p>
                 </div>
               </div>
               <button 
                 onClick={() => setShowModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                className="p-1.5 text-neutral-400 hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -257,7 +257,7 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
 
             <form onSubmit={handleSaveCalibration} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
+                <label className="text-xs font-bold text-neutral-300 block mb-1">
                   Today's Step Count (Apple Health)
                 </label>
                 <input
@@ -266,14 +266,14 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
                   max="100000"
                   value={customStepsInput}
                   onChange={(e) => setCustomStepsInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-rose-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-700 bg-[#0B0B0F] text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
                   placeholder="e.g. 10450"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
+                <label className="text-xs font-bold text-neutral-300 block mb-1">
                   Active Calories Burned (kcal)
                 </label>
                 <input
@@ -282,14 +282,14 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
                   max="10000"
                   value={customCaloriesInput}
                   onChange={(e) => setCustomCaloriesInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-rose-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-700 bg-[#0B0B0F] text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
                   placeholder="e.g. 520"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
+                <label className="text-xs font-bold text-neutral-300 block mb-1">
                   Daily Step Goal
                 </label>
                 <input
@@ -299,7 +299,7 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
                   step="500"
                   value={customGoalInput}
                   onChange={(e) => setCustomGoalInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-rose-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-700 bg-[#0B0B0F] text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
                   placeholder="10000"
                   required
                 />
@@ -309,13 +309,13 @@ export const AppleHealthSyncCard: React.FC<AppleHealthSyncCardProps> = ({ onNavi
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-neutral-700 text-neutral-300 text-xs font-bold hover:bg-neutral-800 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 text-white text-xs font-black uppercase tracking-wider shadow-md shadow-rose-500/20 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider shadow-md shadow-red-900/30 cursor-pointer"
                 >
                   Save & Synchronize
                 </button>

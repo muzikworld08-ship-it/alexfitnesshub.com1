@@ -158,6 +158,8 @@ export async function recordDailyWorkoutCompletionAsync(options: {
   userEmail?: string;
 }): Promise<{
   success: boolean;
+  syncPending?: boolean;
+  error?: string;
   state: ProgramWaitState;
   isDuplicate?: boolean;
   message?: string;
@@ -222,7 +224,7 @@ export async function recordDailyWorkoutCompletionAsync(options: {
       })
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 409 || data.isDuplicate) {
         return {
@@ -232,6 +234,13 @@ export async function recordDailyWorkoutCompletionAsync(options: {
           message: data.message || `Workout for Day ${completedDay} was already completed.`
         };
       }
+      return {
+        success: false,
+        syncPending: true,
+        error: data?.error || `Server returned ${res.status}`,
+        state: localState,
+        message: `Day ${completedDay} saved locally; cloud sync pending retry.`
+      };
     }
 
     if (data.nextUnlockAt) {
@@ -241,15 +250,18 @@ export async function recordDailyWorkoutCompletionAsync(options: {
 
     return {
       success: true,
+      syncPending: false,
       state: localState,
       message: `Congratulations! Day ${completedDay} completed. Mandatory ${waitHours}-hour cooldown active.`
     };
-  } catch (serverErr) {
+  } catch (serverErr: any) {
     console.warn("Backend completion dispatch failed, local cooldown maintained:", serverErr);
     return {
-      success: true,
+      success: false,
+      syncPending: true,
+      error: serverErr?.message || "Network error during cloud completion sync",
       state: localState,
-      message: `Day ${completedDay} completed locally. Recovery window active.`
+      message: `Day ${completedDay} saved offline; awaiting cloud sync confirmation.`
     };
   }
 }

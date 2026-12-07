@@ -41,6 +41,15 @@ import EditWorkoutDrillModal from "./EditWorkoutDrillModal";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { subscribeScheduleOverrides } from "../../utils/scheduleOverridesStore";
 import { sanitizeFormInstructions, resolveExerciseFormInstructions } from "../../utils/formInstructions";
+import { CloudSyncStatusBadge } from "../CloudSyncStatusBadge";
+import { AdminMemberScheduleManager } from "./AdminMemberScheduleManager";
+import {
+  ActivityType,
+  normalizeActivityType,
+  saveProgramScheduleSlot,
+  VALID_ACTIVITY_TYPES
+} from "../../services/firestoreScheduleSync";
+import { CORE_PROGRAM_CATALOG } from "../../services/universalSchedulingEngine";
 
 interface CardioProtocolState {
   isCardio: boolean;
@@ -235,7 +244,8 @@ export default function AdminWorkoutChallengeEngine() {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [editingExercise, setEditingExercise] = useState<ChallengeExerciseItem | null>(null);
 
-  // Cardio State
+  // Cardio & Activity Type State
+  const [dayActivityType, setDayActivityType] = useState<ActivityType>("WORKOUT");
   const [cardioState, setCardioState] = useState<CardioProtocolState>({
     isCardio: false,
     type: "Zone 2 Outdoor Running",
@@ -627,9 +637,20 @@ export default function AdminWorkoutChallengeEngine() {
 
   // Sync state whenever selected day, cycle, or override changes
   useEffect(() => {
-    const isCardio = currentDayOverride?.isCardioOnly !== undefined 
-      ? currentDayOverride.isCardioOnly 
-      : !!baseDayPlan.meta.isCardioOnly;
+    const resolvedAct: ActivityType = currentDayOverride?.activityType
+      ? normalizeActivityType(currentDayOverride.activityType)
+      : currentDayOverride?.isRestDay || baseDayPlan.meta.isRestDay
+      ? "REST"
+      : currentDayOverride?.isCardioOnly || baseDayPlan.meta.isCardioOnly
+      ? "CARDIO"
+      : "WORKOUT";
+    setDayActivityType(resolvedAct);
+
+    const isCardio = resolvedAct === "CARDIO" || resolvedAct === "COMBINED" || (
+      currentDayOverride?.isCardioOnly !== undefined
+        ? currentDayOverride.isCardioOnly
+        : !!baseDayPlan.meta.isCardioOnly
+    );
 
     const cardioDist = currentDayOverride?.cardioDistance || baseDayPlan.meta.cardioDistance || "5.0 - 10.0 KM";
 
@@ -1529,25 +1550,33 @@ export default function AdminWorkoutChallengeEngine() {
         savedLevels.intermediate = selectedDifficultyLevel === "intermediate" ? stampedActive : existingInter;
       }
 
+      const isPureCardio = dayActivityType === "CARDIO";
+      const isRest = dayActivityType === "REST";
+      const isUnassigned = dayActivityType === "UNASSIGNED";
+      const isCardioCombined = dayActivityType === "COMBINED";
+      const hasNoLiftingDrills = isPureCardio || isRest || isUnassigned;
+
       const dayData: any = {
+        activityType: dayActivityType,
         title: splitTitle,
         category: splitCategory,
         focus: splitCategory,
         targetMuscles: splitMuscles.split(",").map(m => m.trim()).filter(Boolean),
-        isCardioOnly: cardioState.isCardio,
+        isRestDay: isRest,
+        isCardioOnly: isPureCardio,
         cardioDistance: cardioState.distance,
         cardioType: cardioState.type,
         cardioGuidelines: cardioState.guidelines,
         estimatedDuration: cardioState.durationMinutes,
-        coachingNotes: cardioState.isCardio 
+        coachingNotes: (isPureCardio || isCardioCombined)
           ? `Admin Prescribed Cardio Engine: ${cardioState.distance} conversational pace.` 
           : "Execute with strict biomechanics and progressive overload.",
-        exercises: cardioState.isCardio ? [] : (selectedDifficultyLevel === "beginner" ? stampedActive : baselineList),
-        levels: savedLevels,
+        exercises: hasNoLiftingDrills ? [] : (selectedDifficultyLevel === "beginner" ? stampedActive : baselineList),
+        levels: hasNoLiftingDrills ? { beginner: [], intermediate: [], advanced: [] } : savedLevels,
         intermediateExplicitlyCleared,
-        beginnerExercises: savedLevels.beginner,
-        advancedExercises: savedLevels.advanced,
-        ...(savedLevels.intermediate !== undefined ? { intermediateExercises: savedLevels.intermediate } : {})
+        beginnerExercises: hasNoLiftingDrills ? [] : savedLevels.beginner,
+        advancedExercises: hasNoLiftingDrills ? [] : savedLevels.advanced,
+        ...(savedLevels.intermediate !== undefined ? { intermediateExercises: hasNoLiftingDrills ? [] : savedLevels.intermediate } : {})
       };
 
       const isHomeProgSave = selectedProgramId === "home_180" || selectedProgramId.startsWith("home_180");
@@ -1579,6 +1608,26 @@ export default function AdminWorkoutChallengeEngine() {
       const data = await res.json().catch(() => ({}));
       const computedCycle = ((effectiveDayNumber - 1) % 7) + 1;
       const isCycleMode = viewMode === "cycle" || applyToAllCycleWeeks;
+
+      // Also mirror granular slot directly via firestoreScheduleSync
+      saveProgramScheduleSlot(
+        targetProgKey,
+        isCycleMode ? `cycle_${computedCycle}` : `day_${effectiveDayNumber}`,
+        {
+          cycleDay: computedCycle,
+          dayNumber: effectiveDayNumber,
+          activityType: dayActivityType,
+          title: splitTitle,
+          category: splitCategory,
+          targetMuscles: dayData.targetMuscles,
+          exercises: dayData.exercises,
+          levels: dayData.levels,
+          cardioDistance: cardioState.distance,
+          cardioDurationMinutes: cardioState.durationMinutes,
+          cardioInstructions: cardioState.guidelines,
+          updatedBy: user?.email || "admin"
+        }
+      ).catch(() => {});
 
       let serverConfirmed = Boolean(res.ok && data?.success && data?.cloudSaved !== false && data?.firestoreOk !== false);
       let clientFallbackConfirmed = false;
@@ -1973,6 +2022,8 @@ export default function AdminWorkoutChallengeEngine() {
                 <span>{isVerifyingSync ? "Verifying..." : "Verify Live Sync"}</span>
               </button>
 
+              <CloudSyncStatusBadge />
+
               {deploymentInfo?.verifiedAt && (
                 <span className="text-[11px] text-neutral-500">
                   Last verified: {deploymentInfo.verifiedAt}
@@ -2105,6 +2156,30 @@ export default function AdminWorkoutChallengeEngine() {
 
       {/* Program Selector & Mode Tabs */}
       <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-5 space-y-4">
+        {/* Core 6 Programs Quick Switcher */}
+        <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-neutral-800">
+          <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] mr-1">
+            6 Core Programs:
+          </span>
+          {CORE_PROGRAM_CATALOG.map((prog) => {
+            const active = selectedProgramId === prog.id;
+            return (
+              <button
+                key={prog.id}
+                type="button"
+                onClick={() => setSelectedProgramId(prog.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  active
+                    ? "bg-[#E53935] border-[#E53935] text-white"
+                    : "bg-neutral-950 border-neutral-800 text-neutral-300 hover:border-[#D4AF37]/50 hover:text-white"
+                }`}
+              >
+                {prog.shortName}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
           {/* Program Select */}
           <div className="md:col-span-2 space-y-1.5">
@@ -2403,9 +2478,45 @@ export default function AdminWorkoutChallengeEngine() {
           </div>
         </div>
 
-        {/* Cardio Day Configuration Accordion / Toggle */}
+        {/* Day Activity Type Selector (WORKOUT / CARDIO / REST / COMBINED / UNASSIGNED) */}
         <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950/70 border border-neutral-800 space-y-4">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-wider text-white">
+                Day Activity Type Classification
+              </span>
+              <span className="text-[11px] font-mono text-[#D4AF37]">
+                Active: {dayActivityType}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {VALID_ACTIVITY_TYPES.map((act) => {
+                const isSelected = dayActivityType === act;
+                return (
+                  <button
+                    key={act}
+                    type="button"
+                    onClick={() => {
+                      setDayActivityType(act);
+                      setCardioState((prev) => ({
+                        ...prev,
+                        isCardio: act === "CARDIO" || act === "COMBINED"
+                      }));
+                    }}
+                    className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                      isSelected
+                        ? "bg-[#E53935] border-[#E53935] text-white shadow-md"
+                        : "bg-neutral-900 border-neutral-800 text-neutral-300 hover:border-white/30"
+                    }`}
+                  >
+                    {act}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 flex-wrap pt-2 border-t border-neutral-800/80">
             <div className="flex items-center gap-3">
               <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 cardioState.isCardio ? "bg-blue-950 border border-blue-500/40 text-blue-400" : "bg-neutral-800 text-neutral-400"
@@ -2413,11 +2524,9 @@ export default function AdminWorkoutChallengeEngine() {
                 <Activity className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-white">Dedicated Cardio Day Mode</h4>
+                <h4 className="text-sm font-bold text-white">Cardio Protocol Settings</h4>
                 <p className="text-xs text-neutral-400">
-                  {((effectiveDayNumber - 1) % 7) + 1 === 3 || ((effectiveDayNumber - 1) % 7) + 1 === 7
-                    ? "Official Cardio Rule: Day 3 & Day 7 must have dedicated cardio and zero weight training."
-                    : "Toggle this day to be a dedicated 5 to 10 KM cardio & mobility day."}
+                  Use CARDIO for dedicated running/conditioning or COMBINED for lifting + cardio.
                 </p>
               </div>
             </div>
@@ -2426,7 +2535,11 @@ export default function AdminWorkoutChallengeEngine() {
               <input
                 type="checkbox"
                 checked={cardioState.isCardio}
-                onChange={(e) => setCardioState(prev => ({ ...prev, isCardio: e.target.checked }))}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setCardioState(prev => ({ ...prev, isCardio: checked }));
+                  setDayActivityType(checked ? "CARDIO" : "WORKOUT");
+                }}
                 className="sr-only peer"
               />
               <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
@@ -2746,12 +2859,12 @@ export default function AdminWorkoutChallengeEngine() {
                       </span>
 
                       {/* GIF / Video Media Thumbnail */}
-                      <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden shrink-0 hidden sm:block">
+                      <div className="w-12 h-12 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0 hidden sm:block">
                         <UnifiedExerciseMedia
                           exerciseId={exercise.id}
                           exerciseName={exercise.exerciseName}
                           mediaUrl={exercise.gifUrl}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
                         />
                       </div>
 
@@ -2890,6 +3003,22 @@ export default function AdminWorkoutChallengeEngine() {
           )}
         </div>
       </div>
+
+      {/* Universal Copy Week, Per-Member Schedule Customizer & Live Daily Preview */}
+      <AdminMemberScheduleManager
+        selectedProgramId={selectedProgramId}
+        totalWeeks={totalWeeks}
+        scheduleOverrides={serverOverrides}
+        onWeekCopied={(_targetWeek, updatedProgOverrides) => {
+          if (updatedProgOverrides) {
+            setServerOverrides((prev) => {
+              const next = { ...prev, [selectedProgramId]: updatedProgOverrides };
+              setScheduleOverridesFromAdmin(next);
+              return next;
+            });
+          }
+        }}
+      />
 
       {/* Engine Audit & Validation Output (if available) */}
       {validationReports.length > 0 && (

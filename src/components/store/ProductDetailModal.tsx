@@ -74,18 +74,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     <>
       {/* 1. SOLID CLEAN BACKDROP - ZERO BLUR */}
       <div 
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 animate-fade-in overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 animate-fade-in overflow-y-auto"
         onClick={onClose}
       >
         <div 
-          className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col md:flex-row max-h-[94vh]"
+          className="relative w-full max-w-4xl bg-[#121216] rounded-3xl shadow-2xl border border-neutral-800 overflow-hidden my-auto flex flex-col md:flex-row max-h-[94vh] text-white"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Admin Permanent Delete Button */}
           {isAdmin && (
             <button
               onClick={() => setIsDeleteConfirmOpen(true)}
-              className="absolute top-4 right-16 z-30 px-3 py-1.5 text-red-600 hover:text-white hover:bg-red-600 bg-red-50 rounded-full shadow-md border border-red-200 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              className="absolute top-4 right-16 z-30 px-3 py-1.5 text-red-300 hover:text-white hover:bg-[#E53935] bg-red-500/15 rounded-full shadow-md border border-red-500/30 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
               title="Admin: Permanently delete product from store"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -96,26 +96,26 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {/* Close Button - Crisp Solid Button, No Blur */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 z-30 p-2 text-slate-500 hover:text-slate-900 bg-white hover:bg-slate-100 rounded-full shadow-md border border-slate-200 transition-all cursor-pointer"
+            className="absolute top-4 right-4 z-30 p-2 text-neutral-300 hover:text-white bg-[#18181D] hover:bg-[#22222A] rounded-full shadow-md border border-neutral-700 transition-all cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
 
           {/* LEFT: Dynamic Product Images (Up to 7 slots & touch swipe) */}
-          <div className="w-full md:w-1/2 bg-slate-100 p-4 sm:p-6 flex flex-col justify-start relative select-none">
+          <div className="w-full md:w-1/2 bg-[#0B0B0F] p-4 sm:p-6 flex flex-col justify-start relative select-none border-b md:border-b-0 md:border-r border-neutral-800">
             <ProductImageGallery 
               product={product} 
               selectedColor={selectedColor} 
             />
           </div>
 
-          {/* RIGHT: TEMU-STYLE PRODUCT SPECIFICATIONS & PURCHASE ACTIONS */}
-          <div className="w-full md:w-1/2 p-6 sm:p-8 flex flex-col justify-between overflow-y-auto max-h-[94vh]">
+          {/* RIGHT: PRODUCT SPECIFICATIONS & PURCHASE ACTIONS */}
+          <div className="w-full md:w-1/2 p-6 sm:p-8 flex flex-col justify-between overflow-y-auto max-h-[94vh] bg-[#121216]">
             <div className="space-y-5">
               
-              {/* Temu Lightning Deal / Social Proof Strip */}
-              <div className="flex items-center justify-between bg-gradient-to-r from-red-600 via-red-500 to-orange-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm">
+              {/* Flash Deal / Social Proof Strip */}
+              <div className="flex items-center justify-between bg-gradient-to-r from-[#E53935] via-red-600 to-[#D4AF37] text-white px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm">
                 <div className="flex items-center gap-1.5">
                   <Flame className="w-3.5 h-3.5 fill-white text-white" />
                   <span>Flash Deal</span>
@@ -128,63 +128,63 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               {/* Title & Category */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-red-600 bg-red-50 px-2 py-0.5 rounded-md">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-[#F4D06F] bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-2 py-0.5 rounded-md">
                     {product.category}
                   </span>
-                  <div className="flex items-center gap-1 text-xs font-bold text-slate-700">
-                    <div className="flex text-amber-400">
+                  <div className="flex items-center gap-1 text-xs font-bold text-neutral-300">
+                    <div className="flex text-[#F4D06F]">
                       {[...Array(5)].map((_, i) => (
                         <Star key={i} className="w-3.5 h-3.5 fill-current" />
                       ))}
                     </div>
                     <span>{product.rating || 4.9}</span>
-                    <span className="text-slate-400 font-normal">({product.reviewsCount || 128} reviews)</span>
+                    <span className="text-neutral-500 font-normal">({product.reviewsCount || 128} reviews)</span>
                   </div>
                 </div>
 
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">
+                <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
                   {product.name}
                 </h2>
 
-                {/* Big Temu-Style Price Display */}
+                {/* Big Price Display */}
                 <div className="flex items-baseline gap-3 pt-1">
-                  <span className="text-2xl sm:text-3xl font-black text-[#E53935] font-mono tracking-tight">
+                  <span className="text-2xl sm:text-3xl font-black text-[#F4D06F] font-mono tracking-tight">
                     ₦{product.price.toLocaleString()}
                   </span>
                   {product.originalPrice && product.originalPrice > product.price && (
-                    <span className="text-sm sm:text-base text-slate-400 line-through font-mono">
+                    <span className="text-sm sm:text-base text-neutral-500 line-through font-mono">
                       ₦{product.originalPrice.toLocaleString()}
                     </span>
                   )}
                   {discountPercent && (
-                    <span className="px-2 py-0.5 bg-red-100 text-red-700 font-black text-xs uppercase rounded-md">
+                    <span className="px-2 py-0.5 bg-red-500/15 border border-red-500/30 text-[#E53935] font-black text-xs uppercase rounded-md">
                       -{discountPercent}%
                     </span>
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-500 font-bold">
-                  🔥 1,240+ sold in Activewear &bull; <span className="text-emerald-600">Verified Authentic</span>
+                <p className="text-[11px] text-neutral-400 font-bold">
+                  🔥 1,240+ sold in Activewear &bull; <span className="text-emerald-400">Verified Authentic</span>
                 </p>
               </div>
 
-              {/* Temu Trust & Delivery Highlights */}
-              <div className="grid grid-cols-2 gap-2 p-3 bg-slate-50 rounded-2xl border border-slate-200/80 text-[11px]">
-                <div className="flex items-center gap-2 text-slate-700">
-                  <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span><strong>Free Shipping</strong> &gt; ₦25k</span>
+              {/* Trust & Delivery Highlights */}
+              <div className="grid grid-cols-2 gap-2 p-3 bg-[#18181D] rounded-2xl border border-neutral-800 text-[11px]">
+                <div className="flex items-center gap-2 text-neutral-300">
+                  <Truck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span><strong className="text-white">Free Shipping</strong> &gt; ₦25k</span>
                 </div>
-                <div className="flex items-center gap-2 text-slate-700">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span><strong>Purchase Guarantee</strong></span>
+                <div className="flex items-center gap-2 text-neutral-300">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span><strong className="text-white">Purchase Guarantee</strong></span>
                 </div>
-                <div className="flex items-center gap-2 text-slate-700">
-                  <RotateCcw className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span><strong>7-Day Free Swaps</strong></span>
+                <div className="flex items-center gap-2 text-neutral-300">
+                  <RotateCcw className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span><strong className="text-white">7-Day Free Swaps</strong></span>
                 </div>
-                <div className="flex items-center gap-2 text-slate-700">
-                  <Zap className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span><strong>24h Fast Dispatch</strong></span>
+                <div className="flex items-center gap-2 text-neutral-300">
+                  <Zap className="w-4 h-4 text-[#F4D06F] shrink-0" />
+                  <span><strong className="text-white">24h Fast Dispatch</strong></span>
                 </div>
               </div>
 
@@ -192,8 +192,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               {product.colors && product.colors.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-900 uppercase tracking-wider">Colour:</span>
-                    <span className="font-semibold text-slate-700">{selectedColor}</span>
+                    <span className="font-bold text-white uppercase tracking-wider">Colour:</span>
+                    <span className="font-semibold text-[#F4D06F]">{selectedColor}</span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -206,12 +206,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           onClick={() => setSelectedColor(c.name)}
                           className={`group flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                             isSelected 
-                              ? "border-slate-900 bg-slate-900 text-white shadow-xs" 
-                              : "border-slate-200 hover:border-slate-300 text-slate-700 bg-white"
+                              ? "border-[#F4D06F] bg-[#18181D] text-white ring-1 ring-[#F4D06F]/50" 
+                              : "border-neutral-800 hover:border-neutral-600 text-neutral-300 bg-[#0B0B0F]"
                           }`}
                         >
                           <span 
-                            className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0" 
+                            className="w-3.5 h-3.5 rounded-full border border-white/25 shrink-0" 
                             style={{ backgroundColor: c.hex }} 
                           />
                           <span>{c.name}</span>
@@ -225,11 +225,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               {/* Size Selector + Size Guide Link */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-900 uppercase tracking-wider">Select Size:</span>
+                  <span className="font-bold text-white uppercase tracking-wider">Select Size:</span>
                   <button
                     type="button"
                     onClick={() => setIsSizeGuideOpen(true)}
-                    className="text-red-600 hover:text-red-700 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                    className="text-[#F4D06F] hover:text-amber-300 font-bold flex items-center gap-1 transition-colors cursor-pointer"
                   >
                     <Ruler className="w-3.5 h-3.5" />
                     <span>View Size Guide</span>
@@ -250,10 +250,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         onClick={() => setSelectedSize(sz)}
                         className={`py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex flex-col items-center justify-center border ${
                           isSizeSoldOut
-                            ? "bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed line-through"
+                            ? "bg-[#0B0B0F] text-neutral-600 border-neutral-800 cursor-not-allowed line-through"
                             : isSelected
-                              ? "bg-[#E53935] text-white border-[#E53935] shadow-xs"
-                              : "bg-white text-slate-800 border-slate-200 hover:border-slate-400"
+                              ? "bg-[#E53935] text-white border-[#E53935] shadow-md shadow-red-950/40"
+                              : "bg-[#18181D] text-neutral-200 border-neutral-800 hover:border-neutral-600"
                         }`}
                       >
                         <span>{sz}</span>
@@ -265,17 +265,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 {/* Stock Indicator Status */}
                 <div className="pt-0.5 flex items-center gap-2 text-xs">
                   {isOutOfStock ? (
-                    <span className="text-red-600 font-bold flex items-center gap-1">
+                    <span className="text-red-400 font-bold flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5" />
                       Size {selectedSize} is currently out of stock
                     </span>
                   ) : sizeStockCount <= 5 ? (
-                    <span className="text-amber-600 font-bold flex items-center gap-1">
+                    <span className="text-[#F4D06F] font-bold flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5" />
                       Hurry! Only {sizeStockCount} left in Size {selectedSize}
                     </span>
                   ) : (
-                    <span className="text-emerald-600 font-bold flex items-center gap-1">
+                    <span className="text-emerald-400 font-bold flex items-center gap-1">
                       <Check className="w-3.5 h-3.5" />
                       In Stock — Ready to ship in 24 hours
                     </span>
@@ -285,81 +285,81 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
               {/* Quantity Stepper */}
               <div className="flex items-center gap-4 pt-1">
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Quantity:</span>
-                <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden">
+                <span className="text-xs font-bold text-white uppercase tracking-wider">Quantity:</span>
+                <div className="flex items-center border border-neutral-800 rounded-xl bg-[#18181D] overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setQuantity(q => Math.max(1, q - 1))}
                     disabled={quantity <= 1}
-                    className="px-3 py-1 text-slate-600 hover:text-slate-900 font-black disabled:opacity-40 cursor-pointer"
+                    className="px-3 py-1 text-neutral-400 hover:text-white font-black disabled:opacity-40 cursor-pointer"
                   >
                     -
                   </button>
-                  <span className="px-4 py-1 text-xs font-black text-slate-900 font-mono">
+                  <span className="px-4 py-1 text-xs font-black text-white font-mono">
                     {quantity}
                   </span>
                   <button
                     type="button"
                     onClick={() => setQuantity(q => Math.min(sizeStockCount, q + 1))}
                     disabled={quantity >= sizeStockCount}
-                    className="px-3 py-1 text-slate-600 hover:text-slate-900 font-black disabled:opacity-40 cursor-pointer"
+                    className="px-3 py-1 text-neutral-400 hover:text-white font-black disabled:opacity-40 cursor-pointer"
                   >
                     +
                   </button>
                 </div>
               </div>
 
-              {/* TEMU-STYLE ITEM DETAILS & SPECIFICATIONS TABLE */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5 text-red-600" />
+              {/* ITEM DETAILS & SPECIFICATIONS TABLE */}
+              <div className="p-4 bg-[#18181D] rounded-2xl border border-neutral-800 space-y-3">
+                <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-[#E53935]" />
                     Item Details & Specifications
                   </span>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase">Temu-Standard Specs</span>
+                  <span className="text-[10px] text-[#F4D06F] font-bold uppercase">Pro-Grade Specs</span>
                 </div>
 
                 {/* Structured Specifications Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
                   <div className="flex flex-col">
-                    <span className="text-slate-400 text-[10px] uppercase font-bold">Material</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="text-neutral-400 text-[10px] uppercase font-bold">Material</span>
+                    <span className="font-semibold text-neutral-200">
                       {product.fabric || "Breathable Poly-Mesh / 4-Way Spandex"}
                     </span>
                   </div>
 
                   <div className="flex flex-col">
-                    <span className="text-slate-400 text-[10px] uppercase font-bold">Fit Type</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="text-neutral-400 text-[10px] uppercase font-bold">Fit Type</span>
+                    <span className="font-semibold text-neutral-200">
                       {product.sizeGuide?.fitType || "Athletic Tapered / Kinetic Ergonomic"}
                     </span>
                   </div>
 
                   <div className="flex flex-col">
-                    <span className="text-slate-400 text-[10px] uppercase font-bold">Elasticity</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="text-neutral-400 text-[10px] uppercase font-bold">Elasticity</span>
+                    <span className="font-semibold text-neutral-200">
                       4-Way Kinetic High Stretch
                     </span>
                   </div>
 
                   <div className="flex flex-col">
-                    <span className="text-slate-400 text-[10px] uppercase font-bold">Care Instructions</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="text-neutral-400 text-[10px] uppercase font-bold">Care Instructions</span>
+                    <span className="font-semibold text-neutral-200">
                       Machine Wash Cold &bull; Hang Dry
                     </span>
                   </div>
 
                   <div className="flex flex-col sm:col-span-2">
-                    <span className="text-slate-400 text-[10px] uppercase font-bold">Special Performance Features</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="text-neutral-400 text-[10px] uppercase font-bold">Special Performance Features</span>
+                    <span className="font-semibold text-neutral-200">
                       Squat-Proof &bull; Anti-Chafe Flatlock Seams &bull; Moisture Wicking
                     </span>
                   </div>
                 </div>
 
                 {/* Detailed Description */}
-                <div className="pt-2 border-t border-slate-200/80">
-                  <p className="text-xs text-slate-600 leading-relaxed font-normal">
+                <div className="pt-2 border-t border-neutral-800">
+                  <p className="text-xs text-neutral-300 leading-relaxed font-normal">
                     {product.description}
                   </p>
                 </div>
@@ -368,8 +368,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 {product.features && product.features.length > 0 && (
                   <ul className="grid grid-cols-1 gap-1.5 pt-1">
                     {product.features.map((feat, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-700 font-medium">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                      <li key={idx} className="flex items-start gap-2 text-xs text-neutral-300 font-medium">
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                         <span>{feat}</span>
                       </li>
                     ))}
@@ -380,17 +380,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
 
             {/* Bottom Actions: Add to Cart + Buy Now (Dual action bar) */}
-            <div className="pt-6 border-t border-slate-100 mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="pt-6 border-t border-neutral-800 mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 disabled={isOutOfStock}
                 onClick={handleAddToCart}
                 className={`py-3.5 px-5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer border ${
                   isOutOfStock 
-                    ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed" 
+                    ? "bg-[#0B0B0F] text-neutral-600 border-neutral-800 cursor-not-allowed" 
                     : justAdded
                       ? "bg-emerald-600 text-white border-emerald-600 shadow-md"
-                      : "bg-white hover:bg-slate-50 text-slate-900 border-slate-300 hover:border-slate-400 shadow-xs"
+                      : "bg-[#18181D] hover:bg-[#22222A] text-white border-neutral-700 hover:border-neutral-500 shadow-xs"
                 }`}
               >
                 {justAdded ? (
@@ -400,7 +400,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </>
                 ) : (
                   <>
-                    <ShoppingBag className="w-4 h-4 text-red-600" />
+                    <ShoppingBag className="w-4 h-4 text-[#E53935]" />
                     <span>Add to Cart</span>
                   </>
                 )}
@@ -412,8 +412,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 onClick={handleBuyNow}
                 className={`py-3.5 px-5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md ${
                   isOutOfStock
-                    ? "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
-                    : "bg-[#E53935] hover:bg-[#C62828] text-white shadow-red-500/20 active:scale-[0.98]"
+                    ? "bg-[#18181D] text-neutral-600 cursor-not-allowed shadow-none"
+                    : "bg-[#E53935] hover:bg-[#C62828] text-white shadow-red-950/40 active:scale-[0.98]"
                 }`}
               >
                 <Zap className="w-4 h-4 fill-white" />

@@ -112,8 +112,8 @@ function FitnessAppContent() {
       return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6 mt-4">
           <div className="space-y-2 pb-4">
-            <div className="h-6 w-48 rounded bg-slate-200 animate-pulse" />
-            <div className="h-4 w-96 rounded bg-slate-200 animate-pulse" />
+            <div className="h-6 w-48 rounded bg-neutral-800 animate-pulse" />
+            <div className="h-4 w-96 rounded bg-neutral-800 animate-pulse" />
           </div>
           <CardGridSkeleton count={3} />
         </div>
@@ -123,8 +123,8 @@ function FitnessAppContent() {
       return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6 mt-4">
           <div className="space-y-2 pb-4">
-            <div className="h-6 w-48 rounded bg-slate-200 animate-pulse" />
-            <div className="h-4 w-96 rounded bg-slate-200 animate-pulse" />
+            <div className="h-6 w-48 rounded bg-neutral-800 animate-pulse" />
+            <div className="h-4 w-96 rounded bg-neutral-800 animate-pulse" />
           </div>
           <ListSkeleton count={4} />
         </div>
@@ -137,13 +137,13 @@ function FitnessAppContent() {
     );
   };
 
-  // Instantly enforce pure white light theme on initial render
+  // Instantly enforce ALEXFITNESSHUB obsidian dark theme on initial render
   React.useLayoutEffect(() => {
     try {
       const root = window.document.documentElement;
-      root.classList.remove("dark");
-      root.setAttribute("data-theme", "light");
-      localStorage.setItem("fit_theme", "light");
+      root.classList.add("dark");
+      root.setAttribute("data-theme", "dark");
+      localStorage.setItem("fit_theme", "dark");
     } catch (e) {}
   }, []);
 
@@ -647,7 +647,7 @@ function FitnessAppContent() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground transition-colors duration-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-black text-white transition-colors duration-200">
       
       {/* Dynamic Header Navbar navigation (omitted on admin desk to prevent header collisions and overlapping panels) */}
       {currentView !== "admin" && (

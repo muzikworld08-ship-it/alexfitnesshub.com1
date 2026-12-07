@@ -30,6 +30,10 @@ import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
+import UnassignedDayCard from "./UnassignedDayCard";
+import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
+import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
+import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
@@ -131,6 +135,23 @@ export default function WomenConfidenceProgram() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
   const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(0);
+  const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState<number>(0);
+
+  const {
+    resolvedSchedule,
+    memberState,
+    isDayCompleted: isUniversalDayCompleted,
+    completedExerciseIdSet,
+    savingPreferences,
+    saveWeeklySchedulePreferences,
+    recordCompletedDay,
+    recordCompletedExercise
+  } = useUniversalProgramSchedule({
+    programId: "women_confidence",
+    dayNumber: selectedDayNumber,
+    track: "women",
+    tier: progState.onboarding?.fitnessLevel
+  });
   
   // Workout execution state
   const [timerSeconds, setTimerSeconds] = useState<number>(45);
@@ -452,6 +473,14 @@ export default function WomenConfidenceProgram() {
       completedExercises: newCompletedMap,
       lastStoppedWorkout: lastStopped
     });
+
+    if (!isCompleted) {
+      recordCompletedExercise({
+        id: exerciseId,
+        name: currentWorkout.exercises[exerciseIdx]?.name || exerciseId,
+        dayNumber: selectedDayNumber
+      });
+    }
   };
 
   // Live ticker for 24-hour progressive unlocks (runs only when dashboard & cooldown timestamps exist)
@@ -577,6 +606,12 @@ export default function WomenConfidenceProgram() {
     persistState(newState);
 
     recordDailyWorkoutCompletion("women_confidence", dayNum);
+    recordCompletedDay({
+      dayNumber: dayNum,
+      title: resolvedSchedule.title || currentWorkout.title,
+      activityType: resolvedSchedule.activityType,
+      completedExerciseIds: allExIds
+    });
 
     setCelebrationModalData({
       isOpen: true,
@@ -715,39 +750,39 @@ export default function WomenConfidenceProgram() {
   // ----------------------------------------------------
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-16 h-16 rounded-full border-4 border-rose-200 border-t-rose-600 animate-spin mb-4" />
-        <h2 className="text-xl font-bold text-gray-800">Loading Women Confidence Program...</h2>
-        <p className="text-sm text-gray-500 mt-1">Calibrating your 180-day personalized coaching journey...</p>
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 rounded-full border-4 border-neutral-800 border-t-[#E53935] animate-spin mb-4" />
+        <h2 className="text-xl font-bold text-white">Loading Women Confidence Program...</h2>
+        <p className="text-sm text-neutral-400 mt-1">Calibrating your 180-day personalized coaching journey...</p>
       </div>
     );
   }
 
   if (!progState.onboarding) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#FFF0F5] via-[#FAF9F6] to-white text-gray-900 py-10 px-4 sm:px-6">
+      <div className="min-h-screen bg-black text-white py-10 px-4 sm:px-6">
         <div className="max-w-3xl mx-auto">
           {/* Header Banner */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold uppercase tracking-wider mb-3">
-              <Sparkles className="w-3.5 h-3.5" /> 180 Days to Become Stronger, Fitter & More Confident
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#F4D06F] text-xs font-bold uppercase tracking-wider mb-3">
+              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" /> 180 Days to Become Stronger, Fitter & More Confident
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
               WOMEN CONFIDENCE PROGRAM
             </h1>
-            <p className="text-gray-600 mt-2 text-sm sm:text-base max-w-xl mx-auto">
+            <p className="text-neutral-400 mt-2 text-sm sm:text-base max-w-xl mx-auto">
               Welcome to your dedicated 6-month transformative journey. Let's personalize your daily workouts, nutrition targets, and lifestyle habits.
             </p>
             
             {/* Step Progress Indicator */}
             <div className="mt-6 max-w-md mx-auto">
-              <div className="flex items-center justify-between text-xs font-bold text-rose-700 mb-2">
+              <div className="flex items-center justify-between text-xs font-bold text-[#F4D06F] mb-2">
                 <span>STEP {onboardingStep} OF 8</span>
                 <span>{Math.round((onboardingStep / 8) * 100)}% COMPLETE</span>
               </div>
-              <div className="w-full h-2.5 bg-rose-100 rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-neutral-900 border border-neutral-800 rounded-full overflow-hidden">
                 <div 
-                  className="h-full bg-gradient-to-r from-rose-500 to-pink-600 transition-all duration-300 rounded-full"
+                  className="h-full bg-gradient-to-r from-[#E53935] to-[#D4AF37] transition-all duration-300 rounded-full"
                   style={{ width: `${(onboardingStep / 8) * 100}%` }}
                 />
               </div>
@@ -755,7 +790,7 @@ export default function WomenConfidenceProgram() {
           </div>
 
           {/* Onboarding Card */}
-          <div className="bg-white rounded-2xl shadow-xl border border-rose-100/80 p-6 sm:p-8 backdrop-blur-sm">
+          <div className="bg-[#121216] rounded-3xl shadow-2xl border border-neutral-800 p-6 sm:p-8">
             <AnimatePresence mode="wait">
               {/* STEP 1: Biometrics & Target */}
               {onboardingStep === 1 && (
@@ -767,35 +802,35 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Your Biometrics & Target</h2>
-                    <p className="text-sm text-gray-600 mt-1">This calibrates your baseline hydration, calorie expenditure, and training volume.</p>
+                    <h2 className="text-2xl font-bold text-white">Your Biometrics & Target</h2>
+                    <p className="text-sm text-neutral-400 mt-1">This calibrates your baseline hydration, calorie expenditure, and training volume.</p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Age</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Age</label>
                       <input 
                         type="number"
                         min="16"
                         max="85"
                         value={onbAge}
                         onChange={e => setOnbAge(Number(e.target.value))}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-rose-500 focus:outline-none font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:ring-2 focus:ring-[#E53935] focus:outline-none font-semibold"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Height (cm)</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Height (cm)</label>
                       <input 
                         type="number"
                         min="120"
                         max="220"
                         value={onbHeight}
                         onChange={e => setOnbHeight(Number(e.target.value))}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-rose-500 focus:outline-none font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:ring-2 focus:ring-[#E53935] focus:outline-none font-semibold"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Current Weight (kg)</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Current Weight (kg)</label>
                       <input 
                         type="number"
                         min="35"
@@ -803,11 +838,11 @@ export default function WomenConfidenceProgram() {
                         step="0.5"
                         value={onbWeight}
                         onChange={e => setOnbWeight(Number(e.target.value))}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-rose-500 focus:outline-none font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:ring-2 focus:ring-[#E53935] focus:outline-none font-semibold"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Target Weight (kg, optional)</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Target Weight (kg, optional)</label>
                       <input 
                         type="number"
                         min="35"
@@ -815,7 +850,7 @@ export default function WomenConfidenceProgram() {
                         step="0.5"
                         value={onbTargetWeight}
                         onChange={e => setOnbTargetWeight(Number(e.target.value))}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-rose-500 focus:outline-none font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:ring-2 focus:ring-[#E53935] focus:outline-none font-semibold"
                       />
                     </div>
                   </div>
@@ -832,8 +867,8 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">What is your primary goal?</h2>
-                    <p className="text-sm text-gray-600 mt-1">Select the main outcome you want to accomplish in this 180-day transformation.</p>
+                    <h2 className="text-2xl font-bold text-white">What is your primary goal?</h2>
+                    <p className="text-sm text-neutral-400 mt-1">Select the main outcome you want to accomplish in this 180-day transformation.</p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -855,19 +890,19 @@ export default function WomenConfidenceProgram() {
                           key={g.id}
                           type="button"
                           onClick={() => setOnbGoal(g.id as any)}
-                          className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                          className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
                             isSelected 
-                              ? "border-rose-500 bg-rose-50/80 ring-2 ring-rose-400" 
-                              : "border-gray-200 hover:border-rose-200 bg-white"
+                              ? "border-[#E53935] bg-[#E53935]/15 ring-2 ring-[#E53935]/50" 
+                              : "border-neutral-800 hover:border-neutral-600 bg-[#18181D]"
                           }`}
                         >
                           <div className="flex items-center justify-between mb-2">
-                            <Icon className={`w-5 h-5 ${isSelected ? "text-rose-600" : "text-gray-400"}`} />
-                            {isSelected && <Check className="w-4 h-4 text-rose-600" />}
+                            <Icon className={`w-5 h-5 ${isSelected ? "text-[#E53935]" : "text-neutral-400"}`} />
+                            {isSelected && <Check className="w-4 h-4 text-[#E53935]" />}
                           </div>
                           <div>
-                            <div className="font-bold text-sm text-gray-900">{g.label}</div>
-                            <div className="text-xs text-gray-500 mt-0.5">{g.desc}</div>
+                            <div className="font-bold text-sm text-white">{g.label}</div>
+                            <div className="text-xs text-neutral-400 mt-0.5">{g.desc}</div>
                           </div>
                         </button>
                       );
@@ -886,8 +921,8 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Which body areas do you want to emphasize?</h2>
-                    <p className="text-sm text-gray-600 mt-1">Select all that apply. (Fat loss is whole-body, but resistance training sculpts target muscles).</p>
+                    <h2 className="text-2xl font-bold text-white">Which body areas do you want to emphasize?</h2>
+                    <p className="text-sm text-neutral-400 mt-1">Select all that apply. (Fat loss is whole-body, but resistance training sculpts target muscles).</p>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -913,10 +948,10 @@ export default function WomenConfidenceProgram() {
                               setOnbFocusAreas([...onbFocusAreas, area.id]);
                             }
                           }}
-                          className={`p-4 rounded-xl border text-center font-bold text-sm transition-all ${
+                          className={`p-4 rounded-xl border text-center font-bold text-sm transition-all cursor-pointer ${
                             isSelected 
-                              ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-400" 
-                              : "border-gray-200 hover:border-rose-200 text-gray-700 bg-white"
+                              ? "border-[#E53935] bg-[#E53935]/15 text-white ring-2 ring-[#E53935]/50" 
+                              : "border-neutral-800 hover:border-neutral-600 text-neutral-300 bg-[#18181D]"
                           }`}
                         >
                           {area.label}
@@ -937,8 +972,8 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Your Current Fitness Level</h2>
-                    <p className="text-sm text-gray-600 mt-1">This sets your starting volume, modification tiers, and rest pacing.</p>
+                    <h2 className="text-2xl font-bold text-white">Your Current Fitness Level</h2>
+                    <p className="text-sm text-neutral-400 mt-1">This sets your starting volume, modification tiers, and rest pacing.</p>
                   </div>
 
                   <div className="space-y-3">
@@ -965,17 +1000,17 @@ export default function WomenConfidenceProgram() {
                           key={lvl.id}
                           type="button"
                           onClick={() => setOnbLevel(lvl.id as any)}
-                          className={`w-full p-4 rounded-xl border text-left transition-all ${
+                          className={`w-full p-4 rounded-xl border text-left transition-all cursor-pointer ${
                             isSelected 
-                              ? "border-rose-500 bg-rose-50/90 ring-2 ring-rose-400" 
-                              : "border-gray-200 hover:border-rose-200 bg-white"
+                              ? "border-[#E53935] bg-[#E53935]/15 ring-2 ring-[#E53935]/50" 
+                              : "border-neutral-800 hover:border-neutral-600 bg-[#18181D]"
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-base text-gray-900">{lvl.title}</span>
-                            {isSelected && <Check className="w-5 h-5 text-rose-600" />}
+                            <span className="font-bold text-base text-white">{lvl.title}</span>
+                            {isSelected && <Check className="w-5 h-5 text-[#E53935]" />}
                           </div>
-                          <p className="text-xs text-gray-600 mt-1">{lvl.desc}</p>
+                          <p className="text-xs text-neutral-400 mt-1">{lvl.desc}</p>
                         </button>
                       );
                     })}
@@ -993,12 +1028,12 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Workout Location & Available Equipment</h2>
-                    <p className="text-sm text-gray-600 mt-1">We will only assign exercises using equipment you actually have.</p>
+                    <h2 className="text-2xl font-bold text-white">Workout Location & Available Equipment</h2>
+                    <p className="text-sm text-neutral-400 mt-1">We will only assign exercises using equipment you actually have.</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Where will you train?</label>
+                    <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Where will you train?</label>
                     <div className="grid grid-cols-3 gap-3">
                       {[
                         { id: "home", label: "Home" },
@@ -1009,10 +1044,10 @@ export default function WomenConfidenceProgram() {
                           key={loc.id}
                           type="button"
                           onClick={() => setOnbLocation(loc.id as any)}
-                          className={`p-3 rounded-xl border text-center font-bold text-sm ${
+                          className={`p-3 rounded-xl border text-center font-bold text-sm cursor-pointer ${
                             onbLocation === loc.id 
-                              ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-400" 
-                              : "border-gray-200 text-gray-700"
+                              ? "border-[#E53935] bg-[#E53935]/15 text-white ring-2 ring-[#E53935]/50" 
+                              : "border-neutral-800 bg-[#18181D] text-neutral-300"
                           }`}
                         >
                           {loc.label}
@@ -1022,7 +1057,7 @@ export default function WomenConfidenceProgram() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Available Equipment (Select all that apply)</label>
+                    <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Available Equipment (Select all that apply)</label>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {[
                         { id: "bodyweight", label: "Bodyweight / Mat" },
@@ -1044,10 +1079,10 @@ export default function WomenConfidenceProgram() {
                                 setOnbEquipment([...onbEquipment, eq.id]);
                               }
                             }}
-                            className={`p-3 rounded-xl border text-center text-xs font-bold ${
+                            className={`p-3 rounded-xl border text-center text-xs font-bold cursor-pointer ${
                               isSelected 
-                                ? "border-rose-500 bg-rose-50 text-rose-700" 
-                                : "border-gray-200 text-gray-600"
+                                ? "border-[#E53935] bg-[#E53935]/15 text-white" 
+                                : "border-neutral-800 bg-[#18181D] text-neutral-300"
                             }`}
                           >
                             {eq.label}
@@ -1069,13 +1104,13 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Training Schedule & Duration</h2>
-                    <p className="text-sm text-gray-600 mt-1">Realistic consistency beats short-lived extremes every time.</p>
+                    <h2 className="text-2xl font-bold text-white">Training Schedule & Duration</h2>
+                    <p className="text-sm text-neutral-400 mt-1">Realistic consistency beats short-lived extremes every time.</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-2">
-                      Training Days Per Week: <span className="text-rose-600 font-extrabold">{onbDaysPerWeek} Days</span>
+                    <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">
+                      Training Days Per Week: <span className="text-[#D4AF37] font-extrabold">{onbDaysPerWeek} Days</span>
                     </label>
                     <div className="grid grid-cols-4 gap-3">
                       {[3, 4, 5, 6].map(days => (
@@ -1083,10 +1118,10 @@ export default function WomenConfidenceProgram() {
                           key={days}
                           type="button"
                           onClick={() => setOnbDaysPerWeek(days)}
-                          className={`p-3 rounded-xl border text-center font-bold text-sm ${
+                          className={`p-3 rounded-xl border text-center font-bold text-sm cursor-pointer ${
                             onbDaysPerWeek === days 
-                              ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-400" 
-                              : "border-gray-200 text-gray-700"
+                              ? "border-[#E53935] bg-[#E53935]/15 text-white ring-2 ring-[#E53935]/50" 
+                              : "border-neutral-800 bg-[#18181D] text-neutral-300"
                           }`}
                         >
                           {days} Days
@@ -1096,7 +1131,7 @@ export default function WomenConfidenceProgram() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-2">Preferred Workout Duration</label>
+                    <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Preferred Workout Duration</label>
                     <div className="grid grid-cols-3 gap-3">
                       {[
                         { id: "20-30", label: "20 - 30 min", desc: "High efficiency" },
@@ -1107,14 +1142,14 @@ export default function WomenConfidenceProgram() {
                           key={dur.id}
                           type="button"
                           onClick={() => setOnbDuration(dur.id as any)}
-                          className={`p-3 rounded-xl border text-center ${
+                          className={`p-3 rounded-xl border text-center cursor-pointer ${
                             onbDuration === dur.id 
-                              ? "border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-400" 
-                              : "border-gray-200 text-gray-700"
+                              ? "border-[#E53935] bg-[#E53935]/15 text-white ring-2 ring-[#E53935]/50" 
+                              : "border-neutral-800 bg-[#18181D] text-neutral-300"
                           }`}
                         >
                           <div className="font-bold text-sm">{dur.label}</div>
-                          <div className="text-xs text-gray-500">{dur.desc}</div>
+                          <div className="text-xs text-neutral-400">{dur.desc}</div>
                         </button>
                       ))}
                     </div>
@@ -1132,17 +1167,17 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Lifestyle, Sleep & Hydration Baseline</h2>
-                    <p className="text-sm text-gray-600 mt-1">Recovery and daily habits account for over 70% of long-term body recomposition.</p>
+                    <h2 className="text-2xl font-bold text-white">Lifestyle, Sleep & Hydration Baseline</h2>
+                    <p className="text-sm text-neutral-400 mt-1">Recovery and daily habits account for over 70% of long-term body recomposition.</p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Daily Activity Level</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Daily Activity Level</label>
                       <select
                         value={onbActivity}
                         onChange={e => setOnbActivity(e.target.value as any)}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-rose-500 font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:ring-2 focus:ring-[#E53935] font-semibold"
                       >
                         <option value="sedentary">Sedentary (Desk Job / Mostly Sitting)</option>
                         <option value="lightly_active">Lightly Active (Some walking)</option>
@@ -1152,11 +1187,11 @@ export default function WomenConfidenceProgram() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Dietary Preference</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Dietary Preference</label>
                       <select
                         value={onbDiet}
                         onChange={e => setOnbDiet(e.target.value as any)}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-rose-500 font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:ring-2 focus:ring-[#E53935] font-semibold"
                       >
                         <option value="balanced">Balanced Whole Foods</option>
                         <option value="high_protein">High Protein Focus</option>
@@ -1167,19 +1202,19 @@ export default function WomenConfidenceProgram() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Average Sleep (Hours/night)</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Average Sleep (Hours/night)</label>
                       <input 
                         type="number"
                         min="4"
                         max="12"
                         value={onbSleep}
                         onChange={e => setOnbSleep(Number(e.target.value))}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white font-semibold"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Current Water Intake (Liters/day)</label>
+                      <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Current Water Intake (Liters/day)</label>
                       <input 
                         type="number"
                         step="0.5"
@@ -1187,7 +1222,7 @@ export default function WomenConfidenceProgram() {
                         max="6"
                         value={onbWater}
                         onChange={e => setOnbWater(Number(e.target.value))}
-                        className="w-full px-4 py-3 rounded-xl border border-gray-200 font-semibold"
+                        className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white font-semibold"
                       />
                     </div>
                   </div>
@@ -1204,36 +1239,36 @@ export default function WomenConfidenceProgram() {
                   className="space-y-6"
                 >
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Safety, Limitations & Deep Motivation</h2>
-                    <p className="text-sm text-gray-600 mt-1">We tailor exercise modifications around your joints and personal reasons for joining.</p>
+                    <h2 className="text-2xl font-bold text-white">Safety, Limitations & Deep Motivation</h2>
+                    <p className="text-sm text-neutral-400 mt-1">We tailor exercise modifications around your joints and personal reasons for joining.</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Any injuries or joint limitations? (Optional)</label>
+                    <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Any injuries or joint limitations? (Optional)</label>
                     <input 
                       type="text"
                       placeholder="e.g. Mild lower back sensitivity, sensitive left knee, or None"
                       value={onbLimitations}
                       onChange={e => setOnbLimitations(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl border border-gray-200 font-semibold focus:ring-2 focus:ring-rose-500"
+                      className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white font-semibold focus:ring-2 focus:ring-[#E53935]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Your Deep Motivation (Why are you doing this 180-day journey?)</label>
+                    <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Your Deep Motivation (Why are you doing this 180-day journey?)</label>
                     <textarea 
                       rows={3}
                       value={onbMotivation}
                       onChange={e => setOnbMotivation(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl border border-gray-200 font-semibold focus:ring-2 focus:ring-rose-500 text-sm"
+                      className="w-full px-4 py-3 rounded-xl bg-[#18181D] border border-neutral-800 text-white font-semibold focus:ring-2 focus:ring-[#E53935] text-sm"
                       placeholder="e.g. I want to build true physical strength, stand with radiant confidence, and prove to myself what I am capable of."
                     />
                   </div>
 
                   {/* Safety & Medical Notice */}
-                  <div className="p-4 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-800 space-y-1">
-                    <div className="font-bold flex items-center gap-1.5">
-                      <AlertCircle className="w-4 h-4 text-rose-600" /> Responsible Coaching & Medical Guidance Notice
+                  <div className="p-4 rounded-xl bg-[#E53935]/10 border border-[#E53935]/30 text-xs text-neutral-300 space-y-1">
+                    <div className="font-bold text-[#F4D06F] flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4 text-[#E53935]" /> Responsible Coaching & Medical Guidance Notice
                     </div>
                     <p>
                       The Women Confidence Program promotes balanced, progressive training without extreme calorie starvation or unsafe deficits. Women with medical conditions, pregnancy, postpartum recovery, or injuries should obtain professional medical clearance before following physical exercise routines.
@@ -1244,12 +1279,12 @@ export default function WomenConfidenceProgram() {
             </AnimatePresence>
 
             {/* Stepper Navigation Buttons */}
-            <div className="mt-8 pt-6 border-t border-gray-100 flex items-center justify-between">
+            <div className="mt-8 pt-6 border-t border-neutral-800 flex items-center justify-between">
               {onboardingStep > 1 ? (
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(s => s - 1)}
-                  className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 flex items-center gap-2"
+                  className="px-5 py-2.5 rounded-xl border border-neutral-700 bg-[#18181D] text-neutral-200 font-bold text-sm hover:bg-neutral-800 flex items-center gap-2 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" /> Back
                 </button>
@@ -1259,7 +1294,7 @@ export default function WomenConfidenceProgram() {
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(s => s + 1)}
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-bold text-sm shadow-md hover:shadow-lg flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-sm shadow-md flex items-center gap-2 cursor-pointer"
                 >
                   Continue <ChevronRight className="w-4 h-4" />
                 </button>
@@ -1267,7 +1302,7 @@ export default function WomenConfidenceProgram() {
                 <button
                   type="button"
                   onClick={handleCompleteOnboarding}
-                  className="px-8 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-extrabold text-sm shadow-lg hover:shadow-xl flex items-center gap-2 hover:scale-[1.02] transition-transform"
+                  className="px-8 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-sm shadow-lg flex items-center gap-2 hover:scale-[1.02] transition-transform cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" /> Launch My 180-Day Program
                 </button>
@@ -1288,38 +1323,41 @@ export default function WomenConfidenceProgram() {
   const currentDaySteps = progState.dailySteps[todayStr] || (progState.dailyChecklist[todayStr]?.steps ? currentLifestyle.stepTarget : 0);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-gray-900 pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden">
+    <div className="min-h-screen bg-black text-white pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden">
       {/* Top Hero Banner */}
-      <div className="relative rounded-3xl overflow-hidden shadow-md border border-rose-100 bg-gradient-to-r from-rose-900 via-pink-900 to-purple-950 text-white p-5 sm:p-8 md:p-10 mb-6 sm:mb-8 w-full">
-        <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]" />
+      <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-neutral-800 bg-gradient-to-br from-[#121216] via-[#0B0B0F] to-black text-white p-5 sm:p-8 md:p-10 mb-6 sm:mb-8 w-full">
+        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#D4AF37_1px,transparent_1px)] [background-size:18px_18px]" />
         
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 w-full">
           <div className="space-y-2 max-w-2xl min-w-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-bold uppercase tracking-wider">
-              <Crown className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" /> Women Confidence Program • Phase {activePhase.phaseNumber} of 6
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#F4D06F] text-xs font-bold uppercase tracking-wider">
+                <Crown className="w-3.5 h-3.5 text-[#D4AF37] flex-shrink-0" /> Women Confidence Program • Phase {activePhase.phaseNumber} of 6
+              </div>
+              <CloudSyncStatusBadge compact />
             </div>
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight break-words">
               180 Days to Become Stronger, Fitter & More Confident
             </h1>
-            <p className="text-rose-100/90 text-xs sm:text-sm md:text-base leading-relaxed break-words">
-              Welcome back, <span className="font-bold text-white">{user?.displayName || "Athlete"}</span>. You are on <span className="font-extrabold text-amber-300">Day {progState.currentDay}</span> ({activePhase.title}).
+            <p className="text-neutral-300 text-xs sm:text-sm md:text-base leading-relaxed break-words">
+              Welcome back, <span className="font-bold text-white">{user?.displayName || "Athlete"}</span>. You are on <span className="font-extrabold text-[#F4D06F]">Day {progState.currentDay}</span> ({activePhase.title}).
             </p>
           </div>
 
           {/* Quick Stats Widget */}
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-3 bg-white/10 backdrop-blur-md p-3 sm:p-3.5 rounded-2xl border border-white/15 w-full md:w-auto">
-            <div className="text-center px-1 sm:px-3 border-r border-white/20">
-              <div className="text-[11px] sm:text-xs text-rose-200 font-medium">Progress</div>
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-3 bg-[#18181D] p-3 sm:p-3.5 rounded-2xl border border-neutral-800 w-full md:w-auto">
+            <div className="text-center px-1 sm:px-3 border-r border-neutral-800">
+              <div className="text-[11px] sm:text-xs text-neutral-400 font-medium">Progress</div>
               <div className="text-lg sm:text-xl font-black text-white">{completedPercent}%</div>
             </div>
-            <div className="text-center px-1 sm:px-3 border-r border-white/20">
-              <div className="text-[11px] sm:text-xs text-rose-200 font-medium">Streak</div>
-              <div className="text-lg sm:text-xl font-black text-amber-300 flex items-center justify-center gap-1">
-                <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-300 flex-shrink-0" /> {progState.streaks.currentStreak}d
+            <div className="text-center px-1 sm:px-3 border-r border-neutral-800">
+              <div className="text-[11px] sm:text-xs text-neutral-400 font-medium">Streak</div>
+              <div className="text-lg sm:text-xl font-black text-[#D4AF37] flex items-center justify-center gap-1">
+                <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#D4AF37] flex-shrink-0" /> {progState.streaks.currentStreak}d
               </div>
             </div>
             <div className="text-center px-1 sm:px-3">
-              <div className="text-[11px] sm:text-xs text-rose-200 font-medium">Days Done</div>
+              <div className="text-[11px] sm:text-xs text-neutral-400 font-medium">Days Done</div>
               <div className="text-lg sm:text-xl font-black text-white">{progState.completedDays.length}/180</div>
             </div>
           </div>
@@ -1327,13 +1365,13 @@ export default function WomenConfidenceProgram() {
 
         {/* Global Progress Bar */}
         <div className="mt-6 relative z-10 w-full">
-          <div className="flex items-center justify-between text-xs font-semibold text-rose-200 mb-1.5">
+          <div className="flex items-center justify-between text-xs font-semibold text-neutral-400 mb-1.5">
             <span>Overall Transformation Progress</span>
-            <span>Day {progState.currentDay} of 180</span>
+            <span className="text-[#F4D06F]">Day {progState.currentDay} of 180</span>
           </div>
-          <div className="w-full h-2.5 bg-black/30 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-black border border-neutral-800 rounded-full overflow-hidden">
             <div 
-              className="h-full bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 rounded-full transition-all duration-500"
+              className="h-full bg-gradient-to-r from-[#D4AF37] via-[#E53935] to-[#FF5252] rounded-full transition-all duration-500"
               style={{ width: `${Math.max(2, completedPercent)}%` }}
             />
           </div>
@@ -1341,7 +1379,7 @@ export default function WomenConfidenceProgram() {
       </div>
 
       {/* Program Navigation Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none border-b border-gray-200 w-full max-w-full touch-pan-x">
+      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none border-b border-neutral-800 w-full max-w-full touch-pan-x">
         {[
           { id: "dashboard", label: "Daily Dashboard", icon: Sparkles },
           { id: "workout", label: `Day ${selectedDayNumber} Workout`, icon: Dumbbell },
@@ -1360,13 +1398,13 @@ export default function WomenConfidenceProgram() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all flex-shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all flex-shrink-0 cursor-pointer ${
                 isActive 
-                  ? "bg-rose-600 text-white shadow-sm" 
-                  : "bg-white text-gray-600 hover:text-gray-900 border border-gray-200/80 hover:border-gray-300"
+                  ? "bg-[#E53935] text-white shadow-sm" 
+                  : "bg-[#121216] text-neutral-400 hover:text-white border border-neutral-800 hover:border-neutral-700"
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-gray-400"}`} />
+              <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-neutral-500"}`} />
               {tab.label}
             </button>
           );
@@ -1379,16 +1417,16 @@ export default function WomenConfidenceProgram() {
       {activeTab === "dashboard" && (
         <div className="space-y-6 w-full min-w-0">
           {/* Continue Journey Hero Action */}
-          <div className="bg-gradient-to-r from-rose-50 via-pink-50 to-amber-50 rounded-2xl border border-rose-200/80 p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm w-full">
+          <div className="bg-[#121216] rounded-2xl border border-neutral-800 p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-lg w-full">
             <div className="space-y-1 min-w-0 flex-1">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-rose-700 flex items-center gap-1.5">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#D4AF37] flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 flex-shrink-0" /> Resume Where You Stopped
               </div>
-              <h2 className="text-lg sm:text-xl md:text-2xl font-black text-gray-900 break-words">
-                DAY {String(selectedDayNumber).padStart(2, "0")} / 180: {currentWorkout.title}
+              <h2 className="text-lg sm:text-xl md:text-2xl font-black text-white break-words">
+                DAY {String(selectedDayNumber).padStart(2, "0")} / 180: {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
               </h2>
-              <p className="text-xs sm:text-sm text-gray-600 break-words">
-                Focus: <span className="font-bold text-gray-800">{currentWorkout.focus}</span> • {currentWorkout.estimatedMinutes} Mins • {currentWorkout.exercises.length} Drills
+              <p className="text-xs sm:text-sm text-neutral-400 break-words">
+                Focus: <span className="font-bold text-white">{currentWorkout.focus}</span> • {currentWorkout.estimatedMinutes} Mins • {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : `${currentWorkout.exercises.length} Drills`}
               </p>
             </div>
 
@@ -1396,7 +1434,7 @@ export default function WomenConfidenceProgram() {
               <button
                 type="button"
                 onClick={() => setActiveTab("workout")}
-                className="w-full md:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-extrabold text-sm shadow-md hover:shadow-lg flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform"
+                className="w-full md:w-auto px-6 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-white" /> Start Today's Workout
               </button>
@@ -1407,12 +1445,12 @@ export default function WomenConfidenceProgram() {
             {/* Left 2 Cols: Today's Workout & Lifestyle Checklist */}
             <div className="lg:col-span-2 space-y-6 w-full min-w-0">
               {/* Daily Checklist */}
-              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
+              <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-base sm:text-lg font-extrabold text-gray-900 flex items-center gap-2">
-                    <CheckSquare className="w-5 h-5 text-rose-600 flex-shrink-0" /> Today's Confidence Checklist
+                  <h3 className="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+                    <CheckSquare className="w-5 h-5 text-[#E53935] flex-shrink-0" /> Today's Confidence Checklist
                   </h3>
-                  <span className="text-xs font-semibold text-gray-500">{todayStr}</span>
+                  <span className="text-xs font-semibold text-neutral-400">{todayStr}</span>
                 </div>
 
                 <div className="space-y-2.5 sm:space-y-3">
@@ -1433,21 +1471,21 @@ export default function WomenConfidenceProgram() {
                         onClick={() => handleToggleDailyHabit(habitKey)}
                         className={`flex items-center justify-between p-3 sm:p-3.5 rounded-xl border cursor-pointer transition-all gap-3 ${
                           isChecked 
-                            ? "bg-rose-50/70 border-rose-300 text-rose-900" 
-                            : "bg-white border-gray-200 hover:border-rose-200 text-gray-800"
+                            ? "bg-emerald-950/30 border-emerald-500/40 text-emerald-200" 
+                            : "bg-[#18181D] border-neutral-800 hover:border-neutral-700 text-neutral-200"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div className={`w-5 h-5 sm:w-6 sm:h-6 rounded-lg flex items-center justify-center border transition-all flex-shrink-0 ${
-                            isChecked ? "bg-rose-600 border-rose-600 text-white" : "border-gray-300 bg-white text-transparent"
+                            isChecked ? "bg-emerald-600 border-emerald-500 text-white" : "border-neutral-700 bg-black text-transparent"
                           }`}>
                             <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                           </div>
-                          <span className={`text-xs sm:text-sm font-semibold break-words ${isChecked ? "line-through text-gray-500" : ""}`}>
+                          <span className={`text-xs sm:text-sm font-semibold break-words ${isChecked ? "line-through text-neutral-500" : ""}`}>
                             {item.label}
                           </span>
                         </div>
-                        <Icon className={`w-4 h-4 flex-shrink-0 ${isChecked ? "text-rose-500" : "text-gray-400"}`} />
+                        <Icon className={`w-4 h-4 flex-shrink-0 ${isChecked ? "text-emerald-400" : "text-neutral-500"}`} />
                       </div>
                     );
                   })}
@@ -1455,18 +1493,18 @@ export default function WomenConfidenceProgram() {
               </div>
 
               {/* Confidence Challenge of the Day */}
-              <div className="bg-gradient-to-br from-pink-50 via-rose-50 to-purple-50 rounded-2xl p-5 sm:p-6 border border-pink-200/80 shadow-sm w-full">
-                <div className="flex items-center gap-2 text-rose-700 text-xs font-bold uppercase tracking-wider mb-2">
-                  <Star className="w-4 h-4 fill-rose-500 text-rose-500 flex-shrink-0" /> Daily Mindset & Confidence Challenge
+              <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-[#D4AF37]/30 shadow-lg w-full">
+                <div className="flex items-center gap-2 text-[#D4AF37] text-xs font-bold uppercase tracking-wider mb-2">
+                  <Star className="w-4 h-4 fill-[#D4AF37] text-[#D4AF37] flex-shrink-0" /> Daily Mindset & Confidence Challenge
                 </div>
-                <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-2 break-words">
+                <h3 className="text-lg sm:text-xl font-bold text-white mb-2 break-words">
                   {currentLifestyle.confidenceChallenge.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-gray-700 leading-relaxed mb-4 break-words">
+                <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed mb-4 break-words">
                   "{currentLifestyle.confidenceChallenge.prompt}"
                 </p>
-                <div className="p-3 rounded-xl bg-white/80 border border-pink-100 text-xs text-rose-900 font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                <div className="p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-xs text-neutral-200 font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#E53935] flex-shrink-0" />
                   <span className="break-words">Action Step: {currentLifestyle.confidenceChallenge.action}</span>
                 </div>
               </div>
@@ -1475,20 +1513,20 @@ export default function WomenConfidenceProgram() {
             {/* Right Col: Hydration, Steps, and Quick Coaching */}
             <div className="space-y-6 w-full min-w-0">
               {/* Hydration Tracker */}
-              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
+              <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-bold text-gray-900 text-sm flex items-center gap-2">
-                    <Droplets className="w-4 h-4 text-blue-500 flex-shrink-0" /> Hydration Tracker
+                  <h4 className="font-bold text-white text-sm flex items-center gap-2">
+                    <Droplets className="w-4 h-4 text-cyan-400 flex-shrink-0" /> Hydration Tracker
                   </h4>
-                  <span className="text-xs font-bold text-blue-600">
+                  <span className="text-xs font-bold text-cyan-400">
                     {(currentDayWaterMl / 1000).toFixed(1)} / {currentLifestyle.waterTargetLiters} L
                   </span>
                 </div>
 
                 {/* Visual Water Gauge */}
-                <div className="w-full h-3 bg-blue-50 rounded-full overflow-hidden mb-4 border border-blue-100">
+                <div className="w-full h-3 bg-black rounded-full overflow-hidden mb-4 border border-neutral-800">
                   <div 
-                    className="h-full bg-gradient-to-r from-blue-400 to-cyan-500 rounded-full transition-all duration-300"
+                    className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full transition-all duration-300"
                     style={{ width: `${Math.min(100, (currentDayWaterMl / (currentLifestyle.waterTargetLiters * 1000)) * 100)}%` }}
                   />
                 </div>
@@ -1497,21 +1535,21 @@ export default function WomenConfidenceProgram() {
                   <button
                     type="button"
                     onClick={() => handleAdjustWater(-250)}
-                    className="py-2 px-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-1 min-w-0"
+                    className="py-2 px-2 rounded-xl border border-neutral-800 bg-[#18181D] text-xs font-bold text-neutral-300 hover:bg-neutral-800 flex items-center justify-center gap-1 min-w-0 cursor-pointer"
                   >
                     <Minus className="w-3.5 h-3.5 flex-shrink-0" /> 250ml
                   </button>
                   <button
                     type="button"
                     onClick={() => handleAdjustWater(250)}
-                    className="py-2 px-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold hover:bg-blue-100 flex items-center justify-center gap-1 min-w-0"
+                    className="py-2 px-2 rounded-xl bg-cyan-950/50 text-cyan-300 border border-cyan-500/30 text-xs font-bold hover:bg-cyan-900/50 flex items-center justify-center gap-1 min-w-0 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5 flex-shrink-0" /> 250ml
                   </button>
                   <button
                     type="button"
                     onClick={() => handleAdjustWater(500)}
-                    className="py-2 px-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 flex items-center justify-center gap-1 shadow-sm min-w-0"
+                    className="py-2 px-2 rounded-xl bg-[#E53935] text-white text-xs font-bold hover:bg-[#C62828] flex items-center justify-center gap-1 shadow-sm min-w-0 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5 flex-shrink-0" /> 500ml
                   </button>
@@ -1519,35 +1557,35 @@ export default function WomenConfidenceProgram() {
               </div>
 
               {/* Coaching Cue */}
-              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-3 w-full">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase text-gray-500">
-                  <Sparkles className="w-4 h-4 text-amber-500 flex-shrink-0" /> Coach Alex's Tip for Today
+              <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-3 w-full">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#D4AF37]">
+                  <Sparkles className="w-4 h-4 text-[#D4AF37] flex-shrink-0" /> Coach Alex's Tip for Today
                 </div>
-                <p className="text-xs sm:text-sm text-gray-700 italic leading-relaxed break-words">
+                <p className="text-xs sm:text-sm text-neutral-300 italic leading-relaxed break-words">
                   "{currentWorkout.coachingCue}"
                 </p>
-                <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                <div className="pt-2 border-t border-neutral-800 flex items-center justify-between text-xs text-neutral-400">
                   <span>Phase {activePhase.phaseNumber}: {activePhase.title}</span>
-                  <span className="font-semibold text-rose-600">{currentWorkout.intensity} Intensity</span>
+                  <span className="font-semibold text-[#E53935]">{currentWorkout.intensity} Intensity</span>
                 </div>
               </div>
 
               {/* Quick Jump to Milestone */}
-              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-                <h4 className="font-bold text-gray-900 text-sm mb-3 flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-amber-500 flex-shrink-0" /> Next Milestone Unlocked
+              <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+                <h4 className="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-[#D4AF37] flex-shrink-0" /> Next Milestone Unlocked
                 </h4>
                 {(() => {
                   const nextMilestone = MILESTONE_ACHIEVEMENTS.find(m => m.day > progState.currentDay) || MILESTONE_ACHIEVEMENTS[MILESTONE_ACHIEVEMENTS.length - 1];
                   const daysLeft = Math.max(0, nextMilestone.day - progState.currentDay);
                   return (
-                    <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-1">
+                    <div className="p-3.5 rounded-xl bg-[#18181D] border border-[#D4AF37]/30 space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-amber-900">{nextMilestone.badgeName}</span>
-                        <span className="text-[11px] font-extrabold text-amber-700">Day {nextMilestone.day}</span>
+                        <span className="font-bold text-xs text-[#F4D06F]">{nextMilestone.badgeName}</span>
+                        <span className="text-[11px] font-extrabold text-[#D4AF37]">Day {nextMilestone.day}</span>
                       </div>
-                      <p className="text-xs text-amber-800 break-words">{nextMilestone.description}</p>
-                      <div className="text-[11px] font-semibold text-amber-600 pt-1">
+                      <p className="text-xs text-neutral-300 break-words">{nextMilestone.description}</p>
+                      <div className="text-[11px] font-semibold text-neutral-400 pt-1">
                         {daysLeft === 0 ? "Unlocked!" : `${daysLeft} days to unlock`}
                       </div>
                     </div>
@@ -1564,6 +1602,16 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "workout" && (
         <div className="space-y-6 w-full min-w-0">
+          {/* Member Weekly Schedule Customizer */}
+          <MemberScheduleCustomizer
+            programName="Women Confidence Program (180 Days)"
+            weeklySchedule={memberState.weeklySchedule}
+            enrollment={memberState.enrollment}
+            saving={savingPreferences}
+            externalOpenTrigger={customizerOpenTrigger}
+            onSavePreferences={saveWeeklySchedulePreferences}
+          />
+
           {/* 5-Hour Cooldown Recovery Guard */}
           {(() => {
             const waitState = getProgramWaitState("women_confidence");
@@ -1584,51 +1632,53 @@ export default function WomenConfidenceProgram() {
           })()}
 
           {/* Workout Header Bar */}
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1 bg-rose-50 border border-rose-200/80 rounded-full px-1.5 py-0.5">
+                <div className="flex items-center gap-1 bg-[#18181D] border border-neutral-800 rounded-full px-1.5 py-0.5">
                   <button
                     type="button"
                     disabled={selectedDayNumber <= 1}
                     onClick={() => setSelectedDayNumber(prev => Math.max(1, prev - 1))}
-                    className="p-1 rounded-full text-rose-700 hover:bg-rose-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                    className="p-1 rounded-full text-neutral-300 hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
                     title="Previous Day"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-xs font-black text-rose-700 uppercase px-1">
+                  <span className="text-xs font-black text-[#F4D06F] uppercase px-1">
                     Day {selectedDayNumber} of 180
                   </span>
                   <button
                     type="button"
                     disabled={selectedDayNumber >= 180}
                     onClick={() => setSelectedDayNumber(prev => Math.min(180, prev + 1))}
-                    className="p-1 rounded-full text-rose-700 hover:bg-rose-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                    className="p-1 rounded-full text-neutral-300 hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
                     title="Next Day"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
-                  {currentWorkout.dayType.toUpperCase()}
+                <span className="px-2.5 py-0.5 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-xs font-mono font-bold">
+                  {resolvedSchedule.weekdayLabel} • {resolvedSchedule.dateKey}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-medium">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#FF8A80] text-xs font-bold uppercase">
+                  {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : currentWorkout.dayType.toUpperCase()}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-[#F4D06F] text-xs font-medium">
                   {currentWorkout.intensity} Intensity
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
-                  {currentWorkout.exercises.length} Daily Workouts
-                </span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-black text-gray-900 break-words">{currentWorkout.title}</h2>
-              <p className="text-xs sm:text-sm text-gray-600 break-words">{currentWorkout.subtitle}</p>
+              <h2 className="text-xl sm:text-2xl font-black text-white break-words">
+                {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-400 break-words">{currentWorkout.subtitle}</p>
             </div>
 
             {/* Quick Rest Timer Bar */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200 w-full sm:w-auto flex-shrink-0">
-              <div className="text-center pr-3 border-r border-gray-200">
-                <div className="text-[10px] uppercase font-bold text-gray-500">Rest Timer</div>
-                <div className={`text-lg font-black ${isTimerRunning ? "text-rose-600 animate-pulse" : "text-gray-800"}`}>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 bg-[#18181D] p-3 rounded-xl border border-neutral-800 w-full sm:w-auto flex-shrink-0">
+              <div className="text-center pr-3 border-r border-neutral-800">
+                <div className="text-[10px] uppercase font-bold text-neutral-400">Rest Timer</div>
+                <div className={`text-lg font-black ${isTimerRunning ? "text-[#E53935] animate-pulse" : "text-white"}`}>
                   {Math.floor(timerSeconds / 60)}:{String(timerSeconds % 60).padStart(2, "0")}
                 </div>
               </div>
@@ -1636,21 +1686,21 @@ export default function WomenConfidenceProgram() {
                 <button
                   type="button"
                   onClick={() => startRestTimer(30)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:bg-rose-50"
+                  className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-bold text-neutral-200 hover:border-[#E53935] cursor-pointer"
                 >
                   30s
                 </button>
                 <button
                   type="button"
                   onClick={() => startRestTimer(45)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:bg-rose-50"
+                  className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-bold text-neutral-200 hover:border-[#E53935] cursor-pointer"
                 >
                   45s
                 </button>
                 <button
                   type="button"
                   onClick={() => startRestTimer(60)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:bg-rose-50"
+                  className="px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-xs font-bold text-neutral-200 hover:border-[#E53935] cursor-pointer"
                 >
                   60s
                 </button>
@@ -1658,7 +1708,7 @@ export default function WomenConfidenceProgram() {
                   <button
                     type="button"
                     onClick={() => setIsTimerRunning(false)}
-                    className="p-1.5 rounded-lg bg-red-100 text-red-600 hover:bg-red-200"
+                    className="p-1.5 rounded-lg bg-[#E53935]/20 text-[#E53935] hover:bg-[#E53935]/30 cursor-pointer"
                     title="Stop timer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -1670,18 +1720,18 @@ export default function WomenConfidenceProgram() {
 
           {/* 24-HOUR PROGRESSIVE UNLOCK NOTICE IF LOCKED */}
           {!selectedDayStatus.unlocked && !progState.completedDays.includes(selectedDayNumber) && (
-            <div className="bg-gradient-to-r from-amber-50 via-rose-50 to-pink-50 border border-amber-200 rounded-2xl p-5 sm:p-6 text-center space-y-4 shadow-sm w-full">
-              <div className="w-12 h-12 rounded-full bg-amber-100 border border-amber-200 text-amber-700 mx-auto flex items-center justify-center flex-shrink-0">
+            <div className="bg-[#121216] border border-[#D4AF37]/30 rounded-2xl p-5 sm:p-6 text-center space-y-4 shadow-lg w-full">
+              <div className="w-12 h-12 rounded-full bg-[#18181D] border border-[#D4AF37]/35 text-[#D4AF37] mx-auto flex items-center justify-center flex-shrink-0">
                 <Lock className="w-6 h-6" />
               </div>
               
               <div className="space-y-1 max-w-lg mx-auto min-w-0">
-                <h3 className="text-base sm:text-lg md:text-xl font-black text-gray-900 break-words">
+                <h3 className="text-base sm:text-lg md:text-xl font-black text-white break-words">
                   {selectedDayStatus.reason === "timer_active" 
                     ? `Day ${selectedDayNumber} Unlocks in 24 Hours` 
                     : `Day ${selectedDayNumber} Locked`}
                 </h3>
-                <p className="text-xs sm:text-sm text-gray-600 leading-relaxed break-words">
+                <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed break-words">
                   {selectedDayStatus.reason === "timer_active"
                     ? "Workouts unlock sequentially one after the other every 24 hours. This ensures scientific recovery, muscle protein synthesis, and hormone optimization."
                     : `Please complete Day ${selectedDayNumber - 1} before proceeding to this training session.`}
@@ -1689,11 +1739,11 @@ export default function WomenConfidenceProgram() {
               </div>
 
               {selectedDayStatus.reason === "timer_active" && (
-                <div className="inline-flex flex-col items-center justify-center p-4 bg-white/90 backdrop-blur-md rounded-2xl border border-amber-200 shadow-sm min-w-[200px]">
-                  <span className="text-[10px] font-mono font-bold text-amber-700 uppercase tracking-widest">
+                <div className="inline-flex flex-col items-center justify-center p-4 bg-[#18181D] rounded-2xl border border-[#D4AF37]/30 shadow-sm min-w-[200px]">
+                  <span className="text-[10px] font-mono font-bold text-[#D4AF37] uppercase tracking-widest">
                     Next Unlock Countdown
                   </span>
-                  <span className="text-2xl sm:text-3xl font-black text-rose-600 font-mono tracking-tight mt-1">
+                  <span className="text-2xl sm:text-3xl font-black text-[#E53935] font-mono tracking-tight mt-1">
                     {formatCountdown(selectedDayStatus.remainingSeconds)}
                   </span>
                 </div>
@@ -1705,7 +1755,7 @@ export default function WomenConfidenceProgram() {
                   onClick={() => {
                     setSelectedDayNumber(progState.currentDay);
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs shadow-md hover:bg-rose-700"
+                  className="px-5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-xs shadow-md cursor-pointer"
                 >
                   Go to Active Day {progState.currentDay}
                 </button>
@@ -1713,12 +1763,29 @@ export default function WomenConfidenceProgram() {
             </div>
           )}
 
-          {/* Card for Rest Day or Cardio Day if applicable */}
+          {/* Universal Activity Branching (UNASSIGNED / REST / CARDIO / WORKOUT / COMBINED) */}
           {(() => {
-            const isRestDay = (currentWorkout.dayType === "rest" || currentWorkout.dayType === "active_recovery" || currentWorkout.title.toLowerCase().includes("rest") || currentWorkout.title.toLowerCase().includes("recovery") || currentWorkout.focus.toLowerCase().includes("rest"));
-            const isCardioDay = (currentWorkout.dayType === "walking" || currentWorkout.title.toLowerCase().includes("cardio") || currentWorkout.focus.toLowerCase().includes("cardio") || currentWorkout.title.toLowerCase().includes("walk") || currentWorkout.title.toLowerCase().includes("run"));
+            const isLegacyRestDay = (currentWorkout.dayType === "rest" || currentWorkout.dayType === "active_recovery" || currentWorkout.title.toLowerCase().includes("rest") || currentWorkout.title.toLowerCase().includes("recovery") || currentWorkout.focus.toLowerCase().includes("rest"));
+            const isLegacyCardioDay = (currentWorkout.dayType === "walking" || currentWorkout.title.toLowerCase().includes("cardio") || currentWorkout.focus.toLowerCase().includes("cardio") || currentWorkout.title.toLowerCase().includes("walk") || currentWorkout.title.toLowerCase().includes("run"));
 
-            if (isRestDay) {
+            if (resolvedSchedule.isUnassigned) {
+              return (
+                <div className="py-2 w-full">
+                  <UnassignedDayCard
+                    programName="Women Confidence Program"
+                    dayNumber={selectedDayNumber}
+                    totalDays={180}
+                    weekdayLabel={resolvedSchedule.weekdayLabel}
+                    dateKey={resolvedSchedule.dateKey}
+                    nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                    nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                    onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+                  />
+                </div>
+              );
+            }
+
+            if (resolvedSchedule.isRestDay || (!resolvedSchedule.isMemberCustomized && isLegacyRestDay)) {
               return (
                 <div className="py-2 w-full">
                   <RestDayCard
@@ -1726,14 +1793,19 @@ export default function WomenConfidenceProgram() {
                     programName="Women Confidence Program"
                     dayNumber={selectedDayNumber}
                     totalDays={180}
-                    isCompleted={(progState.completedDays || []).includes(selectedDayNumber)}
+                    weekdayLabel={resolvedSchedule.weekdayLabel}
+                    dateKey={resolvedSchedule.dateKey}
+                    restNotes={resolvedSchedule.restNotes}
+                    nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                    nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                    isCompleted={isSelectedDayCompleted || isUniversalDayCompleted}
                     onComplete={() => handleCompleteFullDay(selectedDayNumber)}
                   />
                 </div>
               );
             }
 
-            if (isCardioDay) {
+            if (resolvedSchedule.isCardioOnly || (!resolvedSchedule.isMemberCustomized && isLegacyCardioDay)) {
               return (
                 <div className="py-2 w-full">
                   <CardioDayCard
@@ -1742,139 +1814,173 @@ export default function WomenConfidenceProgram() {
                     dayNumber={selectedDayNumber}
                     totalDays={180}
                     distanceKm={5}
-                    isCompleted={(progState.completedDays || []).includes(selectedDayNumber)}
+                    notes={resolvedSchedule.cardioPlan?.notes}
+                    isCompleted={isSelectedDayCompleted || isUniversalDayCompleted}
                     onComplete={() => handleCompleteFullDay(selectedDayNumber)}
                   />
                 </div>
               );
             }
 
-            return null;
+            const dayKey = `day_${selectedDayNumber}`;
+            const sourceList =
+              resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0
+                ? resolvedSchedule.workoutExercises.map((ex: any, i: number) => ({
+                    id: ex.id || `wc_sched_${selectedDayNumber}_${i}`,
+                    name: ex.exerciseName || ex.name || `Exercise ${i + 1}`,
+                    gifUrl: ex.customMediaUrl ?? ex.gifUrl ?? "",
+                    targetMuscles: Array.isArray(ex.muscleGroup)
+                      ? ex.muscleGroup
+                      : [ex.muscleGroup || "Glutes & Core"],
+                    sets: ex.sets || 3,
+                    reps: ex.reps || "12 reps",
+                    restPeriod: ex.restTime || "45s",
+                    instructions: ex.instructions || ["Execute with controlled posture and steady breathing."],
+                    formTips: ex.formTips || [],
+                    formInstructions: ex.formInstructions || "",
+                    equipment: ex.equipment || "Mat / Dumbbells",
+                    beginnerModification: ex.beginnerModification || "Adjust tempo and range for joint comfort."
+                  }))
+                : currentWorkout.exercises;
+
+            const playerExercises = sourceList.map((ex: any) => {
+              const auth = resolveAuthenticExercise(ex.name, ex.gifUrl);
+              const firstFormTip =
+                Array.isArray(ex.formTips) && ex.formTips[0]
+                  ? ex.formTips[0]
+                  : typeof ex.formTips === "string" && ex.formTips
+                    ? ex.formTips
+                    : undefined;
+              return {
+                ...ex,
+                rawExercise: ex,
+                name: auth.name || ex.name,
+                mediaUrl: ex.gifUrl !== undefined ? ex.gifUrl : auth.gifUrl,
+                targetMuscles: ex.targetMuscles,
+                sets: ex.sets ? `${ex.sets} Sets` : undefined,
+                reps: ex.reps,
+                rest: ex.restPeriod,
+                instructions: ex.instructions,
+                formInstructions: resolveExerciseFormInstructions(ex as any, exercises),
+                tip: firstFormTip
+              };
+            });
+
+            return (
+              <>
+                <div className="space-y-4 w-full">
+                  <div className="flex items-center justify-between pt-2">
+                    <h3 className="text-base sm:text-lg font-black text-white uppercase tracking-tight flex items-center gap-2">
+                      <Dumbbell className="w-4 h-4 text-[#E53935]" />
+                      <span>Today's Sculpt & Confidence Player</span>
+                      <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#FF8A80] font-bold">
+                        {playerExercises.length} Drills
+                      </span>
+                    </h3>
+                  </div>
+
+                  <SequentialWorkoutPlayer
+                    exercises={playerExercises}
+                    workoutTitle={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
+                    subtitle={`Day ${selectedDayNumber} of 180`}
+                    workoutKey={`women-${selectedDayNumber}`}
+                    activeIndex={activeExerciseIndex}
+                    onActiveIndexChange={setActiveExerciseIndex}
+                    onCompleteWorkout={() => handleCompleteFullDay(selectedDayNumber)}
+                    completeWorkoutLabel={`Mark Day ${selectedDayNumber} Complete`}
+                    isWorkoutCompleted={isSelectedDayCompleted || isUniversalDayCompleted}
+                    onReturnToSummary={() => {
+                      setActiveExerciseIndex(0);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    renderHeaderActions={(item) => {
+                      const exId = String(item.rawExercise.id);
+                      const isCompleted =
+                        (progState.completedExercises[dayKey] || []).includes(exId) ||
+                        completedExerciseIdSet.has(exId);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleExercise(exId)}
+                          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer touch-manipulation border ${
+                            isCompleted
+                              ? "bg-emerald-600 border-emerald-500 text-white"
+                              : "bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-neutral-500"
+                          }`}
+                        >
+                          <Check className="w-4 h-4" />
+                          <span>{isCompleted ? "Completed" : "Mark Done"}</span>
+                        </button>
+                      );
+                    }}
+                    renderExtraDetails={(item) => {
+                      const raw = item.rawExercise;
+                      if (!raw.equipment && !raw.beginnerModification) return null;
+                      return (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          {raw.equipment && (
+                            <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
+                                Equipment
+                              </span>
+                              <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block">
+                                {raw.equipment}
+                              </span>
+                            </div>
+                          )}
+                          {raw.beginnerModification && (
+                            <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E53935] block">
+                                Modification
+                              </span>
+                              <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
+                                {raw.beginnerModification}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }}
+                  />
+                </div>
+
+                {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
+                  <div className="p-5 sm:p-6 rounded-2xl bg-[#121216] border border-[#D4AF37]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
+                        Combined Cardio Finisher
+                      </span>
+                      <h4 className="text-sm sm:text-base font-black text-white">
+                        {resolvedSchedule.cardioPlan.modality || "Low-Impact Conditioning Walk / Jog"} ({resolvedSchedule.cardioPlan.distanceKm || 3} KM)
+                      </h4>
+                      {resolvedSchedule.cardioPlan.notes && (
+                        <p className="text-xs text-neutral-400">{resolvedSchedule.cardioPlan.notes}</p>
+                      )}
+                    </div>
+                    <span className="px-3 py-1.5 rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-mono font-bold text-emerald-400 shrink-0">
+                      {resolvedSchedule.cardioPlan.durationMinutes || 30} min target
+                    </span>
+                  </div>
+                )}
+
+                {/* Complete Day Workout Button */}
+                <div className="p-5 sm:p-6 rounded-2xl bg-[#121216] border border-neutral-800 shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 w-full">
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <div className="font-bold text-white text-sm sm:text-base">Finished all exercises for Day {selectedDayNumber}?</div>
+                    <p className="text-xs text-neutral-400">Completing this day will record your progress, log your streak, and start the 24-hour countdown for Day {selectedDayNumber + 1}.</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCompleteFullDay(selectedDayNumber)}
+                    className="w-full sm:w-auto px-6 sm:px-8 py-3.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform flex-shrink-0 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-5 h-5 flex-shrink-0" /> Mark Day {selectedDayNumber} Complete
+                  </button>
+                </div>
+              </>
+            );
           })()}
-
-          {/* Daily 10-Drill Exercise List - Guaranteed 10 workouts daily for all 180 days (Only on training days) */}
-          {!(currentWorkout.dayType === "rest" || currentWorkout.dayType === "active_recovery" || currentWorkout.title.toLowerCase().includes("rest") || currentWorkout.title.toLowerCase().includes("recovery") || currentWorkout.focus.toLowerCase().includes("rest") || currentWorkout.dayType === "walking" || currentWorkout.title.toLowerCase().includes("cardio") || currentWorkout.focus.toLowerCase().includes("cardio") || currentWorkout.title.toLowerCase().includes("walk") || currentWorkout.title.toLowerCase().includes("run")) && (
-          <>
-          <div className="space-y-4 w-full">
-            <div className="flex items-center justify-between pt-2">
-              <h3 className="text-base sm:text-lg font-black text-gray-900 uppercase tracking-tight flex items-center gap-2">
-                <Dumbbell className="w-4 h-4 text-rose-600" />
-                <span>Today's Sculpt & Confidence Player</span>
-                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">
-                  {currentWorkout.exercises.length} Drills
-                </span>
-              </h3>
-            </div>
-
-            {(() => {
-              const dayKey = `day_${selectedDayNumber}`;
-              const playerExercises = currentWorkout.exercises.map((ex) => {
-                const auth = resolveAuthenticExercise(ex.name, ex.gifUrl);
-                const firstFormTip =
-                  Array.isArray(ex.formTips) && ex.formTips[0]
-                    ? ex.formTips[0]
-                    : typeof ex.formTips === "string" && ex.formTips
-                      ? ex.formTips
-                      : undefined;
-                return {
-                  ...ex,
-                  rawExercise: ex,
-                  name: auth.name || ex.name,
-                  mediaUrl: ex.gifUrl !== undefined ? ex.gifUrl : auth.gifUrl,
-                  targetMuscles: ex.targetMuscles,
-                  sets: ex.sets ? `${ex.sets} Sets` : undefined,
-                  reps: ex.reps,
-                  rest: ex.restPeriod,
-                  instructions: ex.instructions,
-                  formInstructions: resolveExerciseFormInstructions(ex as any, exercises),
-                  tip: firstFormTip
-                };
-              });
-
-              return (
-                <SequentialWorkoutPlayer
-                  exercises={playerExercises}
-                  workoutTitle={currentWorkout.title}
-                  subtitle={`Day ${selectedDayNumber} of 180`}
-                  workoutKey={`women-${selectedDayNumber}`}
-                  activeIndex={activeExerciseIndex}
-                  onActiveIndexChange={setActiveExerciseIndex}
-                  onCompleteWorkout={() => handleCompleteFullDay(selectedDayNumber)}
-                  completeWorkoutLabel={`Mark Day ${selectedDayNumber} Complete`}
-                  isWorkoutCompleted={(progState.completedDays || []).includes(selectedDayNumber)}
-                  onReturnToSummary={() => {
-                    setActiveExerciseIndex(0);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  renderHeaderActions={(item) => {
-                    const isCompleted = (progState.completedExercises[dayKey] || []).includes(
-                      item.rawExercise.id
-                    );
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleExercise(item.rawExercise.id)}
-                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer touch-manipulation border ${
-                          isCompleted
-                            ? "bg-emerald-600 border-emerald-500 text-white"
-                            : "bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-neutral-500"
-                        }`}
-                      >
-                        <Check className="w-4 h-4" />
-                        <span>{isCompleted ? "Completed" : "Mark Done"}</span>
-                      </button>
-                    );
-                  }}
-                  renderExtraDetails={(item) => {
-                    const raw = item.rawExercise;
-                    if (!raw.equipment && !raw.beginnerModification) return null;
-                    return (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        {raw.equipment && (
-                          <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
-                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
-                              Equipment
-                            </span>
-                            <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block">
-                              {raw.equipment}
-                            </span>
-                          </div>
-                        )}
-                        {raw.beginnerModification && (
-                          <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
-                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E53935] block">
-                              Modification
-                            </span>
-                            <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
-                              {raw.beginnerModification}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }}
-                />
-              );
-            })()}
-          </div>
-
-          {/* Complete Day Workout Button */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-white border border-gray-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 w-full">
-            <div className="space-y-0.5 min-w-0 flex-1">
-              <div className="font-bold text-gray-900 text-sm sm:text-base">Finished all exercises for Day {selectedDayNumber}?</div>
-              <p className="text-xs text-gray-500">Completing this day will record your progress, log your streak, and start the 24-hour countdown for Day {selectedDayNumber + 1}.</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleCompleteFullDay(selectedDayNumber)}
-              className="w-full sm:w-auto px-6 sm:px-8 py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-sm shadow-md hover:shadow-lg flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform flex-shrink-0"
-            >
-              <CheckCircle2 className="w-5 h-5 flex-shrink-0" /> Mark Day {selectedDayNumber} Complete
-            </button>
-          </div>
-          </>
-          )}
         </div>
       )}
 
@@ -1883,9 +1989,9 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "journey" && (
         <div className="space-y-6 sm:space-y-8 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">180-Day Progressive Curriculum Map</h2>
-            <p className="text-xs sm:text-sm text-gray-600">
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">180-Day Progressive Curriculum Map</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">
               Workouts unlock one after the other after each 24-hour cycle. Select any day to view details and progression.
             </p>
           </div>
@@ -1895,17 +2001,17 @@ export default function WomenConfidenceProgram() {
             const daysInPhase = Array.from({ length: phase.endDay - phase.startDay + 1 }, (_, i) => phase.startDay + i);
 
             return (
-              <div key={phase.phaseNumber} className="bg-white rounded-2xl p-4 sm:p-6 border border-gray-200 shadow-sm space-y-4 w-full min-w-0">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
+              <div key={phase.phaseNumber} className="bg-[#121216] rounded-2xl p-4 sm:p-6 border border-neutral-800 shadow-lg space-y-4 w-full min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-800 pb-3">
                   <div className="min-w-0">
-                    <span className="text-xs font-bold text-rose-600 uppercase tracking-wider">
+                    <span className="text-xs font-bold text-[#E53935] uppercase tracking-wider">
                       Phase {phase.phaseNumber} • Days {phase.startDay} - {phase.endDay}
                     </span>
-                    <h3 className="text-base sm:text-lg font-extrabold text-gray-900">{phase.title}</h3>
-                    <p className="text-xs text-gray-500">{phase.tagline}</p>
+                    <h3 className="text-base sm:text-lg font-extrabold text-white">{phase.title}</h3>
+                    <p className="text-xs text-neutral-400">{phase.tagline}</p>
                   </div>
                   {isPhaseActive && (
-                    <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold w-fit flex-shrink-0">
+                    <span className="px-3 py-1 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-[#F4D06F] text-xs font-extrabold w-fit flex-shrink-0">
                       CURRENT ACTIVE PHASE
                     </span>
                   )}
@@ -1928,27 +2034,27 @@ export default function WomenConfidenceProgram() {
                           setSelectedDayNumber(dayNum);
                           setActiveTab("workout");
                         }}
-                        className={`p-2 sm:p-2.5 rounded-xl border text-center font-bold text-xs transition-all flex flex-col items-center justify-center gap-1 min-w-0 w-full ${
+                        className={`p-2 sm:p-2.5 rounded-xl border text-center font-bold text-xs transition-all flex flex-col items-center justify-center gap-1 min-w-0 w-full cursor-pointer ${
                           isDone 
-                            ? "bg-emerald-50 border-emerald-300 text-emerald-800" 
+                            ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300" 
                             : isCurrent 
-                              ? "bg-rose-50 border-rose-400 text-rose-800 ring-2 ring-rose-300" 
+                              ? "bg-[#E53935]/20 border-[#E53935] text-white ring-2 ring-[#E53935]/40" 
                               : isSelected 
-                                ? "border-purple-400 bg-purple-50 text-purple-800" 
+                                ? "border-[#D4AF37] bg-[#D4AF37]/15 text-[#F4D06F]" 
                                 : isLocked
-                                  ? "border-gray-200 text-gray-400 bg-gray-50/70"
-                                  : "border-gray-200 text-gray-600 hover:border-gray-300 bg-white"
+                                  ? "border-neutral-800 text-neutral-600 bg-[#0B0B0F]"
+                                  : "border-neutral-800 text-neutral-300 hover:border-neutral-600 bg-[#18181D]"
                         }`}
                       >
                         <span>{dayNum}</span>
                         {isDone ? (
-                          <Check className="w-3 h-3 text-emerald-600 flex-shrink-0" />
+                          <Check className="w-3 h-3 text-emerald-400 flex-shrink-0" />
                         ) : isCurrent ? (
-                          <Flame className="w-3 h-3 text-rose-500 fill-rose-500 flex-shrink-0" />
+                          <Flame className="w-3 h-3 text-[#E53935] fill-[#E53935] flex-shrink-0" />
                         ) : isLocked ? (
-                          <Lock className="w-3 h-3 text-gray-400 flex-shrink-0" />
+                          <Lock className="w-3 h-3 text-neutral-600 flex-shrink-0" />
                         ) : (
-                          <span className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-shrink-0" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-neutral-600 flex-shrink-0" />
                         )}
                       </button>
                     );
@@ -1965,53 +2071,53 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "lifestyle" && (
         <div className="space-y-6 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">Day {selectedDayNumber} Lifestyle Matrix</h2>
-            <p className="text-xs sm:text-sm text-gray-600">Personalized daily habits, hydration, nutrition habits, and routines.</p>
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Day {selectedDayNumber} Lifestyle Matrix</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">Personalized daily habits, hydration, nutrition habits, and routines.</p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
             {/* Morning & Evening Routine */}
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-4 w-full">
-              <h3 className="font-bold text-gray-900 text-sm sm:text-base flex items-center gap-2">
-                <Clock className="w-5 h-5 text-amber-500 flex-shrink-0" /> Daily Empowering Routines
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-4 w-full">
+              <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                <Clock className="w-5 h-5 text-[#D4AF37] flex-shrink-0" /> Daily Empowering Routines
               </h3>
 
-              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-100 space-y-1">
-                <div className="font-bold text-xs text-amber-900 uppercase">Morning Awakening Routine</div>
-                <p className="text-xs text-amber-800 leading-relaxed break-words">{currentLifestyle.morningRoutine}</p>
+              <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 space-y-1">
+                <div className="font-bold text-xs text-[#F4D06F] uppercase">Morning Awakening Routine</div>
+                <p className="text-xs text-neutral-300 leading-relaxed break-words">{currentLifestyle.morningRoutine}</p>
               </div>
 
-              <div className="p-4 rounded-xl bg-purple-50/70 border border-purple-100 space-y-1">
-                <div className="font-bold text-xs text-purple-900 uppercase">Evening Rest & Wind-Down</div>
-                <p className="text-xs text-purple-800 leading-relaxed break-words">{currentLifestyle.eveningRoutine}</p>
+              <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 space-y-1">
+                <div className="font-bold text-xs text-[#E53935] uppercase">Evening Rest & Wind-Down</div>
+                <p className="text-xs text-neutral-300 leading-relaxed break-words">{currentLifestyle.eveningRoutine}</p>
               </div>
 
-              <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-100 space-y-1">
-                <div className="font-bold text-xs text-teal-900 uppercase">Stress Management Reset</div>
-                <p className="text-xs text-teal-800 leading-relaxed break-words">{currentLifestyle.stressManagementTip}</p>
+              <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 space-y-1">
+                <div className="font-bold text-xs text-emerald-400 uppercase">Stress Management Reset</div>
+                <p className="text-xs text-neutral-300 leading-relaxed break-words">{currentLifestyle.stressManagementTip}</p>
               </div>
             </div>
 
             {/* Nutrition & Protein Guidance */}
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-4 w-full">
-              <h3 className="font-bold text-gray-900 text-sm sm:text-base flex items-center gap-2">
-                <Apple className="w-5 h-5 text-rose-500 flex-shrink-0" /> Daily Nourishment Focus
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-4 w-full">
+              <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                <Apple className="w-5 h-5 text-[#E53935] flex-shrink-0" /> Daily Nourishment Focus
               </h3>
 
-              <div className="p-4 rounded-xl bg-rose-50/70 border border-rose-100 space-y-1">
-                <div className="font-bold text-xs text-rose-900 uppercase">{currentLifestyle.mealGuidance.focus}</div>
-                <p className="text-xs text-rose-800 leading-relaxed break-words">{currentLifestyle.mealGuidance.proteinTip}</p>
+              <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 space-y-1">
+                <div className="font-bold text-xs text-[#E53935] uppercase">{currentLifestyle.mealGuidance.focus}</div>
+                <p className="text-xs text-neutral-300 leading-relaxed break-words">{currentLifestyle.mealGuidance.proteinTip}</p>
               </div>
 
-              <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-1">
-                <div className="font-bold text-xs text-emerald-900 uppercase">Colorful Produce Tip</div>
-                <p className="text-xs text-emerald-800 leading-relaxed break-words">{currentLifestyle.mealGuidance.produceTip}</p>
+              <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 space-y-1">
+                <div className="font-bold text-xs text-emerald-400 uppercase">Colorful Produce Tip</div>
+                <p className="text-xs text-neutral-300 leading-relaxed break-words">{currentLifestyle.mealGuidance.produceTip}</p>
               </div>
 
-              <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-100 space-y-1">
-                <div className="font-bold text-xs text-blue-900 uppercase">Sample Meal Suggestion</div>
-                <p className="text-xs text-blue-800 leading-relaxed break-words">{currentLifestyle.mealGuidance.sampleMealIdea}</p>
+              <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 space-y-1">
+                <div className="font-bold text-xs text-cyan-400 uppercase">Sample Meal Suggestion</div>
+                <p className="text-xs text-neutral-300 leading-relaxed break-words">{currentLifestyle.mealGuidance.sampleMealIdea}</p>
               </div>
             </div>
           </div>
@@ -2023,34 +2129,34 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "nutrition" && (
         <div className="space-y-6 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">Women's Sustainable Nutrition Guide</h2>
-            <p className="text-xs sm:text-sm text-gray-600">
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Women's Sustainable Nutrition Guide</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">
               No starvation, no extreme deficits. We fuel your metabolism with protein, micronutrients, and balanced energy.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 w-full">
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-rose-100 shadow-sm space-y-2 w-full">
-              <div className="text-rose-600 font-extrabold text-2xl">25 - 35g</div>
-              <h3 className="font-bold text-gray-900 text-sm">Protein per Meal</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-2 w-full">
+              <div className="text-[#E53935] font-extrabold text-2xl">25 - 35g</div>
+              <h3 className="font-bold text-white text-sm">Protein per Meal</h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 Chicken breast, wild salmon, Greek yogurt, tofu, eggs, edamame, and collagen peptides to support muscle recovery.
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-emerald-100 shadow-sm space-y-2 w-full">
-              <div className="text-emerald-600 font-extrabold text-2xl">50% Plate</div>
-              <h3 className="font-bold text-gray-900 text-sm">Vibrant Vegetables</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-2 w-full">
+              <div className="text-emerald-400 font-extrabold text-2xl">50% Plate</div>
+              <h3 className="font-bold text-white text-sm">Vibrant Vegetables</h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 Spinach, broccoli, zucchini, bell peppers, asparagus, and leafy greens to provide fiber and antioxidant defense.
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-2 w-full">
-              <div className="text-blue-600 font-extrabold text-2xl">{currentLifestyle.waterTargetLiters} Liters</div>
-              <h3 className="font-bold text-gray-900 text-sm">Pure Hydration</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-2 w-full">
+              <div className="text-cyan-400 font-extrabold text-2xl">{currentLifestyle.waterTargetLiters} Liters</div>
+              <h3 className="font-bold text-white text-sm">Pure Hydration</h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 Water with lemon, herbal teas, and mineral electrolytes to maintain cellular energy and glowing skin.
               </p>
             </div>
@@ -2063,47 +2169,47 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "recovery" && (
         <div className="space-y-6 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">Restorative Recovery & Sleep Matrix</h2>
-            <p className="text-xs sm:text-sm text-gray-600">Your body transforms during sleep and recovery, not while training.</p>
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Restorative Recovery & Sleep Matrix</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">Your body transforms during sleep and recovery, not while training.</p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-3 w-full">
-              <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
-                <Moon className="w-4 h-4 text-purple-600 flex-shrink-0" /> Sleep Hygiene Protocol
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-3 w-full">
+              <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                <Moon className="w-4 h-4 text-[#D4AF37] flex-shrink-0" /> Sleep Hygiene Protocol
               </h3>
-              <ul className="space-y-2 text-xs text-gray-700">
+              <ul className="space-y-2 text-xs text-neutral-300">
                 <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-purple-600 flex-shrink-0" />
+                  <Check className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
                   <span>Aim for 7.5 to 9 hours of uninterrupted sleep in a dark, cool room (65-68°F).</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-purple-600 flex-shrink-0" />
+                  <Check className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
                   <span>Cut off caffeine 8 hours before your target bedtime.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-purple-600 flex-shrink-0" />
+                  <Check className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />
                   <span>Switch screens to night shift / warm color spectrum 1 hour before sleep.</span>
                 </li>
               </ul>
             </div>
 
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-3 w-full">
-              <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
-                <Activity className="w-4 h-4 text-emerald-600 flex-shrink-0" /> Active Recovery Stretches
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-3 w-full">
+              <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                <Activity className="w-4 h-4 text-emerald-400 flex-shrink-0" /> Active Recovery Stretches
               </h3>
-              <ul className="space-y-2 text-xs text-gray-700">
+              <ul className="space-y-2 text-xs text-neutral-300">
                 <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
                   <span><strong>90/90 Hip Flow:</strong> 2 minutes per side to loosen tight hip capsules.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
                   <span><strong>Cat-Cow & Thoracic Rotations:</strong> 10 slow reps to decompress spinal disks.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <Check className="w-4 h-4 text-emerald-400 flex-shrink-0" />
                   <span><strong>Elevated Legs Up the Wall:</strong> 5 minutes before bed to drain venous pool.</span>
                 </li>
               </ul>
@@ -2117,27 +2223,27 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "reviews" && (
         <div className="space-y-6 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">Weekly Transformation Reviews</h2>
-            <p className="text-xs sm:text-sm text-gray-600">Every 7 days, review your trends, consistency scores, and strength progression.</p>
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Weekly Transformation Reviews</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">Every 7 days, review your trends, consistency scores, and strength progression.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-            <div className="p-4 sm:p-5 rounded-xl bg-white border border-gray-200 shadow-sm w-full">
-              <div className="text-xs text-gray-500 font-semibold">Total Workouts Completed</div>
-              <div className="text-2xl font-black text-rose-600 mt-1">{progState.completedWorkouts.length}</div>
+            <div className="p-4 sm:p-5 rounded-xl bg-[#121216] border border-neutral-800 shadow-lg w-full">
+              <div className="text-xs text-neutral-400 font-semibold">Total Workouts Completed</div>
+              <div className="text-2xl font-black text-[#E53935] mt-1">{progState.completedWorkouts.length}</div>
             </div>
-            <div className="p-4 sm:p-5 rounded-xl bg-white border border-gray-200 shadow-sm w-full">
-              <div className="text-xs text-gray-500 font-semibold">Current Discipline Streak</div>
-              <div className="text-2xl font-black text-amber-500 mt-1">{progState.streaks.currentStreak} Days</div>
+            <div className="p-4 sm:p-5 rounded-xl bg-[#121216] border border-neutral-800 shadow-lg w-full">
+              <div className="text-xs text-neutral-400 font-semibold">Current Discipline Streak</div>
+              <div className="text-2xl font-black text-[#D4AF37] mt-1">{progState.streaks.currentStreak} Days</div>
             </div>
-            <div className="p-4 sm:p-5 rounded-xl bg-white border border-gray-200 shadow-sm w-full">
-              <div className="text-xs text-gray-500 font-semibold">Achievements Unlocked</div>
-              <div className="text-2xl font-black text-purple-600 mt-1">{progState.achievements.length} / 7</div>
+            <div className="p-4 sm:p-5 rounded-xl bg-[#121216] border border-neutral-800 shadow-lg w-full">
+              <div className="text-xs text-neutral-400 font-semibold">Achievements Unlocked</div>
+              <div className="text-2xl font-black text-white mt-1">{progState.achievements.length} / 7</div>
             </div>
-            <div className="p-4 sm:p-5 rounded-xl bg-white border border-gray-200 shadow-sm w-full">
-              <div className="text-xs text-gray-500 font-semibold">Journal Reflections</div>
-              <div className="text-2xl font-black text-teal-600 mt-1">{progState.journalEntries.length}</div>
+            <div className="p-4 sm:p-5 rounded-xl bg-[#121216] border border-neutral-800 shadow-lg w-full">
+              <div className="text-xs text-neutral-400 font-semibold">Journal Reflections</div>
+              <div className="text-2xl font-black text-emerald-400 mt-1">{progState.journalEntries.length}</div>
             </div>
           </div>
         </div>
@@ -2148,9 +2254,9 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "achievements" && (
         <div className="space-y-6 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">Milestones & Confidence Badges</h2>
-            <p className="text-xs sm:text-sm text-gray-600">Celebrate every 30-day phase, consistency streak, and physical breakthrough.</p>
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Milestones & Confidence Badges</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">Celebrate every 30-day phase, consistency streak, and physical breakthrough.</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
@@ -2160,18 +2266,18 @@ export default function WomenConfidenceProgram() {
                 <div 
                   key={m.id}
                   className={`p-5 rounded-2xl border transition-all w-full ${
-                    isUnlocked ? "bg-white border-amber-300 shadow-md ring-1 ring-amber-200" : "bg-gray-50/80 border-gray-200 opacity-60"
+                    isUnlocked ? "bg-[#121216] border-[#D4AF37]/50 shadow-md" : "bg-[#0B0B0F] border-neutral-800 opacity-60"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-3">
-                    <div className={`p-2.5 rounded-xl ${isUnlocked ? m.color : "bg-gray-200 text-gray-400"}`}>
+                    <div className={`p-2.5 rounded-xl ${isUnlocked ? "bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40" : "bg-[#18181D] text-neutral-500"}`}>
                       <Crown className="w-5 h-5" />
                     </div>
-                    <span className="text-xs font-bold text-gray-500">Day {m.day}</span>
+                    <span className="text-xs font-bold text-neutral-400">Day {m.day}</span>
                   </div>
-                  <h3 className="font-bold text-gray-900 text-base">{m.title}</h3>
-                  <div className="text-xs font-extrabold text-amber-600 mt-0.5">{m.badgeName}</div>
-                  <p className="text-xs text-gray-600 mt-2 leading-relaxed break-words">{m.description}</p>
+                  <h3 className="font-bold text-white text-base">{m.title}</h3>
+                  <div className="text-xs font-extrabold text-[#D4AF37] mt-0.5">{m.badgeName}</div>
+                  <p className="text-xs text-neutral-400 mt-2 leading-relaxed break-words">{m.description}</p>
                 </div>
               );
             })}
@@ -2184,67 +2290,67 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "measurements" && (
         <div className="space-y-6 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">Body Measurements & Weight History</h2>
-            <p className="text-xs sm:text-sm text-gray-600">Track circumference trends over the 180 days rather than obsessing over daily scale fluctuations.</p>
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Body Measurements & Weight History</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">Track circumference trends over the 180 days rather than obsessing over daily scale fluctuations.</p>
           </div>
 
           {/* Measurement Input Form */}
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-4 w-full">
-            <h3 className="font-bold text-gray-900 text-sm">Log New Checkpoint</h3>
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-4 w-full">
+            <h3 className="font-bold text-white text-sm">Log New Checkpoint</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
               <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1">Weight (kg)</label>
+                <label className="block text-xs font-bold text-neutral-400 mb-1">Weight (kg)</label>
                 <input 
                   type="number" 
                   step="0.1" 
                   placeholder="e.g. 62.5" 
                   value={inputWeight}
                   onChange={e => setInputWeight(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-semibold"
+                  className="w-full px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white text-sm font-semibold focus:border-[#E53935] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1">Waist (cm)</label>
+                <label className="block text-xs font-bold text-neutral-400 mb-1">Waist (cm)</label>
                 <input 
                   type="number" 
                   step="0.5" 
                   placeholder="e.g. 70" 
                   value={inputWaist}
                   onChange={e => setInputWaist(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-semibold"
+                  className="w-full px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white text-sm font-semibold focus:border-[#E53935] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1">Hips (cm)</label>
+                <label className="block text-xs font-bold text-neutral-400 mb-1">Hips (cm)</label>
                 <input 
                   type="number" 
                   step="0.5" 
                   placeholder="e.g. 96" 
                   value={inputHips}
                   onChange={e => setInputHips(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-semibold"
+                  className="w-full px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white text-sm font-semibold focus:border-[#E53935] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1">Thighs (cm)</label>
+                <label className="block text-xs font-bold text-neutral-400 mb-1">Thighs (cm)</label>
                 <input 
                   type="number" 
                   step="0.5" 
                   placeholder="e.g. 54" 
                   value={inputThighs}
                   onChange={e => setInputThighs(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-semibold"
+                  className="w-full px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white text-sm font-semibold focus:border-[#E53935] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
-              {measurementStatus && <span className="text-xs font-bold text-emerald-600">{measurementStatus}</span>}
+              {measurementStatus && <span className="text-xs font-bold text-emerald-400">{measurementStatus}</span>}
               <button
                 type="button"
                 onClick={handleSaveMeasurement}
-                className="w-full sm:w-auto sm:ml-auto px-5 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 shadow-sm"
+                className="w-full sm:w-auto sm:ml-auto px-5 py-2.5 rounded-xl bg-[#E53935] text-white font-bold text-xs hover:bg-[#C62828] shadow-sm cursor-pointer"
               >
                 Save Measurements
               </button>
@@ -2253,16 +2359,23 @@ export default function WomenConfidenceProgram() {
 
           {/* Weight Chart */}
           {progState.weightLogs.length > 0 && (
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full min-w-0 overflow-hidden">
-              <h3 className="font-bold text-gray-900 text-sm mb-4">Weight Trend Over Time</h3>
+            <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full min-w-0 overflow-hidden">
+              <h3 className="font-bold text-white text-sm mb-4">Weight Trend Over Time</h3>
               <div className="h-64 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={progState.weightLogs}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                    <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="weight" stroke="#e11d48" strokeWidth={3} dot={{ r: 4 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#A3A3A3" }} stroke="#404040" />
+                    <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "#A3A3A3" }} stroke="#404040" />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#121216",
+                        border: "1px solid #262626",
+                        borderRadius: "12px",
+                        color: "#FFFFFF"
+                      }}
+                    />
+                    <Line type="monotone" dataKey="weight" stroke="#E53935" strokeWidth={3} dot={{ r: 4, fill: "#D4AF37" }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -2276,22 +2389,22 @@ export default function WomenConfidenceProgram() {
       {/* ------------------------------------------------------------------ */}
       {activeTab === "journal" && (
         <div className="space-y-6 w-full min-w-0">
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm w-full">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">Daily Confidence & Mindset Journal</h2>
-            <p className="text-xs sm:text-sm text-gray-600">
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg w-full">
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-1">Daily Confidence & Mindset Journal</h2>
+            <p className="text-xs sm:text-sm text-neutral-400">
               Reflect on your mental breakthroughs, gratitude, and feelings of growing inner strength.
             </p>
           </div>
 
           {/* Journal Entry Box */}
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-4 w-full">
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-100 text-rose-900 text-xs font-semibold break-words">
+          <div className="bg-[#121216] rounded-2xl p-5 sm:p-6 border border-neutral-800 shadow-lg space-y-4 w-full">
+            <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 text-[#F4D06F] text-xs font-semibold break-words">
               Today's Prompt: "{currentLifestyle.journalPrompt}"
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                Your Confidence Score Today (1 to 10): <span className="text-rose-600 font-extrabold">{journalConfidenceScore}/10</span>
+              <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">
+                Your Confidence Score Today (1 to 10): <span className="text-[#E53935] font-extrabold">{journalConfidenceScore}/10</span>
               </label>
               <input 
                 type="range"
@@ -2299,7 +2412,7 @@ export default function WomenConfidenceProgram() {
                 max="10"
                 value={journalConfidenceScore}
                 onChange={e => setJournalConfidenceScore(Number(e.target.value))}
-                className="w-full accent-rose-600"
+                className="w-full accent-[#E53935]"
               />
             </div>
 
@@ -2308,15 +2421,15 @@ export default function WomenConfidenceProgram() {
               value={journalInput}
               onChange={e => setJournalInput(e.target.value)}
               placeholder="Write your honest reflection, wins, or breakthroughs here..."
-              className="w-full p-4 rounded-xl border border-gray-200 focus:ring-2 focus:ring-rose-500 text-sm font-normal"
+              className="w-full p-4 rounded-xl bg-[#18181D] border border-neutral-800 text-white focus:ring-2 focus:ring-[#E53935] text-sm font-normal"
             />
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              {journalSaveStatus && <span className="text-xs font-bold text-emerald-600">{journalSaveStatus}</span>}
+              {journalSaveStatus && <span className="text-xs font-bold text-emerald-400">{journalSaveStatus}</span>}
               <button
                 type="button"
                 onClick={handleSaveJournalEntry}
-                className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 shadow-sm flex items-center justify-center gap-1.5"
+                className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 rounded-xl bg-[#E53935] text-white font-bold text-xs hover:bg-[#C62828] shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" /> Save Reflection
               </button>
@@ -2325,15 +2438,15 @@ export default function WomenConfidenceProgram() {
 
           {/* Past Entries */}
           <div className="space-y-3 w-full">
-            <h3 className="font-bold text-gray-900 text-sm">Past Journal Reflections ({progState.journalEntries.length})</h3>
+            <h3 className="font-bold text-white text-sm">Past Journal Reflections ({progState.journalEntries.length})</h3>
             {progState.journalEntries.map(entry => (
-              <div key={entry.id} className="p-4 sm:p-5 rounded-xl bg-white border border-gray-200 shadow-sm space-y-1.5 w-full">
-                <div className="flex items-center justify-between text-xs text-gray-500">
-                  <span className="font-bold text-rose-600">Day {entry.dayNumber} • {entry.date}</span>
-                  <span className="font-semibold text-amber-600">Score: {entry.confidenceScore}/10</span>
+              <div key={entry.id} className="p-4 sm:p-5 rounded-xl bg-[#121216] border border-neutral-800 shadow-lg space-y-1.5 w-full">
+                <div className="flex items-center justify-between text-xs text-neutral-400">
+                  <span className="font-bold text-[#E53935]">Day {entry.dayNumber} • {entry.date}</span>
+                  <span className="font-semibold text-[#D4AF37]">Score: {entry.confidenceScore}/10</span>
                 </div>
-                <p className="text-xs text-gray-800 italic break-words">"{entry.prompt}"</p>
-                <p className="text-xs text-gray-700 pt-1 leading-relaxed break-words">{entry.response}</p>
+                <p className="text-xs text-neutral-300 italic break-words">"{entry.prompt}"</p>
+                <p className="text-xs text-neutral-400 pt-1 leading-relaxed break-words">{entry.response}</p>
               </div>
             ))}
           </div>
@@ -2341,9 +2454,9 @@ export default function WomenConfidenceProgram() {
       )}
 
       {/* Medical Safety Notice Footer */}
-      <div className="mt-12 p-4 rounded-2xl bg-white border border-gray-200 text-center text-xs text-gray-500 max-w-2xl mx-auto shadow-sm">
+      <div className="mt-12 p-4 rounded-2xl bg-[#121216] border border-neutral-800 text-center text-xs text-neutral-400 max-w-2xl mx-auto shadow-lg">
         <p className="leading-relaxed">
-          <span className="font-bold text-gray-700">Medical Safety Notice:</span> The Women Confidence Program promotes balanced, progressive training without extreme calorie starvation or unsafe deficits. Women with medical conditions, pregnancy, postpartum recovery, or injuries should obtain professional medical clearance before following physical exercise routines.
+          <span className="font-bold text-white">Medical Safety Notice:</span> The Women Confidence Program promotes balanced, progressive training without extreme calorie starvation or unsafe deficits. Women with medical conditions, pregnancy, postpartum recovery, or injuries should obtain professional medical clearance before following physical exercise routines.
         </p>
       </div>
 
@@ -2360,40 +2473,40 @@ export default function WomenConfidenceProgram() {
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-white rounded-3xl p-8 max-w-lg w-full text-center space-y-4 shadow-2xl border border-rose-200"
+              className="bg-[#121216] rounded-3xl p-8 max-w-lg w-full text-center space-y-4 shadow-2xl border border-[#D4AF37]/40"
             >
-              <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-rose-500 mx-auto flex items-center justify-center text-white shadow-lg">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-[#D4AF37] to-[#E53935] mx-auto flex items-center justify-center text-white shadow-lg">
                 <Crown className="w-10 h-10" />
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
+              <h2 className="text-2xl sm:text-3xl font-black text-white">
                 WOMEN CONFIDENCE COMPLETE!
               </h2>
-              <p className="text-xs font-bold uppercase tracking-wider text-rose-600">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
                 180 Days to Become Stronger, Fitter and More Confident
               </p>
-              <p className="text-sm text-gray-700 leading-relaxed">
-                Congratulations, <span className="font-bold">{user?.displayName || "Athlete"}</span>! You have successfully completed the entire 180-day curriculum across all 6 progressive phases. You have cultivated genuine physical power, posture elegance, discipline, and lifelong confidence.
+              <p className="text-sm text-neutral-300 leading-relaxed">
+                Congratulations, <span className="font-bold text-white">{user?.displayName || "Athlete"}</span>! You have successfully completed the entire 180-day curriculum across all 6 progressive phases. You have cultivated genuine physical power, posture elegance, discipline, and lifelong confidence.
               </p>
 
-              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 grid grid-cols-3 gap-2 text-center text-xs">
                 <div>
-                  <div className="text-gray-500">Total Days</div>
-                  <div className="font-extrabold text-base text-gray-900">180</div>
+                  <div className="text-neutral-400">Total Days</div>
+                  <div className="font-extrabold text-base text-white">180</div>
                 </div>
                 <div>
-                  <div className="text-gray-500">Workouts</div>
-                  <div className="font-extrabold text-base text-rose-600">{progState.completedWorkouts.length}</div>
+                  <div className="text-neutral-400">Workouts</div>
+                  <div className="font-extrabold text-base text-[#E53935]">{progState.completedWorkouts.length}</div>
                 </div>
                 <div>
-                  <div className="text-gray-500">Badges</div>
-                  <div className="font-extrabold text-base text-amber-600">{progState.achievements.length}</div>
+                  <div className="text-neutral-400">Badges</div>
+                  <div className="font-extrabold text-base text-[#D4AF37]">{progState.achievements.length}</div>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowCompletionModal(false)}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white font-extrabold text-sm shadow-lg hover:shadow-xl"
+                className="w-full py-3.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-sm shadow-lg cursor-pointer"
               >
                 View My Dashboard & Certificate
               </button>

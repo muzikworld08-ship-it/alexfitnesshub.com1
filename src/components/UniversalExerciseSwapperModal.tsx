@@ -177,46 +177,46 @@ export default function UniversalExerciseSwapperModal({
   if (!isOpen || !currentExercise) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-fade-in text-slate-900">
-      <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-scale-up">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-fade-in text-white">
+      <div className="bg-[#121216] rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-neutral-800 overflow-hidden animate-scale-up">
         
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-slate-100 flex items-start justify-between bg-slate-50 gap-4">
+        <div className="p-4 sm:p-6 border-b border-neutral-800 flex items-start justify-between bg-[#0B0B0F] gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono font-black uppercase text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md">
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono font-black uppercase text-[#E53935] bg-[#E53935]/15 border border-[#E53935]/30 px-2 py-0.5 rounded-md">
                 <ArrowRightLeft className="w-3 h-3" />
                 Equipment & Exercise Swapper
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-md">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#F4D06F] bg-[#18181D] border border-neutral-800 px-2 py-0.5 rounded-md">
                 Category: {primaryCategory}
               </span>
             </div>
-            <h3 className="text-base sm:text-xl font-black text-slate-900 mt-1">
-              Swap <span className="text-red-600">"{currentName}"</span>
+            <h3 className="text-base sm:text-xl font-black text-white mt-1">
+              Swap <span className="text-[#E53935]">"{currentName}"</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               Missing equipment or need an alternative? Choose an equivalent workout from the same category below.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-200 transition cursor-pointer shrink-0"
+            className="p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-[#18181D] transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Filter Controls */}
-        <div className="p-4 border-b border-slate-100 space-y-3 bg-white">
+        <div className="p-4 border-b border-neutral-800 space-y-3 bg-[#121216]">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder={`Search ${primaryCategory} alternative workouts by name, muscle, equipment...`}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 text-slate-900 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-red-600 font-sans"
+              className="w-full pl-10 pr-4 py-2 bg-[#18181D] text-white placeholder-neutral-500 border border-neutral-800 rounded-xl text-xs focus:outline-none focus:border-[#E53935] font-sans"
             />
           </div>
 
@@ -229,8 +229,8 @@ export default function UniversalExerciseSwapperModal({
                   onClick={() => setSelectedEquipmentFilter(eq)}
                   className={`px-3 py-1 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
                     selectedEquipmentFilter === eq
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "bg-[#E53935] text-white shadow-xs"
+                      : "bg-[#18181D] text-neutral-300 border border-neutral-800 hover:border-neutral-700"
                   }`}
                 >
                   {eq}
@@ -243,8 +243,8 @@ export default function UniversalExerciseSwapperModal({
               onClick={() => setForceAllCategories(!forceAllCategories)}
               className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition cursor-pointer shrink-0 ${
                 forceAllCategories
-                  ? "bg-amber-50 text-amber-800 border-amber-300"
-                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  ? "bg-[#D4AF37]/15 text-[#F4D06F] border-[#D4AF37]/40"
+                  : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-700"
               }`}
             >
               {forceAllCategories ? "✓ Showing All Categories" : `Strict: ${primaryCategory} Only`}
@@ -256,9 +256,9 @@ export default function UniversalExerciseSwapperModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
           {filteredExercises.length === 0 ? (
             <div className="text-center py-12 px-4 space-y-3">
-              <Dumbbell className="w-10 h-10 text-slate-300 mx-auto" />
-              <p className="text-sm font-bold text-slate-700">No matching alternative workouts found</p>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
+              <Dumbbell className="w-10 h-10 text-neutral-600 mx-auto" />
+              <p className="text-sm font-bold text-white">No matching alternative workouts found</p>
+              <p className="text-xs text-neutral-400 max-w-md mx-auto">
                 Try switching the equipment filter to "All Equipment" or toggle "Showing All Categories" above.
               </p>
               <button
@@ -268,7 +268,7 @@ export default function UniversalExerciseSwapperModal({
                   setSearchQuery("");
                   setForceAllCategories(true);
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#E53935] text-white text-xs font-bold hover:bg-[#D32F2F] transition cursor-pointer"
               >
                 Reset Filters & Show All
               </button>
@@ -280,36 +280,36 @@ export default function UniversalExerciseSwapperModal({
                 return (
                   <div
                     key={ex.id}
-                    className="bg-slate-50 hover:bg-white border border-slate-200 hover:border-red-400 rounded-2xl p-3.5 flex flex-col justify-between gap-3 transition-all shadow-xs group"
+                    className="bg-[#18181D] hover:bg-[#1E1E24] border border-neutral-800 hover:border-[#E53935]/60 rounded-2xl p-3.5 flex flex-col justify-between gap-3 transition-all shadow-xs group"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
+                      <div className="w-16 h-16 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
                         <UnifiedExerciseMedia
                           exerciseId={ex.id}
                           exerciseName={ex.name}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-contain"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[9px] font-mono font-bold uppercase text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
+                          <span className="text-[9px] font-mono font-bold uppercase text-[#E53935] bg-[#E53935]/15 px-1.5 py-0.5 rounded">
                             {ex.category || primaryCategory}
                           </span>
-                          <span className="text-[9px] font-mono text-slate-500">
+                          <span className="text-[9px] font-mono text-neutral-400">
                             {ex.difficulty || "Intermediate"}
                           </span>
                         </div>
-                        <h4 className="text-xs sm:text-sm font-black text-slate-900 mt-1 truncate group-hover:text-red-600 transition">
+                        <h4 className="text-xs sm:text-sm font-black text-white mt-1 truncate group-hover:text-[#F4D06F] transition">
                           {ex.name}
                         </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                          Equipment: <span className="font-bold text-slate-700">{equip}</span>
+                        <p className="text-[11px] text-neutral-400 mt-0.5 line-clamp-1">
+                          Equipment: <span className="font-bold text-neutral-200">{equip}</span>
                         </p>
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[10px] font-mono text-slate-600">
+                    <div className="pt-2 border-t border-neutral-800 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[10px] font-mono text-neutral-400">
                         <span>{ex.recommendedSets || currentExercise.sets || "3-4"} Sets</span>
                         <span>•</span>
                         <span>{ex.recommendedReps || currentExercise.reps || "10-12 Reps"}</span>
@@ -320,7 +320,7 @@ export default function UniversalExerciseSwapperModal({
                           onSelectSwap(ex);
                           onClose();
                         }}
-                        className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="px-3.5 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Swap to this</span>
@@ -334,12 +334,12 @@ export default function UniversalExerciseSwapperModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50 text-xs text-slate-500">
-          <span>Found <strong>{filteredExercises.length}</strong> matching alternatives in {primaryCategory}</span>
+        <div className="p-4 border-t border-neutral-800 flex items-center justify-between bg-[#0B0B0F] text-xs text-neutral-400">
+          <span>Found <strong className="text-white">{filteredExercises.length}</strong> matching alternatives in {primaryCategory}</span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold transition cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white font-bold transition cursor-pointer"
           >
             Cancel
           </button>

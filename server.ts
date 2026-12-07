@@ -951,9 +951,12 @@ async function getServerFirestoreDoc(collectionName: string, docId: string, user
     }
   }
 
-  // 3. Fallback to standard Firebase Web SDK
+  // 3. Fallback to standard Firebase Web SDK (supports subcollection paths e.g. users/{uid}/enrollments)
   try {
-    const docRef = doc(db, collectionName, docId);
+    const segs = String(collectionName || "").split("/").filter(Boolean);
+    const docRef = segs.length > 1
+      ? doc(db, ...(segs as [string, ...string[]]), String(docId || ""))
+      : doc(db, collectionName, docId);
     const snap = await Promise.race([
       getDoc(docRef),
       new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Server Firestore getDoc timeout")), 3500))
@@ -1138,8 +1141,12 @@ async function getServerFirestoreCollection(collectionName: string, userToken?: 
   }
 
   try {
+    const segs = String(collectionName || "").split("/").filter(Boolean);
+    const colRef = segs.length > 1
+      ? collection(db, ...(segs as [string, ...string[]]))
+      : collection(db, collectionName);
     const snap = await Promise.race([
-      getDocs(collection(db, collectionName)),
+      getDocs(colRef),
       new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Server Firestore getDocs timeout")), 8000))
     ]);
     return snap.docs.map((d: any) => ({
@@ -1339,7 +1346,10 @@ async function setServerFirestoreDoc(collectionName: string, docId: string, data
     return { success: false, status: 429, quotaExceeded: true, error: primaryRestError || "Firestore write quota exhausted (15-min cooldown active)" };
   }
   try {
-    const docRef = doc(db, collectionName, docId);
+    const segs = String(collectionName || "").split("/").filter(Boolean);
+    const docRef = segs.length > 1
+      ? doc(db, ...(segs as [string, ...string[]]), safeDocId)
+      : doc(db, collectionName, safeDocId);
     await Promise.race([
       setDoc(docRef, data, { merge }),
       new Promise((_, reject) => setTimeout(() => reject(new Error("Server Firestore setDoc timeout")), 10000))
@@ -6712,6 +6722,30 @@ app.post("/api/admin/programs/save-day-override", requireAdmin, async (req: any,
       });
     }
 
+    // Mirror granular per-day slot into canonical programs/{programId}/schedules/{scheduleId}
+    const primarySlotId = applyToAllCycleWeeks ? `cycle_${computedCycleDay}` : (dayNumber ? `day_${Number(dayNumber)}` : `cycle_${computedCycleDay}`);
+    const weekNum = dayNumber ? Math.floor((Number(dayNumber) - 1) / 7) + 1 : 1;
+    await Promise.all(
+      targetKeys.map(async (key) => {
+        await setServerFirestoreDoc(`programs/${encodeURIComponent(key)}/schedules`, primarySlotId, {
+          programId: key,
+          scheduleId: primarySlotId,
+          weekNumber: weekNum,
+          cycleDay: computedCycleDay,
+          ...(dayNumber ? { dayNumber: Number(dayNumber) } : {}),
+          activityType: String(baseRecord.activityType || (baseRecord.isRestDay ? "REST" : baseRecord.isCardioOnly ? "CARDIO" : "WORKOUT")).toUpperCase(),
+          title: baseRecord.title || baseRecord.category || `Day ${dayNumber || computedCycleDay}`,
+          category: baseRecord.category || baseRecord.title || "Training",
+          targetMuscles: Array.isArray(baseRecord.targetMuscles) ? baseRecord.targetMuscles : [],
+          exercises: Array.isArray(baseRecord.exercises) ? baseRecord.exercises : [],
+          ...(baseRecord.levels ? { levels: baseRecord.levels } : {}),
+          ...(baseRecord.cardioDistance ? { cardioDistance: baseRecord.cardioDistance } : {}),
+          updatedBy: req.user?.email || "admin",
+          updatedAt: new Date().toISOString()
+        }, true, req.authToken).catch(() => {});
+      })
+    );
+
     lastProgramOverridesCloudSync = Date.now();
 
     await logAdminActivityOnFirebase(
@@ -10295,6 +10329,304 @@ app.get("/api/premium/belly-fat-shred/content", checkPremiumStatus, (req: any, r
       { title: "The Empty-Stomach Cardio Window", details: "Doing your steady-state aerobic run of 3-5 KM in a fasted state accelerates lipolysis by tapping directly into stored subcutaneous fats." }
     ]
   });
+});
+
+// POST Copy Week in Universal 7-Day Scheduling Engine (Admin only)
+app.post("/api/admin/programs/copy-week", requireAdmin, async (req: any, res) => {
+  const { programId, track, targetProgramKey, sourceWeek = 1, targetWeek } = req.body || {};
+  const srcW = Math.max(1, Math.floor(Number(sourceWeek) || 1));
+  const tgtW = Math.max(1, Math.floor(Number(targetWeek) || 0));
+  if (!programId || !tgtW || tgtW > 52) {
+    return res.status(400).json({ success: false, error: "Valid programId and targetWeek (1..52) are required." });
+  }
+
+  try {
+    const targetKeys = resolveTargetScheduleKeys(programId, track, targetProgramKey);
+    const { overrides: allOverrides } = await loadAuthoritativeProgramOverrides(req.authToken, targetKeys);
+
+    const copiedSlotIds: string[] = [];
+    for (const key of targetKeys) {
+      if (!allOverrides[key] || typeof allOverrides[key] !== "object") {
+        allOverrides[key] = {};
+      }
+      for (let cDay = 1; cDay <= 7; cDay++) {
+        const srcNumDay = (srcW - 1) * 7 + cDay;
+        const tgtNumDay = (tgtW - 1) * 7 + cDay;
+        const srcSlotKey = `week_${srcW}_day_${cDay}`;
+        const tgtSlotKey = `week_${tgtW}_day_${cDay}`;
+
+        const sourceSlot =
+          allOverrides[key][srcSlotKey] ||
+          allOverrides[key][String(srcNumDay)] ||
+          allOverrides[key][`cycle_${cDay}`] ||
+          {
+            title: `Day ${tgtNumDay}`,
+            category: "Training Split",
+            activityType: cDay === 7 ? "REST" : "WORKOUT",
+            exercises: []
+          };
+
+        const clonedSlot = stampDayDrillsAddedByAdmin({
+          ...sourceSlot,
+          weekNumber: tgtW,
+          cycleDay: cDay,
+          dayNumber: tgtNumDay,
+          isOneOff: true,
+          updatedAt: new Date().toISOString(),
+          updatedBy: req.user?.email || "admin"
+        });
+
+        allOverrides[key][tgtSlotKey] = clonedSlot;
+        allOverrides[key][String(tgtNumDay)] = clonedSlot;
+        copiedSlotIds.push(tgtSlotKey);
+
+        await setServerFirestoreDoc(`programs/${encodeURIComponent(key)}/schedules`, tgtSlotKey, {
+          programId: key,
+          scheduleId: tgtSlotKey,
+          weekNumber: tgtW,
+          cycleDay: cDay,
+          dayNumber: tgtNumDay,
+          activityType: String(clonedSlot.activityType || (clonedSlot.isRestDay ? "REST" : clonedSlot.isCardioOnly ? "CARDIO" : "WORKOUT")).toUpperCase(),
+          title: clonedSlot.title || clonedSlot.category || `Week ${tgtW} Day ${cDay}`,
+          category: clonedSlot.category || clonedSlot.title || "Training",
+          targetMuscles: Array.isArray(clonedSlot.targetMuscles) ? clonedSlot.targetMuscles : [],
+          exercises: Array.isArray(clonedSlot.exercises) ? clonedSlot.exercises : [],
+          ...(clonedSlot.levels ? { levels: clonedSlot.levels } : {}),
+          updatedBy: req.user?.email || "admin",
+          updatedAt: new Date().toISOString()
+        }, true, req.authToken).catch(() => {});
+      }
+    }
+
+    const persisted = await persistProgramOverridesToCloud(allOverrides, req.user?.email || "admin", targetKeys, req.authToken);
+    if (!persisted.firestoreOk) {
+      return res.status(502).json({
+        success: false,
+        cloudSaved: false,
+        quotaExceeded: Boolean(persisted.quotaExceeded),
+        error: persisted.error || "Cloud Firestore did not confirm week copy persistence."
+      });
+    }
+
+    await logAdminActivityOnFirebase(
+      req.user?.email || "",
+      req.user?.uid || "",
+      "PROGRAM_COPY_WEEK",
+      `Copied Week ${srcW} schedule to Week ${tgtW} for ${targetKeys.join(", ")}`,
+      { programId, sourceWeek: srcW, targetWeek: tgtW, targetKeys },
+      req.authToken
+    );
+
+    res.json({
+      success: true,
+      cloudSaved: true,
+      targetKeys,
+      sourceWeek: srcW,
+      targetWeek: tgtW,
+      copiedSlotsCount: copiedSlotIds.length,
+      programOverrides: allOverrides[targetKeys[0] || programId]
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "Failed copying week schedule." });
+  }
+});
+
+// Admin GET/POST per-member personalized weekly schedule & enrollment
+app.get("/api/admin/member-schedule", requireAdmin, async (req: any, res) => {
+  const userId = String(req.query.userId || "").trim();
+  const programId = String(req.query.programId || "immortal_90").trim();
+  if (!userId || !programId) {
+    return res.status(400).json({ success: false, error: "userId and programId are required." });
+  }
+  try {
+    const [enrSnap, weeklySnap] = await Promise.all([
+      getServerFirestoreDoc(`users/${encodeURIComponent(userId)}/enrollments`, programId, req.authToken),
+      getServerFirestoreDoc(`users/${encodeURIComponent(userId)}/weeklySchedules`, programId, req.authToken)
+    ]);
+    res.json({
+      success: true,
+      userId,
+      programId,
+      enrollment: enrSnap.exists ? enrSnap.data() : null,
+      weeklySchedule: weeklySnap.exists ? weeklySnap.data() : null
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "Failed loading member schedule." });
+  }
+});
+
+app.post("/api/admin/member-schedule", requireAdmin, async (req: any, res) => {
+  const { userId, programId, weeklySchedule, enrollment } = req.body || {};
+  if (!userId || !programId || !weeklySchedule || typeof weeklySchedule !== "object") {
+    return res.status(400).json({ success: false, error: "userId, programId, and weeklySchedule are required." });
+  }
+  try {
+    const safeUserId = String(userId).trim();
+    const safeProgId = String(programId).trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "_");
+    const validWeekdays = new Set(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+    const selectedTrainingDays = Array.isArray(weeklySchedule.selectedTrainingDays)
+      ? weeklySchedule.selectedTrainingDays.filter((d: any) => validWeekdays.has(String(d)))
+      : [];
+    const trainingDaysPerWeek = Math.max(1, Math.min(7, Number(weeklySchedule.trainingDaysPerWeek) || selectedTrainingDays.length || 6));
+
+    const payload = {
+      userId: safeUserId,
+      programId: safeProgId,
+      trainingDaysPerWeek,
+      selectedTrainingDays,
+      weekdayOverrides: weeklySchedule.weekdayOverrides && typeof weeklySchedule.weekdayOverrides === "object" ? weeklySchedule.weekdayOverrides : {},
+      dateOverrides: weeklySchedule.dateOverrides && typeof weeklySchedule.dateOverrides === "object" ? weeklySchedule.dateOverrides : {},
+      timeZone: String(weeklySchedule.timeZone || "UTC"),
+      updatedBy: req.user?.email || "admin",
+      updatedAt: new Date().toISOString()
+    };
+
+    const writeRes = await setServerFirestoreDoc(
+      `users/${encodeURIComponent(safeUserId)}/weeklySchedules`,
+      safeProgId,
+      payload,
+      true,
+      req.authToken
+    );
+
+    if (!writeRes.success) {
+      return res.status(writeRes.quotaExceeded ? 429 : 502).json({
+        success: false,
+        cloudSaved: false,
+        error: writeRes.error || "Failed persisting member weekly schedule to Firestore."
+      });
+    }
+
+    if (enrollment && typeof enrollment === "object") {
+      await setServerFirestoreDoc(
+        `users/${encodeURIComponent(safeUserId)}/enrollments`,
+        safeProgId,
+        {
+          userId: safeUserId,
+          programId: safeProgId,
+          startDateKey: String(enrollment.startDateKey || new Date().toISOString().slice(0, 10)),
+          timeZone: String(enrollment.timeZone || payload.timeZone || "UTC"),
+          track: String(enrollment.track || "beginner"),
+          status: enrollment.status === "paused" || enrollment.status === "completed" ? enrollment.status : "active",
+          totalDays: Math.max(7, Math.min(365, Number(enrollment.totalDays) || 90)),
+          updatedAt: new Date().toISOString()
+        },
+        true,
+        req.authToken
+      );
+    }
+
+    await logAdminActivityOnFirebase(
+      req.user?.email || "",
+      req.user?.uid || "",
+      "MEMBER_SCHEDULE_UPDATE",
+      `Admin customized ${trainingDaysPerWeek}-day weekly schedule for member ${safeUserId} on ${safeProgId}`,
+      { targetUserId: safeUserId, programId: safeProgId, selectedTrainingDays },
+      req.authToken
+    );
+
+    res.json({ success: true, cloudSaved: true, weeklySchedule: payload });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "Failed saving member schedule." });
+  }
+});
+
+// Member-authenticated schedule GET/POST (strictly owner-scoped via Firebase ID token)
+app.get("/api/member/schedule", async (req: any, res) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.split("Bearer ")[1].trim() : "";
+  if (!token) return res.status(401).json({ success: false, error: "Authentication required." });
+  const decoded = await verifyFirebaseIdToken(token);
+  if (!decoded) return res.status(401).json({ success: false, error: "Invalid session token." });
+
+  const programId = String(req.query.programId || "immortal_90").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "_");
+  try {
+    const [enrSnap, weeklySnap] = await Promise.all([
+      getServerFirestoreDoc(`users/${encodeURIComponent(decoded.uid)}/enrollments`, programId, token),
+      getServerFirestoreDoc(`users/${encodeURIComponent(decoded.uid)}/weeklySchedules`, programId, token)
+    ]);
+    res.json({
+      success: true,
+      userId: decoded.uid,
+      programId,
+      enrollment: enrSnap.exists ? enrSnap.data() : null,
+      weeklySchedule: weeklySnap.exists ? weeklySnap.data() : null
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "Failed loading schedule." });
+  }
+});
+
+app.post("/api/member/schedule", async (req: any, res) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.split("Bearer ")[1].trim() : "";
+  if (!token) return res.status(401).json({ success: false, error: "Authentication required." });
+  const decoded = await verifyFirebaseIdToken(token);
+  if (!decoded) return res.status(401).json({ success: false, error: "Invalid session token." });
+
+  const { programId, weeklySchedule, enrollment } = req.body || {};
+  if (!programId || !weeklySchedule || typeof weeklySchedule !== "object") {
+    return res.status(400).json({ success: false, error: "programId and weeklySchedule are required." });
+  }
+
+  try {
+    const safeProgId = String(programId).trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "_");
+    const validWeekdays = new Set(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+    const selectedTrainingDays = Array.isArray(weeklySchedule.selectedTrainingDays)
+      ? weeklySchedule.selectedTrainingDays.filter((d: any) => validWeekdays.has(String(d)))
+      : [];
+    const trainingDaysPerWeek = Math.max(1, Math.min(7, Number(weeklySchedule.trainingDaysPerWeek) || selectedTrainingDays.length || 6));
+
+    const payload = {
+      userId: decoded.uid,
+      programId: safeProgId,
+      trainingDaysPerWeek,
+      selectedTrainingDays,
+      weekdayOverrides: weeklySchedule.weekdayOverrides && typeof weeklySchedule.weekdayOverrides === "object" ? weeklySchedule.weekdayOverrides : {},
+      dateOverrides: weeklySchedule.dateOverrides && typeof weeklySchedule.dateOverrides === "object" ? weeklySchedule.dateOverrides : {},
+      timeZone: String(weeklySchedule.timeZone || "UTC"),
+      updatedBy: decoded.email || decoded.uid,
+      updatedAt: new Date().toISOString()
+    };
+
+    const writeRes = await setServerFirestoreDoc(
+      `users/${encodeURIComponent(decoded.uid)}/weeklySchedules`,
+      safeProgId,
+      payload,
+      true,
+      token
+    );
+    if (!writeRes.success) {
+      return res.status(writeRes.quotaExceeded ? 429 : 502).json({
+        success: false,
+        cloudSaved: false,
+        error: writeRes.error || "Could not persist weekly schedule to Cloud Firestore."
+      });
+    }
+
+    if (enrollment && typeof enrollment === "object") {
+      await setServerFirestoreDoc(
+        `users/${encodeURIComponent(decoded.uid)}/enrollments`,
+        safeProgId,
+        {
+          userId: decoded.uid,
+          programId: safeProgId,
+          startDateKey: String(enrollment.startDateKey || new Date().toISOString().slice(0, 10)),
+          timeZone: String(enrollment.timeZone || payload.timeZone || "UTC"),
+          track: String(enrollment.track || "beginner"),
+          status: enrollment.status === "paused" || enrollment.status === "completed" ? enrollment.status : "active",
+          totalDays: Math.max(7, Math.min(365, Number(enrollment.totalDays) || 90)),
+          updatedAt: new Date().toISOString()
+        },
+        true,
+        token
+      );
+    }
+
+    res.json({ success: true, cloudSaved: true, weeklySchedule: payload });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || "Failed saving schedule." });
+  }
 });
 
 // Register Printable PDF Store & Order Management Routes

@@ -1356,10 +1356,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
     return (
       <div
         key={workout.id}
-        className="group cv-auto bg-white border border-[#ECECEC] hover:border-[#C0392B]/50 hover:-translate-y-0.5 hover:shadow-md rounded-2xl p-5 sm:p-6 transition-all duration-200 flex flex-col sm:flex-row gap-5 items-stretch text-left w-full"
+        className="group cv-auto bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-0.5 hover:shadow-xl rounded-2xl p-5 sm:p-6 transition-all duration-200 flex flex-col sm:flex-row gap-5 items-stretch text-left w-full"
       >
         {/* Media */}
-        <div className="relative w-full sm:w-64 h-40 bg-slate-900 overflow-hidden rounded-xl shrink-0 flex items-center justify-center">
+        <div className="relative w-full sm:w-64 h-40 bg-[#0B0B0F] overflow-hidden rounded-xl shrink-0 flex items-center justify-center border border-neutral-800/80">
           <OptimizedImage
             src={workout.imageUrl}
             alt={workout.name}
@@ -1367,9 +1367,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
           
-          <div className="absolute top-2.5 left-2.5 bg-black/80 backdrop-blur-xs border border-white/20 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase z-10 flex items-center gap-1">
+          <div className="absolute top-2.5 left-2.5 bg-black/85 backdrop-blur-xs border border-white/15 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase z-10 flex items-center gap-1">
             {workout.equipmentNeeded?.toLowerCase().includes("barbell") || workout.equipmentNeeded?.toLowerCase().includes("dumbbell") ? (
-              <span className="text-red-400 flex items-center gap-1">
+              <span className="text-[#E53935] flex items-center gap-1">
                 <Dumbbell className="w-3 h-3" />
                 <span>Gym Gear</span>
               </span>
@@ -1387,14 +1387,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               e.stopPropagation();
               toggleSaveWorkout(workout.id);
             }}
-            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 backdrop-blur-xs flex items-center justify-center text-slate-400 hover:text-[#C0392B] transition-colors shadow-xs border border-white/50 cursor-pointer z-10"
+            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/80 backdrop-blur-xs flex items-center justify-center text-neutral-400 hover:text-[#E53935] transition-colors border border-white/15 cursor-pointer z-10"
             aria-label="Bookmark Workout"
           >
-            <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#C0392B] fill-[#C0392B]" : "text-slate-400"}`} />
+            <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-400"}`} />
           </button>
 
-          <div className="absolute bottom-2.5 left-2.5 bg-black/75 backdrop-blur-xs border border-white/20 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10 flex items-center gap-1">
-            <Dumbbell className="w-3 h-3 text-red-400" />
+          <div className="absolute bottom-2.5 left-2.5 bg-black/85 backdrop-blur-xs border border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10 flex items-center gap-1">
+            <Dumbbell className="w-3 h-3 text-[#E53935]" />
             <span>{workout.targetMuscle}</span>
           </div>
         </div>
@@ -1403,35 +1403,35 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         <div className="flex-1 w-full flex flex-col justify-between space-y-2">
           <div>
             <div className="flex items-start justify-between gap-2 mb-1">
-              <h4 className="text-base font-black text-slate-900 uppercase leading-snug group-hover:text-[#C0392B] transition-colors font-sans">
+              <h4 className="text-base font-black text-white uppercase leading-snug group-hover:text-[#E53935] transition-colors font-sans">
                 {workout.name}
               </h4>
-              <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-red-50 text-[#C0392B] border border-red-100 whitespace-nowrap shrink-0">
+              <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 whitespace-nowrap shrink-0">
                 {(Array.isArray(workout.exercises) ? workout.exercises : []).length} Drills
               </span>
             </div>
-            <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+            <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
               {workout.description}
             </p>
 
             {(() => {
               const durInfo = calculateWorkoutDuration(workout);
               return (
-                <div className="grid grid-cols-3 gap-2 py-2 mt-2 border-y border-[#F0F0F0] text-[10px] font-mono text-slate-500 uppercase tracking-wider">
+                <div className="grid grid-cols-3 gap-2 py-2 mt-2 border-y border-neutral-800 text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
                   <div>
-                    <span className="text-slate-400 block text-[9px]">Level</span>
-                    <span className="font-bold text-slate-800">{workout.difficulty}</span>
+                    <span className="text-neutral-500 block text-[9px]">Level</span>
+                    <span className="font-bold text-white">{workout.difficulty}</span>
                   </div>
                   <div title={durInfo.calculationSummary} className="cursor-help">
-                    <span className="text-slate-400 block text-[9px]">Est. Time</span>
-                    <span className="font-bold text-slate-800">{durInfo.formatted}</span>
+                    <span className="text-neutral-500 block text-[9px]">Est. Time</span>
+                    <span className="font-bold text-white">{durInfo.formatted}</span>
                     {durInfo.totalSets > 0 && (
-                      <span className="text-[8px] text-slate-400 block font-normal -mt-0.5">{durInfo.totalSets} Sets</span>
+                      <span className="text-[8px] text-neutral-500 block font-normal -mt-0.5">{durInfo.totalSets} Sets</span>
                     )}
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[9px]">Burn</span>
-                    <span className="font-bold text-[#C0392B]">{workout.caloriesBurned} kcal</span>
+                    <span className="text-neutral-500 block text-[9px]">Burn</span>
+                    <span className="font-bold text-[#D4AF37]">{workout.caloriesBurned} kcal</span>
                   </div>
                 </div>
               );
@@ -1439,12 +1439,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
             <div className="flex flex-wrap gap-1 mt-2">
               {(Array.isArray(workout.exercises) ? workout.exercises : []).slice(0, 3).map((ex, idx) => (
-                <span key={idx} className="text-[9px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-sm">
+                <span key={idx} className="text-[9px] font-mono bg-[#18181D] border border-neutral-800 text-neutral-300 px-2 py-0.5 rounded-sm">
                   {ex.name}
                 </span>
               ))}
               {(Array.isArray(workout.exercises) ? workout.exercises : []).length > 3 && (
-                <span className="text-[9px] font-mono text-slate-400 py-0.5">
+                <span className="text-[9px] font-mono text-neutral-500 py-0.5">
                   +{(Array.isArray(workout.exercises) ? workout.exercises : []).length - 3} more
                 </span>
               )}
@@ -1455,7 +1455,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             <button
               type="button"
               onClick={() => setActiveWorkout(workout)}
-              className="flex-1 py-2 bg-white border border-slate-200 hover:border-[#C0392B] text-slate-700 hover:text-[#C0392B] rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1 font-mono"
+              className="flex-1 py-2 bg-[#18181D] border border-neutral-700 hover:border-[#E53935] text-neutral-200 hover:text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1 font-mono"
             >
               Routine Details
             </button>
@@ -1468,7 +1468,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   title: workout.name
                 });
               }}
-              className="flex-1 py-2 bg-[#C0392B] hover:bg-[#A82E22] text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs font-mono"
+              className="flex-1 py-2 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs font-mono"
             >
               <Play className="w-3.5 h-3.5 fill-white" />
               Start Routine
@@ -1482,18 +1482,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   if (!isUserPremium) {
     return (
       <div id="workout-library-gated" className="max-w-4xl mx-auto px-4 py-16 text-center">
-        <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-12 shadow-xl text-center space-y-6">
-          <div className="mx-auto w-16 h-16 rounded-full bg-red-100 flex items-center justify-center text-[#D32F2F]">
+        <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-8 sm:p-12 shadow-2xl text-center space-y-6">
+          <div className="mx-auto w-16 h-16 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 flex items-center justify-center text-[#E53935]">
             <Lock className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <span className="text-xs font-mono font-bold uppercase tracking-widest text-[#D32F2F]">
+            <span className="text-xs font-mono font-bold uppercase tracking-widest text-[#D4AF37]">
               Premium Exclusive Portal
             </span>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-3xl font-extrabold text-white tracking-tight">
               Workout Library Locked
             </h2>
-            <p className="text-slate-600 text-sm max-w-md mx-auto leading-relaxed">
+            <p className="text-neutral-400 text-sm max-w-md mx-auto leading-relaxed">
               The full 520+ Exercise & Drills Workout Library is reserved exclusively for AlexFitnessHub Premium Athletes. Upgrade your membership to unlock instant access.
             </p>
           </div>
@@ -1505,9 +1505,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 localStorage.setItem("fit_attempted_view", "library");
                 setView?.("pricing");
               }}
-              className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-[#D32F2F] hover:bg-[#B71C1C] text-white font-bold text-sm tracking-wide shadow-lg shadow-red-100 transition-all cursor-pointer flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-sm tracking-wide shadow-lg shadow-red-950/40 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
-              <Crown className="w-4 h-4 text-amber-300" />
+              <Crown className="w-4 h-4 text-[#D4AF37]" />
               <span>Unlock Premium Membership</span>
             </button>
           </div>
@@ -1518,35 +1518,35 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
   if (selectedExercise) {
     return (
-      <div id="exercise-technique-page" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in text-slate-900 space-y-8">
+      <div id="exercise-technique-page" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in text-white space-y-8">
         
         {/* Navigation Head Back Button */}
         <div className="flex items-center justify-between">
           <button 
             type="button"
             onClick={() => setSelectedExerciseId(null)}
-            className="group flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-mono font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+            className="group flex items-center gap-2 px-4 py-2 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-200 text-xs font-mono font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+            <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform text-[#E53935]" />
             Back to Workout Library
           </button>
 
-          <span className="text-[10px] font-mono uppercase bg-slate-200/50 text-slate-500 py-1.5 px-3 border border-slate-300 rounded-full">
+          <span className="text-[10px] font-mono uppercase bg-[#121216] text-[#D4AF37] py-1.5 px-3 border border-neutral-800 rounded-full">
             KINESIOLOGY CORE PORTAL
           </span>
         </div>
 
         {/* Title Block Banner */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 relative overflow-hidden shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        <div className="p-6 sm:p-8 rounded-3xl bg-[#121216] border border-neutral-800 relative overflow-hidden shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="relative z-10 space-y-2">
-            <span className="text-[10px] font-mono font-extrabold uppercase bg-emerald-500/10 text-emerald-500 py-0.5 px-2.5 border border-emerald-500/20 rounded-full">
+            <span className="text-[10px] font-mono font-extrabold uppercase bg-[#E53935]/15 text-[#E53935] py-0.5 px-2.5 border border-[#E53935]/30 rounded-full">
               {selectedExercise.category}
             </span>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-950 leading-none mt-2">
+            <h1 className="text-3xl sm:text-4xl font-black text-white leading-none mt-2">
               {selectedExercise.name}
             </h1>
             <div className="flex flex-wrap items-center gap-3 pt-4 text-xs font-mono">
-              <span className="text-slate-550">DIFFICULTY LEVEL:</span>
+              <span className="text-neutral-400">DIFFICULTY LEVEL:</span>
               <span className={`px-2.5 py-0.5 rounded font-extrabold text-[10px] uppercase border ${
                 selectedExercise.difficulty === "Beginner"
                   ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
@@ -1588,24 +1588,24 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             <div className="lg:col-span-5 space-y-6">
 
               {/* Start Workout Session Control & Dynamic Live stopwatch */}
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4 shadow-sm relative overflow-hidden">
+              <div className="p-5 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4 shadow-lg relative overflow-hidden">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase flex items-center gap-1.5 font-mono">
+                  <h4 className="text-[11px] font-extrabold tracking-wider text-neutral-400 uppercase flex items-center gap-1.5 font-mono">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                     ACTIVE TRAINING SESSION
                   </h4>
                   {isWorkoutSessionActive && (
-                    <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-500 text-[9px] font-mono font-bold animate-pulse">
+                    <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-[9px] font-mono font-bold animate-pulse">
                       <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                       LIVE TRACKING
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="flex items-center justify-between p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
                   <div className="space-y-0.5">
-                    <span className="block text-[8px] font-mono font-bold text-slate-400 uppercase tracking-widest animate-pulse">SESSION ELAPSED TIME</span>
-                    <span className="text-2xl font-mono font-black text-slate-900">
+                    <span className="block text-[8px] font-mono font-bold text-neutral-400 uppercase tracking-widest animate-pulse">SESSION ELAPSED TIME</span>
+                    <span className="text-2xl font-mono font-black text-white">
                       {formatSessionTime(sessionTime)}
                     </span>
                   </div>
@@ -1626,7 +1626,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     <button
                       type="button"
                       onClick={() => setActivePlayerSession({ exercises: [selectedExercise], title: selectedExercise.name })}
-                      className="px-4 py-3 rounded-xl text-xs font-mono font-extrabold uppercase tracking-wider transition-all select-none cursor-pointer flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white shadow-md active:scale-95"
+                      className="px-4 py-3 rounded-xl text-xs font-mono font-extrabold uppercase tracking-wider transition-all select-none cursor-pointer flex items-center gap-1.5 bg-[#E53935] hover:bg-[#C62828] text-white shadow-md active:scale-95"
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
                       <span>Workout Player</span>
@@ -1641,26 +1641,26 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                       setIsWorkoutSessionActive(false);
                       setSessionTime(0);
                     }}
-                    className="w-full py-2 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-500 rounded-xl text-[10px] font-mono font-bold uppercase tracking-widest transition-all cursor-pointer"
+                    className="w-full py-2 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-300 rounded-xl text-[10px] font-mono font-bold uppercase tracking-widest transition-all cursor-pointer"
                   >
                     Reset Session Timer
                   </button>
                 )}
               </div>
               
-              <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
-                <h4 className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase flex items-center gap-1.5 font-mono">
-                  <Sparkles className="w-4 h-4 text-[#C0392B] animate-pulse" />
+              <div className="p-5 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4">
+                <h4 className="text-[11px] font-extrabold tracking-wider text-neutral-400 uppercase flex items-center gap-1.5 font-mono">
+                  <Sparkles className="w-4 h-4 text-[#E53935] animate-pulse" />
                   EXERCISE SPECIFICATION & DETAILS
                 </h4>
                 
-                <div className="rounded-2xl overflow-hidden border border-slate-150">
+                <div className="exercise-media border border-neutral-800">
                   <WorkoutVisual 
                     exerciseId={selectedExercise.id}
                     category={selectedExercise.category} 
                     muscleGroups={selectedExercise.muscleGroups} 
                     exerciseName={selectedExercise.name} 
-                    className="w-full animate-fade-in" 
+                    className="w-full h-full object-contain animate-fade-in" 
                     customMediaUrl={selectedExercise.customMediaUrl}
                     customMediaType={selectedExercise.customMediaType}
                   />
@@ -1677,49 +1677,49 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
               {/* LOG COMPLETION STATE CONFORM LOGIC */}
               {user ? (
-                <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4 shadow-xs">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider font-mono">
+                <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4 shadow-xs">
+                  <h4 className="text-xs font-bold text-white uppercase tracking-wider font-mono">
                     Log Workout Performance
                   </h4>
 
                   {logSuccess ? (
-                    <div className="p-4 bg-emerald-500/10 border border-emerald-500/22 rounded-2xl text-xs text-emerald-605 flex items-center gap-2">
+                    <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-xs text-emerald-400 flex items-center gap-2">
                       <CheckCircle className="w-4 h-4 shrink-0" />
                       Form submission recorded cleanly. Sync completed with user dashboard index!
                     </div>
                   ) : (
                     <form onSubmit={handleLogCompletion} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-[9px] font-bold text-slate-400 uppercase font-mono mb-1.5">Target Reps</label>
+                        <label className="block text-[9px] font-bold text-neutral-400 uppercase font-mono mb-1.5">Target Reps</label>
                         <input
                           type="number"
                           value={loggedReps}
                           onChange={(e) => setLoggedReps(e.target.value)}
-                          className="w-full text-xs p-3 bg-slate-50 border border-slate-200 text-slate-950 rounded-xl focus:outline-none focus:border-blue-500"
+                          className="w-full text-xs p-3 bg-[#18181D] border border-neutral-700 text-white rounded-xl focus:outline-none focus:border-[#E53935]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold text-slate-400 uppercase font-mono mb-1.5">Target Load (KG)</label>
+                        <label className="block text-[9px] font-bold text-neutral-400 uppercase font-mono mb-1.5">Target Load (KG)</label>
                         <input
                           type="number"
                           value={loggedWeight}
                           onChange={(e) => setLoggedWeight(e.target.value)}
-                          className="w-full text-xs p-3 bg-slate-50 border border-slate-200 text-slate-950 rounded-xl focus:outline-none focus:border-blue-500"
+                          className="w-full text-xs p-3 bg-[#18181D] border border-neutral-700 text-white rounded-xl focus:outline-none focus:border-[#E53935]"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-[9px] font-bold text-slate-400 uppercase font-mono mb-1.5">Coaching notes and performance index</label>
+                        <label className="block text-[9px] font-bold text-neutral-400 uppercase font-mono mb-1.5">Coaching notes and performance index</label>
                         <input
                           type="text"
                           placeholder="Felt excellent contraction. Joint movement felt completely stable."
                           value={loggedNotes}
                           onChange={(e) => setLoggedNotes(e.target.value)}
-                          className="w-full text-xs p-3 bg-slate-50 border border-slate-200 text-slate-950 rounded-xl focus:outline-none focus:border-blue-500"
+                          className="w-full text-xs p-3 bg-[#18181D] border border-neutral-700 text-white placeholder:text-neutral-500 rounded-xl focus:outline-none focus:border-[#E53935]"
                         />
                       </div>
                       <button
                         type="submit"
-                        className="sm:col-span-2 py-3 bg-[#1E3A8A] hover:bg-[#1E40AF]:bg-emerald-700 text-white rounded-xl text-xs font-bold uppercase tracking-widest font-mono flex items-center justify-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
+                        className="sm:col-span-2 py-3 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold uppercase tracking-widest font-mono flex items-center justify-center gap-1.5 shadow-sm hover:shadow transition-all cursor-pointer"
                       >
                         <PlusCircle className="w-4 h-4" />
                         Log Workout Set
@@ -1728,7 +1728,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   )}
                 </div>
               ) : (
-                <div className="p-4 text-center rounded-3xl bg-white text-xs text-slate-500 border border-dashed border-slate-200">
+                <div className="p-4 text-center rounded-3xl bg-[#121216] text-xs text-neutral-400 border border-dashed border-neutral-800">
                   Please sign-in to enroll, save routines, track sets, and compile dynamic history charts.
                 </div>
               )}
@@ -1739,39 +1739,39 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             <div className="lg:col-span-7 space-y-6">
 
               {/* HOW TO PERFORM & TARGET MUSCLES */}
-              <div className="p-6 sm:p-8 rounded-3xl border border-slate-200 bg-white space-y-5 shadow-xs">
-                <h4 className="text-sm font-extrabold text-blue-600 uppercase tracking-wider font-mono border-b border-slate-100 pb-3 flex items-center gap-2">
+              <div className="p-6 sm:p-8 rounded-3xl border border-neutral-800 bg-[#121216] space-y-5 shadow-xs">
+                <h4 className="text-sm font-extrabold text-[#E53935] uppercase tracking-wider font-mono border-b border-neutral-800 pb-3 flex items-center gap-2">
                   <Compass className="w-5 h-5 text-blue-500" />
                   Kinesiological Execution Guide
                 </h4>
 
                 <div className="space-y-4 text-xs leading-relaxed">
                   {/* Starting Position */}
-                  <div className="p-3 bg-slate-50 rounded-xl">
-                    <span className="font-extrabold text-blue-700 block uppercase text-[10px] font-mono tracking-wider">Starting Setup Alignment:</span>
-                    <p className="text-slate-650 mt-1 leading-relaxed">{selectedExercise.startingPosition}</p>
+                  <div className="p-3 bg-[#18181D] border border-neutral-800 rounded-xl">
+                    <span className="font-extrabold text-[#D4AF37] block uppercase text-[10px] font-mono tracking-wider">Starting Setup Alignment:</span>
+                    <p className="text-neutral-300 mt-1 leading-relaxed">{selectedExercise.startingPosition}</p>
                   </div>
 
                   {/* Movement Execution */}
-                  <div className="p-3 bg-slate-50 rounded-xl">
-                    <span className="font-extrabold text-orange-655 block uppercase text-[10px] font-mono tracking-wider">Active Range Execution:</span>
-                    <p className="text-slate-655 mt-1 leading-relaxed">{selectedExercise.movementExecution}</p>
+                  <div className="p-3 bg-[#18181D] border border-neutral-800 rounded-xl">
+                    <span className="font-extrabold text-[#E53935] block uppercase text-[10px] font-mono tracking-wider">Active Range Execution:</span>
+                    <p className="text-neutral-300 mt-1 leading-relaxed">{selectedExercise.movementExecution}</p>
                   </div>
 
                   {/* Finishing Position */}
-                  <div className="p-3 bg-slate-50 rounded-xl">
-                    <span className="font-extrabold text-purple-655 block uppercase text-[10px] font-mono tracking-wider">Finishing Lock & Squeeze:</span>
-                    <p className="text-slate-655 mt-1 leading-relaxed">{selectedExercise.finishingPosition}</p>
+                  <div className="p-3 bg-[#18181D] border border-neutral-800 rounded-xl">
+                    <span className="font-extrabold text-purple-400 block uppercase text-[10px] font-mono tracking-wider">Finishing Lock & Squeeze:</span>
+                    <p className="text-neutral-300 mt-1 leading-relaxed">{selectedExercise.finishingPosition}</p>
                   </div>
 
                   {/* Step-by-Step Instructions list */}
                   {(Array.isArray(selectedExercise.instructions) ? selectedExercise.instructions : (typeof selectedExercise.instructions === "string" && (selectedExercise.instructions as string).trim() ? [selectedExercise.instructions] : [])).length > 0 && (
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-150 space-y-3">
-                      <span className="font-extrabold text-slate-800 block uppercase text-[10px] font-mono tracking-wider">Step-by-Step Technique Instructions:</span>
+                    <div className="p-4 bg-[#18181D] rounded-xl border border-neutral-800 space-y-3">
+                      <span className="font-extrabold text-white block uppercase text-[10px] font-mono tracking-wider">Step-by-Step Technique Instructions:</span>
                       <ol className="space-y-2">
                         {(Array.isArray(selectedExercise.instructions) ? selectedExercise.instructions : [String(selectedExercise.instructions)]).map((inst, index) => (
-                          <li key={`step-${selectedExercise.id}-${index}`} className="flex gap-2.5 text-xs text-slate-655 leading-relaxed">
-                            <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono font-bold text-emerald-500 shrink-0">
+                          <li key={`step-${selectedExercise.id}-${index}`} className="flex gap-2.5 text-xs text-neutral-300 leading-relaxed">
+                            <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-400 shrink-0">
                               {index + 1}
                             </span>
                             <span>{inst}</span>
@@ -1785,12 +1785,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Breathing instructions */}
                     {selectedExercise.breathingInstructions && (
-                      <div className="p-4 bg-blue-500/5 rounded-2xl border border-blue-500/10 space-y-1.5">
-                        <span className="font-extrabold text-blue-600 block uppercase text-[10px] font-mono tracking-wider flex items-center gap-1.5">
+                      <div className="p-4 bg-[#18181D] rounded-2xl border border-neutral-800 space-y-1.5">
+                        <span className="font-extrabold text-sky-400 block uppercase text-[10px] font-mono tracking-wider flex items-center gap-1.5">
                           <RotateCcw className="w-3.5 h-3.5" />
                           Breathing Control
                         </span>
-                        <p className="text-xs text-slate-705 leading-relaxed font-sans">
+                        <p className="text-xs text-neutral-300 leading-relaxed font-sans">
                           {selectedExercise.breathingInstructions}
                         </p>
                       </div>
@@ -1798,12 +1798,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                     {/* Recommended Sets & Reps */}
                     {selectedExercise.recommendedSetsReps && (
-                      <div className="p-4 bg-emerald-500/5 rounded-2xl border border-emerald-500/10 space-y-1.5">
-                        <span className="font-extrabold text-emerald-600 block uppercase text-[10px] font-mono tracking-wider flex items-center gap-1.5">
+                      <div className="p-4 bg-[#18181D] rounded-2xl border border-neutral-800 space-y-1.5">
+                        <span className="font-extrabold text-emerald-400 block uppercase text-[10px] font-mono tracking-wider flex items-center gap-1.5">
                           <Award className="w-3.5 h-3.5" />
                           Training Metrics
                         </span>
-                        <p className="text-xs text-slate-705 leading-relaxed font-sans font-bold">
+                        <p className="text-xs text-white leading-relaxed font-sans font-bold">
                           {selectedExercise.recommendedSetsReps}
                         </p>
                       </div>
@@ -1812,12 +1812,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                   {/* Exercise Benefits */}
                   {(Array.isArray(selectedExercise.benefits) ? selectedExercise.benefits : (typeof selectedExercise.benefits === "string" && (selectedExercise.benefits as string).trim() ? [selectedExercise.benefits] : [])).length > 0 && (
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-150 space-y-2">
-                      <span className="font-extrabold text-slate-500 block uppercase text-[10px] font-mono tracking-wider">Biomechanical Benefits:</span>
+                    <div className="p-4 bg-[#18181D] rounded-xl border border-neutral-800 space-y-2">
+                      <span className="font-extrabold text-neutral-400 block uppercase text-[10px] font-mono tracking-wider">Biomechanical Benefits:</span>
                       <ul className="space-y-1.5">
                         {(Array.isArray(selectedExercise.benefits) ? selectedExercise.benefits : [String(selectedExercise.benefits)]).map((benefit, idx) => (
-                          <li key={idx} className="flex items-start gap-2 text-xs text-slate-705 leading-relaxed">
-                            <span className="text-emerald-500 font-extrabold mt-0.5">&#10004;</span>
+                          <li key={idx} className="flex items-start gap-2 text-xs text-neutral-300 leading-relaxed">
+                            <span className="text-emerald-400 font-extrabold mt-0.5">&#10004;</span>
                             <span>{benefit}</span>
                           </li>
                         ))}
@@ -1827,9 +1827,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                   {/* Training Recommendations */}
                   {selectedExercise.trainingRecommendations && (
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-150 space-y-1.5">
-                      <span className="font-extrabold text-slate-500 block uppercase text-[10px] font-mono tracking-wider">Coach Training Tips:</span>
-                      <p className="text-slate-705 leading-relaxed font-sans">
+                    <div className="p-4 bg-[#18181D] rounded-xl border border-neutral-800 space-y-1.5">
+                      <span className="font-extrabold text-neutral-400 block uppercase text-[10px] font-mono tracking-wider">Coach Training Tips:</span>
+                      <p className="text-neutral-300 leading-relaxed font-sans">
                         {selectedExercise.trainingRecommendations}
                       </p>
                     </div>
@@ -1837,10 +1837,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                   {/* Muscles Worked */}
                   <div>
-                    <span className="font-extrabold text-slate-500 block uppercase text-[10px] font-mono tracking-wider mb-2">Prime Target Muscle Groups:</span>
+                    <span className="font-extrabold text-neutral-400 block uppercase text-[10px] font-mono tracking-wider mb-2">Prime Target Muscle Groups:</span>
                     <div className="flex flex-wrap gap-2">
                       {(Array.isArray(selectedExercise.musclesWorked) ? selectedExercise.musclesWorked : (Array.isArray(selectedExercise.muscleGroups) ? selectedExercise.muscleGroups : [selectedExercise.category || "Full Body"])).map((muscle) => (
-                        <span key={muscle} className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 text-[9px] font-extrabold px-3 py-1.5 rounded-lg uppercase font-mono">
+                        <span key={muscle} className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[9px] font-extrabold px-3 py-1.5 rounded-lg uppercase font-mono">
                           {muscle}
                         </span>
                       ))}
@@ -1850,19 +1850,19 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               </div>
 
               {/* EQUIPMENT CHECKLIST */}
-              <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4 shadow-xs">
-                <h4 className="text-xs font-black tracking-wider text-slate-500 uppercase font-mono">
+              <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4 shadow-xs">
+                <h4 className="text-xs font-black tracking-wider text-neutral-400 uppercase font-mono">
                   EQUIPMENT SPECIFICATION
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(Array.isArray(selectedExercise.equipment) ? selectedExercise.equipment : [String(selectedExercise.equipment || "Bodyweight")]).map((eq) => (
-                    <div key={eq} className="flex items-center gap-3 p-3 rounded-xl bg-slate-55 border border-slate-150 text-xs">
-                      <div className="bg-emerald-500/10 text-emerald-500 opacity-90 rounded-full p-1 border border-emerald-500/10">
+                    <div key={eq} className="flex items-center gap-3 p-3 rounded-xl bg-[#18181D] border border-neutral-800 text-xs">
+                      <div className="bg-emerald-500/15 text-emerald-400 rounded-full p-1 border border-emerald-500/20">
                         <CheckCircle2 className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="font-bold text-slate-900 uppercase text-[10px] font-mono leading-tight">{eq}</p>
-                        <p className="text-[8px] text-slate-450 leading-none mt-1">Verified equipment alignment</p>
+                        <p className="font-bold text-white uppercase text-[10px] font-mono leading-tight">{eq}</p>
+                        <p className="text-[8px] text-neutral-400 leading-none mt-1">Verified equipment alignment</p>
                       </div>
                     </div>
                   ))}
@@ -1873,15 +1873,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 
                 {/* Common Mistakes */}
-                <div className="p-5 rounded-3xl bg-rose-500/5 border border-rose-500/15">
-                  <h5 className="text-xs font-bold text-rose-600 uppercase font-mono tracking-wider flex items-center gap-2 mb-3">
+                <div className="p-5 rounded-3xl bg-rose-950/20 border border-rose-500/25">
+                  <h5 className="text-xs font-bold text-rose-400 uppercase font-mono tracking-wider flex items-center gap-2 mb-3">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     Forms to Avoid
                   </h5>
-                  <ul className="space-y-2 text-xs text-slate-655 leading-relaxed">
+                  <ul className="space-y-2 text-xs text-neutral-300 leading-relaxed">
                     {(Array.isArray(selectedExercise.commonMistakes) ? selectedExercise.commonMistakes : ["Avoid hyperextension or jerky movements"]).map((mistake, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
-                        <span className="shrink-0 text-rose-500 font-extrabold">&#10006;</span>
+                        <span className="shrink-0 text-rose-400 font-extrabold">&#10006;</span>
                         <span>{mistake}</span>
                       </li>
                     ))}
@@ -1889,15 +1889,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 </div>
 
                 {/* Safety Tips */}
-                <div className="p-5 rounded-3xl bg-amber-500/5 border border-amber-500/15">
-                  <h5 className="text-xs font-bold text-amber-600 uppercase font-mono tracking-wider flex items-center gap-2 mb-3">
+                <div className="p-5 rounded-3xl bg-amber-950/20 border border-amber-500/25">
+                  <h5 className="text-xs font-bold text-[#D4AF37] uppercase font-mono tracking-wider flex items-center gap-2 mb-3">
                     <Shield className="w-4 h-4 shrink-0" />
                     Safety Callouts
                   </h5>
-                  <ul className="space-y-2 text-xs text-slate-655 leading-relaxed">
+                  <ul className="space-y-2 text-xs text-neutral-300 leading-relaxed">
                     {(Array.isArray(selectedExercise.safetyTips) ? selectedExercise.safetyTips : ["Maintain a neutral spine and controlled breathing"]).map((tip, idx) => (
                       <li key={idx} className="flex items-start gap-1.5">
-                        <span className="shrink-0 text-amber-600 font-extrabold">&#10004;</span>
+                        <span className="shrink-0 text-[#D4AF37] font-extrabold">&#10004;</span>
                         <span>{tip}</span>
                       </li>
                     ))}
@@ -1907,29 +1907,29 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               </div>
 
               {/* EXERCISE VARIATIONS */}
-              <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4 shadow-xs">
-                <h5 className="text-xs font-black text-slate-500 uppercase tracking-widest font-mono border-b border-slate-100 pb-2">
+              <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4 shadow-xs">
+                <h5 className="text-xs font-black text-neutral-400 uppercase tracking-widest font-mono border-b border-neutral-800 pb-2">
                   Clinical Training Variations
                 </h5>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-sans">
-                  <div className="p-3 rounded-2xl bg-slate-50">
-                    <span className="block text-[8px] font-bold uppercase tracking-wider text-slate-400 font-mono">Alternative Swaps</span>
-                    <p className="text-slate-800 font-bold mt-1.5 leading-snug">
+                  <div className="p-3 rounded-2xl bg-[#18181D] border border-neutral-800">
+                    <span className="block text-[8px] font-bold uppercase tracking-wider text-neutral-400 font-mono">Alternative Swaps</span>
+                    <p className="text-white font-bold mt-1.5 leading-snug">
                       {Array.isArray(selectedExercise.alternativeExercises) ? selectedExercise.alternativeExercises.join(" / ") : "Standard swaps apply"}
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-slate-50">
-                    <span className="block text-[8px] font-bold uppercase tracking-wider text-slate-400 font-mono">Advanced Progression</span>
-                    <p className="text-slate-800 font-bold mt-1.5 leading-snug">
+                  <div className="p-3 rounded-2xl bg-[#18181D] border border-neutral-800">
+                    <span className="block text-[8px] font-bold uppercase tracking-wider text-neutral-400 font-mono">Advanced Progression</span>
+                    <p className="text-white font-bold mt-1.5 leading-snug">
                       {Array.isArray(selectedExercise.progressionVariations) ? selectedExercise.progressionVariations.join(" / ") : "High density loads"}
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-slate-50">
-                    <span className="block text-[8px] font-bold uppercase tracking-wider text-slate-400 font-mono">Regression Options</span>
-                    <p className="text-slate-800 font-bold mt-1.5 leading-snug">
+                  <div className="p-3 rounded-2xl bg-[#18181D] border border-neutral-800">
+                    <span className="block text-[8px] font-bold uppercase tracking-wider text-neutral-400 font-mono">Regression Options</span>
+                    <p className="text-white font-bold mt-1.5 leading-snug">
                       {Array.isArray(selectedExercise.regressionVariations) ? selectedExercise.regressionVariations.join(" / ") : "Knee assisted splits"}
                     </p>
                   </div>
@@ -1938,9 +1938,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
               {/* RELATED WORKOUTS */}
               {relatedExercises.length > 0 && (
-                <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4 shadow-xs">
-                  <h5 className="text-xs font-black text-slate-800 uppercase tracking-widest font-mono border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-[#C0392B]" />
+                <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4 shadow-xs">
+                  <h5 className="text-xs font-black text-white uppercase tracking-widest font-mono border-b border-neutral-800 pb-2 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#E53935]" />
                     Related Workouts
                   </h5>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1951,25 +1951,25 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         onClick={() => {
                           setSelectedExerciseId(ex.id);
                         }}
-                        className="text-left p-3 rounded-2xl bg-slate-50 border border-slate-100 hover:border-[#C0392B]/40 hover:shadow-md transition-all group flex flex-col justify-between h-36 cursor-pointer"
+                        className="text-left p-3 rounded-2xl bg-[#18181D] border border-neutral-800 hover:border-[#E53935]/50 hover:shadow-md transition-all group flex flex-col justify-between h-36 cursor-pointer"
                       >
                         <div className="space-y-1">
                           <span className={`px-2 py-0.5 rounded-full text-[8px] font-mono font-bold uppercase border ${
                             ex.difficulty === "Beginner"
-                              ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/10"
+                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                               : ex.difficulty === "Intermediate"
-                                ? "bg-blue-500/10 text-blue-500 border-blue-500/10"
-                                : "bg-rose-500/10 text-rose-500 border-rose-500/10"
+                                ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                                : "bg-rose-500/10 text-rose-400 border-rose-500/20"
                           }`}>
                             {ex.difficulty}
                           </span>
-                          <p className="text-slate-850 font-extrabold text-xs line-clamp-2 leading-snug group-hover:text-[#C0392B] transition-colors mt-1">
+                          <p className="text-white font-extrabold text-xs line-clamp-2 leading-snug group-hover:text-[#E53935] transition-colors mt-1">
                             {ex.name}
                           </p>
                         </div>
-                        <div className="flex items-center justify-between text-[9px] font-mono text-slate-450 mt-2 pt-2 border-t border-slate-200/50 w-full">
+                        <div className="flex items-center justify-between text-[9px] font-mono text-neutral-400 mt-2 pt-2 border-t border-neutral-800 w-full">
                           <span className="line-clamp-1">{Array.isArray(ex.equipment) ? (ex.equipment[0] || "No Equipment") : String(ex.equipment || "No Equipment")}</span>
-                          <span className="text-[#C0392B] font-bold group-hover:translate-x-1 transition-transform">&#10142;</span>
+                          <span className="text-[#E53935] font-bold group-hover:translate-x-1 transition-transform">&#10142;</span>
                         </div>
                       </button>
                     ))}
@@ -2016,23 +2016,23 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   }
 
   return (
-    <div id="workout-library-root" className={`w-full max-w-full min-h-screen relative text-slate-900 transition-colors duration-200 overflow-x-hidden ${(activeWorkout || activeExercise) ? "bg-[#FAFAFA]" : "bg-white"}`}>
+    <div id="workout-library-root" className="w-full max-w-full min-h-screen relative text-white bg-black transition-colors duration-200 overflow-x-hidden">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 w-full max-w-full min-w-0">
       
       {/* Real-time Click Loading Overlay Simulation */}
       {isLiveLoading && (
-        <div className="fixed inset-0 z-55 flex flex-col items-center justify-center bg-white/95 backdrop-blur-[2px] animate-fade-in">
+        <div className="fixed inset-0 z-55 flex flex-col items-center justify-center bg-black/90 backdrop-blur-[2px] animate-fade-in">
           <div className="flex flex-col items-center gap-4">
-            <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#C0392B] border-t-transparent" />
-            <span className="font-sans font-black text-xs uppercase tracking-widest text-[#C0392B] animate-pulse">
+            <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#E53935] border-t-transparent" />
+            <span className="font-sans font-black text-xs uppercase tracking-widest text-[#E53935] animate-pulse">
               {liveLoadingText}
             </span>
-            <span className="text-[10px] text-slate-400 font-mono tracking-wider">LIVE ALEXFITNESSHUB SYNC</span>
+            <span className="text-[10px] text-neutral-400 font-mono tracking-wider">LIVE ALEXFITNESSHUB SYNC</span>
           </div>
         </div>
       )}
 
-      {/* 1. HEADER TITLE SECTION (Fully customized Red & White) */}
+      {/* 1. HEADER TITLE SECTION */}
       {!activeWorkout && !activeExercise && (
         <PageHero
           title="Workout Library"
@@ -2049,29 +2049,29 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
            ========================================== */
         <div id="exercise-details-page" className="animate-fade-in space-y-8 text-left">
           {/* Breadcrumb / Navigation bar */}
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+          <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
             <button
               type="button"
               onClick={() => setActiveExercise(null)}
-              className="flex items-center gap-2 px-4 py-2 text-xs font-bold font-mono uppercase text-slate-600 hover:text-[#C0392B] bg-slate-100 hover:bg-slate-200/55 rounded-xl transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 text-xs font-bold font-mono uppercase text-neutral-300 hover:text-white bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 rounded-xl transition-all cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 text-[#E53935]" />
               Back to Workout
             </button>
-            <span className="text-[10px] font-bold font-mono uppercase px-3 py-1 bg-red-100 text-[#C0392B] rounded-full">
+            <span className="text-[10px] font-bold font-mono uppercase px-3 py-1 bg-[#E53935]/15 border border-[#E53935]/30 text-[#E53935] rounded-full">
               Interactive Exercise Detail
             </span>
           </div>
 
           {/* Title & Category Hero Banner */}
           <div className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-widest text-[#C0392B] bg-red-50 py-1 px-3 border border-red-100 rounded-full font-mono">
+            <span className="text-xs font-black uppercase tracking-widest text-[#D4AF37] bg-[#18181D] py-1 px-3 border border-neutral-800 rounded-full font-mono">
               {activeExercise.category}
             </span>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 uppercase tracking-tight font-mono">
+            <h1 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight font-mono">
               {activeExercise.name}
             </h1>
-            <p className="text-sm text-slate-500 max-w-3xl leading-relaxed">
+            <p className="text-sm text-neutral-400 max-w-3xl leading-relaxed">
               {activeExercise.description}
             </p>
           </div>
@@ -2080,15 +2080,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left 7 columns: Moving GIF Loop */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="relative rounded-3xl overflow-hidden workout-media-frameless aspect-video shadow-xl">
+              <div className="relative exercise-media border border-neutral-800 shadow-2xl">
                 <UnifiedExerciseMedia
                   exerciseId={activeExercise.id}
                   exerciseName={activeExercise.name}
                   mediaUrl={activeExercise.customMediaUrl}
-                  className="w-full h-full object-cover workout-gif-display"
+                  className="w-full h-full object-contain workout-gif-display"
                 />
-                <div className="absolute top-4 left-4 bg-slate-900/80 backdrop-blur-xs px-3 py-1.5 rounded-xl text-xs font-mono font-bold text-white flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-red-500 fill-red-500 animate-pulse" />
+                <div className="absolute top-4 left-4 bg-black/80 backdrop-blur-xs border border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-mono font-bold text-white flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[#E53935] fill-[#E53935] animate-pulse" />
                   HD Biomechanical Demonstration Loop
                 </div>
               </div>
@@ -2110,39 +2110,39 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
               {/* 11 parameters in detail cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-5 rounded-2xl bg-white border border-[#ECECEC] shadow-xs">
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
-                    <Shield className="w-4 h-4 text-[#C0392B]" />
+                <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 shadow-xs">
+                  <h4 className="text-xs font-black text-white uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
+                    <Shield className="w-4 h-4 text-[#E53935]" />
                     Starting Position
                   </h4>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-neutral-300 leading-relaxed">
                     {activeExercise.startingPosition}
                   </p>
                 </div>
-                <div className="p-5 rounded-2xl bg-white border border-[#ECECEC] shadow-xs">
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
-                    <Activity className="w-4 h-4 text-[#C0392B]" />
+                <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 shadow-xs">
+                  <h4 className="text-xs font-black text-white uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
+                    <Activity className="w-4 h-4 text-[#E53935]" />
                     Movement Execution
                   </h4>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-neutral-300 leading-relaxed">
                     {activeExercise.movementExecution}
                   </p>
                 </div>
-                <div className="p-5 rounded-2xl bg-white border border-[#ECECEC] shadow-xs">
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
-                    <CheckCircle className="w-4 h-4 text-[#C0392B]" />
+                <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 shadow-xs">
+                  <h4 className="text-xs font-black text-white uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
+                    <CheckCircle className="w-4 h-4 text-[#E53935]" />
                     Finishing Position
                   </h4>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-neutral-300 leading-relaxed">
                     {activeExercise.finishingPosition}
                   </p>
                 </div>
-                <div className="p-5 rounded-2xl bg-white border border-[#ECECEC] shadow-xs">
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
-                    <Sparkles className="w-4 h-4 text-[#C0392B]" />
+                <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 shadow-xs">
+                  <h4 className="text-xs font-black text-white uppercase tracking-wide mb-2 flex items-center gap-1.5 font-mono">
+                    <Sparkles className="w-4 h-4 text-[#D4AF37]" />
                     Breathing Instructions
                   </h4>
-                  <p className="text-xs text-slate-650 leading-relaxed">
+                  <p className="text-xs text-neutral-300 leading-relaxed">
                     {activeExercise.breathingInstructions}
                   </p>
                 </div>
@@ -2151,15 +2151,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
             {/* Right 5 columns: Meta details parameters */}
             <div className="lg:col-span-5 space-y-6">
-              <div className="p-6 rounded-2xl bg-white border border-[#ECECEC] shadow-xs space-y-6">
-                <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 border-b pb-2 font-mono">
+              <div className="p-6 rounded-2xl bg-[#121216] border border-neutral-800 shadow-xs space-y-6">
+                <h3 className="text-sm font-black uppercase tracking-wider text-white border-b border-neutral-800 pb-2 font-mono">
                   Target Kinesiology Stats
                 </h3>
 
                 <div className="grid grid-cols-2 gap-4 text-xs">
                   <div>
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block mb-0.5">Primary Muscle</span>
-                    <span className="font-bold text-slate-800 capitalize">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block mb-0.5">Primary Muscle</span>
+                    <span className="font-bold text-white capitalize">
                       {(Array.isArray(activeExercise.muscleGroups) && activeExercise.muscleGroups[0]) ||
                         (Array.isArray(activeExercise.musclesWorked) && activeExercise.musclesWorked[0]) ||
                         activeExercise.category ||
@@ -2167,36 +2167,36 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block mb-0.5">Secondary Muscles</span>
-                    <span className="font-bold text-slate-800 capitalize">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block mb-0.5">Secondary Muscles</span>
+                    <span className="font-bold text-white capitalize">
                       {(Array.isArray(activeExercise.muscleGroups) ? activeExercise.muscleGroups.slice(1).join(", ") : "") || "None"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block mb-0.5">Equipment</span>
-                    <span className="font-bold text-slate-800">
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block mb-0.5">Equipment</span>
+                    <span className="font-bold text-white">
                       {Array.isArray(activeExercise.equipment) ? (activeExercise.equipment.join(", ") || "Bodyweight") : String(activeExercise.equipment || "Bodyweight")}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block mb-0.5">Difficulty</span>
-                    <span className="font-bold text-slate-800">{activeExercise.difficulty}</span>
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block mb-0.5">Difficulty</span>
+                    <span className="font-bold text-white">{activeExercise.difficulty}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block mb-0.5">Sets / Reps Rec</span>
-                    <span className="font-bold text-[#C0392B]">{activeExercise.recommendedSetsReps || "3 Sets x 12 Reps"}</span>
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block mb-0.5">Sets / Reps Rec</span>
+                    <span className="font-bold text-[#E53935]">{activeExercise.recommendedSetsReps || "3 Sets x 12 Reps"}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block mb-0.5">Rest Interval</span>
-                    <span className="font-bold text-slate-800">{activeExercise.restTime || "60s"}</span>
+                    <span className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 block mb-0.5">Rest Interval</span>
+                    <span className="font-bold text-white">{activeExercise.restTime || "60s"}</span>
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-slate-200 space-y-3">
-                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide font-mono">
+                <div className="pt-4 border-t border-neutral-800 space-y-3">
+                  <h4 className="text-xs font-black text-[#D4AF37] uppercase tracking-wide font-mono">
                     Trainer Pro-Tips
                   </h4>
-                  <div className="p-4 rounded-xl bg-red-50/50 border border-red-100 text-xs italic text-slate-700 leading-relaxed">
+                  <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 text-xs italic text-neutral-300 leading-relaxed">
                     &ldquo;{activeExercise.trainerTips}&rdquo;
                   </div>
                 </div>
@@ -2209,8 +2209,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   }}
                   className={`w-full py-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     savedWorkouts.includes(activeExercise.id)
-                      ? "bg-slate-800 text-white hover:bg-slate-900"
-                      : "bg-white border border-[#C0392B] text-[#C0392B] hover:bg-red-50"
+                      ? "bg-[#E53935] text-white hover:bg-[#C62828]"
+                      : "bg-[#18181D] border border-[#E53935]/50 text-[#E53935] hover:bg-[#E53935]/15"
                   }`}
                 >
                   <Shield className="w-4 h-4" />
@@ -2223,12 +2223,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           {/* Section 2: Instructions, Common Mistakes & Alternative Exercises */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* 1. Instructions List */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 space-y-4">
-              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 border-b pb-2 flex items-center gap-1.5 font-mono">
-                <Clipboard className="w-4 h-4 text-[#C0392B]" />
+            <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4">
+              <h3 className="text-sm font-black uppercase tracking-wider text-white border-b border-neutral-800 pb-2 flex items-center gap-1.5 font-mono">
+                <Clipboard className="w-4 h-4 text-[#E53935]" />
                 Clinical Execution Instructions
               </h3>
-              <ol className="space-y-3 text-xs text-slate-650 list-decimal pl-4 leading-relaxed">
+              <ol className="space-y-3 text-xs text-neutral-300 list-decimal pl-4 leading-relaxed">
                 {(Array.isArray(activeExercise.instructions)
                   ? activeExercise.instructions
                   : (typeof activeExercise.instructions === "string" && (activeExercise.instructions as string).trim()
@@ -2243,31 +2243,31 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             </div>
 
             {/* 2. Common Mistakes & Safety */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 space-y-4">
-              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 border-b pb-2 flex items-center gap-1.5 font-mono">
-                <AlertTriangle className="w-4 h-4 text-rose-500" />
+            <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4">
+              <h3 className="text-sm font-black uppercase tracking-wider text-white border-b border-neutral-800 pb-2 flex items-center gap-1.5 font-mono">
+                <AlertTriangle className="w-4 h-4 text-rose-400" />
                 Common Biomechanical Mistakes
               </h3>
-              <ul className="space-y-3 text-xs text-slate-650 list-disc pl-4 leading-relaxed">
+              <ul className="space-y-3 text-xs text-neutral-300 list-disc pl-4 leading-relaxed">
                 {(Array.isArray(activeExercise.commonMistakes) ? activeExercise.commonMistakes : []).map((mistake: string, idx: number) => (
-                  <li key={idx} className="pl-1 text-slate-650">
-                    <span className="font-bold text-rose-500">Don&apos;t: </span>{mistake}
+                  <li key={idx} className="pl-1 text-neutral-300">
+                    <span className="font-bold text-rose-400">Don&apos;t: </span>{mistake}
                   </li>
                 ))}
               </ul>
-              <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 italic">
-                <span className="font-bold text-slate-750 not-italic block mb-1 font-mono">Safety Note:</span>
+              <div className="pt-3 border-t border-neutral-800 text-[11px] text-neutral-400 italic">
+                <span className="font-bold text-[#D4AF37] not-italic block mb-1 font-mono">Safety Note:</span>
                 {activeExercise.safetyNotes}
               </div>
             </div>
 
             {/* 3. Clinical Benefits */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 space-y-4">
-              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 border-b pb-2 flex items-center gap-1.5 font-mono">
-                <Award className="w-4 h-4 text-emerald-500" />
+            <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 space-y-4">
+              <h3 className="text-sm font-black uppercase tracking-wider text-white border-b border-neutral-800 pb-2 flex items-center gap-1.5 font-mono">
+                <Award className="w-4 h-4 text-emerald-400" />
                 Physique & Strength Benefits
               </h3>
-              <ul className="space-y-3 text-xs text-slate-650 list-disc pl-4 leading-relaxed">
+              <ul className="space-y-3 text-xs text-neutral-300 list-disc pl-4 leading-relaxed">
                 {Array.isArray(activeExercise.benefits) && activeExercise.benefits.length > 0 ? activeExercise.benefits.map((benefit: string, idx: number) => (
                   <li key={idx} className="pl-1">
                     {benefit}
@@ -2280,29 +2280,29 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   </>
                 )}
               </ul>
-              <div className="pt-3 border-t border-slate-100 text-[11px]">
-                <span className="font-bold text-slate-750 block mb-1 font-mono">Alternative Exercises:</span>
-                <span className="text-slate-500">{Array.isArray(activeExercise.alternativeExercises) ? activeExercise.alternativeExercises.join(", ") : "Standard swaps apply"}</span>
+              <div className="pt-3 border-t border-neutral-800 text-[11px]">
+                <span className="font-bold text-white block mb-1 font-mono">Alternative Exercises:</span>
+                <span className="text-neutral-400">{Array.isArray(activeExercise.alternativeExercises) ? activeExercise.alternativeExercises.join(", ") : "Standard swaps apply"}</span>
               </div>
             </div>
           </div>
         </div>
       ) : activeWorkout ? (
         /* ==========================================
-           2. DEDICATED WORKOUT DETAILS PAGE (Redesigned matching reference image style)
+           2. DEDICATED WORKOUT DETAILS PAGE
            ========================================== */
         <div id="workout-details-page" className="animate-fade-in space-y-6 text-left max-w-4xl mx-auto">
           {/* Breadcrumbs / Back button */}
-          <div className="flex items-center justify-between pb-4 border-b border-[#ECECEC]">
+          <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
             <button
               type="button"
               onClick={() => setActiveWorkout(null)}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#C0392B] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold text-neutral-300 hover:text-[#E53935] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Workouts
             </button>
-            <span className="text-xs font-bold text-slate-400">
+            <span className="text-xs font-bold text-[#D4AF37]">
               Single Workout
             </span>
           </div>
@@ -2310,35 +2310,35 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           {/* Simple Header */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-              <span className="text-[#C0392B] font-black uppercase tracking-wider">
+              <span className="text-[#E53935] font-black uppercase tracking-wider">
                 {activeWorkout.difficulty}
               </span>
-              <span className="text-slate-300">•</span>
-              <span className="text-slate-600 uppercase font-bold">
+              <span className="text-neutral-600">•</span>
+              <span className="text-neutral-300 uppercase font-bold">
                 {activeWorkout.targetMuscle}
               </span>
-              <span className="text-slate-300">•</span>
+              <span className="text-neutral-600">•</span>
               {(() => {
                 const durInfo = calculateWorkoutDuration(activeWorkout);
                 return (
-                  <span className="text-slate-700 uppercase font-bold flex items-center gap-1" title={durInfo.calculationSummary}>
-                    <Clock className="w-3.5 h-3.5 text-[#C0392B]" />
+                  <span className="text-neutral-200 uppercase font-bold flex items-center gap-1" title={durInfo.calculationSummary}>
+                    <Clock className="w-3.5 h-3.5 text-[#E53935]" />
                     <span>{durInfo.formatted}</span>
                     {durInfo.totalSets > 0 && (
-                      <span className="text-slate-400 font-normal">({durInfo.totalSets} Sets)</span>
+                      <span className="text-neutral-400 font-normal">({durInfo.totalSets} Sets)</span>
                     )}
                   </span>
                 );
               })()}
             </div>
 
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-950 uppercase tracking-tight font-sans">
+            <h1 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight font-sans">
               {activeWorkout.name}
             </h1>
 
             {/* Simple Hero Image */}
             {resolveAdminMediaUrl(activeWorkout.imageUrl) ? (
-              <div className="w-full aspect-video sm:aspect-[16/8] rounded-2xl overflow-hidden border border-[#ECECEC] bg-white">
+              <div className="w-full aspect-video sm:aspect-[16/8] rounded-2xl overflow-hidden border border-neutral-800 bg-[#121216]">
                 <img
                   src={resolveAdminMediaUrl(activeWorkout.imageUrl)}
                   alt={activeWorkout.name}
@@ -2350,16 +2350,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               </div>
             ) : null}
 
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-sans pt-2">
+            <p className="text-sm sm:text-base text-neutral-300 leading-relaxed font-sans pt-2">
               {activeWorkout.description}
             </p>
           </div>
 
           {/* Start Live Workout Action Header */}
-          <div className="p-5 bg-white border border-[#ECECEC] rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-5 bg-[#121216] border border-neutral-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="space-y-1 text-center sm:text-left">
-              <h3 className="text-sm font-bold text-[#C0392B] uppercase tracking-wide font-sans">Ready to begin this routine?</h3>
-              <p className="text-xs text-slate-500">Track and log your active metrics using the integrated live workout player.</p>
+              <h3 className="text-sm font-bold text-[#E53935] uppercase tracking-wide font-sans">Ready to begin this routine?</h3>
+              <p className="text-xs text-neutral-400">Track and log your active metrics using the integrated live workout player.</p>
             </div>
             <button
               type="button"
@@ -2370,7 +2370,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   title: activeWorkout.name
                 });
               }}
-              className="px-6 py-3 bg-[#C0392B] hover:bg-[#A82E22] text-white text-xs font-bold uppercase tracking-wider rounded-xl font-mono flex items-center gap-2 transition-all shadow-xs cursor-pointer"
+              className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-bold uppercase tracking-wider rounded-xl font-mono flex items-center gap-2 transition-all shadow-xs cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" />
               Start Live Workout
@@ -2379,7 +2379,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Exercise List */}
           <div className="pt-4 space-y-6">
-            <h2 className="text-lg font-black uppercase tracking-tight text-slate-950 border-b border-[#ECECEC] pb-3 font-sans">
+            <h2 className="text-lg font-black uppercase tracking-tight text-white border-b border-neutral-800 pb-3 font-sans">
               Exercise List
             </h2>
 
@@ -2457,7 +2457,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       ) : (
         <>
           {/* 1.5 PREMIUM TABS SEGMENT SELECTOR */}
-          <div id="premium-tabs-bar" className="flex flex-wrap items-center gap-2 mb-8 p-1.5 bg-slate-50 border border-slate-200/50 rounded-2xl">
+          <div id="premium-tabs-bar" className="flex flex-wrap items-center gap-2 mb-8 p-1.5 bg-[#121216] border border-neutral-800 rounded-2xl">
         <button
           type="button"
           onClick={() => {
@@ -2466,8 +2466,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           }}
           className={`flex-1 min-w-[130px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
             activeBrowseTab === "bodyparts"
-              ? "bg-[#C0392B] text-white shadow-md font-extrabold"
-              : "text-slate-500 hover:text-[#C0392B] hover:bg-red-500/5"
+              ? "bg-[#E53935] text-white shadow-md font-extrabold"
+              : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
           }`}
         >
           <Dumbbell className="w-4 h-4" />
@@ -2482,8 +2482,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           }}
           className={`flex-1 min-w-[130px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
             activeBrowseTab === "cardio"
-              ? "bg-[#C0392B] text-white shadow-md font-extrabold"
-              : "text-slate-500 hover:text-[#C0392B] hover:bg-red-500/5"
+              ? "bg-[#E53935] text-white shadow-md font-extrabold"
+              : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
           }`}
         >
           <Activity className="w-4 h-4" />
@@ -2498,8 +2498,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           }}
           className={`flex-1 min-w-[130px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
             activeBrowseTab === "mobility"
-              ? "bg-[#C0392B] text-white shadow-md font-extrabold"
-              : "text-slate-500 hover:text-[#C0392B] hover:bg-red-500/5"
+              ? "bg-[#E53935] text-white shadow-md font-extrabold"
+              : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
           }`}
         >
           <Compass className="w-4 h-4" />
@@ -2514,8 +2514,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           }}
           className={`flex-1 min-w-[130px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
             activeBrowseTab === "programs"
-              ? "bg-[#C0392B] text-white shadow-md font-extrabold"
-              : "text-slate-500 hover:text-[#C0392B] hover:bg-red-500/5"
+              ? "bg-[#E53935] text-white shadow-md font-extrabold"
+              : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
           }`}
         >
           <Award className="w-4 h-4" />
@@ -2530,8 +2530,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           }}
           className={`flex-1 min-w-[130px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
             activeBrowseTab === "all"
-              ? "bg-[#C0392B] text-white shadow-md font-extrabold"
-              : "text-slate-500 hover:text-[#C0392B] hover:bg-red-500/5"
+              ? "bg-[#E53935] text-white shadow-md font-extrabold"
+              : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
           }`}
         >
           <SlidersHorizontal className="w-4 h-4" />
@@ -2543,8 +2543,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-3">
         {/* Search input field */}
         <div className="md:col-span-8 relative">
-          <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#C0392B]">
-            <Search className="w-4 h-4 text-[#C0392B]" />
+          <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#E53935]">
+            <Search className="w-4 h-4 text-[#E53935]" />
           </span>
           <input
             type="text"
@@ -2562,13 +2562,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 setActiveSearchTab("all");
               }
             }}
-            className="w-full pl-10 pr-10 py-3 bg-white text-slate-800 border-2 border-[#C0392B]/20 rounded-xl text-xs focus:outline-none focus:border-[#C0392B] placeholder:text-slate-400 font-bold tracking-wide shadow-xs transition-colors"
+            className="w-full pl-10 pr-10 py-3 bg-[#121216] text-white border border-neutral-800 rounded-xl text-xs focus:outline-none focus:border-[#E53935] placeholder:text-neutral-500 font-bold tracking-wide shadow-xs transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-[#C0392B] cursor-pointer"
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-400 hover:text-[#E53935] cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-4 h-4" />
@@ -2581,16 +2581,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           <button
             type="button"
             onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-            className={`w-full py-3 px-4 border-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer ${
+            className={`w-full py-3 px-4 border rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer ${
               showAdvancedFilters || activeFiltersCount > 0
-                ? "bg-[#C0392B] border-[#C0392B] text-white"
-                : "bg-white border-red-100 hover:border-[#C0392B]/40 text-[#C0392B]"
+                ? "bg-[#E53935] border-[#E53935] text-white"
+                : "bg-[#121216] border-neutral-800 hover:border-[#E53935]/60 text-white"
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
             <span>Advanced Filters</span>
             {activeFiltersCount > 0 && (
-              <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${showAdvancedFilters || activeFiltersCount > 0 ? "bg-white text-[#C0392B]" : "bg-[#C0392B] text-white"}`}>
+              <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${showAdvancedFilters || activeFiltersCount > 0 ? "bg-black/30 text-white" : "bg-[#E53935] text-white"}`}>
                 {activeFiltersCount}
               </span>
             )}
@@ -2599,33 +2599,33 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       </div>
 
       {/* 3. HOME (NO EQUIPMENT) vs. GYM (BARBELL/DUMBBELL REQUIRED) FILTERING UI COMPONENT */}
-      <div className="mb-4 bg-white border border-[#E8E8E8] rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="mb-4 bg-[#121216] border border-neutral-800 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-red-50 text-[#C0392B] flex items-center justify-center shrink-0 border border-red-100">
+          <div className="w-9 h-9 rounded-xl bg-[#E53935]/15 text-[#E53935] flex items-center justify-center shrink-0 border border-[#E53935]/30">
             <Compass className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-900 font-sans">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-white font-sans">
                 Program Environment Filter
               </span>
               <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold uppercase ${
                 selectedEnvironment === "home" 
-                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200" 
+                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" 
                   : selectedEnvironment === "gym" 
-                  ? "bg-red-100 text-red-800 border border-red-200" 
-                  : "bg-slate-100 text-slate-700"
+                  ? "bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30" 
+                  : "bg-[#18181D] text-neutral-300 border border-neutral-700"
               }`}>
                 {selectedEnvironment === "all" ? "All Formats" : selectedEnvironment === "home" ? "100% Zero Equipment" : "Barbell & Dumbbell Required"}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+            <p className="text-[11px] text-neutral-400 font-medium mt-0.5">
               Select your training setup: bodyweight home workouts vs. barbell/dumbbell gym routines.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl self-start md:self-auto shrink-0 w-full sm:w-auto overflow-x-auto">
+        <div className="flex items-center gap-1.5 bg-[#0B0B0F] border border-neutral-800 p-1.5 rounded-xl self-start md:self-auto shrink-0 w-full sm:w-auto overflow-x-auto">
           <button
             type="button"
             onClick={() => {
@@ -2633,8 +2633,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             }}
             className={`flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
               selectedEnvironment === "all"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-950"
+                ? "bg-[#18181D] text-white border border-neutral-700 shadow-xs"
+                : "text-neutral-400 hover:text-white"
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -2649,7 +2649,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             className={`flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
               selectedEnvironment === "home"
                 ? "bg-emerald-600 text-white shadow-xs"
-                : "text-emerald-700 hover:bg-emerald-50/80"
+                : "text-emerald-400 hover:bg-emerald-500/10"
             }`}
             title="Home Workouts: Strictly zero equipment & bodyweight drills only. Barbells and dumbbells excluded."
           >
@@ -2664,8 +2664,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             }}
             className={`flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
               selectedEnvironment === "gym"
-                ? "bg-[#C0392B] text-white shadow-xs"
-                : "text-[#C0392B] hover:bg-red-50/80"
+                ? "bg-[#E53935] text-white shadow-xs"
+                : "text-[#E53935] hover:bg-[#E53935]/10"
             }`}
             title="Gym Workouts: Requires barbells, dumbbells, cables, or gym machinery."
           >
@@ -2677,8 +2677,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
       {/* Quick Muscle Group Real-Time Filter Pills */}
       <div className="mb-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono whitespace-nowrap flex items-center gap-1 mr-1">
-          <Dumbbell className="w-3.5 h-3.5 text-[#C0392B]" />
+        <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider font-mono whitespace-nowrap flex items-center gap-1 mr-1">
+          <Dumbbell className="w-3.5 h-3.5 text-[#E53935]" />
           Target Muscle:
         </span>
         {[
@@ -2707,8 +2707,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               }}
               className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
                 isSelected
-                  ? "bg-[#C0392B] text-white shadow-xs"
-                  : "bg-white border border-slate-200 text-slate-600 hover:border-[#C0392B]/50 hover:text-[#C0392B]"
+                  ? "bg-[#E53935] text-white shadow-xs"
+                  : "bg-[#121216] border border-neutral-800 text-neutral-300 hover:border-[#E53935]/60 hover:text-white"
               }`}
             >
               {muscle.label}
@@ -2722,7 +2722,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           <button
             type="button"
             onClick={() => setSelectedMuscleGroup("All")}
-            className="text-[11px] font-bold text-[#C0392B] hover:underline whitespace-nowrap ml-1 cursor-pointer"
+            className="text-[11px] font-bold text-[#E53935] hover:underline whitespace-nowrap ml-1 cursor-pointer"
           >
             Clear Muscle Filter
           </button>
@@ -2731,18 +2731,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
       {/* Advanced Filter Panel Dropdown */}
       {showAdvancedFilters && (
-        <div className="p-5 mb-6 rounded-2xl border border-red-100 bg-red-50/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade-in">
+        <div className="p-5 mb-6 rounded-2xl border border-neutral-800 bg-[#121216] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade-in">
           
           {/* Body Part / Category */}
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Body Part / Category</label>
+            <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Body Part / Category</label>
             <select
               value={selectedCategory}
               onChange={(e) => {
                 const val = e.target.value;
                 triggerLiveLoad(`Sorting exercises for ${val}...`, 300, () => setSelectedCategory(val));
               }}
-              className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-colors cursor-pointer"
+              className="w-full p-2.5 bg-[#18181D] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-colors cursor-pointer"
             >
               <option value="All">All Body Parts</option>
               {categoriesList.filter(c => c !== "All").map(cat => (
@@ -2753,14 +2753,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Muscle Group */}
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Muscle Group</label>
+            <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Muscle Group</label>
             <select
               value={selectedMuscleGroup}
               onChange={(e) => {
                 const val = e.target.value;
                 triggerLiveLoad(`Isolating ${val} fibers...`, 300, () => setSelectedMuscleGroup(val));
               }}
-              className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-colors cursor-pointer"
+              className="w-full p-2.5 bg-[#18181D] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-colors cursor-pointer"
             >
               <option value="All">All Muscle Groups</option>
               {muscleGroupsList.filter(m => m !== "All").map(muscle => (
@@ -2771,14 +2771,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Equipment */}
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Equipment</label>
+            <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Equipment</label>
             <select
               value={selectedEquipment}
               onChange={(e) => {
                 const val = e.target.value;
                 triggerLiveLoad(`Filtering for ${val}...`, 300, () => setSelectedEquipment(val));
               }}
-              className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-colors cursor-pointer"
+              className="w-full p-2.5 bg-[#18181D] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-colors cursor-pointer"
             >
               <option value="All">All Equipment</option>
               {equipmentList.filter(eq => eq !== "All").map(eq => (
@@ -2789,14 +2789,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Difficulty Level */}
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Difficulty Level</label>
+            <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Difficulty Level</label>
             <select
               value={selectedDifficulty}
               onChange={(e) => {
                 const val = e.target.value;
                 triggerLiveLoad(`Filtering for ${val} levels...`, 300, () => setSelectedDifficulty(val));
               }}
-              className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-colors cursor-pointer"
+              className="w-full p-2.5 bg-[#18181D] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-colors cursor-pointer"
             >
               <option value="All">All Difficulties</option>
               <option value="Beginner">Beginner Level</option>
@@ -2807,14 +2807,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Exercise Type */}
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Exercise Type</label>
+            <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Exercise Type</label>
             <select
               value={selectedExerciseType}
               onChange={(e) => {
                 const val = e.target.value;
                 triggerLiveLoad(`Filtering for ${val} mechanics...`, 300, () => setSelectedExerciseType(val));
               }}
-              className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-colors cursor-pointer"
+              className="w-full p-2.5 bg-[#18181D] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-colors cursor-pointer"
             >
               <option value="All">All Exercise Types</option>
               <option value="Compound">Compound Movements</option>
@@ -2825,14 +2825,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Training Goal */}
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Training Goal</label>
+            <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Training Goal</label>
             <select
               value={selectedTrainingGoal}
               onChange={(e) => {
                 const val = e.target.value;
                 triggerLiveLoad(`Filtering for ${val}...`, 300, () => setSelectedTrainingGoal(val));
               }}
-              className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-colors cursor-pointer"
+              className="w-full p-2.5 bg-[#18181D] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-colors cursor-pointer"
             >
               <option value="All">All Training Goals</option>
               <option value="Max Strength">Max Strength</option>
@@ -2844,14 +2844,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Environment (Home vs Gym) */}
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Environment (Home vs Gym)</label>
+            <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Environment (Home vs Gym)</label>
             <select
               value={selectedEnvironment}
               onChange={(e) => {
                 const val = e.target.value as "all" | "home" | "gym";
                 triggerLiveLoad(`Switching environment filter...`, 200, () => setSelectedEnvironment(val));
               }}
-              className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-colors cursor-pointer"
+              className="w-full p-2.5 bg-[#18181D] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-colors cursor-pointer"
             >
               <option value="all">All Formats (Home & Gym)</option>
               <option value="home">Home (Zero Equipment Bodyweight Only)</option>
@@ -2860,7 +2860,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           </div>
 
           {/* Quick Clear Filter Button */}
-          <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-2 border-t border-red-100/50">
+          <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-2 border-t border-neutral-800">
             <button
               type="button"
               onClick={() => {
@@ -2874,7 +2874,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   setSelectedEnvironment("all");
                 });
               }}
-              className="px-4 py-1.5 border border-[#C0392B] hover:bg-red-50 text-[#C0392B] font-mono text-[10px] font-bold uppercase rounded-lg transition-all cursor-pointer"
+              className="px-4 py-1.5 border border-[#E53935]/50 hover:bg-[#E53935]/15 text-[#E53935] font-mono text-[10px] font-bold uppercase rounded-lg transition-all cursor-pointer"
             >
               Clear All Filters
             </button>
@@ -2884,7 +2884,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
       {/* 3. QUICK SUGGESTIONS TRIGGER BAITS */}
       <div className="mb-8 flex flex-wrap items-center gap-2">
-        <span className="text-[10px] font-bold text-[#C0392B]/80 font-mono flex items-center uppercase py-1 select-none">SEARCH SUGGESTIONS:</span>
+        <span className="text-[10px] font-bold text-[#D4AF37] font-mono flex items-center uppercase py-1 select-none">SEARCH SUGGESTIONS:</span>
         {[
           { label: "Chest Training", term: "Chest" },
           { label: "Back Posture", term: "Back" },
@@ -2901,10 +2901,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             onClick={() => {
               triggerLiveLoad(`Analyzing "${item.label}" kinematics...`, 450, () => handleTriggerQuickSearch(item.term));
             }}
-            className={`px-3.5 py-1.5 border hover:border-[#C0392B]/40 text-[10px] rounded-full font-mono font-bold tracking-wide transition shadow-xs flex items-center gap-1 ${
+            className={`px-3.5 py-1.5 border hover:border-[#E53935]/60 text-[10px] rounded-full font-mono font-bold tracking-wide transition shadow-xs flex items-center gap-1 cursor-pointer ${
               searchQuery === item.term
-                ? "bg-[#C0392B] text-white border-transparent"
-                : "bg-white text-[#C0392B] border-red-100"
+                ? "bg-[#E53935] text-white border-transparent"
+                : "bg-[#121216] text-neutral-300 border-neutral-800 hover:text-white"
             }`}
           >
             {searchQuery === item.term && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
@@ -2914,19 +2914,19 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       </div>
 
       {/* 4. MULTIPLEX INSTANT ORGANIZER TABS */}
-      <div id="search-multiplex-tabs" className="mb-6 border-b-2 border-red-100 flex items-center justify-between overflow-x-auto scrollbar-none">
+      <div id="search-multiplex-tabs" className="mb-6 border-b border-neutral-800 flex items-center justify-between overflow-x-auto scrollbar-none">
         <div className="flex gap-2 sm:gap-4">
           <button
             onClick={() => {
               setActiveSearchTab("all");
             }}
-            className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[2px] cursor-pointer whitespace-nowrap ${
+            className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[1px] cursor-pointer whitespace-nowrap ${
               activeSearchTab === "all" 
-                ? "text-[#C0392B] border-[#C0392B]" 
-                : "text-slate-400 border-transparent hover:text-slate-600"
+                ? "text-[#E53935] border-[#E53935]" 
+                : "text-neutral-400 border-transparent hover:text-white"
             }`}
           >
-            <Sparkles className="w-4 h-4 text-[#C0392B]" />
+            <Sparkles className="w-4 h-4 text-[#E53935]" />
             All Results ({filteredExercises.length + filteredWorkouts.length})
           </button>
 
@@ -2934,13 +2934,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             onClick={() => {
               setActiveSearchTab("workouts");
             }}
-            className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[2px] cursor-pointer whitespace-nowrap ${
+            className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[1px] cursor-pointer whitespace-nowrap ${
               activeSearchTab === "workouts" 
-                ? "text-[#C0392B] border-[#C0392B]" 
-                : "text-slate-400 border-transparent hover:text-slate-600"
+                ? "text-[#E53935] border-[#E53935]" 
+                : "text-neutral-400 border-transparent hover:text-white"
             }`}
           >
-            <Flame className="w-4 h-4 text-[#C0392B]" />
+            <Flame className="w-4 h-4 text-[#E53935]" />
             Workouts ({filteredWorkouts.length})
           </button>
 
@@ -2948,13 +2948,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             onClick={() => {
               setActiveSearchTab("exercises");
             }}
-            className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[2px] cursor-pointer whitespace-nowrap ${
+            className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[1px] cursor-pointer whitespace-nowrap ${
               activeSearchTab === "exercises" 
-                ? "text-[#C0392B] border-[#C0392B]" 
-                : "text-slate-400 border-transparent hover:text-slate-600"
+                ? "text-[#E53935] border-[#E53935]" 
+                : "text-neutral-400 border-transparent hover:text-white"
             }`}
           >
-            <Dumbbell className="w-4 h-4 text-[#C0392B]" />
+            <Dumbbell className="w-4 h-4 text-[#E53935]" />
             Exercises ({filteredExercises.length})
           </button>
 
@@ -2963,21 +2963,21 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               onClick={() => {
                 setActiveSearchTab("mealplans");
               }}
-              className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[2px] cursor-pointer whitespace-nowrap ${
+              className={`pb-3 text-xs uppercase tracking-wider font-bold font-mono transition-all flex items-center gap-1.5 border-b-2 relative -mb-[1px] cursor-pointer whitespace-nowrap ${
                 activeSearchTab === "mealplans" 
-                  ? "text-[#C0392B] border-[#C0392B]" 
-                  : "text-slate-400 border-transparent hover:text-slate-600"
+                  ? "text-[#E53935] border-[#E53935]" 
+                  : "text-neutral-400 border-transparent hover:text-white"
             }`}
             >
-              <Apple className="w-4 h-4 text-[#C0392B]" />
+              <Apple className="w-4 h-4 text-[#E53935]" />
               Meal Plans ({filteredMealPlans.length})
             </button>
           )}
         </div>
 
         {(searchQuery || selectedMuscleGroup !== "All") && (
-          <div className="text-[10px] text-[#C0392B] font-mono tracking-wide uppercase select-none pb-3 hidden lg:block font-bold">
-            Found {filteredWorkouts.length} workouts & {filteredExercises.length} exercises {searchQuery ? <>for <span className="font-extrabold text-[#C0392B] underline">"{searchQuery}"</span></> : <>targeting {selectedMuscleGroup}</>}
+          <div className="text-[10px] text-[#E53935] font-mono tracking-wide uppercase select-none pb-3 hidden lg:block font-bold">
+            Found {filteredWorkouts.length} workouts & {filteredExercises.length} exercises {searchQuery ? <>for <span className="font-extrabold text-[#D4AF37] underline">"{searchQuery}"</span></> : <>targeting {selectedMuscleGroup}</>}
           </div>
         )}
       </div>
@@ -2986,9 +2986,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       {(activeSearchTab === "all" || activeSearchTab === "exercises") && (
         <div>
           {(searchQuery || selectedMuscleGroup !== "All") && (
-            <div className="mb-6 p-4 rounded-xl border border-red-100 bg-red-50/20 text-xs text-[#C0392B] font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
+            <div className="mb-6 p-4 rounded-xl border border-[#E53935]/30 bg-[#121216] text-xs text-white font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
               <div>
-                <span className="uppercase tracking-widest text-[9px] block text-[#C0392B]/70 font-mono">Real-Time Search Engine Active</span>
+                <span className="uppercase tracking-widest text-[9px] block text-[#D4AF37] font-mono">Real-Time Search Engine Active</span>
                 <span className="text-sm font-black">
                   {searchQuery ? `Showing results for "${searchQuery}"` : `Filtered by muscle: ${selectedMuscleGroup}`}
                 </span>
@@ -3006,11 +3006,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     setSelectedTrainingGoal("All");
                     setSelectedEnvironment("all");
                   }}
-                  className="text-[10px] bg-white hover:bg-red-50 border border-[#C0392B]/25 py-1 px-2.5 rounded-md tracking-wider font-mono font-bold text-[#C0392B] transition-colors cursor-pointer"
+                  className="text-[10px] bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 py-1 px-2.5 rounded-md tracking-wider font-mono font-bold text-neutral-200 transition-colors cursor-pointer"
                 >
                   Reset Search
                 </button>
-                <div className="text-[10px] bg-[#C0392B] text-white py-1 px-2.5 rounded-md tracking-wider font-mono font-bold">
+                <div className="text-[10px] bg-[#E53935] text-white py-1 px-2.5 rounded-md tracking-wider font-mono font-bold">
                   {filteredWorkouts.length + filteredExercises.length} TOTAL FOUND
                 </div>
               </div>
@@ -3018,9 +3018,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           )}
 
           {usedFilterRelaxation && searchQuery.trim() && (
-            <div className="mb-6 p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="mb-6 p-3.5 rounded-xl border border-[#D4AF37]/30 bg-[#121216] text-xs text-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <span className="font-black uppercase tracking-wider text-[10px] text-amber-700 block font-mono">
+                <span className="font-black uppercase tracking-wider text-[10px] text-[#D4AF37] block font-mono">
                   Full-Catalog Search Expanded
                 </span>
                 <span>
@@ -3038,7 +3038,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   setSelectedTrainingGoal("All");
                   setSelectedEnvironment("all");
                 }}
-                className="text-[10px] bg-white hover:bg-amber-100 border border-amber-300 py-1 px-3 rounded-md tracking-wider font-mono font-bold text-amber-900 transition-colors cursor-pointer shrink-0"
+                className="text-[10px] bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 py-1 px-3 rounded-md tracking-wider font-mono font-bold text-[#D4AF37] transition-colors cursor-pointer shrink-0"
               >
                 Clear Active Filters
               </button>
@@ -3048,28 +3048,28 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           {/* Curated Workouts matching section (when in 'all' tab and search/filter is active) */}
           {activeSearchTab === "all" && filteredWorkouts.length > 0 && (
             <div className="mb-10 space-y-4">
-              {/* Unsplash Visual Showcase Banner for Matching Workout Routines */}
-              <div className="relative overflow-hidden rounded-2xl bg-slate-900 border border-slate-200/80 shadow-md">
+              {/* Visual Showcase Banner for Matching Workout Routines */}
+              <div className="relative overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 shadow-md">
                 <img
                   src="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=1200&auto=format&fit=crop"
                   alt="Matching Workout Routines Showcase"
                   referrerPolicy="no-referrer"
                   className="w-full h-36 sm:h-44 object-cover opacity-40 mix-blend-luminosity scale-105 transition-transform duration-700 hover:scale-100"
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/80 to-transparent p-5 sm:p-7 flex flex-col justify-center">
+                <div className="absolute inset-0 bg-gradient-to-r from-black via-black/80 to-transparent p-5 sm:p-7 flex flex-col justify-center">
                   <div className="flex items-center gap-2 mb-1.5">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-600 text-white shadow-xs">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#E53935] text-white shadow-xs">
                       Curated Routines
                     </span>
-                    <span className="text-xs text-slate-300 font-medium">
+                    <span className="text-xs text-neutral-300 font-medium">
                       {filteredWorkouts.length} Matching Routine{filteredWorkouts.length !== 1 ? "s" : ""} Found
                     </span>
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-2">
-                    <Flame className="w-5 h-5 text-red-500 shrink-0" />
+                    <Flame className="w-5 h-5 text-[#E53935] shrink-0" />
                     Matching Workout Routines
                   </h3>
-                  <p className="text-xs text-slate-300 mt-1 max-w-xl hidden sm:block">
+                  <p className="text-xs text-neutral-300 mt-1 max-w-xl hidden sm:block">
                     Precision high-impact conditioning routines tailored to your selected muscle groups and training intensity.
                   </p>
                 </div>
@@ -3077,7 +3077,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   <button
                     type="button"
                     onClick={() => setActiveSearchTab("workouts")}
-                    className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white text-slate-900 text-xs font-black uppercase tracking-wider shadow-sm transition cursor-pointer backdrop-blur-xs flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider shadow-sm transition cursor-pointer flex items-center gap-1.5"
                   >
                     <span>View All Workouts</span>
                     <span>→</span>
@@ -3115,28 +3115,28 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           setActiveBrowseTab("all");
                         });
                       }}
-                      className="group cv-auto overflow-hidden rounded-2xl bg-white border border-slate-200 hover:border-[#C0392B]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
+                      className="group cv-auto overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
                     >
-                      <div className="relative h-36 w-full bg-slate-900 overflow-hidden">
+                      <div className="relative h-36 w-full bg-[#0B0B0F] overflow-hidden">
                         <OptimizedImage
                           src={bp.img}
                           alt={bp.name}
                           aspectRatio="16/9"
                           className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
                         <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
                           <span className="text-sm font-black text-white uppercase tracking-tight font-mono">{bp.name}</span>
-                          <span className="bg-[#C0392B] text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded-full">
+                          <span className="bg-[#E53935] text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded-full">
                             {count} drills
                           </span>
                         </div>
                       </div>
                       <div className="p-4 flex-1 flex flex-col justify-between">
-                        <p className="text-[11px] text-slate-550 leading-relaxed line-clamp-2 mb-3">
+                        <p className="text-[11px] text-neutral-400 leading-relaxed line-clamp-2 mb-3">
                           {bp.desc}
                         </p>
-                        <span className="text-[10px] font-mono font-black text-[#C0392B] group-hover:translate-x-1.5 transition-transform duration-300 flex items-center gap-1 uppercase">
+                        <span className="text-[10px] font-mono font-black text-[#E53935] group-hover:translate-x-1.5 transition-transform duration-300 flex items-center gap-1 uppercase">
                           Explore {bp.name} →
                         </span>
                       </div>
@@ -3169,28 +3169,28 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           setActiveBrowseTab("all");
                         });
                       }}
-                      className="group cv-auto overflow-hidden rounded-2xl bg-white border border-slate-200 hover:border-[#C0392B]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
+                      className="group cv-auto overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
                     >
-                      <div className="relative h-40 w-full bg-slate-900 overflow-hidden">
+                      <div className="relative h-40 w-full bg-[#0B0B0F] overflow-hidden">
                         <OptimizedImage
                           src={c.img}
                           alt={c.name}
                           aspectRatio="16/9"
                           className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
                         <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between">
                           <span className="text-base font-black text-white uppercase tracking-tight font-mono">{c.name}</span>
-                          <span className="bg-[#C0392B] text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded-full">
+                          <span className="bg-[#E53935] text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded-full">
                             {count || 5} drills
                           </span>
                         </div>
                       </div>
                       <div className="p-4 flex-1 flex flex-col justify-between">
-                        <p className="text-[11px] text-slate-550 leading-relaxed mb-3">
+                        <p className="text-[11px] text-neutral-400 leading-relaxed mb-3">
                           {c.desc}
                         </p>
-                        <span className="text-[10px] font-mono font-black text-[#C0392B] group-hover:translate-x-1.5 transition-transform duration-300 flex items-center gap-1 uppercase">
+                        <span className="text-[10px] font-mono font-black text-[#E53935] group-hover:translate-x-1.5 transition-transform duration-300 flex items-center gap-1 uppercase">
                           Start {c.name} Training →
                         </span>
                       </div>
@@ -3223,28 +3223,28 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           setActiveBrowseTab("all");
                         });
                       }}
-                      className="group cv-auto overflow-hidden rounded-2xl bg-white border border-slate-200 hover:border-[#C0392B]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
+                      className="group cv-auto overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
                     >
-                      <div className="relative h-40 w-full bg-slate-900 overflow-hidden">
+                      <div className="relative h-40 w-full bg-[#0B0B0F] overflow-hidden">
                         <OptimizedImage
                           src={mob.img}
                           alt={mob.name}
                           aspectRatio="16/9"
                           className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
                         <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between">
                           <span className="text-base font-black text-white uppercase tracking-tight font-mono">{mob.name}</span>
-                          <span className="bg-[#C0392B] text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded-full">
+                          <span className="bg-[#E53935] text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded-full">
                             {count || 4} drills
                           </span>
                         </div>
                       </div>
                       <div className="p-4 flex-1 flex flex-col justify-between">
-                        <p className="text-[11px] text-slate-550 leading-relaxed mb-3">
+                        <p className="text-[11px] text-neutral-400 leading-relaxed mb-3">
                           {mob.desc}
                         </p>
-                        <span className="text-[10px] font-mono font-black text-[#C0392B] group-hover:translate-x-1.5 transition-transform duration-300 flex items-center gap-1 uppercase">
+                        <span className="text-[10px] font-mono font-black text-[#E53935] group-hover:translate-x-1.5 transition-transform duration-300 flex items-center gap-1 uppercase">
                           Explore {mob.name} Range →
                         </span>
                       </div>
@@ -3259,10 +3259,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 <div className="space-y-8 max-w-[1400px] mx-auto">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                     <div className="text-left">
-                      <h2 className="text-3xl font-bold uppercase tracking-tight text-[#2B2B2B]">
+                      <h2 className="text-3xl font-bold uppercase tracking-tight text-white">
                         Workout Categories & Programs
                       </h2>
-                      <p className="text-base text-[#707070] mt-1.5 leading-relaxed max-w-3xl">
+                      <p className="text-base text-neutral-400 mt-1.5 leading-relaxed max-w-3xl">
                         Explore complete exercise libraries for every muscle group, discipline, and flagship training program. Select any category to view all exercises and curated routines.
                       </p>
                     </div>
@@ -3275,7 +3275,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                           categorySectionFilter === "all"
                             ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white border border-[#E8E8E8] text-[#707070] hover:text-[#2B2B2B]"
+                            : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                         }`}
                       >
                         All ({WORKOUT_CATEGORIES_INFO.length})
@@ -3286,7 +3286,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
                           categorySectionFilter === "programs"
                             ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white border border-[#E8E8E8] text-[#707070] hover:text-[#2B2B2B]"
+                            : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                         }`}
                       >
                         <Award className="w-3.5 h-3.5" />
@@ -3298,7 +3298,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
                           categorySectionFilter === "muscle"
                             ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white border border-[#E8E8E8] text-[#707070] hover:text-[#2B2B2B]"
+                            : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                         }`}
                       >
                         <Dumbbell className="w-3.5 h-3.5" />
@@ -3310,7 +3310,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
                           categorySectionFilter === "styles"
                             ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white border border-[#E8E8E8] text-[#707070] hover:text-[#2B2B2B]"
+                            : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                         }`}
                       >
                         <Activity className="w-3.5 h-3.5" />
@@ -3336,28 +3336,28 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           <div
                             key={cat.id}
                             onClick={() => setSelectedWorkoutCategory(cat.id)}
-                            className={`group cv-auto bg-white border rounded-[18px] overflow-hidden shadow-xs hover:-translate-y-1 active:scale-[0.98] hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between ${
-                              cat.isProgram ? "border-[#E53935]/40 hover:border-[#E53935]" : "border-[#E8E8E8] hover:border-[#E53935]/50"
+                            className={`group cv-auto bg-[#121216] border rounded-[18px] overflow-hidden shadow-xs hover:-translate-y-1 active:scale-[0.98] hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+                              cat.isProgram ? "border-[#E53935]/40 hover:border-[#E53935]" : "border-neutral-800 hover:border-[#E53935]/50"
                             }`}
                           >
-                            <div className="relative h-44 w-full bg-slate-950 overflow-hidden">
+                            <div className="relative h-44 w-full bg-[#0B0B0F] overflow-hidden">
                               <OptimizedImage
                                 src={cat.img}
                                 alt={cat.name}
                                 aspectRatio="16/9"
                                 className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
                               
                               {/* Program or Muscle Tag */}
                               <div className="absolute top-3 right-3">
                                 {cat.isProgram ? (
                                   <span className="bg-[#E53935] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-xs flex items-center gap-1">
-                                    <Crown className="w-3 h-3" />
+                                    <Crown className="w-3 h-3 text-[#D4AF37]" />
                                     Flagship Program
                                   </span>
                                 ) : (
-                                  <span className="bg-black/60 backdrop-blur-xs text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-white/10">
+                                  <span className="bg-black/75 backdrop-blur-xs text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-white/15">
                                     {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id) ? "Muscle Target" : "Training Style"}
                                   </span>
                                 )}
@@ -3368,11 +3368,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   {cat.name}
                                 </h3>
                                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/90 font-mono mt-1">
-                                  <span className="flex items-center gap-1 bg-black/60 px-2 py-0.5 rounded-full border border-white/10 text-amber-300 font-bold" title={progDuration.calculationSummary}>
-                                    <Clock className="w-3 h-3 text-amber-400" />
+                                  <span className="flex items-center gap-1 bg-black/75 px-2 py-0.5 rounded-full border border-white/15 text-[#D4AF37] font-bold" title={progDuration.calculationSummary}>
+                                    <Clock className="w-3 h-3 text-[#D4AF37]" />
                                     {progDuration.formatted} {cat.isProgram ? "/ session" : "est."}
                                   </span>
-                                  <span className="text-white/75">
+                                  <span className="text-white/80">
                                     {catExCount} Moves • {progDuration.totalSets} Sets
                                   </span>
                                 </div>
@@ -3380,14 +3380,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                             </div>
 
                             <div className="p-5 flex-1 flex flex-col justify-between">
-                              <p className="text-sm text-[#707070] leading-relaxed mb-4 line-clamp-3">
+                              <p className="text-sm text-neutral-400 leading-relaxed mb-4 line-clamp-3">
                                 {cat.desc}
                               </p>
-                              <div className="flex items-center justify-between pt-2 border-t border-[#F0F0F0]">
-                                <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-slate-700" title={progDuration.calculationSummary}>
+                              <div className="flex items-center justify-between pt-2 border-t border-neutral-800">
+                                <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-neutral-200" title={progDuration.calculationSummary}>
                                   <Clock className="w-3.5 h-3.5 text-[#E53935]" />
                                   <span>{progDuration.formatted}</span>
-                                  <span className="text-[10px] text-slate-400 font-normal">({progDuration.totalSets} sets)</span>
+                                  <span className="text-[10px] text-neutral-500 font-normal">({progDuration.totalSets} sets)</span>
                                 </div>
                                 <span className="text-[13px] font-bold text-[#E53935] flex items-center gap-1 group-hover:translate-x-1.5 transition-transform">
                                   {cat.isProgram ? "Open Program" : "View Category"}
@@ -3457,18 +3457,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     return (
                       <div className="space-y-8">
                         {/* Top Category Info */}
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-[#E8E8E8]">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-neutral-800">
                           <div className="text-left">
                             <button
                               type="button"
                               onClick={() => setSelectedWorkoutCategory(null)}
-                              className="flex items-center gap-1.5 text-xs font-bold uppercase text-[#707070] hover:text-[#E53935] mb-3 transition-colors cursor-pointer"
+                              className="flex items-center gap-1.5 text-xs font-bold uppercase text-neutral-400 hover:text-[#E53935] mb-3 transition-colors cursor-pointer"
                             >
                               <ArrowLeft className="w-4 h-4" />
                               Back to All Categories
                             </button>
                             <div className="flex items-center gap-3">
-                              <h2 className="text-3xl font-bold uppercase text-[#2B2B2B] tracking-tight">
+                              <h2 className="text-3xl font-bold uppercase text-white tracking-tight">
                                 {currentCat?.name || selectedWorkoutCategory}
                               </h2>
                               {currentCat?.isProgram && (
@@ -3477,21 +3477,21 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                 </span>
                               )}
                             </div>
-                            <p className="text-base text-[#707070] mt-1.5 leading-relaxed max-w-3xl">
+                            <p className="text-base text-neutral-400 mt-1.5 leading-relaxed max-w-3xl">
                               {currentCat?.desc}
                             </p>
                             {(() => {
                               const catDur = calculateProgramWorkoutDuration(selectedWorkoutCategory || "", exercises);
                               return (
                                 <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 text-xs font-mono">
-                                  <span className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg font-bold" title={catDur.calculationSummary}>
-                                    <Clock className="w-3.5 h-3.5 text-amber-600" />
+                                  <span className="flex items-center gap-1.5 px-3 py-1 bg-[#121216] border border-[#D4AF37]/40 text-[#D4AF37] rounded-lg font-bold" title={catDur.calculationSummary}>
+                                    <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
                                     Expected Duration: {catDur.formatted} / workout session
                                   </span>
-                                  <span className="px-3 py-1 bg-slate-100 border border-slate-200 text-slate-700 rounded-lg font-bold">
+                                  <span className="px-3 py-1 bg-[#121216] border border-neutral-800 text-neutral-200 rounded-lg font-bold">
                                     {catDur.totalSets} Total Working Sets
                                   </span>
-                                  <span className="px-3 py-1 bg-slate-100 border border-slate-200 text-slate-600 rounded-lg">
+                                  <span className="px-3 py-1 bg-[#121216] border border-neutral-800 text-neutral-400 rounded-lg">
                                     {allCatExercises.length} Drills Available
                                   </span>
                                 </div>
@@ -3504,7 +3504,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               <button
                                 type="button"
                                 onClick={() => setView(currentCat.programViewId!)}
-                                className="px-5 py-2.5 bg-[#E53935] hover:bg-[#C0392B] text-white rounded-[10px] text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center gap-2"
+                                className="px-5 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-[10px] text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-xs flex items-center gap-2"
                               >
                                 <Play className="w-3.5 h-3.5 fill-white" />
                                 Launch Full Program
@@ -3513,7 +3513,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                             <button
                               type="button"
                               onClick={() => setSelectedWorkoutCategory(null)}
-                              className="px-5 py-2.5 bg-white border border-[#E8E8E8] hover:border-[#E53935] hover:text-[#E53935] rounded-[10px] text-xs font-bold uppercase tracking-wider text-[#2B2B2B] transition-all cursor-pointer shadow-xs"
+                              className="px-5 py-2.5 bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:text-[#E53935] rounded-[10px] text-xs font-bold uppercase tracking-wider text-neutral-200 transition-all cursor-pointer shadow-xs"
                             >
                               All Categories
                             </button>
@@ -3522,20 +3522,20 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                         {/* If Program Category: Featured Program Banner */}
                         {currentCat?.isProgram && (
-                          <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 rounded-2xl border border-slate-700 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                          <div className="bg-gradient-to-r from-[#121216] to-[#18181D] text-white p-6 rounded-2xl border border-neutral-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                             <div className="space-y-1.5">
                               <div className="flex items-center gap-2">
                                 <span className="bg-[#E53935] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
                                   Program Curriculum
                                 </span>
-                                <span className="text-xs text-slate-300 font-mono">
+                                <span className="text-xs text-neutral-300 font-mono">
                                   {allCatExercises.length} Target Exercises • {categoryWorkouts.length} Multi-Move Routines
                                 </span>
                               </div>
                               <h3 className="text-xl font-bold uppercase tracking-tight">
                                 Integrated {currentCat.name} Exercise Library
                               </h3>
-                              <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+                              <p className="text-sm text-neutral-300 max-w-2xl leading-relaxed">
                                 Every exercise calibrated for this program is cataloged below with biomechanical cues, GIFs, target sets, and difficulty levels. You can train each exercise individually or start the interactive curriculum.
                               </p>
                             </div>
@@ -3543,7 +3543,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               <button
                                 type="button"
                                 onClick={() => setView(currentCat.programViewId!)}
-                                className="px-6 py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer shadow-md flex items-center gap-2 shrink-0"
+                                className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer shadow-md flex items-center gap-2 shrink-0"
                               >
                                 <Award className="w-4 h-4" />
                                 Open Program View
@@ -3553,8 +3553,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         )}
 
                         {/* View Tabs: Category Exercises vs Curated Routines vs All */}
-                        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E8E8E8] pb-3">
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-3">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <button
                               type="button"
                               onClick={() => {
@@ -3564,7 +3564,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
                                 categoryViewTab === "exercises"
                                   ? "bg-[#E53935] text-white shadow-xs"
-                                  : "bg-white border border-[#E8E8E8] text-[#707070] hover:text-[#2B2B2B]"
+                                  : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                               }`}
                             >
                               <Dumbbell className="w-4 h-4" />
@@ -3579,7 +3579,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
                                 categoryViewTab === "routines"
                                   ? "bg-[#E53935] text-white shadow-xs"
-                                  : "bg-white border border-[#E8E8E8] text-[#707070] hover:text-[#2B2B2B]"
+                                  : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                               }`}
                             >
                               <Clipboard className="w-4 h-4" />
@@ -3591,7 +3591,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
                                 categoryViewTab === "all"
                                   ? "bg-[#E53935] text-white shadow-xs"
-                                  : "bg-white border border-[#E8E8E8] text-[#707070] hover:text-[#2B2B2B]"
+                                  : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                               }`}
                             >
                               <SlidersHorizontal className="w-4 h-4" />
@@ -3603,7 +3603,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           {(categoryViewTab === "exercises" || categoryViewTab === "all") && (
                             <div className="flex flex-wrap items-center gap-3">
                               <div className="relative min-w-[220px]">
-                                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                                 <input
                                   type="text"
                                   value={categoryExerciseSearch}
@@ -3612,7 +3612,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                     setCategoryExercisePage(1);
                                   }}
                                   placeholder={`Filter ${currentCat?.name || "category"}...`}
-                                  className="w-full pl-9 pr-3 py-1.5 bg-white border border-[#E8E8E8] focus:border-[#E53935] rounded-[10px] text-xs outline-hidden text-[#2B2B2B] placeholder:text-slate-400"
+                                  className="w-full pl-9 pr-3 py-1.5 bg-[#121216] border border-neutral-800 focus:border-[#E53935] rounded-[10px] text-xs outline-hidden text-white placeholder:text-neutral-500"
                                 />
                                 {categoryExerciseSearch && (
                                   <button
@@ -3621,7 +3621,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       setCategoryExerciseSearch("");
                                       setCategoryExercisePage(1);
                                     }}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
                                   >
                                     <X className="w-3 h-3" />
                                   </button>
@@ -3639,8 +3639,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                     }}
                                     className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
                                       categoryDifficultyFilter === diff
-                                        ? "bg-slate-800 text-white"
-                                        : "bg-white border border-[#E8E8E8] text-slate-600 hover:border-slate-400"
+                                        ? "bg-[#E53935] text-white"
+                                        : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:border-neutral-600 hover:text-white"
                                     }`}
                                   >
                                     {diff}
@@ -3655,23 +3655,23 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         {(categoryViewTab === "exercises" || categoryViewTab === "all") && (
                           <div className="space-y-6">
                             <div className="flex items-center justify-between">
-                              <h3 className="text-lg font-bold uppercase text-[#2B2B2B] tracking-tight flex items-center gap-2">
+                              <h3 className="text-lg font-bold uppercase text-white tracking-tight flex items-center gap-2">
                                 <Dumbbell className="w-5 h-5 text-[#E53935]" />
                                 Exercises in {currentCat?.name || selectedWorkoutCategory}
-                                <span className="text-xs font-mono font-normal text-slate-500 lowercase">
+                                <span className="text-xs font-mono font-normal text-neutral-400 lowercase">
                                   ({filteredCatExercises.length} found)
                                 </span>
                               </h3>
-                              <span className="text-xs font-mono text-slate-500">
+                              <span className="text-xs font-mono text-neutral-400">
                                 Page {categoryExercisePage} of {Math.max(1, totalExPages)}
                               </span>
                             </div>
 
                             {filteredCatExercises.length === 0 ? (
-                              <div className="p-12 text-center border-2 border-dashed border-[#E8E8E8] rounded-[18px] bg-white">
-                                <Dumbbell className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                                <h4 className="text-base font-bold text-[#2B2B2B] uppercase">No exercises match filter</h4>
-                                <p className="text-xs text-[#707070] max-w-sm mx-auto mt-1">
+                              <div className="p-12 text-center border-2 border-dashed border-neutral-800 rounded-[18px] bg-[#121216]">
+                                <Dumbbell className="w-8 h-8 text-neutral-500 mx-auto mb-2" />
+                                <h4 className="text-base font-bold text-white uppercase">No exercises match filter</h4>
+                                <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
                                   Try clearing the search query or selecting a different difficulty level.
                                 </p>
                                 <button
@@ -3693,10 +3693,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   return (
                                     <div
                                       key={exercise.id}
-                                      className="group cv-auto bg-white border border-[#ECECEC] hover:border-[#E53935]/50 hover:-translate-y-0.5 hover:shadow-md rounded-2xl p-5 sm:p-6 transition-all duration-200 flex flex-col md:flex-row gap-6 items-center text-left w-full"
+                                      className="group cv-auto bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-0.5 hover:shadow-xl rounded-2xl p-5 sm:p-6 transition-all duration-200 flex flex-col md:flex-row gap-6 items-center text-left w-full"
                                     >
-                                      {/* Frameless Edge-to-Edge GIF Media */}
-                                      <div className="relative w-full md:w-80 aspect-[16/10] workout-media-frameless workout-gif-frameless overflow-hidden rounded-2xl bg-transparent shrink-0 flex items-center justify-center">
+                                      {/* Frameless Aspect-Preserved GIF Media */}
+                                      <div className="relative w-full md:w-80 aspect-[16/10] workout-media-frameless workout-gif-frameless overflow-hidden rounded-2xl bg-[#0B0B0F] border border-neutral-800 shrink-0 flex items-center justify-center">
                                         <WorkoutVisual
                                           exerciseId={exercise.id}
                                           category={exercise.category}
@@ -3714,20 +3714,20 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                             e.stopPropagation();
                                             toggleSaveWorkout(exercise.id);
                                           }}
-                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-xs flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors shadow-xs border border-[#ECECEC] cursor-pointer z-10"
+                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 backdrop-blur-xs flex items-center justify-center text-neutral-400 hover:text-[#E53935] transition-colors shadow-xs border border-white/15 cursor-pointer z-10"
                                           aria-label="Bookmark Exercise"
                                         >
-                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-red-500 fill-red-500" : "text-slate-400"}`} />
+                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-400"}`} />
                                         </button>
 
                                         {/* Difficulty badge */}
                                         <div className="absolute bottom-3 left-3 z-10">
                                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                                             exercise.difficulty === "Beginner"
-                                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                                               : exercise.difficulty === "Intermediate"
-                                              ? "bg-amber-100 text-amber-800 border border-amber-200"
-                                              : "bg-rose-100 text-rose-800 border border-rose-200"
+                                              ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                              : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
                                           }`}>
                                             {exercise.difficulty}
                                           </span>
@@ -3738,17 +3738,17 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       <div className="flex-1 w-full flex flex-col justify-between space-y-3">
                                         <div>
                                           <div className="space-y-1.5 mb-2">
-                                            <h4 className="text-lg font-bold text-slate-900 uppercase leading-tight">
+                                            <h4 className="text-lg font-bold text-white uppercase leading-tight">
                                               {exercise.name}
                                             </h4>
                                             <div className="flex flex-wrap gap-1.5">
                                               {(exercise.muscleGroups || []).slice(0, 3).map((mg, i) => (
-                                                <span key={i} className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-md uppercase">
+                                                <span key={i} className="text-[10px] font-bold text-neutral-200 bg-[#18181D] border border-neutral-800 px-2.5 py-0.5 rounded-md uppercase">
                                                   {mg}
                                                 </span>
                                               ))}
                                               {(exercise.equipment || []).slice(0, 2).map((eq, i) => (
-                                                <span key={i} className="text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md">
+                                                <span key={i} className="text-[10px] font-bold text-[#D4AF37] bg-[#18181D] border border-neutral-800 px-2 py-0.5 rounded-md">
                                                   {eq}
                                                 </span>
                                               ))}
@@ -3756,13 +3756,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                           </div>
 
                                           {/* Sets, Reps & Cues */}
-                                          <div className="py-2.5 border-y border-[#ECECEC] text-xs font-mono text-slate-600 space-y-1">
+                                          <div className="py-2.5 border-y border-neutral-800 text-xs font-mono text-neutral-300 space-y-1">
                                             <div className="flex items-center justify-between">
-                                              <span className="text-slate-400 uppercase text-[10px]">Prescription</span>
+                                              <span className="text-neutral-500 uppercase text-[10px]">Prescription</span>
                                               <span className="font-bold text-[#E53935]">{exercise.recommendedSetsReps || "3 sets x 10-12 reps"}</span>
                                             </div>
                                             {exercise.movementExecution && (
-                                              <p className="text-xs text-slate-500 font-sans line-clamp-2 leading-relaxed pt-1">
+                                              <p className="text-xs text-neutral-400 font-sans line-clamp-2 leading-relaxed pt-1">
                                                 {exercise.movementExecution}
                                               </p>
                                             )}
@@ -3774,7 +3774,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                           <button
                                             type="button"
                                             onClick={() => setSelectedExerciseId(exercise.id)}
-                                            className="flex-1 py-2.5 bg-white border border-[#ECECEC] hover:border-[#E53935] text-slate-700 hover:text-[#E53935] rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1"
+                                            className="flex-1 py-2.5 bg-[#18181D] border border-neutral-700 hover:border-[#E53935] text-neutral-200 hover:text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1"
                                           >
                                             View Guide
                                           </button>
@@ -3786,7 +3786,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                                 title: exercise.name
                                               });
                                             }}
-                                            className="flex-1 py-2.5 bg-[#E53935] hover:bg-[#C0392B] text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5 border-0 shadow-xs"
+                                            className="flex-1 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5 border-0 shadow-xs"
                                           >
                                             <Play className="w-3.5 h-3.5 fill-white" />
                                             Start Exercise
@@ -3801,12 +3801,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                             {/* Pagination for exercises */}
                             {totalExPages > 1 && (
-                              <div className="flex items-center justify-center gap-2 mt-8 pt-6 border-t border-[#E8E8E8]">
+                              <div className="flex items-center justify-center gap-2 mt-8 pt-6 border-t border-neutral-800">
                                 <button
                                   type="button"
                                   onClick={() => setCategoryExercisePage(prev => Math.max(prev - 1, 1))}
                                   disabled={categoryExercisePage === 1}
-                                  className="px-4 py-2 bg-white border border-[#E8E8E8] hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-[#707070] transition-all cursor-pointer shadow-xs"
+                                  className="px-4 py-2 bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-neutral-300 transition-all cursor-pointer shadow-xs"
                                 >
                                   Prev
                                 </button>
@@ -3820,7 +3820,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       className={`w-9 h-9 rounded-[10px] text-xs font-bold transition-all cursor-pointer ${
                                         categoryExercisePage === pageNum
                                           ? "bg-[#E53935] text-white shadow-xs"
-                                          : "bg-white border border-[#E8E8E8] hover:border-[#E53935] hover:text-[#E53935] text-[#707070]"
+                                          : "bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:text-[#E53935] text-neutral-300"
                                       }`}
                                     >
                                       {pageNum}
@@ -3831,7 +3831,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   type="button"
                                   onClick={() => setCategoryExercisePage(prev => Math.min(prev + 1, totalExPages))}
                                   disabled={categoryExercisePage === totalExPages}
-                                  className="px-4 py-2 bg-white border border-[#E8E8E8] hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-[#707070] transition-all cursor-pointer shadow-xs"
+                                  className="px-4 py-2 bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-neutral-300 transition-all cursor-pointer shadow-xs"
                                 >
                                   Next
                                 </button>
@@ -3844,24 +3844,24 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         {(categoryViewTab === "routines" || categoryViewTab === "all") && (
                           <div className="space-y-6 pt-6">
                             <div className="flex items-center justify-between">
-                              <h3 className="text-lg font-bold uppercase text-[#2B2B2B] tracking-tight flex items-center gap-2">
+                              <h3 className="text-lg font-bold uppercase text-white tracking-tight flex items-center gap-2">
                                 <Clipboard className="w-5 h-5 text-[#E53935]" />
                                 Curated Routines for {currentCat?.name || selectedWorkoutCategory}
-                                <span className="text-xs font-mono font-normal text-slate-500 lowercase">
+                                <span className="text-xs font-mono font-normal text-neutral-400 lowercase">
                                   ({categoryWorkouts.length} available)
                                 </span>
                               </h3>
                               {totalPages > 0 && (
-                                <span className="text-xs font-mono text-slate-500">
+                                <span className="text-xs font-mono text-neutral-400">
                                   Page {currentPage} of {totalPages}
                                 </span>
                               )}
                             </div>
 
                             {paginatedWorkouts.length === 0 ? (
-                              <div className="p-12 text-center border-2 border-dashed border-[#E8E8E8] rounded-[18px] bg-white">
-                                <h4 className="text-base font-bold text-[#2B2B2B] uppercase">No multi-exercise routines yet</h4>
-                                <p className="text-xs text-[#707070] max-w-sm mx-auto mt-1">
+                              <div className="p-12 text-center border-2 border-dashed border-neutral-800 rounded-[18px] bg-[#121216]">
+                                <h4 className="text-base font-bold text-white uppercase">No multi-exercise routines yet</h4>
+                                <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
                                   You can browse all individual exercises above or launch the program challenge!
                                 </p>
                               </div>
@@ -3873,10 +3873,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   return (
                                     <div
                                       key={workout.id}
-                                      className="group cv-auto bg-white border border-[#ECECEC] hover:border-[#E53935]/50 hover:-translate-y-0.5 hover:shadow-md rounded-2xl p-5 sm:p-6 transition-all duration-200 flex flex-col md:flex-row gap-6 items-center text-left w-full"
+                                      className="group cv-auto bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-0.5 hover:shadow-xl rounded-2xl p-5 sm:p-6 transition-all duration-200 flex flex-col md:flex-row gap-6 items-center text-left w-full"
                                     >
                                       {/* Frameless Media */}
-                                      <div className="relative w-full md:w-80 h-48 bg-transparent overflow-hidden rounded-2xl workout-media-frameless shrink-0 flex items-center justify-center">
+                                      <div className="relative w-full md:w-80 h-48 bg-[#0B0B0F] border border-neutral-800 overflow-hidden rounded-2xl workout-media-frameless shrink-0 flex items-center justify-center">
                                         <OptimizedImage
                                           src={workout.imageUrl}
                                           alt={workout.name}
@@ -3890,13 +3890,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                             e.stopPropagation();
                                             toggleSaveWorkout(workout.id);
                                           }}
-                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors shadow-xs border border-[#ECECEC] cursor-pointer z-10"
+                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 flex items-center justify-center text-neutral-400 hover:text-[#E53935] transition-colors shadow-xs border border-white/15 cursor-pointer z-10"
                                           aria-label="Bookmark Workout"
                                         >
-                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-red-500 fill-red-500" : "text-slate-400"}`} />
+                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-400"}`} />
                                         </button>
 
-                                        <div className="absolute bottom-3 left-3 bg-white/95 border border-[#ECECEC] px-2.5 py-0.5 rounded-full text-[10px] font-bold text-slate-700 uppercase z-10">
+                                        <div className="absolute bottom-3 left-3 bg-black/85 border border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10">
                                           {workout.targetMuscle}
                                         </div>
                                       </div>
@@ -3905,10 +3905,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       <div className="flex-1 w-full flex flex-col justify-between space-y-3">
                                         <div>
                                           <div className="space-y-1 mb-2">
-                                            <h4 className="text-lg font-bold text-slate-900 uppercase leading-tight">
+                                            <h4 className="text-lg font-bold text-white uppercase leading-tight">
                                               {workout.name}
                                             </h4>
-                                            <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                                            <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
                                               {workout.description}
                                             </p>
                                           </div>
@@ -3916,21 +3916,21 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                           {(() => {
                                             const durInfo = calculateWorkoutDuration(workout);
                                             return (
-                                              <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-[#ECECEC] text-[10px] font-mono text-slate-500 uppercase tracking-wider">
+                                              <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-neutral-800 text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
                                                 <div>
-                                                  <span className="text-slate-400 block mb-0.5">Level</span>
-                                                  <span className="font-bold text-slate-800">{workout.difficulty}</span>
+                                                  <span className="text-neutral-500 block mb-0.5">Level</span>
+                                                  <span className="font-bold text-white">{workout.difficulty}</span>
                                                 </div>
                                                 <div title={durInfo.calculationSummary} className="cursor-help">
-                                                  <span className="text-slate-400 block mb-0.5">Est. Time</span>
-                                                  <span className="font-bold text-slate-800">{durInfo.formatted}</span>
+                                                  <span className="text-neutral-500 block mb-0.5">Est. Time</span>
+                                                  <span className="font-bold text-white">{durInfo.formatted}</span>
                                                   {durInfo.totalSets > 0 && (
-                                                    <span className="text-[8px] text-slate-400 block font-normal -mt-0.5">{durInfo.totalSets} Sets</span>
+                                                    <span className="text-[8px] text-neutral-500 block font-normal -mt-0.5">{durInfo.totalSets} Sets</span>
                                                   )}
                                                 </div>
                                                 <div>
-                                                  <span className="text-slate-400 block mb-0.5">Burn</span>
-                                                  <span className="font-bold text-[#E53935]">{workout.caloriesBurned} kcal</span>
+                                                  <span className="text-neutral-500 block mb-0.5">Burn</span>
+                                                  <span className="font-bold text-[#D4AF37]">{workout.caloriesBurned} kcal</span>
                                                 </div>
                                               </div>
                                             );
@@ -3941,7 +3941,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                           <button
                                             type="button"
                                             onClick={() => setActiveWorkout(workout)}
-                                            className="flex-1 py-2.5 bg-white border border-[#ECECEC] hover:border-[#E53935] text-slate-700 hover:text-[#E53935] rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1"
+                                            className="flex-1 py-2.5 bg-[#18181D] border border-neutral-700 hover:border-[#E53935] text-neutral-200 hover:text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1"
                                           >
                                             Details
                                           </button>
@@ -3954,7 +3954,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                                 title: workout.name
                                               });
                                             }}
-                                            className="flex-1 py-2.5 bg-[#E53935] hover:bg-[#C0392B] text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5 border-0 shadow-xs"
+                                            className="flex-1 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold uppercase transition-all cursor-pointer flex items-center justify-center gap-1.5 border-0 shadow-xs"
                                           >
                                             <Play className="w-3.5 h-3.5 fill-white" />
                                             Start Routine
@@ -3969,12 +3969,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                             {/* Pagination for routines */}
                             {totalPages > 1 && (
-                              <div className="flex items-center justify-center gap-2 mt-8 pt-6 border-t border-[#E8E8E8]">
+                              <div className="flex items-center justify-center gap-2 mt-8 pt-6 border-t border-neutral-800">
                                 <button
                                   type="button"
                                   onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                                   disabled={currentPage === 1}
-                                  className="px-4 py-2 bg-white border border-[#E8E8E8] hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-[#707070] transition-all cursor-pointer shadow-xs"
+                                  className="px-4 py-2 bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-neutral-300 transition-all cursor-pointer shadow-xs"
                                 >
                                   Prev
                                 </button>
@@ -3988,7 +3988,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       className={`w-9 h-9 rounded-[10px] text-xs font-bold transition-all cursor-pointer ${
                                         currentPage === pageNum
                                           ? "bg-[#E53935] text-white shadow-xs"
-                                          : "bg-white border border-[#E8E8E8] hover:border-[#E53935] hover:text-[#E53935] text-[#707070]"
+                                          : "bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:text-[#E53935] text-neutral-300"
                                       }`}
                                     >
                                       {pageNum}
@@ -3999,7 +3999,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   type="button"
                                   onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                                   disabled={currentPage === totalPages}
-                                  className="px-4 py-2 bg-white border border-[#E8E8E8] hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-[#707070] transition-all cursor-pointer shadow-xs"
+                                  className="px-4 py-2 bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:text-[#E53935] disabled:opacity-40 disabled:cursor-not-allowed rounded-[10px] text-xs font-bold uppercase text-neutral-300 transition-all cursor-pointer shadow-xs"
                                 >
                                   Next
                                 </button>
@@ -4015,18 +4015,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             </div>
           ) : filteredExercises.length === 0 ? (
             filteredWorkouts.length > 0 && activeSearchTab === "all" ? (
-              <div className="p-8 text-center border border-dashed border-red-100 rounded-2xl bg-white shadow-xs">
-                <Dumbbell className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <h4 className="text-sm font-bold text-slate-800">No individual exercise drills found for "{searchQuery || selectedMuscleGroup}"</h4>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+              <div className="p-8 text-center border border-dashed border-neutral-800 rounded-2xl bg-[#121216] shadow-xs">
+                <Dumbbell className="w-8 h-8 text-neutral-500 mx-auto mb-2" />
+                <h4 className="text-sm font-bold text-white">No individual exercise drills found for "{searchQuery || selectedMuscleGroup}"</h4>
+                <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
                   Check out the matching curated workout routines displayed above, or try adjusting your search terms.
                 </p>
               </div>
             ) : (
-              <div className="p-12 text-center border-2 border-dashed border-red-100 rounded-2xl bg-white shadow-xs">
-                <HelpCircle className="w-10 h-10 text-[#C0392B] mx-auto mb-3" />
-                <h4 className="text-sm font-bold text-[#C0392B]">No workouts or exercises match "{searchQuery || selectedMuscleGroup}"</h4>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">Reset filters or browse by target muscle group.</p>
+              <div className="p-12 text-center border-2 border-dashed border-neutral-800 rounded-2xl bg-[#121216] shadow-xs">
+                <HelpCircle className="w-10 h-10 text-[#E53935] mx-auto mb-3" />
+                <h4 className="text-sm font-bold text-[#E53935]">No workouts or exercises match "{searchQuery || selectedMuscleGroup}"</h4>
+                <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">Reset filters or browse by target muscle group.</p>
                 <button 
                   onClick={() => {
                     setSearchQuery("");
@@ -4038,16 +4038,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     setSelectedTrainingGoal("All");
                     setActiveSearchTab("all");
                   }}
-                  className="mt-4 px-5 py-2 bg-[#C0392B] hover:bg-[#A82E22] text-white text-[10px] font-bold rounded-lg uppercase tracking-widest font-mono transition-all cursor-pointer"
+                  className="mt-4 px-5 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-bold rounded-lg uppercase tracking-widest font-mono transition-all cursor-pointer"
                 >
                   Reset Search & Filters
                 </button>
 
-                <div className="mt-6 pt-4 border-t border-red-100 max-w-sm mx-auto">
-                  <p className="text-[10px] text-[#C0392B] font-mono uppercase mb-2 font-bold">Authoritative Workout Architect:</p>
+                <div className="mt-6 pt-4 border-t border-neutral-800 max-w-sm mx-auto">
+                  <p className="text-[10px] text-[#D4AF37] font-mono uppercase mb-2 font-bold">Authoritative Workout Architect:</p>
                   <button
                     onClick={() => setView?.("workout-generator")}
-                    className="w-full py-2.5 bg-[#C0392B] hover:bg-[#A82E22] text-white text-[10px] font-bold uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-95 duration-150 transition-all font-mono cursor-pointer"
+                    className="w-full py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-bold uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-95 duration-150 transition-all font-mono cursor-pointer"
                   >
                     <Dumbbell className="w-4 h-4 text-white" />
                     Open Workout Management Desk & Schedule Architect
@@ -4065,13 +4065,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 return (
                   <div key={categoryName} className="space-y-4 cv-auto-section">
                     {/* Category Section Header */}
-                    <div className="flex items-center justify-between border-b-2 border-red-50 pb-2.5">
+                    <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="h-3 w-3 rounded-full bg-[#C0392B]" />
-                        <h3 className="text-base font-black text-slate-900 tracking-tight uppercase font-mono">
+                        <span className="h-3 w-3 rounded-full bg-[#E53935]" />
+                        <h3 className="text-base font-black text-white tracking-tight uppercase font-mono">
                           {categoryName} Workouts
                         </h3>
-                        <span className="text-[9px] bg-red-50 text-[#C0392B] font-mono px-2 py-0.5 rounded-full font-extrabold uppercase">
+                        <span className="text-[9px] bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 font-mono px-2 py-0.5 rounded-full font-extrabold uppercase">
                           {categoryList.length} {categoryList.length === 1 ? "drill" : "drills"}
                         </span>
                       </div>
@@ -4083,7 +4083,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                             setSelectedCategory(categoryName);
                           });
                         }}
-                        className="text-xs font-mono font-bold text-[#C0392B] hover:text-[#A82E22] flex items-center gap-1 transition-all cursor-pointer"
+                        className="text-xs font-mono font-bold text-[#E53935] hover:text-white flex items-center gap-1 transition-all cursor-pointer"
                       >
                         View All {categoryName}
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -4099,10 +4099,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           return (
                             <div
                               key={ex.id}
-                              className="group cv-auto relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200"
+                              className="group cv-auto relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-xl transition-all duration-200"
                             >
                             {/* Visual Media Block */}
-                            <div className="relative w-full aspect-[16/10] bg-slate-50/60 overflow-hidden flex items-center justify-center">
+                            <div className="relative w-full aspect-[16/10] bg-[#0B0B0F] overflow-hidden flex items-center justify-center border-b border-neutral-800">
                               <WorkoutVisual 
                                 exerciseId={ex.id}
                                 category={ex.category} 
@@ -4116,39 +4116,39 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               
                               {/* Premium Badge */}
                               {ex.isPremium && (
-                                <div className="absolute top-3 left-3 bg-[#C0392B] text-white text-[9px] font-black uppercase px-2 py-0.5 rounded shadow-sm flex items-center gap-1 z-20">
-                                  <Sparkles className="w-3 h-3 text-white fill-white" />
+                                <div className="absolute top-3 left-3 bg-[#E53935] text-white text-[9px] font-black uppercase px-2 py-0.5 rounded shadow-sm flex items-center gap-1 z-20">
+                                  <Sparkles className="w-3 h-3 text-[#D4AF37] fill-[#D4AF37]" />
                                   PREMIUM
                                 </div>
                               )}
 
                               {/* Difficulty Label */}
-                              <div className="absolute top-3 right-3 bg-[#C0392B] text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-white/20 z-20">
+                              <div className="absolute top-3 right-3 bg-black/80 text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-white/15 z-20">
                                 {ex.difficulty}
                               </div>
                             </div>
 
                             {/* Content Body Block */}
-                            <div className="p-5 flex flex-col justify-between flex-1 bg-white">
+                            <div className="p-5 flex flex-col justify-between flex-1 bg-[#121216]">
                               <div>
                                 <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                                  <span className="text-[9px] text-[#C0392B] uppercase font-sans tracking-wide font-bold">{ex.category}</span>
+                                  <span className="text-[9px] text-[#D4AF37] uppercase font-sans tracking-wide font-bold">{ex.category}</span>
                                   {isExplicitlyMarkedWomenWorkout(ex) && (
-                                    <span className="text-[9px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
+                                    <span className="text-[9px] bg-rose-500/15 text-rose-300 border border-rose-500/30 px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
                                       Women Confidence
                                     </span>
                                   )}
                                 </div>
-                                <h3 className="font-sans font-black text-base text-[#C0392B] tracking-tight leading-snug group-hover:text-[#A82E22] transition-colors">
+                                <h3 className="font-sans font-black text-base text-white tracking-tight leading-snug group-hover:text-[#E53935] transition-colors">
                                   {ex.name}
                                 </h3>
-                                <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                                <p className="text-xs text-neutral-400 mt-1 line-clamp-2">
                                   {(Array.isArray(ex.instructions) && ex.instructions[0]) ? ex.instructions[0] : (typeof ex.instructions === "string" && (ex.instructions as string).trim() ? ex.instructions : (ex.movementExecution || "Execute movement with strict form."))} Focus on perfect execution.
                                 </p>
 
                                 <div className="mt-4 flex flex-wrap gap-1.5">
                                   {(Array.isArray(ex.equipment) ? ex.equipment : [String(ex.equipment || "Bodyweight")]).map((eq) => (
-                                    <span key={eq} className="bg-red-50 text-[9px] font-sans font-extrabold text-[#C0392B] px-2 py-1 rounded uppercase border border-red-100/50">
+                                    <span key={eq} className="bg-[#18181D] text-[9px] font-sans font-extrabold text-neutral-300 px-2 py-1 rounded uppercase border border-neutral-800">
                                       {eq}
                                     </span>
                                   ))}
@@ -4156,7 +4156,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               </div>
 
                               {/* Action trigger footer */}
-                              <div className="mt-6 pt-4 border-t border-red-50 flex items-center justify-between gap-2">
+                              <div className="mt-6 pt-4 border-t border-neutral-800 flex items-center justify-between gap-2">
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -4165,8 +4165,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   }}
                                   className={`text-[10px] px-2 py-2 rounded-lg font-bold uppercase transition-all cursor-pointer ${
                                     isSaved 
-                                      ? "bg-red-100 text-[#C0392B]"
-                                      : "border border-red-200 hover:bg-red-50 text-[#C0392B]"
+                                      ? "bg-[#E53935]/20 text-[#E53935] border border-[#E53935]/40"
+                                      : "border border-neutral-700 hover:border-[#E53935] text-neutral-300 hover:text-white"
                                   }`}
                                 >
                                   {isSaved ? "Saved" : "Save"}
@@ -4186,9 +4186,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       setTargetNotes("");
                                       setProgramAddSuccess(false);
                                     }}
-                                    className="px-2 py-2 rounded-lg text-[10px] font-bold border border-[#C0392B] hover:bg-red-50 text-[#C0392B] flex items-center gap-1 uppercase transition-all cursor-pointer select-none"
+                                    className="px-2 py-2 rounded-lg text-[10px] font-bold border border-neutral-700 hover:border-[#D4AF37] text-[#D4AF37] flex items-center gap-1 uppercase transition-all cursor-pointer select-none"
                                   >
-                                    <PlusCircle className="w-3.5 h-3.5 text-[#C0392B]" />
+                                    <PlusCircle className="w-3.5 h-3.5 text-[#D4AF37]" />
                                     + Program
                                   </button>
                                 )}
@@ -4198,11 +4198,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   onClick={() => {
                                     triggerLiveLoad(`Analyzing execution for ${ex.name}...`, 400, () => handleOpenDetail(ex));
                                   }}
-                                  className="px-4 py-2 rounded-lg text-[10px] font-bold text-white uppercase bg-[#C0392B] hover:bg-[#A82E22] flex items-center gap-1.5 transition shadow-sm hover:shadow cursor-pointer"
+                                  className="px-4 py-2 rounded-lg text-[10px] font-bold text-white uppercase bg-[#E53935] hover:bg-[#C62828] flex items-center gap-1.5 transition shadow-sm hover:shadow cursor-pointer"
                                 >
                                   {ex.isPremium ? (
                                     <>
-                                      <Sparkles className="w-3.5 h-3.5 text-red-200 fill-white" />
+                                      <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] fill-[#D4AF37]" />
                                       Premium Tech
                                     </>
                                   ) : (
@@ -4217,7 +4217,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                             {/* Premium Upgrade Overlay if free (Disabled to allow direct Technique views) */}
                             {false && needsUpgrade && (
-                              <div className="absolute inset-0 z-10 bg-[#C0392B]/95 p-6 flex flex-col justify-center items-center text-center text-white">
+                              <div className="absolute inset-0 z-10 bg-[#E53935]/95 p-6 flex flex-col justify-center items-center text-center text-white">
                                 <div className="h-10 w-10 bg-white/15 text-white border border-white/20 rounded-full flex items-center justify-center mb-2 animate-bounce">
                                   <Lock className="w-5 h-5" />
                                 </div>
@@ -4230,7 +4230,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   onClick={() => {
                                     triggerLiveLoad("Loading premium gateway...", 400, () => handleOpenDetail(ex));
                                   }}
-                                  className="mt-3 px-4 py-2 bg-white text-[#C0392B] text-[10px] font-black uppercase rounded-lg shadow-sm hover:bg-red-50 transition-all cursor-pointer"
+                                  className="mt-3 px-4 py-2 bg-white text-[#E53935] text-[10px] font-black uppercase rounded-lg shadow-sm hover:bg-red-50 transition-all cursor-pointer"
                                 >
                                   Preview Benefits
                                 </button>
@@ -4255,10 +4255,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     return (
                       <div
                         key={ex.id}
-                        className="group cv-auto relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white border border-slate-200 hover:border-slate-300 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200"
+                        className="group cv-auto relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-xl transition-all duration-200"
                       >
                       {/* Visual Media Block */}
-                      <div className="relative w-full aspect-[16/10] bg-slate-50/60 overflow-hidden flex items-center justify-center">
+                      <div className="relative w-full aspect-[16/10] bg-[#0B0B0F] overflow-hidden flex items-center justify-center border-b border-neutral-800">
                         <WorkoutVisual 
                           exerciseId={ex.id}
                           category={ex.category} 
@@ -4272,32 +4272,32 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         
                         {/* Premium Badge */}
                         {ex.isPremium && (
-                          <div className="absolute top-3 left-3 bg-[#C0392B] text-white text-[9px] font-black uppercase px-2 py-0.5 rounded shadow-sm flex items-center gap-1 z-20">
-                            <Sparkles className="w-3 h-3 text-white fill-white" />
+                          <div className="absolute top-3 left-3 bg-[#E53935] text-white text-[9px] font-black uppercase px-2 py-0.5 rounded shadow-sm flex items-center gap-1 z-20">
+                            <Sparkles className="w-3 h-3 text-[#D4AF37] fill-[#D4AF37]" />
                             PREMIUM
                           </div>
                         )}
 
                         {/* Difficulty Label */}
-                        <div className="absolute top-3 right-3 bg-[#C0392B] text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-white/20 z-20">
+                        <div className="absolute top-3 right-3 bg-black/80 text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-white/15 z-20">
                           {ex.difficulty}
                         </div>
                       </div>
 
                       {/* Content Body Block */}
-                      <div className="p-5 flex flex-col justify-between flex-1 bg-white">
+                      <div className="p-5 flex flex-col justify-between flex-1 bg-[#121216]">
                         <div>
-                          <div className="text-[9px] text-[#C0392B] uppercase font-sans tracking-wide mb-1.5 font-bold">{ex.category}</div>
-                          <h3 className="font-sans font-black text-base text-[#C0392B] tracking-tight leading-snug group-hover:text-[#A82E22] transition-colors">
+                          <div className="text-[9px] text-[#D4AF37] uppercase font-sans tracking-wide mb-1.5 font-bold">{ex.category}</div>
+                          <h3 className="font-sans font-black text-base text-white tracking-tight leading-snug group-hover:text-[#E53935] transition-colors">
                             {ex.name}
                           </h3>
-                          <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                          <p className="text-xs text-neutral-400 mt-1 line-clamp-2">
                             {(Array.isArray(ex.instructions) && ex.instructions[0]) ? ex.instructions[0] : (typeof ex.instructions === "string" && (ex.instructions as string).trim() ? ex.instructions : (ex.movementExecution || "Execute movement with strict form."))} Focus on perfect execution.
                           </p>
 
                           <div className="mt-4 flex flex-wrap gap-1.5">
                             {(Array.isArray(ex.equipment) ? ex.equipment : [String(ex.equipment || "Bodyweight")]).map((eq) => (
-                              <span key={eq} className="bg-red-50 text-[9px] font-sans font-extrabold text-[#C0392B] px-2 py-1 rounded uppercase border border-red-100/50">
+                              <span key={eq} className="bg-[#18181D] text-[9px] font-sans font-extrabold text-neutral-300 px-2 py-1 rounded uppercase border border-neutral-800">
                                 {eq}
                               </span>
                             ))}
@@ -4305,7 +4305,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         </div>
 
                         {/* Action trigger footer */}
-                        <div className="mt-6 pt-4 border-t border-red-50 flex items-center justify-between gap-2">
+                        <div className="mt-6 pt-4 border-t border-neutral-800 flex items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -4314,8 +4314,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                             }}
                             className={`text-[10px] px-2 py-2 rounded-lg font-bold uppercase transition-all cursor-pointer ${
                               isSaved 
-                                ? "bg-red-100 text-[#C0392B]"
-                                : "border border-red-200 hover:bg-red-50 text-[#C0392B]"
+                                ? "bg-[#E53935]/20 text-[#E53935] border border-[#E53935]/40"
+                                : "border border-neutral-700 hover:border-[#E53935] text-neutral-300 hover:text-white"
                             }`}
                           >
                             {isSaved ? "Saved" : "Save"}
@@ -4335,9 +4335,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                 setTargetNotes("");
                                 setProgramAddSuccess(false);
                               }}
-                              className="px-2 py-2 rounded-lg text-[10px] font-bold border border-[#C0392B] hover:bg-red-50 text-[#C0392B] flex items-center gap-1 uppercase transition-all cursor-pointer select-none"
+                              className="px-2 py-2 rounded-lg text-[10px] font-bold border border-neutral-700 hover:border-[#D4AF37] text-[#D4AF37] flex items-center gap-1 uppercase transition-all cursor-pointer select-none"
                             >
-                              <PlusCircle className="w-3.5 h-3.5 text-[#C0392B]" />
+                              <PlusCircle className="w-3.5 h-3.5 text-[#D4AF37]" />
                               + Program
                             </button>
                           )}
@@ -4347,11 +4347,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                             onClick={() => {
                               triggerLiveLoad(`Analyzing execution for ${ex.name}...`, 400, () => handleOpenDetail(ex));
                             }}
-                            className="px-4 py-2 rounded-lg text-[10px] font-bold text-white uppercase bg-[#C0392B] hover:bg-[#A82E22] flex items-center gap-1.5 transition shadow-sm hover:shadow cursor-pointer"
+                            className="px-4 py-2 rounded-lg text-[10px] font-bold text-white uppercase bg-[#E53935] hover:bg-[#C62828] flex items-center gap-1.5 transition shadow-sm hover:shadow cursor-pointer"
                           >
                             {ex.isPremium ? (
                               <>
-                                <Sparkles className="w-3.5 h-3.5 text-red-200 fill-white" />
+                                <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] fill-[#D4AF37]" />
                                 Premium Tech
                               </>
                             ) : (
@@ -4366,7 +4366,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                       {/* Premium Upgrade Overlay if free (Disabled to allow direct Technique views) */}
                       {false && needsUpgrade && (
-                        <div className="absolute inset-0 z-10 bg-[#C0392B]/95 p-6 flex flex-col justify-center items-center text-center text-white">
+                        <div className="absolute inset-0 z-10 bg-[#E53935]/95 p-6 flex flex-col justify-center items-center text-center text-white">
                           <div className="h-10 w-10 bg-white/15 text-white border border-white/20 rounded-full flex items-center justify-center mb-2 animate-bounce">
                             <Lock className="w-5 h-5" />
                           </div>
@@ -4379,7 +4379,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                             onClick={() => {
                               triggerLiveLoad("Loading premium gateway...", 400, () => handleOpenDetail(ex));
                             }}
-                            className="mt-3 px-4 py-2 bg-white text-[#C0392B] text-[10px] font-black uppercase rounded-lg shadow-sm hover:bg-red-50 transition-all cursor-pointer"
+                            className="mt-3 px-4 py-2 bg-white text-[#E53935] text-[10px] font-black uppercase rounded-lg shadow-sm hover:bg-red-50 transition-all cursor-pointer"
                           >
                             Preview Benefits
                           </button>
@@ -4398,7 +4398,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     onClick={() => {
                       setVisibleCount((prev) => prev + 24);
                     }}
-                    className="px-6 py-3 bg-[#C0392B] hover:bg-[#A82E22] text-white font-extrabold text-[11px] font-mono uppercase tracking-wider rounded-xl transition shadow hover:shadow-md cursor-pointer"
+                    className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-[11px] font-mono uppercase tracking-wider rounded-xl transition shadow hover:shadow-md cursor-pointer"
                   >
                     Load More Exercises ({filteredExercises.length - visibleCount} remaining)
                   </button>
@@ -4413,9 +4413,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       {activeSearchTab === "workouts" && (
         <div className="space-y-6">
           {(searchQuery || selectedMuscleGroup !== "All" || selectedDifficulty !== "All") && (
-            <div className="p-4 rounded-xl border border-red-100 bg-red-50/20 text-xs text-[#C0392B] font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
+            <div className="p-4 rounded-xl border border-[#E53935]/30 bg-[#E53935]/10 text-xs text-white font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
               <div>
-                <span className="uppercase tracking-widest text-[9px] block text-[#C0392B]/70 font-mono">Curated Workout Routines</span>
+                <span className="uppercase tracking-widest text-[9px] block text-[#D4AF37] font-mono">Curated Workout Routines</span>
                 <span className="text-sm font-black">
                   {filteredWorkouts.length} {filteredWorkouts.length === 1 ? "routine" : "routines"} matching criteria
                 </span>
@@ -4427,7 +4427,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   setSelectedMuscleGroup("All");
                   setSelectedDifficulty("All");
                 }}
-                className="text-[10px] bg-white hover:bg-red-50 border border-[#C0392B]/25 py-1 px-2.5 rounded-md tracking-wider font-mono font-bold text-[#C0392B] transition-colors cursor-pointer self-start sm:self-auto"
+                className="text-[10px] bg-[#18181D] hover:bg-[#E53935] border border-neutral-700 py-1 px-2.5 rounded-md tracking-wider font-mono font-bold text-white transition-colors cursor-pointer self-start sm:self-auto"
               >
                 Reset Filters
               </button>
@@ -4435,10 +4435,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           )}
 
           {filteredWorkouts.length === 0 ? (
-            <div className="p-12 text-center border-2 border-dashed border-red-100 rounded-2xl bg-white shadow-xs">
-              <HelpCircle className="w-10 h-10 text-[#C0392B] mx-auto mb-3" />
-              <h4 className="text-sm font-bold text-[#C0392B]">No workout routines match the criteria</h4>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+            <div className="p-12 text-center border-2 border-dashed border-neutral-800 rounded-2xl bg-[#121216] shadow-xs">
+              <HelpCircle className="w-10 h-10 text-[#E53935] mx-auto mb-3" />
+              <h4 className="text-sm font-bold text-white">No workout routines match the criteria</h4>
+              <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
                 Try searching for muscle groups like "Chest", "Legs", or "Core", or check individual exercises.
               </p>
               <button
@@ -4449,7 +4449,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   setSelectedDifficulty("All");
                   setActiveSearchTab("all");
                 }}
-                className="mt-4 px-5 py-2 bg-[#C0392B] hover:bg-[#A82E22] text-white text-[10px] font-bold rounded-lg uppercase tracking-widest font-mono transition-all cursor-pointer"
+                className="mt-4 px-5 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-bold rounded-lg uppercase tracking-widest font-mono transition-all cursor-pointer"
               >
                 Show All Workouts
               </button>
@@ -4465,45 +4465,45 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       {/* 7. WEIGHT LOSS MEAL PLANS TAB (Visible strictly when searching weight loss) */}
       {activeSearchTab === "mealplans" && (
         <div className="space-y-6">
-          <div className="p-4 rounded-xl border border-dashed border-emerald-500/20 bg-emerald-950/5 text-xs text-slate-650 flex gap-2">
-            <Apple className="w-5 h-5 shrink-0" />
+          <div className="p-4 rounded-xl border border-dashed border-emerald-500/30 bg-emerald-950/20 text-xs text-neutral-300 flex gap-2">
+            <Apple className="w-5 h-5 shrink-0 text-emerald-400" />
             <div>
-              <p className="font-extrabold uppercase font-mono text-[10px] tracking-wider leading-none mb-1">SHRED MEAL PLANS IDENTIFIED</p>
+              <p className="font-extrabold uppercase font-mono text-[10px] tracking-wider leading-none mb-1 text-emerald-400">SHRED MEAL PLANS IDENTIFIED</p>
               These meal guidelines correspond dynamically to the Weight Loss, Fat Loss, and Lean Toning programs. They are formatted with optimal macro divisions favoring rapid metabolization.
             </div>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
             {filteredMealPlans.map(prog => (
-              <div key={prog.id} className="p-5 rounded-2xl border border-slate-205 bg-white shadow-sm flex flex-col justify-between">
+              <div key={prog.id} className="p-5 rounded-2xl border border-neutral-800 bg-[#121216] shadow-sm flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[8px] font-mono px-2 py-0.5 rounded font-extrabold uppercase tracking-wider">
+                    <span className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[8px] font-mono px-2 py-0.5 rounded font-extrabold uppercase tracking-wider">
                       MEAL TEMPLATE FOR: {prog.name}
                     </span>
                   </div>
-                  <h4 className="text-base font-black text-slate-900 leading-tight">Pro Shredding Nutrition Formula</h4>
-                  <p className="text-xs text-slate-550 mt-1 mb-4 leading-normal">
+                  <h4 className="text-base font-black text-white leading-tight">Pro Shredding Nutrition Formula</h4>
+                  <p className="text-xs text-neutral-400 mt-1 mb-4 leading-normal">
                     This profile focuses on continuous metabolic processing while keeping energy substrates replenished.
                   </p>
 
                   {/* Render the program specific meal details */}
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 text-xs">
                     <p className="font-mono text-[10px] text-emerald-400 font-extrabold uppercase tracking-widest mb-2 flex items-center gap-1">
                       <Clipboard className="w-3.5 h-3.5" />
                       MEAL SPLITS
                     </p>
-                    <p className="text-slate-700 leading-relaxed font-sans mt-2 whitespace-pre-line">
+                    <p className="text-neutral-300 leading-relaxed font-sans mt-2 whitespace-pre-line">
                       {prog.schedule.find(s => s.mealPlan)?.mealPlan || "Macro Strategy: High Protein Lean Shred Plan. Minimize high carbohydrates; prioritize leafy greens, egg whites, raw veggies and lean poultry targets."}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">MACROS: Lean Deficit Formula</span>
+                <div className="mt-6 pt-4 border-t border-neutral-800 flex items-center justify-between gap-4">
+                  <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">MACROS: Lean Deficit Formula</span>
                   <button 
                     onClick={() => handleOpenProgram(prog)}
-                    className="text-xs font-bold text-blue-500 hover:underline flex items-center gap-1"
+                    className="text-xs font-bold text-[#D4AF37] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     View Associated Exercises
                     <ChevronRight className="w-4 h-4" />
@@ -4520,15 +4520,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         <div 
           id="program-cohort-detail" 
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedProgram(null); }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm cursor-pointer animate-fade-in p-2 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm cursor-pointer animate-fade-in p-2 sm:p-4"
         >
-          <div className="w-full max-w-2xl max-h-[92vh] sm:max-h-[88vh] bg-slate-900 border border-slate-805 rounded-3xl shadow-2xl flex flex-col relative cursor-default animate-slide-down">
+          <div className="w-full max-w-2xl max-h-[92vh] sm:max-h-[88vh] bg-[#0B0B0F] border border-neutral-800 rounded-3xl shadow-2xl flex flex-col relative cursor-default animate-slide-down overflow-hidden">
             
             {/* Header */}
-            <div className="p-6 bg-slate-950 border-b border-slate-850 flex items-center justify-between flex-shrink-0">
+            <div className="p-6 bg-[#121216] border-b border-neutral-800 flex items-center justify-between flex-shrink-0">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[9px] font-mono font-bold uppercase text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                  <span className="text-[9px] font-mono font-bold uppercase text-[#D4AF37] bg-[#D4AF37]/10 border border-[#D4AF37]/30 px-2.5 py-1 rounded-full">
                     {selectedProgram.category}
                   </span>
                   {(() => {
@@ -4546,23 +4546,23 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               <button 
                 type="button"
                 onClick={() => setSelectedProgram(null)}
-                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-805"
+                className="p-1.5 rounded-full text-neutral-400 hover:text-white hover:bg-neutral-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Scrollable Body */}
-            <div className="p-6 space-y-6 text-slate-300 overflow-y-auto flex-1">
+            <div className="p-6 space-y-6 text-neutral-300 overflow-y-auto flex-1">
               
               <div>
-                <h5 className="text-[10px] font-bold text-slate-400 font-mono uppercase tracking-widest mb-1">PROGRAM DESCRIPTION</h5>
-                <p className="text-xs text-slate-300 leading-relaxed">{selectedProgram.description}</p>
+                <h5 className="text-[10px] font-bold text-neutral-400 font-mono uppercase tracking-widest mb-1">PROGRAM DESCRIPTION</h5>
+                <p className="text-xs text-neutral-300 leading-relaxed">{selectedProgram.description}</p>
               </div>
 
               {/* Weekly Schedule with Associated Exercises */}
               <div className="space-y-4">
-                <h5 className="text-[10px] font-bold text-slate-400 font-mono uppercase tracking-widest">WEEKLY TRAINING SCHEDULE</h5>
+                <h5 className="text-[10px] font-bold text-neutral-400 font-mono uppercase tracking-widest">WEEKLY TRAINING SCHEDULE</h5>
                 
                 <div className="space-y-3">
                   {selectedProgram.schedule.map((sch, i) => {
@@ -4580,14 +4580,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           : sch.exercises);
 
                     return (
-                      <div key={`sch-${selectedProgram.id}-${sch.day}`} className="p-4 rounded-xl bg-slate-950 border border-slate-850 text-xs text-left">
-                        <div className="flex items-center justify-between border-b border-slate-900 pb-2 mb-2">
-                          <span className="font-extrabold text-emerald-400 uppercase font-mono tracking-wider">{sch.day}</span>
-                          <span className="text-[10px] font-semibold text-slate-200">{dayFocus}</span>
+                      <div key={`sch-${selectedProgram.id}-${sch.day}`} className="p-4 rounded-xl bg-[#121216] border border-neutral-800 text-xs text-left">
+                        <div className="flex items-center justify-between border-b border-neutral-800 pb-2 mb-2">
+                          <span className="font-extrabold text-[#D4AF37] uppercase font-mono tracking-wider">{sch.day}</span>
+                          <span className="text-[10px] font-semibold text-neutral-200">{dayFocus}</span>
                         </div>
 
                         <div className="space-y-2 mt-2">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase font-mono">TARGET EXERCISES:</p>
+                          <p className="text-[10px] font-bold text-neutral-400 uppercase font-mono">TARGET EXERCISES:</p>
                           <div className="flex flex-wrap gap-2">
                             {dayExercises.map((exName, idx) => {
                               // Find matching exercise in DB using centralized matching
@@ -4603,11 +4603,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       setLibraryNotice(`To practice ${exName}, search for it in the Exercises library list.`);
                                     }
                                   }}
-                                  className="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white font-sans text-[11px] rounded border border-slate-800 transition flex items-center gap-1 group"
+                                  className="px-3 py-1 bg-[#18181D] hover:bg-neutral-800 text-white font-sans text-[11px] rounded border border-neutral-700 hover:border-[#E53935]/50 transition flex items-center gap-1 group cursor-pointer"
                                 >
-                                  <Play className="w-2.5 h-2.5 text-emerald-400 group-hover:scale-110" />
+                                  <Play className="w-2.5 h-2.5 text-[#E53935] group-hover:scale-110" />
                                   {exName}
-                                  <span className="text-[8px] text-slate-500 group-hover:text-emerald-400 ml-1">→ VIEW</span>
+                                  <span className="text-[8px] text-neutral-400 group-hover:text-[#D4AF37] ml-1">→ VIEW</span>
                                 </button>
                               );
                             })}
@@ -4616,12 +4616,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                       {/* Display Nutrition integration plan inside program! */}
                       {sch.mealPlan && (
-                        <div className="mt-4 pt-3 border-t border-slate-900">
-                          <p className="text-[10px] font-bold text-indigo-400 uppercase font-mono flex items-center gap-1 mb-1">
+                        <div className="mt-4 pt-3 border-t border-neutral-800">
+                          <p className="text-[10px] font-bold text-[#D4AF37] uppercase font-mono flex items-center gap-1 mb-1">
                             <Apple className="w-3.5 h-3.5 text-emerald-400" />
                             INTEGRATED DIET & MACRO LOGS:
                           </p>
-                          <p className="text-[11px] text-slate-350 bg-slate-900 p-2.5 rounded-lg border border-slate-850 leading-relaxed italic">
+                          <p className="text-[11px] text-neutral-300 bg-[#18181D] p-2.5 rounded-lg border border-neutral-800 leading-relaxed italic">
                             {sch.mealPlan}
                           </p>
                         </div>
@@ -4646,10 +4646,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               )}
 
               {/* Status and Active Sign-In checks */}
-              <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/10 flex items-center justify-between text-xs">
+              <div className="p-4 rounded-2xl bg-[#E53935]/10 border border-[#E53935]/30 flex items-center justify-between text-xs gap-3">
                 <div>
                   <p className="font-extrabold text-white uppercase font-mono tracking-wider leading-none">READY FOR DEPLOYMENT</p>
-                  <p className="text-slate-400 mt-1 leading-none">Press below to save schedules directly to dashboard charts.</p>
+                  <p className="text-neutral-300 mt-1 leading-none">Press below to save schedules directly to dashboard charts.</p>
                 </div>
                 {user ? (
                   <button
@@ -4657,12 +4657,12 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                       setLibraryNotice(`Enrolled in: ${selectedProgram.name}. Check your Dashboard schedule for today's logs.`);
                       setTimeout(() => setSelectedProgram(null), 900);
                     }}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 font-extrabold uppercase text-[10px] font-mono tracking-wide text-white rounded transition shadow"
+                    className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] font-extrabold uppercase text-[10px] font-mono tracking-wide text-white rounded-lg transition shadow cursor-pointer"
                   >
                     Start Training Now
                   </button>
                 ) : (
-                  <span className="text-slate-500 italic text-[10px]">Sign-in to trigger tracking</span>
+                  <span className="text-neutral-400 italic text-[10px]">Sign-in to trigger tracking</span>
                 )}
               </div>
 
@@ -4673,21 +4673,21 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
       {/* 6. Premium Single-Click Add to Custom Program Dialog Overlay */}
       {addingToProgramExercise && (
-        <div className="fixed inset-0 z-55 overflow-y-auto bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl border border-red-100 max-w-md w-full overflow-hidden shadow-2xl relative">
+        <div className="fixed inset-0 z-55 overflow-y-auto bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-[#121216] rounded-3xl border border-neutral-800 max-w-md w-full overflow-hidden shadow-2xl relative">
             
             {/* Modal Header */}
-            <div className="p-6 bg-[#C0392B] text-white flex items-center justify-between">
+            <div className="p-6 bg-[#18181D] border-b border-neutral-800 text-white flex items-center justify-between">
               <div>
-                <span className="text-[9px] font-mono font-black uppercase bg-white/15 text-white py-0.5 px-2.5 rounded-full tracking-wider border border-white/10">
+                <span className="text-[9px] font-mono font-black uppercase bg-[#E53935]/20 text-[#D4AF37] py-0.5 px-2.5 rounded-full tracking-wider border border-[#D4AF37]/30">
                   AlexFitnessHub Premium Tool
                 </span>
-                <h3 className="text-lg font-black tracking-tight mt-1">Add to Custom Program</h3>
+                <h3 className="text-lg font-black tracking-tight mt-1.5 text-white">Add to Custom Program</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setAddingToProgramExercise(null)}
-                className="p-1.5 hover:bg-white/15 text-white/80 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="p-1.5 hover:bg-neutral-800 text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -4697,35 +4697,35 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             <form onSubmit={handleAddExerciseToProgram} className="p-6 space-y-4">
               
               {/* Selected exercise info */}
-              <div className="p-3 bg-red-50/50 border border-red-100 rounded-2xl flex items-center gap-3">
-                <div className="p-2 bg-[#C0392B]/10 text-[#C0392B] rounded-xl font-mono text-xs font-black">
+              <div className="p-3 bg-[#18181D] border border-neutral-800 rounded-2xl flex items-center gap-3">
+                <div className="p-2 bg-[#E53935]/15 text-[#E53935] rounded-xl font-mono text-xs font-black border border-[#E53935]/30">
                   Ex
                 </div>
                 <div>
-                  <p className="text-xs text-slate-400 font-mono uppercase tracking-wider font-extrabold">Active Drill</p>
-                  <p className="text-sm font-black text-[#C0392B]">{addingToProgramExercise.name}</p>
+                  <p className="text-xs text-neutral-400 font-mono uppercase tracking-wider font-extrabold">Active Drill</p>
+                  <p className="text-sm font-black text-white">{addingToProgramExercise.name}</p>
                 </div>
               </div>
 
               {programAddSuccess ? (
                 <div className="py-6 flex flex-col items-center justify-center text-center space-y-3 animate-fade-in">
-                  <div className="h-12 w-12 rounded-full bg-emerald-100 flex items-center justify-center border border-emerald-200">
-                    <CheckCircle className="w-6 h-6 text-emerald-500" />
+                  <div className="h-12 w-12 rounded-full bg-emerald-500/20 flex items-center justify-center border border-emerald-500/30">
+                    <CheckCircle className="w-6 h-6 text-emerald-400" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-black text-emerald-600">Exercise Appended Successfully!</h4>
-                    <p className="text-xs text-slate-500 mt-1">Saved to your permanent custom kinesiologist program index.</p>
+                    <h4 className="text-sm font-black text-emerald-400">Exercise Appended Successfully!</h4>
+                    <p className="text-xs text-neutral-400 mt-1">Saved to your permanent custom kinesiologist program index.</p>
                   </div>
                 </div>
               ) : (
                 <>
                   {/* Select Program */}
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Select Target Program</label>
+                    <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Select Target Program</label>
                     <select
                       value={selectedTargetProgramId}
                       onChange={(e) => setSelectedTargetProgramId(e.target.value)}
-                      className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#C0392B] transition-all cursor-pointer"
+                      className="w-full p-2.5 bg-[#0B0B0F] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] transition-all cursor-pointer"
                     >
                       <option value="new">+ Create A Brand New Workout Program</option>
                       {customPrograms.map(p => (
@@ -4737,35 +4737,35 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   {/* If brand new, program name */}
                   {selectedTargetProgramId === "new" && (
                     <div className="space-y-1 animate-fade-in">
-                      <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">New Program Name</label>
+                      <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">New Program Name</label>
                       <input
                         type="text"
                         required
                         placeholder="e.g. Bulk Muscle Protocol, Summer Split"
                         value={newProgramName}
                         onChange={(e) => setNewProgramName(e.target.value)}
-                        className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-850 focus:outline-none focus:border-[#C0392B]"
+                        className="w-full p-2.5 bg-[#0B0B0F] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
                       />
                     </div>
                   )}
 
                   {/* Program Day */}
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Target Training Day</label>
+                    <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Target Training Day</label>
                     <input
                       type="text"
                       required
                       placeholder="e.g., Monday, Day 1, Upper Body"
                       value={targetProgramDay}
                       onChange={(e) => setTargetProgramDay(e.target.value)}
-                      className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-850 focus:outline-none focus:border-[#C0392B]"
+                      className="w-full p-2.5 bg-[#0B0B0F] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
                     />
                   </div>
 
                   {/* Sets & Reps */}
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Target Sets</label>
+                      <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Target Sets</label>
                       <input
                         type="number"
                         min="1"
@@ -4773,11 +4773,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         required
                         value={targetSets}
                         onChange={(e) => setTargetSets(parseInt(e.target.value) || 3)}
-                        className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-850 focus:outline-none focus:border-[#C0392B]"
+                        className="w-full p-2.5 bg-[#0B0B0F] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Target Reps</label>
+                      <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Target Reps</label>
                       <input
                         type="number"
                         min="1"
@@ -4785,35 +4785,35 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         required
                         value={targetReps}
                         onChange={(e) => setTargetReps(parseInt(e.target.value) || 10)}
-                        className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-850 focus:outline-none focus:border-[#C0392B]"
+                        className="w-full p-2.5 bg-[#0B0B0F] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
                       />
                     </div>
                   </div>
 
                   {/* Custom Coaching Notes */}
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-black text-[#C0392B] uppercase font-mono tracking-wider">Execution Notes</label>
+                    <label className="block text-[10px] font-black text-[#D4AF37] uppercase font-mono tracking-wider">Execution Notes</label>
                     <textarea
                       placeholder="e.g. Squeeze for 2s at peak tension, slow eccentrics."
                       value={targetNotes}
                       onChange={(e) => setTargetNotes(e.target.value)}
                       rows={2}
-                      className="w-full p-2.5 bg-white border border-red-100 rounded-xl text-xs font-bold text-slate-850 focus:outline-none focus:border-[#C0392B] resize-none"
+                      className="w-full p-2.5 bg-[#0B0B0F] border border-neutral-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] resize-none"
                     />
                   </div>
 
                   {/* Form Footer Action Buttons */}
-                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-800">
                     <button
                       type="button"
                       onClick={() => setAddingToProgramExercise(null)}
-                      className="px-4 py-2 border border-[#C0392B] hover:bg-red-50 text-[#C0392B] text-xs font-bold uppercase rounded-xl transition-all cursor-pointer"
+                      className="px-4 py-2 border border-neutral-700 hover:bg-neutral-800 text-neutral-300 text-xs font-bold uppercase rounded-xl transition-all cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-5 py-2.5 bg-[#C0392B] hover:bg-[#A82E22] text-white text-xs font-black uppercase rounded-xl tracking-wide shadow flex items-center gap-1.5 transition-all cursor-pointer"
+                      className="px-5 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase rounded-xl tracking-wide shadow flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <CheckCircle className="w-4 h-4 text-white" />
                       Add to Program
@@ -4932,11 +4932,11 @@ function CustomPerformanceUpload({
   return (
     <div 
       id={`upload-zone-${exercise.id}`}
-      className="mt-4 p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 transition-colors"
+      className="mt-4 p-4 rounded-xl border border-dashed border-neutral-700 bg-[#18181D] transition-colors"
     >
       <div className="flex items-center justify-between mb-3">
-        <h5 className="text-[11px] font-bold font-mono uppercase tracking-wider text-slate-705 flex items-center gap-1.5">
-          <UploadCloud className="w-3.5 h-3.5 text-emerald-500" />
+        <h5 className="text-[11px] font-bold font-mono uppercase tracking-wider text-neutral-200 flex items-center gap-1.5">
+          <UploadCloud className="w-3.5 h-3.5 text-[#D4AF37]" />
           Workout Performance Media
         </h5>
         {exercise.customMediaUrl && (
@@ -4944,7 +4944,7 @@ function CustomPerformanceUpload({
             type="button"
             id={`reset-media-btn-${exercise.id}`}
             onClick={handleReset}
-            className="p-1 px-2 hover:bg-red-500/10 hover:text-red-500 text-slate-400 text-[10px] uppercase font-mono font-bold rounded flex items-center gap-1 transition"
+            className="p-1 px-2 hover:bg-[#E53935]/15 hover:text-[#E53935] text-neutral-400 text-[10px] uppercase font-mono font-bold rounded flex items-center gap-1 transition cursor-pointer"
           >
             <Trash2 className="w-3 h-3" />
             Reset Custom Media
@@ -4953,21 +4953,21 @@ function CustomPerformanceUpload({
       </div>
 
       {exercise.customMediaUrl ? (
-        <div className="p-3.5 rounded-lg border border-slate-200 bg-white flex items-center gap-3">
+        <div className="p-3.5 rounded-lg border border-neutral-800 bg-[#121216] flex items-center gap-3">
           {exercise.customMediaType === "video" ? (
-            <div className="p-2.5 bg-emerald-500/10 text-emerald-500 rounded-lg">
+            <div className="p-2.5 bg-emerald-500/15 text-emerald-400 rounded-lg">
               <FileVideo className="w-5 h-5" />
             </div>
           ) : (
-            <div className="p-2.5 bg-emerald-500/10 text-emerald-500 rounded-lg">
+            <div className="p-2.5 bg-emerald-500/15 text-emerald-400 rounded-lg">
               <FileImage className="w-5 h-5" />
             </div>
           )}
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-slate-800 truncate">Custom Demonstration Active</p>
-            <p className="text-[10px] text-slate-500 mt-0.5 font-mono">Format: base64 {exercise.customMediaType}</p>
+            <p className="text-xs font-bold text-white truncate">Custom Demonstration Active</p>
+            <p className="text-[10px] text-neutral-400 mt-0.5 font-mono">Format: {exercise.customMediaType}</p>
           </div>
-          <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-mono font-bold py-0.5 px-2 rounded uppercase">
+          <span className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[9px] font-mono font-bold py-0.5 px-2 rounded uppercase">
             Active
           </span>
         </div>
@@ -4979,8 +4979,8 @@ function CustomPerformanceUpload({
           onDrop={handleDrop}
           className={`flex flex-col items-center justify-center p-6 border border-dashed rounded-lg text-center cursor-pointer transition ${
             dragActive 
-              ? "border-emerald-500 bg-emerald-500/51" 
-              : "border-slate-300 hover:border-slate-400 bg-white/50"
+              ? "border-[#E53935] bg-[#E53935]/10" 
+              : "border-neutral-700 hover:border-neutral-500 bg-[#121216]"
           }`}
           onClick={() => document.getElementById(`file-upload-input-${exercise.id}`)?.click()}
         >
@@ -4993,16 +4993,16 @@ function CustomPerformanceUpload({
           />
           {loading ? (
             <div className="flex flex-col items-center">
-              <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mb-2" />
-              <p className="text-xs text-slate-500">Reading media data...</p>
+              <div className="w-5 h-5 border-2 border-[#E53935] border-t-transparent rounded-full animate-spin mb-2" />
+              <p className="text-xs text-neutral-400">Reading media data...</p>
             </div>
           ) : (
             <>
-              <p className="text-xs font-medium text-slate-700">
+              <p className="text-xs font-medium text-neutral-200">
                 Drag & drop your demo performance clip, GIF, or photo
               </p>
-              <p className="text-[10px] text-slate-400 mt-1">
-                or <span className="text-emerald-500 font-bold decoration-dotted underline">browse local drive</span> (max 15MB)
+              <p className="text-[10px] text-neutral-400 mt-1">
+                or <span className="text-[#D4AF37] font-bold decoration-dotted underline">browse local drive</span> (max 15MB)
               </p>
             </>
           )}
@@ -5010,7 +5010,7 @@ function CustomPerformanceUpload({
       )}
 
       {errorMsg && (
-        <p className="text-[10px] font-bold text-rose-500 mt-2 font-sans flex items-center gap-1">
+        <p className="text-[10px] font-bold text-rose-400 mt-2 font-sans flex items-center gap-1">
           <span>&#9888;</span> {errorMsg}
         </p>
       )}

@@ -215,12 +215,12 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
             ) : null}
           </div>
         ) : (
-          <div className="flex flex-col h-full min-h-[180px] justify-center items-center relative z-10 p-4 w-full bg-transparent">
+          <div className="flex flex-col h-full min-h-[180px] justify-center items-center relative z-10 p-4 w-full bg-[#111]">
             <div className="flex flex-col items-center justify-center space-y-2 py-4">
-              <div className="h-12 w-12 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
-                <Dumbbell className="w-5 h-5 text-[#C0392B]" />
+              <div className="h-12 w-12 rounded-full bg-[#18181D] border border-neutral-800 flex items-center justify-center">
+                <Dumbbell className="w-5 h-5 text-[#E53935]" />
               </div>
-              <span className="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+              <span className="text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
                 {exerciseName || exercise?.name || "EXERCISE ACTIVE"}
               </span>
             </div>
@@ -290,29 +290,29 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
       {/* 3-Part Movement Biomechanics Details */}
       {exercise && (
         <div className="grid sm:grid-cols-3 gap-3">
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1 shadow-xs">
-            <span className="text-[8px] font-mono font-black text-blue-600 uppercase tracking-widest block">
+          <div className="p-3.5 bg-[#121216] border border-neutral-800 rounded-xl space-y-1 shadow-xs">
+            <span className="text-[8px] font-mono font-black text-sky-400 uppercase tracking-widest block">
               Phase 1: Starting Position
             </span>
-            <p className="text-xs text-slate-700 leading-relaxed font-sans">
+            <p className="text-xs text-neutral-300 leading-relaxed font-sans">
               {exercise.startingPosition || "Establish standard athletic grip, lock core alignment, and load stabilization frames."}
             </p>
           </div>
 
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1 shadow-xs">
-            <span className="text-[8px] font-mono font-black text-orange-600 uppercase tracking-widest block">
+          <div className="p-3.5 bg-[#121216] border border-neutral-800 rounded-xl space-y-1 shadow-xs">
+            <span className="text-[8px] font-mono font-black text-[#E53935] uppercase tracking-widest block">
               Phase 2: Execution Drive
             </span>
-            <p className="text-xs text-slate-700 leading-relaxed font-sans">
+            <p className="text-xs text-neutral-300 leading-relaxed font-sans">
               {exercise.movementExecution || "Concentric contraction through target muscular fibers with complete control."}
             </p>
           </div>
 
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1 shadow-xs">
-            <span className="text-[8px] font-mono font-black text-purple-600 uppercase tracking-widest block">
+          <div className="p-3.5 bg-[#121216] border border-neutral-800 rounded-xl space-y-1 shadow-xs">
+            <span className="text-[8px] font-mono font-black text-[#F4D06F] uppercase tracking-widest block">
               Phase 3: Finish Contraction
             </span>
-            <p className="text-xs text-slate-700 leading-relaxed font-sans">
+            <p className="text-xs text-neutral-300 leading-relaxed font-sans">
               {exercise.finishingPosition || "Isometric lock at peak squeeze point, then execute high-tempo eccentric release."}
             </p>
           </div>
@@ -321,16 +321,16 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
 
       {/* Movement Instructions / Discrimination Steps */}
       <div className="space-y-3">
-        <h4 className="text-xs font-black uppercase tracking-wider text-slate-750 flex items-center gap-1.5 font-sans border-b border-slate-100 pb-2">
-          <ListTodo className="w-4 h-4 text-[#C0392B]" />
+        <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5 font-sans border-b border-neutral-800 pb-2">
+          <ListTodo className="w-4 h-4 text-[#E53935]" />
           <span>Step-by-Step Training Instructions</span>
         </h4>
         
         {exercise && Array.isArray(exercise.instructions) && exercise.instructions.length > 0 ? (
           <div className="space-y-2.5">
             {exercise.instructions.map((step, idx) => (
-              <div key={idx} className="flex gap-3 items-start text-xs text-slate-600 leading-relaxed">
-                <span className="h-5 w-5 rounded-full bg-slate-100 text-[#C0392B] font-bold text-[10px] font-mono flex items-center justify-center shrink-0">
+              <div key={idx} className="flex gap-3 items-start text-xs text-neutral-300 leading-relaxed">
+                <span className="h-5 w-5 rounded-full bg-[#18181D] border border-neutral-800 text-[#E53935] font-bold text-[10px] font-mono flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
                 <p className="pt-0.5">{step}</p>
@@ -338,24 +338,24 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
             ))}
           </div>
         ) : exercise && typeof exercise.instructions === "string" && (exercise.instructions as string).trim() ? (
-          <p className="text-xs text-slate-600 leading-relaxed">{exercise.instructions}</p>
+          <p className="text-xs text-neutral-300 leading-relaxed">{exercise.instructions}</p>
         ) : (
-          <p className="text-xs text-slate-500 italic">
+          <p className="text-xs text-neutral-400 italic">
             Standard performance: Retract scapula, establish neutral head position, maintain active core brace, and execute targeted concentric load with tempo control.
           </p>
         )}
       </div>
 
       {/* Target Muscles & Equipment tags */}
-      <div className="grid sm:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
+      <div className="grid sm:grid-cols-2 gap-4 border-t border-neutral-800 pt-4">
         {displayMuscles.length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-[9px] font-mono uppercase font-extrabold text-slate-400 tracking-wider block">
+            <span className="text-[9px] font-mono uppercase font-extrabold text-neutral-400 tracking-wider block">
               Anatomical Muscle Targets
             </span>
             <div className="flex flex-wrap gap-1">
               {displayMuscles.map((muscle) => (
-                <span key={muscle} className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200/50">
+                <span key={muscle} className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-md bg-[#18181D] text-neutral-300 border border-neutral-800">
                   {muscle}
                 </span>
               ))}
@@ -365,12 +365,12 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
 
         {displayEquipment.length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-[9px] font-mono uppercase font-extrabold text-slate-400 tracking-wider block">
+            <span className="text-[9px] font-mono uppercase font-extrabold text-neutral-400 tracking-wider block">
               Required Equipment Setup
             </span>
             <div className="flex flex-wrap gap-1">
               {displayEquipment.map((eq) => (
-                <span key={eq} className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-50 text-slate-600 border border-slate-150">
+                <span key={eq} className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#18181D] text-neutral-300 border border-neutral-800">
                   {eq}
                 </span>
               ))}
@@ -381,12 +381,12 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
 
       {/* Safety Compliance Tips */}
       {exercise && Array.isArray(exercise.safetyTips) && exercise.safetyTips.length > 0 && (
-        <div className="p-3.5 bg-red-50/50 border border-red-100 rounded-xl space-y-1.5">
-          <span className="text-[9px] font-mono font-black text-[#C0392B] uppercase tracking-widest flex items-center gap-1.5">
+        <div className="p-3.5 bg-[#E53935]/10 border border-[#E53935]/30 rounded-xl space-y-1.5">
+          <span className="text-[9px] font-mono font-black text-[#E53935] uppercase tracking-widest flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4" />
             Injury Prevention & Safety Guidelines
           </span>
-          <ul className="list-disc pl-4 space-y-1 text-xs text-slate-600 leading-relaxed font-sans">
+          <ul className="list-disc pl-4 space-y-1 text-xs text-neutral-300 leading-relaxed font-sans">
             {exercise.safetyTips.slice(0, 2).map((tip, idx) => (
               <li key={idx}>{tip}</li>
             ))}

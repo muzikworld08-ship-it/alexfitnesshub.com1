@@ -106,7 +106,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
   const isSatisfied = validCount >= 6 && validCount <= 7;
 
   return (
-    <div className="space-y-4 bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200">
+    <div className="space-y-4 bg-[#18181D] p-4 sm:p-5 rounded-2xl border border-neutral-800">
       {/* Hidden File Input */}
       <input
         type="file"
@@ -117,34 +117,34 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
       />
 
       {/* Gallery Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-neutral-800">
         <div>
           <div className="flex items-center gap-2">
-            <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
+            <h4 className="text-xs font-black text-white uppercase tracking-wider">
               Product Image Gallery (7 Slots)
             </h4>
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
               isSatisfied 
-                ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                : "bg-amber-100 text-amber-800 border border-amber-300"
+                ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30"
+                : "bg-amber-950/60 text-amber-300 border border-amber-500/30"
             }`}>
               {validCount} of 7 Uploaded {isSatisfied ? "✓ Ready" : "(Recommend 6-7)"}
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            <strong>Image 1</strong> is the Primary catalog image. Upload between 6 and 7 high-resolution views.
+          <p className="text-[11px] text-neutral-400 mt-0.5">
+            <strong className="text-neutral-200">Image 1</strong> is the Primary catalog image. Upload between 6 and 7 high-resolution views.
           </p>
         </div>
 
         {/* Quick Help */}
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+        <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+          <Sparkles className="w-3.5 h-3.5 text-[#F4D06F]" />
           <span>Drag, reorder, or replace any slot</span>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="p-2.5 rounded-xl bg-red-50 text-red-700 text-xs border border-red-200 flex items-center gap-2">
+        <div className="p-2.5 rounded-xl bg-red-950/40 text-red-300 text-xs border border-red-500/30 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -162,38 +162,38 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
           return (
             <div
               key={`slot-${index}`}
-              className={`relative flex flex-col justify-between rounded-xl border-2 transition-all p-2 bg-white ${
+              className={`relative flex flex-col justify-between rounded-xl border-2 transition-all p-2 bg-[#121216] ${
                 isPrimary
-                  ? "border-red-500 ring-2 ring-red-500/10 shadow-xs"
+                  ? "border-[#E53935] ring-2 ring-[#E53935]/15 shadow-xs"
                   : imageUrl
-                  ? "border-slate-300 shadow-2xs"
-                  : "border-dashed border-slate-300 bg-slate-50/50"
+                  ? "border-neutral-700 shadow-2xs"
+                  : "border-dashed border-neutral-700 bg-[#0B0B0F]/60"
               }`}
             >
               {/* Slot Tag */}
               <div className="flex items-center justify-between mb-1.5">
                 <span className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded ${
                   isPrimary 
-                    ? "bg-red-600 text-white" 
-                    : "bg-slate-200 text-slate-700"
+                    ? "bg-[#E53935] text-white" 
+                    : "bg-[#18181D] text-neutral-300 border border-neutral-800"
                 }`}>
                   Image {slotNumber}
                 </span>
 
                 {isPrimary && (
-                  <span className="text-[9px] font-bold text-red-600 flex items-center gap-0.5">
-                    <Star className="w-2.5 h-2.5 fill-red-600" />
+                  <span className="text-[9px] font-bold text-[#F4D06F] flex items-center gap-0.5">
+                    <Star className="w-2.5 h-2.5 fill-[#F4D06F]" />
                     Primary
                   </span>
                 )}
               </div>
 
               {/* Slot Visual / Preview */}
-              <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-slate-100 flex items-center justify-center border border-slate-200">
+              <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[#111] flex items-center justify-center border border-neutral-800">
                 {isUploading ? (
                   <div className="flex flex-col items-center justify-center gap-1">
-                    <RefreshCw className="w-5 h-5 text-red-600 animate-spin" />
-                    <span className="text-[9px] text-slate-500 font-bold">Uploading...</span>
+                    <RefreshCw className="w-5 h-5 text-[#E53935] animate-spin" />
+                    <span className="text-[9px] text-neutral-400 font-bold">Uploading...</span>
                   </div>
                 ) : imageUrl ? (
                   <>
@@ -205,14 +205,14 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                         (e.target as HTMLElement).classList.add("opacity-40");
                       }}
                     />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
+                    <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
                       <button
                         type="button"
                         onClick={() => {
                           setTargetSlotForFile(index);
                           fileInputRef.current?.click();
                         }}
-                        className="p-1.5 bg-white text-slate-900 rounded-lg hover:bg-slate-100 cursor-pointer shadow-xs"
+                        className="p-1.5 bg-[#121216] border border-neutral-700 text-white rounded-lg hover:bg-[#18181D] cursor-pointer shadow-xs"
                         title="Replace Image"
                       >
                         <Upload className="w-3.5 h-3.5" />
@@ -220,7 +220,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                       <button
                         type="button"
                         onClick={() => handleClearSlot(index)}
-                        className="p-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 cursor-pointer shadow-xs"
+                        className="p-1.5 bg-[#E53935] text-white rounded-lg hover:bg-[#C62828] cursor-pointer shadow-xs"
                         title="Remove Image"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -229,8 +229,8 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                   </>
                 ) : (
                   <div className="flex flex-col items-center justify-center text-center p-2">
-                    <ImageIcon className="w-6 h-6 text-slate-300 mb-1" />
-                    <span className="text-[10px] text-slate-400 font-medium">Empty Slot</span>
+                    <ImageIcon className="w-6 h-6 text-neutral-600 mb-1" />
+                    <span className="text-[10px] text-neutral-500 font-medium">Empty Slot</span>
                   </div>
                 )}
               </div>
@@ -243,7 +243,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                       <button
                         type="button"
                         onClick={() => handleMakePrimary(index)}
-                        className="text-[9px] font-bold text-red-600 hover:underline cursor-pointer flex items-center gap-0.5"
+                        className="text-[9px] font-bold text-[#F4D06F] hover:underline cursor-pointer flex items-center gap-0.5"
                         title="Make this the Primary Image"
                       >
                         <Star className="w-2.5 h-2.5" />
@@ -256,7 +256,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                         <button
                           type="button"
                           onClick={() => handleMove(index, "up")}
-                          className="p-1 hover:bg-slate-100 text-slate-600 rounded cursor-pointer"
+                          className="p-1 hover:bg-[#18181D] text-neutral-400 hover:text-white rounded cursor-pointer"
                           title="Move Left/Up"
                         >
                           <ArrowUp className="w-3 h-3" />
@@ -266,7 +266,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                         <button
                           type="button"
                           onClick={() => handleMove(index, "down")}
-                          className="p-1 hover:bg-slate-100 text-slate-600 rounded cursor-pointer"
+                          className="p-1 hover:bg-[#18181D] text-neutral-400 hover:text-white rounded cursor-pointer"
                           title="Move Right/Down"
                         >
                           <ArrowDown className="w-3 h-3" />
@@ -282,7 +282,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                         setTargetSlotForFile(index);
                         fileInputRef.current?.click();
                       }}
-                      className="w-full py-1 px-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      className="w-full py-1 px-1.5 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
                     >
                       <Upload className="w-2.5 h-2.5" />
                       Upload
@@ -294,7 +294,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                         setActiveSlotInput(isInputActive ? null : index);
                         setUrlInputVal("");
                       }}
-                      className="w-full py-0.5 text-[9px] text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                      className="w-full py-0.5 text-[9px] text-neutral-400 hover:text-white underline cursor-pointer"
                     >
                       {isInputActive ? "Cancel URL" : "Paste URL"}
                     </button>
@@ -303,7 +303,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
 
                 {/* Direct URL Input Popup for Slot */}
                 {isInputActive && (
-                  <div className="pt-1 border-t border-slate-100">
+                  <div className="pt-1 border-t border-neutral-800">
                     <input
                       type="url"
                       placeholder="https://..."
@@ -315,12 +315,12 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                           handleSetSlotUrl(index, urlInputVal);
                         }
                       }}
-                      className="w-full text-[9px] font-mono px-2 py-1 rounded border border-slate-300 mb-1"
+                      className="w-full text-[9px] font-mono px-2 py-1 rounded bg-[#18181D] border border-neutral-700 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] mb-1"
                     />
                     <button
                       type="button"
                       onClick={() => handleSetSlotUrl(index, urlInputVal)}
-                      className="w-full py-0.5 bg-red-600 text-white text-[9px] font-bold rounded cursor-pointer"
+                      className="w-full py-0.5 bg-[#E53935] hover:bg-[#C62828] text-white text-[9px] font-bold rounded cursor-pointer"
                     >
                       Apply URL
                     </button>

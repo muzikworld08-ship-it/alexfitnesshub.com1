@@ -336,7 +336,7 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex flex-col items-center">
-            <div className="w-full max-w-4xl bg-slate-50 rounded-[2.5rem] border border-slate-200 p-6 sm:p-10 lg:p-12 shadow-xl flex flex-col justify-center items-center text-center text-slate-900 relative">
+            <div className="w-full max-w-4xl bg-[#121216] rounded-[2rem] border border-neutral-800 p-6 sm:p-10 lg:p-12 shadow-2xl flex flex-col justify-center items-center text-center text-white relative">
               <div className="relative min-h-[340px] sm:min-h-[260px] md:min-h-[220px] lg:min-h-[180px] w-full">
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === currentSlide;
@@ -349,37 +349,37 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
                           : "opacity-0 translate-y-4 scale-98 absolute inset-0 pointer-events-none"
                       }`}
                     >
-                      <span className="text-[10px] font-mono font-black tracking-[0.25em] text-white uppercase bg-[#D32F2F] px-4 py-1.5 rounded-full inline-block shadow-md">
+                      <span className="text-[10px] font-mono font-black tracking-[0.25em] text-[#D4AF37] uppercase inline-block">
                         {slide.eyebrow}
                       </span>
 
                       <h1 className="text-3xl sm:text-4xl md:text-5xl font-sans font-black tracking-tight leading-tight uppercase select-none">
-                        <span className="bg-gradient-to-r from-red-600 to-amber-500 bg-clip-text text-transparent">
+                        <span className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] bg-clip-text text-transparent">
                           {slide.wordOne}
                         </span>{" "}
-                        <span className="text-slate-950">
+                        <span className="text-white">
                           {slide.wordTwo}
                         </span>
                       </h1>
 
-                      <p className="text-xs sm:text-sm text-slate-700 max-w-2xl leading-relaxed font-sans font-semibold">
+                      <p className="text-xs sm:text-sm text-neutral-300 max-w-2xl leading-relaxed font-sans font-medium">
                         {slide.desc}
                       </p>
 
                       <div className="flex flex-wrap justify-center gap-4 pt-1">
                         <motion.button
-                          whileHover={{ scale: 1.05, y: -2, boxShadow: "0 10px 20px rgba(211,47,47,0.4)" }}
-                          whileTap={{ scale: 0.95 }}
+                          whileHover={{ scale: 1.03, y: -1 }}
+                          whileTap={{ scale: 0.97 }}
                           onClick={() => setView("library")}
-                          className="px-6 py-3 bg-[#D32F2F] hover:bg-[#B71C1C] text-white font-sans font-extrabold text-xs uppercase rounded-full shadow-lg transition-all duration-200 cursor-pointer"
+                          className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-extrabold text-xs uppercase rounded-xl shadow-lg transition-all duration-200 cursor-pointer"
                         >
                           Start Training
                         </motion.button>
                         <motion.button
-                          whileHover={{ scale: 1.05, y: -2, boxShadow: "0 10px 20px rgba(0,0,0,0.05)" }}
-                          whileTap={{ scale: 0.95 }}
+                          whileHover={{ scale: 1.03, y: -1 }}
+                          whileTap={{ scale: 0.97 }}
                           onClick={() => setView("pricing")}
-                          className="px-6 py-3 bg-white hover:bg-slate-50 text-slate-900 font-sans font-black text-xs uppercase rounded-full border border-slate-200 shadow-md transition-all duration-200 cursor-pointer"
+                          className="px-6 py-3 bg-[#18181D] hover:bg-neutral-800 text-white font-sans font-black text-xs uppercase rounded-xl border border-[#D4AF37]/40 shadow-md transition-all duration-200 cursor-pointer"
                         >
                           View Pricing
                         </motion.button>
@@ -390,7 +390,7 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
               </div>
 
               {/* Carousel Navigation Mechanics */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8 pt-6 border-t border-slate-200 w-full">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8 pt-6 border-t border-neutral-800 w-full">
                 <div className="flex items-center gap-3">
                   {HERO_SLIDES.map((_, idx) => (
                     <button
@@ -398,8 +398,8 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
                       onClick={() => setCurrentSlide(idx)}
                       className={`transition-all duration-300 cursor-pointer ${
                         idx === currentSlide
-                          ? "bg-[#D32F2F] w-8 h-2 rounded-full shadow-[0_0_10px_rgba(211,47,47,0.4)]"
-                          : "bg-slate-300 w-3 h-2 rounded-full hover:bg-slate-400"
+                          ? "bg-[#E53935] w-8 h-2 rounded-full shadow-[0_0_10px_rgba(229,57,53,0.45)]"
+                          : "bg-neutral-700 w-3 h-2 rounded-full hover:bg-neutral-500"
                       }`}
                       aria-label={`Go to slide ${idx + 1}`}
                     />
@@ -409,14 +409,14 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handlePrevSlide}
-                    className="p-3 rounded-full bg-white text-slate-800 hover:bg-[#D32F2F] hover:text-white transition-colors duration-200 shadow-sm cursor-pointer border border-slate-200"
+                    className="p-3 rounded-xl bg-[#18181D] text-white hover:bg-[#E53935] transition-colors duration-200 shadow-sm cursor-pointer border border-neutral-800"
                     aria-label="Previous slide"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button
                     onClick={handleNextSlide}
-                    className="p-3 rounded-full bg-white text-slate-800 hover:bg-[#D32F2F] hover:text-white transition-colors duration-200 shadow-sm cursor-pointer border border-slate-200"
+                    className="p-3 rounded-xl bg-[#18181D] text-white hover:bg-[#E53935] transition-colors duration-200 shadow-sm cursor-pointer border border-neutral-800"
                     aria-label="Next slide"
                   >
                     <ArrowRight className="w-5 h-5" />
@@ -429,7 +429,7 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
       </section>
 
       {/* 1.1 ELITE PERFORMANCE GALLERY & DEMONSTRATION */}
-      <section id="elite-gallery-segment" className="py-16 bg-background border-b border-border">
+      <section id="elite-gallery-segment" className="py-16 bg-black border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -440,17 +440,17 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 relative w-full flex flex-col justify-center">
               <div className="mb-4 text-left">
-                <span className="text-[9px] font-mono font-black tracking-widest text-[#D32F2F] uppercase bg-red-50 px-2.5 py-1 rounded-full">
+                <span className="text-[10px] font-mono font-black tracking-widest text-[#E53935] uppercase">
                   Elite Live Demonstration
                 </span>
-                <h3 className="text-xl font-sans font-black text-slate-900 uppercase mt-2">
+                <h3 className="text-xl font-sans font-black text-white uppercase mt-1.5">
                   Alex Fitness Hub Live Session
                 </h3>
-                <p className="text-xs text-slate-600 mt-1">
+                <p className="text-xs text-neutral-400 mt-1">
                   Witness real-time training biomechanics and dynamic feedback in action.
                 </p>
               </div>
-              <div className="relative w-full aspect-[16/10] rounded-3xl p-2 bg-gradient-to-tr from-[#D4AF37] to-amber-500 shadow-xl group overflow-hidden border border-slate-200">
+              <div className="relative w-full aspect-[16/10] rounded-3xl p-2 bg-gradient-to-tr from-[#D4AF37] to-amber-500 shadow-xl group overflow-hidden border border-[#D4AF37]/40">
                 <div className="w-full h-full rounded-[1.4rem] overflow-hidden bg-black relative">
                   <OptimizedImage
                     src="https://builtwithscience.com/wp-content/uploads/2026/01/F3-8.webp"
@@ -473,13 +473,13 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
 
             <div className="lg:col-span-6 flex flex-col justify-center">
               <div className="mb-4 text-left">
-                <span className="text-[9px] font-mono font-black tracking-widest text-[#D4AF37] uppercase bg-amber-50 px-2.5 py-1 rounded-full">
+                <span className="text-[10px] font-mono font-black tracking-widest text-[#D4AF37] uppercase">
                   Specialization Spotlights
                 </span>
-                <h3 className="text-xl font-sans font-black text-slate-900 uppercase mt-2">
+                <h3 className="text-xl font-sans font-black text-white uppercase mt-1.5">
                   Training & Nutrition Curriculums
                 </h3>
-                <p className="text-xs text-slate-600 mt-1">
+                <p className="text-xs text-neutral-400 mt-1">
                   Explore our core visual pillars from the active training guide programs.
                 </p>
               </div>
@@ -490,10 +490,10 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
                     whileHover={{ y: -2, scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     key={idx}
-                    className={`rounded-2xl overflow-hidden border transition-all duration-150 relative group bg-slate-100 h-40 cursor-pointer shadow-sm ${
+                    className={`rounded-2xl overflow-hidden border transition-all duration-150 relative group bg-[#121216] h-40 cursor-pointer shadow-sm ${
                       idx === currentSlide
-                        ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/50 shadow-md"
-                        : "border-slate-200 opacity-85"
+                        ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/40 shadow-md"
+                        : "border-neutral-800 opacity-85"
                     }`}
                     onClick={() => setCurrentSlide(idx)}
                   >
@@ -501,20 +501,20 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
                       src={slide.imageUrl}
                       alt={slide.eyebrow}
                       aspectRatio="16/9"
-                      className="w-full h-full object-cover transition-transform duration-150 filter brightness-110 will-change-transform"
+                      className="w-full h-full object-cover transition-transform duration-150 filter brightness-105 will-change-transform"
                     />
 
-                    <div className="absolute inset-x-0 bottom-0 p-2 bg-white/95 backdrop-blur-xs border-t border-slate-100 text-left">
-                      <p className="text-[8px] font-mono font-black tracking-widest text-[#D32F2F] uppercase">
+                    <div className="absolute inset-x-0 bottom-0 p-2.5 bg-black/90 backdrop-blur-xs border-t border-neutral-800 text-left">
+                      <p className="text-[8px] font-mono font-black tracking-widest text-[#E53935] uppercase">
                         {slide.wordOne}
                       </p>
-                      <h4 className="text-[11px] font-sans font-black text-slate-900 uppercase mt-0.5 leading-tight">
+                      <h4 className="text-[11px] font-sans font-black text-white uppercase mt-0.5 leading-tight">
                         {slide.wordTwo} Suite
                       </h4>
                     </div>
 
                     {idx === currentSlide && (
-                      <span className="absolute top-2 right-2 text-[8px] font-mono font-black tracking-wider text-white bg-[#D4AF37] px-2 py-0.5 rounded-full uppercase">
+                      <span className="absolute top-2 right-2 text-[8px] font-mono font-black tracking-wider text-black bg-[#D4AF37] px-2 py-0.5 rounded-md uppercase">
                         Active
                       </span>
                     )}
@@ -522,19 +522,19 @@ const HomeHeroAndSpotlight = React.memo(function HomeHeroAndSpotlight({ setView 
                 ))}
               </div>
 
-              <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left">
-                <div className="flex items-center justify-between">
-                  <span className="text-[8px] font-mono font-black text-[#D32F2F] bg-red-50 px-2 py-0.5 rounded uppercase">
+              <div className="mt-4 p-4 rounded-2xl bg-[#121216] border border-neutral-800 text-left">
+                <div className="flex items-center justify-between gap-2 text-[9px] font-mono font-black uppercase">
+                  <span className="text-[#E53935]">
                     {HERO_SLIDES[currentSlide]?.eyebrow || "PHYSIQUE SPECIALIZATION"}
                   </span>
-                  <span className="text-[8px] font-mono font-black tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full uppercase">
+                  <span className="text-[#D4AF37] tracking-wider">
                     PRO CLINICAL TRACKER
                   </span>
                 </div>
-                <h4 className="text-sm font-sans font-black text-slate-900 uppercase mt-2">
+                <h4 className="text-sm font-sans font-black text-white uppercase mt-2">
                   {HERO_SLIDES[currentSlide]?.wordOne || "FORGE"} {HERO_SLIDES[currentSlide]?.wordTwo || "ATHLETICISM"}
                 </h4>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
                   {HERO_SLIDES[currentSlide]?.desc || "Experience world-class body sculpting."}
                 </p>
               </div>
@@ -756,17 +756,17 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       )}
 
       {/* NEW PROMOTIONAL ADVERT BANNER - LIFESTYLE FITNESS ACADEMY */}
-      <section id="academy-promo-advert" className="py-8 bg-background border-b border-border">
+      <section id="academy-promo-advert" className="py-8 bg-black border-b border-neutral-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div 
             whileHover={{ y: -2 }}
-            className="bg-card rounded-3xl border border-border shadow-md overflow-hidden flex flex-col md:flex-row items-center justify-between p-6 sm:p-8 gap-8 text-left relative"
+            className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl overflow-hidden flex flex-col md:flex-row items-center justify-between p-6 sm:p-8 gap-8 text-left relative"
           >
             {/* Background absolute highlights */}
-            <div className="absolute top-0 right-0 w-24 h-24 bg-red-500/5 rounded-full filter blur-xl pointer-events-none" />
+            <div className="absolute top-0 right-0 w-24 h-24 bg-[#E53935]/10 rounded-full filter blur-xl pointer-events-none" />
             
             {/* Left side: Premium Image */}
-            <div className="w-full md:w-1/3 h-52 sm:h-60 rounded-2xl overflow-hidden relative shadow-inner shrink-0 bg-slate-100 border border-slate-150">
+            <div className="w-full md:w-1/3 h-52 sm:h-60 rounded-2xl overflow-hidden relative shadow-inner shrink-0 bg-[#18181D] border border-neutral-800">
               <img 
                 src="/images/lifestyle-academy-stretch.png" 
                 alt="Lifestyle Fitness Academy Stretching & Mobility Coaching"
@@ -777,7 +777,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                   (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_10_59%20PM.png";
                 }}
               />
-              <div className="absolute top-3 left-3 bg-red-600 text-white font-mono font-black text-[9px] uppercase tracking-wider px-3 py-1 rounded-full shadow-md">
+              <div className="absolute top-3 left-3 bg-[#E53935] text-white font-mono font-black text-[9px] uppercase tracking-wider px-3 py-1 rounded-md shadow-md">
                 Coaching Course
               </div>
             </div>
@@ -785,34 +785,34 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             {/* Middle: Content */}
             <div className="flex-grow space-y-4">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-red-50 text-red-600 text-[10px] font-black uppercase tracking-wider rounded-lg">
+                <div className="inline-flex items-center gap-1.5 text-[#D4AF37] text-[10px] font-black uppercase tracking-wider">
                   <Sparkles className="w-3.5 h-3.5" />
                   FREE TRIAL AVAILABLE
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-black uppercase text-slate-900 tracking-tight leading-tight">
+                <h3 className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight leading-tight">
                   LIFESTYLE FITNESS ACADEMY
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-600 font-semibold leading-relaxed max-w-xl">
-                  Learn to prevent and overcome modern health challenges. From <strong className="text-slate-900 uppercase font-bold">AI Desk Body Syndrome</strong> to <strong className="text-slate-900 uppercase font-bold">Sitting Disease</strong> and <strong className="text-slate-900 uppercase font-bold">Stress Burnout</strong>, build ironclad habits with Alex's structured corrective protocols.
+                <p className="text-xs sm:text-sm text-neutral-300 font-medium leading-relaxed max-w-xl">
+                  Learn to prevent and overcome modern health challenges. From <strong className="text-white uppercase font-bold">AI Desk Body Syndrome</strong> to <strong className="text-white uppercase font-bold">Sitting Disease</strong> and <strong className="text-white uppercase font-bold">Stress Burnout</strong>, build ironclad habits with Alex's structured corrective protocols.
                 </p>
               </div>
 
               {/* Quick Perks Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md pt-1">
-                <div className="flex items-center gap-2 text-xs text-slate-700 font-bold">
-                  <CheckCircle className="w-4 h-4 text-[#D32F2F] shrink-0" />
+                <div className="flex items-center gap-2 text-xs text-neutral-200 font-bold">
+                  <CheckCircle className="w-4 h-4 text-[#E53935] shrink-0" />
                   <span>10 Core Wellness Programs</span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-700 font-bold">
-                  <CheckCircle className="w-4 h-4 text-[#D32F2F] shrink-0" />
+                <div className="flex items-center gap-2 text-xs text-neutral-200 font-bold">
+                  <CheckCircle className="w-4 h-4 text-[#E53935] shrink-0" />
                   <span>Interactive Habit Sync</span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-700 font-bold">
-                  <CheckCircle className="w-4 h-4 text-[#D32F2F] shrink-0" />
+                <div className="flex items-center gap-2 text-xs text-neutral-200 font-bold">
+                  <CheckCircle className="w-4 h-4 text-[#E53935] shrink-0" />
                   <span>Adaptive Training Plans</span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-700 font-bold">
-                  <CheckCircle className="w-4 h-4 text-[#D32F2F] shrink-0" />
+                <div className="flex items-center gap-2 text-xs text-neutral-200 font-bold">
+                  <CheckCircle className="w-4 h-4 text-[#E53935] shrink-0" />
                   <span>Stretching Routines</span>
                 </div>
               </div>
@@ -822,12 +822,12 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             <div className="shrink-0 w-full md:w-auto flex flex-col items-center sm:items-start md:items-end gap-2">
               <button
                 onClick={() => setView("lifestyle-academy")}
-                className="w-full md:w-auto px-8 py-4 bg-[#D32F2F] hover:bg-[#B71C1C] text-white font-sans font-black text-xs uppercase rounded-full shadow-lg hover:shadow-red-500/20 hover:-translate-y-0.5 transition duration-200 cursor-pointer text-center whitespace-nowrap inline-flex items-center justify-center gap-2"
+                className="w-full md:w-auto px-8 py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase rounded-xl shadow-lg hover:-translate-y-0.5 transition duration-200 cursor-pointer text-center whitespace-nowrap inline-flex items-center justify-center gap-2"
               >
                 <span>ENTER THE ACADEMY</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <span className="text-[10px] text-slate-400 font-mono font-bold uppercase tracking-wider">
+              <span className="text-[10px] text-neutral-400 font-mono font-bold uppercase tracking-wider">
                 First 2 challenges 100% Free
               </span>
             </div>
@@ -998,10 +998,10 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 <div
                   key={product.id}
                   onClick={() => handleSelectProduct(product)}
-                  className="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col cursor-pointer text-slate-900 select-none"
+                  className="group bg-[#121216] rounded-2xl border border-neutral-800 overflow-hidden shadow-lg hover:border-[#D4AF37]/50 transition-all duration-300 flex flex-col cursor-pointer text-white select-none"
                 >
                   {/* Image Stage */}
-                  <div className="relative aspect-4/5 w-full bg-slate-100 overflow-hidden">
+                  <div className="relative aspect-4/5 w-full bg-[#18181D] overflow-hidden">
                     {/* Badges */}
                     <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
                       {product.badge && (
@@ -1010,7 +1010,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                         </span>
                       )}
                       {discountPercent && (
-                        <span className="px-2 py-0.5 bg-slate-900 text-white font-black text-[9px] uppercase tracking-wider rounded-md shadow-xs">
+                        <span className="px-2 py-0.5 bg-[#D4AF37] text-black font-black text-[9px] uppercase tracking-wider rounded-md shadow-xs">
                           -{discountPercent}%
                         </span>
                       )}
@@ -1024,7 +1024,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                           e.stopPropagation();
                           setStoreFlipState(prev => ({ ...prev, [product.id]: !prev[product.id] }));
                         }}
-                        className="absolute top-3 right-3 z-10 p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 shadow-md border border-slate-200 text-[9px] font-black uppercase flex items-center gap-1 cursor-pointer"
+                        className="absolute top-3 right-3 z-10 p-1.5 rounded-lg bg-black/80 hover:bg-black text-white shadow-md border border-neutral-700 text-[9px] font-black uppercase flex items-center gap-1 cursor-pointer"
                         title="Flip View"
                       >
                         <RotateCcw className="w-3 h-3" />
@@ -1042,8 +1042,8 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
                     {/* Quick View Bar */}
                     <div className="absolute inset-x-3 bottom-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                      <div className="w-full py-2 bg-slate-950 text-white rounded-xl text-xs font-black uppercase tracking-wider text-center shadow-md flex items-center justify-center gap-1.5 border border-white/10">
-                        <Eye className="w-3.5 h-3.5" />
+                      <div className="w-full py-2 bg-black/90 text-white rounded-xl text-xs font-black uppercase tracking-wider text-center shadow-md flex items-center justify-center gap-1.5 border border-neutral-700">
+                        <Eye className="w-3.5 h-3.5 text-[#D4AF37]" />
                         <span>Select & View Full Page</span>
                       </div>
                     </div>
@@ -1056,14 +1056,14 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                         <span className="font-black uppercase tracking-wider text-[#E53935]">
                           {product.category}
                         </span>
-                        <div className="flex items-center gap-1 font-bold text-slate-700">
-                          <Star className="w-3 h-3 text-amber-400 fill-current" />
+                        <div className="flex items-center gap-1 font-bold text-neutral-300">
+                          <Star className="w-3 h-3 text-[#D4AF37] fill-current" />
                           <span>{product.rating || 4.9}</span>
-                          <span className="text-slate-400 font-normal">({product.reviewsCount || 128})</span>
+                          <span className="text-neutral-500 font-normal">({product.reviewsCount || 128})</span>
                         </div>
                       </div>
 
-                      <h3 className="text-xs font-black text-slate-900 line-clamp-1 group-hover:text-red-600 transition-colors">
+                      <h3 className="text-xs font-black text-white line-clamp-1 group-hover:text-[#E53935] transition-colors">
                         {product.name}
                       </h3>
                     </div>
@@ -1084,8 +1084,8 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                                 }}
                                 className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase transition-all cursor-pointer border ${
                                   isSzActive
-                                    ? "bg-slate-900 text-white border-slate-900"
-                                    : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+                                    ? "bg-[#E53935] text-white border-[#E53935]"
+                                    : "bg-[#18181D] hover:bg-neutral-800 text-neutral-300 border-neutral-700"
                                 }`}
                               >
                                 {sz}
@@ -1096,14 +1096,14 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                       </div>
                     )}
 
-                    {/* Temu-style price & action */}
-                    <div className="pt-2 border-t border-slate-100 space-y-2">
+                    {/* Price & action */}
+                    <div className="pt-2 border-t border-neutral-800 space-y-2">
                       <div className="flex items-baseline justify-between">
-                        <div className="text-sm font-black text-[#E53935] font-mono">
+                        <div className="text-sm font-black text-[#D4AF37] font-mono">
                           ₦{product.price.toLocaleString()}
                         </div>
                         {product.originalPrice && product.originalPrice > product.price && (
-                          <span className="text-[10px] text-slate-400 line-through font-mono">
+                          <span className="text-[10px] text-neutral-500 line-through font-mono">
                             ₦{product.originalPrice.toLocaleString()}
                           </span>
                         )}
@@ -1116,9 +1116,9 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                           e.stopPropagation();
                           handleSelectProduct(product);
                         }}
-                        className="w-full py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1"
+                        className="w-full py-1.5 px-2 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 border border-neutral-800"
                       >
-                        <Eye className="w-3 h-3 text-[#E53935]" />
+                        <Eye className="w-3 h-3 text-[#D4AF37]" />
                         <span>Select & View Full Details</span>
                       </button>
 
@@ -1139,7 +1139,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                           className={`py-1.5 px-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 border ${
                             homeStoreAdded[product.id]
                               ? "bg-emerald-600 text-white border-emerald-600"
-                              : "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200"
+                              : "bg-[#18181D] hover:bg-neutral-800 text-white border-neutral-700"
                           }`}
                         >
                           {homeStoreAdded[product.id] ? (
@@ -1181,20 +1181,20 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
       {/* 1.15 OFFICIAL PRINTABLE PDF WORKBOOKS & NUTRITION GUIDES SHOWCASE - DISPLAY ONLY ADMIN UPLOADED PRODUCTS */}
       {visibleHomePdfProducts.length > 0 && (
-      <section id="printable-pdfs-showcase" className="py-10 sm:py-12 bg-white text-slate-900 border-b border-slate-200">
+      <section id="printable-pdfs-showcase" className="py-10 sm:py-12 bg-[#0B0B0F] text-white border-b border-neutral-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           {/* Section Header */}
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-600 text-[10px] font-black uppercase tracking-wider">
+              <div className="inline-flex items-center gap-2 text-[#D4AF37] text-[10px] font-black uppercase tracking-wider">
                 <FileText className="w-3.5 h-3.5" />
                 <span>Official Digital Workbooks & Stationery</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase tracking-tight text-slate-900">
-                PRINTABLE <span className="text-red-600">FITNESS & NUTRITION</span> PDFS
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase tracking-tight text-white">
+                PRINTABLE <span className="text-[#E53935]">FITNESS & NUTRITION</span> PDFS
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium max-w-xl">
+              <p className="text-xs sm:text-sm text-neutral-400 font-medium max-w-xl">
                 Master workout consistency and dietary discipline with high-resolution printable workbooks and journals. Includes personalized athlete cover dedication.
               </p>
             </div>
@@ -1203,7 +1203,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
               <button
                 type="button"
                 onClick={() => setView("printable-pdfs")}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 shadow-md"
+                className="px-5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 shadow-md"
               >
                 <span>Browse All Printable PDFs</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1212,32 +1212,32 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
           </div>
 
           {/* Value Highlights */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6 text-[11px] font-bold text-slate-700">
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6 text-[11px] font-bold text-neutral-300">
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#121216] border border-neutral-800">
+              <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
               <span>Instant Download Access</span>
             </div>
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#121216] border border-neutral-800">
+              <Sparkles className="w-4 h-4 text-[#D4AF37] shrink-0" />
               <span>Personalized Athlete Photo</span>
             </div>
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-              <FileText className="w-4 h-4 text-red-600 shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#121216] border border-neutral-800">
+              <FileText className="w-4 h-4 text-[#E53935] shrink-0" />
               <span>A4 / Tablet Printable High-Res</span>
             </div>
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-              <Shield className="w-4 h-4 text-blue-600 shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#121216] border border-neutral-800">
+              <Shield className="w-4 h-4 text-blue-400 shrink-0" />
               <span>Paystack Verified Checkout</span>
             </div>
           </div>
 
           {/* Showcase Cards Grid */}
           {isLoadingPdfs ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs font-mono text-slate-500">
+            <div className="p-8 text-center bg-[#121216] rounded-2xl border border-neutral-800 text-xs font-mono text-neutral-400">
               Loading active printable PDF workbooks...
             </div>
           ) : visibleHomePdfProducts.length === 0 ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs font-mono text-slate-500">
+            <div className="p-8 text-center bg-[#121216] rounded-2xl border border-neutral-800 text-xs font-mono text-neutral-400">
               No printable PDFs currently published. Check back soon for new editions!
             </div>
           ) : (
@@ -1246,9 +1246,9 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 <div
                   key={item.id}
                   onClick={() => setView("printable-pdfs")}
-                  className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col group"
+                  className="bg-[#121216] border border-neutral-800 rounded-2xl overflow-hidden shadow-lg hover:border-[#D4AF37]/50 transition-all duration-200 cursor-pointer flex flex-col group"
                 >
-                  <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                  <div className="relative aspect-[4/3] bg-[#18181D] overflow-hidden">
                     <img
                       src={item.coverImage || "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTRcusKrv90Cyvg9Ozf1KQ-MaOQwGXU7naDNeb6MdL2qItazaMhFr19kZE&s=10"}
                       alt={item.title}
@@ -1256,29 +1256,29 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                     />
                     <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
                       {item.requiresPersonalization && (
-                        <span className="bg-slate-950/90 text-amber-300 border border-amber-400/40 text-[9px] font-black uppercase px-2 py-0.5 rounded-full flex items-center gap-1 backdrop-blur-xs shadow-xs">
+                        <span className="bg-black/90 text-[#D4AF37] border border-[#D4AF37]/40 text-[9px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 backdrop-blur-xs shadow-xs">
                           <Sparkles className="w-2.5 h-2.5" />
                           Personalized
                         </span>
                       )}
                     </div>
-                    <div className="absolute top-2.5 right-2.5 bg-slate-900/80 text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded-md backdrop-blur-xs">
+                    <div className="absolute top-2.5 right-2.5 bg-black/80 text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded-md backdrop-blur-xs border border-neutral-700">
                       {item.pageCount || 50} Pgs
                     </div>
                   </div>
 
                   <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                     <div>
-                      <h3 className="text-sm font-black text-slate-900 group-hover:text-red-600 transition-colors">
+                      <h3 className="text-sm font-black text-white group-hover:text-[#E53935] transition-colors">
                         {item.title}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                      <p className="text-xs text-neutral-400 mt-1 line-clamp-2">
                         {item.shortDescription || item.fullDescription}
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-sm font-black text-slate-900 font-sans">
+                    <div className="pt-3 border-t border-neutral-800 flex items-center justify-between">
+                      <span className="text-sm font-black text-[#D4AF37] font-sans">
                         ₦{(item.priceNGN || 4500).toLocaleString()}
                       </span>
                       <button
@@ -1287,7 +1287,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                           e.stopPropagation();
                           setView("printable-pdfs");
                         }}
-                        className="py-1.5 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase transition-colors flex items-center gap-1"
+                        className="py-1.5 px-3 rounded-lg bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-bold uppercase transition-colors flex items-center gap-1"
                       >
                         <span>View PDF</span>
                         <ArrowRight className="w-3 h-3" />
@@ -1308,7 +1308,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
 
       {/* 1.2 THE SPECTACULAR CORE HD WORKOUT COACHING STREAM */}
-      <section id="hd-video-stream" className="py-20 bg-secondary border-b border-border">
+      <section id="hd-video-stream" className="py-20 bg-black border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -1318,24 +1318,24 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#D32F2F] uppercase bg-red-50 px-3.5 py-1.5 rounded-full inline-block">
+            <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#D4AF37] uppercase inline-block">
               HD WORKOUT PREVIEW
             </span>
-            <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-slate-900 uppercase">
-              ALEXFITNESSHUB <span className="text-[#D32F2F]">HD TRAINING STREAM</span>
+            <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-white uppercase">
+              ALEXFITNESSHUB <span className="text-[#E53935]">HD TRAINING STREAM</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B6B6B] max-w-lg mx-auto leading-relaxed font-sans">
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-lg mx-auto leading-relaxed font-sans">
               Examine real-time biomechanics under perfect studio lighting. Learn correct hip hinge depth, chest contraction lines, and eccentric deceleration ratios.
             </p>
-            <div className="h-1 w-16 bg-[#D32F2F] mx-auto mt-4" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-4" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
             
-            {/* The Massive Bright HD Video View (7/12 cols) */}
-            <div className="lg:col-span-8 bg-white rounded-3xl p-4 border border-gray-200 shadow-lg flex flex-col justify-between">
+            {/* The Massive HD Video View (8/12 cols) */}
+            <div className="lg:col-span-8 bg-[#121216] rounded-3xl p-4 border border-neutral-800 shadow-2xl flex flex-col justify-between">
               <div>
-                <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner border border-slate-100">
+                <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner border border-neutral-800">
                   <OptimizedImage
                     src="https://manofmany.com/_next/image?url=https%3A%2F%2Fapi.manofmany.com%2Fwp-content%2Fuploads%2F2023%2F08%2F14-Best-Dumbbell-Workouts-and-Exercises-For-a-Full-Body-Workout.jpg&w=1200&q=75"
                     alt="AlexFitnessHub HD Training Stream"
@@ -1343,15 +1343,13 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                     className="w-full h-full object-cover opacity-100"
                   />
 
-                  {/* Absolute Bright Overlays */}
-                  <div className="absolute top-4 left-4 bg-red-600 text-white text-[9px] font-sans font-black tracking-widest px-3 py-1 rounded-full uppercase shadow flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block animate-ping"></span>
+                  <div className="absolute top-4 left-4 bg-[#E53935] text-white text-[9px] font-sans font-black tracking-widest px-3 py-1 rounded-md uppercase shadow">
                     ACTIVE INSTRUCTOR FEED
                   </div>
 
-                  <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md p-3 rounded-xl border border-white/10 text-white text-[10px] space-y-1 text-left">
+                  <div className="absolute bottom-4 left-4 bg-black/80 backdrop-blur-md p-3 rounded-xl border border-neutral-800 text-white text-[10px] space-y-1 text-left">
                     <p className="font-black uppercase tracking-wider text-white">CURRENT FOCUS: SLOW LATERAL SHIFT</p>
-                    <div className="flex gap-4 font-mono text-[9px] text-gray-300">
+                    <div className="flex gap-4 font-mono text-[9px] text-neutral-300">
                       <span>TIME: 00:14 / 00:30</span>
                       <span>TEMPO: 3-0-1-1</span>
                     </div>
@@ -1359,88 +1357,88 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 </div>
 
                 <div className="mt-5 text-left space-y-2">
-                  <h3 className="text-lg font-sans font-black text-[#D32F2F] uppercase">
+                  <h3 className="text-lg font-sans font-black text-[#E53935] uppercase">
                     ECCENTRIC TENSION OVERVIEW: LATERAL CARDIO KETTLEBELL
                   </h3>
-                  <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans">
+                  <p className="text-xs text-neutral-300 leading-relaxed font-sans">
                     Watch the hips shift backward cleanly to maximize hamstring leverage and posterior chain load distribution. This specific form safely locks the lumbar spine to target core stabilization while accelerating local heart-rate fat oxidation.
                   </p>
                 </div>
               </div>
 
               {/* Form Calibration Markers */}
-              <div className="mt-6 pt-5 border-t border-gray-150 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
-                <div className="p-3 bg-red-50/50 rounded-xl border border-red-100/50 text-left">
-                  <span className="block text-[8px] font-sans font-black text-[#6B6B6B] uppercase tracking-wider">HEART RATE GOAL</span>
-                  <p className="text-sm font-sans font-black text-[#D32F2F] uppercase">135 - 155 BPM</p>
+              <div className="mt-6 pt-5 border-t border-neutral-800 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+                <div className="p-3 bg-[#18181D] rounded-xl border border-neutral-800 text-left">
+                  <span className="block text-[8px] font-sans font-black text-neutral-400 uppercase tracking-wider">HEART RATE GOAL</span>
+                  <p className="text-sm font-sans font-black text-[#E53935] uppercase">135 - 155 BPM</p>
                 </div>
-                <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-100 text-left">
-                  <span className="block text-[8px] font-sans font-black text-[#6B6B6B] uppercase tracking-wider">TARGET MUSCLE</span>
-                  <p className="text-sm font-sans font-black text-[#2E7D32] uppercase">VISCERAL GLUTE / CORES</p>
+                <div className="p-3 bg-[#18181D] rounded-xl border border-neutral-800 text-left">
+                  <span className="block text-[8px] font-sans font-black text-neutral-400 uppercase tracking-wider">TARGET MUSCLE</span>
+                  <p className="text-sm font-sans font-black text-emerald-400 uppercase">VISCERAL GLUTE / CORES</p>
                 </div>
-                <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-left">
-                  <span className="block text-[8px] font-sans font-black text-[#6B6B6B] uppercase tracking-wider">EST. FAT SHRED RATIO</span>
-                  <p className="text-sm font-sans font-black text-black uppercase">94% CAL / HR</p>
+                <div className="p-3 bg-[#18181D] rounded-xl border border-neutral-800 text-left">
+                  <span className="block text-[8px] font-sans font-black text-neutral-400 uppercase tracking-wider">EST. FAT SHRED RATIO</span>
+                  <p className="text-sm font-sans font-black text-[#D4AF37] uppercase">94% CAL / HR</p>
                 </div>
               </div>
 
             </div>
 
             {/* Sidebar Lift Channel Guide (4/12 cols) */}
-            <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-gray-200 shadow-sm flex flex-col justify-between">
+            <div className="lg:col-span-4 bg-[#121216] rounded-3xl p-6 border border-neutral-800 shadow-lg flex flex-col justify-between">
               <div className="space-y-4">
-                <h4 className="text-xs font-sans font-black uppercase text-[#D32F2F] tracking-wider pb-3 border-b border-gray-150 text-left">
+                <h4 className="text-xs font-sans font-black uppercase text-[#D4AF37] tracking-wider pb-3 border-b border-neutral-800 text-left">
                   RECOMMENDED HD LIFT CHANNELS
                 </h4>
                 
                 {/* Channel List */}
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-xl border border-[#C8E6C9] bg-[#E8F5E9] flex items-center gap-3 text-left">
-                    <div className="w-8 h-8 rounded-full bg-[#2E7D32] flex items-center justify-center text-white shrink-0">
+                  <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-950/30 flex items-center gap-3 text-left">
+                    <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-white shrink-0">
                       <Play className="w-3.5 h-3.5 text-white fill-current" />
                     </div>
                     <div>
-                      <p className="text-xs font-sans font-black uppercase text-[#2E7D32]">12-30-3 LIPOLYSIS WALK</p>
-                      <p className="text-[10px] text-emerald-800 leading-none mt-0.5">Cardio Zone 2 | Target Belly Adipose</p>
+                      <p className="text-xs font-sans font-black uppercase text-emerald-400">12-30-3 LIPOLYSIS WALK</p>
+                      <p className="text-[10px] text-emerald-200/80 leading-none mt-0.5">Cardio Zone 2 | Target Belly Adipose</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl border border-gray-200 hover:border-red-200 bg-white flex items-center gap-3 text-left transition cursor-pointer">
-                    <div className="w-8 h-8 rounded-full bg-slate-900 hover:bg-[#D32F2F] flex items-center justify-center text-white shrink-0">
+                  <div onClick={() => setView("workout-videos")} className="p-3.5 rounded-xl border border-neutral-800 hover:border-[#E53935]/50 bg-[#18181D] flex items-center gap-3 text-left transition cursor-pointer">
+                    <div className="w-8 h-8 rounded-full bg-black hover:bg-[#E53935] border border-neutral-700 flex items-center justify-center text-white shrink-0">
                       <Play className="w-3.5 h-3.5 text-white" />
                     </div>
                     <div>
-                      <p className="text-xs font-sans font-black uppercase text-black">CHEST FLYES ISOLATION</p>
-                      <p className="text-[10px] text-[#6B6B6B] leading-none mt-0.5">Continuous Cable Tension | 3s Hold</p>
+                      <p className="text-xs font-sans font-black uppercase text-white">CHEST FLYES ISOLATION</p>
+                      <p className="text-[10px] text-neutral-400 leading-none mt-0.5">Continuous Cable Tension | 3s Hold</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl border border-gray-200 hover:border-red-200 bg-white flex items-center gap-3 text-left transition cursor-pointer">
-                    <div className="w-8 h-8 rounded-full bg-slate-900 hover:bg-[#D32F2F] flex items-center justify-center text-white shrink-0">
+                  <div onClick={() => setView("workout-videos")} className="p-3.5 rounded-xl border border-neutral-800 hover:border-[#E53935]/50 bg-[#18181D] flex items-center gap-3 text-left transition cursor-pointer">
+                    <div className="w-8 h-8 rounded-full bg-black hover:bg-[#E53935] border border-neutral-700 flex items-center justify-center text-white shrink-0">
                       <Play className="w-3.5 h-3.5 text-white" />
                     </div>
                     <div>
-                      <p className="text-xs font-sans font-black uppercase text-black">LAT COLUMNS DEEP ROW</p>
-                      <p className="text-[10px] text-[#6B6B6B] leading-none mt-0.5">Rhomboid Flexion | Strict Elbow Sweep</p>
+                      <p className="text-xs font-sans font-black uppercase text-white">LAT COLUMNS DEEP ROW</p>
+                      <p className="text-[10px] text-neutral-400 leading-none mt-0.5">Rhomboid Flexion | Strict Elbow Sweep</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl border border-gray-200 hover:border-red-200 bg-white flex items-center gap-3 text-left transition cursor-pointer">
-                    <div className="w-8 h-8 rounded-full bg-slate-900 hover:bg-[#D32F2F] flex items-center justify-center text-white shrink-0">
+                  <div onClick={() => setView("workout-videos")} className="p-3.5 rounded-xl border border-neutral-800 hover:border-[#E53935]/50 bg-[#18181D] flex items-center gap-3 text-left transition cursor-pointer">
+                    <div className="w-8 h-8 rounded-full bg-black hover:bg-[#E53935] border border-neutral-700 flex items-center justify-center text-white shrink-0">
                       <Play className="w-3.5 h-3.5 text-white" />
                     </div>
                     <div>
-                      <p className="text-xs font-sans font-black uppercase text-black">DEPTH SQUATS ALIGNMENT</p>
-                      <p className="text-[10px] text-[#6B6B6B] leading-none mt-0.5">Full Hip Crease Clearance | Safe Quadriceps</p>
+                      <p className="text-xs font-sans font-black uppercase text-white">DEPTH SQUATS ALIGNMENT</p>
+                      <p className="text-[10px] text-neutral-400 leading-none mt-0.5">Full Hip Crease Clearance | Safe Quadriceps</p>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-6 border-t border-gray-150">
+              <div className="pt-6 border-t border-neutral-800">
                 <button
                   onClick={() => setView("workout-videos")}
-                  className="w-full py-3 bg-[#D32F2F] hover:bg-[#B71C1C] text-white font-sans font-black text-xs uppercase rounded-xl transition duration-200"
+                  className="w-full py-3 bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase rounded-xl transition duration-200 cursor-pointer"
                 >
                   EXPLORE FULL VIDEO ARCHIVE
                 </button>
@@ -1453,7 +1451,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 1.3 INTERACTIVE LIFESTYLE & EXERCISE DIRECTORY */}
-      <section id="lifestyle-exercise-directory" className="py-24 bg-background border-b border-border">
+      <section id="lifestyle-exercise-directory" className="py-24 bg-[#0B0B0F] border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -1463,16 +1461,16 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#6B6B6B] uppercase block">
+            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#D4AF37] uppercase block">
               NAVIGATIONAL HUB
             </span>
-            <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-slate-900 uppercase">
-              CHOOSE YOUR <span className="text-[#D32F2F]">ATHLETIC PATHWAY</span>
+            <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-white uppercase">
+              CHOOSE YOUR <span className="text-[#E53935]">ATHLETIC PATHWAY</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B6B6B] max-w-lg mx-auto leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-lg mx-auto leading-relaxed">
               Click on any directory target below to instantly redirect to targeted training libraries, nutrition macro profiles, or physical video walkthroughs.
             </p>
-            <div className="h-1 w-16 bg-[#D32F2F] mx-auto mt-3" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-3" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -1480,9 +1478,9 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             {/* CARD 1: EXERCISE LIBRARY */}
             <div 
               onClick={() => setView("library")}
-              className="group relative rounded-3xl overflow-hidden border border-gray-200 bg-white h-[340px] flex flex-col cursor-pointer shadow-sm hover:shadow-lg transition-all duration-300"
+              className="group relative rounded-3xl overflow-hidden border border-neutral-800 bg-[#121216] h-[340px] flex flex-col cursor-pointer shadow-lg hover:border-[#D4AF37]/50 transition-all duration-300"
             >
-              <div className="h-44 w-full overflow-hidden relative bg-slate-100 border-b border-gray-100">
+              <div className="h-44 w-full overflow-hidden relative bg-[#18181D] border-b border-neutral-800">
                 <OptimizedImage 
                   src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQCbe0AW9uRYSPjXXgL3nwdjYa1JzOdUvZEz3fxoDa8Qw&s=10" 
                   alt="Elite Exercise Library"
@@ -1490,20 +1488,20 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               </div>
-              <div className="p-5 flex-1 bg-white text-left flex flex-col justify-between">
+              <div className="p-5 flex-1 bg-[#121216] text-left flex flex-col justify-between">
                 <div className="space-y-1">
-                  <span className="text-[8px] font-sans font-black tracking-widest text-[#D32F2F] bg-red-50 px-2 py-0.5 rounded uppercase">
+                  <span className="text-[8px] font-sans font-black tracking-widest text-[#E53935] uppercase">
                     1,200+ DRILLS
                   </span>
-                  <h3 className="text-sm font-sans font-black text-slate-900 uppercase mt-1">
+                  <h3 className="text-sm font-sans font-black text-white uppercase mt-1">
                     EXERCISE LIBRARY
                   </h3>
-                  <p className="text-[10px] text-slate-600 leading-normal line-clamp-2">
+                  <p className="text-[10px] text-neutral-400 leading-normal line-clamp-2">
                     Complete muscle contraction drills, equipment targets, and slow tempo setups.
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] text-[#D32F2F] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
-                  EXPLORE DRILLS <ArrowRight className="w-3 h-3 text-[#D32F2F]" />
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#E53935] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
+                  EXPLORE DRILLS <ArrowRight className="w-3 h-3 text-[#E53935]" />
                 </span>
               </div>
             </div>
@@ -1511,9 +1509,9 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             {/* CARD 2: MEAL PLANS & LIFESTYLE */}
             <div 
               onClick={() => setView("nutrition")}
-              className="group relative rounded-3xl overflow-hidden border border-gray-200 bg-white h-[340px] flex flex-col cursor-pointer shadow-sm hover:shadow-lg transition-all duration-300"
+              className="group relative rounded-3xl overflow-hidden border border-neutral-800 bg-[#121216] h-[340px] flex flex-col cursor-pointer shadow-lg hover:border-[#D4AF37]/50 transition-all duration-300"
             >
-              <div className="h-44 w-full overflow-hidden relative bg-slate-100 border-b border-gray-100">
+              <div className="h-44 w-full overflow-hidden relative bg-[#18181D] border-b border-neutral-800">
                 <OptimizedImage 
                   src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSRaMrGT8LyvfZbPnJafBlhFFt_2Uu7bSoic5qq0Mikg-SxnSqkOvlxAR_1&s=10" 
                   alt="Macro & Meal Planner"
@@ -1521,20 +1519,20 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               </div>
-              <div className="p-5 flex-1 bg-white text-left flex flex-col justify-between">
+              <div className="p-5 flex-1 bg-[#121216] text-left flex flex-col justify-between">
                 <div className="space-y-1">
-                  <span className="text-[8px] font-sans font-black tracking-widest text-[#2E7D32] bg-emerald-50 px-2 py-0.5 rounded uppercase">
+                  <span className="text-[8px] font-sans font-black tracking-widest text-emerald-400 uppercase">
                     LOCAL INGREDIENTS
                   </span>
-                  <h3 className="text-sm font-sans font-black text-slate-900 uppercase mt-1">
+                  <h3 className="text-sm font-sans font-black text-white uppercase mt-1">
                     NUTRITION PORTAL
                   </h3>
-                  <p className="text-[10px] text-slate-600 leading-normal line-clamp-2">
+                  <p className="text-[10px] text-neutral-400 leading-normal line-clamp-2">
                     Calibrate plantains, beans, egg whites, and clean fish for macro targets.
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] text-[#D32F2F] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
-                  CALIBRATE DIET <ArrowRight className="w-3 h-3 text-[#D32F2F]" />
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#E53935] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
+                  CALIBRATE DIET <ArrowRight className="w-3 h-3 text-[#E53935]" />
                 </span>
               </div>
             </div>
@@ -1542,9 +1540,9 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             {/* CARD 3: BIOMECHANICAL VIDEOS */}
             <div 
               onClick={() => setView("workout-videos")}
-              className="group relative rounded-3xl overflow-hidden border border-gray-200 bg-white h-[340px] flex flex-col cursor-pointer shadow-sm hover:shadow-lg transition-all duration-300"
+              className="group relative rounded-3xl overflow-hidden border border-neutral-800 bg-[#121216] h-[340px] flex flex-col cursor-pointer shadow-lg hover:border-[#D4AF37]/50 transition-all duration-300"
             >
-              <div className="h-44 w-full overflow-hidden relative bg-slate-100 border-b border-gray-100">
+              <div className="h-44 w-full overflow-hidden relative bg-[#18181D] border-b border-neutral-800">
                 <OptimizedImage 
                   src="https://www.healthyads.com/wp-content/uploads/2025/10/Best-Gym-Advertisement-Examples-featured.webp" 
                   alt="Form Technique Videos"
@@ -1552,20 +1550,20 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               </div>
-              <div className="p-5 flex-1 bg-white text-left flex flex-col justify-between">
+              <div className="p-5 flex-1 bg-[#121216] text-left flex flex-col justify-between">
                 <div className="space-y-1">
-                  <span className="text-[8px] font-sans font-black tracking-widest text-[#D32F2F] bg-red-50 px-2 py-0.5 rounded uppercase">
+                  <span className="text-[8px] font-sans font-black tracking-widest text-[#D4AF37] uppercase">
                     HD VISUALS
                   </span>
-                  <h3 className="text-sm font-sans font-black text-slate-900 uppercase mt-1">
+                  <h3 className="text-sm font-sans font-black text-white uppercase mt-1">
                     TECHNIQUE SHOWCASE
                   </h3>
-                  <p className="text-[10px] text-slate-600 leading-normal line-clamp-2">
+                  <p className="text-[10px] text-neutral-400 leading-normal line-clamp-2">
                     0.5x slow-motion loops demonstrating exact eccentric biomechanics.
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] text-[#D32F2F] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
-                  LAUNCH CHANNEL <ArrowRight className="w-3 h-3 text-[#D32F2F]" />
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#E53935] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
+                  LAUNCH CHANNEL <ArrowRight className="w-3 h-3 text-[#E53935]" />
                 </span>
               </div>
             </div>
@@ -1573,9 +1571,9 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             {/* CARD 4: GEMINI COACH CONSULT */}
             <div 
               onClick={() => setView("coach")}
-              className="group relative rounded-3xl overflow-hidden border border-gray-200 bg-white h-[340px] flex flex-col cursor-pointer shadow-sm hover:shadow-lg transition-all duration-300"
+              className="group relative rounded-3xl overflow-hidden border border-neutral-800 bg-[#121216] h-[340px] flex flex-col cursor-pointer shadow-lg hover:border-[#D4AF37]/50 transition-all duration-300"
             >
-              <div className="h-44 w-full overflow-hidden relative bg-slate-100 border-b border-gray-100">
+              <div className="h-44 w-full overflow-hidden relative bg-[#18181D] border-b border-neutral-800">
                 <OptimizedImage 
                   src="https://www.blenderbottle.com/cdn/shop/articles/Strategies_for_Success.jpg?v=1772976464&width=2048" 
                   alt="AI Coach Consultation"
@@ -1583,20 +1581,20 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               </div>
-              <div className="p-5 flex-1 bg-white text-left flex flex-col justify-between">
+              <div className="p-5 flex-1 bg-[#121216] text-left flex flex-col justify-between">
                 <div className="space-y-1">
-                  <span className="text-[8px] font-sans font-black tracking-widest text-[#2E7D32] bg-emerald-50 px-2 py-0.5 rounded uppercase">
+                  <span className="text-[8px] font-sans font-black tracking-widest text-emerald-400 uppercase">
                     GEMINI CALIBRATED
                   </span>
-                  <h3 className="text-sm font-sans font-black text-slate-900 uppercase mt-1">
+                  <h3 className="text-sm font-sans font-black text-white uppercase mt-1">
                     GEMINI AI CHAT
                   </h3>
-                  <p className="text-[10px] text-slate-600 leading-normal line-clamp-2">
+                  <p className="text-[10px] text-neutral-400 leading-normal line-clamp-2">
                     Acquire direct posture tuning, customized cardio plans, and meal corrections instantly.
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] text-[#D32F2F] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
-                  CHAT WITH COACH <ArrowRight className="w-3 h-3 text-[#D32F2F]" />
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#E53935] font-bold uppercase mt-2 group-hover:translate-x-1.5 transition-transform">
+                  CHAT WITH COACH <ArrowRight className="w-3 h-3 text-[#E53935]" />
                 </span>
               </div>
             </div>
@@ -1607,7 +1605,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 1.5 INTERACTIVE PLATFORM TECHNIQUE GUIDE */}
-      <section id="technique-walkthrough" className="py-24 bg-secondary border-b border-border">
+      <section id="technique-walkthrough" className="py-24 bg-black border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -1616,75 +1614,75 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-            <span className="text-[10px] font-mono font-bold tracking-[0.25em] text-[#C0392B] uppercase bg-[#C0392B]/10 px-3.5 py-1 rounded-full inline-block">
+            <span className="text-[10px] font-mono font-bold tracking-[0.25em] text-[#D4AF37] uppercase inline-block">
               MASTER YOUR MECHANICS
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-[#1C1C1C] uppercase">
-              How to Use <span className="text-[#C0392B]">AlexFitnessHub</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-white uppercase">
+              How to Use <span className="text-[#E53935]">AlexFitnessHub</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B6B6B] max-w-lg mx-auto leading-relaxed font-sans">
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-lg mx-auto leading-relaxed font-sans">
               Unlock the secrets of perfect lifting technique and whole-body biomechanical accuracy in three simple steps.
             </p>
-            <div className="h-1 w-16 bg-[#C0392B] mx-auto mt-4" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-4" />
           </div>
 
           <div className="grid md:grid-cols-3 gap-8 relative">
             
             {/* Step 1 */}
-            <div className="bg-white p-8 rounded-3xl border border-gray-200 relative shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between group">
-              <div className="absolute top-6 right-8 text-4xl font-black text-slate-100 font-mono group-hover:text-[#C0392B]/10 transition-colors font-sans">01</div>
+            <div className="bg-[#121216] p-8 rounded-3xl border border-neutral-800 relative shadow-lg hover:border-[#D4AF37]/40 transition-all duration-300 flex flex-col justify-between group">
+              <div className="absolute top-6 right-8 text-4xl font-black text-neutral-800 font-mono group-hover:text-[#E53935]/20 transition-colors font-sans">01</div>
               <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-[#C0392B]/5 text-[#C0392B] flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-[#E53935]/15 text-[#E53935] flex items-center justify-center border border-[#E53935]/30">
                   <Flame className="w-6 h-6" />
                 </div>
-                <h3 className="text-base font-black uppercase text-[#1C1C1C] tracking-tight font-display">Search for Exercises</h3>
-                <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
-                  Head over to our <strong>Workout Library</strong> to search and filter over 1,200+ specific kinesis exercises and muscle group isolation drills curated by our clinical experts.
+                <h3 className="text-base font-black uppercase text-white tracking-tight font-display">Search for Exercises</h3>
+                <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
+                  Head over to our <strong className="text-white">Workout Library</strong> to search and filter over 1,200+ specific kinesis exercises and muscle group isolation drills curated by our clinical experts.
                 </p>
               </div>
               <button 
                 onClick={() => setView("library")}
-                className="mt-6 w-full py-2.5 bg-slate-900 hover:bg-[#C0392B] text-white rounded-xl text-[10px] font-bold tracking-wider uppercase transition-colors font-mono cursor-pointer"
+                className="mt-6 w-full py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-[10px] font-bold tracking-wider uppercase transition-colors font-mono cursor-pointer"
               >
                 Go to Library
               </button>
             </div>
 
             {/* Step 2 */}
-            <div className="bg-white p-8 rounded-3xl border border-gray-200 relative shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between group">
-              <div className="absolute top-6 right-8 text-4xl font-black text-slate-100 font-mono group-hover:text-[#C0392B]/10 transition-colors font-sans">02</div>
+            <div className="bg-[#121216] p-8 rounded-3xl border border-neutral-800 relative shadow-lg hover:border-[#D4AF37]/40 transition-all duration-300 flex flex-col justify-between group">
+              <div className="absolute top-6 right-8 text-4xl font-black text-neutral-800 font-mono group-hover:text-[#D4AF37]/20 transition-colors font-sans">02</div>
               <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-[#D4AF37]/15 text-[#D4AF37] flex items-center justify-center border border-[#D4AF37]/30">
                   <Play className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-black uppercase text-[#1C1C1C] tracking-tight font-display">Study the Video Technique</h3>
-                <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
+                <h3 className="text-base font-black uppercase text-white tracking-tight font-display">Study the Video Technique</h3>
+                <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
                   Watch ultra-clear, high-definition motion loops demonstrating exact physical setup, muscle activation points, and tempo rules on our dedicated video page.
                 </p>
               </div>
               <button 
                 onClick={() => setView("workout-videos")}
-                className="mt-6 w-full py-2.5 bg-slate-900 hover:bg-sky-600 text-white rounded-xl text-[10px] font-bold tracking-wider uppercase transition-colors font-mono cursor-pointer"
+                className="mt-6 w-full py-2.5 bg-[#18181D] hover:bg-[#D4AF37] hover:text-black text-white border border-neutral-700 rounded-xl text-[10px] font-bold tracking-wider uppercase transition-colors font-mono cursor-pointer"
               >
                 Watch Videos
               </button>
             </div>
 
             {/* Step 3 */}
-            <div className="bg-white p-8 rounded-3xl border border-gray-200 relative shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between group">
-              <div className="absolute top-6 right-8 text-4xl font-black text-slate-100 font-mono group-hover:text-[#C0392B]/10 transition-colors font-sans">03</div>
+            <div className="bg-[#121216] p-8 rounded-3xl border border-neutral-800 relative shadow-lg hover:border-[#D4AF37]/40 transition-all duration-300 flex flex-col justify-between group">
+              <div className="absolute top-6 right-8 text-4xl font-black text-neutral-800 font-mono group-hover:text-emerald-500/20 transition-colors font-sans">03</div>
               <div className="space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
                   <CheckCircle className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-black uppercase text-[#1C1C1C] tracking-tight font-display">Lock Form & Track Progress</h3>
-                <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
+                <h3 className="text-base font-black uppercase text-white tracking-tight font-display">Lock Form & Track Progress</h3>
+                <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
                   Apply advanced coaching tips during your lifting sessions. Save exercises, monitor slow eccentric phases, and track training targets in real-time.
                 </p>
               </div>
               <button 
                 onClick={() => setView("saved-exercises")}
-                className="mt-6 w-full py-2.5 bg-slate-900 hover:bg-emerald-600 text-white rounded-xl text-[10px] font-bold tracking-wider uppercase transition-colors font-mono cursor-pointer"
+                className="mt-6 w-full py-2.5 bg-[#18181D] hover:bg-emerald-600 text-white border border-neutral-700 rounded-xl text-[10px] font-bold tracking-wider uppercase transition-colors font-mono cursor-pointer"
               >
                 Saved Exercises
               </button>
@@ -1695,7 +1693,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 2. ALTERNATING ROW SECTIONS: CLINICAL METHODOLOGY */}
-      <section id="why-choose-us" className="py-24 bg-background border-b border-border">
+      <section id="why-choose-us" className="py-24 bg-[#0B0B0F] border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -1705,26 +1703,26 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-2xl mx-auto mb-20 space-y-2">
-            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#6B6B6B] uppercase block">
+            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#D4AF37] uppercase block">
               CLINICAL STANDARDS
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-[#1C1C1C] uppercase">
-              REVOLUTIONIZING <span className="text-[#C0392B]">PERFORMANCE</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-white uppercase">
+              REVOLUTIONIZING <span className="text-[#E53935]">PERFORMANCE</span>
             </h2>
-            <div className="h-1 w-16 bg-[#C0392B] mx-auto mt-3" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-3" />
           </div>
 
           <div className="space-y-20">
             {/* Row 1: Red Icon, Right Text */}
             <div className="flex flex-col md:flex-row items-center gap-8 md:gap-16">
-              <div className="w-20 h-20 rounded-full bg-[#C0392B] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#C0392B]/10">
+              <div className="w-20 h-20 rounded-full bg-[#E53935] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#E53935]/20">
                 <Flame className="w-10 h-10 text-white" />
               </div>
               <div className="space-y-3 text-center md:text-left">
-                <h3 className="text-xl font-display font-black text-[#1C1C1C] uppercase tracking-tight">
-                  1,200+ <span className="text-[#C0392B]">Kinesis Blueprints</span>
+                <h3 className="text-xl font-display font-black text-white uppercase tracking-tight">
+                  1,200+ <span className="text-[#E53935]">Kinesis Blueprints</span>
                 </h3>
-                <p className="text-sm text-[#6B6B6B] leading-relaxed font-sans">
+                <p className="text-sm text-neutral-400 leading-relaxed font-sans">
                   Deploy targeted kinesis movements charted with high-resolution anatomical guides, custom equipment splits, and precise intensity thresholds. Perfect for breaking physical plateaus.
                 </p>
               </div>
@@ -1732,14 +1730,14 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
             {/* Row 2: Dark Charcoal Icon, Left Text (Alternating) */}
             <div className="flex flex-col md:flex-row-reverse items-center gap-8 md:gap-16">
-              <div className="w-20 h-20 rounded-full bg-[#1C1C1C] text-white flex items-center justify-center shrink-0 shadow-lg">
-                <Zap className="w-10 h-10 text-[#C0392B]" />
+              <div className="w-20 h-20 rounded-full bg-[#18181D] border border-[#D4AF37]/40 text-white flex items-center justify-center shrink-0 shadow-lg">
+                <Zap className="w-10 h-10 text-[#D4AF37]" />
               </div>
               <div className="space-y-3 text-center md:text-left">
-                <h3 className="text-xl font-display font-black text-[#1C1C1C] uppercase tracking-tight">
-                  Gemini <span className="text-[#C0392B]">Diet Calibration</span>
+                <h3 className="text-xl font-display font-black text-white uppercase tracking-tight">
+                  Gemini <span className="text-[#E53935]">Diet Calibration</span>
                 </h3>
-                <p className="text-sm text-[#6B6B6B] leading-relaxed font-sans">
+                <p className="text-sm text-neutral-400 leading-relaxed font-sans">
                   Our secure server-side systems understand localized African staples (plantains, boiled yams, beans, fish indexes) and calibrate them perfectly matching your physical weight targets.
                 </p>
               </div>
@@ -1747,14 +1745,14 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
             {/* Row 3: Red Icon, Right Text (Alternating) */}
             <div className="flex flex-col md:flex-row items-center gap-8 md:gap-16">
-              <div className="w-20 h-20 rounded-full bg-[#C0392B] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#C0392B]/10">
+              <div className="w-20 h-20 rounded-full bg-[#E53935] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#E53935]/20">
                 <Shield className="w-10 h-10 text-white" />
               </div>
               <div className="space-y-3 text-center md:text-left">
-                <h3 className="text-xl font-display font-black text-[#1C1C1C] uppercase tracking-tight">
-                  Industrial-Grade <span className="text-[#C0392B]">Account Security</span>
+                <h3 className="text-xl font-display font-black text-white uppercase tracking-tight">
+                  Industrial-Grade <span className="text-[#E53935]">Account Security</span>
                 </h3>
-                <p className="text-sm text-[#6B6B6B] leading-relaxed font-sans">
+                <p className="text-sm text-neutral-400 leading-relaxed font-sans">
                   Seamless premium subscription activations guarded by standard enterprise security. Cancel, extend, or alter settings instantly with total transparent local management.
                 </p>
               </div>
@@ -1765,7 +1763,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 3. SHOWCASE OF CATEGORIES SECTION */}
-      <section id="categories-segment" className="py-24 bg-secondary border-b border-border">
+      <section id="categories-segment" className="py-24 bg-black border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -1775,49 +1773,49 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#6B6B6B] uppercase block">
+            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#D4AF37] uppercase block">
               PHYSIQUE INDEX
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-[#1C1C1C] uppercase">
-              TRAINING <span className="text-[#C0392B]">SPECIALIZATION</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-white uppercase">
+              TRAINING <span className="text-[#E53935]">SPECIALIZATION</span>
             </h2>
-            <div className="h-1 w-16 bg-[#C0392B] mx-auto mt-3" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-3" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {workoutCategories.map((cat) => (
               <div 
                 key={cat.id}
-                className="group relative rounded-2xl overflow-hidden border border-gray-200 bg-white shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between h-[360px]"
+                className="group relative rounded-2xl overflow-hidden border border-neutral-800 bg-[#121216] shadow-lg hover:border-[#D4AF37]/50 transition-all duration-300 flex flex-col justify-between h-[360px]"
               >
-                 <div className="h-44 w-full overflow-hidden relative">
+                 <div className="h-44 w-full overflow-hidden relative bg-[#18181D]">
                    <OptimizedImage 
                      src={cat.image} 
                      alt={cat.title}
                      aspectRatio="16/9"
-                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 filter brightness-110"
+                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 filter brightness-105"
                    />
-                   <span className="absolute top-3 left-3 bg-white/95 border border-slate-200 text-[#D32F2F] text-[9px] font-sans font-black tracking-wider px-2.5 py-1 rounded-md uppercase z-20 shadow-sm">
+                   <span className="absolute top-3 left-3 bg-black/90 border border-neutral-700 text-[#D4AF37] text-[9px] font-sans font-black tracking-wider px-2.5 py-1 rounded-md uppercase z-20 shadow-sm">
                      {cat.tag}
                    </span>
-                   <span className="absolute bottom-3 right-3 bg-[#D32F2F] text-white text-[10px] font-sans font-black px-2.5 py-1 rounded-md z-20 shadow-sm">
+                   <span className="absolute bottom-3 right-3 bg-[#E53935] text-white text-[10px] font-sans font-black px-2.5 py-1 rounded-md z-20 shadow-sm">
                      {cat.exercises}
                    </span>
                  </div>
 
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   <div className="space-y-1 text-left">
-                    <h4 className="font-display font-black text-sm text-[#1C1C1C] uppercase leading-snug">
+                    <h4 className="font-display font-black text-sm text-white uppercase leading-snug">
                       {cat.title}
                     </h4>
-                    <p className="text-xs text-[#6B6B6B] leading-normal line-clamp-2">
+                    <p className="text-xs text-neutral-400 leading-normal line-clamp-2">
                       {cat.desc}
                     </p>
                   </div>
 
                   <button
                     onClick={() => setView("library")}
-                    className="mt-4 w-full py-2.5 bg-[#1C1C1C] hover:bg-[#C0392B] text-white hover:text-white rounded-xl text-[10px] font-sans font-black uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-1"
+                    className="mt-4 w-full py-2.5 bg-[#18181D] hover:bg-[#E53935] text-white border border-neutral-800 rounded-xl text-[10px] font-sans font-black uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <span>Deploy Routine</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1831,7 +1829,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 3.5 CLINICALLY STRUCTURED TRAINING PROGRAMS & WHAT THEY DO */}
-      <section id="programs-curriculum" className="py-24 bg-[#FAFAFA] border-b border-border">
+      <section id="programs-curriculum" className="py-24 bg-[#0B0B0F] border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -1841,16 +1839,16 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           {/* Header */}
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#D32F2F] uppercase bg-red-50 border border-red-150 px-3.5 py-1.5 rounded-full inline-block">
+            <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#D4AF37] uppercase inline-block">
               COMPLETE ROADMAP DIRECTORY
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-[#1C1C1C] uppercase">
-              STRUCTURED PROGRAMS <span className="text-[#C0392B]">& HOW THEY WORK</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-white uppercase">
+              STRUCTURED PROGRAMS <span className="text-[#E53935]">& HOW THEY WORK</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B6B6B] max-w-2xl mx-auto leading-relaxed font-sans font-normal">
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl mx-auto leading-relaxed font-sans font-normal">
               Every body has distinct physiological demands. Explore our certified curriculums designed to eliminate guesswork, accelerate fat oxidation, and build lasting strength safely.
             </p>
-            <div className="h-1 w-16 bg-[#C0392B] mx-auto mt-4" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-4" />
           </div>
 
           {/* Programs Grid */}
@@ -1982,17 +1980,17 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
               return (
                 <div
                   key={program.id}
-                  className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between group hover:border-[#D32F2F]/40 text-left"
+                  className="bg-[#121216] rounded-3xl border border-neutral-800 overflow-hidden shadow-lg hover:border-[#D4AF37]/50 transition-all duration-300 flex flex-col justify-between group text-left"
                 >
                   <div className="p-6 sm:p-7 space-y-5">
                     {/* Program Meta Header Bar */}
-                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                    <div className="flex items-center justify-between gap-2 border-b border-neutral-800 pb-4">
                       <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-1 rounded-md text-[9px] font-mono font-black uppercase tracking-wider bg-slate-100 text-[#1C1C1C] border border-slate-200">
+                        <span className="px-2.5 py-1 rounded-md text-[9px] font-mono font-black uppercase tracking-wider bg-[#18181D] text-neutral-300 border border-neutral-700">
                           {program.category}
                         </span>
                         {program.isPremium ? (
-                          <span className="px-2 py-1 rounded-md text-[9px] font-mono font-black uppercase tracking-wider bg-[#D32F2F] text-white flex items-center gap-1 shadow-xs">
+                          <span className="px-2 py-1 rounded-md text-[9px] font-mono font-black uppercase tracking-wider bg-[#E53935] text-white flex items-center gap-1 shadow-xs">
                             <Crown className="w-3 h-3 fill-current" />
                             Premium
                           </span>
@@ -2006,17 +2004,17 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                       {(() => {
                         const dur = programDurations.get(program.id) || calculateProgramWorkoutDuration(program.id, exercises);
                         return (
-                          <div className="flex items-center gap-2 text-slate-500 font-mono text-[10px]" title={dur.calculationSummary}>
-                            <span className="font-bold flex items-center gap-1 text-slate-800">
-                              <Clock className="w-3.5 h-3.5 text-[#D32F2F]" />
+                          <div className="flex items-center gap-2 text-neutral-400 font-mono text-[10px]" title={dur.calculationSummary}>
+                            <span className="font-bold flex items-center gap-1 text-white">
+                              <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
                               {dur.formatted}
                             </span>
                             <span>•</span>
-                            <span className="font-bold text-[#D32F2F]">
+                            <span className="font-bold text-[#E53935]">
                               {dur.totalSets} Sets
                             </span>
                             <span>•</span>
-                            <span className="font-bold uppercase text-slate-600">
+                            <span className="font-bold uppercase text-neutral-400">
                               {program.difficulty}
                             </span>
                           </div>
@@ -2026,26 +2024,26 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
                     {/* Program Title */}
                     <div className="space-y-1.5">
-                      <h4 className="font-display font-black text-xl text-[#1C1C1C] uppercase leading-tight group-hover:text-[#D32F2F] transition-colors">
+                      <h4 className="font-display font-black text-xl text-white uppercase leading-tight group-hover:text-[#E53935] transition-colors">
                         {program.name}
                       </h4>
-                      <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
+                      <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
                         {program.description}
                       </p>
                     </div>
 
                     {/* Primary Outcomes & Benefits Section */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-                      <div className="flex items-center gap-1.5 text-[#D32F2F] text-[10px] font-mono font-black uppercase tracking-wider">
+                    <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3">
+                      <div className="flex items-center gap-1.5 text-[#D4AF37] text-[10px] font-mono font-black uppercase tracking-wider">
                         <Target className="w-3.5 h-3.5" />
                         <span>Primary Outcomes & Benefits</span>
                       </div>
-                      <ul className="space-y-2 text-xs text-slate-700 font-sans">
+                      <ul className="space-y-2 text-xs text-neutral-300 font-sans">
                         {currentBenefits.map((b, idx) => (
                           <li key={idx} className="flex items-start gap-2">
-                            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                             <span className="leading-snug">
-                              <strong className="text-slate-900 font-bold">{b.label}:</strong> {b.desc}
+                              <strong className="text-white font-bold">{b.label}:</strong> {b.desc}
                             </span>
                           </li>
                         ))}
@@ -2054,20 +2052,20 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
                     {/* Curriculum Structure Phased Rotations */}
                     <div className="space-y-1.5 pt-1">
-                      <div className="text-[10px] font-mono text-slate-400 font-bold uppercase">
+                      <div className="text-[10px] font-mono text-neutral-400 font-bold uppercase">
                         Curriculum Structure ({totalDays} Phased Rotations):
                       </div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-neutral-300">
                         {(program.schedule || []).slice(0, 3).map((sch, sIdx) => (
                           <span
                             key={sIdx}
-                            className="px-2 py-0.5 rounded-md bg-slate-100 text-[9px] font-mono text-slate-600 border border-slate-200/60"
+                            className="px-2 py-0.5 rounded-md bg-[#18181D] text-neutral-300 border border-neutral-800"
                           >
                             {(sch.focus || sch.day || "Day").split(":")[0]}
                           </span>
                         ))}
                         {totalDays > 3 && (
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[9px] font-mono text-slate-400">
+                          <span className="px-2 py-0.5 rounded-md bg-[#18181D] text-neutral-500 border border-neutral-800">
                             +{totalDays - 3} more phases
                           </span>
                         )}
@@ -2095,8 +2093,8 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                       }}
                       className={`w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm ${
                         isBellyFat || program.id === "belly_fat_shred"
-                          ? "bg-[#D32F2F] hover:bg-[#B71C1C] text-white shadow-[#D32F2F]/20"
-                          : "bg-[#1C1C1C] hover:bg-[#C0392B] text-white"
+                          ? "bg-[#E53935] hover:bg-[#C62828] text-white"
+                          : "bg-[#18181D] hover:bg-[#E53935] text-white border border-neutral-700 hover:border-[#E53935]"
                       }`}
                     >
                       <span>{isBellyFat || program.id === "belly_fat_shred" ? "Launch 5-Month Melt" : "Start This Program"}</span>
@@ -2147,7 +2145,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 4. PREMIUM INSTRUMENTS SECTION */}
-      <section className="py-24 bg-background border-b border-border">
+      <section className="py-24 bg-black border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -2157,52 +2155,52 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#6B6B6B] uppercase block">
+            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#D4AF37] uppercase block">
               PREMIUM UTILITIES
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-[#1C1C1C] uppercase">
-              HIGH PERFORMANCE <span className="text-[#C0392B]">FEATURES</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-white uppercase">
+              HIGH PERFORMANCE <span className="text-[#E53935]">FEATURES</span>
             </h2>
-            <div className="h-1 w-16 bg-[#C0392B] mx-auto mt-3" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-3" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            <div className="p-6 bg-[#F7F7F7] rounded-2xl border border-gray-200 hover:border-[#C0392B] transition-all duration-250 text-left">
-              <div className="w-10 h-10 rounded-full bg-[#C0392B] flex items-center justify-center text-white mb-5">
+            <div className="p-6 bg-[#121216] rounded-2xl border border-neutral-800 hover:border-[#E53935] transition-all duration-250 text-left">
+              <div className="w-10 h-10 rounded-full bg-[#E53935] flex items-center justify-center text-white mb-5">
                 <Play className="w-4 h-4 fill-current" />
               </div>
-              <h4 className="font-display font-black text-sm uppercase text-[#1C1C1C] mb-2">0.5x Slow Biomechanics</h4>
-              <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans">
+              <h4 className="font-display font-black text-sm uppercase text-white mb-2">0.5x Slow Biomechanics</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed font-sans">
                 Observe precision muscle insertions with ultra-slow performance playback. Lock perfect concentric angles easily.
               </p>
             </div>
 
-            <div className="p-6 bg-[#F7F7F7] rounded-2xl border border-gray-200 hover:border-[#C0392B] transition-all duration-250 text-left">
-              <div className="w-10 h-10 rounded-full bg-[#1C1C1C] flex items-center justify-center text-white mb-5">
-                <Flame className="w-4 h-4 text-white" />
+            <div className="p-6 bg-[#121216] rounded-2xl border border-neutral-800 hover:border-[#D4AF37] transition-all duration-250 text-left">
+              <div className="w-10 h-10 rounded-full bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37] mb-5">
+                <Flame className="w-4 h-4" />
               </div>
-              <h4 className="font-display font-black text-sm uppercase text-[#1C1C1C] mb-2">3s Eccentric Guidance</h4>
-              <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans">
+              <h4 className="font-display font-black text-sm uppercase text-white mb-2">3s Eccentric Guidance</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed font-sans">
                 Focus on high-tension eccentric phases with dynamic countdown tools. Maximize motor unit recruitment safely.
               </p>
             </div>
 
-            <div className="p-6 bg-[#F7F7F7] rounded-2xl border border-gray-200 hover:border-[#C0392B] transition-all duration-250 text-left">
-              <div className="w-10 h-10 rounded-full bg-[#C0392B] flex items-center justify-center text-white mb-5">
+            <div className="p-6 bg-[#121216] rounded-2xl border border-neutral-800 hover:border-[#E53935] transition-all duration-250 text-left">
+              <div className="w-10 h-10 rounded-full bg-[#E53935] flex items-center justify-center text-white mb-5">
                 <Clipboard className="w-4 h-4 text-white" />
               </div>
-              <h4 className="font-display font-black text-sm uppercase text-[#1C1C1C] mb-2">Anatomical Guides</h4>
-              <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans">
+              <h4 className="font-display font-black text-sm uppercase text-white mb-2">Anatomical Guides</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed font-sans">
                 Prevent joints from heavy strain. See crystal clear muscle activation layouts for back, legs, and shoulder splits.
               </p>
             </div>
 
-            <div className="p-6 bg-[#F7F7F7] rounded-2xl border border-gray-200 hover:border-[#C0392B] transition-all duration-250 text-left">
-              <div className="w-10 h-10 rounded-full bg-[#1C1C1C] flex items-center justify-center text-white mb-5">
-                <Shield className="w-4 h-4 text-white" />
+            <div className="p-6 bg-[#121216] rounded-2xl border border-neutral-800 hover:border-[#D4AF37] transition-all duration-250 text-left">
+              <div className="w-10 h-10 rounded-full bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center text-[#D4AF37] mb-5">
+                <Shield className="w-4 h-4" />
               </div>
-              <h4 className="font-display font-black text-sm uppercase text-[#1C1C1C] mb-2">Secured Access System</h4>
-              <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans">
+              <h4 className="font-display font-black text-sm uppercase text-white mb-2">Secured Access System</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed font-sans">
                 Direct clearances with completely transparent renewals management. Start or change subscription terms instantly.
               </p>
             </div>
@@ -2212,7 +2210,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 4.6 THE SCIENCE OF BELLY FAT OXIDATION & WEIGHT REDUCTION */}
-      <section id="fat-loss-blueprint" className="py-24 bg-secondary border-b border-border">
+      <section id="fat-loss-blueprint" className="py-24 bg-[#0B0B0F] border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -2222,23 +2220,23 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#D32F2F] uppercase bg-red-50 px-3.5 py-1.5 rounded-full inline-block">
+            <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#D4AF37] uppercase inline-block">
               SCIENTIFIC METABOLIC TRUTH
             </span>
-            <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-slate-900 uppercase">
-              HOW TO BURN BELLY FAT <span className="text-[#D32F2F]">& LOSE WEIGHT</span>
+            <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-white uppercase">
+              HOW TO BURN BELLY FAT <span className="text-[#E53935]">& LOSE WEIGHT</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B6B6B] max-w-lg mx-auto leading-relaxed font-sans font-normal">
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-lg mx-auto leading-relaxed font-sans font-normal">
               Banish useless fitness myths. Explore the clinical biochemistry of lipid mobilization and learn exactly how to shred deep visceral belly fat safely.
             </p>
-            <div className="h-1 w-16 bg-[#D32F2F] mx-auto mt-4" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-4" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
             
             {/* Left Column: The 4 Step Lipolysis Formula */}
-            <div className="lg:col-span-7 bg-white p-6 sm:p-10 rounded-3xl border border-gray-200 text-left space-y-8">
-              <h3 className="text-xl font-sans font-black uppercase text-black pb-3 border-b border-gray-150">
+            <div className="lg:col-span-7 bg-[#121216] p-6 sm:p-10 rounded-3xl border border-neutral-800 text-left space-y-8">
+              <h3 className="text-xl font-sans font-black uppercase text-white pb-3 border-b border-neutral-800">
                 THE 4-PHASE LIPID MOBILIZATION PROTOCOL
               </h3>
 
@@ -2246,14 +2244,14 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 
                 {/* Step 1 */}
                 <div className="flex gap-4 items-start">
-                  <div className="w-8 h-8 rounded-full bg-[#D32F2F] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
+                  <div className="w-8 h-8 rounded-full bg-[#E53935] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
                     1
                   </div>
                   <div className="space-y-1">
-                    <h4 className="text-sm font-sans font-black text-black uppercase">
+                    <h4 className="text-sm font-sans font-black text-white uppercase">
                       Establish a Caloric Deficit Defensible Line
                     </h4>
-                    <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
+                    <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
                       Fat loss is governed by thermodynamics. You must consume 15% to 20% fewer calories than your Total Daily Energy Expenditure (TDEE). The server-side Gemini calibrator helps you customize this margin seamlessly using regional whole food staples.
                     </p>
                   </div>
@@ -2261,29 +2259,29 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
                 {/* Step 2 */}
                 <div className="flex gap-4 items-start">
-                  <div className="w-8 h-8 rounded-full bg-[#D32F2F] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
+                  <div className="w-8 h-8 rounded-full bg-[#E53935] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
                     2
                   </div>
                   <div className="space-y-1">
-                    <h4 className="text-sm font-sans font-black text-black uppercase">
+                    <h4 className="text-sm font-sans font-black text-white uppercase">
                       Trigger Lipolysis with 12-30-3 Incline Cardio
                     </h4>
-                    <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
-                      Walking at a 12% incline gradient, at 3.0 mph speed pace, for 30 minutes continuous, pushes your cardiovascular system into **Heart Rate Zone 2** (approx. 65% of max HR). This maximizes fat oxidation rates while preserving knee and joint cartilage.
+                    <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
+                      Walking at a 12% incline gradient, at 3.0 mph speed pace, for 30 minutes continuous, pushes your cardiovascular system into Heart Rate Zone 2 (approx. 65% of max HR). This maximizes fat oxidation rates while preserving knee and joint cartilage.
                     </p>
                   </div>
                 </div>
 
                 {/* Step 3 */}
                 <div className="flex gap-4 items-start">
-                  <div className="w-8 h-8 rounded-full bg-[#D32F2F] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
+                  <div className="w-8 h-8 rounded-full bg-[#E53935] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
                     3
                   </div>
                   <div className="space-y-1">
-                    <h4 className="text-sm font-sans font-black text-black uppercase">
+                    <h4 className="text-sm font-sans font-black text-white uppercase">
                       Prioritize High Eccentric-Tension Compound Lifts
                     </h4>
-                    <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
+                    <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
                       Isolating abs does not "spot-reduce" belly fat. Spot reduction is a biological impossibility. Instead, deploy heavy rows, depth squats, and chest presses. These activate major skeletal muscle groups, keeping insulin sensitivity high and resting metabolic rate elevated.
                     </p>
                   </div>
@@ -2291,14 +2289,14 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
                 {/* Step 4 */}
                 <div className="flex gap-4 items-start">
-                  <div className="w-8 h-8 rounded-full bg-[#D32F2F] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
+                  <div className="w-8 h-8 rounded-full bg-[#E53935] text-white flex items-center justify-center shrink-0 text-xs font-sans font-black">
                     4
                   </div>
                   <div className="space-y-1">
-                    <h4 className="text-sm font-sans font-black text-black uppercase">
+                    <h4 className="text-sm font-sans font-black text-white uppercase">
                       Manage Cortisol, Satiety & Sleep Cycles
                     </h4>
-                    <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
+                    <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
                       High cortisol stress levels force the endocrine system to store visceral fat in the lower stomach area. Protect your sleep schedule, focus on high-volume high-satiety foods (spinach, local beans, lean beef, boiled plantains), and hydrate with 3.5L of water daily.
                     </p>
                   </div>
@@ -2308,42 +2306,40 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             </div>
 
             {/* Right Column: Visceral Fat Visual Guide Card */}
-            <div className="lg:col-span-5 bg-white p-8 sm:p-10 rounded-3xl border border-gray-200 text-left flex flex-col justify-between relative overflow-hidden shadow-md">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-[#D32F2F]/5 rounded-full blur-2xl" />
+            <div className="lg:col-span-5 bg-[#121216] p-8 sm:p-10 rounded-3xl border border-neutral-800 text-left flex flex-col justify-between relative overflow-hidden shadow-lg">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-[#E53935]/10 rounded-full blur-2xl" />
               
               <div className="space-y-6">
                 <div className="flex items-center gap-2">
-                  <Flame className="w-6 h-6 text-[#D32F2F]" />
-                  <span className="font-sans font-black text-xs uppercase tracking-widest text-[#D32F2F]">FAT RECON PROFILE</span>
+                  <Flame className="w-6 h-6 text-[#E53935]" />
+                  <span className="font-sans font-black text-xs uppercase tracking-widest text-[#D4AF37]">FAT RECON PROFILE</span>
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="text-lg font-sans font-black text-black uppercase leading-snug">
+                  <h4 className="text-lg font-sans font-black text-white uppercase leading-snug">
                     UNDERSTANDING VISCERAL ADIPOSE TISSUE
                   </h4>
-                  <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans font-normal">
+                  <p className="text-xs text-neutral-400 leading-relaxed font-sans font-normal">
                     Visceral belly fat wraps around your inner organs. It is highly active metabolically but can be systematically metabolized by following a sustained deficit coupled with incline compound cardio. 
                   </p>
                 </div>
 
                 {/* Bio indicators */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-150 space-y-3">
+                <div className="p-4 rounded-xl bg-[#18181D] border border-neutral-800 space-y-3">
                   <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-gray-500 font-sans font-normal">Cardio Incline Target:</span>
-                    <span className="font-mono text-[#D32F2F] font-black">12% Gradient</span>
+                    <span className="text-neutral-400 font-sans font-normal">Cardio Incline Target:</span>
+                    <span className="font-mono text-[#E53935] font-black">12% Gradient</span>
                   </div>
-                  <div className="flex justify-between items-center text-[11px] border-t border-gray-250 pt-2">
-                    <span className="text-gray-500 font-sans font-normal">Protein Intake Minimum:</span>
-                    <span className="font-mono text-[#2E7D32] font-bold">2.0g per kg BW</span>
+                  <div className="flex justify-between items-center text-[11px] border-t border-neutral-800 pt-2">
+                    <span className="text-neutral-400 font-sans font-normal">Protein Intake Minimum:</span>
+                    <span className="font-mono text-emerald-400 font-bold">2.0g per kg BW</span>
                   </div>
-                  <div className="flex justify-between items-center text-[11px] border-t border-gray-250 pt-2">
-                    <span className="text-gray-500 font-sans font-normal">Lifting Session Goal:</span>
-                    <span className="font-mono text-black font-bold">3s Eccentric Sets</span>
+                  <div className="flex justify-between items-center text-[11px] border-t border-neutral-800 pt-2">
+                    <span className="text-neutral-400 font-sans font-normal">Lifting Session Goal:</span>
+                    <span className="font-mono text-[#D4AF37] font-bold">3s Eccentric Sets</span>
                   </div>
                 </div>
               </div>
-
-
 
             </div>
 
@@ -2352,7 +2348,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 4.5 SOCIAL PROOF TESTIMONIALS */}
-      <section id="social-proof" className="py-24 bg-background border-b border-border">
+      <section id="social-proof" className="py-24 bg-black border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -2362,13 +2358,13 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#6B6B6B] uppercase block">
+            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#D4AF37] uppercase block">
               SOCIAL PROOF • ATHLETE VERIFICATION
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black text-slate-900 uppercase tracking-tight">
-              Real Results From <span className="text-[#D32F2F]">Dedicated Athletes</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black text-white uppercase tracking-tight">
+              Real Results From <span className="text-[#E53935]">Dedicated Athletes</span>
             </h2>
-            <p className="text-xs sm:text-sm text-gray-500 font-sans max-w-lg mx-auto font-semibold">
+            <p className="text-xs sm:text-sm text-neutral-400 font-sans max-w-lg mx-auto font-semibold">
               Join 3,400+ members who have successfully re-engineered their body weight, athletic stamina, and muscle definition.
             </p>
           </div>
@@ -2384,8 +2380,8 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 }}
                 className={`px-4 py-2 rounded-xl text-[10px] font-mono font-bold uppercase tracking-wider transition cursor-pointer ${
                   reviewFilter === filter
-                    ? "bg-[#D32F2F] text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    ? "bg-[#E53935] text-white"
+                    : "bg-[#121216] border border-neutral-800 text-neutral-400 hover:text-white"
                 }`}
               >
                 {filter}
@@ -2401,42 +2397,42 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
               .map((review, idx) => (
                 <div
                   key={idx}
-                  className="bg-[#F7F7F7] border border-gray-200 p-6 rounded-2xl flex flex-col justify-between space-y-6 hover:border-gray-300 transition duration-150"
+                  className="bg-[#121216] border border-neutral-800 p-6 rounded-2xl flex flex-col justify-between space-y-6 hover:border-[#D4AF37]/40 transition duration-150"
                 >
                   <div className="space-y-4">
-                    {/* Stars & Location Banner */}
+                    {/* Stars & Goal */}
                     <div className="flex items-center justify-between">
-                      <div className="flex gap-0.5 text-amber-500">
+                      <div className="flex gap-0.5 text-[#D4AF37]">
                         {[...Array(Math.max(1, Math.min(5, Math.round(Number(review.rating) || 5))))].map((_, i) => (
                           <Star key={i} className="w-3.5 h-3.5 fill-current" />
                         ))}
                       </div>
-                      <span className="text-[9px] font-mono font-bold text-[#2E7D32] bg-emerald-50 px-2 py-0.5 rounded-full uppercase">
+                      <span className="text-[9px] font-mono font-bold text-emerald-400 uppercase">
                         {review.goal}
                       </span>
                     </div>
 
                     {/* Review text */}
-                    <p className="text-xs text-gray-600 font-sans leading-relaxed italic font-semibold">
+                    <p className="text-xs text-neutral-300 font-sans leading-relaxed italic font-medium">
                       "{review.content}"
                     </p>
                   </div>
 
                   {/* Profile Details footer */}
-                  <div className="pt-4 border-t border-gray-200/60 flex items-center justify-between">
+                  <div className="pt-4 border-t border-neutral-800 flex items-center justify-between">
                     <div>
-                      <h4 className="font-sans font-bold text-xs text-black leading-tight">
+                      <h4 className="font-sans font-bold text-xs text-white leading-tight">
                         {review.name}
                       </h4>
-                      <p className="text-[9px] text-gray-400 font-mono">
+                      <p className="text-[9px] text-neutral-500 font-mono">
                         {review.location} • {review.period}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] font-mono font-black text-[#D32F2F] uppercase block">
+                      <span className="text-[10px] font-mono font-black text-[#E53935] uppercase block">
                         RESULT
                       </span>
-                      <span className="text-[9px] font-sans font-bold text-gray-600 max-w-[150px] inline-block">
+                      <span className="text-[9px] font-sans font-bold text-neutral-300 max-w-[150px] inline-block">
                         {review.achievement}
                       </span>
                     </div>
@@ -2450,7 +2446,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             <div className="text-center mt-12">
               <button
                 onClick={() => setShowAllReviews(!showAllReviews)}
-                className="px-6 py-3 bg-black hover:bg-gray-900 text-white font-mono text-[10px] font-black uppercase tracking-widest rounded-xl transition cursor-pointer"
+                className="px-6 py-3 bg-[#121216] hover:bg-[#E53935] border border-neutral-800 text-white font-mono text-[10px] font-black uppercase tracking-widest rounded-xl transition cursor-pointer"
               >
                 {showAllReviews ? "SHOW FEWER STORIES" : "EXPLORE ALL VERIFIED STORIES"}
               </button>
@@ -2461,10 +2457,10 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 4.5 PREMIUM TRANSLATION SHOWCASE: 5-MONTH BELLY FAT SHRED PROGRAM */}
-      <section className="py-24 bg-background border-b border-border overflow-hidden relative">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full opacity-10 pointer-events-none">
-          <div className="absolute top-1/4 right-10 w-96 h-96 rounded-full bg-[#D32F2F] filter blur-[150px]" />
-          <div className="absolute bottom-1/4 left-10 w-96 h-96 rounded-full bg-amber-500 filter blur-[150px]" />
+      <section className="py-24 bg-[#0B0B0F] border-b border-neutral-800 overflow-hidden relative">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full opacity-15 pointer-events-none">
+          <div className="absolute top-1/4 right-10 w-96 h-96 rounded-full bg-[#E53935] filter blur-[150px]" />
+          <div className="absolute bottom-1/4 left-10 w-96 h-96 rounded-full bg-[#D4AF37] filter blur-[150px]" />
         </div>
 
         <motion.div
@@ -2475,30 +2471,30 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10"
         >
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <span className="text-[10px] font-mono font-black tracking-[0.25em] text-[#D32F2F] uppercase bg-[#D32F2F]/10 border border-[#D32F2F]/20 px-4 py-1.5 rounded-full inline-block">
-              👑 ELITE CORE TRANSFORMATION
+            <span className="text-[10px] font-mono font-black tracking-[0.25em] text-[#D4AF37] uppercase inline-block">
+              ELITE CORE TRANSFORMATION
             </span>
-            <h2 className="text-3xl sm:text-5xl font-sans font-black tracking-tight text-slate-900 uppercase leading-none">
-              5 Month <span className="text-[#D32F2F]">Belly Fat Shred</span> Program
+            <h2 className="text-3xl sm:text-5xl font-sans font-black tracking-tight text-white uppercase leading-none">
+              5 Month <span className="text-[#E53935]">Belly Fat Shred</span> Program
             </h2>
-            <p className="text-xs sm:text-sm text-slate-700 max-w-xl mx-auto leading-relaxed font-sans font-semibold">
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-xl mx-auto leading-relaxed font-sans font-semibold">
               Deploy our masterfully sequenced, science-first transformation suite. 
               Accelerate metabolic conditioning and target sustainable deep visceral fat loss.
             </p>
-            <div className="h-1 w-20 bg-[#D32F2F] mx-auto mt-4" />
+            <div className="h-1 w-20 bg-[#E53935] mx-auto mt-4" />
           </div>
 
           <div className="grid lg:grid-cols-12 gap-8 items-center">
             
             {/* Left: Scientific Integrity Panel */}
-            <div className="lg:col-span-7 bg-slate-50 border border-slate-200 p-8 rounded-3xl space-y-6 text-left shadow-sm">
+            <div className="lg:col-span-7 bg-[#121216] border border-neutral-800 p-8 rounded-3xl space-y-6 text-left shadow-lg">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-[#D32F2F]/10 border border-[#D32F2F]/20 rounded-2xl flex items-center justify-center text-[#D32F2F] shrink-0">
+                <div className="w-12 h-12 bg-[#E53935]/15 border border-[#E53935]/30 rounded-2xl flex items-center justify-center text-[#E53935] shrink-0">
                   <Shield className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black uppercase text-slate-900 font-display">Biomechanical Fact Check</h3>
-                  <p className="text-xs text-slate-700 mt-1 leading-relaxed font-semibold">
+                  <h3 className="text-base font-black uppercase text-white font-display">Biomechanical Fact Check</h3>
+                  <p className="text-xs text-neutral-400 mt-1 leading-relaxed font-medium">
                     Spot reduction is a biological myth. Adipose tissue breakdown is systemic. 
                     Our program centers on maximizing full-body metabolic output, compound mechanical tension, and calorie-deficit preservation. 
                     As total body fat decreases, your midsection defines itself permanently.
@@ -2506,44 +2502,44 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-slate-200">
+              <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-neutral-800">
                 
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-slate-900">
-                    <Flame className="w-4 h-4 text-[#D32F2F]" />
-                    <h4 className="text-xs font-black uppercase text-[#D32F2F]">Metabolic Conditioning</h4>
+                  <div className="flex items-center gap-2 text-white">
+                    <Flame className="w-4 h-4 text-[#E53935]" />
+                    <h4 className="text-xs font-black uppercase text-[#E53935]">Metabolic Conditioning</h4>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-semibold">
+                  <p className="text-[11px] text-neutral-400 leading-relaxed font-medium">
                     Progressive core isolation mixed with compound calorie crushers (Day 1, 3, 5, 7).
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-slate-900">
-                    <Zap className="w-4 h-4 text-[#D32F2F]" />
-                    <h4 className="text-xs font-black uppercase text-[#D32F2F]">Aerobic Runs (2-3x/Wk)</h4>
+                  <div className="flex items-center gap-2 text-white">
+                    <Zap className="w-4 h-4 text-[#D4AF37]" />
+                    <h4 className="text-xs font-black uppercase text-[#D4AF37]">Aerobic Runs (2-3x/Wk)</h4>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-semibold">
+                  <p className="text-[11px] text-neutral-400 leading-relaxed font-medium">
                     Sequenced 3-5 KM steady-state cardio to maximize lipid transport and oxidation.
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-slate-900">
-                    <Activity className="w-4 h-4 text-emerald-600" />
-                    <h4 className="text-xs font-black uppercase text-emerald-600">Thermal Post-Meal Walks</h4>
+                  <div className="flex items-center gap-2 text-white">
+                    <Activity className="w-4 h-4 text-emerald-400" />
+                    <h4 className="text-xs font-black uppercase text-emerald-400">Thermal Post-Meal Walks</h4>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-semibold">
+                  <p className="text-[11px] text-neutral-400 leading-relaxed font-medium">
                     Activating 10-20 minute walks after major meals to elevate immediate caloric dispersion.
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-slate-900">
-                    <CheckCircle className="w-4 h-4 text-[#D32F2F]" />
-                    <h4 className="text-xs font-black uppercase text-[#D32F2F]">Fluid Balance Ring</h4>
+                  <div className="flex items-center gap-2 text-white">
+                    <CheckCircle className="w-4 h-4 text-[#E53935]" />
+                    <h4 className="text-xs font-black uppercase text-[#E53935]">Fluid Balance Ring</h4>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed font-semibold">
+                  <p className="text-[11px] text-neutral-400 leading-relaxed font-medium">
                     Hourly calculated hydration targets combined with 3x weekly Lemon-Cucumber water infusions.
                   </p>
                 </div>
@@ -2552,34 +2548,34 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             </div>
 
             {/* Right: Immersive Product Preview and CTA Callout */}
-            <div className="lg:col-span-5 bg-slate-50 border border-slate-200 p-8 rounded-3xl text-center flex flex-col justify-between h-full min-h-[380px] relative overflow-hidden group shadow-sm">
-              <div className="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-[#D32F2F]/5 group-hover:bg-[#D32F2F]/10 transition-colors duration-500" />
+            <div className="lg:col-span-5 bg-[#121216] border border-[#D4AF37]/30 p-8 rounded-3xl text-center flex flex-col justify-between h-full min-h-[380px] relative overflow-hidden group shadow-lg">
+              <div className="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-[#E53935]/10 group-hover:bg-[#E53935]/15 transition-colors duration-500" />
               
               <div className="space-y-4 relative z-10 text-left">
-                <span className="text-[8px] font-mono font-black text-amber-600 bg-amber-500/10 px-2.5 py-1 rounded uppercase border border-amber-200">
-                  👑 PREMIUM GOLD LABEL
+                <span className="text-[9px] font-mono font-black text-[#D4AF37] uppercase tracking-widest">
+                  PREMIUM GOLD LABEL
                 </span>
-                <h3 className="text-lg font-black uppercase text-slate-950 font-display">
+                <h3 className="text-lg font-black uppercase text-white font-display">
                   Interactive Dashboard Included
                 </h3>
                 
-                <p className="text-xs text-slate-700 leading-relaxed font-sans font-semibold">
+                <p className="text-xs text-neutral-400 leading-relaxed font-sans font-medium">
                   Gain a persistent, premium dashboard to track your 20-week milestones, log weight/waist metrics, 
                   upload progress diaries, calculate daily scores, and configure alert schedules.
                 </p>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5 shadow-xs">
-                  <div className="flex items-center justify-between text-[10px] text-slate-600 font-bold uppercase">
+                <div className="bg-[#18181D] p-4 rounded-2xl border border-neutral-800 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between text-[10px] text-neutral-400 font-bold uppercase">
                     <span>Program Duration</span>
-                    <span className="text-slate-900 font-black">5 Months (20 Weeks)</span>
+                    <span className="text-white font-black">5 Months (20 Weeks)</span>
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-600 font-bold uppercase">
+                  <div className="flex items-center justify-between text-[10px] text-neutral-400 font-bold uppercase">
                     <span>Target Frequency</span>
-                    <span className="text-slate-900 font-black">3-4 Workouts / Week</span>
+                    <span className="text-white font-black">3-4 Workouts / Week</span>
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-600 font-bold uppercase">
+                  <div className="flex items-center justify-between text-[10px] text-neutral-400 font-bold uppercase">
                     <span>Nutrition Framework</span>
-                    <span className="text-emerald-700 font-black">Caloric Deficit Matrix</span>
+                    <span className="text-emerald-400 font-black">Caloric Deficit Matrix</span>
                   </div>
                 </div>
               </div>
@@ -2596,13 +2592,13 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 ) : (
                   <button
                     onClick={() => setView("pricing")}
-                    className="w-full py-4 bg-[#D32F2F] hover:bg-[#B71C1C] text-white font-sans font-black text-xs uppercase tracking-widest rounded-xl transition shadow-lg flex items-center justify-center gap-2 cursor-pointer border-0"
+                    className="w-full py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase tracking-widest rounded-xl transition shadow-lg flex items-center justify-center gap-2 cursor-pointer border-0"
                   >
                     <Lock className="w-4 h-4 text-white" />
                     <span>UNLOCK WITH PREMIUM ACTIVE</span>
                   </button>
                 )}
-                <p className="text-[8px] text-slate-500 font-mono mt-3 uppercase font-semibold">
+                <p className="text-[9px] text-neutral-500 font-mono mt-3 uppercase font-semibold">
                   Zero additional cost for Premium Subscriptions.
                 </p>
               </div>
@@ -2613,7 +2609,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 6. DYNAMIC ACCORDION FAQS SYSTEM */}
-      <section id="faqs-segment" className="py-24 bg-background border-b border-border">
+      <section id="faqs-segment" className="py-24 bg-black border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -2623,39 +2619,39 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#6B6B6B] uppercase block">
+            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#D4AF37] uppercase block">
               GET RESPONSES
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-[#1C1C1C] uppercase">
-              FREQUENTLY ASKED <span className="text-[#C0392B]">QUESTIONS</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-white uppercase">
+              FREQUENTLY ASKED <span className="text-[#E53935]">QUESTIONS</span>
             </h2>
-            <div className="h-1 w-16 bg-[#C0392B] mx-auto mt-3" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-3" />
           </div>
 
           <div className="space-y-4">
             {faqsList.map((item, idx) => (
               <div 
                 key={idx} 
-                className="overflow-hidden rounded-xl border border-gray-200 bg-[#F7F7F7]"
+                className="overflow-hidden rounded-xl border border-neutral-800 bg-[#121216]"
               >
                 <button
                   type="button"
                   onClick={() => setOpenFAQ(openFAQ === idx ? null : idx)}
-                  className="w-full text-left p-5 flex items-center justify-between gap-4 font-sans font-extrabold text-[#1C1C1C] text-xs uppercase cursor-pointer"
+                  className="w-full text-left p-5 flex items-center justify-between gap-4 font-sans font-extrabold text-white text-xs uppercase cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <HelpCircle className="w-4.5 h-4.5 text-[#C0392B] shrink-0" />
+                    <HelpCircle className="w-4.5 h-4.5 text-[#E53935] shrink-0" />
                     {item.q}
                   </span>
-                  <ChevronDown className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-300 ${openFAQ === idx ? "rotate-180" : ""}`} />
+                  <ChevronDown className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform duration-300 ${openFAQ === idx ? "rotate-180" : ""}`} />
                 </button>
                 
                 <div 
                   className={`transition-all duration-300 ease-in-out overflow-hidden ${
-                    openFAQ === idx ? "max-h-[300px] border-t border-gray-200 p-5 bg-white" : "max-h-0"
+                    openFAQ === idx ? "max-h-[300px] border-t border-neutral-800 p-5 bg-[#18181D]" : "max-h-0"
                   }`}
                 >
-                  <p className="text-xs text-[#6B6B6B] leading-relaxed font-sans">
+                  <p className="text-xs text-neutral-300 leading-relaxed font-sans">
                     {item.a}
                   </p>
                 </div>
@@ -2667,7 +2663,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 7. CONTACT / PREMIUM CONSULTATION FORM */}
-      <section id="contact" className="py-24 bg-secondary border-b border-border">
+      <section id="contact" className="py-24 bg-[#0B0B0F] border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -2677,30 +2673,30 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         >
           
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
-            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#6B6B6B] uppercase block">
+            <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#D4AF37] uppercase block">
               SUPPORT CHANNELS
             </span>
-            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-[#1C1C1C] uppercase">
-              CONNECT WITH <span className="text-[#C0392B]">COACHES</span>
+            <h2 className="text-3xl sm:text-4xl font-display font-black tracking-tight text-white uppercase">
+              CONNECT WITH <span className="text-[#E53935]">COACHES</span>
             </h2>
-            <div className="h-1 w-16 bg-[#C0392B] mx-auto mt-3" />
+            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-3" />
           </div>
 
-          <div className="max-w-2xl mx-auto bg-white border border-gray-200 p-8 sm:p-10 rounded-2xl shadow-sm relative overflow-hidden">
+          <div className="max-w-2xl mx-auto bg-[#121216] border border-neutral-800 p-8 sm:p-10 rounded-2xl shadow-lg relative overflow-hidden">
             {contactSubmitted ? (
-              <div className="text-center py-8 space-y-4 text-left">
-                <div className="mx-auto w-12 h-12 bg-[#C0392B]/10 text-[#C0392B] rounded-full flex items-center justify-center">
+              <div className="text-center py-8 space-y-4">
+                <div className="mx-auto w-12 h-12 bg-[#E53935]/15 text-[#E53935] rounded-full flex items-center justify-center">
                   <CheckCircle className="w-6 h-6" />
                 </div>
-                <h4 className="text-base font-display font-black text-[#1C1C1C] uppercase text-center">Inquiry Received</h4>
-                <p className="text-xs text-[#6B6B6B] max-w-md mx-auto leading-relaxed text-center">
-                  Thank you, <strong className="text-[#1C1C1C]">{contactName}</strong>! Your inquiry regarding <strong className="text-[#1C1C1C]">{contactGoal.toUpperCase()}</strong> has been captured. The coaching desk will evaluate your requirements and follow up via <span className="underline">{contactEmail}</span> within 24 working hours.
+                <h4 className="text-base font-display font-black text-white uppercase text-center">Inquiry Received</h4>
+                <p className="text-xs text-neutral-300 max-w-md mx-auto leading-relaxed text-center">
+                  Thank you, <strong className="text-white">{contactName}</strong>! Your inquiry regarding <strong className="text-[#D4AF37]">{contactGoal.toUpperCase()}</strong> has been captured. The coaching desk will evaluate your requirements and follow up via <span className="underline">{contactEmail}</span> within 24 working hours.
                 </p>
                 <div className="text-center">
                   <button
                     type="button"
                     onClick={() => setContactSubmitted(false)}
-                    className="mt-4 px-5 py-2.5 bg-[#1C1C1C] hover:bg-black text-white rounded-full text-[10px] font-sans font-black uppercase tracking-wider transition inline-block mx-auto text-center"
+                    className="mt-4 px-5 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-[10px] font-sans font-black uppercase tracking-wider transition inline-block mx-auto text-center cursor-pointer"
                   >
                     Send another message
                   </button>
@@ -2711,26 +2707,26 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 <div className="grid sm:grid-cols-2 gap-6">
                   {/* Name field */}
                   <div className="space-y-1.5">
-                    <label className="block text-[9px] font-sans font-black text-[#6B6B6B] uppercase tracking-widest">YOUR FULL NAME</label>
+                    <label className="block text-[9px] font-sans font-black text-neutral-400 uppercase tracking-widest">YOUR FULL NAME</label>
                     <input
                       type="text"
                       required
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-[#F7F7F7] text-[#1C1C1C] focus:ring-2 focus:ring-[#C0392B]/20 focus:outline-none transition text-xs font-sans"
+                      className="w-full px-4 py-3 rounded-xl border border-neutral-800 bg-[#18181D] text-white focus:ring-2 focus:ring-[#E53935]/40 focus:outline-none transition text-xs font-sans"
                       placeholder="e.g. Alex Johnson"
                     />
                   </div>
 
                   {/* Email field */}
                   <div className="space-y-1.5">
-                    <label className="block text-[9px] font-sans font-black text-[#6B6B6B] uppercase tracking-widest">EMAIL ADDRESS</label>
+                    <label className="block text-[9px] font-sans font-black text-neutral-400 uppercase tracking-widest">EMAIL ADDRESS</label>
                     <input
                       type="email"
                       required
                       value={contactEmail}
                       onChange={(e) => setContactEmail(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-[#F7F7F7] text-[#1C1C1C] focus:ring-2 focus:ring-[#C0392B]/20 focus:outline-none transition text-xs font-sans"
+                      className="w-full px-4 py-3 rounded-xl border border-neutral-800 bg-[#18181D] text-white focus:ring-2 focus:ring-[#E53935]/40 focus:outline-none transition text-xs font-sans"
                       placeholder="e.g. alex@domain.com"
                     />
                   </div>
@@ -2738,11 +2734,11 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
                 {/* Goal category field */}
                 <div className="space-y-1.5">
-                  <label className="block text-[9px] font-sans font-black text-[#6B6B6B] uppercase tracking-widest">PRIMARY PHYSICAL GOAL</label>
+                  <label className="block text-[9px] font-sans font-black text-neutral-400 uppercase tracking-widest">PRIMARY PHYSICAL GOAL</label>
                   <select
                     value={contactGoal}
                     onChange={(e) => setContactGoal(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-[#F7F7F7] text-[#1C1C1C] focus:ring-2 focus:ring-[#C0392B]/20 focus:outline-none transition text-xs font-sans uppercase font-bold"
+                    className="w-full px-4 py-3 rounded-xl border border-neutral-800 bg-[#18181D] text-white focus:ring-2 focus:ring-[#E53935]/40 focus:outline-none transition text-xs font-sans uppercase font-bold"
                   >
                     <option value="hypertrophy">Hypertrophy (Anabolic Muscle Gain)</option>
                     <option value="fat_loss">Fat Shred Cycles (Metabolic Burn)</option>
@@ -2754,19 +2750,19 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
                 {/* Message details field */}
                 <div className="space-y-1.5">
-                  <label className="block text-[9px] font-sans font-black text-[#6B6B6B] uppercase tracking-widest">SPECIFIC ATHLETIC ENQUIRY</label>
+                  <label className="block text-[9px] font-sans font-black text-neutral-400 uppercase tracking-widest">SPECIFIC ATHLETIC ENQUIRY</label>
                   <textarea
                     required
                     rows={4}
                     value={contactMessage}
                     onChange={(e) => setContactMessage(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-[#F7F7F7] text-[#1C1C1C] focus:ring-2 focus:ring-[#C0392B]/20 focus:outline-none transition text-xs leading-relaxed"
+                    className="w-full px-4 py-3 rounded-xl border border-neutral-800 bg-[#18181D] text-white focus:ring-2 focus:ring-[#E53935]/40 focus:outline-none transition text-xs leading-relaxed"
                     placeholder="Describe your current lifting stats, weekly training splits, and any dietary requirements..."
                   />
                 </div>
 
                 {contactError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs font-semibold text-red-700">
+                  <div className="p-3 bg-red-950/60 border border-red-800 rounded-xl text-xs font-semibold text-red-300">
                     {contactError}
                   </div>
                 )}
@@ -2775,7 +2771,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
                 <button
                   type="submit"
                   disabled={isSubmittingContact}
-                  className="w-full py-4 bg-[#C0392B] hover:bg-[#A82E22] text-white font-sans font-black text-xs uppercase cursor-pointer rounded-xl transition duration-200 flex items-center justify-center gap-2 tracking-widest shadow-md active:scale-98"
+                  className="w-full py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase cursor-pointer rounded-xl transition duration-200 flex items-center justify-center gap-2 tracking-widest shadow-md active:scale-98"
                 >
                   {isSubmittingContact ? "TRANSMITTING INQUIRY..." : "SEND SIGNAL MESSAGE"}
                 </button>
@@ -2786,54 +2782,52 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         </motion.div>
       </section>
 
-
-
       {/* 10. SYSTEM FOOTER */}
-      <footer className="bg-white text-slate-800 border-t border-slate-200 py-16 font-sans text-left transition-colors duration-200">
+      <footer className="bg-black text-neutral-300 border-t border-neutral-800 py-16 font-sans text-left transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12">
           
           <div className="space-y-4 col-span-1 sm:col-span-2 lg:col-span-1">
-            <Logo size="sm" showSubtext={true} />
-            <p className="text-xs text-slate-600 leading-relaxed font-sans">
+            <Logo variant="dark" size="sm" showSubtext={true} />
+            <p className="text-xs text-neutral-400 leading-relaxed font-sans">
               Deploying elite exercise kinesis benchmarks, absolute macronutrient nutrition tracking, and unified AI-powered consultation.
             </p>
           </div>
 
           <div>
-            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#C0392B] mb-3">Training Solutions</h4>
-            <ul className="space-y-1.5 text-xs text-slate-600 font-sans">
-              <li><button onClick={() => setView("library")} className="hover:text-[#C0392B] transition-colors cursor-pointer text-left">Treadmill Walk 12-30-3</button></li>
-              <li><button onClick={() => setView("library")} className="hover:text-[#C0392B] transition-colors cursor-pointer text-left">Chest Isolation Press</button></li>
-              <li><button onClick={() => setView("library")} className="hover:text-[#C0392B] transition-colors cursor-pointer text-left">Home Shred Workouts</button></li>
+            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#D4AF37] mb-3">Training Solutions</h4>
+            <ul className="space-y-1.5 text-xs text-neutral-400 font-sans">
+              <li><button onClick={() => setView("library")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Treadmill Walk 12-30-3</button></li>
+              <li><button onClick={() => setView("library")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Chest Isolation Press</button></li>
+              <li><button onClick={() => setView("library")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Home Shred Workouts</button></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#C0392B] mb-3">Premium Features</h4>
-            <ul className="space-y-1.5 text-xs text-slate-600 font-sans">
-              <li><button onClick={() => setView("home")} className="hover:text-[#C0392B] transition-colors cursor-pointer text-left">Flexible Selectors</button></li>
-              <li><button onClick={() => setView("daily-plan")} className="hover:text-[#C0392B] transition-colors cursor-pointer text-left">Daily Training Schedule</button></li>
-              <li><button onClick={() => setView("coach")} className="hover:text-[#C0392B] transition-colors cursor-pointer text-left">Gemini AI Assistant</button></li>
+            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#D4AF37] mb-3">Premium Features</h4>
+            <ul className="space-y-1.5 text-xs text-neutral-400 font-sans">
+              <li><button onClick={() => setView("home")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Flexible Selectors</button></li>
+              <li><button onClick={() => setView("daily-plan")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Daily Training Schedule</button></li>
+              <li><button onClick={() => setView("coach")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Gemini AI Assistant</button></li>
             </ul>
           </div>
 
           <div>
-            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#C0392B] mb-3">Customer Support</h4>
-            <div className="text-xs text-slate-600 leading-relaxed font-sans space-y-2">
+            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#D4AF37] mb-3">Customer Support</h4>
+            <div className="text-xs text-neutral-400 leading-relaxed font-sans space-y-2">
               <p>Have questions or inquiries? Contact Coach Alex directly:</p>
               <div>
-                <span className="font-bold text-[#C0392B] uppercase text-[9px] block">Email Address</span>
-                <a href={`mailto:${BRAND_CONTACTS.email}`} className="text-[10px] text-white bg-[#C0392B] px-2.5 py-1 rounded inline-block font-mono hover:bg-[#A82E22] transition-colors mt-0.5">{BRAND_CONTACTS.email}</a>
+                <span className="font-bold text-[#E53935] uppercase text-[9px] block">Email Address</span>
+                <a href={`mailto:${BRAND_CONTACTS.email}`} className="text-[10px] text-white bg-[#E53935] px-2.5 py-1 rounded inline-block font-mono hover:bg-[#C62828] transition-colors mt-0.5">{BRAND_CONTACTS.email}</a>
               </div>
               <div className="pt-1">
-                <span className="font-bold text-[#C0392B] uppercase text-[9px] block">WhatsApp Support Desk</span>
+                <span className="font-bold text-[#E53935] uppercase text-[9px] block">WhatsApp Support Desk</span>
                 <a href={BRAND_CONTACTS.whatsapp.url} target="_blank" rel="noopener noreferrer" className="text-[10px] text-white bg-emerald-600 px-2.5 py-1 rounded inline-flex items-center gap-1 font-mono hover:bg-emerald-700 transition-colors mt-0.5">
                   <span>{BRAND_CONTACTS.whatsapp.formatted}</span>
                 </a>
               </div>
               <div className="pt-2">
-                <span className="font-bold text-slate-700 uppercase text-[9px] block mb-1">Official Channels (@alexfitnesshub)</span>
-                <SocialLinksBar variant="light" className="gap-1.5" />
+                <span className="font-bold text-neutral-300 uppercase text-[9px] block mb-1">Official Channels (@alexfitnesshub)</span>
+                <SocialLinksBar variant="dark" className="gap-1.5" />
               </div>
             </div>
           </div>
@@ -2844,7 +2838,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
         </div>
         
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 mt-8 border-t border-slate-200 text-left text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 mt-8 border-t border-neutral-800 text-left text-xs text-neutral-500">
           <p>© 2026 Alex Fitness Inc. All rights reserved.</p>
         </div>
 

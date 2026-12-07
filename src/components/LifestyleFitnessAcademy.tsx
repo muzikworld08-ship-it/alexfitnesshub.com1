@@ -21,6 +21,12 @@ import { resolveAthleteTier } from "../utils/athleteContext";
 import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { SequentialWorkoutExercise } from "../utils/sequentialWorkoutPlayer";
 import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
+import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
+import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
+import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
+import UnassignedDayCard from "./UnassignedDayCard";
+import RestDayCard from "./RestDayCard";
+import CardioDayCard from "./CardioDayCard";
 
 // Define TypeScript structures for Lifestyle Academy
 interface ChallengeData {
@@ -443,6 +449,25 @@ export default function LifestyleFitnessAcademy() {
     };
   }, []);
 
+  // User Profile from App Context
+  const resolvedTier = resolveAthleteTier(user);
+  const userLevel = (resolvedTier.charAt(0).toUpperCase() + resolvedTier.slice(1)) as "Beginner" | "Intermediate" | "Advanced";
+  const userLocation = (user?.trainingLocation as "Home" | "Gym") || "Home";
+
+  const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState<number>(0);
+  const {
+    resolvedSchedule,
+    memberState,
+    isDayCompleted,
+    savingPreferences,
+    saveWeeklySchedulePreferences,
+    recordCompletedDay
+  } = useUniversalProgramSchedule({
+    programId: "lifestyle_academy",
+    dayNumber: selectedAcademyDayIdx + 1,
+    tier: resolvedTier
+  });
+
   // Keep position on activeTab change
   const [showSubscriptionAlert, setShowSubscriptionAlert] = useState<string | null>(null);
   const [celebrationModalData, setCelebrationModalData] = useState<{
@@ -494,11 +519,6 @@ export default function LifestyleFitnessAcademy() {
       setIsSendingEmail(false);
     }
   };
-
-  // User Profile from App Context
-  const resolvedTier = resolveAthleteTier(user);
-  const userLevel = (resolvedTier.charAt(0).toUpperCase() + resolvedTier.slice(1)) as "Beginner" | "Intermediate" | "Advanced";
-  const userLocation = (user?.trainingLocation as "Home" | "Gym") || "Home";
 
   // State for tracking progress
   const [progress, setProgress] = useState<Record<string, boolean>>({});
@@ -577,6 +597,11 @@ export default function LifestyleFitnessAcademy() {
     if (updated[id] && id.includes("workout_complete")) {
       const dayNum = activeChallengeId || 1;
       recordDailyWorkoutCompletion("programs_academy", dayNum);
+      void recordCompletedDay({
+        caloriesBurned: 350,
+        durationMinutes: 40,
+        dayNumber: selectedAcademyDayIdx + 1
+      });
       setCelebrationModalData({
         isOpen: true,
         completedDay: dayNum,
@@ -645,49 +670,50 @@ export default function LifestyleFitnessAcademy() {
   const calculatedProgressPercentage = Math.min(100, Math.round((totalTasksCompleted / (totalCoursesUnlocked * 8)) * 100)) || 0;
 
   return (
-    <div id="academy-root-container" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full overflow-x-hidden">
+    <div id="academy-root-container" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full overflow-x-hidden text-white">
       
       {/* 1. ACADEMY HERO HEADER */}
-      <div className="relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-r from-red-600 to-amber-500 text-white p-5 sm:p-8 lg:p-12 shadow-xl mb-8 sm:mb-12 w-full max-w-full">
+      <div className="relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-br from-[#121216] via-black to-[#18181D] border border-neutral-800 text-white p-5 sm:p-8 lg:p-12 shadow-2xl mb-8 sm:mb-12 w-full max-w-full">
         {/* Background Authentic Website File Hero Image */}
-        <div className="absolute inset-0 z-0 select-none pointer-events-none opacity-25 mix-blend-overlay">
+        <div className="absolute inset-0 z-0 select-none pointer-events-none opacity-20 mix-blend-luminosity">
           <img 
             src="/images/lifestyle-academy-stretch.png" 
             alt="Lifestyle Fitness Academy Hero" 
-            className="w-full h-full object-cover object-center filter brightness-110"
+            className="w-full h-full object-cover object-center filter brightness-90"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_10_59%20PM.png";
             }}
           />
         </div>
-        <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white/10 via-transparent to-transparent opacity-50" />
+        <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-[#E53935]/20 via-transparent to-transparent" />
         <div className="relative z-10 max-w-2xl text-left space-y-3 sm:space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-[11px] sm:text-xs font-black uppercase tracking-wider">
-            <Sparkle className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#E53935]/15 border border-[#E53935]/35 rounded-full text-[11px] sm:text-xs font-black uppercase tracking-wider text-[#FF8A80]">
+            <Sparkle className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#E53935] text-[#E53935]" />
             LIFESTYLE FITNESS ACADEMY
           </div>
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight sm:leading-none uppercase">
             RECLAIM YOUR <br className="hidden sm:inline" />
-            <span className="text-amber-200"> POSTURE & VITALITY</span>
+            <span className="text-[#D4AF37]"> POSTURE & VITALITY</span>
           </h1>
-          <p className="text-xs sm:text-base text-white/90 font-medium leading-relaxed">
+          <p className="text-xs sm:text-base text-neutral-300 font-medium leading-relaxed">
             Modern lifestyles build posture problems, slow down metabolic fires, and deteriorate strength. Explore our premium science-backed courses designed by Coach Alex to solve real-world problems.
           </p>
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2">
-            <div className="bg-white/20 backdrop-blur-md border border-white/20 rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3 flex items-center gap-3 w-full sm:w-auto">
-              <Trophy className="w-5 h-5 text-amber-300 shrink-0" />
+            <div className="bg-[#18181D] border border-neutral-800 rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3 flex items-center gap-3 w-full sm:w-auto">
+              <Trophy className="w-5 h-5 text-[#D4AF37] shrink-0" />
               <div>
-                <span className="block text-[10px] text-white/75 font-bold uppercase tracking-wider">ACADEMY SCORE</span>
-                <span className="text-sm sm:text-base font-black">{totalTasksCompleted} Completed Actions</span>
+                <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">ACADEMY SCORE</span>
+                <span className="text-sm sm:text-base font-black text-white">{totalTasksCompleted} Completed Actions</span>
               </div>
             </div>
-            <div className="bg-white/20 backdrop-blur-md border border-white/20 rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3 flex items-center gap-3 w-full sm:w-auto">
-              <Flame className="w-5 h-5 text-amber-300 animate-pulse shrink-0" />
+            <div className="bg-[#18181D] border border-neutral-800 rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3 flex items-center gap-3 w-full sm:w-auto">
+              <Flame className="w-5 h-5 text-[#E53935] animate-pulse shrink-0" />
               <div>
-                <span className="block text-[10px] text-white/75 font-bold uppercase tracking-wider">CONSISTENCY STREAK</span>
-                <span className="text-sm sm:text-base font-black">{streak} Habits Kept</span>
+                <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">CONSISTENCY STREAK</span>
+                <span className="text-sm sm:text-base font-black text-white">{streak} Habits Kept</span>
               </div>
             </div>
+            <CloudSyncStatusBadge compact />
           </div>
         </div>
       </div>
@@ -696,19 +722,19 @@ export default function LifestyleFitnessAcademy() {
       <AnimatePresence>
         {showSubscriptionAlert && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setShowSubscriptionAlert(null)} />
+            <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setShowSubscriptionAlert(null)} />
             <motion.div 
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="relative w-full max-w-md bg-white rounded-3xl p-8 border border-slate-200 shadow-2xl text-center space-y-6"
+              className="relative w-full max-w-md bg-[#121216] rounded-3xl p-8 border border-neutral-800 shadow-2xl text-center space-y-6"
             >
-              <div className="mx-auto w-16 h-16 rounded-full bg-red-150 border border-red-200 flex items-center justify-center">
-                <Lock className="w-8 h-8 text-[#D32F2F]" />
+              <div className="mx-auto w-16 h-16 rounded-full bg-[#E53935]/15 border border-[#E53935]/35 flex items-center justify-center">
+                <Lock className="w-8 h-8 text-[#E53935]" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-black uppercase text-slate-900">Premium Academy Course</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <h3 className="text-xl font-black uppercase text-white">Premium Academy Course</h3>
+                <p className="text-sm text-neutral-300 leading-relaxed">
                   {showSubscriptionAlert}
                 </p>
               </div>
@@ -718,13 +744,13 @@ export default function LifestyleFitnessAcademy() {
                     setShowSubscriptionAlert(null);
                     setView("pricing");
                   }}
-                  className="w-full py-3.5 bg-[#D32F2F] hover:bg-[#B71C1C] text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-lg transition"
+                  className="w-full py-3.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-lg transition cursor-pointer"
                 >
                   UPGRADE FOR UNLIMITED ACCESS
                 </button>
                 <button
                   onClick={() => setShowSubscriptionAlert(null)}
-                  className="w-full py-3 hover:bg-slate-100 text-slate-600 rounded-xl font-bold text-xs uppercase tracking-wider transition"
+                  className="w-full py-3 bg-[#18181D] hover:bg-neutral-800 text-neutral-300 rounded-xl font-bold text-xs uppercase tracking-wider transition cursor-pointer border border-neutral-800"
                 >
                   Maybe Later
                 </button>
@@ -739,27 +765,27 @@ export default function LifestyleFitnessAcademy() {
         <div className="space-y-12">
           
           {/* Progress Tracker Card */}
-          <div className="bg-slate-50 border border-slate-200 rounded-[2rem] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="bg-[#121216] border border-neutral-800 rounded-[2rem] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-md text-left">
-              <h2 className="text-xl font-black uppercase text-slate-900">Overall Academic Progress</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-xl font-black uppercase text-white">Overall Academic Progress</h2>
+              <p className="text-xs text-neutral-400">
                 You have completed {totalTasksCompleted} daily actions out of {totalCoursesUnlocked * 8} target milestones inside your unlocked educational courses.
               </p>
-              <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden mt-3">
+              <div className="w-full bg-neutral-800 h-2.5 rounded-full overflow-hidden mt-3">
                 <div 
-                  className="bg-gradient-to-r from-[#D32F2F] to-amber-500 h-full rounded-full transition-all duration-500" 
+                  className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] h-full rounded-full transition-all duration-500" 
                   style={{ width: `${calculatedProgressPercentage}%` }}
                 />
               </div>
             </div>
-            <div className="flex items-center gap-4 bg-white border border-slate-200 rounded-2xl p-4 shrink-0 shadow-sm">
-              <Droplets className="w-8 h-8 text-sky-500 fill-sky-500" />
+            <div className="flex items-center gap-4 bg-[#18181D] border border-neutral-800 rounded-2xl p-4 shrink-0 shadow-sm">
+              <Droplets className="w-8 h-8 text-sky-400 fill-sky-400/20" />
               <div className="text-left">
-                <span className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">DAILY WATER TARGET</span>
-                <span className="text-lg font-black text-slate-900">{waterCount} Cups / 8 Cups</span>
+                <span className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider">DAILY WATER TARGET</span>
+                <span className="text-lg font-black text-white">{waterCount} Cups / 8 Cups</span>
                 <div className="flex gap-2 mt-1">
-                  <button onClick={() => handleWaterClick(1)} className="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-600 rounded-lg text-[10px] font-black uppercase transition">+</button>
-                  <button onClick={() => handleWaterClick(-1)} className="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 text-slate-500 rounded-lg text-[10px] font-black uppercase transition">-</button>
+                  <button onClick={() => handleWaterClick(1)} className="px-2.5 py-1 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 rounded-lg text-[10px] font-black uppercase transition cursor-pointer">+</button>
+                  <button onClick={() => handleWaterClick(-1)} className="px-2.5 py-1 bg-black hover:bg-neutral-800 border border-neutral-800 text-neutral-400 rounded-lg text-[10px] font-black uppercase transition cursor-pointer">-</button>
                 </div>
               </div>
             </div>
@@ -767,12 +793,12 @@ export default function LifestyleFitnessAcademy() {
 
           {/* Grid layout for 10 challenges */}
           <div className="space-y-6">
-            <div className="text-left border-b border-slate-200 pb-3 flex justify-between items-end">
+            <div className="text-left border-b border-neutral-800 pb-3 flex justify-between items-end">
               <div>
-                <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Select a Lifestyle Challenge</h3>
-                <p className="text-xs text-slate-500">Pick any topic below to access actionable routines & plans.</p>
+                <h3 className="text-lg font-black text-white uppercase tracking-tight">Select a Lifestyle Challenge</h3>
+                <p className="text-xs text-neutral-400">Pick any topic below to access actionable routines & plans.</p>
               </div>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-red-50 text-[#D32F2F]">{totalCoursesUnlocked}/10 Courses Active</span>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-[#E53935]/15 border border-[#E53935]/30 text-[#FF8A80]">{totalCoursesUnlocked}/10 Courses Active</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -786,7 +812,7 @@ export default function LifestyleFitnessAcademy() {
                   <div
                     key={challenge.id}
                     onClick={() => handleChallengeClick(challenge)}
-                    className="group relative rounded-3xl border border-slate-200 bg-white hover:border-red-300 p-6 flex flex-col justify-between cursor-pointer transition-all duration-300 hover:shadow-lg hover:-translate-y-1 text-left"
+                    className="group relative rounded-3xl border border-neutral-800 bg-[#121216] hover:border-[#E53935]/50 p-6 flex flex-col justify-between cursor-pointer transition-all duration-300 hover:shadow-xl hover:-translate-y-1 text-left"
                   >
                     <div className="space-y-4">
                       {/* Icon Banner */}
@@ -795,12 +821,12 @@ export default function LifestyleFitnessAcademy() {
                           {challenge.icon}
                         </div>
                         {isPremiumLocked ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 text-amber-700 text-[9px] font-black uppercase tracking-wider rounded-full">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-[#F4D06F] text-[9px] font-black uppercase tracking-wider rounded-full">
                             <Lock className="w-3 h-3" />
                             PREMIUM
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-black uppercase tracking-wider rounded-full">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[9px] font-black uppercase tracking-wider rounded-full">
                             <CheckCircle2 className="w-3 h-3" />
                             UNLOCKED
                           </span>
@@ -809,25 +835,25 @@ export default function LifestyleFitnessAcademy() {
 
                       {/* Header */}
                       <div>
-                        <h4 className="text-lg font-black uppercase text-slate-900 leading-tight group-hover:text-[#D32F2F] transition-colors">
+                        <h4 className="text-lg font-black uppercase text-white leading-tight group-hover:text-[#FF8A80] transition-colors">
                           {challenge.title}
                         </h4>
-                        <p className="text-xs text-slate-500 font-semibold mt-1">
+                        <p className="text-xs text-neutral-400 font-semibold mt-1">
                           {challenge.subtitle}
                         </p>
                       </div>
                     </div>
 
                     {/* Progress indicator */}
-                    <div className="pt-6 border-t border-slate-100 mt-6 flex justify-between items-center text-xs">
+                    <div className="pt-6 border-t border-neutral-800 mt-6 flex justify-between items-center text-xs">
                       {isPremiumLocked ? (
-                        <span className="text-slate-400 font-bold uppercase tracking-wider">Requires Premium Access</span>
+                        <span className="text-neutral-500 font-bold uppercase tracking-wider">Requires Premium Access</span>
                       ) : (
-                        <span className="text-slate-500 font-medium">
+                        <span className="text-neutral-400 font-medium">
                           {challengeProgress} of 8 completed tasks
                         </span>
                       )}
-                      <span className="p-1.5 rounded-full bg-slate-50 group-hover:bg-red-500 group-hover:text-white transition duration-200">
+                      <span className="p-1.5 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 group-hover:bg-[#E53935] group-hover:text-white group-hover:border-[#E53935] transition duration-200">
                         <ChevronRight className="w-4 h-4" />
                       </span>
                     </div>
@@ -844,17 +870,17 @@ export default function LifestyleFitnessAcademy() {
           {/* Back button */}
           <button 
             onClick={() => setActiveChallengeId(null)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-200 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             Back to Academy Home
           </button>
 
           {/* Detail Hero banner */}
-          <div className={`relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-r ${activeChallenge.themeColor} text-white p-5 sm:p-8 lg:p-10 shadow-xl w-full max-w-full`}>
-            <div className="absolute inset-0 bg-black/10 z-0" />
+          <div className={`relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-r ${activeChallenge.themeColor} text-white p-5 sm:p-8 lg:p-10 shadow-xl w-full max-w-full border border-white/10`}>
+            <div className="absolute inset-0 bg-black/35 z-0" />
             <div className="relative z-10 space-y-3 sm:space-y-4">
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-widest">
+              <span className="inline-flex items-center gap-1 px-3 py-1 bg-black/40 border border-white/15 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-widest">
                 COURSE MODULE {activeChallenge.id}
               </span>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase leading-tight sm:leading-none tracking-tight">
@@ -865,12 +891,12 @@ export default function LifestyleFitnessAcademy() {
               </p>
               
               <div className="pt-2 flex flex-wrap gap-2 sm:gap-4 text-xs font-bold text-white/95">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/10 rounded-lg max-w-full overflow-hidden">
-                  <Dumbbell className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/40 border border-white/15 rounded-lg max-w-full overflow-hidden">
+                  <Dumbbell className="w-4 h-4 shrink-0 text-[#D4AF37]" />
                   <span className="truncate">Adaptive Location: {userLocation}</span>
                 </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/10 rounded-lg max-w-full overflow-hidden">
-                  <Award className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/40 border border-white/15 rounded-lg max-w-full overflow-hidden">
+                  <Award className="w-4 h-4 shrink-0 text-[#D4AF37]" />
                   <span className="truncate">Tailored Level: {userLevel}</span>
                 </div>
               </div>
@@ -878,13 +904,13 @@ export default function LifestyleFitnessAcademy() {
           </div>
 
           {/* Segment selection tabs */}
-          <div className="flex border-b border-slate-200 gap-1 overflow-x-auto pb-px scrollbar-none w-full max-w-full">
+          <div className="flex border-b border-neutral-800 gap-1 overflow-x-auto pb-px scrollbar-none w-full max-w-full">
             <button
               onClick={() => setActiveTab("education")}
               className={`px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap cursor-pointer shrink-0 ${
                 activeTab === "education" 
-                  ? "border-[#D32F2F] text-[#D32F2F]" 
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  ? "border-[#E53935] text-[#E53935]" 
+                  : "border-transparent text-neutral-400 hover:text-white"
               }`}
             >
               1. Scientific Core {isScienceCompleted ? "✓" : ""}
@@ -896,8 +922,8 @@ export default function LifestyleFitnessAcademy() {
                 }}
                 className={`px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "stretching" 
-                    ? "border-[#D32F2F] text-[#D32F2F]" 
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-[#E53935] text-[#E53935]" 
+                    : "border-transparent text-neutral-400 hover:text-white"
                 }`}
               >
                 2. Stretching Routine {isStretchingCompleted ? "✓" : ""}
@@ -910,8 +936,8 @@ export default function LifestyleFitnessAcademy() {
                 }}
                 className={`px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "workout" 
-                    ? "border-[#D32F2F] text-[#D32F2F]" 
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-[#E53935] text-[#E53935]" 
+                    : "border-transparent text-neutral-400 hover:text-white"
                 }`}
               >
                 3. Weekly Workout {isWorkoutCompleted ? "✓" : ""}
@@ -924,8 +950,8 @@ export default function LifestyleFitnessAcademy() {
                 }}
                 className={`px-3 sm:px-5 py-2.5 sm:py-3 text-[11px] sm:text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "habits" 
-                    ? "border-[#D32F2F] text-[#D32F2F]" 
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-[#E53935] text-[#E53935]" 
+                    : "border-transparent text-neutral-400 hover:text-white"
                 }`}
               >
                 4. Daily Action Plan
@@ -941,45 +967,45 @@ export default function LifestyleFitnessAcademy() {
               
               {/* Tab 1: Educational Core */}
               {activeTab === "education" && (
-                <div className="bg-white border border-slate-200 rounded-[2rem] p-6 sm:p-8 space-y-6">
+                <div className="bg-[#121216] border border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6">
                   
                   <div className="space-y-2">
-                    <h3 className="text-xl font-black uppercase text-slate-900 flex items-center gap-2">
-                      <BookOpen className="w-5 h-5 text-[#D32F2F]" />
+                    <h3 className="text-xl font-black uppercase text-white flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-[#E53935]" />
                       UNDERSTANDING THE CRITICAL CHALLENGE
                     </h3>
-                    <p className="text-sm text-slate-600 leading-relaxed font-semibold">
+                    <p className="text-sm text-neutral-300 leading-relaxed font-semibold">
                       {activeChallenge.explanation}
                     </p>
                   </div>
 
-                  <div className="h-px bg-slate-100" />
+                  <div className="h-px bg-neutral-800" />
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="p-5 rounded-2xl bg-red-50/50 border border-red-100 space-y-3">
-                      <h4 className="text-xs font-black uppercase text-red-600 flex items-center gap-1.5">
-                        <AlertTriangle className="w-4 h-4" />
+                    <div className="p-5 rounded-2xl bg-[#E53935]/10 border border-[#E53935]/25 space-y-3">
+                      <h4 className="text-xs font-black uppercase text-[#FF8A80] flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-[#E53935]" />
                         HEALTH RISKS IF IGNORED
                       </h4>
                       <ul className="space-y-2">
                         {activeChallenge.risks.map((risk, i) => (
-                          <li key={i} className="text-xs text-slate-700 font-semibold flex items-start gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0 mt-1.5" />
+                          <li key={i} className="text-xs text-neutral-300 font-semibold flex items-start gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#E53935] shrink-0 mt-1.5" />
                             {risk}
                           </li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="p-5 rounded-2xl bg-emerald-50/50 border border-emerald-100 space-y-3">
-                      <h4 className="text-xs font-black uppercase text-emerald-600 flex items-center gap-1.5">
-                        <Heart className="w-4 h-4" />
+                    <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-3">
+                      <h4 className="text-xs font-black uppercase text-emerald-300 flex items-center gap-1.5">
+                        <Heart className="w-4 h-4 text-emerald-400" />
                         PHYSICAL & MENTAL BENEFITS
                       </h4>
                       <ul className="space-y-2">
                         {activeChallenge.benefits.map((benefit, i) => (
-                          <li key={i} className="text-xs text-slate-700 font-semibold flex items-start gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 mt-1.5" />
+                          <li key={i} className="text-xs text-neutral-300 font-semibold flex items-start gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 mt-1.5" />
                             {benefit}
                           </li>
                         ))}
@@ -987,27 +1013,27 @@ export default function LifestyleFitnessAcademy() {
                     </div>
                   </div>
 
-                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                    <h4 className="text-xs font-black uppercase text-slate-900 flex items-center gap-1.5">
-                      <Brain className="w-4 h-4 text-[#D32F2F]" />
+                  <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                    <h4 className="text-xs font-black uppercase text-white flex items-center gap-1.5">
+                      <Brain className="w-4 h-4 text-[#E53935]" />
                       THE SCIENTIFIC CORNERSTONE
                     </h4>
-                    <p className="text-xs text-slate-600 font-semibold italic">
+                    <p className="text-xs text-neutral-300 font-semibold italic">
                       "{activeChallenge.scienceNote}"
                     </p>
                   </div>
 
-                  <div className="p-5 rounded-2xl bg-gradient-to-r from-red-50 to-amber-50 border border-red-100 space-y-2">
-                    <h4 className="text-xs font-black uppercase text-slate-900 flex items-center gap-1.5">
-                      <Lightbulb className="w-4 h-4 text-amber-500" />
+                  <div className="p-5 rounded-2xl bg-[#18181D] border border-[#D4AF37]/30 space-y-2">
+                    <h4 className="text-xs font-black uppercase text-[#F4D06F] flex items-center gap-1.5">
+                      <Lightbulb className="w-4 h-4 text-[#D4AF37]" />
                       HOW ALEXFITNESSHUB SOLVES IT
                     </h4>
-                    <p className="text-xs text-slate-600 font-semibold leading-relaxed">
+                    <p className="text-xs text-neutral-300 font-semibold leading-relaxed">
                       We target structural solutions, reinforcing the specific muscles stretched or deactivated by typical posture blocks. Our adaptive program works around your fitness parameters automatically.
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-100">
+                  <div className="pt-4 border-t border-neutral-800">
                     <button
                       onClick={() => {
                         if (!isScienceCompleted) {
@@ -1015,7 +1041,7 @@ export default function LifestyleFitnessAcademy() {
                         }
                         setActiveTab("stretching");
                       }}
-                      className="w-full py-4 bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-700 hover:to-amber-600 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer animate-pulse"
+                      className="w-full py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span>Mark Core Completed & Proceed to Stretching Routine</span>
                       <ChevronRight className="w-5 h-5" />
@@ -1027,19 +1053,19 @@ export default function LifestyleFitnessAcademy() {
 
               {/* Tab 2: Daily Stretching Routine */}
               {activeTab === "stretching" && (
-                <div className="bg-white border border-slate-200 rounded-[2rem] p-6 sm:p-8 space-y-6">
+                <div className="bg-[#121216] border border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6">
                   
-                  <div className="border-b border-slate-100 pb-3 flex justify-between items-center">
-                    <h3 className="text-xl font-black uppercase text-slate-900 flex items-center gap-2">
-                      <Move className="w-5 h-5 text-indigo-500" />
+                  <div className="border-b border-neutral-800 pb-3 flex justify-between items-center gap-3 flex-wrap">
+                    <h3 className="text-xl font-black uppercase text-white flex items-center gap-2">
+                      <Move className="w-5 h-5 text-[#D4AF37]" />
                       COACH ALEX'S STRETCHING GUIDE
                     </h3>
                     <button 
                       onClick={() => toggleCheck(`c${activeChallenge.id}_stretching_complete`)}
-                      className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition ${
+                      className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
                         progress[`c${activeChallenge.id}_stretching_complete`]
-                          ? "bg-emerald-500 text-white shadow-md shadow-emerald-500/20"
-                          : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                          ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
+                          : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200"
                       }`}
                     >
                       {progress[`c${activeChallenge.id}_stretching_complete`] ? "Stretching Done ✓" : "Mark as Done"}
@@ -1070,7 +1096,7 @@ export default function LifestyleFitnessAcademy() {
                     isWorkoutCompleted={!!progress[`c${activeChallenge.id}_stretching_complete`]}
                   />
 
-                  <div className="pt-4 border-t border-slate-100">
+                  <div className="pt-4 border-t border-neutral-800">
                     <button
                       onClick={() => {
                         if (!isStretchingCompleted) {
@@ -1078,7 +1104,7 @@ export default function LifestyleFitnessAcademy() {
                         }
                         setActiveTab("workout");
                       }}
-                      className="w-full py-4 bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-700 hover:to-amber-600 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer animate-pulse"
+                      className="w-full py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span>Mark Stretching Routine Done & Unlock Weekly Workout & Daily Action Plan</span>
                       <ChevronRight className="w-5 h-5" />
@@ -1090,7 +1116,7 @@ export default function LifestyleFitnessAcademy() {
 
               {/* Tab 3: Weekly Workout Program */}
               {activeTab === "workout" && (
-                <div className="bg-white border border-slate-200 rounded-[2rem] p-6 sm:p-8 space-y-6">
+                <div className="bg-[#121216] border border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6">
                   {/* 5-Hour Cooldown Recovery Guard */}
                   {(() => {
                     const waitState = getProgramWaitState("programs_academy");
@@ -1110,28 +1136,38 @@ export default function LifestyleFitnessAcademy() {
                     return null;
                   })()}
                   
-                  <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="border-b border-neutral-800 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <h3 className="text-xl font-black uppercase text-slate-900 flex items-center gap-2">
-                        <Dumbbell className="w-5 h-5 text-[#D32F2F]" />
+                      <h3 className="text-xl font-black uppercase text-white flex items-center gap-2">
+                        <Dumbbell className="w-5 h-5 text-[#E53935]" />
                         ADAPTIVE WEEKLY TRAINING
                       </h3>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Scaled for <span className="text-[#D32F2F] font-bold">{userLevel}</span> athletes training at <span className="text-[#D32F2F] font-bold">{userLocation}</span>.
+                      <p className="text-xs text-neutral-400 mt-1">
+                        Scaled for <span className="text-[#D4AF37] font-bold">{userLevel}</span> athletes training at <span className="text-[#E53935] font-bold">{userLocation}</span>.
                       </p>
                     </div>
 
                     <button 
                       onClick={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
-                      className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition ${
-                        progress[`c${activeChallenge.id}_workout_complete`]
-                          ? "bg-emerald-500 text-white shadow-md"
-                          : "bg-slate-100 hover:bg-slate-200 text-slate-800"
+                      className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                        progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted
+                          ? "bg-emerald-600 text-white shadow-md"
+                          : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200"
                       }`}
                     >
-                      {progress[`c${activeChallenge.id}_workout_complete`] ? "Weekly Workout Done ✓" : "Mark Workout Done"}
+                      {progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted ? "Weekly Workout Done ✓" : "Mark Workout Done"}
                     </button>
                   </div>
+
+                  {/* Personalize 7-Day Weekly Schedule */}
+                  <MemberScheduleCustomizer
+                    programName="Lifestyle Fitness Academy"
+                    weeklySchedule={memberState.weeklySchedule}
+                    enrollment={memberState.enrollment}
+                    saving={savingPreferences}
+                    externalOpenTrigger={customizerOpenTrigger}
+                    onSavePreferences={saveWeeklySchedulePreferences}
+                  />
 
                   {(() => {
                     const academyDays = getDynamicWorkoutProgram(activeChallenge.title, userLevel, userLocation);
@@ -1139,7 +1175,21 @@ export default function LifestyleFitnessAcademy() {
                     const dayProg = academyDays[safeDayIdx];
                     if (!dayProg) return null;
 
-                    const playerExercises: SequentialWorkoutExercise[] = dayProg.exercises.map((ex, exIdx) => ({
+                    const activeSourceExercises =
+                      resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0
+                        ? resolvedSchedule.workoutExercises.map((ex, idx) => ({
+                            id: ex.id || `lfa-custom-${activeChallenge.id}-day-${safeDayIdx}-${idx}`,
+                            exerciseId: (ex as any).exerciseId || ex.id,
+                            name: ex.name,
+                            reps: ex.reps || "3 sets of 12",
+                            rest: ex.rest || "60 seconds",
+                            coaching: ex.instructions || "Execute with deliberate tempo and strict postural alignment.",
+                            formInstructions: sanitizeFormInstructions((ex as any).formInstructions),
+                            gifUrl: ex.mediaUrl || ""
+                          }))
+                        : dayProg.exercises;
+
+                    const playerExercises: SequentialWorkoutExercise[] = activeSourceExercises.map((ex, exIdx) => ({
                       id: ex.id || `lfa-${activeChallenge.id}-day-${safeDayIdx}-ex-${exIdx}`,
                       name: getMatchedExerciseName(ex.name),
                       reps: ex.reps,
@@ -1171,8 +1221,8 @@ export default function LifestyleFitnessAcademy() {
                                 onClick={() => setSelectedAcademyDayIdx(dIdx)}
                                 className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer touch-manipulation border ${
                                   isSelected
-                                    ? "bg-[#D32F2F] text-white border-[#D32F2F] shadow-sm"
-                                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                                    ? "bg-[#E53935] text-white border-[#E53935] shadow-sm"
+                                    : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                                 }`}
                               >
                                 Day {dIdx + 1}
@@ -1181,52 +1231,108 @@ export default function LifestyleFitnessAcademy() {
                           })}
                         </div>
 
-                        <div className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-4">
-                          <div className="flex items-center gap-2">
-                            <Calendar className="w-4 h-4 text-[#D32F2F]" />
-                            <h4 className="text-sm font-black uppercase text-slate-900">
-                              {dayProg.day}
-                            </h4>
-                          </div>
-
-                          <div className="space-y-1 text-xs text-slate-600 font-semibold">
-                            <span className="block text-[9px] uppercase font-bold text-slate-400">DYNAMIC WARM-UP</span>
-                            <p>{dayProg.warmUp}</p>
-                          </div>
-
-                          <div className="h-px bg-slate-200/50" />
-
-                          <div className="space-y-3">
-                            <span className="block text-[9px] uppercase font-bold text-slate-400">MAIN EXERCISES</span>
-                            {playerExercises.length === 0 ? (
-                              <div className="p-5 rounded-xl bg-white border border-dashed border-slate-300 text-center text-xs text-slate-500 font-medium">
-                                No workouts currently assigned to this routine. Drills added by the admin in the dashboard will appear here.
+                        {resolvedSchedule.isUnassigned ? (
+                          <UnassignedDayCard
+                            programName="Lifestyle Fitness Academy"
+                            dayNumber={resolvedSchedule.dayNumber}
+                            totalDays={90}
+                            weekdayLabel={resolvedSchedule.weekdayLabel}
+                            dateKey={resolvedSchedule.dateKey}
+                            nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                            nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                            onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+                          />
+                        ) : resolvedSchedule.isRestDay ? (
+                          <RestDayCard
+                            programId="lifestyle_academy"
+                            programName="Lifestyle Fitness Academy"
+                            dayNumber={resolvedSchedule.dayNumber}
+                            totalDays={90}
+                            weekdayLabel={resolvedSchedule.weekdayLabel}
+                            dateKey={resolvedSchedule.dateKey}
+                            restNotes={resolvedSchedule.notes}
+                            nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                            nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                            isCompleted={Boolean(progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted)}
+                            onComplete={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
+                          />
+                        ) : resolvedSchedule.isCardioOnly ? (
+                          <CardioDayCard
+                            programId="lifestyle_academy"
+                            programName="Lifestyle Fitness Academy"
+                            dayNumber={resolvedSchedule.dayNumber}
+                            totalDays={90}
+                            distanceKm={resolvedSchedule.cardioPlan?.distanceKm || 5}
+                            notes={resolvedSchedule.cardioPlan?.notes || resolvedSchedule.notes}
+                            isCompleted={Boolean(progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted)}
+                            onComplete={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
+                          />
+                        ) : (
+                          <div className="p-5 sm:p-6 rounded-2xl bg-[#18181D] border border-neutral-800 text-left space-y-4">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-2">
+                                <Calendar className="w-4 h-4 text-[#E53935]" />
+                                <h4 className="text-sm font-black uppercase text-white">
+                                  {resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
+                                </h4>
                               </div>
-                            ) : (
-                              <SequentialWorkoutPlayer
-                                workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}`}
-                                workoutTitle={dayProg.day}
-                                subtitle={`${userLevel} • ${userLocation}`}
-                                exercises={playerExercises}
-                                onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
-                                completeWorkoutLabel="Mark Workout Done"
-                                isWorkoutCompleted={!!progress[`c${activeChallenge.id}_workout_complete`]}
-                              />
+                              <span className="text-[10px] font-mono font-bold text-[#D4AF37] uppercase">
+                                {resolvedSchedule.weekdayLabel} • {resolvedSchedule.dateKey}
+                              </span>
+                            </div>
+
+                            <div className="space-y-1 text-xs text-neutral-300 font-semibold">
+                              <span className="block text-[9px] uppercase font-bold text-neutral-400">DYNAMIC WARM-UP</span>
+                              <p>{dayProg.warmUp}</p>
+                            </div>
+
+                            <div className="h-px bg-neutral-800" />
+
+                            <div className="space-y-3">
+                              <span className="block text-[9px] uppercase font-bold text-neutral-400">MAIN EXERCISES</span>
+                              {playerExercises.length === 0 ? (
+                                <div className="p-5 rounded-xl bg-black border border-dashed border-neutral-700 text-center text-xs text-neutral-400 font-medium">
+                                  No workouts currently assigned to this routine. Drills added by the admin in the dashboard will appear here.
+                                </div>
+                              ) : (
+                                <SequentialWorkoutPlayer
+                                  workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}`}
+                                  workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
+                                  subtitle={`${userLevel} • ${userLocation}`}
+                                  exercises={playerExercises}
+                                  onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
+                                  completeWorkoutLabel="Mark Workout Done"
+                                  isWorkoutCompleted={Boolean(progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted)}
+                                />
+                              )}
+                            </div>
+
+                            {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
+                              <div className="p-4 rounded-xl bg-black border border-[#D4AF37]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                  <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#D4AF37]">
+                                    COMBINED CARDIO FINISHER
+                                  </span>
+                                  <p className="text-xs text-neutral-300 mt-0.5">
+                                    {resolvedSchedule.cardioPlan.title} — {resolvedSchedule.cardioPlan.distanceKm} KM ({resolvedSchedule.cardioPlan.durationMinutes} mins)
+                                  </p>
+                                </div>
+                              </div>
                             )}
-                          </div>
 
-                          <div className="h-px bg-slate-200/50" />
+                            <div className="h-px bg-neutral-800" />
 
-                          <div className="text-xs text-slate-600 font-semibold">
-                            <span className="block text-[9px] uppercase font-bold text-slate-400">ACTIVE COOL-DOWN</span>
-                            <p>{dayProg.coolDown}</p>
+                            <div className="text-xs text-neutral-300 font-semibold">
+                              <span className="block text-[9px] uppercase font-bold text-neutral-400">ACTIVE COOL-DOWN</span>
+                              <p>{dayProg.coolDown}</p>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     );
                   })()}
 
-                  <div className="pt-4 border-t border-slate-100">
+                  <div className="pt-4 border-t border-neutral-800">
                     <button
                       onClick={() => {
                         if (!isWorkoutCompleted) {
@@ -1234,7 +1340,7 @@ export default function LifestyleFitnessAcademy() {
                         }
                         setActiveTab("habits");
                       }}
-                      className="w-full py-4 bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-700 hover:to-amber-600 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer animate-pulse"
+                      className="w-full py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span>Mark Workout Completed & Go to Daily Action Plan</span>
                       <ChevronRight className="w-5 h-5" />
@@ -1246,14 +1352,14 @@ export default function LifestyleFitnessAcademy() {
 
               {/* Tab 4: Habits checklist */}
               {activeTab === "habits" && (
-                <div className="bg-white border border-slate-200 rounded-[2rem] p-6 sm:p-8 space-y-6 text-left">
+                <div className="bg-[#121216] border border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6 text-left">
                   
-                  <div className="border-b border-slate-100 pb-3">
-                    <h3 className="text-xl font-black uppercase text-slate-900 flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-amber-500" />
+                  <div className="border-b border-neutral-800 pb-3">
+                    <h3 className="text-xl font-black uppercase text-white flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-[#D4AF37]" />
                       DAILY LIFESTYLE HABITS TRACKER
                     </h3>
-                    <p className="text-xs text-slate-500 mt-1">Check off your habits daily to earn consistency achievements & build high-performance wellness.</p>
+                    <p className="text-xs text-neutral-400 mt-1">Check off your habits daily to earn consistency achievements & build high-performance wellness.</p>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1263,19 +1369,19 @@ export default function LifestyleFitnessAcademy() {
                       onClick={() => toggleCheck(`c${activeChallenge.id}_habit_walk_after_meals`)}
                       className={`p-5 rounded-2xl border cursor-pointer transition-all ${
                         progress[`c${activeChallenge.id}_habit_walk_after_meals`]
-                          ? "bg-emerald-500/10 border-emerald-500 text-slate-900"
-                          : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800"
+                          ? "bg-emerald-500/15 border-emerald-500/60 text-white"
+                          : "bg-[#18181D] hover:bg-[#1E1E24] border-neutral-800 text-neutral-200"
                       }`}
                     >
-                      <div className="flex justify-between items-start">
+                      <div className="flex justify-between items-start gap-3">
                         <div className="space-y-1">
-                          <span className="text-[8px] font-black uppercase text-[#D32F2F]">LIFESTYLE HUB</span>
-                          <h4 className="text-sm font-black uppercase">Walk 15 Minutes After Meals</h4>
-                          <p className="text-xs text-slate-500 font-semibold leading-relaxed">
+                          <span className="text-[8px] font-black uppercase text-[#E53935]">LIFESTYLE HUB</span>
+                          <h4 className="text-sm font-black uppercase text-white">Walk 15 Minutes After Meals</h4>
+                          <p className="text-xs text-neutral-400 font-semibold leading-relaxed">
                             Complete a continuous low-impact stroll after lunch or dinner to reduce blood sugar spikes by 22%.
                           </p>
                         </div>
-                        <div className={`p-1.5 rounded-full ${progress[`c${activeChallenge.id}_habit_walk_after_meals`] ? "bg-emerald-500 text-white" : "bg-slate-200"}`}>
+                        <div className={`p-1.5 rounded-full shrink-0 ${progress[`c${activeChallenge.id}_habit_walk_after_meals`] ? "bg-emerald-500 text-white" : "bg-black border border-neutral-700 text-neutral-500"}`}>
                           <Check className="w-4 h-4" />
                         </div>
                       </div>
@@ -1286,19 +1392,19 @@ export default function LifestyleFitnessAcademy() {
                       onClick={() => toggleCheck(`c${activeChallenge.id}_habit_hydration`)}
                       className={`p-5 rounded-2xl border cursor-pointer transition-all ${
                         progress[`c${activeChallenge.id}_habit_hydration`]
-                          ? "bg-emerald-500/10 border-emerald-500 text-slate-900"
-                          : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800"
+                          ? "bg-emerald-500/15 border-emerald-500/60 text-white"
+                          : "bg-[#18181D] hover:bg-[#1E1E24] border-neutral-800 text-neutral-200"
                       }`}
                     >
-                      <div className="flex justify-between items-start">
+                      <div className="flex justify-between items-start gap-3">
                         <div className="space-y-1">
-                          <span className="text-[8px] font-black uppercase text-indigo-500">HYDRATION SCORE</span>
-                          <h4 className="text-sm font-black uppercase">Meet Water Volume ({activeChallenge.habits.hydrationOz} oz)</h4>
-                          <p className="text-xs text-slate-500 font-semibold leading-relaxed">
+                          <span className="text-[8px] font-black uppercase text-sky-400">HYDRATION SCORE</span>
+                          <h4 className="text-sm font-black uppercase text-white">Meet Water Volume ({activeChallenge.habits.hydrationOz} oz)</h4>
+                          <p className="text-xs text-neutral-400 font-semibold leading-relaxed">
                             {activeChallenge.habits.nutritionTip}
                           </p>
                         </div>
-                        <div className={`p-1.5 rounded-full ${progress[`c${activeChallenge.id}_habit_hydration`] ? "bg-emerald-500 text-white" : "bg-slate-200"}`}>
+                        <div className={`p-1.5 rounded-full shrink-0 ${progress[`c${activeChallenge.id}_habit_hydration`] ? "bg-emerald-500 text-white" : "bg-black border border-neutral-700 text-neutral-500"}`}>
                           <Check className="w-4 h-4" />
                         </div>
                       </div>
@@ -1309,19 +1415,19 @@ export default function LifestyleFitnessAcademy() {
                       onClick={() => toggleCheck(`c${activeChallenge.id}_habit_sleep`)}
                       className={`p-5 rounded-2xl border cursor-pointer transition-all ${
                         progress[`c${activeChallenge.id}_habit_sleep`]
-                          ? "bg-emerald-500/10 border-emerald-500 text-slate-900"
-                          : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800"
+                          ? "bg-emerald-500/15 border-emerald-500/60 text-white"
+                          : "bg-[#18181D] hover:bg-[#1E1E24] border-neutral-800 text-neutral-200"
                       }`}
                     >
-                      <div className="flex justify-between items-start">
+                      <div className="flex justify-between items-start gap-3">
                         <div className="space-y-1">
-                          <span className="text-[8px] font-black uppercase text-amber-500">SLEEP REST</span>
-                          <h4 className="text-sm font-black uppercase">Sleep Goal ({activeChallenge.habits.sleepHours} Hours)</h4>
-                          <p className="text-xs text-slate-500 font-semibold leading-relaxed">
+                          <span className="text-[8px] font-black uppercase text-[#D4AF37]">SLEEP REST</span>
+                          <h4 className="text-sm font-black uppercase text-white">Sleep Goal ({activeChallenge.habits.sleepHours} Hours)</h4>
+                          <p className="text-xs text-neutral-400 font-semibold leading-relaxed">
                             {activeChallenge.habits.recoveryTip}
                           </p>
                         </div>
-                        <div className={`p-1.5 rounded-full ${progress[`c${activeChallenge.id}_habit_sleep`] ? "bg-emerald-500 text-white" : "bg-slate-200"}`}>
+                        <div className={`p-1.5 rounded-full shrink-0 ${progress[`c${activeChallenge.id}_habit_sleep`] ? "bg-emerald-500 text-white" : "bg-black border border-neutral-700 text-neutral-500"}`}>
                           <Check className="w-4 h-4" />
                         </div>
                       </div>
@@ -1332,32 +1438,32 @@ export default function LifestyleFitnessAcademy() {
                       onClick={() => toggleCheck(`c${activeChallenge.id}_habit_movement_reminder`)}
                       className={`p-5 rounded-2xl border cursor-pointer transition-all ${
                         progress[`c${activeChallenge.id}_habit_movement_reminder`]
-                          ? "bg-emerald-500/10 border-emerald-500 text-slate-900"
-                          : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800"
+                          ? "bg-emerald-500/15 border-emerald-500/60 text-white"
+                          : "bg-[#18181D] hover:bg-[#1E1E24] border-neutral-800 text-neutral-200"
                       }`}
                     >
-                      <div className="flex justify-between items-start">
+                      <div className="flex justify-between items-start gap-3">
                         <div className="space-y-1">
-                          <span className="text-[8px] font-black uppercase text-purple-500">RECOVERY ADVOCATE</span>
-                          <h4 className="text-sm font-black uppercase">Daily Active Movement Break</h4>
-                          <p className="text-xs text-slate-500 font-semibold leading-relaxed">
+                          <span className="text-[8px] font-black uppercase text-purple-400">RECOVERY ADVOCATE</span>
+                          <h4 className="text-sm font-black uppercase text-white">Daily Active Movement Break</h4>
+                          <p className="text-xs text-neutral-400 font-semibold leading-relaxed">
                             Stand up, roll back your shoulders, and complete 2 minutes of active chest extensions.
                           </p>
                         </div>
-                        <div className={`p-1.5 rounded-full ${progress[`c${activeChallenge.id}_habit_movement_reminder`] ? "bg-emerald-500 text-white" : "bg-slate-200"}`}>
+                        <div className={`p-1.5 rounded-full shrink-0 ${progress[`c${activeChallenge.id}_habit_movement_reminder`] ? "bg-emerald-500 text-white" : "bg-black border border-neutral-700 text-neutral-500"}`}>
                           <Check className="w-4 h-4" />
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-6 border-t border-slate-100">
+                  <div className="pt-6 border-t border-neutral-800">
                     <button
                       onClick={() => {
                         toggleCheck(`c${activeChallenge.id}_habits_complete`);
                         setActiveChallengeId(null);
                       }}
-                      className="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span>Complete Entire Challenge Course & Earn Academy Badge</span>
                       <CheckCircle2 className="w-5 h-5" />
@@ -1373,36 +1479,36 @@ export default function LifestyleFitnessAcademy() {
             <div className="space-y-6 w-full min-w-0">
               
               {/* BRANDED EMAIL DISPATCHER CONSOLE */}
-              <div className="bg-slate-900 text-white rounded-3xl p-4 sm:p-6 text-left border border-slate-800 shadow-xl relative overflow-hidden w-full max-w-full">
-                <div className="absolute top-0 right-0 w-20 h-20 bg-red-500/10 rounded-full filter blur-lg pointer-events-none" />
+              <div className="bg-[#121216] text-white rounded-3xl p-4 sm:p-6 text-left border border-neutral-800 shadow-xl relative overflow-hidden w-full max-w-full">
+                <div className="absolute top-0 right-0 w-20 h-20 bg-[#E53935]/10 rounded-full filter blur-lg pointer-events-none" />
                 
                 <div className="space-y-4">
                   <div className="flex items-center gap-2">
-                    <Mail className="w-5 h-5 text-[#D32F2F] shrink-0" />
-                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-200">
+                    <Mail className="w-5 h-5 text-[#E53935] shrink-0" />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-white">
                       Coach Action Plan Dispatcher
                     </h4>
                   </div>
                   
-                  <p className="text-[11px] text-slate-400 font-semibold leading-relaxed">
+                  <p className="text-[11px] text-neutral-400 font-semibold leading-relaxed">
                     Have Coach Alex send a customized action plan, stretching guides, daily habits checklist, and an official progress appreciation directly to your inbox.
                   </p>
 
                   <div className="space-y-2">
                     {user?.email ? (
-                      <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800/80 text-xs text-left">
-                        <span className="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">ATHLETE RECIPIENT</span>
-                        <span className="font-mono text-slate-300 font-semibold">{user.email}</span>
+                      <div className="p-3 bg-black rounded-xl border border-neutral-800 text-xs text-left">
+                        <span className="block text-[9px] text-neutral-400 font-bold uppercase tracking-wider">ATHLETE RECIPIENT</span>
+                        <span className="font-mono text-neutral-200 font-semibold">{user.email}</span>
                       </div>
                     ) : (
                       <div className="space-y-1.5">
-                        <label className="block text-[9px] text-slate-400 font-bold uppercase tracking-wider">ENTER RECIPIENT EMAIL</label>
+                        <label className="block text-[9px] text-neutral-400 font-bold uppercase tracking-wider">ENTER RECIPIENT EMAIL</label>
                         <input
                           type="email"
                           placeholder="your.email@example.com"
                           value={customEmail}
                           onChange={(e) => setCustomEmail(e.target.value)}
-                          className="w-full px-3 py-2 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-[#D32F2F] placeholder-slate-600 transition"
+                          className="w-full px-3 py-2 bg-black border border-neutral-800 rounded-xl text-xs text-white focus:outline-none focus:border-[#E53935] placeholder-neutral-600 transition"
                         />
                       </div>
                     )}
@@ -1411,7 +1517,7 @@ export default function LifestyleFitnessAcademy() {
                   <button
                     onClick={() => handleSendEmailTrigger(activeChallenge)}
                     disabled={isSendingEmail}
-                    className="w-full py-3 bg-[#D32F2F] hover:bg-[#B71C1C] disabled:bg-slate-800 disabled:text-slate-500 text-white font-sans font-black text-[11px] uppercase rounded-xl tracking-wider transition duration-150 inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-950/20"
+                    className="w-full py-3 bg-[#E53935] hover:bg-[#C62828] disabled:bg-neutral-800 disabled:text-neutral-500 text-white font-sans font-black text-[11px] uppercase rounded-xl tracking-wider transition duration-150 inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg"
                   >
                     {isSendingEmail ? (
                       <>
@@ -1432,8 +1538,8 @@ export default function LifestyleFitnessAcademy() {
                       animate={{ opacity: 1, y: 0 }}
                       className={`p-3 rounded-xl border text-[11px] font-bold ${
                         emailStatus.success 
-                          ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400 text-left" 
-                          : "bg-red-950/20 border-red-500/30 text-red-400 text-left"
+                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300 text-left" 
+                          : "bg-[#E53935]/10 border-[#E53935]/30 text-[#FF8A80] text-left"
                       }`}
                     >
                       {emailStatus.message}
@@ -1443,8 +1549,8 @@ export default function LifestyleFitnessAcademy() {
               </div>
 
               {/* Course Progress Breakdown */}
-              <div className="bg-slate-50 border border-slate-200 rounded-3xl p-6 text-left space-y-4">
-                <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">Course Progression Checklist</h4>
+              <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 text-left space-y-4">
+                <h4 className="text-xs font-black uppercase text-[#D4AF37] tracking-wider">Course Progression Checklist</h4>
                 
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">
@@ -1453,9 +1559,9 @@ export default function LifestyleFitnessAcademy() {
                       id="prog_science" 
                       checked={progress[`c${activeChallenge.id}_science_complete`] || false}
                       onChange={() => toggleCheck(`c${activeChallenge.id}_science_complete`)}
-                      className="rounded border-slate-300 text-[#D32F2F] focus:ring-[#D32F2F] h-4 w-4"
+                      className="rounded border-neutral-700 bg-black text-[#E53935] focus:ring-[#E53935] h-4 w-4"
                     />
-                    <label htmlFor="prog_science" className="text-xs font-bold text-slate-700 uppercase cursor-pointer">
+                    <label htmlFor="prog_science" className="text-xs font-bold text-neutral-200 uppercase cursor-pointer">
                       Read scientific explanation
                     </label>
                   </div>
@@ -1466,9 +1572,9 @@ export default function LifestyleFitnessAcademy() {
                       id="prog_stretch" 
                       checked={progress[`c${activeChallenge.id}_stretching_complete`] || false}
                       onChange={() => toggleCheck(`c${activeChallenge.id}_stretching_complete`)}
-                      className="rounded border-slate-300 text-[#D32F2F] focus:ring-[#D32F2F] h-4 w-4"
+                      className="rounded border-neutral-700 bg-black text-[#E53935] focus:ring-[#E53935] h-4 w-4"
                     />
-                    <label htmlFor="prog_stretch" className="text-xs font-bold text-slate-700 uppercase cursor-pointer">
+                    <label htmlFor="prog_stretch" className="text-xs font-bold text-neutral-200 uppercase cursor-pointer">
                       Completed Daily Stretching
                     </label>
                   </div>
@@ -1479,9 +1585,9 @@ export default function LifestyleFitnessAcademy() {
                       id="prog_workout" 
                       checked={progress[`c${activeChallenge.id}_workout_complete`] || false}
                       onChange={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
-                      className="rounded border-slate-300 text-[#D32F2F] focus:ring-[#D32F2F] h-4 w-4"
+                      className="rounded border-neutral-700 bg-black text-[#E53935] focus:ring-[#E53935] h-4 w-4"
                     />
-                    <label htmlFor="prog_workout" className="text-xs font-bold text-slate-700 uppercase cursor-pointer">
+                    <label htmlFor="prog_workout" className="text-xs font-bold text-neutral-200 uppercase cursor-pointer">
                       Completed Weekly Workout
                     </label>
                   </div>
@@ -1492,9 +1598,9 @@ export default function LifestyleFitnessAcademy() {
                       id="prog_walk" 
                       checked={progress[`c${activeChallenge.id}_habit_walk_after_meals`] || false}
                       onChange={() => toggleCheck(`c${activeChallenge.id}_habit_walk_after_meals`)}
-                      className="rounded border-slate-300 text-[#D32F2F] focus:ring-[#D32F2F] h-4 w-4"
+                      className="rounded border-neutral-700 bg-black text-[#E53935] focus:ring-[#E53935] h-4 w-4"
                     />
-                    <label htmlFor="prog_walk" className="text-xs font-bold text-slate-700 uppercase cursor-pointer">
+                    <label htmlFor="prog_walk" className="text-xs font-bold text-neutral-200 uppercase cursor-pointer">
                       Strolled 15m after major meal
                     </label>
                   </div>
@@ -1505,57 +1611,57 @@ export default function LifestyleFitnessAcademy() {
                       id="prog_water" 
                       checked={progress[`c${activeChallenge.id}_habit_hydration`] || false}
                       onChange={() => toggleCheck(`c${activeChallenge.id}_habit_hydration`)}
-                      className="rounded border-slate-300 text-[#D32F2F] focus:ring-[#D32F2F] h-4 w-4"
+                      className="rounded border-neutral-700 bg-black text-[#E53935] focus:ring-[#E53935] h-4 w-4"
                     />
-                    <label htmlFor="prog_water" className="text-xs font-bold text-slate-700 uppercase cursor-pointer">
+                    <label htmlFor="prog_water" className="text-xs font-bold text-neutral-200 uppercase cursor-pointer">
                       Met daily hydration volume
                     </label>
                   </div>
                 </div>
 
-                <div className="h-px bg-slate-200" />
+                <div className="h-px bg-neutral-800" />
 
-                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200/50 flex items-start gap-2 text-xs text-slate-700 font-semibold leading-relaxed">
-                  <Coffee className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <div className="p-4 rounded-2xl bg-[#18181D] border border-[#D4AF37]/30 flex items-start gap-2 text-xs text-neutral-300 font-semibold leading-relaxed">
+                  <Coffee className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
                   <p>Check off milestones above or inside tabs. Your consistency streak goes up with every checked habit!</p>
                 </div>
               </div>
 
               {/* Achievements Box */}
-              <div className="bg-slate-50 border border-slate-200 rounded-3xl p-6 text-left space-y-4">
-                <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">Unlocked Achievements</h4>
+              <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 text-left space-y-4">
+                <h4 className="text-xs font-black uppercase text-[#D4AF37] tracking-wider">Unlocked Achievements</h4>
                 
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                    <div className="p-2 rounded-xl bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30">
                       <Trophy className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="block text-xs font-black uppercase text-slate-900 leading-none">POSTURE ROOKIE</span>
-                      <span className="text-[10px] text-slate-400 font-medium">Completed first desk-body corrective slide.</span>
+                      <span className="block text-xs font-black uppercase text-white leading-none">POSTURE ROOKIE</span>
+                      <span className="text-[10px] text-neutral-400 font-medium">Completed first desk-body corrective slide.</span>
                     </div>
                   </div>
 
                   {streak >= 3 && (
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl bg-orange-500/10 text-orange-500 border border-orange-500/20">
+                      <div className="p-2 rounded-xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30">
                         <Flame className="w-4 h-4" />
                       </div>
                       <div>
-                        <span className="block text-xs font-black uppercase text-slate-900 leading-none">HABIT FLAME</span>
-                        <span className="text-[10px] text-slate-400 font-medium">Logged a streak of 3 active daily habits.</span>
+                        <span className="block text-xs font-black uppercase text-white leading-none">HABIT FLAME</span>
+                        <span className="text-[10px] text-neutral-400 font-medium">Logged a streak of 3 active daily habits.</span>
                       </div>
                     </div>
                   )}
 
                   {totalTasksCompleted >= 5 && (
                     <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+                      <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                         <Award className="w-4 h-4" />
                       </div>
                       <div>
-                        <span className="block text-xs font-black uppercase text-slate-900 leading-none">LIFESTYLE SCHOLAR</span>
-                        <span className="text-[10px] text-slate-400 font-medium">Completed 5 educational actions inside the academy.</span>
+                        <span className="block text-xs font-black uppercase text-white leading-none">LIFESTYLE SCHOLAR</span>
+                        <span className="text-[10px] text-neutral-400 font-medium">Completed 5 educational actions inside the academy.</span>
                       </div>
                     </div>
                   )}

@@ -7,10 +7,18 @@ interface LogoProps {
   showSubtext?: boolean;
   size?: "sm" | "md" | "lg" | "xl";
   hideTextOnMobile?: boolean;
+  variant?: "dark" | "light";
 }
 
-export default function Logo({ className = "", showText = true, showSubtext = false, size = "md", hideTextOnMobile = false }: LogoProps) {
-  const { theme } = useApp();
+export default function Logo({
+  className = "",
+  showText = true,
+  showSubtext = false,
+  size = "md",
+  hideTextOnMobile = false,
+  variant = "dark"
+}: LogoProps) {
+  useApp();
 
   // Responsive sizing configurations
   const sizeClasses = {
@@ -163,11 +171,11 @@ export default function Logo({ className = "", showText = true, showSubtext = fa
       {showText && (
         <div className={`${hideTextOnMobile ? "hidden min-[450px]:flex" : "flex"} flex-col items-start leading-none shrink-0 overflow-hidden whitespace-nowrap`}>
           <div className={`font-sans font-black uppercase tracking-tighter ${sizeClasses.text} flex flex-row items-center flex-nowrap whitespace-nowrap`}>
-            <span className="text-[#2B2B2B]">ALEXFITNESS</span>
+            <span className={variant === "light" ? "text-[#1C1C1C]" : "text-white"}>ALEXFITNESS</span>
             <span className="text-[#E53935]">HUB</span>
           </div>
           {showSubtext && (
-            <span className={`font-mono font-bold tracking-widest text-[#F97316] uppercase mt-0.5 ${sizeClasses.subtext} whitespace-nowrap`}>
+            <span className={`font-mono font-bold tracking-widest text-[#D4AF37] uppercase mt-0.5 ${sizeClasses.subtext} whitespace-nowrap`}>
               STRENGTH • COMMUNITY • RESULTS
             </span>
           )}

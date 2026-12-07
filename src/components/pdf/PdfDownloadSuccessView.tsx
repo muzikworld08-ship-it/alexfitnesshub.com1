@@ -106,9 +106,9 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
   if (loading) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-        <RefreshCw className="w-10 h-10 text-red-600 animate-spin mx-auto" />
-        <h2 className="text-xl font-black text-slate-900">Verifying Payment...</h2>
-        <p className="text-xs text-slate-500">Confirming your transaction with Paystack and securing your PDF license.</p>
+        <RefreshCw className="w-10 h-10 text-[#E53935] animate-spin mx-auto" />
+        <h2 className="text-xl font-black text-white">Verifying Payment...</h2>
+        <p className="text-xs text-neutral-400">Confirming your transaction with Paystack and securing your PDF license.</p>
       </div>
     );
   }
@@ -116,21 +116,21 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
   if (error && !order) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto">
+        <div className="w-14 h-14 rounded-2xl bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30 flex items-center justify-center mx-auto">
           <AlertCircle className="w-7 h-7" />
         </div>
-        <h2 className="text-xl font-black text-slate-900">Order Verification Notice</h2>
-        <p className="text-sm text-slate-600">{error}</p>
+        <h2 className="text-xl font-black text-white">Order Verification Notice</h2>
+        <p className="text-sm text-neutral-300">{error}</p>
         <div className="pt-2 flex justify-center gap-3">
           <button
             onClick={onNavigateStore}
-            className="py-2.5 px-5 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition-colors cursor-pointer"
+            className="py-2.5 px-5 bg-[#E53935] text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-[#C62828] transition-colors cursor-pointer"
           >
             PDF Store
           </button>
           <button
             onClick={onNavigateHome}
-            className="py-2.5 px-5 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-slate-100 transition-colors cursor-pointer"
+            className="py-2.5 px-5 bg-[#18181D] border border-neutral-700 text-neutral-200 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-[#22222A] transition-colors cursor-pointer"
           >
             Home View
           </button>
@@ -143,24 +143,24 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
   const isGenerating = order?.pdfGenerationStatus === "processing" || order?.pdfGenerationStatus === "pending";
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-16 text-white">
+      <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-xl overflow-hidden">
         {/* Top Success Banner */}
-        <div className="p-6 sm:p-8 bg-gradient-to-b from-emerald-50/80 to-white border-b border-slate-100 text-center space-y-3">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 border-2 border-emerald-300 flex items-center justify-center mx-auto shadow-sm">
+        <div className="p-6 sm:p-8 bg-gradient-to-b from-emerald-500/15 to-[#121216] border-b border-neutral-800 text-center space-y-3">
+          <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-400 border-2 border-emerald-500/40 flex items-center justify-center mx-auto shadow-sm">
             <CheckCircle2 className="w-9 h-9" />
           </div>
 
-          <div className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 text-[11px] font-mono font-bold uppercase px-3 py-1 rounded-full border border-emerald-200">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+          <div className="inline-flex items-center gap-1.5 bg-emerald-500/15 text-emerald-400 text-[11px] font-mono font-bold uppercase px-3 py-1 rounded-full border border-emerald-500/30">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
             <span>Payment Successful</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             {isReady ? "Your ALEXFITNESSHUB printable PDF is ready." : "Payment Confirmed!"}
           </h1>
 
-          <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto">
+          <p className="text-xs sm:text-sm text-neutral-300 max-w-lg mx-auto">
             {isReady 
               ? "Your digital edition has been compiled and is ready for immediate download and offline printing."
               : "Thank you for your purchase! We are finalizing your digital file right now."}
@@ -169,31 +169,31 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
 
         {/* Order Details Grid */}
         <div className="p-6 sm:p-8 space-y-6">
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <span className="text-xs font-mono font-bold text-slate-500 uppercase">Product Name</span>
-              <span className="text-sm font-black text-slate-900 text-right">
+          <div className="p-4 bg-[#18181D] border border-neutral-800 rounded-2xl space-y-3">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
+              <span className="text-xs font-mono font-bold text-neutral-400 uppercase">Product Name</span>
+              <span className="text-sm font-black text-white text-right">
                 {order?.productTitle || "Printable PDF Edition"}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-slate-500 uppercase">Order Number</span>
-              <span className="text-xs font-mono font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200">
+              <span className="text-xs font-mono font-bold text-neutral-400 uppercase">Order Number</span>
+              <span className="text-xs font-mono font-bold text-neutral-200 bg-[#0B0B0F] px-2 py-0.5 rounded border border-neutral-800">
                 {order?.orderNumber || order?.id}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-slate-500 uppercase">Delivery Email</span>
-              <span className="text-xs font-medium text-slate-800 font-mono">
+              <span className="text-xs font-mono font-bold text-neutral-400 uppercase">Delivery Email</span>
+              <span className="text-xs font-medium text-neutral-200 font-mono">
                 {order?.customerEmail}
               </span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-slate-500 uppercase">Payment Status</span>
-              <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
+              <span className="text-xs font-mono font-bold text-neutral-400 uppercase">Payment Status</span>
+              <span className="inline-flex items-center gap-1 text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold px-2.5 py-0.5 rounded-full">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 PAID (₦{order?.amountNGN.toLocaleString()})
               </span>
@@ -201,9 +201,9 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
 
             {order?.personalizationRequired && (
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-bold text-slate-500 uppercase">Personalization</span>
-                <span className="inline-flex items-center gap-1 text-amber-700 bg-amber-50 border border-amber-200 text-xs font-bold px-2 py-0.5 rounded-full">
-                  <Sparkles className="w-3 h-3 text-amber-500" />
+                <span className="text-xs font-mono font-bold text-neutral-400 uppercase">Personalization</span>
+                <span className="inline-flex items-center gap-1 text-[#F4D06F] bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-xs font-bold px-2 py-0.5 rounded-full">
+                  <Sparkles className="w-3 h-3 text-[#F4D06F]" />
                   Custom Cover Photo Applied
                 </span>
               </div>
@@ -216,37 +216,37 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
               <button
                 type="button"
                 onClick={handleDownload}
-                className="w-full py-4 px-6 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-4 px-6 bg-[#E53935] hover:bg-[#C62828] text-white rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg shadow-red-950/40 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-5 h-5" />
                 <span>Download PDF Now</span>
               </button>
-              <p className="text-[11px] text-center text-slate-500 font-mono">
+              <p className="text-[11px] text-center text-neutral-400 font-mono">
                 High-Resolution Printable PDF • Download count: {order?.downloadCount || 0}
               </p>
             </div>
           ) : isGenerating ? (
-            <div className="p-6 bg-amber-50 border border-amber-200 rounded-2xl text-center space-y-3">
-              <div className="flex items-center justify-center gap-2 text-amber-800 font-black text-sm uppercase tracking-wide">
-                <RefreshCw className="w-4 h-4 animate-spin text-amber-600" />
+            <div className="p-6 bg-[#D4AF37]/10 border border-[#D4AF37]/30 rounded-2xl text-center space-y-3">
+              <div className="flex items-center justify-center gap-2 text-[#F4D06F] font-black text-sm uppercase tracking-wide">
+                <RefreshCw className="w-4 h-4 animate-spin text-[#F4D06F]" />
                 <span>Your personalized PDF is being prepared...</span>
               </div>
-              <p className="text-xs text-amber-700/90 max-w-md mx-auto">
+              <p className="text-xs text-neutral-300 max-w-md mx-auto">
                 We are rendering your uploaded photo into the designated photo area while preserving high-resolution vectors and formatting. This usually takes just a few seconds.
               </p>
-              <div className="w-full bg-amber-200/60 rounded-full h-1.5 overflow-hidden">
-                <div className="bg-amber-500 h-1.5 rounded-full animate-pulse w-3/4" />
+              <div className="w-full bg-[#18181D] rounded-full h-1.5 overflow-hidden border border-neutral-800">
+                <div className="bg-[#F4D06F] h-1.5 rounded-full animate-pulse w-3/4" />
               </div>
             </div>
           ) : (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-center space-y-2">
-              <AlertCircle className="w-6 h-6 text-red-600 mx-auto" />
-              <p className="text-xs font-bold text-red-700">
+            <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-center space-y-2">
+              <AlertCircle className="w-6 h-6 text-[#E53935] mx-auto" />
+              <p className="text-xs font-bold text-red-300">
                 PDF generation encountered a slight delay. Please click below to refresh status.
               </p>
               <button
                 onClick={() => setPollCount((prev) => prev + 1)}
-                className="py-2 px-4 bg-red-600 text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="py-2 px-4 bg-[#E53935] text-white rounded-xl text-xs font-bold cursor-pointer"
               >
                 Check Status Again
               </button>
@@ -254,20 +254,20 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
           )}
 
           {/* Email notice */}
-          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="p-3.5 bg-[#18181D] rounded-xl border border-neutral-800 text-xs text-neutral-300 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-slate-800">Secure Access Token Saved: </span>
+              <span className="font-bold text-white">Secure Access Token Saved: </span>
               A permanent copy of your download link has been registered to your email. You can also view this anytime under your AlexFitnessHub account in "My Digital Products".
             </div>
           </div>
 
           {/* Navigation Links */}
-          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-4 border-t border-neutral-800 flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={onNavigateMyProducts}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F4D06F] hover:text-amber-300 hover:underline cursor-pointer"
             >
               <span>View In "My Digital Products"</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -277,7 +277,7 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateStore}
-                className="py-2 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                className="py-2 px-3.5 bg-[#18181D] hover:bg-[#22222A] border border-neutral-700 text-neutral-200 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <ShoppingBag className="w-3.5 h-3.5" />
                 <span>PDF Catalog</span>
@@ -285,7 +285,7 @@ export const PdfDownloadSuccessView: React.FC<PdfDownloadSuccessViewProps> = ({
               <button
                 type="button"
                 onClick={onNavigateHome}
-                className="py-2 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                className="py-2 px-3.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <Home className="w-3.5 h-3.5" />
                 <span>Return Home</span>

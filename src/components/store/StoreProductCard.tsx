@@ -55,11 +55,11 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
 
   return (
     <div 
-      className="group relative bg-white rounded-3xl border border-slate-200/90 shadow-xs hover:shadow-xl hover:border-slate-300 transition-all duration-300 flex flex-col overflow-hidden"
+      className="group relative bg-[#121216] rounded-3xl border border-neutral-800 shadow-xs hover:shadow-xl hover:border-neutral-700 transition-all duration-300 flex flex-col overflow-hidden"
     >
       {/* Product Image Stage */}
       <div 
-        className="relative aspect-4/5 bg-slate-100 overflow-hidden cursor-pointer select-none"
+        className="relative aspect-4/5 bg-[#18181D] overflow-hidden cursor-pointer select-none"
         onClick={() => onOpenDetail(product)}
       >
         <img
@@ -79,12 +79,12 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
             </span>
           )}
           {discountPercent && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
+            <span className="px-2 py-0.5 rounded-full bg-black/85 border border-[#D4AF37]/40 text-[#F4D06F] text-[10px] font-black uppercase tracking-wider shadow-sm">
               -{discountPercent}% OFF
             </span>
           )}
           {product.stock <= 5 && (
-            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-[#D4AF37] text-black text-[10px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1">
               <Flame className="w-3 h-3 fill-current" />
               Only {product.stock} Left
             </span>
@@ -100,8 +100,8 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
               onClick={handleFlipToggle}
               className={`p-2 rounded-xl border backdrop-blur-sm transition-all cursor-pointer shadow-sm ${
                 isFlipped
-                  ? "bg-slate-900 text-white border-slate-700"
-                  : "bg-white/90 hover:bg-white text-slate-700 border-slate-200"
+                  ? "bg-[#E53935] text-white border-[#E53935]"
+                  : "bg-black/75 hover:bg-black text-white border-neutral-700"
               }`}
               title={isFlipped ? "Show Front View" : "Show Back View"}
             >
@@ -116,7 +116,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
               e.stopPropagation();
               onOpenDetail(product);
             }}
-            className="p-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 border border-slate-200 backdrop-blur-sm transition-all cursor-pointer shadow-sm"
+            className="p-2 rounded-xl bg-black/75 hover:bg-black text-white border border-neutral-700 backdrop-blur-sm transition-all cursor-pointer shadow-sm"
             title="Inspect Details & Specifications"
           >
             <Eye className="w-3.5 h-3.5" />
@@ -140,7 +140,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
 
         {/* View indicator badge */}
         {hasBackView && (
-          <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-slate-950/70 text-white text-[9px] font-mono font-bold backdrop-blur-xs">
+          <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/80 text-white text-[9px] font-mono font-bold backdrop-blur-xs border border-white/10">
             {isFlipped ? "Back" : "Front"}
           </div>
         )}
@@ -151,20 +151,20 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
         <div>
           {/* Rating & Category */}
           <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
               {product.category}
             </span>
-            <div className="flex items-center gap-1 text-amber-500 font-bold text-[11px]">
+            <div className="flex items-center gap-1 text-[#F4D06F] font-bold text-[11px]">
               <Star className="w-3.5 h-3.5 fill-current" />
               <span>{product.rating || "4.9"}</span>
-              <span className="text-slate-400 font-normal">({product.reviewsCount || 18})</span>
+              <span className="text-neutral-500 font-normal">({product.reviewsCount || 18})</span>
             </div>
           </div>
 
           {/* Title */}
           <h3 
             onClick={() => onOpenDetail(product)}
-            className="font-black text-sm sm:text-base text-slate-900 line-clamp-1 group-hover:text-[#E53935] transition-colors cursor-pointer"
+            className="font-black text-sm sm:text-base text-white line-clamp-1 group-hover:text-[#F4D06F] transition-colors cursor-pointer"
             title={product.name}
           >
             {product.name}
@@ -172,11 +172,11 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
 
           {/* Price Strip */}
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-base sm:text-lg font-black text-slate-950 font-mono">
+            <span className="text-base sm:text-lg font-black text-white font-mono">
               ₦{product.price.toLocaleString()}
             </span>
             {product.originalPrice && product.originalPrice > product.price && (
-              <span className="text-xs text-slate-400 line-through font-mono">
+              <span className="text-xs text-neutral-500 line-through font-mono">
                 ₦{product.originalPrice.toLocaleString()}
               </span>
             )}
@@ -185,7 +185,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
           {/* Color Swatches */}
           {product.colors && product.colors.length > 0 && (
             <div className="mt-3 flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-1">
+              <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mr-1">
                 Color:
               </span>
               {product.colors.map((c) => (
@@ -198,14 +198,14 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
                   }}
                   className={`w-4 h-4 rounded-full border transition-all cursor-pointer ${
                     selectedColor === c.name
-                      ? "ring-2 ring-red-500 ring-offset-1 scale-110 border-white"
-                      : "border-slate-300 hover:scale-105"
+                      ? "ring-2 ring-[#E53935] ring-offset-1 ring-offset-[#121216] scale-110 border-[#F4D06F]"
+                      : "border-neutral-600 hover:scale-105"
                   }`}
                   style={{ backgroundColor: c.hex }}
                   title={c.name}
                 />
               ))}
-              <span className="text-[10px] font-semibold text-slate-600 ml-1">
+              <span className="text-[10px] font-semibold text-neutral-300 ml-1">
                 {selectedColor}
               </span>
             </div>
@@ -213,7 +213,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
 
           {/* Size Selector Chips */}
           <div className="mt-2.5 flex items-center gap-1 flex-wrap">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-1">
+            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mr-1">
               Size:
             </span>
             {product.sizes.map((s) => (
@@ -226,8 +226,8 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
                 }}
                 className={`px-2 py-0.5 rounded text-[10px] font-black uppercase transition-all cursor-pointer ${
                   selectedSize === s
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    ? "bg-[#E53935] text-white"
+                    : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-300"
                 }`}
               >
                 {s}
@@ -237,14 +237,14 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
         </div>
 
         {/* Card Purchase Actions */}
-        <div className="pt-2 grid grid-cols-2 gap-2 border-t border-slate-100">
+        <div className="pt-2 grid grid-cols-2 gap-2 border-t border-neutral-800">
           <button
             type="button"
             onClick={handleAddToCartClick}
             className={`py-2 px-2.5 rounded-xl font-black text-xs uppercase tracking-wider border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
               isAddedRecently
                 ? "bg-emerald-600 text-white border-emerald-600"
-                : "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200"
+                : "bg-[#18181D] hover:bg-neutral-800 text-white border-neutral-700"
             }`}
           >
             {isAddedRecently ? (
@@ -254,7 +254,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
               </>
             ) : (
               <>
-                <ShoppingBag className="w-3.5 h-3.5" />
+                <ShoppingBag className="w-3.5 h-3.5 text-[#D4AF37]" />
                 <span>Add</span>
               </>
             )}

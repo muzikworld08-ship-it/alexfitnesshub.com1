@@ -195,12 +195,12 @@ export default function EditWorkoutDrillModal({
         <form onSubmit={handleSave} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
           {/* Media & Drill Overview */}
           <div className="flex items-center gap-4 p-3 rounded-2xl bg-neutral-950 border border-neutral-800">
-            <div className="w-20 h-20 rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden shrink-0 relative">
+            <div className="w-20 h-20 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0 relative">
               <UnifiedExerciseMedia
                 exerciseId={exercise.id}
                 exerciseName={exercise.exerciseName}
                 mediaUrl={isGifCleared || gifUrl === "none" ? "none" : (gifUrl || exercise.gifUrl)}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain"
               />
             </div>
             <div className="min-w-0 flex-1">

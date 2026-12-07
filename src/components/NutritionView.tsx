@@ -481,67 +481,67 @@ export default function NutritionView() {
       <div className="grid md:grid-cols-2 gap-6 md:gap-8 w-full max-w-full min-w-0">
         
         {/* CARD A: REAL-TIME CALORIE CALCULATOR & IMAGE SNAPPING */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 space-y-6 flex flex-col justify-between">
+        <div className="bg-[#121216] p-6 rounded-3xl border border-neutral-800 space-y-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[9px] font-bold text-[#C0392B] font-mono uppercase tracking-widest bg-[#C0392B]/10 px-2.5 py-1 rounded-full">
+              <span className="text-[9px] font-bold text-[#E53935] font-mono uppercase tracking-widest bg-[#E53935]/15 border border-[#E53935]/30 px-2.5 py-1 rounded-full">
                 SNAP & LOG
               </span>
-              <span className="text-[10px] text-slate-500 font-mono font-bold">ACCURATE MULTIMODAL AI</span>
+              <span className="text-[10px] text-[#D4AF37] font-mono font-bold">ACCURATE MULTIMODAL AI</span>
             </div>
             
-            <h2 className="text-lg font-black text-slate-900 mt-4 flex items-center gap-2">
-              <Camera className="w-5 h-5 text-[#C0392B]" />
+            <h2 className="text-lg font-black text-white mt-4 flex items-center gap-2">
+              <Camera className="w-5 h-5 text-[#E53935]" />
               AI Food Snap & Calorie Analyzer
             </h2>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+            <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
               Describe what you ate or upload/drag a snap image of your food, and our AI will calculate accurate proteins, carbs, fats, and fiber in real-time.
             </p>
 
             {/* Input field */}
             <div className="mt-5 space-y-3">
               <div>
-                <label className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Describe what you ate</label>
+                <label className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-wider block mb-1.5">Describe what you ate</label>
                 <input
                   type="text"
                   value={analyzerText}
                   onChange={(e) => setAnalyzerText(e.target.value)}
                   placeholder="e.g., 2 slices of whole wheat toast with sliced avocado and 2 fried eggs"
-                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:border-[#C0392B]"
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               {/* Upload image slot */}
               <div>
-                <label className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Or Snap / Upload Food Image</label>
+                <label className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-wider block mb-1.5">Or Snap / Upload Food Image</label>
                 {isCapacitorNative() ? (
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => handleNativeFoodPhoto("camera")}
-                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold cursor-pointer hover:bg-slate-800 transition"
+                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#E53935] text-white text-[11px] font-bold cursor-pointer hover:bg-[#D32F2F] transition"
                       >
-                        <Camera className="w-4 h-4 text-rose-400" />
+                        <Camera className="w-4 h-4 text-white" />
                         Take Food Photo
                       </button>
                       <button
                         type="button"
                         onClick={() => handleNativeFoodPhoto("gallery")}
-                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-[11px] font-bold cursor-pointer hover:bg-slate-50 transition"
+                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-neutral-700 bg-[#18181D] text-neutral-200 text-[11px] font-bold cursor-pointer hover:bg-[#222229] transition"
                       >
-                        <ImageIcon className="w-4 h-4 text-[#C0392B]" />
+                        <ImageIcon className="w-4 h-4 text-[#D4AF37]" />
                         Photo Library
                       </button>
                     </div>
                     {analyzerImageName && (
-                      <p className="text-[11px] text-emerald-600 font-medium truncate">
+                      <p className="text-[11px] text-emerald-400 font-medium truncate">
                         Selected: {analyzerImageName}
                       </p>
                     )}
                   </div>
                 ) : (
-                  <div className="relative border border-dashed border-slate-200 rounded-xl p-4 text-center bg-slate-50/50 hover:bg-slate-50 transition duration-150">
+                  <div className="relative border border-dashed border-neutral-700 rounded-xl p-4 text-center bg-[#18181D] hover:bg-[#1E1E25] transition duration-150">
                     <input
                       type="file"
                       accept="image/*"
@@ -549,11 +549,11 @@ export default function NutritionView() {
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />
                     <div className="flex flex-col items-center justify-center gap-1">
-                      <UploadCloud className="w-6 h-6 text-slate-400" />
-                      <span className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">
+                      <UploadCloud className="w-6 h-6 text-neutral-400" />
+                      <span className="text-[11px] text-neutral-300 font-medium truncate max-w-[200px]">
                         {analyzerImageName ? `Selected: ${analyzerImageName}` : "Click to snap or drag food photo"}
                       </span>
-                      <span className="text-[9px] text-slate-400">Supports PNG, JPG (Max 5MB)</span>
+                      <span className="text-[9px] text-neutral-500">Supports PNG, JPG (Max 5MB)</span>
                     </div>
                   </div>
                 )}
@@ -561,47 +561,47 @@ export default function NutritionView() {
             </div>
 
             {analyzerError && (
-              <p className="text-[11px] text-[#C0392B] bg-[#C0392B]/5 px-3 py-2 rounded-lg font-mono mt-3">
+              <p className="text-[11px] text-red-400 bg-red-500/10 border border-red-500/20 px-3 py-2 rounded-lg font-mono mt-3">
                 {analyzerError}
               </p>
             )}
 
             {/* Results output if analyzed */}
             {analyzerResult && (
-              <div className="mt-5 p-4 bg-slate-50 rounded-2xl border border-slate-150 space-y-3 animate-fade-in text-xs">
-                <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                  <span className="font-extrabold text-slate-900 font-mono uppercase">{analyzerResult.foodName}</span>
-                  <span className="text-emerald-500 font-mono font-black text-sm">{analyzerResult.calories} kCal</span>
+              <div className="mt-5 p-4 bg-[#18181D] rounded-2xl border border-neutral-800 space-y-3 animate-fade-in text-xs">
+                <div className="flex justify-between items-center border-b border-neutral-800 pb-2">
+                  <span className="font-extrabold text-white font-mono uppercase">{analyzerResult.foodName}</span>
+                  <span className="text-emerald-400 font-mono font-black text-sm">{analyzerResult.calories} kCal</span>
                 </div>
                 
                 <div className="grid grid-cols-3 gap-2 text-center text-[10px] font-mono">
-                  <div className="p-2 bg-white rounded-xl border border-slate-100">
-                    <div className="font-bold text-sky-500">{analyzerResult.protein}g</div>
-                    <div className="text-[8px] text-slate-450 uppercase">Protein</div>
+                  <div className="p-2 bg-[#121216] rounded-xl border border-neutral-800">
+                    <div className="font-bold text-sky-400">{analyzerResult.protein}g</div>
+                    <div className="text-[8px] text-neutral-400 uppercase">Protein</div>
                   </div>
-                  <div className="p-2 bg-white rounded-xl border border-slate-100">
-                    <div className="font-bold text-amber-500">{analyzerResult.carbs}g</div>
-                    <div className="text-[8px] text-slate-450 uppercase">Carbs</div>
+                  <div className="p-2 bg-[#121216] rounded-xl border border-neutral-800">
+                    <div className="font-bold text-[#D4AF37]">{analyzerResult.carbs}g</div>
+                    <div className="text-[8px] text-neutral-400 uppercase">Carbs</div>
                   </div>
-                  <div className="p-2 bg-white rounded-xl border border-slate-100">
-                    <div className="font-bold text-emerald-500">{analyzerResult.fat}g</div>
-                    <div className="text-[8px] text-slate-450 uppercase">Fat</div>
+                  <div className="p-2 bg-[#121216] rounded-xl border border-neutral-800">
+                    <div className="font-bold text-emerald-400">{analyzerResult.fat}g</div>
+                    <div className="text-[8px] text-neutral-400 uppercase">Fat</div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-center text-[9px] font-mono text-slate-500">
-                  <div>Fiber: <strong>{analyzerResult.fiber}g</strong></div>
-                  <div>Sugar: <strong>{analyzerResult.sugar}g</strong></div>
+                <div className="grid grid-cols-2 gap-2 text-center text-[9px] font-mono text-neutral-400">
+                  <div>Fiber: <strong className="text-white">{analyzerResult.fiber}g</strong></div>
+                  <div>Sugar: <strong className="text-white">{analyzerResult.sugar}g</strong></div>
                 </div>
 
-                <div className="p-2.5 bg-[#1E3A8A]/5 border border-[#1E3A8A]/10 rounded-xl text-[10px] text-[#1E3A8A] leading-relaxed">
+                <div className="p-2.5 bg-[#D4AF37]/10 border border-[#D4AF37]/20 rounded-xl text-[10px] text-[#F4D06F] leading-relaxed">
                   <strong>Serving:</strong> {analyzerResult.serving || "1 serving"}. {analyzerResult.explanation}
                 </div>
 
                 <button
                   type="button"
                   onClick={handleAddAnalyzedMealToSelection}
-                  className="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-[10px] font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-1 cursor-pointer"
+                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[10px] font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <PlusCircle className="w-3.5 h-3.5" />
                   Add to Selected Daily Menu
@@ -614,16 +614,16 @@ export default function NutritionView() {
             type="button"
             disabled={isAnalyzing}
             onClick={handleAnalyzeFood}
-            className="w-full mt-6 py-3 bg-[#1C1C1C] text-white hover:opacity-90 rounded-2xl text-xs font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-2 shadow disabled:opacity-50 cursor-pointer"
+            className="w-full mt-6 py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-2xl text-xs font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-2 shadow disabled:opacity-50 cursor-pointer"
           >
             {isAnalyzing ? (
               <>
-                <Sparkles className="w-4 h-4 animate-spin text-amber-500" />
+                <Sparkles className="w-4 h-4 animate-spin text-[#F4D06F]" />
                 Analyzing food macros...
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4 text-amber-550" />
+                <Sparkles className="w-4 h-4 text-[#F4D06F]" />
                 Analyze food calories & macros
               </>
             )}
@@ -631,26 +631,26 @@ export default function NutritionView() {
         </div>
 
         {/* CARD B: PERSONALIZED AI DIET GENERATOR (FAT LOSS, MUSCLE, CUCUMBER PROTOCOL) */}
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 space-y-6 flex flex-col justify-between">
+        <div className="bg-[#121216] p-6 rounded-3xl border border-neutral-800 space-y-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[9px] font-bold text-emerald-500 font-mono uppercase tracking-widest bg-emerald-500/10 px-2.5 py-1 rounded-full">
+              <span className="text-[9px] font-bold text-emerald-400 font-mono uppercase tracking-widest bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full">
                 AI PLANNER
               </span>
-              <span className="text-[10px] text-slate-500 font-mono font-bold">NATURAL MEAL EXPERT</span>
+              <span className="text-[10px] text-[#D4AF37] font-mono font-bold">NATURAL MEAL EXPERT</span>
             </div>
 
-            <h2 className="text-lg font-black text-slate-900 mt-4 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-amber-500 animate-pulse" />
+            <h2 className="text-lg font-black text-white mt-4 flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[#D4AF37] animate-pulse" />
               AI Daily Meal & Hydration Planner
             </h2>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Get an customized daily whole-food meal plan, hydration guidelines, and cucumber & lemon detox instructions.
+            <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
+              Get a customized daily whole-food meal plan, hydration guidelines, and cucumber & lemon detox instructions.
             </p>
 
             {/* Selector Goal Buttons */}
             <div className="mt-5 space-y-3">
-              <label className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-wider block mb-1">Select your goal</label>
+              <label className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-wider block mb-1">Select your goal</label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
                 {[
                   { key: "loss fat", label: "Loss Fat" },
@@ -663,8 +663,8 @@ export default function NutritionView() {
                     onClick={() => setSelectedGoal(item.key as any)}
                     className={`py-2 px-1 rounded-xl text-[10px] font-bold tracking-wider uppercase border transition-all cursor-pointer ${
                       selectedGoal === item.key
-                        ? "bg-[#C0392B] border-[#C0392B] text-white shadow-md shadow-[#C0392B]/10"
-                        : "border-slate-200 text-slate-500 hover:text-slate-900"
+                        ? "bg-[#E53935] border-[#E53935] text-white shadow-md shadow-[#E53935]/20"
+                        : "border-neutral-800 bg-[#18181D] text-neutral-400 hover:text-white"
                     }`}
                   >
                     {item.label}
@@ -674,16 +674,16 @@ export default function NutritionView() {
             </div>
 
             {plannerError && (
-              <p className="text-[11px] text-[#C0392B] bg-[#C0392B]/5 px-3 py-2 rounded-lg font-mono mt-3">
+              <p className="text-[11px] text-red-400 bg-red-500/10 border border-red-500/20 px-3 py-2 rounded-lg font-mono mt-3">
                 {plannerError}
               </p>
             )}
 
             {/* Output markdown text scroll view */}
             {generatedPlanText && (
-              <div className="mt-5 p-4 bg-emerald-500/5 rounded-2xl border border-emerald-500/10 space-y-3 animate-fade-in text-xs max-h-[250px] overflow-y-auto custom-scrollbar leading-relaxed text-slate-700">
-                <div className="flex items-center gap-1 text-emerald-600 font-mono font-black text-[10px] uppercase border-b border-emerald-500/10 pb-2">
-                  <TrendingUp className="w-4 h-4 text-emerald-500" />
+              <div className="mt-5 p-4 bg-emerald-500/10 rounded-2xl border border-emerald-500/20 space-y-3 animate-fade-in text-xs max-h-[250px] overflow-y-auto custom-scrollbar leading-relaxed text-neutral-200">
+                <div className="flex items-center gap-1 text-emerald-400 font-mono font-black text-[10px] uppercase border-b border-emerald-500/20 pb-2">
+                  <TrendingUp className="w-4 h-4 text-emerald-400" />
                   Your Custom Whole-Food Blueprint
                 </div>
                 
@@ -695,25 +695,25 @@ export default function NutritionView() {
           </div>
 
           <div className="space-y-3 mt-6">
-            <div className="flex items-center gap-2 bg-slate-50 p-3 rounded-2xl text-[10px] text-slate-500 font-medium">
-              <Droplet className="w-5 h-5 text-sky-500 shrink-0" />
-              <span>Includes specific guidance on the <strong>Cucumber & Lemon 2-Liter Hydration Protocol</strong> 3-4x weekly!</span>
+            <div className="flex items-center gap-2 bg-[#18181D] border border-neutral-800 p-3 rounded-2xl text-[10px] text-neutral-300 font-medium">
+              <Droplet className="w-5 h-5 text-sky-400 shrink-0" />
+              <span>Includes specific guidance on the <strong className="text-white">Cucumber & Lemon 2-Liter Hydration Protocol</strong> 3-4x weekly!</span>
             </div>
             
             <button
               type="button"
               disabled={isGeneratingPlan}
               onClick={handleGenerateDailyPlan}
-              className="w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl text-xs font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-2 shadow disabled:opacity-50 cursor-pointer"
+              className="w-full py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-2xl text-xs font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-2 shadow disabled:opacity-50 cursor-pointer"
             >
               {isGeneratingPlan ? (
                 <>
-                  <Sparkles className="w-4 h-4 animate-spin text-amber-200" />
+                  <Sparkles className="w-4 h-4 animate-spin text-[#F4D06F]" />
                   Generating custom plan...
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <Sparkles className="w-4 h-4 text-[#F4D06F]" />
                   Generate custom meal plan
                 </>
               )}
@@ -728,39 +728,39 @@ export default function NutritionView() {
         
         {/* SECTION 1: DETAILED CALORIE TARGETS CARD */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white p-6 rounded-3xl border border-slate-200">
-            <h3 className="text-sm font-black text-slate-900 uppercase font-mono tracking-widest mb-4 flex items-center gap-2">
-              <Apple className="w-4 h-4 text-emerald-500" />
+          <div className="bg-[#121216] p-6 rounded-3xl border border-neutral-800">
+            <h3 className="text-sm font-black text-white uppercase font-mono tracking-widest mb-4 flex items-center gap-2">
+              <Apple className="w-4 h-4 text-[#E53935]" />
               My Basal Calibration
             </h3>
 
             <div className="space-y-4">
-              <div className="flex justify-between items-center py-2.5 border-b border-slate-100 text-xs text-slate-500">
+              <div className="flex justify-between items-center py-2.5 border-b border-neutral-800 text-xs text-neutral-400">
                 <span className="font-mono">Basal Metabolism (BMR):</span>
-                <strong className="text-slate-900 font-mono">{metrics.bmr} kCal</strong>
+                <strong className="text-white font-mono">{metrics.bmr} kCal</strong>
               </div>
-              <div className="flex justify-between items-center py-2.5 border-b border-slate-100 text-xs text-slate-500 font-sans">
+              <div className="flex justify-between items-center py-2.5 border-b border-neutral-800 text-xs text-neutral-400 font-sans">
                 <span className="font-mono">Daily TDEE Maintenance:</span>
-                <strong className="text-slate-900 font-mono">{metrics.tdee} kCal</strong>
+                <strong className="text-white font-mono">{metrics.tdee} kCal</strong>
               </div>
-              <div className="flex justify-between items-center py-2.5 border-b border-slate-100 text-xs text-slate-500">
+              <div className="flex justify-between items-center py-2.5 border-b border-neutral-800 text-xs text-neutral-400">
                 <span className="font-mono">Specific Target Formula:</span>
-                <strong className="text-slate-900 uppercase font-bold text-[10px] bg-emerald-500/10 px-1.5 py-0.5 rounded">{user?.fitnessGoals || "Weight Loss"}</strong>
+                <strong className="text-[#F4D06F] uppercase font-bold text-[10px] bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-2 py-0.5 rounded">{user?.fitnessGoals || "Weight Loss"}</strong>
               </div>
             </div>
 
             {/* Smart target circular slider meters */}
-            <div className="mt-6 pt-6 border-t border-slate-100 space-y-4">
-              <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest font-mono mb-2">My Ideal Macronutrient Targets</h4>
+            <div className="mt-6 pt-6 border-t border-neutral-800 space-y-4">
+              <h4 className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest font-mono mb-2">My Ideal Macronutrient Targets</h4>
               
               <div className="space-y-3">
                 {/* Protein */}
                 <div>
                   <div className="flex justify-between text-xs font-mono mb-1">
-                    <span className="text-sky-500 font-bold">Protein (2.0g/kg)</span>
-                    <span className="text-slate-800 font-bold">{metrics.protein}g / {metrics.protein * 4} kCal</span>
+                    <span className="text-sky-400 font-bold">Protein (2.0g/kg)</span>
+                    <span className="text-white font-bold">{metrics.protein}g / {metrics.protein * 4} kCal</span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-neutral-800 rounded-full overflow-hidden">
                     <div className="h-full bg-sky-500 rounded-full" style={{ width: "35%" }} />
                   </div>
                 </div>
@@ -768,21 +768,21 @@ export default function NutritionView() {
                 {/* Carbs */}
                 <div>
                   <div className="flex justify-between text-xs font-mono mb-1">
-                    <span className="text-amber-500 font-bold">Carbohydrates</span>
-                    <span className="text-slate-800 font-bold">{metrics.carbs}g / {metrics.carbs * 4} kCal</span>
+                    <span className="text-[#D4AF37] font-bold">Carbohydrates</span>
+                    <span className="text-white font-bold">{metrics.carbs}g / {metrics.carbs * 4} kCal</span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-amber-500 rounded-full" style={{ width: "45%" }} />
+                  <div className="w-full h-2 bg-neutral-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-[#D4AF37] rounded-full" style={{ width: "45%" }} />
                   </div>
                 </div>
 
                 {/* Fats */}
                 <div>
                   <div className="flex justify-between text-xs font-mono mb-1">
-                    <span className="text-emerald-500 font-bold">Fats (25%)</span>
-                    <span className="text-slate-800 font-bold">{metrics.fat}g / {metrics.fat * 9} kCal</span>
+                    <span className="text-emerald-400 font-bold">Fats (25%)</span>
+                    <span className="text-white font-bold">{metrics.fat}g / {metrics.fat * 9} kCal</span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-neutral-800 rounded-full overflow-hidden">
                     <div className="h-full bg-emerald-500 rounded-full" style={{ width: "20%" }} />
                   </div>
                 </div>
@@ -791,15 +791,15 @@ export default function NutritionView() {
           </div>
 
           {/* ACTIVE GENERATION TRACKER PANEL */}
-          <div className="bg-white p-6 rounded-3xl border border-slate-200">
+          <div className="bg-[#121216] p-6 rounded-3xl border border-neutral-800">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-sm font-black text-slate-900 uppercase font-mono tracking-widest">
+              <h3 className="text-sm font-black text-white uppercase font-mono tracking-widest">
                 My Selected Menu
               </h3>
               {Object.keys(selectedMeals).length > 0 && (
                 <button 
                   onClick={handleResetMeals} 
-                  className="text-[10px] text-slate-500 hover:text-rose-500 font-mono uppercase font-bold flex items-center gap-1"
+                  className="text-[10px] text-neutral-400 hover:text-[#E53935] font-mono uppercase font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" /> Reset
                 </button>
@@ -807,7 +807,7 @@ export default function NutritionView() {
             </div>
 
             {Object.keys(selectedMeals).length === 0 ? (
-              <div className="p-6 text-center border border-dashed border-slate-200 rounded-2xl text-[11px] text-slate-500 leading-relaxed">
+              <div className="p-6 text-center border border-dashed border-neutral-800 rounded-2xl text-[11px] text-neutral-400 leading-relaxed bg-[#18181D]/50">
                 Choose custom African/International meals from the directory to construct your daily plan.
               </div>
             ) : (
@@ -816,33 +816,33 @@ export default function NutritionView() {
                   const m = selectedMeals[tType];
                   if (!m) return null;
                   return (
-                    <div key={tType} className="p-3 bg-slate-50 rounded-xl border border-slate-150 flex items-center justify-between gap-3 text-xs">
+                    <div key={tType} className="p-3 bg-[#18181D] rounded-xl border border-neutral-800 flex items-center justify-between gap-3 text-xs">
                       <div>
-                        <span className="text-[8px] font-bold text-slate-400 font-mono uppercase bg-slate-200 px-1 py-0.5 rounded">{tType}</span>
-                        <h4 className="font-extrabold text-slate-900 mt-1 truncate max-w-[150px]">{m.name}</h4>
-                        <p className="text-[10px] text-slate-500 font-mono">{m.serving}</p>
+                        <span className="text-[8px] font-bold text-[#F4D06F] font-mono uppercase bg-[#D4AF37]/15 px-1.5 py-0.5 rounded">{tType}</span>
+                        <h4 className="font-extrabold text-white mt-1 truncate max-w-[150px]">{m.name}</h4>
+                        <p className="text-[10px] text-neutral-400 font-mono">{m.serving}</p>
                       </div>
                       <div className="text-right">
-                        <span className="text-emerald-500 font-mono font-black">{m.calories} kCal</span>
-                        <p className="text-[9px] text-slate-500 font-mono mt-0.5">P: {m.protein}g | C: {m.carbs}g</p>
+                        <span className="text-emerald-400 font-mono font-black">{m.calories} kCal</span>
+                        <p className="text-[9px] text-neutral-400 font-mono mt-0.5">P: {m.protein}g | C: {m.carbs}g</p>
                       </div>
                     </div>
                   );
                 })}
 
                 {/* Summary calculation progress vs TDEE target */}
-                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 space-y-2 mt-4 text-xs font-mono">
+                <div className="bg-[#18181D] p-4 rounded-2xl border border-neutral-800 space-y-2 mt-4 text-xs font-mono">
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Intake Total:</span>
-                    <strong className="text-slate-900">{currentSelectionsLog.calories} / {metrics.calories} kCal</strong>
+                    <span className="text-neutral-400">Intake Total:</span>
+                    <strong className="text-white">{currentSelectionsLog.calories} / {metrics.calories} kCal</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Protein Total:</span>
-                    <strong className="text-slate-900">{currentSelectionsLog.protein} / {metrics.protein}g</strong>
+                    <span className="text-neutral-400">Protein Total:</span>
+                    <strong className="text-white">{currentSelectionsLog.protein} / {metrics.protein}g</strong>
                   </div>
-                  <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden mt-1 text-xs">
+                  <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden mt-1 text-xs">
                     <div 
-                      className={`h-full rounded-full ${currentSelectionsLog.calories > metrics.calories ? "bg-rose-500" : "bg-emerald-555"}`} 
+                      className={`h-full rounded-full ${currentSelectionsLog.calories > metrics.calories ? "bg-[#E53935]" : "bg-emerald-500"}`} 
                       style={{ width: `${Math.min(100, (currentSelectionsLog.calories / metrics.calories) * 100)}%` }}
                     />
                   </div>
@@ -850,7 +850,7 @@ export default function NutritionView() {
 
                 <button
                   onClick={handleApplyDiet}
-                  className="w-full mt-3 py-3 bg-[#1E3A8A] hover:bg-[#1E40AF] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest transition shadow"
+                  className="w-full mt-3 py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest transition shadow cursor-pointer"
                 >
                   Lock Selected Plan
                 </button>
@@ -860,26 +860,26 @@ export default function NutritionView() {
         </div>
 
         {/* SECTION 2 & 3: MEALS DIRECTORY */}
-        <div className="lg:col-span-8 bg-white p-6 rounded-3xl border border-slate-200 space-y-6">
+        <div className="lg:col-span-8 bg-[#121216] p-6 rounded-3xl border border-neutral-800 space-y-6">
           
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800 pb-4">
             <div>
-              <h3 className="text-lg font-bold text-slate-900">
+              <h3 className="text-lg font-bold text-white">
                 Recipes & Dishes Catalog
               </h3>
-              <p className="text-xs text-slate-500">Choose meal components to align with targets.</p>
+              <p className="text-xs text-neutral-400">Choose meal components to align with targets.</p>
             </div>
 
             {/* TAB SELECTORS CLASSIFIER */}
-            <div className="flex gap-1 bg-slate-50 p-1 rounded-xl border border-slate-150 self-start">
+            <div className="flex gap-1 bg-[#18181D] p-1 rounded-xl border border-neutral-800 self-start">
               {(["Breakfast", "Lunch", "Dinner", "Snack"] as const).map(tab => (
                 <button
                   key={tab}
                   onClick={() => setActiveCategory(tab)}
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase font-black tracking-wider transition-all ${
+                  className={`px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase font-black tracking-wider transition-all cursor-pointer ${
                     activeCategory === tab
-                      ? "bg-white text-emerald-500 shadow"
-                      : "text-slate-500 hover:text-slate-900"
+                      ? "bg-[#E53935] text-white shadow"
+                      : "text-neutral-400 hover:text-white"
                   }`}
                 >
                   {tab}
@@ -897,49 +897,49 @@ export default function NutritionView() {
                   key={meal.name} 
                   className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${
                     isSelected 
-                      ? "border-emerald-500 bg-emerald-500/5 shadow-md shadow-emerald-900/5" 
-                      : "border-slate-200 hover:border-slate-300 bg-slate-50/50"
+                      ? "border-[#E53935] bg-[#E53935]/10 shadow-md" 
+                      : "border-neutral-800 hover:border-neutral-700 bg-[#18181D]"
                   }`}
                 >
                   <div>
                     <div className="flex justify-between items-start gap-3">
-                      <h4 className="font-extrabold text-slate-900 text-sm tracking-tight">{meal.name}</h4>
-                      <span className="text-emerald-500 font-mono font-extrabold text-xs whitespace-nowrap bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                      <h4 className="font-extrabold text-white text-sm tracking-tight">{meal.name}</h4>
+                      <span className="text-emerald-400 font-mono font-extrabold text-xs whitespace-nowrap bg-emerald-500/15 px-2 py-0.5 rounded">
                         {meal.calories} kcal
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-500 font-mono italic block mt-1">Serves: {meal.serving}</span>
+                    <span className="text-[10px] text-neutral-400 font-mono italic block mt-1">Serves: {meal.serving}</span>
 
                     {/* METICULOUS MACROS DISPLAY */}
-                    <div className="grid grid-cols-5 gap-1.5 mt-3.5 mb-3.5 border-t border-b border-dashed border-slate-150 py-2.5 text-center text-[10px] font-mono">
+                    <div className="grid grid-cols-5 gap-1.5 mt-3.5 mb-3.5 border-t border-b border-dashed border-neutral-800 py-2.5 text-center text-[10px] font-mono">
                       <div>
-                        <div className="font-bold text-sky-500">{meal.protein}g</div>
-                        <div className="text-[8px] text-slate-450 uppercase uppercase">Prot</div>
+                        <div className="font-bold text-sky-400">{meal.protein}g</div>
+                        <div className="text-[8px] text-neutral-400 uppercase">Prot</div>
                       </div>
                       <div>
-                        <div className="font-bold text-amber-500">{meal.carbs}g</div>
-                        <div className="text-[8px] text-slate-450 uppercase uppercase">Carb</div>
+                        <div className="font-bold text-[#D4AF37]">{meal.carbs}g</div>
+                        <div className="text-[8px] text-neutral-400 uppercase">Carb</div>
                       </div>
                       <div>
-                        <div className="font-bold text-emerald-500">{meal.fat}g</div>
-                        <div className="text-[8px] text-slate-450 uppercase">Fat</div>
+                        <div className="font-bold text-emerald-400">{meal.fat}g</div>
+                        <div className="text-[8px] text-neutral-400 uppercase">Fat</div>
                       </div>
                       <div>
-                        <div className="font-bold text-slate-500">{meal.fiber}g</div>
-                        <div className="text-[8px] text-slate-450 uppercase">Fibr</div>
+                        <div className="font-bold text-neutral-300">{meal.fiber}g</div>
+                        <div className="text-[8px] text-neutral-400 uppercase">Fibr</div>
                       </div>
                       <div>
-                        <div className="font-bold text-rose-500">{meal.sugar}g</div>
-                        <div className="text-[8px] text-slate-450 uppercase">Sugr</div>
+                        <div className="font-bold text-rose-400">{meal.sugar}g</div>
+                        <div className="text-[8px] text-neutral-400 uppercase">Sugr</div>
                       </div>
                     </div>
 
                     {/* INGREDIENTS */}
                     <div className="space-y-1">
-                      <div className="text-[9px] font-mono font-bold uppercase text-slate-450">Key Ingredients:</div>
+                      <div className="text-[9px] font-mono font-bold uppercase text-neutral-400">Key Ingredients:</div>
                       <div className="flex flex-wrap gap-1">
                         {meal.ingredients.map(ing => (
-                          <span key={ing} className="text-[9px] py-0.5 px-2 bg-slate-100 text-slate-500 rounded-full font-sans">
+                          <span key={ing} className="text-[9px] py-0.5 px-2 bg-[#121216] border border-neutral-800 text-neutral-300 rounded-full font-sans">
                             {ing}
                           </span>
                         ))}
@@ -949,10 +949,10 @@ export default function NutritionView() {
 
                   <button
                     onClick={() => handleSelectMeal(meal)}
-                    className={`w-full mt-4 py-2 rounded-xl text-[10px] font-bold font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all ${
+                    className={`w-full mt-4 py-2 rounded-xl text-[10px] font-bold font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm"
-                        : "bg-slate-900 hover:bg-slate-800 text-white shadow"
+                        ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm"
+                        : "bg-[#E53935] hover:bg-[#D32F2F] text-white shadow"
                     }`}
                   >
                     {isSelected ? (

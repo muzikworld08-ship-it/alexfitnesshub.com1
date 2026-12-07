@@ -26,22 +26,22 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
   const currentPreview = pages[currentPageIndex] || product.coverImage;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-xs animate-in fade-in duration-200">
       <div 
-        className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+        className="relative w-full max-w-4xl bg-[#121216] rounded-3xl shadow-2xl border border-neutral-800 overflow-hidden flex flex-col max-h-[92vh] text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50">
+        <div className="p-4 sm:p-5 border-b border-neutral-800 flex items-center justify-between bg-[#0B0B0F]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 border border-red-100 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-red-500/15 text-[#E53935] border border-red-500/30 flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
+              <h3 className="text-sm sm:text-base font-black text-white truncate">
                 {product.title}
               </h3>
-              <p className="text-xs text-slate-500 font-mono">
+              <p className="text-xs text-neutral-400 font-mono">
                 Sample Preview • Page {currentPageIndex + 1} of {pages.length} ({product.pageCount} Total Pages)
               </p>
             </div>
@@ -49,7 +49,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
+            className="p-2 text-neutral-400 hover:text-white hover:bg-[#18181D] rounded-xl transition-colors cursor-pointer"
             aria-label="Close preview"
           >
             <X className="w-5 h-5" />
@@ -57,8 +57,8 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
         </div>
 
         {/* Center Preview Display */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-center bg-slate-100/70 min-h-[360px] sm:min-h-[500px]">
-          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-slate-200 overflow-hidden bg-white group">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-center bg-[#0B0B0F] min-h-[360px] sm:min-h-[500px]">
+          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-neutral-800 overflow-hidden bg-[#18181D] group">
             <img
               src={currentPreview}
               alt={`Preview page ${currentPageIndex + 1}`}
@@ -66,38 +66,38 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
             />
 
             {/* Professional Watermark Overlay for Digital Rights Protection */}
-            <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center bg-black/5">
-              <div className="transform -rotate-25 bg-red-600/90 text-white font-black tracking-widest text-xs sm:text-sm uppercase px-6 py-1.5 rounded-full shadow-lg border border-white/20 select-none">
+            <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center bg-black/10">
+              <div className="transform -rotate-25 bg-[#E53935]/90 text-white font-black tracking-widest text-xs sm:text-sm uppercase px-6 py-1.5 rounded-full shadow-lg border border-white/20 select-none">
                 ALEXFITNESSHUB PREVIEW SAMPLE
               </div>
             </div>
 
             {/* Page number badge */}
-            <div className="absolute bottom-3 right-3 bg-slate-900/80 text-white text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg backdrop-blur-xs">
+            <div className="absolute bottom-3 right-3 bg-black/80 text-white text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg border border-white/15 backdrop-blur-xs">
               Page {currentPageIndex + 1}
             </div>
           </div>
         </div>
 
         {/* Bottom Controller Footer */}
-        <div className="p-4 sm:p-5 border-t border-slate-150 bg-white flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-t border-neutral-800 bg-[#0B0B0F] flex flex-col sm:flex-row items-center justify-between gap-3">
           {/* Pagination buttons */}
           <div className="flex items-center gap-2">
             <button
               onClick={() => setCurrentPageIndex((prev) => Math.max(0, prev - 1))}
               disabled={currentPageIndex === 0}
-              className="p-2 border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="p-2 border border-neutral-800 bg-[#18181D] rounded-xl text-neutral-300 hover:text-white hover:bg-[#22222A] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
               title="Previous sample page"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs font-mono font-bold text-slate-600 px-2">
+            <span className="text-xs font-mono font-bold text-neutral-300 px-2">
               {currentPageIndex + 1} / {pages.length}
             </span>
             <button
               onClick={() => setCurrentPageIndex((prev) => Math.min(pages.length - 1, prev + 1))}
               disabled={currentPageIndex === pages.length - 1}
-              className="p-2 border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="p-2 border border-neutral-800 bg-[#18181D] rounded-xl text-neutral-300 hover:text-white hover:bg-[#22222A] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
               title="Next sample page"
             >
               <ChevronRight className="w-5 h-5" />
@@ -107,8 +107,8 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
           {/* Pricing & CTA */}
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <div className="text-right">
-              <span className="text-[10px] text-slate-400 uppercase font-mono block">One-time payment</span>
-              <span className="text-lg font-black text-slate-900 font-sans">
+              <span className="text-[10px] text-neutral-400 uppercase font-mono block">One-time payment</span>
+              <span className="text-lg font-black text-[#F4D06F] font-sans">
                 ₦{product.priceNGN.toLocaleString()}
               </span>
             </div>
@@ -119,7 +119,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                   onClose();
                   onBuyNow();
                 }}
-                className="flex-1 sm:flex-initial py-2.5 px-5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 sm:flex-initial py-2.5 px-5 bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Download className="w-4 h-4" />
                 <span>Buy & Download</span>

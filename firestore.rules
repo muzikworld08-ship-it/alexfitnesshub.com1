@@ -1,18 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global default-deny safety net
+    // Pillar 1: Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;
     }
 
+    // Pillar 2: Explicit Authentication & Ownership Helpers
     function isSignedIn() {
       return request.auth != null;
     }
 
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true;
+    }
+
     function isAdmin() {
       return isSignedIn() && (
-        (request.auth.token.email != null && request.auth.token.email.lower() in [
+        (hasVerifiedEmail() && request.auth.token.email.lower() in [
           'alexfitnesshub@gmail.com',
           'muzikworld08@gmail.com',
           'admin@alexfitnesshub.com',
@@ -26,6 +33,25 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidActivityType(val) {
+      return val in ['WORKOUT', 'CARDIO', 'REST', 'COMBINED', 'UNASSIGNED'];
+    }
+
+    // Canonical Program Catalog & Incremental Per-Day/Cycle Schedules (Public read, Admin-only write)
+    match /programs/{programId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.keys().size() <= 40;
+      allow delete: if isAdmin();
+
+      match /schedules/{scheduleId} {
+        allow read: if true;
+        allow create, update: if isAdmin()
+          && request.resource.data.keys().size() <= 30
+          && (!('activityType' in request.resource.data) || isValidActivityType(request.resource.data.activityType));
+        allow delete: if isAdmin();
+      }
     }
 
     // Authoritative Program Schedules & Workout Catalog (Public read, Admin-only write)
@@ -141,6 +167,53 @@ service cloud.firestore {
         (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)
       );
       allow delete: if isAdmin();
+
+      // Member Program Enrollments (deterministic ID == programId)
+      match /enrollments/{programId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && request.resource.data.userId == userId
+          && request.resource.data.programId == programId
+          && request.resource.data.keys().size() <= 30;
+        allow delete: if isAdmin();
+      }
+
+      // Member Customized 7-Day Weekly Schedules (deterministic ID == programId)
+      match /weeklySchedules/{programId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && request.resource.data.userId == userId
+          && request.resource.data.programId == programId
+          && request.resource.data.keys().size() <= 30;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Member Daily Routines History (deterministic ID == {programId}_{YYYY-MM-DD}_d{dayNumber})
+      match /dailyRoutines/{routineId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && request.resource.data.userId == userId
+          && request.resource.data.programId is string
+          && (!('activityType' in request.resource.data) || isValidActivityType(request.resource.data.activityType))
+          && request.resource.data.keys().size() <= 35;
+        allow delete: if isAdmin();
+      }
+
+      // Member Idempotent Exercise Completions (deterministic ID == {programId}_{YYYY-MM-DD}_{exerciseId})
+      match /completedExercises/{completionId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && request.resource.data.userId == userId
+          && request.resource.data.programId is string
+          && request.resource.data.exerciseId is string
+          && request.resource.data.keys().size() <= 25;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Legacy user subcollection compatibility (e.g. users/{uid}/programs/{programId})
+      match /programs/{programDocId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
     }
 
     // User-keyed program progress & preferences (doc ID == uid)
@@ -293,7 +366,10 @@ service cloud.firestore {
 
     match /newsletter_subscribers/{subId} {
       allow read, delete, update: if isAdmin();
-      allow create: if true;
+      allow create: if request.resource.data.email is string
+        && request.resource.data.email.size() > 3
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.keys().size() <= 10;
     }
   }
 }

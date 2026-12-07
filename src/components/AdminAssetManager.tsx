@@ -293,64 +293,64 @@ export const AdminAssetManager: React.FC = () => {
 
   if (!isAdminAuthorized) {
     return (
-      <div className="bg-rose-500/10 border border-rose-500/20 p-8 rounded-3xl text-center space-y-4 max-w-2xl mx-auto my-8">
-        <ShieldCheck className="w-12 h-12 text-rose-500 mx-auto" />
-        <h3 className="text-lg font-black text-rose-600 uppercase font-mono tracking-wide">
+      <div className="bg-rose-950/30 border border-rose-500/30 p-8 rounded-3xl text-center space-y-4 max-w-2xl mx-auto my-8">
+        <ShieldCheck className="w-12 h-12 text-rose-400 mx-auto" />
+        <h3 className="text-lg font-black text-rose-400 uppercase font-mono tracking-wide">
           Admin Access Restricted
         </h3>
-        <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
-          The <code className="bg-white px-2 py-0.5 rounded border border-rose-200 text-rose-700 font-bold font-mono">AdminAssetManager</code> module is strictly restricted to authorized administrators (<code className="bg-white px-2 py-0.5 rounded border border-rose-200 text-rose-700 font-bold font-mono">alexfitnesshub@gmail.com</code>).
+        <p className="text-xs text-neutral-300 leading-relaxed max-w-md mx-auto">
+          The <code className="bg-[#18181D] px-2 py-0.5 rounded border border-neutral-800 text-rose-300 font-bold font-mono">AdminAssetManager</code> module is strictly restricted to authorized administrators (<code className="bg-[#18181D] px-2 py-0.5 rounded border border-neutral-800 text-rose-300 font-bold font-mono">alexfitnesshub@gmail.com</code>).
         </p>
       </div>
     );
   }
 
   return (
-    <div id="admin-asset-manager" className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-8 shadow-sm">
+    <div id="admin-asset-manager" className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-8 shadow-sm">
       
       {/* HEADER SECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-150 pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black font-mono uppercase bg-emerald-500/10 text-emerald-600 px-2.5 py-1 rounded-full border border-emerald-500/20 flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+            <span className="text-[10px] font-black font-mono uppercase bg-emerald-950/60 text-emerald-300 px-2.5 py-1 rounded-full border border-emerald-500/30 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               ADMINISTRATIVE ASSET ENGINE
             </span>
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px] font-mono text-neutral-400">
               [Authorized: Admin Account]
             </span>
           </div>
-          <h2 className="text-xl font-black text-slate-900 mt-2 tracking-tight flex items-center gap-2">
-            <Film className="w-6 h-6 text-emerald-500" />
+          <h2 className="text-xl font-black text-white mt-2 tracking-tight flex items-center gap-2">
+            <Film className="w-6 h-6 text-[#F4D06F]" />
             Exercise Asset Manager & Storage Hub
           </h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-xl">
+          <p className="text-xs text-neutral-400 mt-1 max-w-xl">
             Upload custom exercise GIFs, videos, or images directly to Firebase Storage. Automatically update Firestore database documents and sync live workout cards.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200 text-xs font-mono font-bold text-slate-600">
-          <Dumbbell className="w-4 h-4 text-emerald-500 shrink-0" />
-          <span>Catalog Exercises: {exercises.length}</span>
+        <div className="flex items-center gap-2 bg-[#18181D] p-2.5 rounded-2xl border border-neutral-800 text-xs font-mono font-bold text-neutral-300">
+          <Dumbbell className="w-4 h-4 text-[#E53935] shrink-0" />
+          <span className="tabular-nums">Catalog Exercises: {exercises.length}</span>
         </div>
       </div>
 
       {/* FEEDBACK MESSAGES */}
       {uploadSuccessMsg && (
-        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-xs font-bold text-emerald-700 flex items-center gap-3 animate-fade-in shadow-xs">
-          <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+        <div className="p-4 bg-emerald-950/60 border border-emerald-500/30 rounded-2xl text-xs font-bold text-emerald-300 flex items-center gap-3 animate-fade-in">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
           <div className="flex-1 min-w-0">{uploadSuccessMsg}</div>
-          <button onClick={() => setUploadSuccessMsg(null)} className="text-emerald-500 hover:text-emerald-800">
+          <button onClick={() => setUploadSuccessMsg(null)} className="text-emerald-400 hover:text-emerald-200 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {uploadErrorMsg && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-xs font-bold text-rose-700 flex items-center gap-3 animate-fade-in shadow-xs">
-          <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
+        <div className="p-4 bg-rose-950/60 border border-rose-500/30 rounded-2xl text-xs font-bold text-rose-300 flex items-center gap-3 animate-fade-in">
+          <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
           <div className="flex-1 min-w-0">{uploadErrorMsg}</div>
-          <button onClick={() => setUploadErrorMsg(null)} className="text-rose-500 hover:text-rose-800">
+          <button onClick={() => setUploadErrorMsg(null)} className="text-rose-400 hover:text-rose-200 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -360,14 +360,14 @@ export const AdminAssetManager: React.FC = () => {
       <div className="grid lg:grid-cols-12 gap-8 items-start">
         
         {/* LEFT COLUMN: TARGET EXERCISE SELECTOR */}
-        <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-3xl p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-            <h3 className="text-xs font-black uppercase font-mono tracking-wider text-slate-900 flex items-center gap-2">
-              <Dumbbell className="w-4 h-4 text-emerald-500" />
+        <div className="lg:col-span-5 bg-[#18181D] border border-neutral-800 rounded-3xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+            <h3 className="text-xs font-black uppercase font-mono tracking-wider text-white flex items-center gap-2">
+              <Dumbbell className="w-4 h-4 text-[#E53935]" />
               1. Select Target Exercise
             </h3>
             {selectedExercise && (
-              <span className="text-[9px] bg-emerald-500 text-white font-mono font-black px-2 py-0.5 rounded">
+              <span className="text-[9px] bg-emerald-600 text-white font-mono font-black px-2 py-0.5 rounded">
                 SELECTED
               </span>
             )}
@@ -376,26 +376,26 @@ export const AdminAssetManager: React.FC = () => {
           {/* Search & Category & Status Filter */}
           <div className="space-y-2.5">
             {/* Exact GIF Count Progress */}
-            <div className="bg-white p-2.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
-              <div className="flex justify-between items-center text-[10px] font-mono">
-                <span className="text-slate-600 font-bold">GIFs Uploaded: <strong className="text-emerald-600">{uploadedCount}</strong> / {exercises.length}</span>
-                <span className="text-amber-700 font-black bg-amber-100 px-1.5 py-0.5 rounded">
+            <div className="bg-[#121216] p-2.5 rounded-xl border border-neutral-800 text-xs space-y-1.5">
+              <div className="flex justify-between items-center text-[10px] font-mono tabular-nums">
+                <span className="text-neutral-300 font-bold">GIFs Uploaded: <strong className="text-emerald-400">{uploadedCount}</strong> / {exercises.length}</span>
+                <span className="text-amber-300 font-black bg-amber-950/60 border border-amber-500/30 px-1.5 py-0.5 rounded">
                   {remainingToUploadCount} To Upload
                 </span>
               </div>
-              <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+              <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
                 <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${uploadPercentage}%` }} />
               </div>
             </div>
 
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search exercise name or muscle..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-[#121216] border border-neutral-800 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
               />
             </div>
 
@@ -404,10 +404,10 @@ export const AdminAssetManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStatusFilter("all")}
-                className={`py-1 text-[9px] font-mono font-bold uppercase rounded-lg transition text-center cursor-pointer ${
+                className={`py-1 text-[9px] font-mono font-bold uppercase rounded-lg transition text-center cursor-pointer tabular-nums ${
                   statusFilter === "all"
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                    ? "bg-[#E53935] text-white"
+                    : "bg-[#121216] text-neutral-400 hover:bg-neutral-800 hover:text-white border border-neutral-800"
                 }`}
               >
                 All ({exercises.length})
@@ -415,10 +415,10 @@ export const AdminAssetManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStatusFilter("uploaded")}
-                className={`py-1 text-[9px] font-mono font-bold uppercase rounded-lg transition text-center cursor-pointer ${
+                className={`py-1 text-[9px] font-mono font-bold uppercase rounded-lg transition text-center cursor-pointer tabular-nums ${
                   statusFilter === "uploaded"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-200"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[#121216] text-emerald-300 hover:bg-emerald-950/60 border border-emerald-500/30"
                 }`}
               >
                 Done ({uploadedCount})
@@ -426,10 +426,10 @@ export const AdminAssetManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStatusFilter("missing")}
-                className={`py-1 text-[9px] font-mono font-bold uppercase rounded-lg transition text-center cursor-pointer ${
+                className={`py-1 text-[9px] font-mono font-bold uppercase rounded-lg transition text-center cursor-pointer tabular-nums ${
                   statusFilter === "missing"
-                    ? "bg-amber-600 text-white shadow-xs"
-                    : "bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200"
+                    ? "bg-amber-600 text-white"
+                    : "bg-[#121216] text-amber-300 hover:bg-amber-950/60 border border-amber-500/30"
                 }`}
               >
                 Need GIF ({remainingToUploadCount})
@@ -441,10 +441,10 @@ export const AdminAssetManager: React.FC = () => {
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-2.5 py-1 text-[9px] font-mono font-bold uppercase rounded-lg shrink-0 transition ${
+                  className={`px-2.5 py-1 text-[9px] font-mono font-bold uppercase rounded-lg shrink-0 transition cursor-pointer ${
                     selectedCategory === cat
-                      ? "bg-slate-900 text-white"
-                      : "bg-white text-slate-600 hover:bg-slate-200 border border-slate-200"
+                      ? "bg-[#E53935] text-white"
+                      : "bg-[#121216] text-neutral-400 hover:text-white hover:bg-neutral-800 border border-neutral-800"
                   }`}
                 >
                   {cat}
@@ -454,14 +454,14 @@ export const AdminAssetManager: React.FC = () => {
           </div>
 
           {/* Exercises List Box */}
-          <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white max-h-72 overflow-y-auto divide-y divide-slate-100">
+          <div className="border border-neutral-800 rounded-2xl overflow-hidden bg-[#121216] max-h-72 overflow-y-auto divide-y divide-neutral-800/80">
             {exercisesLoading ? (
-              <div className="p-8 text-center text-xs font-mono text-slate-400 flex flex-col items-center gap-2">
-                <RefreshCw className="w-5 h-5 animate-spin text-emerald-500" />
+              <div className="p-8 text-center text-xs font-mono text-neutral-400 flex flex-col items-center gap-2">
+                <RefreshCw className="w-5 h-5 animate-spin text-[#E53935]" />
                 Fetching Exercises...
               </div>
             ) : filteredExercises.length === 0 ? (
-              <div className="p-8 text-center text-xs font-mono text-slate-400">
+              <div className="p-8 text-center text-xs font-mono text-neutral-500">
                 No exercises found matching criteria.
               </div>
             ) : (
@@ -474,17 +474,17 @@ export const AdminAssetManager: React.FC = () => {
                     onClick={() => setSelectedExercise(ex)}
                     className={`w-full text-left p-3 flex items-center justify-between gap-3 transition cursor-pointer ${
                       isSelected
-                        ? "bg-emerald-500/10 border-l-4 border-emerald-500 font-bold"
-                        : "hover:bg-slate-50"
+                        ? "bg-emerald-950/40 ring-1 ring-inset ring-emerald-500/50 font-bold"
+                        : "hover:bg-[#18181D]"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 shrink-0 overflow-hidden">
+                      <div className="w-10 h-10 rounded-xl bg-[#111] border border-neutral-800 shrink-0 overflow-hidden">
                         <UnifiedExerciseMedia exerciseId={ex.id} exerciseName={ex.name} />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-900 truncate">{ex.name}</h4>
-                        <span className="text-[9px] text-slate-400 font-mono block truncate">
+                        <h4 className="text-xs font-bold text-white truncate">{ex.name}</h4>
+                        <span className="text-[9px] text-neutral-400 font-mono block truncate">
                           {ex.category} • {ex.muscleGroups.join(", ") || "General"}
                         </span>
                       </div>
@@ -492,11 +492,11 @@ export const AdminAssetManager: React.FC = () => {
 
                     <div className="text-right shrink-0">
                       {hasCustomMedia ? (
-                        <span className="inline-flex items-center gap-1 text-[8px] bg-emerald-100 text-emerald-800 font-mono font-bold px-1.5 py-0.5 rounded">
+                        <span className="inline-flex items-center gap-1 text-[8px] bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 font-mono font-bold px-1.5 py-0.5 rounded">
                           <Check className="w-2.5 h-2.5" /> CUSTOM GIF
                         </span>
                       ) : (
-                        <span className="text-[8px] text-slate-400 font-mono bg-slate-100 px-1.5 py-0.5 rounded">
+                        <span className="text-[8px] text-neutral-400 font-mono bg-[#18181D] border border-neutral-800 px-1.5 py-0.5 rounded">
                           DEFAULT
                         </span>
                       )}
@@ -509,16 +509,16 @@ export const AdminAssetManager: React.FC = () => {
 
           {/* Selected Exercise Preview Card */}
           {selectedExercise ? (
-            <div className="p-4 bg-white border border-emerald-500/30 rounded-2xl space-y-3">
+            <div className="p-4 bg-[#121216] border border-emerald-500/30 rounded-2xl space-y-3">
               <div className="flex justify-between items-center">
-                <span className="text-[9px] font-mono font-black text-emerald-600 uppercase">
+                <span className="text-[9px] font-mono font-black text-emerald-400 uppercase">
                   ACTIVE TARGET SELECTION
                 </span>
-                <span className="text-[9px] font-mono text-slate-400">ID: {selectedExercise.id}</span>
+                <span className="text-[9px] font-mono text-neutral-400">ID: {selectedExercise.id}</span>
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 shrink-0 bg-slate-950">
+                <div className="w-16 h-16 rounded-2xl overflow-hidden border border-neutral-800 shrink-0 bg-[#111]">
                   <UnifiedExerciseMedia 
                     exerciseId={selectedExercise.id} 
                     exerciseName={selectedExercise.name} 
@@ -527,19 +527,19 @@ export const AdminAssetManager: React.FC = () => {
                 </div>
 
                 <div className="space-y-1 min-w-0">
-                  <h4 className="text-xs font-black text-slate-900 leading-tight">{selectedExercise.name}</h4>
-                  <p className="text-[10px] text-slate-500 font-mono">
+                  <h4 className="text-xs font-black text-white leading-tight">{selectedExercise.name}</h4>
+                  <p className="text-[10px] text-neutral-400 font-mono">
                     Category: {selectedExercise.category}
                   </p>
-                  <p className="text-[9px] text-slate-400 font-mono truncate">
+                  <p className="text-[9px] text-neutral-500 font-mono truncate">
                     Current URL: {selectedExercise.customMediaUrl || selectedExercise.gifUrl || "None"}
                   </p>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-[10px] text-amber-800 font-mono flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+            <div className="p-4 bg-amber-950/40 border border-amber-500/30 rounded-2xl text-[10px] text-amber-300 font-mono flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
               <span>Select an exercise above to attach your uploaded GIF/video.</span>
             </div>
           )}
@@ -547,13 +547,13 @@ export const AdminAssetManager: React.FC = () => {
 
         {/* RIGHT COLUMN: DRAG-AND-DROP FILE UPLOADER & REAL-TIME FEEDBACK */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="bg-slate-50 border border-slate-200 rounded-3xl p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-              <h3 className="text-xs font-black uppercase font-mono tracking-wider text-slate-900 flex items-center gap-2">
-                <Upload className="w-4 h-4 text-emerald-500" />
+          <div className="bg-[#18181D] border border-neutral-800 rounded-3xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+              <h3 className="text-xs font-black uppercase font-mono tracking-wider text-white flex items-center gap-2">
+                <Upload className="w-4 h-4 text-[#E53935]" />
                 2. Drag & Drop Exercise GIF / Video
               </h3>
-              <span className="text-[9px] text-slate-400 font-mono uppercase">
+              <span className="text-[9px] text-neutral-400 font-mono uppercase">
                 Firebase Storage Protected
               </span>
             </div>
@@ -566,10 +566,10 @@ export const AdminAssetManager: React.FC = () => {
               onClick={() => fileInputRef.current?.click()}
               className={`relative border-2 border-dashed rounded-3xl p-8 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center space-y-3 ${
                 isDragging
-                  ? "border-emerald-500 bg-emerald-500/10 scale-[1.01]"
+                  ? "border-emerald-500 bg-emerald-950/30 scale-[1.01]"
                   : selectedFile
-                  ? "border-emerald-500/50 bg-white"
-                  : "border-slate-300 bg-white hover:border-emerald-400 hover:bg-slate-50/80"
+                  ? "border-emerald-500/50 bg-[#121216]"
+                  : "border-neutral-700 bg-[#121216] hover:border-[#E53935] hover:bg-[#16161B]"
               }`}
             >
               <input
@@ -583,7 +583,7 @@ export const AdminAssetManager: React.FC = () => {
 
               {filePreviewUrl ? (
                 <div className="space-y-3 w-full flex flex-col items-center">
-                  <div className="relative w-40 h-40 rounded-2xl overflow-hidden border border-slate-200 shadow-md bg-slate-950 flex items-center justify-center">
+                  <div className="relative w-44 h-44 rounded-2xl overflow-hidden border border-neutral-800 shadow-md bg-[#111] flex items-center justify-center">
                     {selectedFile?.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(selectedFile?.name || "") ? (
                       <video
                         src={filePreviewUrl}
@@ -592,25 +592,25 @@ export const AdminAssetManager: React.FC = () => {
                         muted
                         playsInline
                         {...({ "webkit-playsinline": "true" } as any)}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     ) : (
                       <img
                         src={filePreviewUrl}
                         alt="Preview"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     )}
-                    <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[8px] font-mono px-1.5 py-0.5 rounded uppercase">
+                    <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[8px] font-mono px-1.5 py-0.5 rounded uppercase border border-neutral-700">
                       LOCAL PREVIEW
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-slate-900 font-mono truncate max-w-xs">
+                    <p className="text-xs font-bold text-white font-mono truncate max-w-xs">
                       {selectedFile?.name}
                     </p>
-                    <p className="text-[10px] text-slate-400 font-mono">
+                    <p className="text-[10px] text-neutral-400 font-mono">
                       Size: {selectedFile ? (selectedFile.size / (1024 * 1024)).toFixed(2) : "0"} MB • Format: {selectedFile?.type || "GIF/Video"}
                     </p>
                   </div>
@@ -622,37 +622,37 @@ export const AdminAssetManager: React.FC = () => {
                       setSelectedFile(null);
                       setFilePreviewUrl(null);
                     }}
-                    className="text-[10px] text-rose-500 hover:text-rose-700 font-mono uppercase font-bold underline"
+                    className="text-[10px] text-rose-400 hover:text-rose-300 font-mono uppercase font-bold underline cursor-pointer"
                   >
                     Remove & Select Different File
                   </button>
                 </div>
               ) : (
                 <>
-                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center border border-emerald-500/20 shadow-inner">
+                  <div className="w-14 h-14 rounded-full bg-[#E53935]/15 text-[#E53935] flex items-center justify-center border border-[#E53935]/30">
                     <Upload className="w-6 h-6 animate-bounce" />
                   </div>
 
                   <div className="space-y-1">
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-white">
                       Drag & Drop your Exercise GIF or Video file here
                     </p>
-                    <p className="text-[10px] text-slate-500 font-mono">
-                      or <span className="text-emerald-600 underline font-bold">click to browse from computer</span>
+                    <p className="text-[10px] text-neutral-400 font-mono">
+                      or <span className="text-[#F4D06F] underline font-bold">click to browse from computer</span>
                     </p>
                   </div>
 
                   <div className="flex flex-wrap justify-center gap-1.5 pt-2">
-                    <span className="text-[9px] bg-slate-100 text-slate-600 font-mono px-2 py-0.5 rounded border border-slate-200">
+                    <span className="text-[9px] bg-[#18181D] text-neutral-300 font-mono px-2 py-0.5 rounded border border-neutral-700">
                       .GIF
                     </span>
-                    <span className="text-[9px] bg-slate-100 text-slate-600 font-mono px-2 py-0.5 rounded border border-slate-200">
+                    <span className="text-[9px] bg-[#18181D] text-neutral-300 font-mono px-2 py-0.5 rounded border border-neutral-700">
                       .MP4 / .WEBM
                     </span>
-                    <span className="text-[9px] bg-slate-100 text-slate-600 font-mono px-2 py-0.5 rounded border border-slate-200">
+                    <span className="text-[9px] bg-[#18181D] text-neutral-300 font-mono px-2 py-0.5 rounded border border-neutral-700">
                       .PNG / .JPG
                     </span>
-                    <span className="text-[9px] bg-slate-100 text-slate-600 font-mono px-2 py-0.5 rounded border border-slate-200">
+                    <span className="text-[9px] bg-[#18181D] text-neutral-300 font-mono px-2 py-0.5 rounded border border-neutral-700">
                       Max 25 MB
                     </span>
                   </div>
@@ -661,15 +661,15 @@ export const AdminAssetManager: React.FC = () => {
             </div>
 
             {validationError && (
-              <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-700 text-[10px] font-mono font-bold rounded-xl flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+              <div className="p-3 bg-rose-950/60 border border-rose-500/30 text-rose-300 text-[10px] font-mono font-bold rounded-xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                 {validationError}
               </div>
             )}
 
             {/* OR MANUAL URL INPUT OPTION */}
-            <div className="pt-2 border-t border-slate-200/80 space-y-2">
-              <label className="block text-[10px] font-bold text-slate-500 uppercase font-mono">
+            <div className="pt-2 border-t border-neutral-800 space-y-2">
+              <label className="block text-[10px] font-bold text-neutral-400 uppercase font-mono">
                 Or Provide External GIF / Storage URL directly
               </label>
               <div className="flex gap-2">
@@ -684,25 +684,25 @@ export const AdminAssetManager: React.FC = () => {
                     }
                   }}
                   placeholder="https://firebasestorage.googleapis.com/... or https://media.giphy.com/..."
-                  className="flex-1 p-2.5 rounded-xl text-xs bg-white border border-slate-200 text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-mono"
+                  className="flex-1 p-2.5 rounded-xl text-xs bg-[#121216] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] font-mono"
                 />
               </div>
             </div>
 
             {/* REAL-TIME PROGRESS BAR & STATUS PHASE */}
             {isUploading && (
-              <div className="p-4 bg-white border border-emerald-500/30 rounded-2xl space-y-3 animate-fade-in shadow-sm">
-                <div className="flex justify-between items-center text-xs font-mono font-bold text-slate-800">
+              <div className="p-4 bg-[#121216] border border-emerald-500/30 rounded-2xl space-y-3 animate-fade-in">
+                <div className="flex justify-between items-center text-xs font-mono font-bold text-neutral-200">
                   <span className="flex items-center gap-2">
-                    <RefreshCw className="w-4 h-4 text-emerald-500 animate-spin" />
+                    <RefreshCw className="w-4 h-4 text-emerald-400 animate-spin" />
                     {uploadStatusPhase || "Uploading media..."}
                   </span>
-                  <span className="text-emerald-600">{uploadProgress}%</span>
+                  <span className="text-emerald-400 tabular-nums">{uploadProgress}%</span>
                 </div>
 
-                <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200 p-0.5">
+                <div className="w-full bg-neutral-800 rounded-full h-3 overflow-hidden border border-neutral-700 p-0.5">
                   <div
-                    className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-300 shadow-sm"
+                    className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-300"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -714,10 +714,10 @@ export const AdminAssetManager: React.FC = () => {
               type="button"
               onClick={handleStartUpload}
               disabled={isUploading || (!selectedFile && !manualUrlInput.trim()) || !selectedExercise}
-              className={`w-full py-4 rounded-2xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-2 transition-all shadow-md ${
+              className={`w-full py-4 rounded-2xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
                 isUploading || (!selectedFile && !manualUrlInput.trim()) || !selectedExercise
-                  ? "bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300"
-                  : "bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer hover:shadow-lg active:scale-[0.99]"
+                  ? "bg-neutral-800 text-neutral-500 cursor-not-allowed border border-neutral-700"
+                  : "bg-[#E53935] hover:bg-[#C62828] text-white cursor-pointer shadow-lg shadow-[#E53935]/20 active:scale-[0.99]"
               }`}
             >
               {isUploading ? (
@@ -738,7 +738,7 @@ export const AdminAssetManager: React.FC = () => {
                 type="button"
                 onClick={handleRemoveCustomGif}
                 disabled={isUploading}
-                className="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-rose-950/40 hover:bg-rose-950/70 border border-rose-500/30 text-rose-300 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Remove Custom GIF & Reset Default</span>

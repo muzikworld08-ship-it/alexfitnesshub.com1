@@ -91,20 +91,20 @@ export const PhotoUploadField: React.FC<PhotoUploadFieldProps> = ({
   return (
     <div className="w-full space-y-3">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+        <label className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
           <span>Personalization Photo</span>
           {required ? (
-            <span className="text-red-600 font-bold">* (Required)</span>
+            <span className="text-[#E53935] font-bold">* (Required)</span>
           ) : (
-            <span className="text-slate-400 font-normal">(Optional)</span>
+            <span className="text-neutral-400 font-normal">(Optional)</span>
           )}
         </label>
-        <span className="text-[11px] font-mono text-slate-500">Max 5MB • JPG, PNG, WEBP</span>
+        <span className="text-[11px] font-mono text-neutral-400">Max 5MB • JPG, PNG, WEBP</span>
       </div>
 
       {previewUrl ? (
-        <div className="relative p-3.5 bg-slate-50 border-2 border-emerald-500/40 rounded-2xl flex items-center gap-4 shadow-sm">
-          <div className="relative w-20 h-24 rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0 shadow-xs">
+        <div className="relative p-3.5 bg-[#18181D] border-2 border-emerald-500/40 rounded-2xl flex items-center gap-4 shadow-sm">
+          <div className="relative w-20 h-24 rounded-xl overflow-hidden border border-neutral-700 bg-[#0B0B0F] shrink-0 shadow-xs">
             <img
               src={previewUrl}
               alt="Personalization photo preview"
@@ -116,18 +116,18 @@ export const PhotoUploadField: React.FC<PhotoUploadFieldProps> = ({
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-emerald-700 text-xs font-bold">
+            <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>Photo Attached</span>
             </div>
-            <p className="text-xs font-bold text-slate-800 truncate mt-0.5">{fileName}</p>
-            <p className="text-[11px] font-mono text-slate-500 mt-0.5">{fileSizeMb} MB • Ready for print</p>
+            <p className="text-xs font-bold text-white truncate mt-0.5">{fileName}</p>
+            <p className="text-[11px] font-mono text-neutral-400 mt-0.5">{fileSizeMb} MB • Ready for print</p>
 
             <div className="flex items-center gap-2 mt-2">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-200 hover:text-white bg-[#121216] hover:bg-[#22222A] border border-neutral-700 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>Replace</span>
@@ -135,7 +135,7 @@ export const PhotoUploadField: React.FC<PhotoUploadFieldProps> = ({
               <button
                 type="button"
                 onClick={handleRemovePhoto}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 hover:text-red-300 bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-3 h-3" />
                 <span>Remove</span>
@@ -151,21 +151,21 @@ export const PhotoUploadField: React.FC<PhotoUploadFieldProps> = ({
           onClick={() => fileInputRef.current?.click()}
           className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all duration-200 ${
             isDragging
-              ? "border-red-500 bg-red-50/50 scale-[1.01]"
-              : "border-slate-300 hover:border-red-500/70 bg-white hover:bg-slate-50/80"
+              ? "border-[#E53935] bg-red-500/10 scale-[1.01]"
+              : "border-neutral-700 hover:border-[#E53935]/70 bg-[#18181D] hover:bg-[#1E1E24]"
           }`}
         >
-          <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 border border-red-100 flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-red-500/15 text-[#E53935] border border-red-500/30 flex items-center justify-center mx-auto mb-3">
             <Upload className="w-6 h-6" />
           </div>
 
-          <p className="text-sm font-bold text-slate-900">
+          <p className="text-sm font-bold text-white">
             Click to upload or drag & drop your photo
           </p>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-neutral-400 mt-1 max-w-sm mx-auto">
             This photo will be professionally rendered directly onto your personalized PDF journal/guide.
           </p>
-          <div className="inline-flex items-center gap-2 mt-3 text-[11px] font-bold text-red-600 bg-red-50 px-3 py-1 rounded-full border border-red-100">
+          <div className="inline-flex items-center gap-2 mt-3 text-[11px] font-bold text-[#F4D06F] bg-[#D4AF37]/15 px-3 py-1 rounded-full border border-[#D4AF37]/30">
             <ImageIcon className="w-3.5 h-3.5" />
             <span>Exactly 1 photo • Up to 5 MB (JPG, PNG, WEBP)</span>
           </div>
@@ -182,8 +182,8 @@ export const PhotoUploadField: React.FC<PhotoUploadFieldProps> = ({
       />
 
       {error && (
-        <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+        <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-300 font-medium">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-[#E53935]" />
           <span>{error}</span>
         </div>
       )}

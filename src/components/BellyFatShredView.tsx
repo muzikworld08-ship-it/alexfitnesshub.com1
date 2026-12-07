@@ -44,6 +44,10 @@ import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramDa
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { getScheduleOverrides, setScheduleOverridesFromAdmin, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
+import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
+import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
+import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
+import UnassignedDayCard from "./UnassignedDayCard";
 
 // High-fidelity local types
 interface WeightEntry {
@@ -469,8 +473,8 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
     <div
       className={`group relative rounded-3xl overflow-hidden border transition-all duration-300 hover:shadow-2xl flex flex-col justify-between ${
         isCompleted
-          ? (isDark ? "bg-emerald-950/20 border-emerald-500/40" : "bg-emerald-50/70 border-emerald-500/40")
-          : (isDark ? "bg-slate-900/90 border-slate-800/90 hover:border-[#D32F2F]/50 shadow-lg" : "bg-white border-slate-200/90 hover:border-[#D32F2F]/40 shadow-sm")
+          ? "bg-emerald-950/25 border-emerald-500/40"
+          : "bg-[#121216] border-neutral-800 hover:border-[#E53935]/50 shadow-lg"
       }`}
     >
       {/* Frameless Edge-to-Edge Bold Media Header */}
@@ -520,9 +524,7 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
           <div className="flex items-start justify-between gap-2">
             <h4
               className={`text-base sm:text-lg font-black uppercase font-display leading-tight tracking-tight ${
-                isCompleted
-                  ? (isDark ? "text-emerald-400" : "text-emerald-800")
-                  : (isDark ? "text-white" : "text-slate-950")
+                isCompleted ? "text-emerald-400" : "text-white"
               }`}
             >
               {authentic.name}
@@ -530,16 +532,16 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[9px] font-mono font-black uppercase tracking-wider text-[#D32F2F] bg-[#D32F2F]/10 px-2.5 py-0.5 rounded-full border border-[#D32F2F]/20">
+            <span className="text-[9px] font-mono font-black uppercase tracking-wider text-[#F4D06F] bg-[#D4AF37]/10 px-2.5 py-0.5 rounded-full border border-[#D4AF37]/25">
               {authentic.name}
             </span>
-            <span className="text-[9px] font-mono text-slate-400 uppercase font-semibold">
+            <span className="text-[9px] font-mono text-neutral-400 uppercase font-semibold">
               Drill #{drillIndex + 1}
             </span>
           </div>
 
           {/* Biomechanical Pro Coaching Cue */}
-          <p className={`text-xs leading-relaxed font-medium ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+          <p className="text-xs leading-relaxed font-medium text-neutral-300">
             {details.coachingCue}
           </p>
 
@@ -548,11 +550,7 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
             {details.muscles.map((m, idx) => (
               <span
                 key={idx}
-                className={`text-[9px] font-mono font-semibold px-2 py-0.5 rounded-md ${
-                  isDark
-                    ? "bg-slate-800/80 text-slate-300 border border-slate-700/60"
-                    : "bg-slate-100 text-slate-700 border border-slate-200"
-                }`}
+                className="text-[9px] font-mono font-semibold px-2 py-0.5 rounded-md bg-[#18181D] text-neutral-300 border border-neutral-800"
               >
                 {m}
               </span>
@@ -561,8 +559,8 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
         </div>
 
         {/* Action Toggle */}
-        <div className={`pt-3 border-t flex items-center justify-between gap-3 ${isDark ? "border-slate-800/80" : "border-slate-100"}`}>
-          <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wide">
+        <div className="pt-3 border-t border-neutral-800 flex items-center justify-between gap-3">
+          <span className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-wide">
             Target Focus Drill
           </span>
           {onToggleComplete && (
@@ -570,10 +568,8 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
               onClick={onToggleComplete}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
                 isCompleted
-                  ? "bg-emerald-500 text-white hover:bg-emerald-600 shadow-emerald-500/20"
-                  : isDark
-                    ? "bg-slate-800 text-slate-200 hover:bg-[#D32F2F] hover:text-white border border-slate-700"
-                    : "bg-slate-100 text-slate-700 hover:bg-[#D32F2F] hover:text-white border border-slate-200"
+                  ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-500/20"
+                  : "bg-[#18181D] text-neutral-200 hover:bg-[#E53935] hover:text-white border border-neutral-700"
               }`}
             >
               {isCompleted ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Play className="w-3 h-3 fill-current" />}
@@ -1049,6 +1045,11 @@ export default function BellyFatShredView() {
     // Trigger progress update and synchronize to Firestore/LocalStorage
     setProgress(updated);
     await syncProgress(updated);
+    recordCompletedDay({
+      caloriesBurned,
+      durationMinutes,
+      dayNumber: (progress.currentWeek - 1) * 7 + progress.currentDay
+    });
     
     setIsPlayingHomeWorkout(false);
   };
@@ -1068,6 +1069,21 @@ export default function BellyFatShredView() {
     );
   }, [resolvedWeek, resolvedDay, centralizedExercises, bellyOverrides, athleteLevel]);
 
+  const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState(0);
+  const {
+    resolvedSchedule,
+    memberState,
+    isDayCompleted,
+    savingPreferences,
+    saveWeeklySchedulePreferences,
+    recordCompletedDay,
+    recordCompletedExercise
+  } = useUniversalProgramSchedule({
+    programId: "belly_fat_shred",
+    dayNumber: (resolvedWeek - 1) * 7 + resolvedDay,
+    tier: athleteLevel as "beginner" | "intermediate" | "advanced"
+  });
+
   const shredScheduleData = useMemo(() => {
     type ShredPlayerExercise = SequentialWorkoutExercise & {
       drillId: string;
@@ -1075,6 +1091,45 @@ export default function BellyFatShredView() {
       caloriesEst: string;
       sectionKey: string;
     };
+
+    if (resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0) {
+      const customExercises: ShredPlayerExercise[] = resolvedSchedule.workoutExercises.map((ex, idx) => {
+        const auth = resolveAuthenticExercise(ex.name, ex.gifUrl);
+        return {
+          id: ex.id || `bfs_custom_${idx}`,
+          drillId: ex.id || `bfs_custom_${idx}`,
+          name: auth.name,
+          sectionLabel: resolvedSchedule.weekdayLabel || "Custom Day",
+          sectionKey: "custom",
+          sets: ex.sets ? `${ex.sets} sets` : undefined,
+          reps: ex.reps || "12 reps",
+          rest: ex.restTime || "60s",
+          muscleGroups: ex.targetMuscle ? [ex.targetMuscle] : ["Full Body"],
+          instructions: ex.instructions || "Execute movement with controlled tempo and strict core compression.",
+          formInstructions:
+            ex.formInstructions ||
+            resolveExerciseFormInstructions(
+              { id: ex.id, name: auth.name, exerciseName: ex.name },
+              centralizedExercises
+            ),
+          mediaUrl: ex.gifUrl || auth.gifUrl,
+          intensity: "Custom Protocol",
+          caloriesEst: "100-150 kcal"
+        };
+      });
+      return {
+        exercises: customExercises,
+        sections: [
+          {
+            key: "custom",
+            title: resolvedSchedule.title,
+            label: `${resolvedSchedule.weekdayLabel || "Custom"} Routine`,
+            count: customExercises.length,
+            startIndex: 0
+          }
+        ]
+      };
+    }
 
     const rawSections = [
       { key: "warmup", stepIndex: 0, title: "01. Warm-Up Mobility", label: "01 • Warm-Up", drills: workoutInfo.warmup },
@@ -1126,18 +1181,18 @@ export default function BellyFatShredView() {
     }
 
     return { exercises: playerExercises, sections };
-  }, [workoutInfo, centralizedExercises]);
+  }, [workoutInfo, centralizedExercises, resolvedSchedule]);
 
-  const isRunScheduled = workoutInfo.isCardioDay;
+  const isRunScheduled = resolvedSchedule.isCardioOnly || (!resolvedSchedule.isMemberCustomized && workoutInfo.isCardioDay);
   const isLemonScheduled = resolvedDay % 2 !== 0 && resolvedDay <= 5;
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-white text-center">
-        <div className="space-y-4 max-w-md">
-          <AlertCircle className="w-12 h-12 text-[#D32F2F] mx-auto animate-bounce" />
+      <div className="min-h-screen bg-black flex items-center justify-center p-6 text-white text-center">
+        <div className="space-y-4 max-w-md bg-[#121216] border border-neutral-800 rounded-3xl p-8">
+          <AlertCircle className="w-12 h-12 text-[#E53935] mx-auto animate-bounce" />
           <h2 className="text-xl font-bold font-sans uppercase">Please Sign In</h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-neutral-400">
             You must be logged in to view the Belly Fat Shred program.
           </p>
         </div>
@@ -1147,9 +1202,9 @@ export default function BellyFatShredView() {
 
   if (loadingDb || !progress) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white gap-3">
-        <RefreshCw className="w-8 h-8 text-[#D32F2F] animate-spin" />
-        <p className="text-xs font-mono tracking-widest text-slate-400 uppercase">
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white gap-3">
+        <RefreshCw className="w-8 h-8 text-[#E53935] animate-spin" />
+        <p className="text-xs font-mono tracking-widest text-neutral-400 uppercase">
           Synthesizing Transformational Matrix...
         </p>
       </div>
@@ -1264,6 +1319,11 @@ export default function BellyFatShredView() {
         );
       }
       recordDailyWorkoutCompletion("belly_fat_shred", daySeq);
+      recordCompletedDay({
+        caloriesBurned: 380,
+        durationMinutes: 45,
+        dayNumber: daySeq
+      });
       setCelebrationModalData({
         isOpen: true,
         completedDay: daySeq,
@@ -1312,6 +1372,11 @@ export default function BellyFatShredView() {
     if (isCompleted) {
       const daySeq = ((progress.currentWeek - 1) * 7) + progress.currentDay;
       recordDailyWorkoutCompletion("belly_fat_shred", daySeq);
+      recordCompletedDay({
+        caloriesBurned: 420,
+        durationMinutes: 40,
+        dayNumber: daySeq
+      });
       setCelebrationModalData({
         isOpen: true,
         completedDay: daySeq,
@@ -1431,11 +1496,21 @@ export default function BellyFatShredView() {
     setActiveGuideStep(activeGuideStep - 1);
   };
 
-  const handleToggleGuideDrill = (drillId: string) => {
-    setCompletedGuideDrills(prev => ({
-      ...prev,
-      [drillId]: !prev[drillId]
-    }));
+  const handleToggleGuideDrill = (drillId: string, drillName?: string, repsCompleted?: string) => {
+    setCompletedGuideDrills(prev => {
+      const nextChecked = !prev[drillId];
+      if (nextChecked) {
+        recordCompletedExercise({
+          id: drillId,
+          name: drillName || drillId,
+          repsCompleted: repsCompleted || undefined
+        });
+      }
+      return {
+        ...prev,
+        [drillId]: nextChecked
+      };
+    });
   };
 
   // Daily Habits toggle
@@ -1648,13 +1723,13 @@ export default function BellyFatShredView() {
     return messages[Math.min(messages.length - 1, progress.currentWeek - 1)];
   };
 
-  const isDark = theme === "dark";
-  const cardBg = isDark ? "bg-slate-900 border-slate-800 text-slate-100 shadow-md" : "bg-white border-slate-200 text-slate-900 shadow-md";
-  const secondaryCardBg = isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100/70 border-slate-200";
-  const textPrimary = isDark ? "text-white" : "text-slate-900";
-  const textSecondary = isDark ? "text-slate-400" : "text-slate-600";
-  const borderCol = isDark ? "border-slate-800" : "border-slate-200";
-  const btnSecondary = isDark ? "bg-slate-800 hover:bg-slate-700 text-slate-300" : "bg-slate-100 hover:bg-slate-200 text-slate-700";
+  const isDark = true;
+  const cardBg = "bg-[#121216] border-neutral-800 text-white shadow-xl";
+  const secondaryCardBg = "bg-[#18181D] border-neutral-800 text-neutral-100";
+  const textPrimary = "text-white";
+  const textSecondary = "text-neutral-400";
+  const borderCol = "border-neutral-800";
+  const btnSecondary = "bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800";
 
   if (isPlayingHomeWorkout) {
     const allDrillStrings = [
@@ -1692,7 +1767,7 @@ export default function BellyFatShredView() {
 
   if (!progress || loadingDb) {
     return (
-      <div className={`min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans ${isDark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-900"}`}>
+      <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans bg-black text-white">
         <div className="max-w-7xl mx-auto mt-8">
           <DashboardSkeleton />
         </div>
@@ -1701,29 +1776,30 @@ export default function BellyFatShredView() {
   }
 
   return (
-    <div className={`min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden ${isDark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-900"}`}>
+    <div className="min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-black text-white">
       
       {/* Luxury Header Card with Unobstructed Official Hero Showcase */}
-      <div className={`max-w-7xl mx-auto mb-8 border rounded-3xl p-6 sm:p-8 lg:p-10 shadow-xl relative overflow-hidden w-full max-w-full min-w-0 ${isDark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
+      <div className="max-w-7xl mx-auto mb-8 border rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl relative overflow-hidden w-full max-w-full min-w-0 bg-[#121216] border-neutral-800">
         {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-red-600/10 rounded-full filter blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-80 h-80 bg-amber-500/10 rounded-full filter blur-[100px] pointer-events-none" />
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#E53935]/10 rounded-full filter blur-[120px] pointer-events-none" />
+        <div className="absolute bottom-0 right-0 w-80 h-80 bg-[#D4AF37]/10 rounded-full filter blur-[100px] pointer-events-none" />
 
         <div className="flex flex-col lg:flex-row items-center justify-between gap-8 relative z-10">
           {/* Left: Program Branding and Controls */}
           <div className="space-y-4 max-w-xl text-left">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono font-black text-[#D32F2F] tracking-widest uppercase bg-[#D32F2F]/10 border border-[#D32F2F]/20 px-3 py-1 rounded-full">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-mono font-black text-[#E53935] tracking-widest uppercase bg-[#E53935]/15 border border-[#E53935]/30 px-3 py-1 rounded-full">
                 ★ PREMIUM COACHING MODULE
               </span>
-              <span className="text-[10px] font-mono font-black text-amber-600 tracking-widest uppercase bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full animate-pulse">
+              <span className="text-[10px] font-mono font-black text-[#F4D06F] tracking-widest uppercase bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-3 py-1 rounded-full">
                 👑 ACTIVE
               </span>
+              <CloudSyncStatusBadge compact />
             </div>
-            <h1 className={`text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight uppercase font-display leading-tight ${isDark ? "text-white" : "text-slate-950"}`}>
-              5 Month <span className="text-[#D32F2F]">Belly Fat Shred</span>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight uppercase font-display leading-tight text-white">
+              5 Month <span className="text-[#E53935]">Belly Fat Shred</span>
             </h1>
-            <p className={`text-xs sm:text-sm leading-relaxed font-semibold ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+            <p className="text-xs sm:text-sm leading-relaxed font-semibold text-neutral-300">
               An elite, scientifically-validated program combining progressive whole-body metabolic conditioning, 
               HIIT intervals, targeted core compression, post-meal thermal walks, and high-fidelity hydration tracking.
             </p>
@@ -1731,14 +1807,14 @@ export default function BellyFatShredView() {
             <div className="flex flex-wrap gap-3 pt-2">
               <button 
                 onClick={() => setView("dashboard")} 
-                className={`px-5 py-2.5 border border-[#D32F2F] text-[#D32F2F] hover:bg-[#D32F2F] hover:text-white rounded-xl text-xs transition font-black uppercase tracking-wider cursor-pointer shadow-sm ${isDark ? "bg-slate-900" : "bg-white"}`}
+                className="px-5 py-2.5 border border-[#E53935] text-[#E53935] hover:bg-[#E53935] hover:text-white rounded-xl text-xs transition font-black uppercase tracking-wider cursor-pointer shadow-sm bg-[#18181D]"
               >
                 Main Dashboard
               </button>
               {!confirmRestartProgram ? (
                 <button 
                   onClick={handleRestartProgram} 
-                  className={`px-5 py-2.5 border rounded-xl text-xs transition font-mono uppercase font-bold cursor-pointer ${isDark ? "bg-slate-800 text-slate-300 border-slate-700 hover:text-[#D32F2F]" : "bg-slate-100 text-slate-700 border-slate-200 hover:border-[#D32F2F] hover:text-[#D32F2F]"}`}
+                  className="px-5 py-2.5 border rounded-xl text-xs transition font-mono uppercase font-bold cursor-pointer bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-[#E53935] hover:text-[#E53935]"
                 >
                   Restart Program
                 </button>
@@ -1753,7 +1829,7 @@ export default function BellyFatShredView() {
                   </button>
                   <button
                     onClick={() => setConfirmRestartProgram(false)}
-                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-bold uppercase cursor-pointer"
+                    className="px-2.5 py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg text-[10px] font-bold uppercase cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1763,7 +1839,7 @@ export default function BellyFatShredView() {
           </div>
 
           {/* Right: Unblocked, High-Definition Authentic Hero Image from Website File */}
-          <div className="w-full sm:w-auto lg:w-96 xl:w-[28rem] h-64 sm:h-72 lg:h-80 rounded-3xl overflow-hidden relative shadow-2xl border border-slate-200/80 shrink-0 group">
+          <div className="w-full sm:w-auto lg:w-96 xl:w-[28rem] h-64 sm:h-72 lg:h-80 rounded-3xl overflow-hidden relative shadow-2xl border border-neutral-800 shrink-0 group">
             <img
               src="/images/belly-fat-shred-hero.png"
               alt="5 Month Belly Fat Shred Official Hero"
@@ -1774,48 +1850,48 @@ export default function BellyFatShredView() {
                 (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_23_31%20PM.png";
               }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-            <div className="absolute bottom-3 left-3 bg-black/80 backdrop-blur-md px-3 py-1 rounded-full text-[9px] font-mono font-black text-white border border-white/20 uppercase tracking-widest">
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
+            <div className="absolute bottom-3 left-3 bg-black/85 backdrop-blur-md px-3 py-1 rounded-full text-[9px] font-mono font-black text-[#F4D06F] border border-[#D4AF37]/30 uppercase tracking-widest">
               OFFICIAL BELLY FAT SHRED MASTER BLUEPRINT
             </div>
           </div>
         </div>
 
         {/* Horizontal Quick Progress Bar */}
-        <div className={`mt-8 pt-6 border-t grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10 w-full ${isDark ? "border-slate-800" : "border-slate-200"}`}>
-          <div className={`p-4 rounded-2xl border ${isDark ? "bg-slate-900/60 border-slate-800/50" : "bg-slate-50 border-slate-200"}`}>
-            <span className="text-[10px] text-slate-500 font-mono uppercase">Current Period</span>
-            <div className={`text-xl font-black uppercase mt-1 ${isDark ? "text-white" : "text-slate-900"}`}>
-              Week {progress.currentWeek} <span className="text-slate-500 text-xs font-normal">/ 20</span>
+        <div className="mt-8 pt-6 border-t border-neutral-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10 w-full">
+          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
+            <span className="text-[10px] text-neutral-400 font-mono uppercase">Current Period</span>
+            <div className="text-xl font-black uppercase mt-1 text-white">
+              Week {progress.currentWeek} <span className="text-neutral-500 text-xs font-normal">/ 20</span>
             </div>
-            <p className="text-[10px] text-[#D32F2F] font-semibold uppercase mt-1">Day {progress.currentDay} of 7</p>
+            <p className="text-[10px] text-[#E53935] font-semibold uppercase mt-1">Day {progress.currentDay} of 7</p>
           </div>
 
-          <div className={`p-4 rounded-2xl border ${isDark ? "bg-slate-900/60 border-slate-800/50" : "bg-slate-50 border-slate-200"}`}>
-            <span className="text-[10px] text-slate-500 font-mono uppercase">Program Completion</span>
-            <div className={`text-xl font-black mt-1 ${isDark ? "text-white" : "text-slate-900"}`}>
+          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
+            <span className="text-[10px] text-neutral-400 font-mono uppercase">Program Completion</span>
+            <div className="text-xl font-black mt-1 text-white">
               {completionPercentage}%
             </div>
             {/* Miniature progress bar */}
-            <div className={`w-full h-1.5 rounded-full mt-2 overflow-hidden ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
-              <div className="bg-[#D32F2F] h-full" style={{ width: `${completionPercentage}%` }}></div>
+            <div className="w-full h-1.5 rounded-full mt-2 overflow-hidden bg-neutral-800">
+              <div className="bg-[#E53935] h-full" style={{ width: `${completionPercentage}%` }}></div>
             </div>
           </div>
 
-          <div className={`p-4 rounded-2xl border ${isDark ? "bg-slate-900/60 border-slate-800/50" : "bg-slate-50 border-slate-200"}`}>
-            <span className="text-[10px] text-slate-500 font-mono uppercase">Days Remaining</span>
-            <div className={`text-xl font-black mt-1 ${isDark ? "text-white" : "text-slate-900"}`}>
-              {daysRemaining} <span className="text-xs text-slate-500 font-normal">/ 140</span>
+          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
+            <span className="text-[10px] text-neutral-400 font-mono uppercase">Days Remaining</span>
+            <div className="text-xl font-black mt-1 text-white">
+              {daysRemaining} <span className="text-xs text-neutral-500 font-normal">/ 140</span>
             </div>
-            <p className="text-[10px] text-emerald-500 font-semibold uppercase mt-1">{elapsedDays} days completed</p>
+            <p className="text-[10px] text-emerald-400 font-semibold uppercase mt-1">{elapsedDays} days completed</p>
           </div>
 
-          <div className={`p-4 rounded-2xl border ${isDark ? "bg-slate-900/60 border-slate-800/50" : "bg-slate-50 border-slate-200"}`}>
-            <span className="text-[10px] text-slate-500 font-mono uppercase">Daily Integrity</span>
-            <div className={`text-xl font-black mt-1 ${isDark ? "text-white" : "text-slate-900"}`}>
-              {dailyScore} <span className="text-slate-500 text-xs font-normal">/ 100</span>
+          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
+            <span className="text-[10px] text-neutral-400 font-mono uppercase">Daily Integrity</span>
+            <div className="text-xl font-black mt-1 text-white">
+              {dailyScore} <span className="text-neutral-500 text-xs font-normal">/ 100</span>
             </div>
-            <div className={`w-full h-1.5 rounded-full mt-2 overflow-hidden ${isDark ? "bg-slate-800" : "bg-slate-200"}`}>
+            <div className="w-full h-1.5 rounded-full mt-2 overflow-hidden bg-neutral-800">
               <div className="bg-emerald-500 h-full" style={{ width: `${dailyScore}%` }}></div>
             </div>
           </div>
@@ -1842,18 +1918,18 @@ export default function BellyFatShredView() {
       )}
 
       {/* Daily Motivation Banner */}
-      <div className="max-w-7xl mx-auto mb-8 bg-[#D32F2F]/5 border border-[#D32F2F]/20 rounded-2xl p-4 flex items-start gap-3">
-        <Sparkles className="w-5 h-5 text-[#D32F2F] shrink-0 mt-0.5" />
+      <div className="max-w-7xl mx-auto mb-8 bg-[#121216] border border-[#E53935]/30 rounded-2xl p-4 flex items-start gap-3">
+        <Sparkles className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
         <div>
-          <span className="text-[9px] font-mono font-black text-[#D32F2F] uppercase tracking-wider block">COACH BRIEFING:</span>
-          <p className={`text-xs font-medium italic mt-1 leading-relaxed ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+          <span className="text-[9px] font-mono font-black text-[#D4AF37] uppercase tracking-wider block">COACH BRIEFING:</span>
+          <p className="text-xs font-medium italic mt-1 leading-relaxed text-neutral-300">
             "{getMotivationalMessage()}"
           </p>
         </div>
       </div>
 
       {/* Main Switchboard Navigation Tabs */}
-      <div className={`max-w-7xl mx-auto mb-8 border-b overflow-x-auto flex gap-1 scrollbar-none ${isDark ? "border-slate-800" : "border-slate-200"}`}>
+      <div className="max-w-7xl mx-auto mb-8 border-b border-neutral-800 overflow-x-auto flex gap-1 scrollbar-none">
         {[
           { id: "dashboard", label: "My Board", icon: Trophy },
           { id: "workouts", label: "Workouts", icon: Dumbbell },
@@ -1871,8 +1947,8 @@ export default function BellyFatShredView() {
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center gap-2 py-3.5 px-5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap cursor-pointer ${
                 isActive 
-                  ? "border-[#D32F2F] text-[#D32F2F] bg-[#D32F2F]/5" 
-                  : `border-transparent ${isDark ? "text-slate-400 hover:text-slate-200" : "text-slate-500 hover:text-slate-800"}`
+                  ? "border-[#E53935] text-[#E53935] bg-[#E53935]/10" 
+                  : "border-transparent text-neutral-400 hover:text-white"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -1903,32 +1979,32 @@ export default function BellyFatShredView() {
                 )}
 
                 {/* Header info */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4 mb-5 border-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4 mb-5 border-neutral-800">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-[#D32F2F]/10 text-[#D32F2F] animate-pulse">
+                    <div className="p-2 rounded-xl bg-[#E53935]/15 text-[#E53935] animate-pulse">
                       <Sparkles className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[9px] font-mono font-black text-[#D32F2F] tracking-wider uppercase">
+                        <span className="text-[9px] font-mono font-black text-[#E53935] tracking-wider uppercase">
                           5-Month Daily Companion
                         </span>
                         {activeGuideStep !== null && (
-                          <span className="flex items-center gap-1 text-[8px] font-mono font-bold bg-emerald-500/10 text-emerald-500 px-1.5 py-0.5 rounded-full uppercase">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                          <span className="flex items-center gap-1 text-[8px] font-mono font-bold bg-emerald-500/15 text-emerald-400 px-1.5 py-0.5 rounded-full uppercase">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                             Active Play
                           </span>
                         )}
                       </div>
-                      <h3 className="text-sm font-black uppercase font-display tracking-tight text-slate-800 mt-0.5">
+                      <h3 className="text-sm font-black uppercase font-display tracking-tight text-white mt-0.5">
                         {activeGuideStep === null ? "Interactive Shred Assistant" : `Active Day Companion`}
                       </h3>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 font-mono text-xs">
-                    <span className="text-slate-400">Challenge Day:</span>
-                    <span className="font-black px-2.5 py-1 rounded-lg bg-slate-100 text-[#D32F2F] border border-slate-200">
+                    <span className="text-neutral-400">Challenge Day:</span>
+                    <span className="font-black px-2.5 py-1 rounded-lg bg-[#18181D] text-[#E53935] border border-neutral-800">
                       Day {((progress.currentWeek - 1) * 7) + progress.currentDay} of 140
                     </span>
                   </div>
@@ -1937,28 +2013,28 @@ export default function BellyFatShredView() {
                 {activeGuideStep === null ? (
                   /* STEP NULL: WELCOME SCREEN */
                   <div className="space-y-4">
-                    <p className="text-xs leading-relaxed text-slate-600">
+                    <p className="text-xs leading-relaxed text-neutral-300">
                       Welcome to your interactive workout companion! This smart assistant tracks your 
                       progression day-by-day through the entire 5-month challenge, breaking down today's compound core drills 
                       into guided, easy-to-complete steps. Click start to activate real-time tracking, guide timers, and visual milestones.
                     </p>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      <div className="p-3 rounded-2xl border border-slate-200 bg-slate-50/50">
-                        <span className="text-[9px] text-slate-400 font-mono block uppercase">Phase</span>
-                        <span className="text-xs font-black truncate block mt-0.5 text-slate-700">
+                      <div className="p-3 rounded-2xl border border-neutral-800 bg-[#18181D]">
+                        <span className="text-[9px] text-neutral-400 font-mono block uppercase">Phase</span>
+                        <span className="text-xs font-black truncate block mt-0.5 text-white">
                           Month {Math.min(5, Math.ceil((((progress.currentWeek - 1) * 7) + progress.currentDay) / 28))} of 5
                         </span>
                       </div>
-                      <div className="p-3 rounded-2xl border border-slate-200 bg-slate-50/50">
-                        <span className="text-[9px] text-slate-400 font-mono block uppercase">Today's Focus</span>
-                        <span className="text-xs font-black truncate block mt-0.5 text-slate-700">
+                      <div className="p-3 rounded-2xl border border-neutral-800 bg-[#18181D]">
+                        <span className="text-[9px] text-neutral-400 font-mono block uppercase">Today's Focus</span>
+                        <span className="text-xs font-black truncate block mt-0.5 text-white">
                           {workoutInfo.title}
                         </span>
                       </div>
-                      <div className="p-3 rounded-2xl border border-slate-200 bg-slate-50/50 col-span-2 sm:col-span-1">
-                        <span className="text-[9px] text-slate-400 font-mono block uppercase">Est. Calorie Burn</span>
-                        <span className="text-xs font-black truncate block mt-0.5 text-slate-700">
+                      <div className="p-3 rounded-2xl border border-neutral-800 bg-[#18181D] col-span-2 sm:col-span-1">
+                        <span className="text-[9px] text-neutral-400 font-mono block uppercase">Est. Calorie Burn</span>
+                        <span className="text-xs font-black truncate block mt-0.5 text-[#D4AF37]">
                           {workoutInfo.calBurn}
                         </span>
                       </div>
@@ -1972,7 +2048,7 @@ export default function BellyFatShredView() {
                           setGuideTimerRunning(true);
                           setCompletedGuideDrills({});
                         }}
-                        className="w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-[#D32F2F] to-[#B71C1C] hover:from-[#B71C1C] hover:to-[#9E1B1B] text-white font-sans font-black text-xs uppercase tracking-widest shadow-lg shadow-[#D32F2F]/20 flex items-center justify-center gap-2 transition transform hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                        className="w-full py-3 px-5 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase tracking-widest shadow-lg shadow-[#E53935]/20 flex items-center justify-center gap-2 transition transform hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
                         <span>Start Day {((progress.currentWeek - 1) * 7) + progress.currentDay} Guided Shred</span>
@@ -1982,38 +2058,38 @@ export default function BellyFatShredView() {
                 ) : activeGuideStep === 6 ? (
                   /* STEP 6: CHALLENGE DAY COMPLETED */
                   <div className="text-center py-6 space-y-5">
-                    <div className="w-16 h-16 mx-auto bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center animate-bounce">
+                    <div className="w-16 h-16 mx-auto bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-full flex items-center justify-center animate-bounce">
                       <Trophy className="w-8 h-8" />
                     </div>
 
                     <div className="space-y-1">
-                      <span className="text-[10px] font-mono font-black text-emerald-500 tracking-wider uppercase">
+                      <span className="text-[10px] font-mono font-black text-emerald-400 tracking-wider uppercase">
                         SESSION COMPLETED
                       </span>
-                      <h4 className="text-xl font-black uppercase text-slate-800">
+                      <h4 className="text-xl font-black uppercase text-white">
                         Day {((progress.currentWeek - 1) * 7) + progress.currentDay} Shredded!
                       </h4>
-                      <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                      <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
                         Incredible performance! You successfully navigated all 6 functional training sections of today's belly fat shred.
                       </p>
                     </div>
 
-                    <div className="w-full max-w-md mx-auto p-4 rounded-2xl border border-emerald-500/10 bg-emerald-500/5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+                    <div className="w-full max-w-md mx-auto p-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
                       <div>
-                        <span className="text-[8px] text-slate-500 block font-mono uppercase">Time Spent</span>
-                        <span className="text-sm font-black text-slate-800 mt-0.5 block">
+                        <span className="text-[8px] text-neutral-400 block font-mono uppercase">Time Spent</span>
+                        <span className="text-sm font-black text-white mt-0.5 block">
                           {Math.floor(guideTimerSeconds / 60)}m {guideTimerSeconds % 60}s
                         </span>
                       </div>
                       <div>
-                        <span className="text-[8px] text-slate-500 block font-mono uppercase">Energy Burned</span>
-                        <span className="text-sm font-black text-slate-800 mt-0.5 block">
+                        <span className="text-[8px] text-neutral-400 block font-mono uppercase">Energy Burned</span>
+                        <span className="text-sm font-black text-white mt-0.5 block">
                           {workoutInfo.calBurn.split(" ")[0]} kcal
                         </span>
                       </div>
                       <div>
-                        <span className="text-[8px] text-slate-500 block font-mono uppercase">Progression</span>
-                        <span className="text-sm font-black text-slate-800 mt-0.5 block">
+                        <span className="text-[8px] text-neutral-400 block font-mono uppercase">Progression</span>
+                        <span className="text-sm font-black text-white mt-0.5 block">
                           {Math.round(((((progress.currentWeek - 1) * 7) + progress.currentDay) / 140) * 100)}% Done
                         </span>
                       </div>
@@ -2025,7 +2101,7 @@ export default function BellyFatShredView() {
                           handleNextDay();
                           setActiveGuideStep(null);
                         }}
-                        className="flex-1 py-3 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white:bg-slate-100 text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-2"
+                        className="flex-1 py-3 px-5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-2"
                       >
                         <span>Advance to Day {((progress.currentWeek - 1) * 7) + progress.currentDay + 1} ➜</span>
                       </button>
@@ -2037,7 +2113,7 @@ export default function BellyFatShredView() {
                           setGuideTimerRunning(true);
                           setCompletedGuideDrills({});
                         }}
-                        className="py-3 px-5 border border-slate-300 hover:bg-slate-100:bg-slate-900 rounded-xl text-xs font-bold uppercase transition cursor-pointer"
+                        className="py-3 px-5 border border-neutral-700 hover:bg-[#18181D] text-neutral-200 rounded-xl text-xs font-bold uppercase transition cursor-pointer"
                       >
                         Replay Session
                       </button>
@@ -2047,7 +2123,7 @@ export default function BellyFatShredView() {
                   /* STEPS 0 to 5: GUIDED COMPANION PLAYER */
                   <div className="space-y-5">
                     {/* Stepper progress indicator */}
-                    <div className="grid grid-cols-6 gap-1 sm:gap-2 pb-2 border-b border-slate-100">
+                    <div className="grid grid-cols-6 gap-1 sm:gap-2 pb-2 border-b border-neutral-800">
                       {[
                         "Warmup",
                         "Core",
@@ -2061,10 +2137,10 @@ export default function BellyFatShredView() {
                         return (
                           <div key={name} className="text-center space-y-1">
                             <div className={`h-1.5 rounded-full transition-colors duration-300 ${
-                              isCurrent ? "bg-[#D32F2F]" : isCompleted ? "bg-emerald-500" : "bg-slate-200"
+                              isCurrent ? "bg-[#E53935]" : isCompleted ? "bg-emerald-500" : "bg-neutral-800"
                             }`} />
                             <span className={`hidden sm:inline-block text-[8px] font-bold uppercase ${
-                              isCurrent ? "text-[#D32F2F]" : isCompleted ? "text-emerald-500" : "text-slate-400"
+                              isCurrent ? "text-[#E53935]" : isCompleted ? "text-emerald-400" : "text-neutral-500"
                             }`}>
                               {name}
                             </span>
@@ -2074,12 +2150,12 @@ export default function BellyFatShredView() {
                     </div>
 
                     {/* Section title & timer display */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
                       <div>
-                        <span className="text-[9px] font-mono text-slate-400 uppercase">
+                        <span className="text-[9px] font-mono text-neutral-400 uppercase">
                           SECTION 0{activeGuideStep + 1} OF 06
                         </span>
-                        <h4 className="text-sm font-black uppercase text-slate-800 leading-tight mt-0.5">
+                        <h4 className="text-sm font-black uppercase text-white leading-tight mt-0.5">
                           {activeGuideStep === 0 && "01. Warm-Up Mobility"}
                           {activeGuideStep === 1 && "02. Midsection Compression"}
                           {activeGuideStep === 2 && "03. Metabolic HIIT"}
@@ -2087,7 +2163,7 @@ export default function BellyFatShredView() {
                           {activeGuideStep === 4 && "05. Full-Body Finisher & 12-3-30"}
                           {activeGuideStep === 5 && "06. Recovery Cooldown"}
                         </h4>
-                        <span className="text-[10px] text-[#D32F2F] font-semibold mt-1 block">
+                        <span className="text-[10px] text-[#E53935] font-semibold mt-1 block">
                           {activeGuideStep === 0 && "Time target: 5-8 mins"}
                           {activeGuideStep === 1 && "Time target: 10 mins"}
                           {activeGuideStep === 2 && "Time target: 15-20 mins"}
@@ -2098,26 +2174,26 @@ export default function BellyFatShredView() {
                       </div>
 
                       {/* Active Stopwatch timer */}
-                      <div className="flex items-center gap-3 bg-slate-100 px-3.5 py-2 rounded-xl border border-slate-200 self-start sm:self-auto">
-                        <Clock className="w-4 h-4 text-[#D32F2F]" />
-                        <span className="text-sm font-mono font-black text-slate-800 min-w-[50px] text-center">
+                      <div className="flex items-center gap-3 bg-black px-3.5 py-2 rounded-xl border border-neutral-800 self-start sm:self-auto">
+                        <Clock className="w-4 h-4 text-[#E53935]" />
+                        <span className="text-sm font-mono font-black text-white min-w-[50px] text-center">
                           {Math.floor(guideTimerSeconds / 60).toString().padStart(2, "0")}:
                           {(guideTimerSeconds % 60).toString().padStart(2, "0")}
                         </span>
                         <button
                           onClick={() => setGuideTimerRunning(!guideTimerRunning)}
-                          className="p-1.5 hover:bg-slate-200:bg-slate-800 rounded-lg transition"
+                          className="p-1.5 hover:bg-neutral-800 rounded-lg transition cursor-pointer"
                           title={guideTimerRunning ? "Pause Timer" : "Start Timer"}
                         >
                           {guideTimerRunning ? (
-                            <Pause className="w-3.5 h-3.5 text-slate-600" />
+                            <Pause className="w-3.5 h-3.5 text-neutral-300" />
                           ) : (
-                            <Play className="w-3.5 h-3.5 text-emerald-500 fill-current" />
+                            <Play className="w-3.5 h-3.5 text-emerald-400 fill-current" />
                           )}
                         </button>
                         <button
                           onClick={() => setGuideTimerSeconds(prev => prev + 60)}
-                          className="text-[9px] font-mono font-bold text-[#D32F2F] hover:underline"
+                          className="text-[9px] font-mono font-bold text-[#E53935] hover:underline cursor-pointer"
                           title="Add 1 Minute"
                         >
                           +1M
@@ -2128,10 +2204,10 @@ export default function BellyFatShredView() {
                     {/* Drill Exercises checklist */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-mono text-slate-400 uppercase tracking-wider font-black block">
+                        <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-wider font-black block">
                           STEP DRILLS • TAP TO TOGGLE COMPLETE
                         </span>
-                        <span className="text-[9px] font-mono text-[#D32F2F] uppercase font-bold">
+                        <span className="text-[9px] font-mono text-[#E53935] uppercase font-bold">
                           Step {activeGuideStep + 1} of 6
                         </span>
                       </div>
@@ -2156,7 +2232,7 @@ export default function BellyFatShredView() {
                           return (
                             <button
                               type="button"
-                              onClick={() => handleToggleGuideDrill(ex.drillId)}
+                              onClick={() => handleToggleGuideDrill(ex.drillId, ex.name, ex.reps)}
                               className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
                                 isChecked
                                   ? "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -2199,25 +2275,25 @@ export default function BellyFatShredView() {
                                          nextStep === 3 ? workoutInfo.strength :
                                          nextStep === 4 ? workoutInfo.fullBodyCircuit : workoutInfo.cooldown;
                       return (
-                        <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/80 text-left space-y-3">
+                        <div className="p-4 rounded-2xl border border-neutral-800 bg-[#18181D] text-left space-y-3">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-[#D32F2F] animate-pulse" />
-                              <span className="text-[10px] font-mono font-black uppercase text-[#D32F2F] tracking-wider">
+                              <span className="w-2 h-2 rounded-full bg-[#E53935] animate-pulse" />
+                              <span className="text-[10px] font-mono font-black uppercase text-[#E53935] tracking-wider">
                                 UP NEXT: SECTION 0{nextStep + 1}
                               </span>
                             </div>
-                            <span className="text-[10px] font-mono text-slate-500 font-bold">
+                            <span className="text-[10px] font-mono text-neutral-400 font-bold">
                               {nextDrills.length} Upcoming Drills
                             </span>
                           </div>
 
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-200/60 pt-2">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-neutral-800 pt-2">
                             <div>
-                              <h5 className="text-xs font-black uppercase text-slate-800">
+                              <h5 className="text-xs font-black uppercase text-white">
                                 {nextSectionName}
                               </h5>
-                              <p className="text-[11px] text-slate-500 font-sans mt-0.5">
+                              <p className="text-[11px] text-neutral-400 font-sans mt-0.5">
                                 {nextStep === 1 && "Deep transverse abdominis activation & vacuum holds to tighten your inner waist wall."}
                                 {nextStep === 2 && "Maximal oxygen uptake cardio intervals to trigger rapid lipid breakdown."}
                                 {nextStep === 3 && "Heavy compound movements with 3s eccentric negatives to elevate metabolic burn."}
@@ -2232,7 +2308,7 @@ export default function BellyFatShredView() {
                             {nextDrills.map((drill, dIdx) => (
                               <span
                                 key={dIdx}
-                                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-medium text-slate-700 shadow-2xs"
+                                className="px-2.5 py-1 rounded-lg bg-black border border-neutral-800 text-[10px] font-medium text-neutral-300"
                               >
                                 {drill.split(":")[0].replace(/\(.*\)/g, "").trim()}
                               </span>
@@ -2243,7 +2319,7 @@ export default function BellyFatShredView() {
                     })()}
 
                     {/* Section Tip */}
-                    <div className="p-3.5 rounded-xl border border-amber-500/20 bg-amber-500/5 text-[11px] leading-relaxed text-amber-600 flex gap-2">
+                    <div className="p-3.5 rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/5 text-[11px] leading-relaxed text-[#F4D06F] flex gap-2">
                       <span className="text-xs">💡</span>
                       <p>
                         <strong>Coaching Pro-tip:</strong> Maintain constant core compression. Squeeze your navel toward your spine during exertion. Focus on deep breathing to trigger metabolic pathways.
@@ -2251,14 +2327,14 @@ export default function BellyFatShredView() {
                     </div>
 
                     {/* Stepper buttons */}
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
+                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-neutral-800">
                       <button
                         onClick={handlePrevGuideStep}
                         disabled={activeGuideStep === 0}
-                        className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+                        className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                           activeGuideStep === 0
-                            ? "opacity-40 cursor-not-allowed bg-slate-100 text-slate-400"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                            ? "opacity-40 cursor-not-allowed bg-[#18181D] text-neutral-500"
+                            : "bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800"
                         }`}
                       >
                         <ChevronLeft className="w-4 h-4" />
@@ -2269,7 +2345,7 @@ export default function BellyFatShredView() {
                         {!confirmQuitGuide ? (
                           <button
                             onClick={() => setConfirmQuitGuide(true)}
-                            className="px-3.5 py-2.5 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-100 text-slate-500 transition cursor-pointer"
+                            className="px-3.5 py-2.5 rounded-xl text-xs font-bold border border-neutral-700 hover:bg-[#18181D] text-neutral-300 transition cursor-pointer"
                           >
                             Quit Session
                           </button>
@@ -2287,7 +2363,7 @@ export default function BellyFatShredView() {
                             </button>
                             <button
                               onClick={() => setConfirmQuitGuide(false)}
-                              className="px-2.5 py-2 rounded-xl text-xs font-bold border border-slate-200 text-slate-500 hover:bg-slate-100 transition cursor-pointer"
+                              className="px-2.5 py-2 rounded-xl text-xs font-bold border border-neutral-700 text-neutral-300 hover:bg-[#18181D] transition cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -2296,7 +2372,7 @@ export default function BellyFatShredView() {
 
                         <button
                           onClick={handleNextGuideStep}
-                          className="py-2.5 px-5 rounded-xl bg-[#D32F2F] hover:bg-[#B71C1C] text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 shadow-md shadow-[#D32F2F]/10"
+                          className="py-2.5 px-5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 shadow-md shadow-[#E53935]/15"
                         >
                           <span>
                             {activeGuideStep === 5 ? "Finish Workout 🏁" : `Proceed to Section 0${activeGuideStep + 2} ➜`}
@@ -2401,7 +2477,7 @@ export default function BellyFatShredView() {
 
                     <button 
                       onClick={() => setActiveTab("workouts")} 
-                      className={`px-5 py-3 border text-xs font-bold uppercase tracking-wider rounded-xl transition cursor-pointer ${isDark ? "border-slate-700 hover:border-slate-500 text-slate-300 bg-slate-900" : "border-slate-300 hover:border-slate-400 text-slate-700 bg-white"}`}
+                      className="px-5 py-3 border text-xs font-bold uppercase tracking-wider rounded-xl transition cursor-pointer border-neutral-700 hover:border-[#D4AF37] text-neutral-200 bg-[#18181D]"
                     >
                       View Drills
                     </button>
@@ -2713,18 +2789,18 @@ export default function BellyFatShredView() {
                   Let it sit overnight to infuse. Drink throughout the day to satisfy your hydration metrics.
                 </p>
 
-                <div className={`p-3.5 rounded-2xl border mt-4 space-y-2 ${secondaryCardBg}`}>
-                  <span className="text-[9px] text-slate-500 font-mono uppercase block border-b pb-1.5 border-slate-200">HYDRATION BENEFITS:</span>
-                  <div className={`flex gap-2 items-start text-[10px] ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                  <div className={`p-3.5 rounded-2xl border mt-4 space-y-2 ${secondaryCardBg}`}>
+                  <span className="text-[9px] text-neutral-400 font-mono uppercase block border-b pb-1.5 border-neutral-800">HYDRATION BENEFITS:</span>
+                  <div className="flex gap-2 items-start text-[10px] text-neutral-300">
+                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                     <span><strong>Supports Hydration:</strong> Encourages steady drinking patterns.</span>
                   </div>
-                  <div className={`flex gap-2 items-start text-[10px] ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                  <div className="flex gap-2 items-start text-[10px] text-neutral-300">
+                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                     <span><strong>Refreshing Taste:</strong> Substitutes boring water with clean flavor notes.</span>
                   </div>
-                  <div className={`flex gap-2 items-start text-[10px] text-slate-400 italic`}>
-                    <Info className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="flex gap-2 items-start text-[10px] text-neutral-400 italic">
+                    <Info className="w-3.5 h-3.5 text-[#D4AF37] shrink-0 mt-0.5" />
                     <span>Note: This is not an active fat-burning potion. Overall caloric deficit is what triggers real abdominal fat mobilization.</span>
                   </div>
                 </div>
@@ -2734,7 +2810,7 @@ export default function BellyFatShredView() {
                   className={`w-full py-3 rounded-xl text-xs font-black uppercase mt-4 tracking-wider flex items-center justify-center gap-2 transition cursor-pointer ${
                     dailyHabitState.lemonCucumber
                       ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      : "bg-slate-800 hover:bg-slate-700 text-slate-300"
+                      : "bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800"
                   }`}
                 >
                   {dailyHabitState.lemonCucumber ? (
@@ -2750,7 +2826,7 @@ export default function BellyFatShredView() {
 
               {/* Achievements & Badges checklist */}
               <div className={`border rounded-3xl p-6 ${cardBg}`}>
-                <span className="text-[9px] font-mono text-slate-500 uppercase tracking-widest block mb-1">STREAKS & GOALS</span>
+                <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-widest block mb-1">STREAKS & GOALS</span>
                 <h3 className={`text-sm font-black uppercase font-display mb-4 ${textPrimary}`}>Achievements</h3>
                 
                 <div className="space-y-3">
@@ -2769,14 +2845,14 @@ export default function BellyFatShredView() {
                         key={ach.id} 
                         className={`p-3 rounded-xl border flex items-center gap-3 transition ${
                           unlocked 
-                            ? "bg-amber-500/10 border-amber-500/20 text-emerald-600" 
-                            : (isDark ? "bg-slate-950/50 border-slate-800 text-slate-600" : "bg-slate-100 border-slate-200 text-slate-400")
+                            ? "bg-[#D4AF37]/10 border-[#D4AF37]/30 text-[#F4D06F]" 
+                            : "bg-[#18181D] border-neutral-800 text-neutral-500"
                         }`}
                       >
-                        <Trophy className={`w-5 h-5 ${unlocked ? "text-amber-500 animate-pulse" : "text-slate-400"}`} />
+                        <Trophy className={`w-5 h-5 ${unlocked ? "text-[#D4AF37] animate-pulse" : "text-neutral-500"}`} />
                         <div>
-                          <h5 className={`text-xs font-black uppercase leading-none ${unlocked ? (isDark ? "text-white" : "text-slate-800") : "text-slate-400"}`}>{ach.title}</h5>
-                          <p className="text-[9px] text-slate-500 mt-1 leading-tight">{ach.desc}</p>
+                          <h5 className={`text-xs font-black uppercase leading-none ${unlocked ? "text-white" : "text-neutral-400"}`}>{ach.title}</h5>
+                          <p className="text-[9px] text-neutral-500 mt-1 leading-tight">{ach.desc}</p>
                         </div>
                       </div>
                     );
@@ -2792,6 +2868,15 @@ export default function BellyFatShredView() {
         {/* TAB 2: DETAILED WORKOUT SCHEDULE */}
         {activeTab === "workouts" && (
           <div className="space-y-8">
+            <MemberScheduleCustomizer
+              programName="5-Month Belly Fat Shred"
+              weeklySchedule={memberState.weeklySchedule}
+              enrollment={memberState.enrollment}
+              saving={savingPreferences}
+              externalOpenTrigger={customizerOpenTrigger}
+              onSavePreferences={saveWeeklySchedulePreferences}
+            />
+
             {/* 5-Hour Cooldown Recovery Guard */}
             {(() => {
               const currentDaySeq = (progress.currentWeek - 1) * 7 + progress.currentDay;
@@ -2825,7 +2910,7 @@ export default function BellyFatShredView() {
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="text-[9px] font-mono text-[#D32F2F] uppercase block tracking-widest font-black">
+                    <span className="text-[9px] font-mono text-[#E53935] uppercase block tracking-widest font-black">
                       5-MONTH METABOLIC PROGRAMMING • COMPLETE ARCHITECTURE
                     </span>
                     <span className="text-[9px] font-mono font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-md">
@@ -2833,7 +2918,7 @@ export default function BellyFatShredView() {
                     </span>
                   </div>
                   <h2 className={`text-2xl sm:text-3xl font-black uppercase font-display tracking-tight ${textPrimary}`}>
-                    {workoutInfo.title}
+                    {resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
                   </h2>
                   <p className={`text-xs mt-1.5 max-w-2xl leading-relaxed ${textSecondary}`}>
                     Progressive 5-Month cycle designed to systematically mobilize stubborn visceral fat through compound resistance, metabolic intervals, and deep abdominal wall compression.
@@ -2846,7 +2931,7 @@ export default function BellyFatShredView() {
                       type="button"
                       onClick={handlePurgeMismatchedWorkouts}
                       disabled={isPurgingSplit}
-                      className="px-4 py-3 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-amber-600/20 transition cursor-pointer"
+                      className="px-4 py-3 rounded-2xl bg-[#D4AF37] hover:bg-[#F4D06F] text-black text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg transition cursor-pointer"
                       title="Purge every workout that does not belong to this day's category (e.g. flat bench press on back day) and reset with authentic matching exercises"
                     >
                       <Sparkles className="w-4 h-4" />
@@ -2860,7 +2945,7 @@ export default function BellyFatShredView() {
                       setGuideTimerSeconds(0);
                       setGuideTimerRunning(true);
                     }}
-                    className="px-5 py-3 rounded-2xl bg-[#D32F2F] hover:bg-[#B71C1C] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#D32F2F]/20 transition cursor-pointer"
+                    className="px-5 py-3 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#E53935]/20 transition cursor-pointer"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Launch Guided Companion</span>
@@ -2877,8 +2962,8 @@ export default function BellyFatShredView() {
               )}
 
               {/* 5-Month Phase Navigator Tabs */}
-              <div className="space-y-2 pt-2 border-t border-slate-200/80">
-                <span className="text-[9px] font-mono text-slate-400 uppercase font-black tracking-wider block">
+              <div className="space-y-2 pt-2 border-t border-neutral-800">
+                <span className="text-[9px] font-mono text-neutral-400 uppercase font-black tracking-wider block">
                   SELECT 5-MONTH TRAINING PHASE:
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
@@ -2900,14 +2985,12 @@ export default function BellyFatShredView() {
                         }}
                         className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${
                           isSelectedMonth
-                            ? "bg-[#D32F2F] text-white border-[#D32F2F] shadow-md shadow-[#D32F2F]/25"
-                            : isDark
-                              ? "bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700 hover:bg-slate-800"
-                              : "bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-100"
+                            ? "bg-[#E53935] text-white border-[#E53935] shadow-md shadow-[#E53935]/25"
+                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className={`text-[9px] font-mono font-black uppercase ${isSelectedMonth ? "text-white/80" : "text-[#D32F2F]"}`}>
+                          <span className={`text-[9px] font-mono font-black uppercase ${isSelectedMonth ? "text-white/85" : "text-[#D4AF37]"}`}>
                             {m.weeks}
                           </span>
                           {isSelectedMonth && (
@@ -2918,7 +3001,7 @@ export default function BellyFatShredView() {
                           <span className="text-xs font-black uppercase block leading-tight truncate">
                             {m.title}
                           </span>
-                          <span className={`text-[9px] block mt-0.5 truncate ${isSelectedMonth ? "text-white/75" : "text-slate-400"}`}>
+                          <span className={`text-[9px] block mt-0.5 truncate ${isSelectedMonth ? "text-white/80" : "text-neutral-400"}`}>
                             {m.sub}
                           </span>
                         </div>
@@ -2933,7 +3016,7 @@ export default function BellyFatShredView() {
                 {/* Week Selector Chips (W1 - W20) */}
                 <div className="space-y-1.5 overflow-x-auto pb-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-mono text-slate-400 uppercase font-bold shrink-0">
+                    <span className="text-[9px] font-mono text-neutral-400 uppercase font-bold shrink-0">
                       WEEK:
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -2945,10 +3028,8 @@ export default function BellyFatShredView() {
                             onClick={() => handleSelectWeek(w)}
                             className={`w-7 h-7 rounded-lg text-[10px] font-mono font-bold transition shrink-0 cursor-pointer flex items-center justify-center ${
                               isCurrentW
-                                ? "bg-[#D32F2F] text-white shadow-sm"
-                                : isDark
-                                  ? "bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700/60"
-                                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
+                                ? "bg-[#E53935] text-white shadow-sm"
+                                : "bg-[#18181D] text-neutral-300 hover:bg-neutral-800 border border-neutral-800"
                             }`}
                           >
                             W{w}
@@ -2961,7 +3042,7 @@ export default function BellyFatShredView() {
 
                 {/* Day selector pills (Day 1 - Day 7) */}
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[9px] font-mono text-slate-400 uppercase font-bold shrink-0">
+                  <span className="text-[9px] font-mono text-neutral-400 uppercase font-bold shrink-0">
                     DAY:
                   </span>
                   <div className="flex items-center gap-1">
@@ -2980,10 +3061,8 @@ export default function BellyFatShredView() {
                           onClick={() => handleSelectDay(d)}
                           className={`w-7 h-7 rounded-lg text-xs font-mono font-black transition cursor-pointer flex items-center justify-center ${
                             isSelectedD
-                              ? "bg-slate-900 text-white shadow-sm"
-                              : isDark
-                                ? "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                              ? "bg-[#D4AF37] text-black shadow-sm"
+                              : "bg-[#18181D] text-neutral-300 hover:bg-neutral-800 border border-neutral-800"
                           }`}
                         >
                           D{d}
@@ -3004,53 +3083,76 @@ export default function BellyFatShredView() {
               {/* Metric Summary Badges */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div className={`p-3.5 rounded-2xl border ${secondaryCardBg}`}>
-                  <span className="text-[9px] font-mono text-slate-400 uppercase block">Active Phase</span>
-                  <span className="text-xs font-black text-[#D32F2F] uppercase block mt-0.5 truncate">
+                  <span className="text-[9px] font-mono text-neutral-400 uppercase block">Active Phase</span>
+                  <span className="text-xs font-black text-[#E53935] uppercase block mt-0.5 truncate">
                     {workoutInfo.phase.split(":")[0]}
                   </span>
                 </div>
                 <div className={`p-3.5 rounded-2xl border ${secondaryCardBg}`}>
-                  <span className="text-[9px] font-mono text-slate-400 uppercase block">Target Burn</span>
+                  <span className="text-[9px] font-mono text-neutral-400 uppercase block">Target Burn</span>
                   <span className={`text-xs font-black uppercase block mt-0.5 ${textPrimary}`}>
                     🔥 {workoutInfo.calBurn}
                   </span>
                 </div>
                 <div className={`p-3.5 rounded-2xl border ${secondaryCardBg}`}>
-                  <span className="text-[9px] font-mono text-slate-400 uppercase block">Session Duration</span>
+                  <span className="text-[9px] font-mono text-neutral-400 uppercase block">Session Duration</span>
                   <span className={`text-xs font-black uppercase block mt-0.5 ${textPrimary}`}>
                     ⏱ {workoutInfo.duration}
                   </span>
                 </div>
                 <div className={`p-3.5 rounded-2xl border ${secondaryCardBg}`}>
-                  <span className="text-[9px] font-mono text-slate-400 uppercase block">Intensity Tier</span>
-                  <span className="text-xs font-black text-emerald-500 uppercase block mt-0.5">
+                  <span className="text-[9px] font-mono text-neutral-400 uppercase block">Intensity Tier</span>
+                  <span className="text-xs font-black text-emerald-400 uppercase block mt-0.5">
                     ⚡ {workoutInfo.difficulty} Level
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Check if today is Scheduled Rest Day or Cardio Day dynamically from workoutInfo */}
-            {workoutInfo.isRestDay ? (
+            {/* Universal Scheduling Switchboard: Unassigned -> Rest -> Cardio -> Workout/Combined */}
+            {resolvedSchedule.isUnassigned ? (
+              <div className="py-2">
+                <UnassignedDayCard
+                  programName="5-Month Belly Fat Shred Program"
+                  dayNumber={resolvedSchedule.dayNumber}
+                  totalDays={140}
+                  weekdayLabel={resolvedSchedule.weekdayLabel}
+                  dateKey={resolvedSchedule.dateKey}
+                  nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                  nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                  onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+                />
+              </div>
+            ) : resolvedSchedule.isRestDay || (!resolvedSchedule.isMemberCustomized && workoutInfo.isRestDay) ? (
               <div className="py-2">
                 <RestDayCard
                   programId="belly_fat_shred"
                   programName="5-Month Belly Fat Shred Program"
-                  dayNumber={((progress.currentWeek - 1) * 7) + progress.currentDay}
+                  dayNumber={resolvedSchedule.dayNumber}
                   totalDays={140}
-                  isCompleted={progress.completedWorkouts.includes(`week_${progress.currentWeek}_day_${progress.currentDay}`) || progress.completedRuns.includes(`week_${progress.currentWeek}_run_${progress.currentDay}`)}
+                  weekdayLabel={resolvedSchedule.weekdayLabel}
+                  dateKey={resolvedSchedule.dateKey}
+                  restNotes={resolvedSchedule.notes}
+                  nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                  nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                  isCompleted={
+                    progress.completedWorkouts.includes(`week_${progress.currentWeek}_day_${progress.currentDay}`) ||
+                    progress.completedRuns.includes(`week_${progress.currentWeek}_run_${progress.currentDay}`) ||
+                    isDayCompleted
+                  }
                   onComplete={() => handleToggleWorkout()}
                 />
               </div>
-            ) : workoutInfo.isCardioDay ? (
+            ) : resolvedSchedule.isCardioOnly || (!resolvedSchedule.isMemberCustomized && workoutInfo.isCardioDay) ? (
               <div className="py-4">
                 <CardioDayCard
                   programId="belly_fat_shred"
                   programName="5-Month Belly Fat Shred Program"
-                  dayNumber={((progress.currentWeek - 1) * 7) + progress.currentDay}
+                  dayNumber={resolvedSchedule.dayNumber}
                   totalDays={140}
-                  distanceKm={5}
-                  isCompleted={progress.completedRuns.includes(`week_${progress.currentWeek}_run_${progress.currentDay}`)}
+                  distanceKm={resolvedSchedule.cardioPlan?.distanceKm || 5}
+                  notes={resolvedSchedule.cardioPlan?.notes || resolvedSchedule.notes}
+                  isCompleted={progress.completedRuns.includes(`week_${progress.currentWeek}_run_${progress.currentDay}`) || isDayCompleted}
                   onComplete={() => handleToggleRun()}
                 />
               </div>
@@ -3069,9 +3171,7 @@ export default function BellyFatShredView() {
                           className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition cursor-pointer touch-manipulation border ${
                             isCurrentSection
                               ? "bg-[#E53935] text-white border-[#E53935] shadow-sm"
-                              : isDark
-                              ? "bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800"
-                              : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
+                              : "bg-[#121216] text-neutral-300 border-neutral-800 hover:bg-[#18181D]"
                           }`}
                         >
                           {sec.label} ({sec.count})
@@ -3083,22 +3183,24 @@ export default function BellyFatShredView() {
 
                 <SequentialWorkoutPlayer
                   workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}`}
-                  workoutTitle={workoutInfo.title}
-                  subtitle={`Week ${progress.currentWeek} • Day ${progress.currentDay}`}
+                  workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
+                  subtitle={`Week ${progress.currentWeek} • Day ${progress.currentDay}${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
                   exercises={shredScheduleData.exercises}
                   activeIndex={workoutPlayerIndex}
                   onActiveIndexChange={setWorkoutPlayerIndex}
                   onCompleteWorkout={handleToggleWorkout}
                   completeWorkoutLabel={`Finish Week ${progress.currentWeek} Day ${progress.currentDay}`}
-                  isWorkoutCompleted={progress.completedWorkouts.includes(
-                    `week_${progress.currentWeek}_day_${progress.currentDay}`
-                  )}
+                  isWorkoutCompleted={
+                    progress.completedWorkouts.includes(
+                      `week_${progress.currentWeek}_day_${progress.currentDay}`
+                    ) || isDayCompleted
+                  }
                   renderHeaderActions={(ex) => {
                     const isChecked = !!completedGuideDrills[ex.drillId];
                     return (
                       <button
                         type="button"
-                        onClick={() => handleToggleGuideDrill(ex.drillId)}
+                        onClick={() => handleToggleGuideDrill(ex.drillId, ex.name, ex.reps)}
                         className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
                           isChecked
                             ? "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -3127,6 +3229,22 @@ export default function BellyFatShredView() {
                     </div>
                   )}
                 />
+
+                {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
+                  <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#18181D] p-5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
+                        Combined Cardio Finisher • {resolvedSchedule.weekdayLabel}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-emerald-400">
+                        {resolvedSchedule.cardioPlan.distanceKm || 5} KM • {resolvedSchedule.cardioPlan.durationMinutes || 30} min
+                      </span>
+                    </div>
+                    <p className="text-xs text-neutral-300 leading-relaxed">
+                      {resolvedSchedule.cardioPlan.notes}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
@@ -3134,7 +3252,7 @@ export default function BellyFatShredView() {
             <div className="grid lg:grid-cols-3 gap-6 pt-4">
               {/* Target modifications */}
               <div className={`lg:col-span-2 border rounded-3xl p-6 sm:p-8 space-y-4 ${cardBg}`}>
-                <div className="flex items-center gap-2.5 border-b pb-3 border-slate-200">
+                <div className="flex items-center gap-2.5 border-b pb-3 border-neutral-800">
                   <Flame className="w-5 h-5 text-[#D32F2F]" />
                   <h3 className={`text-base font-black uppercase font-display ${textPrimary}`}>
                     Intensity Progression & Scaling Matrix
@@ -3189,17 +3307,17 @@ export default function BellyFatShredView() {
 
             {/* Secure Premium Program Vault from API */}
             {premiumProgramContent ? (
-              <div className={`border rounded-3xl p-6 sm:p-8 mt-8 relative overflow-hidden ${isDark ? "bg-slate-900 border-amber-500/30" : "bg-amber-500/5 border-amber-500/20"}`}>
+              <div className={`border rounded-3xl p-6 sm:p-8 mt-8 relative overflow-hidden bg-[#121216] border-[#D4AF37]/30`}>
                 <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
-                  <Shield className="w-48 h-48 text-amber-500" />
+                  <Shield className="w-48 h-48 text-[#D4AF37]" />
                 </div>
                 
                 <div className={`flex items-center gap-3 border-b pb-4 mb-6 ${borderCol}`}>
-                  <div className="p-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-                    <Trophy className="w-5 h-5 text-amber-500" />
+                  <div className="p-2.5 bg-[#D4AF37]/10 border border-[#D4AF37]/25 rounded-xl">
+                    <Trophy className="w-5 h-5 text-[#D4AF37]" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono font-black text-amber-500 uppercase tracking-widest">
+                    <span className="text-[10px] font-mono font-black text-[#D4AF37] uppercase tracking-widest">
                       🔒 SECURE PREMIUM PROGRAM DATA VAULT
                     </span>
                     <h3 className={`text-xl font-black uppercase font-display mt-0.5 ${textPrimary}`}>
@@ -3212,19 +3330,19 @@ export default function BellyFatShredView() {
                   {/* Column 1: Scientific Framework */}
                   <div className={`p-5 rounded-2xl border space-y-4 ${secondaryCardBg}`}>
                     <h4 className={`text-xs font-black uppercase tracking-wider font-mono flex items-center gap-2 ${textPrimary}`}>
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]"></span>
                       Scientific Deficit Matrix
                     </h4>
                     <p className={`text-xs leading-relaxed ${textSecondary}`}>
                       {premiumProgramContent.scientificFramework?.spotReductionMyth}
                     </p>
                     <div className="space-y-3 pt-2">
-                      <span className="text-[10px] font-mono text-slate-500 uppercase font-black block">
+                      <span className="text-[10px] font-mono text-neutral-400 uppercase font-black block">
                         5-Month Strategic Milestones
                       </span>
                       {premiumProgramContent.scientificFramework?.phases?.map((p: any) => (
-                        <div key={p.phase} className={`p-3 rounded-xl border text-[11px] ${isDark ? "bg-slate-900/60 border-slate-800/40" : "bg-white border-slate-200"}`}>
-                          <span className="font-mono font-black text-amber-500 block mb-0.5">
+                        <div key={p.phase} className="p-3 rounded-xl border text-[11px] bg-black border-neutral-800">
+                          <span className="font-mono font-black text-[#D4AF37] block mb-0.5">
                             Phase {p.phase}: {p.title}
                           </span>
                           <span className={textSecondary}>{p.description}</span>
@@ -3236,23 +3354,23 @@ export default function BellyFatShredView() {
                   {/* Column 2: Elite Workouts */}
                   <div className={`p-5 rounded-2xl border space-y-4 ${secondaryCardBg}`}>
                     <h4 className={`text-xs font-black uppercase tracking-wider font-mono flex items-center gap-2 ${textPrimary}`}>
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]"></span>
                       Elite Circuit Protocols
                     </h4>
                     <div className="space-y-4">
                       {premiumProgramContent.eliteWorkouts?.map((w: any) => (
-                        <div key={w.id} className={`p-4 rounded-xl border space-y-2 ${isDark ? "bg-slate-900/60 border-slate-800/40" : "bg-white border-slate-200"}`}>
+                        <div key={w.id} className="p-4 rounded-xl border space-y-2 bg-black border-neutral-800">
                           <div className="flex justify-between items-center">
                             <span className={`text-xs font-black ${textPrimary}`}>{w.name}</span>
-                            <span className="text-[10px] font-mono text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded">
+                            <span className="text-[10px] font-mono text-[#D4AF37] bg-[#D4AF37]/10 px-2 py-0.5 rounded">
                               {w.duration}
                             </span>
                           </div>
-                          <div className="grid sm:grid-cols-2 gap-4 pt-3 border-t border-slate-200/50">
+                          <div className="grid sm:grid-cols-2 gap-4 pt-3 border-t border-neutral-800">
                             {w.exercises?.map((ex: any, idx: number) => {
                               const auth = resolveAuthenticExercise(ex.name, ex.gifUrl);
                               return (
-                                <div key={idx} className={`rounded-2xl overflow-hidden border flex flex-col justify-between transition-all hover:shadow-md ${isDark ? "bg-slate-900/90 border-slate-800" : "bg-white border-slate-200"}`}>
+                                <div key={idx} className="rounded-2xl overflow-hidden border flex flex-col justify-between transition-all hover:shadow-md bg-[#121216] border-neutral-800">
                                   <div className="w-full aspect-video workout-media-frameless flex items-center justify-center relative overflow-hidden">
                                     <UnifiedExerciseMedia exerciseName={auth.name} mediaUrl={auth.gifUrl} className="w-full h-full object-contain workout-gif-display" />
                                     <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/80 backdrop-blur-md rounded-md text-[9px] font-mono font-bold text-white z-10 border border-white/10">
@@ -3260,10 +3378,10 @@ export default function BellyFatShredView() {
                                     </div>
                                   </div>
                                   <div className="p-3 text-[11px] space-y-1">
-                                    <span className={`font-mono font-black uppercase block truncate ${isDark ? "text-slate-200" : "text-slate-900"}`}>
+                                    <span className="font-mono font-black uppercase block truncate text-neutral-200">
                                       {auth.name}
                                     </span>
-                                    <span className="text-slate-400 text-[10px] line-clamp-2">{ex.instructions}</span>
+                                    <span className="text-neutral-400 text-[10px] line-clamp-2">{ex.instructions}</span>
                                   </div>
                                 </div>
                               );
@@ -3277,13 +3395,13 @@ export default function BellyFatShredView() {
                   {/* Column 3: Secret Hacks */}
                   <div className={`p-5 rounded-2xl border space-y-4 ${secondaryCardBg}`}>
                     <h4 className={`text-xs font-black uppercase tracking-wider font-mono flex items-center gap-2 ${textPrimary}`}>
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]"></span>
                       Thermodynamic Coaching Hacks
                     </h4>
                     <div className="space-y-4">
                       {premiumProgramContent.secretHacks?.map((hack: any, idx: number) => (
-                        <div key={idx} className={`p-4 rounded-xl border space-y-2 ${isDark ? "bg-slate-900/60 border-slate-800/40" : "bg-white border-slate-200"}`}>
-                          <span className="text-xs font-black text-amber-500 block">
+                        <div key={idx} className="p-4 rounded-xl border space-y-2 bg-black border-neutral-800">
+                          <span className="text-xs font-black text-[#D4AF37] block">
                             💡 {hack.title}
                           </span>
                           <p className={`text-[11px] leading-relaxed ${textSecondary}`}>
@@ -3297,8 +3415,8 @@ export default function BellyFatShredView() {
               </div>
             ) : fetchingPremiumContent ? (
               <div className={`border rounded-3xl p-8 flex flex-col items-center justify-center text-center gap-3 mt-8 ${cardBg}`}>
-                <RefreshCw className="w-6 h-6 text-amber-500 animate-spin" />
-                <span className="text-xs font-mono text-slate-400">
+                <RefreshCw className="w-6 h-6 text-[#D4AF37] animate-spin" />
+                <span className="text-xs font-mono text-neutral-400">
                   Authorizing Token Credentials & Decrypting Program Module...
                 </span>
               </div>
@@ -3313,19 +3431,19 @@ export default function BellyFatShredView() {
             {/* Main Circuit Header */}
             <div className={`border rounded-3xl p-6 sm:p-8 ${cardBg} relative overflow-hidden`}>
               <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
-                <Flame className="w-48 h-48 text-[#D32F2F]" />
+                <Flame className="w-48 h-48 text-[#E53935]" />
               </div>
               
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
                 <div className="space-y-3">
                   <div className="flex flex-wrap gap-2 items-center">
-                    <span className="text-[9px] font-mono font-black text-[#D32F2F] bg-[#D32F2F]/10 border border-[#D32F2F]/20 px-3 py-1 rounded-full uppercase tracking-wider">
+                    <span className="text-[9px] font-mono font-black text-[#E53935] bg-[#E53935]/10 border border-[#E53935]/25 px-3 py-1 rounded-full uppercase tracking-wider">
                       {bellyFatCardioCircuit.category}
                     </span>
-                    <span className="text-[9px] font-mono font-black text-amber-500 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full uppercase tracking-wider">
+                    <span className="text-[9px] font-mono font-black text-[#F4D06F] bg-[#D4AF37]/10 border border-[#D4AF37]/25 px-3 py-1 rounded-full uppercase tracking-wider">
                       {bellyFatCardioCircuit.level}
                     </span>
-                    <span className="text-[9px] font-mono font-black text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full uppercase tracking-wider">
+                    <span className="text-[9px] font-mono font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 rounded-full uppercase tracking-wider">
                       {bellyFatCardioCircuit.workoutType}
                     </span>
                   </div>
@@ -3339,21 +3457,21 @@ export default function BellyFatShredView() {
                   </p>
                   
                   {/* Metadata Indicators Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-slate-200">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-neutral-800">
                     <div>
-                      <span className="text-[10px] text-slate-500 font-mono uppercase block">Equipment</span>
+                      <span className="text-[10px] text-neutral-400 font-mono uppercase block">Equipment</span>
                       <span className={`text-xs font-black mt-0.5 block ${textPrimary}`}>{bellyFatCardioCircuit.equipment}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-500 font-mono uppercase block">Duration</span>
+                      <span className="text-[10px] text-neutral-400 font-mono uppercase block">Duration</span>
                       <span className={`text-xs font-black mt-0.5 block ${textPrimary}`}>{bellyFatCardioCircuit.duration}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-500 font-mono uppercase block">Calories Burned</span>
-                      <span className="text-xs font-black mt-0.5 block text-red-500">{bellyFatCardioCircuit.estimatedCalories}</span>
+                      <span className="text-[10px] text-neutral-400 font-mono uppercase block">Calories Burned</span>
+                      <span className="text-xs font-black mt-0.5 block text-[#E53935]">{bellyFatCardioCircuit.estimatedCalories}</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-500 font-mono uppercase block">Target Areas</span>
+                      <span className="text-[10px] text-neutral-400 font-mono uppercase block">Target Areas</span>
                       <span className={`text-xs font-black mt-0.5 block ${textPrimary} truncate`} title={bellyFatCardioCircuit.targetAreas.join(", ")}>
                         {bellyFatCardioCircuit.targetAreas.slice(0, 3).join(", ")}...
                       </span>
@@ -3366,7 +3484,7 @@ export default function BellyFatShredView() {
                   <div className="flex flex-col gap-3 shrink-0">
                     <button
                       onClick={() => setIsPlayingHomeWorkout(true)}
-                      className="px-6 py-3.5 bg-[#D32F2F] text-white hover:bg-[#B71C1C] rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer transition transform hover:scale-105"
+                      className="px-6 py-3.5 bg-[#E53935] text-white hover:bg-[#C62828] rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer transition transform hover:scale-105"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       <span>Start Workout Circuit</span>
@@ -3376,8 +3494,8 @@ export default function BellyFatShredView() {
                       onClick={toggleCircuitFavorite}
                       className={`px-6 py-3 border rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
                         isCircuitFavorited 
-                          ? "border-red-500 bg-red-500/10 text-red-500" 
-                          : "border-slate-300 text-slate-600 hover:bg-slate-100:bg-slate-900"
+                          ? "border-[#E53935] bg-[#E53935]/15 text-[#E53935]" 
+                          : "border-neutral-700 text-neutral-300 hover:bg-[#18181D]"
                       }`}
                     >
                       <Heart className={`w-4 h-4 ${isCircuitFavorited ? "fill-current" : ""}`} />
@@ -3389,7 +3507,7 @@ export default function BellyFatShredView() {
             </div>
 
             {/* Scientific Spot Reduction Disclaimer */}
-            <div className="p-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 text-xs text-amber-600 flex gap-3 leading-relaxed">
+            <div className="p-4 rounded-2xl border border-[#D4AF37]/25 bg-[#D4AF37]/5 text-xs text-[#F4D06F] flex gap-3 leading-relaxed">
               <span className="text-lg shrink-0">⚠️</span>
               <div>
                 <strong className="uppercase font-mono tracking-wider block mb-1">Scientific Coaching Note:</strong>
@@ -3401,14 +3519,14 @@ export default function BellyFatShredView() {
             <div className="relative">
               {/* Premium Lock Overlay for Free Users */}
               {user.subscriptionStatus !== "premium" && user.role !== "admin" && (
-                <div className="absolute inset-0 z-40 flex items-center justify-center p-6 bg-slate-950/40 backdrop-blur-md rounded-3xl">
-                  <div className="bg-slate-900/95 border border-amber-500/30 rounded-3xl p-8 max-w-md text-center shadow-2xl relative overflow-hidden">
-                    <div className="absolute -top-10 -right-10 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl"></div>
-                    <div className="w-16 h-16 bg-amber-500/10 border border-amber-500/20 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
-                      <Lock className="w-8 h-8 text-amber-500" />
+                <div className="absolute inset-0 z-40 flex items-center justify-center p-6 bg-black/60 backdrop-blur-md rounded-3xl">
+                  <div className="bg-[#121216] border border-[#D4AF37]/30 rounded-3xl p-8 max-w-md text-center shadow-2xl relative overflow-hidden">
+                    <div className="absolute -top-10 -right-10 w-32 h-32 bg-[#D4AF37]/10 rounded-full blur-2xl"></div>
+                    <div className="w-16 h-16 bg-[#D4AF37]/10 border border-[#D4AF37]/25 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
+                      <Lock className="w-8 h-8 text-[#D4AF37]" />
                     </div>
                     
-                    <span className="text-[10px] font-mono font-black text-amber-500 uppercase tracking-widest bg-amber-500/10 px-3 py-1 rounded-full">
+                    <span className="text-[10px] font-mono font-black text-[#F4D06F] uppercase tracking-widest bg-[#D4AF37]/10 px-3 py-1 rounded-full">
                       👑 Premium Module Lock
                     </span>
                     
@@ -3416,13 +3534,13 @@ export default function BellyFatShredView() {
                       Unlock Home HIIT Cardio Circuit
                     </h3>
                     
-                    <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                    <p className="text-xs text-neutral-400 mt-2 leading-relaxed">
                       This premium workout circuit features 12 calorie-scorching movements, interactive video guides, speech-synthesized voice count-downs, real-time heart rate tracking, and automated cloud sync.
                     </p>
                     
                     <button
                       onClick={() => setView("pricing")}
-                      className="w-full mt-6 px-6 py-3.5 bg-gradient-to-r from-amber-500 to-red-600 text-white hover:from-amber-600 hover:to-red-700 rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg cursor-pointer transform transition hover:scale-[1.02]"
+                      className="w-full mt-6 px-6 py-3.5 bg-[#E53935] text-white hover:bg-[#C62828] rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg cursor-pointer transform transition hover:scale-[1.02]"
                     >
                       Unlock Premium Access Now
                     </button>
@@ -3433,9 +3551,9 @@ export default function BellyFatShredView() {
               {/* Sequential Single-Exercise Circuit Player */}
               <div className={user.subscriptionStatus !== "premium" && user.role !== "admin" ? "blur-md select-none pointer-events-none opacity-35" : ""}>
                 {bellyFatCardioCircuit.exercises.length === 0 ? (
-                  <div className="py-16 px-6 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl bg-slate-50/50 dark:bg-slate-900/30">
+                  <div className="py-16 px-6 text-center border-2 border-dashed border-neutral-800 rounded-3xl bg-[#121216]">
                     <p className={`text-sm font-bold uppercase tracking-wider ${textPrimary}`}>No Pre-Existing Exercises Loaded</p>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
+                    <p className="text-xs text-neutral-400 max-w-md mx-auto mt-1">
                       Legacy default exercises and GIFs have been cleared. As admin uploads exercises, they will appear dynamically here.
                     </p>
                   </div>
@@ -3670,10 +3788,10 @@ export default function BellyFatShredView() {
         {/* TAB 4: NUTRITION GUIDE */}
         {activeTab === "nutrition" && (
           <div className="space-y-8">
-            <div className={`border rounded-3xl p-6 sm:p-8 ${cardBg}`}>
-              <span className="text-[9px] font-mono text-[#D32F2F] uppercase block tracking-widest mb-1">CALORIC STABILITY</span>
+              <div className={`border rounded-3xl p-6 sm:p-8 ${cardBg}`}>
+              <span className="text-[9px] font-mono text-[#E53935] uppercase block tracking-widest mb-1">CALORIC STABILITY</span>
               <h2 className={`text-2xl font-black uppercase font-display ${textPrimary}`}>Target Shred Nutrition Desk</h2>
-              <p className="text-xs text-[#6B6B6B] mt-2 max-w-xl">
+              <p className="text-xs text-neutral-400 mt-2 max-w-xl">
                 A structured calorie deficit of 300 to 500 kcal below maintenance is required. Center your menus on dense protein, fiber, and whole tubers.
               </p>
             </div>
@@ -3690,7 +3808,7 @@ export default function BellyFatShredView() {
                 <div className="space-y-4 max-h-[450px] overflow-y-auto pr-1">
                   
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-emerald-500 font-bold uppercase">Dense Lean Proteins</span>
+                    <span className="text-[9px] font-mono text-emerald-400 font-bold uppercase">Dense Lean Proteins</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Chicken, Turkey, Fish, Eggs, Beans</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed ${textSecondary}`}>
                       Sufficient protein ingestion preserves fat-free mass while triggering high thermal effect of food (digestion expenditure).
@@ -3698,7 +3816,7 @@ export default function BellyFatShredView() {
                   </div>
 
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-emerald-500 font-bold uppercase">Probiotics & Satiety</span>
+                    <span className="text-[9px] font-mono text-emerald-400 font-bold uppercase">Probiotics & Satiety</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Greek Yogurt & Low-Fat Dairy</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed ${textSecondary}`}>
                       Dense amino structures regulate appetite loops, protecting muscular integrity under fat-burning stresses.
@@ -3706,7 +3824,7 @@ export default function BellyFatShredView() {
                   </div>
 
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-emerald-500 font-bold uppercase">Sustained Carbohydrates</span>
+                    <span className="text-[9px] font-mono text-emerald-400 font-bold uppercase">Sustained Carbohydrates</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Oats, Brown Rice, Sweet Potatoes, Yam</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed ${textSecondary}`}>
                       Complex fibers with flat glycemic indexes feed muscular glycogen reserves without causing rapid insulin release.
@@ -3714,7 +3832,7 @@ export default function BellyFatShredView() {
                   </div>
 
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-emerald-500 font-bold uppercase">Cruciferous & Leafy Greets</span>
+                    <span className="text-[9px] font-mono text-emerald-400 font-bold uppercase">Cruciferous & Leafy Greets</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Spinach, Broccoli, Carrots, Cucumbers, Tomatoes</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed ${textSecondary}`}>
                       High volume, low density fibers that mechanically distend the stomach, sending continuous fullness signals.
@@ -3722,7 +3840,7 @@ export default function BellyFatShredView() {
                   </div>
 
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-emerald-500 font-bold uppercase">Lipid Regulators</span>
+                    <span className="text-[9px] font-mono text-emerald-400 font-bold uppercase">Lipid Regulators</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Avocados, Walnuts, Almonds, Olive Oil</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed ${textSecondary}`}>
                       Healthy monounsaturated fats optimize critical hormone production (including testosterone and thyroid hormones).
@@ -3735,14 +3853,14 @@ export default function BellyFatShredView() {
               {/* Foods to limit / avoid */}
               <div className={`border rounded-3xl p-6 space-y-6 ${cardBg}`}>
                 <h3 className={`text-base font-black uppercase font-display border-b pb-3 flex items-center gap-2 ${borderCol}`}>
-                  <Ban className="w-5 h-5 text-[#D32F2F]" />
+                  <Ban className="w-5 h-5 text-[#E53935]" />
                   <span>Foods to Limit or Avoid</span>
                 </h3>
 
                 <div className="space-y-4 max-h-[450px] overflow-y-auto pr-1">
                   
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-[#D32F2F] font-bold uppercase">Refined Sugar Cascades</span>
+                    <span className="text-[9px] font-mono text-[#E53935] font-bold uppercase">Refined Sugar Cascades</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Sugary Drinks, Soda, Candy, Ice Cream</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed font-sans ${textSecondary}`}>
                       <strong>Why:</strong> High fructose rapidly floods the bloodstream, forcing sudden insulin surges that immediately halt lipolysis and promote visceral fat storage.
@@ -3750,7 +3868,7 @@ export default function BellyFatShredView() {
                   </div>
 
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-[#D32F2F] font-bold uppercase">Empty Ethanol Sinks</span>
+                    <span className="text-[9px] font-mono text-[#E53935] font-bold uppercase">Empty Ethanol Sinks</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Alcohol, Cocktails, Beers</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed font-sans ${textSecondary}`}>
                       <strong>Why:</strong> Ethanol is processed preferentially by the liver, pausing fat breakdown pathways. It also causes late-night appetite dysregulation.
@@ -3758,7 +3876,7 @@ export default function BellyFatShredView() {
                   </div>
 
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-[#D32F2F] font-bold uppercase">Trans Fats & Oxidation</span>
+                    <span className="text-[9px] font-mono text-[#E53935] font-bold uppercase">Trans Fats & Oxidation</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Deep Fried Foods, Fast Food Burgers</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed font-sans ${textSecondary}`}>
                       <strong>Why:</strong> High thermal processed industrial seed oils trigger systemic arterial swelling, compounding vascular stresses.
@@ -3766,7 +3884,7 @@ export default function BellyFatShredView() {
                   </div>
 
                   <div className={`p-4 rounded-2xl border ${secondaryCardBg}`}>
-                    <span className="text-[9px] font-mono text-[#D32F2F] font-bold uppercase">Sodium & Processing Preservatives</span>
+                    <span className="text-[9px] font-mono text-[#E53935] font-bold uppercase">Sodium & Processing Preservatives</span>
                     <h4 className={`text-xs font-black uppercase mt-1 ${textPrimary}`}>Processed Meats, Hot Dogs, Pepperoni</h4>
                     <p className={`text-[11px] mt-1 leading-relaxed font-sans ${textSecondary}`}>
                       <strong>Why:</strong> Promotes subcutaneous fluid retention, obscuring abdominal vascularity and peaking blood pressure baselines.
@@ -3784,7 +3902,7 @@ export default function BellyFatShredView() {
         {activeTab === "analytics" && (
           <div className="space-y-8">
             <div className={`border rounded-3xl p-6 sm:p-8 ${cardBg}`}>
-              <span className="text-[9px] font-mono text-[#D32F2F] uppercase block tracking-widest mb-1">TRAJECTORY METRICS</span>
+              <span className="text-[9px] font-mono text-[#E53935] uppercase block tracking-widest mb-1">TRAJECTORY METRICS</span>
               <h2 className={`text-2xl font-black uppercase font-display ${textPrimary}`}>Performance Analytics</h2>
               <p className={`text-xs mt-2 max-w-xl ${textSecondary}`}>
                 Plot weight curves and waist girth shrinkage. Track transformation consistency to defend your streak records.
@@ -3793,18 +3911,18 @@ export default function BellyFatShredView() {
               <div className={`grid sm:grid-cols-2 gap-4 mt-6 pt-6 border-t ${borderCol}`}>
                 <div className={`p-4 rounded-2xl border flex items-center gap-4 ${secondaryCardBg}`}>
                   <div className="flex-1">
-                    <label className="text-[9px] text-slate-500 font-mono uppercase block">Log Weight (kg)</label>
+                    <label className="text-[9px] text-neutral-400 font-mono uppercase block">Log Weight (kg)</label>
                     <input 
                       type="number" 
                       placeholder="e.g. 78.5" 
                       value={logWeightVal}
                       onChange={(e) => setLogWeightVal(e.target.value)}
-                      className={`text-sm font-black w-full py-2 px-3 border rounded-xl mt-1.5 focus:border-[#D32F2F] focus:outline-none ${isDark ? "bg-slate-900 text-white border-slate-800" : "bg-white text-slate-900 border-slate-200"}`}
+                      className="text-sm font-black w-full py-2 px-3 border rounded-xl mt-1.5 focus:border-[#E53935] focus:outline-none bg-black text-white border-neutral-800"
                     />
                   </div>
                   <button 
                     onClick={handleLogWeight}
-                    className="h-10 px-4 bg-[#D32F2F] hover:bg-[#B71C1C] text-xs font-black uppercase text-white rounded-xl transition self-end cursor-pointer"
+                    className="h-10 px-4 bg-[#E53935] hover:bg-[#C62828] text-xs font-black uppercase text-white rounded-xl transition self-end cursor-pointer"
                   >
                     Log Weight
                   </button>
@@ -3812,18 +3930,18 @@ export default function BellyFatShredView() {
 
                 <div className={`p-4 rounded-2xl border flex items-center gap-4 ${secondaryCardBg}`}>
                   <div className="flex-1">
-                    <label className="text-[9px] text-slate-500 font-mono uppercase block">Log Waist Girth (cm)</label>
+                    <label className="text-[9px] text-neutral-400 font-mono uppercase block">Log Waist Girth (cm)</label>
                     <input 
                       type="number" 
                       placeholder="e.g. 84.0" 
                       value={logWaistVal}
                       onChange={(e) => setLogWaistVal(e.target.value)}
-                      className={`text-sm font-black w-full py-2 px-3 border rounded-xl mt-1.5 focus:border-[#D32F2F] focus:outline-none ${isDark ? "bg-slate-900 text-white border-slate-800" : "bg-white text-slate-900 border-slate-200"}`}
+                      className="text-sm font-black w-full py-2 px-3 border rounded-xl mt-1.5 focus:border-[#E53935] focus:outline-none bg-black text-white border-neutral-800"
                     />
                   </div>
                   <button 
                     onClick={handleLogWaist}
-                    className="h-10 px-4 bg-[#D32F2F] hover:bg-[#B71C1C] text-xs font-black uppercase text-white rounded-xl transition self-end cursor-pointer"
+                    className="h-10 px-4 bg-[#E53935] hover:bg-[#C62828] text-xs font-black uppercase text-white rounded-xl transition self-end cursor-pointer"
                   >
                     Log Waist
                   </button>
@@ -3842,17 +3960,17 @@ export default function BellyFatShredView() {
                 
                 <div className="h-64 w-full">
                   {progress.weightHistory.length < 2 ? (
-                    <div className="h-full flex items-center justify-center text-xs text-slate-500 italic">
+                    <div className="h-full flex items-center justify-center text-xs text-neutral-500 italic">
                       Insufficient data to draw line curves. Log another weight entry!
                     </div>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
                       <ReLineChart data={progress.weightHistory}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={theme === "dark" ? "#1E293B" : "#e2e8f0"} />
-                        <XAxis dataKey="date" stroke="#64748B" fontSize={10} />
-                        <YAxis stroke="#64748B" fontSize={10} domain={["auto", "auto"]} />
-                        <Tooltip contentStyle={{ backgroundColor: theme === "dark" ? "#111827" : "#ffffff", border: theme === "dark" ? "1px solid #1E293B" : "1px solid #e2e8f0", color: theme === "dark" ? "#f8fafc" : "#0f172a" }} />
-                        <Line type="monotone" dataKey="value" stroke="#D32F2F" strokeWidth={3} dot={{ fill: "#D32F2F" }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
+                        <XAxis dataKey="date" stroke="#737373" fontSize={10} />
+                        <YAxis stroke="#737373" fontSize={10} domain={["auto", "auto"]} />
+                        <Tooltip contentStyle={{ backgroundColor: "#121216", border: "1px solid #262626", color: "#ffffff" }} />
+                        <Line type="monotone" dataKey="value" stroke="#E53935" strokeWidth={3} dot={{ fill: "#E53935" }} />
                       </ReLineChart>
                     </ResponsiveContainer>
                   )}
@@ -3867,17 +3985,17 @@ export default function BellyFatShredView() {
                 
                 <div className="h-64 w-full">
                   {progress.waistHistory.length < 2 ? (
-                    <div className="h-full flex items-center justify-center text-xs text-slate-500 italic">
+                    <div className="h-full flex items-center justify-center text-xs text-neutral-500 italic">
                       Insufficient data to draw curves. Log waist measurements over time!
                     </div>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
                       <ReLineChart data={progress.waistHistory}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={theme === "dark" ? "#1E293B" : "#e2e8f0"} />
-                        <XAxis dataKey="date" stroke="#64748B" fontSize={10} />
-                        <YAxis stroke="#64748B" fontSize={10} domain={["auto", "auto"]} />
-                        <Tooltip contentStyle={{ backgroundColor: theme === "dark" ? "#111827" : "#ffffff", border: theme === "dark" ? "1px solid #1E293B" : "1px solid #e2e8f0", color: theme === "dark" ? "#f8fafc" : "#0f172a" }} />
-                        <Line type="monotone" dataKey="value" stroke="#10B981" strokeWidth={3} dot={{ fill: "#10B981" }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
+                        <XAxis dataKey="date" stroke="#737373" fontSize={10} />
+                        <YAxis stroke="#737373" fontSize={10} domain={["auto", "auto"]} />
+                        <Tooltip contentStyle={{ backgroundColor: "#121216", border: "1px solid #262626", color: "#ffffff" }} />
+                        <Line type="monotone" dataKey="value" stroke="#D4AF37" strokeWidth={3} dot={{ fill: "#D4AF37" }} />
                       </ReLineChart>
                     </ResponsiveContainer>
                   )}
@@ -3890,7 +4008,7 @@ export default function BellyFatShredView() {
             <div className={`border rounded-3xl p-6 ${cardBg}`}>
               <div className={`flex justify-between items-center border-b pb-4 mb-6 ${borderCol}`}>
                 <div>
-                  <span className="text-[9px] font-mono text-slate-500 uppercase">VISUAL TRANSFORMATIONS</span>
+                  <span className="text-[9px] font-mono text-neutral-400 uppercase">VISUAL TRANSFORMATIONS</span>
                   <h3 className={`text-sm font-black uppercase font-display mt-1 ${textPrimary}`}>
                     Progress Photos Diary
                   </h3>
@@ -3898,7 +4016,7 @@ export default function BellyFatShredView() {
                 
                 <button
                   onClick={() => setShowPhotoModal(true)}
-                  className="px-4 py-2 bg-[#D32F2F] hover:bg-[#B71C1C] text-xs font-black uppercase rounded-xl transition flex items-center gap-1.5 cursor-pointer text-white"
+                  className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-xs font-black uppercase rounded-xl transition flex items-center gap-1.5 cursor-pointer text-white"
                 >
                   <Plus className="w-4 h-4" /> Add Photo
                 </button>
@@ -3906,13 +4024,13 @@ export default function BellyFatShredView() {
 
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {progress.progressPhotos.length === 0 ? (
-                  <div className="sm:col-span-2 lg:col-span-4 text-center py-12 text-xs text-slate-500 italic">
+                  <div className="sm:col-span-2 lg:col-span-4 text-center py-12 text-xs text-neutral-500 italic">
                     No progress photos saved yet. Upload a baseline photo to start tracking!
                   </div>
                 ) : (
                   progress.progressPhotos.map((photo, idx) => (
                     <div key={idx} className={`border rounded-2xl overflow-hidden group ${secondaryCardBg} ${borderCol}`}>
-                      <div className="h-48 w-full bg-slate-900/10 overflow-hidden relative">
+                      <div className="h-48 w-full bg-black overflow-hidden relative">
                         {photo.url && photo.url.trim() !== "" ? (
                           <img 
                             src={photo.url} 
@@ -3921,12 +4039,12 @@ export default function BellyFatShredView() {
                             referrerPolicy="no-referrer"
                           />
                         ) : null}
-                        <div className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-xs px-2 py-0.5 rounded text-[9px] font-mono font-bold text-[#D32F2F]">
+                        <div className="absolute top-2 left-2 bg-black/85 backdrop-blur-xs px-2 py-0.5 rounded text-[9px] font-mono font-bold text-[#E53935]">
                           {photo.date}
                         </div>
                       </div>
                       <div className="p-3">
-                        <p className={`text-[11px] font-bold uppercase truncate ${isDark ? "text-slate-300" : "text-slate-800"}`}>{photo.note}</p>
+                        <p className="text-[11px] font-bold uppercase truncate text-neutral-200">{photo.note}</p>
                       </div>
                     </div>
                   ))
@@ -3936,13 +4054,13 @@ export default function BellyFatShredView() {
 
             {/* Photo Upload Dialog Modal */}
             {showPhotoModal && (
-              <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
+              <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
                 <div className={`border rounded-3xl p-6 max-w-md w-full space-y-4 shadow-xl ${cardBg} ${borderCol}`}>
                   <div className={`flex justify-between items-center border-b pb-3 ${borderCol}`}>
                     <h4 className={`text-sm font-black uppercase font-display ${textPrimary}`}>Log Progress Photo</h4>
                     <button 
                       onClick={() => setShowPhotoModal(false)} 
-                      className="text-slate-400 hover:text-red-500 font-black text-xs cursor-pointer"
+                      className="text-neutral-400 hover:text-red-500 font-black text-xs cursor-pointer"
                     >
                       ✕
                     </button>
@@ -3950,34 +4068,34 @@ export default function BellyFatShredView() {
                   
                   <form onSubmit={handleLogPhoto} className="space-y-4">
                     <div>
-                      <label className="text-[9px] text-slate-400 uppercase font-mono">Photo URL</label>
+                      <label className="text-[9px] text-neutral-400 uppercase font-mono">Photo URL</label>
                       <input 
                         type="url" 
                         required
                         placeholder="Paste image link (or use Unsplash link)" 
                         value={logPhotoUrl}
                         onChange={(e) => setLogPhotoUrl(e.target.value)}
-                        className={`border rounded-xl text-xs p-3 w-full mt-1.5 focus:border-[#D32F2F] focus:outline-none ${isDark ? "bg-slate-950 text-white border-slate-800" : "bg-slate-50 text-slate-900 border-slate-200"}`}
+                        className="border rounded-xl text-xs p-3 w-full mt-1.5 focus:border-[#E53935] focus:outline-none bg-black text-white border-neutral-800"
                       />
-                      <p className="text-[8px] text-slate-500 mt-1">
+                      <p className="text-[8px] text-neutral-500 mt-1">
                         Use Unsplash links or external URLs. Refer to Unsplash search patterns.
                       </p>
                     </div>
 
                     <div>
-                      <label className="text-[9px] text-slate-400 uppercase font-mono">Caption / Short Note</label>
+                      <label className="text-[9px] text-neutral-400 uppercase font-mono">Caption / Short Note</label>
                       <input 
                         type="text" 
                         placeholder="e.g. Week 4 update - feeling tight" 
                         value={logPhotoNote}
                         onChange={(e) => setLogPhotoNote(e.target.value)}
-                        className={`border rounded-xl text-xs p-3 w-full mt-1.5 focus:border-[#D32F2F] focus:outline-none ${isDark ? "bg-slate-950 text-white border-slate-800" : "bg-slate-50 text-slate-900 border-slate-200"}`}
+                        className="border rounded-xl text-xs p-3 w-full mt-1.5 focus:border-[#E53935] focus:outline-none bg-black text-white border-neutral-800"
                       />
                     </div>
 
                     <button
                       type="submit"
-                      className="w-full py-3 bg-[#D32F2F] hover:bg-[#B71C1C] text-xs font-black uppercase tracking-wider text-white rounded-xl transition cursor-pointer"
+                      className="w-full py-3 bg-[#E53935] hover:bg-[#C62828] text-xs font-black uppercase tracking-wider text-white rounded-xl transition cursor-pointer"
                     >
                       Save Photo Entry
                     </button>
@@ -3993,9 +4111,9 @@ export default function BellyFatShredView() {
         {activeTab === "coaching" && (
           <div className={`border rounded-3xl p-6 sm:p-8 space-y-6 ${cardBg}`}>
             <div>
-              <span className="text-[9px] font-mono text-[#D32F2F] uppercase block tracking-widest mb-1">COMPLIANCE & TIMINGS</span>
+              <span className="text-[9px] font-mono text-[#E53935] uppercase block tracking-widest mb-1">COMPLIANCE & TIMINGS</span>
               <h2 className={`text-2xl font-black uppercase font-display ${textPrimary}`}>Reminders Desk</h2>
-              <p className="text-xs text-[#6B6B6B] mt-2 max-w-xl">
+              <p className="text-xs text-neutral-400 mt-2 max-w-xl">
                 Configure your transformation coach alerts. Standard reminders trigger local system scheduling logs to keep your daily calorie deficit on absolute track.
               </p>
             </div>
@@ -4024,16 +4142,16 @@ export default function BellyFatShredView() {
                         onClick={() => toggleReminder(rem.id as any)}
                         className={`p-4 rounded-2xl border transition flex items-center justify-between cursor-pointer select-none ${
                           active 
-                            ? (isDark ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-100 border-slate-200 text-slate-900")
-                            : (isDark ? "bg-slate-950/40 border-slate-900/60 text-slate-600" : "bg-slate-50/50 border-slate-200/50 text-slate-400")
+                            ? "bg-[#18181D] border-neutral-700 text-white"
+                            : "bg-black border-neutral-800 text-neutral-500"
                         }`}
                       >
                         <div>
                           <h4 className="text-xs font-black uppercase leading-tight">{rem.label}</h4>
-                          <p className="text-[10px] text-slate-500 mt-1 leading-none">{rem.desc}</p>
+                          <p className="text-[10px] text-neutral-400 mt-1 leading-none">{rem.desc}</p>
                         </div>
                         
-                        <div className={`w-5 h-5 rounded border flex items-center justify-center ${active ? "border-[#D32F2F] bg-[#D32F2F] text-white" : "border-slate-300"}`}>
+                        <div className={`w-5 h-5 rounded border flex items-center justify-center ${active ? "border-[#E53935] bg-[#E53935] text-white" : "border-neutral-700"}`}>
                           {active && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </div>
                       </div>
@@ -4044,7 +4162,7 @@ export default function BellyFatShredView() {
 
               {/* Simulated system log box */}
               <div className={`rounded-2xl border p-6 space-y-4 ${secondaryCardBg} ${borderCol}`}>
-                <h3 className="text-xs font-mono font-black text-slate-400 uppercase tracking-widest border-b pb-2 flex items-center gap-2 border-slate-200">
+                <h3 className="text-xs font-mono font-black text-neutral-300 uppercase tracking-widest border-b pb-2 flex items-center gap-2 border-neutral-800">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span>SYSTEM NOTIFICATION DAEMON</span>
                 </h3>
@@ -4054,8 +4172,8 @@ export default function BellyFatShredView() {
                   Below are the active event timing cues queued for today:
                 </p>
 
-                <div className={`p-4 rounded-xl border space-y-2 text-[10px] font-mono ${isDark ? "bg-slate-900/60 border-slate-800/80 text-slate-400" : "bg-white border-slate-200 text-slate-600"}`}>
-                  <p className="text-[#D32F2F] font-bold">W{progress.currentWeek} REMINDER THREADS ACTIVE:</p>
+                <div className="p-4 rounded-xl border space-y-2 text-[10px] font-mono bg-black border-neutral-800 text-neutral-400">
+                  <p className="text-[#E53935] font-bold">W{progress.currentWeek} REMINDER THREADS ACTIVE:</p>
                   {progress.reminders.workout && <p>• [07:30] WORKOUT_ALARM: Ignite W{progress.currentWeek} Day {progress.currentDay} Full Body Burn</p>}
                   {progress.reminders.water && <p>• [09:00 - 19:00] HYDRO_DAEMON: Consume 250ml fluid increment (Male: 4L, Female: 3L)</p>}
                   {progress.reminders.running && isRunScheduled && <p>• [17:00] CARDIO_TRACKER: 3-5 KM Run assignment scheduled</p>}
@@ -4063,7 +4181,7 @@ export default function BellyFatShredView() {
                   {progress.reminders.lemonCucumber && isLemonScheduled && <p>• [08:00] INFUSION_ALERT: Prepare Lemon & Cucumber Water Routine (2 Liters)</p>}
                 </div>
 
-                <div className={`text-[10px] leading-relaxed p-3 rounded-xl border ${isDark ? "bg-[#D32F2F]/5 border-[#D32F2F]/10 text-slate-400" : "bg-[#D32F2F]/5 border-[#D32F2F]/20 text-slate-600"}`}>
+                <div className="text-[10px] leading-relaxed p-3 rounded-xl border bg-[#E53935]/5 border-[#E53935]/20 text-neutral-300">
                   👑 <strong>Premium Notice:</strong> Browser notification permissions must be granted to trigger persistent push popups. Otherwise, timings remain listed dynamically in your Coach Briefing logs on this page.
                 </div>
               </div>

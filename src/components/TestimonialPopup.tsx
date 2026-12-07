@@ -170,12 +170,12 @@ export const TestimonialPopup: React.FC = () => {
           exit={{ opacity: 0, scale: 0.9 }}
           transition={{ duration: 0.15, ease: "easeOut" }}
           // high z-index fixed to random positions on screen, with a compact glass-like small background
-          className={`fixed z-[9999] w-[210px] bg-white/95 backdrop-blur-md rounded-xl shadow-[0_4px_16px_rgba(0,0,0,0.1)] border border-slate-200/85 p-2 select-none pointer-events-auto overflow-hidden ${getPositionClasses(currentPosition)}`}
+          className={`fixed z-[9999] w-[210px] bg-[#121216]/95 backdrop-blur-md rounded-xl shadow-[0_8px_28px_rgba(0,0,0,0.65)] border border-neutral-800 p-2 select-none pointer-events-auto overflow-hidden ${getPositionClasses(currentPosition)}`}
         >
           {/* Close button */}
           <button
             onClick={handleClose}
-            className="absolute top-2.5 right-2.5 text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+            className="absolute top-2.5 right-2.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
             id="close-social-proof"
             aria-label="Close"
           >
@@ -188,39 +188,39 @@ export const TestimonialPopup: React.FC = () => {
               <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-[9px] shadow-sm uppercase ${getRandomBgColor(currentReview.name)}`}>
                 {getInitials(currentReview.name)}
               </div>
-              <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 rounded-full border border-white" />
+              <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 rounded-full border border-[#121216]" />
             </div>
  
             <div className="flex-1 min-w-0 pr-3">
               {/* Star Rating & Verified Badge */}
               <div className="flex items-center justify-between mb-0.5">
-                <div className="flex items-center gap-[1px] text-amber-500">
+                <div className="flex items-center gap-[1px] text-[#F4D06F]">
                   {[...Array(currentReview.rating)].map((_, i) => (
-                    <Star key={i} className="w-2.5 h-2.5 fill-current text-amber-500" />
+                    <Star key={i} className="w-2.5 h-2.5 fill-current text-[#F4D06F]" />
                   ))}
                 </div>
-                <span className="inline-flex items-center gap-[1px] text-[7.5px] font-black font-mono tracking-wider text-emerald-700 uppercase bg-emerald-50 px-1 py-0.5 rounded">
+                <span className="inline-flex items-center gap-[1px] text-[7.5px] font-black font-mono tracking-wider text-emerald-300 uppercase bg-emerald-950/60 border border-emerald-500/30 px-1 py-0.5 rounded">
                   <Check className="w-2 h-2 stroke-[3]" /> Verified
                 </span>
               </div>
  
               {/* Action content & time */}
-              <p className="text-[10px] text-slate-900 leading-snug">
+              <p className="text-[10px] text-neutral-200 leading-snug">
                 {currentReview.name && !currentReview.action?.includes(currentReview.name) && (
-                  <span className="font-extrabold text-slate-950 mr-1">
+                  <span className="font-extrabold text-white mr-1">
                     {currentReview.name}
                   </span>
                 )}
                 {currentReview.action || "signed up"}
               </p>
               
-              <span className="text-slate-500 text-[8px] font-bold font-mono block mt-0.5">
+              <span className="text-neutral-400 text-[8px] font-bold font-mono block mt-0.5">
                 {currentReview.timeText || "today"}
               </span>
  
               {/* Optional Trust message */}
               {currentReview.review && (
-                <p className="text-[9px] text-slate-800 font-medium italic mt-1 border-l-2 border-slate-200 pl-1.5 leading-relaxed">
+                <p className="text-[9px] text-neutral-300 font-medium italic mt-1 border-l-2 border-[#D4AF37]/40 pl-1.5 leading-relaxed">
                   “{currentReview.review}”
                 </p>
               )}
@@ -228,7 +228,7 @@ export const TestimonialPopup: React.FC = () => {
           </div>
 
           {/* Progress bar timeline loader - matches 8s visibility period */}
-          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-100 rounded-b-xl overflow-hidden">
+          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#18181D] rounded-b-xl overflow-hidden">
             <motion.div 
               key={currentReview.id}
               initial={{ width: "100%" }}

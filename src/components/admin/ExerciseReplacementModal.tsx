@@ -255,10 +255,10 @@ export default function ExerciseReplacementModal({
                     onClick={() => onSelectReplacement(sm, keepSetsReps)}
                     className="p-2 rounded-xl bg-neutral-950/80 border border-amber-500/20 hover:border-amber-500/60 hover:bg-neutral-800/80 text-left transition flex items-center gap-2 group cursor-pointer"
                   >
-                    <div className="w-8 h-8 rounded-lg overflow-hidden bg-neutral-900 shrink-0">
+                    <div className="w-8 h-8 rounded-lg overflow-hidden bg-[#111] shrink-0">
                       <UnifiedExerciseMedia
                         exerciseName={sm.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     </div>
                     <div className="min-w-0">
@@ -301,10 +301,10 @@ export default function ExerciseReplacementModal({
                   className="bg-neutral-950/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-3 flex flex-col justify-between gap-3 group transition"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-14 h-14 rounded-xl bg-neutral-900 border border-neutral-800 overflow-hidden shrink-0">
+                    <div className="w-14 h-14 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0">
                       <UnifiedExerciseMedia
                         exerciseName={ex.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     </div>
                     <div className="min-w-0 flex-1">

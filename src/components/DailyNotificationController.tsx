@@ -291,47 +291,47 @@ export default function DailyNotificationController() {
 
       {/* Slide-over Reminders Panel */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-md animate-fade-in">
           <div 
             className="absolute inset-0 cursor-pointer" 
             onClick={() => setIsOpen(false)} 
           />
-          <div className="relative w-full max-w-md h-full bg-white text-slate-900 shadow-2xl p-6 overflow-y-auto flex flex-col justify-between border-l border-slate-100 animate-slide-left">
+          <div className="relative w-full max-w-md h-full bg-[#121216] text-neutral-100 shadow-2xl p-6 overflow-y-auto flex flex-col justify-between border-l border-neutral-800 animate-slide-left">
             
             {/* Header */}
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
                 <div className="flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-[#C0392B]" />
-                  <h3 className="font-sans font-black text-lg uppercase tracking-tight">
+                  <Activity className="w-5 h-5 text-[#E53935]" />
+                  <h3 className="font-sans font-black text-lg text-white uppercase tracking-tight">
                     Daily Calibration Desk
                   </h3>
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="p-1 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                  className="p-1.5 rounded-xl hover:bg-[#18181D] text-neutral-400 hover:text-white transition cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Progress Panel */}
-              <div className="my-5 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+              <div className="my-5 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
                 <div className="flex justify-between items-center mb-1.5">
-                  <span className="text-[10px] font-mono font-black text-slate-400 uppercase tracking-wider">
+                  <span className="text-[10px] font-mono font-black text-neutral-400 uppercase tracking-wider">
                     COMPLETION PROGRESS
                   </span>
-                  <span className="text-xs font-mono font-extrabold text-[#C0392B]">
+                  <span className="text-xs font-mono font-extrabold tabular-nums text-[#E53935]">
                     {progressPercent}%
                   </span>
                 </div>
-                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden">
                   <div 
-                    className="bg-[#C0392B] h-full transition-all duration-300"
+                    className="bg-[#E53935] h-full transition-all duration-300"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <p className="text-[10px] text-slate-500 mt-2 font-medium">
+                <p className="text-[10px] text-neutral-400 mt-2 font-medium">
                   {doneCount === tasks.length 
                     ? "⭐ Absolute consistency achieved! All metrics locked." 
                     : `You have ${tasks.length - doneCount} protocols remaining to secure perfect execution today.`}
@@ -339,26 +339,26 @@ export default function DailyNotificationController() {
               </div>
 
               {/* Native System Notifications Toggle Card */}
-              <div className="p-4 rounded-2xl border border-slate-100 bg-white space-y-3 shadow-sm mb-5">
+              <div className="p-4 rounded-2xl border border-neutral-800 bg-[#18181D] space-y-3 mb-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-amber-500" />
-                    <span className="text-[10px] font-mono font-black text-slate-800 uppercase tracking-wider">
+                    <Sparkles className="w-4 h-4 text-[#F4D06F]" />
+                    <span className="text-[10px] font-mono font-black text-white uppercase tracking-wider">
                       SYSTEM COMPLIANCE REMINDERS
                     </span>
                   </div>
                   {notificationsEnabled && permission === "granted" ? (
-                    <span className="px-2 py-0.5 rounded text-[8px] font-mono font-bold bg-emerald-500/10 text-emerald-500 uppercase border border-emerald-500/20">
+                    <span className="px-2 py-0.5 rounded text-[8px] font-mono font-bold bg-emerald-950/60 text-emerald-300 uppercase border border-emerald-500/30">
                       ACTIVE
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded text-[8px] font-mono font-bold bg-slate-100 text-slate-400 uppercase">
+                    <span className="px-2 py-0.5 rounded text-[8px] font-mono font-bold bg-[#121216] border border-neutral-700 text-neutral-400 uppercase">
                       OFFLINE
                     </span>
                   )}
                 </div>
 
-                <p className="text-[11px] text-slate-500 leading-relaxed font-sans font-medium">
+                <p className="text-[11px] text-neutral-400 leading-relaxed font-sans font-medium">
                   Receive actual native browser notifications on your mobile or PC device so you never lose physical training consistency.
                 </p>
 
@@ -366,14 +366,14 @@ export default function DailyNotificationController() {
                   {notificationsEnabled && permission === "granted" ? (
                     <button
                       onClick={disableNotifications}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[10px] font-mono font-bold text-slate-600 flex items-center gap-1 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#121216] border border-neutral-700 hover:bg-neutral-800 text-[10px] font-mono font-bold text-neutral-300 flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <BellOff className="w-3.5 h-3.5" /> Disable Reminders
                     </button>
                   ) : (
                     <button
                       onClick={requestPermission}
-                      className="px-3 py-1.5 rounded-lg bg-[#C0392B] hover:bg-[#A82E22] text-white text-[10px] font-mono font-black uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-mono font-black uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <Bell className="w-3.5 h-3.5" /> Permit Browser Alerts
                     </button>
@@ -381,33 +381,33 @@ export default function DailyNotificationController() {
 
                   <button
                     onClick={handleTestNotification}
-                    className="px-3 py-1.5 rounded-lg border border-dashed border-slate-200 hover:bg-slate-50 text-[10px] font-mono font-bold text-slate-700 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#121216] border border-dashed border-neutral-700 hover:bg-neutral-800 text-[10px] font-mono font-bold text-neutral-200 transition-colors cursor-pointer"
                   >
                     🚀 Trigger Test
                   </button>
                 </div>
 
                 {notificationNotice && (
-                  <p className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                  <p className="text-[11px] font-semibold text-red-200 bg-red-950/60 border border-[#E53935]/40 rounded-lg px-2.5 py-1.5">
                     {notificationNotice}
                   </p>
                 )}
 
                 {/* Reminder Schedule time */}
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-neutral-800">
                   <div className="flex items-center gap-2">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="text-[11px] font-semibold text-slate-600">Daily Push Reminder:</span>
-                    <span className="text-[11px] font-mono font-bold text-red-600">
+                    <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                    <span className="text-[11px] font-semibold text-neutral-300">Daily Push Reminder:</span>
+                    <span className="text-[11px] font-mono font-bold tabular-nums text-[#F4D06F]">
                       {formatTime12Hour(workoutSchedule.scheduledTime)}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsReminderModalOpen(true)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-mono font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-[#121216] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 text-[10px] font-mono font-bold flex items-center gap-1 transition-colors cursor-pointer"
                   >
-                    <Sliders className="w-3 h-3 text-red-600" />
+                    <Sliders className="w-3 h-3 text-[#E53935]" />
                     <span>Configure</span>
                   </button>
                 </div>
@@ -415,7 +415,7 @@ export default function DailyNotificationController() {
 
               {/* Tasks Checklist */}
               <div className="space-y-3">
-                <h4 className="text-[10px] font-mono font-black text-slate-400 uppercase tracking-widest block pl-1">
+                <h4 className="text-[10px] font-mono font-black text-neutral-400 uppercase tracking-widest block pl-1">
                   WHAT TO DO TODAY
                 </h4>
 
@@ -426,22 +426,22 @@ export default function DailyNotificationController() {
                       onClick={() => toggleTask(t.id)}
                       className={`p-3 rounded-xl border transition-all duration-200 cursor-pointer text-left flex items-start gap-3 ${
                         t.done 
-                          ? "bg-slate-50/50 border-slate-100 opacity-60" 
-                          : "bg-white border-slate-150 hover:border-[#C0392B]"
+                          ? "bg-[#18181D]/50 border-neutral-800/60 opacity-60" 
+                          : "bg-[#18181D] border-neutral-800 hover:border-[#E53935]"
                       }`}
                     >
-                      <button className="shrink-0 mt-0.5 text-slate-400 hover:text-[#C0392B] transition-colors focus:outline-none">
+                      <button className="shrink-0 mt-0.5 text-neutral-400 hover:text-[#E53935] transition-colors focus:outline-none">
                         {t.done ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 fill-emerald-500/10" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 fill-emerald-500/10" />
                         ) : (
                           <Circle className="w-4 h-4" />
                         )}
                       </button>
                       <div className="space-y-0.5">
-                        <span className="text-[8px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                        <span className="text-[8px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#121216] border border-neutral-800 text-neutral-400">
                           {t.category}
                         </span>
-                        <p className={`text-[11px] font-sans font-medium text-slate-700 leading-snug ${t.done ? "line-through text-slate-400" : ""}`}>
+                        <p className={`text-[11px] font-sans font-medium text-neutral-200 leading-snug ${t.done ? "line-through text-neutral-500" : ""}`}>
                           {t.text}
                         </p>
                       </div>
@@ -453,8 +453,8 @@ export default function DailyNotificationController() {
             </div>
 
             {/* Footer Guidance */}
-            <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-400 flex items-start gap-1.5">
-              <Info className="w-4 h-4 text-[#C0392B] shrink-0" />
+            <div className="pt-4 border-t border-neutral-800 text-[10px] text-neutral-400 flex items-start gap-1.5">
+              <Info className="w-4 h-4 text-[#E53935] shrink-0" />
               <p className="leading-snug">
                 These telemetry markers auto-reset daily. Keep browser active to trigger system notifications accurately.
               </p>

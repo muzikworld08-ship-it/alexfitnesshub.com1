@@ -55,7 +55,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
   const availableSizes = ["All", "S", "M", "L", "XL", "XXL"];
 
   return (
-    <div className="sticky top-16 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs transition-all">
+    <div className="sticky top-16 z-30 bg-[#0B0B0F]/95 backdrop-blur-md border-b border-neutral-800 shadow-xs transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-3">
         
         {/* Main Row: Categories, Search, View Mode, Filter Toggle */}
@@ -73,7 +73,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     isSelected
                       ? "bg-[#E53935] text-white shadow-xs"
-                      : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                      : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-300"
                   }`}
                 >
                   {cat === "All" ? "All Apparel" : cat}
@@ -87,19 +87,19 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
             
             {/* Search Input */}
             <div className="relative flex-1 sm:w-56">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search gear, tees..."
-                className="w-full pl-8 pr-7 py-1.5 bg-slate-100 focus:bg-white text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500 transition-all"
+                className="w-full pl-8 pr-7 py-1.5 bg-[#18181D] focus:bg-[#121216] text-white placeholder-neutral-500 text-xs font-medium rounded-xl border border-neutral-800 focus:outline-none focus:ring-2 focus:ring-[#E53935] transition-all"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-neutral-400 hover:text-white rounded-full cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -107,12 +107,12 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
             </div>
 
             {/* View Mode Switcher */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+            <div className="flex items-center bg-[#18181D] p-1 rounded-xl border border-neutral-800 shrink-0">
               <button
                 type="button"
                 onClick={() => onViewModeChange("grid")}
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                  viewMode === "grid" ? "bg-white text-red-600 shadow-2xs font-bold" : "text-slate-500 hover:text-slate-800"
+                  viewMode === "grid" ? "bg-[#E53935] text-white shadow-2xs font-bold" : "text-neutral-400 hover:text-white"
                 }`}
                 title="Grid View (3-4 Columns)"
               >
@@ -122,7 +122,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                 type="button"
                 onClick={() => onViewModeChange("lookbook")}
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                  viewMode === "lookbook" ? "bg-white text-red-600 shadow-2xs font-bold" : "text-slate-500 hover:text-slate-800"
+                  viewMode === "lookbook" ? "bg-[#E53935] text-white shadow-2xs font-bold" : "text-neutral-400 hover:text-white"
                 }`}
                 title="Editorial Lookbook View"
               >
@@ -132,7 +132,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                 type="button"
                 onClick={() => onViewModeChange("compact")}
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                  viewMode === "compact" ? "bg-white text-red-600 shadow-2xs font-bold" : "text-slate-500 hover:text-slate-800"
+                  viewMode === "compact" ? "bg-[#E53935] text-white shadow-2xs font-bold" : "text-neutral-400 hover:text-white"
                 }`}
                 title="Quick Order Compact View"
               >
@@ -146,14 +146,14 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
               onClick={() => setIsFilterDrawerOpen(!isFilterDrawerOpen)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
                 isFilterDrawerOpen || activeFilterCount > 0
-                  ? "bg-red-50 border-red-200 text-red-700"
-                  : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700"
+                  ? "bg-[#E53935]/15 border-[#E53935]/40 text-white"
+                  : "bg-[#18181D] hover:bg-neutral-800 border-neutral-800 text-neutral-300"
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#D4AF37]" />
               <span className="hidden sm:inline">Explore Filters</span>
               {activeFilterCount > 0 && (
-                <span className="w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">
+                <span className="w-4 h-4 rounded-full bg-[#E53935] text-white text-[9px] font-black flex items-center justify-center">
                   {activeFilterCount}
                 </span>
               )}
@@ -164,7 +164,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
               <select
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value as SortOption)}
-                className="text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500 cursor-pointer"
+                className="text-xs font-bold text-white bg-[#18181D] hover:bg-neutral-800 px-3 py-1.5 rounded-xl border border-neutral-800 focus:outline-none focus:ring-2 focus:ring-[#E53935] cursor-pointer"
               >
                 <option value="featured">Featured</option>
                 <option value="newest">New Releases</option>
@@ -179,11 +179,11 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
 
         {/* Expandable Secondary Filter Panel */}
         {isFilterDrawerOpen && (
-          <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs animate-fade-in">
+          <div className="pt-3 border-t border-neutral-800 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs animate-fade-in">
             
             {/* Price Filter */}
             <div className="space-y-1.5">
-              <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px] block">
+              <span className="font-bold text-neutral-400 uppercase tracking-wider text-[11px] block">
                 Price Budget (NGN)
               </span>
               <div className="flex flex-wrap gap-1">
@@ -191,7 +191,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                   type="button"
                   onClick={() => onPriceRangeChange("all")}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                    selectedPriceRange === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    selectedPriceRange === "all" ? "bg-[#E53935] text-white" : "bg-[#18181D] text-neutral-300 border border-neutral-800 hover:bg-neutral-800"
                   }`}
                 >
                   All Prices
@@ -200,7 +200,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                   type="button"
                   onClick={() => onPriceRangeChange("under18k")}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                    selectedPriceRange === "under18k" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    selectedPriceRange === "under18k" ? "bg-[#E53935] text-white" : "bg-[#18181D] text-neutral-300 border border-neutral-800 hover:bg-neutral-800"
                   }`}
                 >
                   &lt; ₦18,000
@@ -209,7 +209,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                   type="button"
                   onClick={() => onPriceRangeChange("18kTo25k")}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                    selectedPriceRange === "18kTo25k" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    selectedPriceRange === "18kTo25k" ? "bg-[#E53935] text-white" : "bg-[#18181D] text-neutral-300 border border-neutral-800 hover:bg-neutral-800"
                   }`}
                 >
                   ₦18k - ₦25k
@@ -218,7 +218,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                   type="button"
                   onClick={() => onPriceRangeChange("over25k")}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                    selectedPriceRange === "over25k" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    selectedPriceRange === "over25k" ? "bg-[#E53935] text-white" : "bg-[#18181D] text-neutral-300 border border-neutral-800 hover:bg-neutral-800"
                   }`}
                 >
                   &gt; ₦25,000
@@ -228,7 +228,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
 
             {/* Size Filter */}
             <div className="space-y-1.5">
-              <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px] block">
+              <span className="font-bold text-neutral-400 uppercase tracking-wider text-[11px] block">
                 Filter by Size
               </span>
               <div className="flex flex-wrap gap-1">
@@ -238,7 +238,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                     type="button"
                     onClick={() => onSizeChange(sz)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase cursor-pointer transition-colors ${
-                      selectedSize === sz ? "bg-red-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      selectedSize === sz ? "bg-[#E53935] text-white" : "bg-[#18181D] text-neutral-300 border border-neutral-800 hover:bg-neutral-800"
                     }`}
                   >
                     {sz}
@@ -249,7 +249,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
 
             {/* In-Stock Toggle */}
             <div className="space-y-1.5 flex flex-col justify-center">
-              <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px] block">
+              <span className="font-bold text-neutral-400 uppercase tracking-wider text-[11px] block">
                 Availability
               </span>
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -257,9 +257,9 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                   type="checkbox"
                   checked={inStockOnly}
                   onChange={(e) => onInStockChange(e.target.checked)}
-                  className="rounded text-red-600 focus:ring-red-500 w-4 h-4 cursor-pointer"
+                  className="rounded text-[#E53935] focus:ring-[#E53935] w-4 h-4 cursor-pointer"
                 />
-                <span className="text-xs font-semibold text-slate-700">In-Stock Pieces Only</span>
+                <span className="text-xs font-semibold text-neutral-200">In-Stock Pieces Only</span>
               </label>
             </div>
 
@@ -269,7 +269,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 text-red-600 hover:text-red-700 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#18181D] hover:bg-[#E53935]/20 border border-neutral-800 text-[#E53935] text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Reset All ({activeFilterCount})</span>

@@ -36,6 +36,10 @@ import { preloadImage } from "../utils/imageCache";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
+import UnassignedDayCard from "./UnassignedDayCard";
+import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
+import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
+import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
@@ -116,6 +120,35 @@ export default function HomeWorkoutChallengeView() {
   const [timerSeconds, setTimerSeconds] = useState<number>(45);
   const [timerInitial, setTimerInitial] = useState<number>(45);
 
+  // Track selection state: Men Track vs Women Track
+  const [selectedTrack, setSelectedTrack] = useState<"Men" | "Women">(() => (
+    state.onboarding?.gender === "Female" ? "Women" : "Men"
+  ));
+
+  // Sync track when onboarding profile gender changes
+  useEffect(() => {
+    if (state.onboarding?.gender === "Female") {
+      setSelectedTrack("Women");
+    }
+  }, [state.onboarding?.gender]);
+
+  // Universal 7-day scheduling engine & Firestore sync (always before early returns)
+  const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState(0);
+  const {
+    resolvedSchedule,
+    memberState,
+    isDayCompleted,
+    completedExerciseIdSet,
+    savingPreferences,
+    saveWeeklySchedulePreferences,
+    recordCompletedDay,
+    recordCompletedExercise
+  } = useUniversalProgramSchedule({
+    programId: "home_180",
+    dayNumber: selectedDayNumber,
+    track: selectedTrack.toLowerCase()
+  });
+
   // Drill completed state for workouts in straight line
   const [completedDrills, setCompletedDrills] = useState<Record<string, boolean>>(() => {
     try {
@@ -126,7 +159,8 @@ export default function HomeWorkoutChallengeView() {
     }
   });
 
-  const toggleDrillComplete = (drillKey: string) => {
+  const toggleDrillComplete = (drillKey: string, exerciseMeta?: { id?: string; name: string }) => {
+    const wasDone = !!completedDrills[drillKey];
     setCompletedDrills(prev => {
       const next = { ...prev, [drillKey]: !prev[drillKey] };
       try {
@@ -134,6 +168,13 @@ export default function HomeWorkoutChallengeView() {
       } catch {}
       return next;
     });
+    if (!wasDone && exerciseMeta?.name) {
+      recordCompletedExercise({
+        id: String(exerciseMeta.id || drillKey),
+        name: exerciseMeta.name,
+        dayNumber: selectedDayNumber
+      }).catch(() => {});
+    }
   };
 
   const parseRestSeconds = (restStr: string): number => {
@@ -308,18 +349,6 @@ export default function HomeWorkoutChallengeView() {
     setTimerSeconds(timerInitial);
   };
 
-  // Track selection state: Men Track vs Women Track
-  const [selectedTrack, setSelectedTrack] = useState<"Men" | "Women">(() => (
-    state.onboarding?.gender === "Female" ? "Women" : "Men"
-  ));
-
-  // Sync track when onboarding profile gender changes
-  useEffect(() => {
-    if (state.onboarding?.gender === "Female") {
-      setSelectedTrack("Women");
-    }
-  }, [state.onboarding?.gender]);
-
   // Listen for admin schedule overrides updates
   const [overrideTick, setOverrideTick] = useState(0);
   useEffect(() => {
@@ -335,6 +364,44 @@ export default function HomeWorkoutChallengeView() {
     const athleteLvl = (resolvedTier.charAt(0).toUpperCase() + resolvedTier.slice(1)) as "Beginner" | "Intermediate" | "Advanced";
     return getHomeWorkoutForDay(selectedDayNumber, athleteLvl, state.onboarding, exercises, selectedTrack);
   }, [selectedDayNumber, state, exercises, selectedTrack, overrideTick, user]);
+
+  // Resolved workout exercises honoring member weekly customization and admin overrides
+  const effectiveHomeExercises = useMemo(() => {
+    if (resolvedSchedule.isUnassigned || resolvedSchedule.isRestDay || resolvedSchedule.isCardioOnly) {
+      return [];
+    }
+    if (resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0) {
+      return resolvedSchedule.workoutExercises.map((ex: any, i: number) => ({
+        id: ex.id || `home_sched_${selectedDayNumber}_${i}`,
+        name: ex.exerciseName || ex.name || `Exercise ${i + 1}`,
+        gifUrl: ex.customMediaUrl ?? ex.gifUrl ?? "",
+        repsOrDuration: ex.reps || (ex.sets ? `${ex.sets} sets` : "12 reps"),
+        restPeriod: ex.restTime || "45s",
+        workoutType: ex.workoutType || "Strength",
+        targetMuscles: Array.isArray(ex.muscleGroup)
+          ? ex.muscleGroup
+          : ex.muscleGroup
+          ? [ex.muscleGroup]
+          : ["Full Body"],
+        beginnerModification: ex.instructions?.[0] || ex.formInstructions || "",
+        formInstructions: ex.formInstructions || ""
+      }));
+    }
+    if (currentWorkout.exercises.length > 0) {
+      return currentWorkout.exercises;
+    }
+    return resolvedSchedule.workoutExercises.map((ex: any, i: number) => ({
+      id: ex.id || `home_res_${selectedDayNumber}_${i}`,
+      name: ex.exerciseName || ex.name || `Exercise ${i + 1}`,
+      gifUrl: ex.customMediaUrl ?? ex.gifUrl ?? "",
+      repsOrDuration: ex.reps || "12 reps",
+      restPeriod: ex.restTime || "45s",
+      workoutType: ex.workoutType || "Strength",
+      targetMuscles: [ex.muscleGroup || "Full Body"],
+      beginnerModification: ex.instructions?.[0] || ex.formInstructions || "",
+      formInstructions: ex.formInstructions || ""
+    }));
+  }, [resolvedSchedule, currentWorkout.exercises, selectedDayNumber]);
 
   // Exercise Swapper State (when users lack equipment or want an alternative from the same category)
   const [swappingExerciseItem, setSwappingExerciseItem] = useState<{ exercise: any; index: number } | null>(null);
@@ -522,13 +589,18 @@ export default function HomeWorkoutChallengeView() {
 
     if (!isCompleted) {
       recordDailyWorkoutCompletion("home_180_challenge", dayNum);
+      recordCompletedDay({
+        caloriesBurned: 350,
+        durationMinutes: currentWorkout.estimatedMinutes || 35,
+        dayNumber: dayNum
+      }).catch(() => {});
       setCelebrationModalData({
         isOpen: true,
         completedDay: dayNum,
         totalDays: 180,
         streakCount: newStreak,
         caloriesBurned: 350,
-        exercisesCount: currentWorkout.exercises?.length || 12
+        exercisesCount: effectiveHomeExercises.length || currentWorkout.exercises?.length || 12
       });
     }
   };
@@ -642,36 +714,36 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   if (!isPremium) {
     return (
-      <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 space-y-10">
+      <div className="min-h-screen bg-black text-white py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full overflow-x-hidden">
+        <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-10 space-y-10">
           
           {/* Header Banner */}
           <div className="text-center space-y-4 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-50 text-red-600 font-mono text-xs font-black uppercase tracking-wider border border-red-100">
-              <Sparkles className="w-4 h-4" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#18181D] text-[#D4AF37] font-mono text-xs font-black uppercase tracking-wider border border-[#D4AF37]/30">
+              <Sparkles className="w-4 h-4 text-[#D4AF37]" />
               <span>Premium Home Transformation System</span>
             </div>
             
-            <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight uppercase font-sans">
+            <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight uppercase font-sans">
               180 Day Home Workout Challenge
             </h1>
             
-            <p className="text-base sm:text-lg text-slate-600 font-medium leading-relaxed">
+            <p className="text-base sm:text-lg text-neutral-300 font-medium leading-relaxed">
               Build strength, improve your fitness, and transform your lifestyle from home with zero equipment.
             </p>
 
             <div className="flex flex-wrap justify-center gap-2 pt-2">
-              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold font-mono">
-                👤 Men & Women
+              <span className="px-3 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-xs font-bold font-mono">
+                Men &amp; Women
               </span>
-              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold font-mono">
-                🏠 100% Zero Equipment
+              <span className="px-3 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-xs font-bold font-mono">
+                100% Zero Equipment
               </span>
-              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold font-mono">
-                🏃 2x Weekly 5 KM Run/Walk
+              <span className="px-3 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-xs font-bold font-mono">
+                2x Weekly 5 KM Run/Walk
               </span>
-              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold font-mono">
-                🥗 7:30 PM Lifestyle Protocol
+              <span className="px-3 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-xs font-bold font-mono">
+                7:30 PM Lifestyle Protocol
               </span>
             </div>
           </div>
@@ -681,25 +753,25 @@ export default function HomeWorkoutChallengeView() {
             {HOME_PROGRAM_PHASES.map((phase) => (
               <div 
                 key={phase.phaseNumber} 
-                className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3 flex flex-col justify-between"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase font-mono text-red-600">
+                    <span className="text-[11px] font-black uppercase font-mono text-[#E53935]">
                       Phase {phase.phaseNumber}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400 bg-white px-2 py-0.5 rounded-full border border-slate-200">
+                    <span className="text-[10px] font-mono text-[#D4AF37] bg-black px-2 py-0.5 rounded-full border border-neutral-800">
                       {phase.weekRange}
                     </span>
                   </div>
-                  <h3 className="text-sm font-black text-slate-900 leading-snug">
+                  <h3 className="text-sm font-black text-white leading-snug">
                     {phase.name}
                   </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-neutral-400 leading-relaxed">
                     {phase.description}
                   </p>
                 </div>
-                <div className="pt-2 border-t border-slate-200 text-[10px] font-mono text-slate-500 font-bold">
+                <div className="pt-2 border-t border-neutral-800 text-[10px] font-mono text-neutral-400 font-bold">
                   {phase.dayRange}
                 </div>
               </div>
@@ -707,46 +779,46 @@ export default function HomeWorkoutChallengeView() {
           </div>
 
           {/* Key Features Callout */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 bg-slate-900 text-white rounded-3xl p-6 sm:p-8">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 bg-[#0B0B0F] border border-neutral-800 text-white rounded-3xl p-6 sm:p-8">
             <div className="space-y-2">
-              <div className="h-10 w-10 rounded-xl bg-red-600/20 text-red-400 flex items-center justify-center font-bold">
+              <div className="h-10 w-10 rounded-xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 flex items-center justify-center font-bold">
                 <Dumbbell className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm">Progressive Bodyweight Architecture</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <h4 className="font-bold text-sm text-white">Progressive Bodyweight Architecture</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 Step-by-step progressions from beginner variations (knee push-ups, chair squats) to master-level calisthenics.
               </p>
             </div>
 
             <div className="space-y-2">
-              <div className="h-10 w-10 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center font-bold">
+              <div className="h-10 w-10 rounded-xl bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 flex items-center justify-center font-bold">
                 <Footprints className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm">Weekly 5 KM Run or Walk</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <h4 className="font-bold text-sm text-white">Weekly 5 KM Run or Walk</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 Built-in twice weekly aerobic sessions with personal logging and milestones to maximize cardiovascular vitality.
               </p>
             </div>
 
             <div className="space-y-2">
-              <div className="h-10 w-10 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center font-bold">
+              <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold">
                 <Apple className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm">Nutrition Matrix & 7:30 PM Target</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <h4 className="font-bold text-sm text-white">Nutrition Matrix &amp; 7:30 PM Target</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed">
                 Whole food protein blueprints (eggs, fish, beans, yam, oats) and actionable lifestyle habits to prevent late-night eating.
               </p>
             </div>
           </div>
 
           {/* Sample Day 1 Workout Preview */}
-          <div className="bg-slate-50 rounded-2xl border border-slate-200 p-6 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="bg-[#0B0B0F] rounded-2xl border border-neutral-800 p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-xs font-mono font-bold text-red-600 uppercase">Interactive Preview</span>
-                <h3 className="text-lg font-black text-slate-900">Day 1: Full Body Strength & Kinetic Foundations</h3>
+                <span className="text-xs font-mono font-bold text-[#E53935] uppercase">Interactive Preview</span>
+                <h3 className="text-lg font-black text-white">Day 1: Full Body Strength &amp; Kinetic Foundations</h3>
               </div>
-              <span className="px-3 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-full font-mono">
+              <span className="px-3 py-1 bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30 text-xs font-bold rounded-full font-mono">
                 30 Mins • Zero Equipment
               </span>
             </div>
@@ -759,11 +831,11 @@ export default function HomeWorkoutChallengeView() {
                 { name: "Forearm Plank", sets: "3 sets • 30-60 sec", cue: "Deep Core" },
                 { name: "Dynamic Jumping Jacks", sets: "3 sets • 45-60 sec", cue: "Cardio Ignition" }
               ].map((ex, i) => (
-                <div key={i} className="bg-white p-3 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 font-bold block">Exercise 0{i + 1}</span>
-                  <p className="text-xs font-bold text-slate-900">{ex.name}</p>
-                  <p className="text-[11px] font-mono text-slate-500">{ex.sets}</p>
-                  <span className="inline-block text-[9px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
+                <div key={i} className="bg-[#18181D] p-3.5 rounded-xl border border-neutral-800 space-y-1">
+                  <span className="text-[10px] font-mono text-neutral-400 font-bold block">Exercise 0{i + 1}</span>
+                  <p className="text-xs font-bold text-white">{ex.name}</p>
+                  <p className="text-[11px] font-mono text-neutral-400">{ex.sets}</p>
+                  <span className="inline-block text-[9px] font-bold text-[#FF8A80] bg-[#E53935]/15 border border-[#E53935]/30 px-2 py-0.5 rounded">
                     {ex.cue}
                   </span>
                 </div>
@@ -772,21 +844,21 @@ export default function HomeWorkoutChallengeView() {
           </div>
 
           {/* CTA Banner */}
-          <div className="text-center space-y-4 pt-4 border-t border-slate-200">
+          <div className="text-center space-y-4 pt-4 border-t border-neutral-800">
             <div className="space-y-1">
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900">
+              <h3 className="text-xl sm:text-2xl font-black text-white">
                 Ready to transform your physique from home?
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 max-w-xl mx-auto">
+              <p className="text-xs sm:text-sm text-neutral-400 max-w-xl mx-auto">
                 Join thousands of athletes who transformed their stamina, strength, and health without stepping into a gym.
               </p>
             </div>
 
             <button
               onClick={() => setView("pricing")}
-              className="inline-flex items-center gap-2 px-8 py-4 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg hover:shadow-red-600/25 transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-8 py-4 bg-[#E53935] hover:bg-[#C62828] text-white rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg hover:shadow-[#E53935]/25 transition cursor-pointer"
             >
-              <Crown className="w-5 h-5 text-amber-300" />
+              <Crown className="w-5 h-5 text-[#D4AF37]" />
               <span>Unlock 180 Day Home Challenge with Premium</span>
               <ArrowRight className="w-4 h-4" />
             </button>
@@ -799,10 +871,10 @@ export default function HomeWorkoutChallengeView() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-14 h-14 rounded-full border-4 border-red-200 border-t-red-600 animate-spin mb-4" />
-        <h2 className="text-lg font-black text-slate-900 uppercase">Loading 180 Day Home Challenge...</h2>
-        <p className="text-xs text-slate-500 mt-1">Synchronizing your daily bodyweight schedule...</p>
+      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-14 h-14 rounded-full border-4 border-neutral-800 border-t-[#E53935] animate-spin mb-4" />
+        <h2 className="text-lg font-black text-white uppercase">Loading 180 Day Home Challenge...</h2>
+        <p className="text-xs text-neutral-400 mt-1">Synchronizing your daily bodyweight schedule...</p>
       </div>
     );
   }
@@ -812,26 +884,26 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   if (!state.onboarding) {
     return (
-      <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 space-y-8">
+      <div className="min-h-screen bg-black text-white py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
+        <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-10 space-y-8">
           
           {/* Header */}
           <div className="space-y-2 text-center">
-            <span className="text-xs font-mono font-black uppercase text-red-600 tracking-wider">
+            <span className="text-xs font-mono font-black uppercase text-[#D4AF37] tracking-wider">
               Step {onboardingStep} of 4 • Personalized Setup
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase">
+            <h1 className="text-2xl sm:text-3xl font-black text-white uppercase">
               180 Day Home Workout Challenge Onboarding
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 max-w-xl mx-auto">
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-xl mx-auto">
               Tell us about yourself so we can calibrate your 180-day bodyweight journey for optimal progress and safety.
             </p>
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+          <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden">
             <div 
-              className="bg-red-600 h-full transition-all duration-300 rounded-full" 
+              className="bg-[#E53935] h-full transition-all duration-300 rounded-full" 
               style={{ width: `${(onboardingStep / 4) * 100}%` }}
             />
           </div>
@@ -839,11 +911,11 @@ export default function HomeWorkoutChallengeView() {
           {/* Step 1: Basic Biometrics */}
           {onboardingStep === 1 && (
             <div className="space-y-6">
-              <h3 className="text-base font-black text-slate-900 uppercase">1. Gender & Core Biometrics</h3>
+              <h3 className="text-base font-black text-white uppercase">1. Gender &amp; Core Biometrics</h3>
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-700">Gender</label>
+                  <label className="text-xs font-bold text-neutral-300">Gender</label>
                   <div className="grid grid-cols-2 gap-2">
                     {["Male", "Female"].map((g) => (
                       <button
@@ -852,8 +924,8 @@ export default function HomeWorkoutChallengeView() {
                         onClick={() => setFormData({ ...formData, gender: g as any })}
                         className={`p-3 rounded-xl border text-xs font-bold cursor-pointer transition ${
                           formData.gender === g 
-                            ? "bg-red-600 text-white border-red-600 shadow-sm" 
-                            : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                            ? "bg-[#E53935] text-white border-[#E53935] shadow-sm" 
+                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                         }`}
                       >
                         {g}
@@ -863,40 +935,40 @@ export default function HomeWorkoutChallengeView() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-700">Age (Years)</label>
+                  <label className="text-xs font-bold text-neutral-300">Age (Years)</label>
                   <input
                     type="number"
                     min={14}
                     max={95}
                     value={formData.age || ""}
                     onChange={(e) => setFormData({ ...formData, age: parseInt(e.target.value) || 0 })}
-                    className="w-full p-3 rounded-xl border border-slate-200 text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
+                    className="w-full p-3 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-bold focus:ring-2 focus:ring-[#E53935] outline-none"
                     placeholder="e.g. 28"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-700">Current Weight (kg)</label>
+                  <label className="text-xs font-bold text-neutral-300">Current Weight (kg)</label>
                   <input
                     type="number"
                     min={35}
                     max={250}
                     value={formData.currentWeight || ""}
                     onChange={(e) => setFormData({ ...formData, currentWeight: parseFloat(e.target.value) || 0 })}
-                    className="w-full p-3 rounded-xl border border-slate-200 text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
+                    className="w-full p-3 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-bold focus:ring-2 focus:ring-[#E53935] outline-none"
                     placeholder="e.g. 75"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-700">Height (cm)</label>
+                  <label className="text-xs font-bold text-neutral-300">Height (cm)</label>
                   <input
                     type="number"
                     min={120}
                     max={230}
                     value={formData.height || ""}
                     onChange={(e) => setFormData({ ...formData, height: parseInt(e.target.value) || 0 })}
-                    className="w-full p-3 rounded-xl border border-slate-200 text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
+                    className="w-full p-3 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-bold focus:ring-2 focus:ring-[#E53935] outline-none"
                     placeholder="e.g. 175"
                   />
                 </div>
@@ -906,9 +978,9 @@ export default function HomeWorkoutChallengeView() {
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(2)}
-                  className="px-6 py-3 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                  className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
                 >
-                  <span>Next: Goals & Experience</span>
+                  <span>Next: Goals &amp; Experience</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -918,10 +990,10 @@ export default function HomeWorkoutChallengeView() {
           {/* Step 2: Goal & Fitness Level */}
           {onboardingStep === 2 && (
             <div className="space-y-6">
-              <h3 className="text-base font-black text-slate-900 uppercase">2. Main Goal & Experience Level</h3>
+              <h3 className="text-base font-black text-white uppercase">2. Main Goal &amp; Experience Level</h3>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-700">Primary Goal</label>
+                <label className="text-xs font-bold text-neutral-300">Primary Goal</label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     "Build muscle",
@@ -937,8 +1009,8 @@ export default function HomeWorkoutChallengeView() {
                       onClick={() => setFormData({ ...formData, mainGoal: goal as any })}
                       className={`p-3 rounded-xl border text-xs font-bold cursor-pointer transition text-left ${
                         formData.mainGoal === goal 
-                          ? "bg-red-600 text-white border-red-600 shadow-sm" 
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          ? "bg-[#E53935] text-white border-[#E53935] shadow-sm" 
+                          : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                       }`}
                     >
                       {goal}
@@ -948,7 +1020,7 @@ export default function HomeWorkoutChallengeView() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-700">Fitness Level</label>
+                <label className="text-xs font-bold text-neutral-300">Fitness Level</label>
                 <div className="grid grid-cols-3 gap-2">
                   {["Beginner", "Intermediate", "Advanced"].map((lvl) => (
                     <button
@@ -957,8 +1029,8 @@ export default function HomeWorkoutChallengeView() {
                       onClick={() => setFormData({ ...formData, fitnessLevel: lvl as any })}
                       className={`p-3 rounded-xl border text-xs font-bold cursor-pointer transition ${
                         formData.fitnessLevel === lvl 
-                          ? "bg-slate-900 text-white border-slate-900 shadow-sm" 
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          ? "bg-[#D4AF37] text-black border-[#D4AF37] shadow-sm" 
+                          : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                       }`}
                     >
                       {lvl}
@@ -968,7 +1040,7 @@ export default function HomeWorkoutChallengeView() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-700">Current Ability Level</label>
+                <label className="text-xs font-bold text-neutral-300">Current Ability Level</label>
                 <div className="grid grid-cols-2 gap-2">
                   {["Complete Beginner", "Some Experience", "Consistent", "Advanced"].map((ab) => (
                     <button
@@ -977,8 +1049,8 @@ export default function HomeWorkoutChallengeView() {
                       onClick={() => setFormData({ ...formData, currentAbilityLevel: ab as any })}
                       className={`p-3 rounded-xl border text-xs font-bold cursor-pointer transition ${
                         formData.currentAbilityLevel === ab 
-                          ? "bg-red-50 text-red-700 border-red-300 font-extrabold" 
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          ? "bg-[#E53935]/15 text-[#FF8A80] border-[#E53935]/50 font-extrabold" 
+                          : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                       }`}
                     >
                       {ab}
@@ -991,16 +1063,16 @@ export default function HomeWorkoutChallengeView() {
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(1)}
-                  className="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+                  className="px-5 py-2.5 bg-[#18181D] border border-neutral-800 text-neutral-300 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   Back
                 </button>
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(3)}
-                  className="px-6 py-3 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                  className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
                 >
-                  <span>Next: Schedule & Preference</span>
+                  <span>Next: Schedule &amp; Preference</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1010,10 +1082,10 @@ export default function HomeWorkoutChallengeView() {
           {/* Step 3: Schedule & Preference */}
           {onboardingStep === 3 && (
             <div className="space-y-6">
-              <h3 className="text-base font-black text-slate-900 uppercase">3. Training Frequency & Preferred Time</h3>
+              <h3 className="text-base font-black text-white uppercase">3. Training Frequency &amp; Preferred Time</h3>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-700">
+                <label className="text-xs font-bold text-neutral-300">
                   How many days per week can you train at home?
                 </label>
                 <div className="grid grid-cols-5 gap-2">
@@ -1024,8 +1096,8 @@ export default function HomeWorkoutChallengeView() {
                       onClick={() => setFormData({ ...formData, trainingDaysPerWeek: num })}
                       className={`p-3 rounded-xl border text-xs font-bold cursor-pointer transition text-center ${
                         formData.trainingDaysPerWeek === num 
-                          ? "bg-red-600 text-white border-red-600 shadow-sm" 
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          ? "bg-[#E53935] text-white border-[#E53935] shadow-sm" 
+                          : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                       }`}
                     >
                       {num} Days
@@ -1035,7 +1107,7 @@ export default function HomeWorkoutChallengeView() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-700">Preferred Workout Time</label>
+                <label className="text-xs font-bold text-neutral-300">Preferred Workout Time</label>
                 <div className="grid grid-cols-3 gap-2">
                   {["Morning", "Evening", "Flexible"].map((time) => (
                     <button
@@ -1044,8 +1116,8 @@ export default function HomeWorkoutChallengeView() {
                       onClick={() => setFormData({ ...formData, workoutTimePreference: time as any })}
                       className={`p-3 rounded-xl border text-xs font-bold cursor-pointer transition ${
                         formData.workoutTimePreference === time 
-                          ? "bg-slate-900 text-white border-slate-900 shadow-sm" 
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          ? "bg-[#D4AF37] text-black border-[#D4AF37] shadow-sm" 
+                          : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                       }`}
                     >
                       {time}
@@ -1058,14 +1130,14 @@ export default function HomeWorkoutChallengeView() {
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(2)}
-                  className="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+                  className="px-5 py-2.5 bg-[#18181D] border border-neutral-800 text-neutral-300 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   Back
                 </button>
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(4)}
-                  className="px-6 py-3 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                  className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
                 >
                   <span>Next: Starting Photo (Optional)</span>
                   <ChevronRight className="w-4 h-4" />
@@ -1077,16 +1149,16 @@ export default function HomeWorkoutChallengeView() {
           {/* Step 4: Optional Starting Photo & Launch */}
           {onboardingStep === 4 && (
             <div className="space-y-6">
-              <h3 className="text-base font-black text-slate-900 uppercase">4. Starting Progress Checkpoint</h3>
+              <h3 className="text-base font-black text-white uppercase">4. Starting Progress Checkpoint</h3>
               
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                  <div className="h-10 w-10 rounded-xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 flex items-center justify-center shrink-0">
                     <Camera className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900">Starting Progress Photo (Optional)</h4>
-                    <p className="text-[11px] text-slate-500">Upload a Day 1 photo to compare when you conquer Day 180.</p>
+                    <h4 className="text-xs font-bold text-white">Starting Progress Photo (Optional)</h4>
+                    <p className="text-[11px] text-neutral-400">Upload a Day 1 photo to compare when you conquer Day 180.</p>
                   </div>
                 </div>
 
@@ -1104,7 +1176,7 @@ export default function HomeWorkoutChallengeView() {
                         reader.readAsDataURL(file);
                       }
                     }}
-                    className="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-black cursor-pointer"
+                    className="text-xs text-neutral-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#E53935] file:text-white hover:file:bg-[#C62828] cursor-pointer"
                   />
                 </div>
 
@@ -1113,18 +1185,18 @@ export default function HomeWorkoutChallengeView() {
                     <img 
                       src={photoPreview} 
                       alt="Day 1 starting checkpoint" 
-                      className="h-32 w-32 object-cover rounded-xl border border-slate-300"
+                      className="h-32 w-32 object-cover rounded-xl border border-neutral-700"
                     />
                   </div>
                 )}
               </div>
 
-              <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200/80 text-xs space-y-1 text-amber-900">
-                <p className="font-bold flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-amber-600" />
+              <div className="bg-[#18181D] p-4 rounded-2xl border border-[#D4AF37]/30 text-xs space-y-1 text-neutral-200">
+                <p className="font-bold flex items-center gap-1.5 text-[#D4AF37]">
+                  <Sparkles className="w-4 h-4 text-[#D4AF37]" />
                   <span>180 Day Transformation Ready</span>
                 </p>
-                <p className="text-amber-800/90 text-[11px] leading-relaxed">
+                <p className="text-neutral-400 text-[11px] leading-relaxed">
                   Your customized zero-equipment program is assembled. Prepare for progressive weekly workouts, twice-weekly 5 KM sessions, and the 7:30 PM nutrition guideline.
                 </p>
               </div>
@@ -1133,16 +1205,16 @@ export default function HomeWorkoutChallengeView() {
                 <button
                   type="button"
                   onClick={() => setOnboardingStep(3)}
-                  className="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+                  className="px-5 py-2.5 bg-[#18181D] border border-neutral-800 text-neutral-300 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   Back
                 </button>
                 <button
                   type="button"
                   onClick={handleCompleteOnboarding}
-                  className="px-8 py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-red-600/20 cursor-pointer"
+                  className="px-8 py-3.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg cursor-pointer"
                 >
-                  <Trophy className="w-4 h-4 text-amber-300" />
+                  <Trophy className="w-4 h-4 text-[#D4AF37]" />
                   <span>Launch 180 Day Challenge</span>
                 </button>
               </div>
@@ -1158,38 +1230,39 @@ export default function HomeWorkoutChallengeView() {
   // MAIN ACTIVE 180-DAY CHALLENGE DASHBOARD
   // ----------------------------------------------------
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8">
+    <div className="min-h-screen bg-black text-white py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8 overflow-x-hidden">
       
       {/* Top Banner & Header Summary */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6 sm:p-8 space-y-6">
+      <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-8 space-y-6">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 bg-red-50 text-red-600 font-mono text-[10px] font-black uppercase rounded-full border border-red-100">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-1 bg-[#E53935]/15 text-[#FF8A80] font-mono text-[10px] font-black uppercase rounded-full border border-[#E53935]/30">
                 Phase {currentWorkout.phaseNumber} • {currentWorkout.phaseName.split(":")[1] || currentWorkout.phaseName}
               </span>
-              <span className="text-[10px] font-mono text-slate-500 font-bold">
+              <span className="text-[10px] font-mono text-[#D4AF37] font-bold">
                 100% Zero Equipment
               </span>
+              <CloudSyncStatusBadge compact />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase font-sans tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-black text-white uppercase font-sans tracking-tight">
               180 Day Home Workout Challenge
             </h1>
-            <p className="text-xs text-slate-500 max-w-2xl font-medium leading-relaxed">
+            <p className="text-xs text-neutral-400 max-w-2xl font-medium leading-relaxed">
               Build strength, improve your fitness, and transform your lifestyle from home with zero equipment.
             </p>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
             {/* Track Switcher: Men vs Women */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-2xl border border-slate-200">
+            <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
               <button
                 type="button"
                 onClick={() => setSelectedTrack("Men")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Men"
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-[#E53935] text-white shadow-xs"
+                    : "text-neutral-400 hover:text-white"
                 }`}
               >
                 Men Track
@@ -1200,7 +1273,7 @@ export default function HomeWorkoutChallengeView() {
                 className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Women"
                     ? "bg-rose-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    : "text-neutral-400 hover:text-white"
                 }`}
               >
                 Women Track
@@ -1210,70 +1283,70 @@ export default function HomeWorkoutChallengeView() {
             {isAdmin && (
               <button
                 onClick={() => setActiveTab("admin")}
-                className="px-3.5 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="px-3.5 py-2 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
-                <Shield className="w-3.5 h-3.5 text-amber-400" />
+                <Shield className="w-3.5 h-3.5 text-[#D4AF37]" />
                 <span>Admin GIF Manager</span>
               </button>
             )}
             <div className="text-right">
-              <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">Progress</span>
-              <span className="text-lg font-black text-red-600 font-mono">{progressPercent}% Conquered</span>
+              <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 block">Progress</span>
+              <span className="text-lg font-black text-[#E53935] font-mono">{progressPercent}% Conquered</span>
             </div>
           </div>
         </div>
 
         {/* Motivational Dynamic Quote */}
-        <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-center gap-3">
-          <div className="h-8 w-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+        <div className="bg-[#18181D] border border-neutral-800 rounded-2xl p-4 flex items-center gap-3">
+          <div className="h-8 w-8 rounded-xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <p className="text-xs text-slate-700 font-bold leading-relaxed">
-            <strong className="text-red-600 font-mono">Day {selectedDayNumber} of 180:</strong> {currentWorkout.motivationalQuote}
+          <p className="text-xs text-neutral-300 font-bold leading-relaxed">
+            <strong className="text-[#D4AF37] font-mono">Day {selectedDayNumber} of 180:</strong> {currentWorkout.motivationalQuote}
           </p>
         </div>
 
         {/* Core Stats 5-Column Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">Current Challenge Day</span>
+          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
+            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">Current Challenge Day</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-xl font-black text-slate-900 font-mono">Day {selectedDayNumber}</span>
-              <span className="text-[10px] font-mono text-slate-400">/ 180</span>
+              <span className="text-xl font-black text-white font-mono">Day {selectedDayNumber}</span>
+              <span className="text-[10px] font-mono text-neutral-500">/ 180</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">Completed Workouts</span>
+          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
+            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">Completed Workouts</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-xl font-black text-emerald-600 font-mono">{totalCompletedWorkouts}</span>
-              <span className="text-[10px] font-mono text-slate-400">days</span>
+              <span className="text-xl font-black text-emerald-400 font-mono">{totalCompletedWorkouts}</span>
+              <span className="text-[10px] font-mono text-neutral-500">days</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">5 KM Cardio Logs</span>
+          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
+            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">5 KM Cardio Logs</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-xl font-black text-blue-600 font-mono">{totalCompletedCardio}</span>
-              <span className="text-[10px] font-mono text-slate-400">sessions</span>
+              <span className="text-xl font-black text-sky-400 font-mono">{totalCompletedCardio}</span>
+              <span className="text-[10px] font-mono text-neutral-500">sessions</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">Current Active Streak</span>
+          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
+            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">Current Active Streak</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-xl font-black text-amber-600 font-mono">{state.streaks.currentStreak}</span>
-              <span className="text-[10px] font-mono text-slate-400">streak days</span>
+              <span className="text-xl font-black text-[#D4AF37] font-mono">{state.streaks.currentStreak}</span>
+              <span className="text-[10px] font-mono text-neutral-500">streak days</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 col-span-2 sm:col-span-1">
-            <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">7:30 PM Cut-Off Today</span>
+          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 col-span-2 sm:col-span-1">
+            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">7:30 PM Cut-Off Today</span>
             <div className="flex items-center gap-2 mt-1">
               <span className={`text-xs font-bold px-2 py-0.5 rounded-md font-mono ${
                 todayLifestyle.noEatingAfter730PM 
-                  ? "bg-emerald-100 text-emerald-800" 
-                  : "bg-amber-100 text-amber-800"
+                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" 
+                  : "bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30"
               }`}>
                 {todayLifestyle.noEatingAfter730PM ? "Completed" : "Pending Target"}
               </span>
@@ -1283,20 +1356,20 @@ export default function HomeWorkoutChallengeView() {
 
         {/* Global Progress Bar */}
         <div className="space-y-1.5">
-          <div className="flex justify-between text-[11px] font-mono font-bold text-slate-500">
+          <div className="flex justify-between text-[11px] font-mono font-bold text-neutral-400">
             <span>Overall 180 Day Progression</span>
             <span>{totalCompletedWorkouts} of 180 Days ({progressPercent}%)</span>
           </div>
-          <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+          <div className="w-full bg-neutral-800 h-2.5 rounded-full overflow-hidden">
             <div 
-              className="bg-gradient-to-r from-red-600 to-amber-500 h-full rounded-full transition-all duration-500"
+              className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] h-full rounded-full transition-all duration-500"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
 
         {/* Interactive Navigation Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-slate-100 pt-4">
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-neutral-800 pt-4">
           {[
             { id: "workout", label: "Today's Workout", icon: Dumbbell },
             { id: "cardio", label: "5 KM Run / Walk", icon: Footprints },
@@ -1314,8 +1387,8 @@ export default function HomeWorkoutChallengeView() {
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
                   isActive
-                    ? "bg-red-600 text-white shadow-xs"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-[#E53935] text-white shadow-xs"
+                    : "bg-[#18181D] border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-600"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -1334,25 +1407,25 @@ export default function HomeWorkoutChallengeView() {
         <div className="space-y-6">
           
           {/* Day Selector Ribbon */}
-          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs flex items-center justify-between gap-3">
+          <div className="bg-[#121216] p-4 rounded-3xl border border-neutral-800 shadow-lg flex items-center justify-between gap-3">
             <button
               onClick={() => setSelectedDayNumber((p) => Math.max(1, p - 1))}
               disabled={selectedDayNumber <= 1}
-              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+              className="p-2 rounded-xl border border-neutral-800 bg-[#18181D] hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4 text-slate-700" />
+              <ChevronLeft className="w-4 h-4 text-white" />
             </button>
 
             <div className="text-center">
-              <span className="text-[10px] font-mono text-slate-400 uppercase font-bold block">
-                Browsing Day
+              <span className="text-[10px] font-mono text-[#D4AF37] uppercase font-bold block">
+                {resolvedSchedule.weekdayLabel} • {resolvedSchedule.dateKey}
               </span>
-              <div className="flex items-center justify-center gap-2">
-                <span className="text-base sm:text-lg font-black text-slate-900 font-mono">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="text-base sm:text-lg font-black text-white font-mono">
                   Day {selectedDayNumber} of 180
                 </span>
-                {state.completedDays.includes(selectedDayNumber) && (
-                  <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-full font-mono flex items-center gap-1">
+                {(state.completedDays.includes(selectedDayNumber) || isDayCompleted) && (
+                  <span className="px-2 py-0.5 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold rounded-full font-mono flex items-center gap-1">
                     <Check className="w-3 h-3" /> Completed
                   </span>
                 )}
@@ -1362,11 +1435,21 @@ export default function HomeWorkoutChallengeView() {
             <button
               onClick={() => setSelectedDayNumber((p) => Math.min(180, p + 1))}
               disabled={selectedDayNumber >= 180}
-              className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+              className="p-2 rounded-xl border border-neutral-800 bg-[#18181D] hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
             >
-              <ChevronRight className="w-4 h-4 text-slate-700" />
+              <ChevronRight className="w-4 h-4 text-white" />
             </button>
           </div>
+
+          {/* Member Weekly Schedule Customizer */}
+          <MemberScheduleCustomizer
+            programName="180 Day Home Workout Challenge"
+            weeklySchedule={memberState.weeklySchedule}
+            enrollment={memberState.enrollment}
+            saving={savingPreferences}
+            externalOpenTrigger={customizerOpenTrigger}
+            onSavePreferences={saveWeeklySchedulePreferences}
+          />
 
           {/* 5-Hour Cooldown Recovery Guard */}
           {(() => {
@@ -1388,49 +1471,71 @@ export default function HomeWorkoutChallengeView() {
           })()}
 
           {/* Workout Header Info */}
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
-                <span className="text-xs font-mono font-bold text-red-600 uppercase">
-                  {currentWorkout.focus}
+                <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
+                  {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : currentWorkout.focus}
                 </span>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase">
-                  {currentWorkout.title}
+                <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
+                  {resolvedSchedule.isMemberCustomized && resolvedSchedule.title
+                    ? resolvedSchedule.title
+                    : currentWorkout.title}
                 </h2>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 bg-slate-100 text-slate-700 font-mono text-xs font-bold rounded-full">
-                  ⏱️ ~{currentWorkout.estimatedMinutes} Minutes
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-3 py-1 bg-[#18181D] border border-neutral-800 text-neutral-300 font-mono text-xs font-bold rounded-full">
+                  ~{currentWorkout.estimatedMinutes} Minutes
                 </span>
                 <button
                   onClick={() => handleToggleWorkoutComplete(selectedDayNumber)}
                   className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
-                    state.completedDays.includes(selectedDayNumber)
+                    state.completedDays.includes(selectedDayNumber) || isDayCompleted
                       ? "bg-emerald-600 text-white shadow-xs"
-                      : "bg-red-600 hover:bg-red-700 text-white shadow-sm"
+                      : "bg-[#E53935] hover:bg-[#C62828] text-white shadow-sm"
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
-                    {state.completedDays.includes(selectedDayNumber) ? "Workout Completed" : "Mark Day Complete"}
+                    {state.completedDays.includes(selectedDayNumber) || isDayCompleted
+                      ? "Workout Completed"
+                      : "Mark Day Complete"}
                   </span>
                 </button>
               </div>
             </div>
 
-            {currentWorkout.isRestDay ? (
+            {resolvedSchedule.isUnassigned ? (
+              <div className="py-4">
+                <UnassignedDayCard
+                  programName="180 Day Home Workout Challenge"
+                  dayNumber={selectedDayNumber}
+                  totalDays={180}
+                  weekdayLabel={resolvedSchedule.weekdayLabel}
+                  dateKey={resolvedSchedule.dateKey}
+                  nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                  nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                  onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+                />
+              </div>
+            ) : resolvedSchedule.isRestDay || (!resolvedSchedule.isMemberCustomized && currentWorkout.isRestDay) ? (
               <div className="py-4">
                 <RestDayCard
                   programId="home_180"
                   programName="180 Day Home Workout Challenge"
                   dayNumber={selectedDayNumber}
                   totalDays={180}
-                  isCompleted={state.completedDays.includes(selectedDayNumber)}
+                  weekdayLabel={resolvedSchedule.weekdayLabel}
+                  dateKey={resolvedSchedule.dateKey}
+                  restNotes={resolvedSchedule.restNotes}
+                  nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                  nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                  isCompleted={state.completedDays.includes(selectedDayNumber) || isDayCompleted}
                   onComplete={() => handleToggleWorkoutComplete(selectedDayNumber)}
                 />
               </div>
-            ) : currentWorkout.is5KmCardioDay ? (
+            ) : resolvedSchedule.isCardioOnly || (!resolvedSchedule.isMemberCustomized && currentWorkout.is5KmCardioDay) ? (
               <div className="py-4">
                 <CardioDayCard
                   programId="home_180"
@@ -1438,34 +1543,39 @@ export default function HomeWorkoutChallengeView() {
                   dayNumber={selectedDayNumber}
                   totalDays={180}
                   distanceKm={5}
-                  isCompleted={state.completedDays.includes(selectedDayNumber)}
+                  notes={resolvedSchedule.cardioPlan?.notes}
+                  isCompleted={state.completedDays.includes(selectedDayNumber) || isDayCompleted}
                   onComplete={() => handleToggleWorkoutComplete(selectedDayNumber)}
                 />
               </div>
             ) : null}
           </div>
 
-          {/* Interactive Workout Timer & Straight-Line Exercise Feed (Only on non-cardio, non-rest days) */}
-          {!currentWorkout.isRestDay && !currentWorkout.is5KmCardioDay && currentWorkout.exercises.length > 0 && (
+          {/* Interactive Workout Timer & Single-Exercise Feed */}
+          {!resolvedSchedule.isUnassigned &&
+            !resolvedSchedule.isRestDay &&
+            !resolvedSchedule.isCardioOnly &&
+            (resolvedSchedule.isMemberCustomized || (!currentWorkout.isRestDay && !currentWorkout.is5KmCardioDay)) &&
+            effectiveHomeExercises.length > 0 && (
             <div className="space-y-6">
               
               {/* Section Navigation Ribbon with Active Jump & Progress */}
-              {currentWorkout.sections && currentWorkout.sections.length > 0 && (
-                <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+              {currentWorkout.sections && currentWorkout.sections.length > 0 && !resolvedSchedule.isMemberCustomized && (
+                <div className="bg-[#121216] p-4 rounded-3xl border border-neutral-800 shadow-lg space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <Layers className="w-4 h-4 text-red-600" />
-                      Workout Flow ({currentWorkout.exercises.length} Guided Movements)
+                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
+                      <Layers className="w-4 h-4 text-[#E53935]" />
+                      Workout Flow ({effectiveHomeExercises.length} Guided Movements)
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-bold text-slate-600">
-                        {currentWorkout.exercises.filter((ex, i) => completedDrills[`${selectedDayNumber}_${ex.id || ex.name}_${i}`]).length} of {currentWorkout.exercises.length} Completed
+                      <span className="text-xs font-mono font-bold text-neutral-400">
+                        {effectiveHomeExercises.filter((ex: any, i: number) => completedDrills[`${selectedDayNumber}_${ex.id || ex.name}_${i}`] || completedExerciseIdSet.has(String(ex.id || ""))).length} of {effectiveHomeExercises.length} Completed
                       </span>
-                      <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="w-24 h-2 bg-neutral-800 rounded-full overflow-hidden">
                         <div 
                           className="h-full bg-emerald-500 rounded-full transition-all duration-300"
                           style={{
-                            width: `${(currentWorkout.exercises.filter((ex, i) => completedDrills[`${selectedDayNumber}_${ex.id || ex.name}_${i}`]).length / Math.max(1, currentWorkout.exercises.length)) * 100}%`
+                            width: `${(effectiveHomeExercises.filter((ex: any, i: number) => completedDrills[`${selectedDayNumber}_${ex.id || ex.name}_${i}`] || completedExerciseIdSet.has(String(ex.id || ""))).length / Math.max(1, effectiveHomeExercises.length)) * 100}%`
                           }}
                         />
                       </div>
@@ -1476,8 +1586,8 @@ export default function HomeWorkoutChallengeView() {
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
                     {currentWorkout.sections.map((sec, secIdx) => {
                       const completedCountInSec = sec.exerciseIndices.filter(idx => {
-                        const ex = currentWorkout.exercises[idx];
-                        return ex && completedDrills[`${selectedDayNumber}_${ex.id || ex.name}_${idx}`];
+                        const ex = effectiveHomeExercises[idx];
+                        return ex && (completedDrills[`${selectedDayNumber}_${ex.id || ex.name}_${idx}`] || completedExerciseIdSet.has(String(ex.id || "")));
                       }).length;
                       const isCurrentSection = sec.exerciseIndices.includes(activeExerciseIndex);
 
@@ -1492,17 +1602,17 @@ export default function HomeWorkoutChallengeView() {
                           }}
                           className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-2 border ${
                             isCurrentSection
-                              ? "bg-red-50 border-red-300 text-red-700"
-                              : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300"
+                              ? "bg-[#E53935]/15 border-[#E53935]/50 text-[#FF8A80]"
+                              : "bg-[#18181D] border-neutral-800 text-neutral-300 hover:border-neutral-600"
                           }`}
                         >
                           <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold ${
-                            isCurrentSection ? "bg-red-600 text-white" : "bg-slate-200 text-slate-700"
+                            isCurrentSection ? "bg-[#E53935] text-white" : "bg-black text-neutral-400"
                           }`}>
                             SEC {secIdx + 1}
                           </span>
                           <span>{sec.title || sec.name}</span>
-                          <span className="text-[10px] font-mono text-slate-400">
+                          <span className="text-[10px] font-mono text-neutral-400">
                             ({completedCountInSec}/{sec.exerciseIndices.length})
                           </span>
                         </button>
@@ -1513,13 +1623,13 @@ export default function HomeWorkoutChallengeView() {
               )}
 
               {/* Built-in Interval Rest & Work Timer Bar */}
-              <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-3xl shadow-sm flex flex-col md:flex-row items-center justify-between gap-5 sticky top-2 z-20 backdrop-blur-md bg-slate-900/95 border border-slate-800">
+              <div className="bg-[#0B0B0F] text-white p-5 sm:p-6 rounded-3xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 sticky top-2 z-20 backdrop-blur-md border border-neutral-800">
                 <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-start">
-                  <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase text-slate-300">
-                    <Clock className="w-4 h-4 text-red-500" />
+                  <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase text-neutral-300">
+                    <Clock className="w-4 h-4 text-[#E53935]" />
                     <span>Interval Timer</span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                      isTimerRunning ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-slate-800 text-slate-400"
+                      isTimerRunning ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "bg-[#18181D] text-neutral-400 border border-neutral-800"
                     }`}>
                       {isTimerRunning ? "Running" : "Ready"}
                     </span>
@@ -1532,7 +1642,7 @@ export default function HomeWorkoutChallengeView() {
 
                 {/* Preset Timer Buttons & Controls */}
                 <div className="flex items-center gap-2 flex-wrap justify-center w-full md:w-auto">
-                  <div className="flex items-center gap-1.5 bg-slate-800/80 p-1 rounded-xl">
+                  <div className="flex items-center gap-1.5 bg-[#18181D] border border-neutral-800 p-1 rounded-xl">
                     {[30, 45, 60, 90].map((sec) => (
                       <button
                         key={sec}
@@ -1540,8 +1650,8 @@ export default function HomeWorkoutChallengeView() {
                         onClick={() => startTimer(sec)}
                         className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
                           timerInitial === sec && isTimerRunning 
-                            ? "bg-red-600 text-white shadow-xs" 
-                            : "text-slate-300 hover:bg-slate-700 hover:text-white"
+                            ? "bg-[#E53935] text-white shadow-xs" 
+                            : "text-neutral-300 hover:bg-neutral-800 hover:text-white"
                         }`}
                       >
                         {sec}s
@@ -1553,7 +1663,7 @@ export default function HomeWorkoutChallengeView() {
                     <button
                       type="button"
                       onClick={stopTimer}
-                      className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
+                      className="px-4 py-2 bg-[#D4AF37] hover:bg-[#F4D06F] text-black rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
                     >
                       Pause
                     </button>
@@ -1561,7 +1671,7 @@ export default function HomeWorkoutChallengeView() {
                     <button
                       type="button"
                       onClick={() => startTimer(timerSeconds || 45)}
-                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition shadow-xs"
+                      className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition shadow-xs"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       <span>Start</span>
@@ -1571,7 +1681,7 @@ export default function HomeWorkoutChallengeView() {
                   <button
                     type="button"
                     onClick={resetTimer}
-                    className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl cursor-pointer transition"
+                    className="p-2 bg-[#18181D] border border-neutral-800 hover:bg-neutral-800 text-neutral-300 rounded-xl cursor-pointer transition"
                     title="Reset Timer"
                   >
                     <RotateCcw className="w-4 h-4" />
@@ -1582,7 +1692,7 @@ export default function HomeWorkoutChallengeView() {
               {/* Single-Exercise Workout Player */}
               <div id="home-workout-player-section" className="max-w-4xl mx-auto w-full pt-2">
                 {(() => {
-                  const playerExercises = currentWorkout.exercises.map((rawEx, exIdx) => {
+                  const playerExercises = effectiveHomeExercises.map((rawEx: any, exIdx: number) => {
                     const ex = userSwappedDrills[`${selectedDayNumber}_${exIdx}`] || rawEx;
                     const auth = resolveAuthenticExercise(ex.name, ex.gifUrl, ex.workoutType);
                     const currentSecIdx = currentWorkout.sections?.findIndex(s => s.exerciseIndices.includes(exIdx)) ?? -1;
@@ -1606,14 +1716,14 @@ export default function HomeWorkoutChallengeView() {
                   return (
                     <SequentialWorkoutPlayer
                       exercises={playerExercises}
-                      workoutTitle={currentWorkout.title}
+                      workoutTitle={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
                       subtitle={`Day ${selectedDayNumber} of 180`}
                       workoutKey={`home-${selectedDayNumber}-${selectedTrack}`}
                       activeIndex={activeExerciseIndex}
                       onActiveIndexChange={setActiveExerciseIndex}
                       onCompleteWorkout={() => handleToggleWorkoutComplete(selectedDayNumber)}
                       completeWorkoutLabel={`Finish Day ${selectedDayNumber} Workout`}
-                      isWorkoutCompleted={state.completedDays.includes(selectedDayNumber)}
+                      isWorkoutCompleted={state.completedDays.includes(selectedDayNumber) || isDayCompleted}
                       onReturnToSummary={() => {
                         setActiveExerciseIndex(0);
                         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1621,7 +1731,7 @@ export default function HomeWorkoutChallengeView() {
                       renderHeaderActions={(item, exIdx) => {
                         const rawEx = item.rawExercise;
                         const drillKey = `${selectedDayNumber}_${rawEx.id || rawEx.name}_${exIdx}`;
-                        const isCompleted = !!completedDrills[drillKey];
+                        const isCompleted = !!completedDrills[drillKey] || completedExerciseIdSet.has(String(rawEx.id || drillKey));
                         const restSecs = parseRestSeconds(rawEx.restPeriod);
                         return (
                           <>
@@ -1646,7 +1756,7 @@ export default function HomeWorkoutChallengeView() {
 
                             <button
                               type="button"
-                              onClick={() => toggleDrillComplete(drillKey)}
+                              onClick={() => toggleDrillComplete(drillKey, { id: rawEx.id || drillKey, name: rawEx.name })}
                               className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer touch-manipulation border ${
                                 isCompleted
                                   ? "bg-emerald-600 border-emerald-500 text-white"
@@ -1663,6 +1773,27 @@ export default function HomeWorkoutChallengeView() {
                   );
                 })()}
               </div>
+
+              {/* Dedicated Combined Cardio Protocol Block */}
+              {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
+                <div className="bg-[#121216] border border-[#D4AF37]/35 rounded-3xl p-5 sm:p-6 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono font-black uppercase tracking-wider text-[#D4AF37] flex items-center gap-1.5">
+                      <Footprints className="w-4 h-4 text-[#E53935]" />
+                      Combined Session Cardio Finisher
+                    </span>
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-black border border-neutral-800 text-neutral-200">
+                      {resolvedSchedule.cardioPlan.durationMinutes} Mins • {resolvedSchedule.cardioPlan.targetZone}
+                    </span>
+                  </div>
+                  <h3 className="text-base sm:text-lg font-black text-white uppercase">
+                    {resolvedSchedule.cardioPlan.title}
+                  </h3>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    {resolvedSchedule.cardioPlan.notes}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1681,37 +1812,37 @@ export default function HomeWorkoutChallengeView() {
       {/* ---------------------------------------------------- */}
       {activeTab === "cardio" && (
         <div className="space-y-6">
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-6">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
-                <span className="text-xs font-mono font-bold text-blue-600 uppercase">
+                <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
                   Bi-Weekly Aerobic Pillar
                 </span>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase">
+                <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
                   5 Kilometer Run or Walk Tracker
                 </h2>
-                <p className="text-xs text-slate-500 max-w-xl font-medium mt-1">
+                <p className="text-xs text-neutral-400 max-w-xl font-medium mt-1">
                   Complete a 5 KM session twice per week. Choose either a brisk walk or an aerobic run according to your current stamina.
                 </p>
               </div>
 
-              <div className="p-3 bg-blue-50 border border-blue-200 rounded-2xl text-center">
-                <span className="text-[10px] font-mono font-bold text-blue-700 uppercase block">Total Distance Logged</span>
-                <span className="text-xl font-black text-blue-900 font-mono">
+              <div className="p-3 bg-[#18181D] border border-neutral-800 rounded-2xl text-center">
+                <span className="text-[10px] font-mono font-bold text-[#D4AF37] uppercase block">Total Distance Logged</span>
+                <span className="text-xl font-black text-white font-mono">
                   {totalCompletedCardio * 5} KM
                 </span>
               </div>
             </div>
 
             {/* Log Cardio Form */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-              <h3 className="text-xs font-black uppercase text-slate-900">
+            <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-4">
+              <h3 className="text-xs font-black uppercase text-white">
                 Log 5 KM Session for Day {selectedDayNumber}
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-700">Cardio Modality</label>
+                  <label className="text-[11px] font-bold text-neutral-300">Cardio Modality</label>
                   <div className="grid grid-cols-2 gap-1.5">
                     {(["5 KM Walk", "5 KM Run"] as const).map((t) => (
                       <button
@@ -1720,8 +1851,8 @@ export default function HomeWorkoutChallengeView() {
                         onClick={() => setCardioType(t)}
                         className={`p-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
                           cardioType === t 
-                            ? "bg-blue-600 text-white border-blue-600" 
-                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                            ? "bg-[#E53935] text-white border-[#E53935]" 
+                            : "bg-[#0B0B0F] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                         }`}
                       >
                         {t}
@@ -1731,32 +1862,32 @@ export default function HomeWorkoutChallengeView() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-700">Duration (Minutes)</label>
+                  <label className="text-[11px] font-bold text-neutral-300">Duration (Minutes)</label>
                   <input
                     type="number"
                     min={15}
                     max={120}
                     value={cardioDuration || ""}
                     onChange={(e) => setCardioDuration(parseInt(e.target.value) || 0)}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full p-2.5 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-bold focus:ring-2 focus:ring-[#E53935] outline-none"
                     placeholder="e.g. 42"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-700">Notes / Elevation</label>
+                  <label className="text-[11px] font-bold text-neutral-300">Notes / Elevation</label>
                   <input
                     type="text"
                     value={cardioNotes}
                     onChange={(e) => setCardioNotes(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full p-2.5 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-bold focus:ring-2 focus:ring-[#E53935] outline-none"
                     placeholder="e.g. Felt great, outdoor brisk pace"
                   />
                 </div>
               </div>
 
               {cardioSuccessMsg && (
-                <p className="text-xs font-bold text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200">
+                <p className="text-xs font-bold text-emerald-300 bg-emerald-500/10 p-2.5 rounded-xl border border-emerald-500/30">
                   {cardioSuccessMsg}
                 </p>
               )}
@@ -1764,7 +1895,7 @@ export default function HomeWorkoutChallengeView() {
               <button
                 type="button"
                 onClick={handleLogCardio}
-                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+                className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Save 5 KM Completion</span>
@@ -1773,25 +1904,25 @@ export default function HomeWorkoutChallengeView() {
 
             {/* Previous Cardio Logs List */}
             <div className="space-y-3">
-              <span className="text-xs font-extrabold text-slate-900 uppercase">
+              <span className="text-xs font-extrabold text-white uppercase">
                 Completed 5 KM Sessions ({state.cardioLogs.length})
               </span>
 
               {state.cardioLogs.length === 0 ? (
-                <p className="text-xs text-slate-400 italic">No cardio sessions logged yet. Complete your first 5 KM walk or run today!</p>
+                <p className="text-xs text-neutral-500 italic">No cardio sessions logged yet. Complete your first 5 KM walk or run today!</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {state.cardioLogs.map((log, idx) => (
-                    <div key={idx} className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-1">
+                    <div key={idx} className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-blue-700 font-mono">{log.type}</span>
-                        <span className="text-[10px] font-mono text-slate-400">{log.date}</span>
+                        <span className="text-xs font-bold text-[#D4AF37] font-mono">{log.type}</span>
+                        <span className="text-[10px] font-mono text-neutral-400">{log.date}</span>
                       </div>
-                      <p className="text-xs text-slate-900 font-bold">
+                      <p className="text-xs text-white font-bold">
                         Day {log.dayNumber} • {log.durationMinutes} Minutes
                       </p>
                       {log.notes && (
-                        <p className="text-[11px] text-slate-500 italic leading-snug">"{log.notes}"</p>
+                        <p className="text-[11px] text-neutral-400 italic leading-snug">"{log.notes}"</p>
                       )}
                     </div>
                   ))}
@@ -1808,33 +1939,33 @@ export default function HomeWorkoutChallengeView() {
       {/* ---------------------------------------------------- */}
       {activeTab === "calendar" && (
         <div className="space-y-6">
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-6">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-6">
             <div>
-              <span className="text-xs font-mono font-bold text-red-600 uppercase">
+              <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
                 26-Week Progressive Blueprint
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase">
+              <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
                 180 Day Weekly Schedule
               </h2>
-              <p className="text-xs text-slate-500 max-w-xl font-medium mt-1">
-                Every 7-day cycle features progressive bodyweight training, 2 scheduled 5 KM cardio sessions, and active joint recovery.
+              <p className="text-xs text-neutral-400 max-w-xl font-medium mt-1">
+                Every 7-day cycle features progressive bodyweight training, scheduled cardio sessions, and active joint recovery.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-7 gap-3">
               {[
-                { day: "Day 1", focus: "Full Body Strength", type: "Bodyweight", color: "bg-red-50 border-red-200 text-red-900" },
-                { day: "Day 2", focus: "Core & Posture", type: "Isometrics", color: "bg-purple-50 border-purple-200 text-purple-900" },
-                { day: "Day 3", focus: "5 KM Run or Walk", type: "Cardio", color: "bg-blue-50 border-blue-200 text-blue-900" },
-                { day: "Day 4", focus: "Upper Body Push", type: "Calisthenics", color: "bg-amber-50 border-amber-200 text-amber-900" },
-                { day: "Day 5", focus: "Lower Body Stamina", type: "Legs & Glutes", color: "bg-rose-50 border-rose-200 text-rose-900" },
-                { day: "Day 6", focus: "5 KM Run or Walk", type: "Cardio", color: "bg-blue-50 border-blue-200 text-blue-900" },
-                { day: "Day 7", focus: "Active Recovery", type: "Joint Reset", color: "bg-emerald-50 border-emerald-200 text-emerald-900" }
+                { day: "Day 1", focus: "Full Body Strength", type: "Bodyweight", accent: "border-[#E53935]/40 text-[#FF8A80]" },
+                { day: "Day 2", focus: "Core & Posture", type: "Isometrics", accent: "border-[#D4AF37]/40 text-[#F4D06F]" },
+                { day: "Day 3", focus: "5 KM Run or Walk", type: "Cardio", accent: "border-sky-500/40 text-sky-300" },
+                { day: "Day 4", focus: "Upper Body Push", type: "Calisthenics", accent: "border-[#D4AF37]/40 text-[#F4D06F]" },
+                { day: "Day 5", focus: "Lower Body Stamina", type: "Legs & Glutes", accent: "border-[#E53935]/40 text-[#FF8A80]" },
+                { day: "Day 6", focus: "5 KM Run or Walk", type: "Cardio", accent: "border-sky-500/40 text-sky-300" },
+                { day: "Day 7", focus: "Active Recovery", type: "Joint Reset", accent: "border-emerald-500/40 text-emerald-300" }
               ].map((item, idx) => (
-                <div key={idx} className={`p-4 rounded-2xl border ${item.color} space-y-2 flex flex-col justify-between`}>
+                <div key={idx} className={`p-4 rounded-2xl border bg-[#18181D] ${item.accent} space-y-2 flex flex-col justify-between`}>
                   <div>
                     <span className="text-[10px] font-mono font-extrabold uppercase block">{item.day}</span>
-                    <h4 className="text-xs font-black mt-1">{item.focus}</h4>
+                    <h4 className="text-xs font-black text-white mt-1">{item.focus}</h4>
                   </div>
                   <span className="text-[9px] font-mono uppercase font-bold opacity-80">{item.type}</span>
                 </div>
@@ -1842,15 +1973,15 @@ export default function HomeWorkoutChallengeView() {
             </div>
 
             {/* Quick 180-Day Grid Navigator */}
-            <div className="space-y-3 pt-4 border-t border-slate-100">
+            <div className="space-y-3 pt-4 border-t border-neutral-800">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-slate-900 uppercase">
+                <span className="text-xs font-extrabold text-white uppercase">
                   Quick Day Jumper (1 to 180)
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">Click any day to inspect</span>
+                <span className="text-[10px] font-mono text-neutral-400">Click any day to inspect</span>
               </div>
 
-              <div className="grid grid-cols-6 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1.5 max-h-64 overflow-y-auto p-1 bg-slate-50 rounded-2xl border border-slate-200">
+              <div className="grid grid-cols-6 sm:grid-cols-10 md:grid-cols-15 lg:grid-cols-20 gap-1.5 max-h-64 overflow-y-auto p-2 bg-[#0B0B0F] rounded-2xl border border-neutral-800">
                 {Array.from({ length: 180 }, (_, i) => i + 1).map((d) => {
                   const isDone = state.completedDays.includes(d);
                   const isSelected = selectedDayNumber === d;
@@ -1863,10 +1994,10 @@ export default function HomeWorkoutChallengeView() {
                       }}
                       className={`h-8 rounded-lg text-[10px] font-mono font-bold transition flex items-center justify-center cursor-pointer ${
                         isSelected
-                          ? "bg-slate-900 text-white ring-2 ring-red-500"
+                          ? "bg-[#E53935] text-white ring-2 ring-[#D4AF37]"
                           : isDone
                           ? "bg-emerald-600 text-white"
-                          : "bg-white text-slate-700 hover:bg-slate-200 border border-slate-200/60"
+                          : "bg-[#18181D] text-neutral-300 hover:bg-neutral-800 border border-neutral-800"
                       }`}
                     >
                       {d}
@@ -1893,57 +2024,57 @@ export default function HomeWorkoutChallengeView() {
             onToggle={handleToggleLifestyle}
           />
 
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-6">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-6">
             <div>
-              <span className="text-xs font-mono font-bold text-amber-600 uppercase">
+              <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
                 Lifestyle Discipline Desk
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase">
-                The Science of the 7:30 PM Cut-off & Daily Protocols
+              <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
+                The Science of the 7:30 PM Cut-off &amp; Daily Protocols
               </h2>
-              <p className="text-xs text-slate-500 max-w-xl font-medium mt-1">
+              <p className="text-xs text-neutral-400 max-w-xl font-medium mt-1">
                 Exercise alone is not enough. Locking in simple, actionable daily lifestyle routines accelerates metabolic recovery, digestion, and fat oxidation.
               </p>
             </div>
 
             {/* In-Depth Educational Breakdown */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-black text-xs uppercase">
-                  <Clock className="w-4 h-4 text-amber-600" />
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <div className="flex items-center gap-2 text-white font-black text-xs uppercase">
+                  <Clock className="w-4 h-4 text-[#D4AF37]" />
                   <span>Why Stop Eating by 7:30 PM?</span>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-neutral-400 leading-relaxed">
                   Digesting large meals requires significant blood flow and elevates core body temperature. By cutting off calories at 7:30 PM, your digestive system rests before sleep, allowing the pituitary gland to release maximum Human Growth Hormone (HGH) for cellular repair and fat mobilization.
                 </p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-black text-xs uppercase">
-                  <Footprints className="w-4 h-4 text-emerald-600" />
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <div className="flex items-center gap-2 text-white font-black text-xs uppercase">
+                  <Footprints className="w-4 h-4 text-emerald-400" />
                   <span>The 15-Minute Post-Meal Thermal Walk</span>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-neutral-400 leading-relaxed">
                   Walking lightly immediately after dinner activates GLUT-4 glucose transporters in muscle tissue independently of insulin. This prevents sharp blood sugar spikes, clears post-dinner lethargy, and naturally burns an additional 80-120 kcal per day.
                 </p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-black text-xs uppercase">
-                  <Droplets className="w-4 h-4 text-cyan-600" />
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <div className="flex items-center gap-2 text-white font-black text-xs uppercase">
+                  <Droplets className="w-4 h-4 text-cyan-400" />
                   <span>3 Liters Clean Hydration Protocol</span>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-neutral-400 leading-relaxed">
                   Muscles are approximately 75% water. Proper daily hydration lubricates articular cartilage, improves electrolyte conduction for bodyweight strength sets, and enhances kidney filtration of metabolic waste.
                 </p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-black text-xs uppercase">
-                  <Moon className="w-4 h-4 text-indigo-600" />
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <div className="flex items-center gap-2 text-white font-black text-xs uppercase">
+                  <Moon className="w-4 h-4 text-[#D4AF37]" />
                   <span>7 to 8 Hours Dark Room Recovery</span>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-neutral-400 leading-relaxed">
                   Central nervous system (CNS) fatigue from daily push-ups and cardio accumulates without deep sleep. Keep your room dark, minimize blue light 60 minutes prior to bed, and let sleep handle the physical transformation.
                 </p>
               </div>
@@ -1958,22 +2089,22 @@ export default function HomeWorkoutChallengeView() {
       {/* ---------------------------------------------------- */}
       {activeTab === "nutrition" && (
         <div className="space-y-6">
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-8">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-8">
             <div>
-              <span className="text-xs font-mono font-bold text-emerald-600 uppercase">
-                Fuel & Recovery Nutrition
+              <span className="text-xs font-mono font-bold text-emerald-400 uppercase">
+                Fuel &amp; Recovery Nutrition
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase">
+              <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
                 Home Challenge Nutrition Guide
               </h2>
-              <p className="text-xs text-slate-500 max-w-xl font-medium mt-1">
+              <p className="text-xs text-neutral-400 max-w-xl font-medium mt-1">
                 Prioritize nutrient-dense whole foods and adequate protein rather than crash diets.
               </p>
             </div>
 
             {/* Whole Foods Priority Showcase */}
             <div className="space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-900 tracking-wider">
+              <h3 className="text-xs font-black uppercase text-white tracking-wider">
                 What to Prioritize (Whole Food Staples):
               </h3>
               
@@ -1988,10 +2119,10 @@ export default function HomeWorkoutChallengeView() {
                   { name: "Green Vegetables", role: "Micronutrients & Fiber", icon: "🥦" },
                   { name: "Fresh Fruits & Water", role: "Hydration & Antioxidants", icon: "🍎" }
                 ].map((item, idx) => (
-                  <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                  <div key={idx} className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
                     <span className="text-xl">{item.icon}</span>
-                    <p className="text-xs font-bold text-slate-900">{item.name}</p>
-                    <span className="text-[10px] font-mono text-slate-500 block">{item.role}</span>
+                    <p className="text-xs font-bold text-white">{item.name}</p>
+                    <span className="text-[10px] font-mono text-neutral-400 block">{item.role}</span>
                   </div>
                 ))}
               </div>
@@ -1999,44 +2130,44 @@ export default function HomeWorkoutChallengeView() {
 
             {/* Goal-Specific Nutrition Matrix */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-xs font-black uppercase text-red-600 font-mono">Fat Loss Protocol</span>
-                <h4 className="text-sm font-bold text-slate-900">Moderate Deficit + High Protein</h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <span className="text-xs font-black uppercase text-[#E53935] font-mono">Fat Loss Protocol</span>
+                <h4 className="text-sm font-bold text-white">Moderate Deficit + High Protein</h4>
+                <p className="text-xs text-neutral-400 leading-relaxed">
                   Focus on high-volume fibrous vegetables, lean poultry/fish, and cut all liquid sugars. Stop eating at 7:30 PM.
                 </p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-xs font-black uppercase text-blue-600 font-mono">Muscle Building Protocol</span>
-                <h4 className="text-sm font-bold text-slate-900">Slight Surplus + Nutrient Density</h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <span className="text-xs font-black uppercase text-[#D4AF37] font-mono">Muscle Building Protocol</span>
+                <h4 className="text-sm font-bold text-white">Slight Surplus + Nutrient Density</h4>
+                <p className="text-xs text-neutral-400 leading-relaxed">
                   Add clean energy sources like oats, yam, plantain, and whole eggs. Ensure at least 1.6g protein per kg of bodyweight.
                 </p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <span className="text-xs font-black uppercase text-emerald-600 font-mono">General Fitness Protocol</span>
-                <h4 className="text-sm font-bold text-slate-900">Balanced Home Plate Ratio</h4>
-                <p className="text-xs text-slate-600 leading-relaxed">
+              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2">
+                <span className="text-xs font-black uppercase text-emerald-400 font-mono">General Fitness Protocol</span>
+                <h4 className="text-sm font-bold text-white">Balanced Home Plate Ratio</h4>
+                <p className="text-xs text-neutral-400 leading-relaxed">
                   Plate breakdown: 1/2 vegetables and salad, 1/4 quality protein, 1/4 complex carbohydrate. Drink 3L water daily.
                 </p>
               </div>
             </div>
 
             {/* Things to Limit / Avoid Section */}
-            <div className="bg-red-50/60 border border-red-200 rounded-3xl p-6 space-y-3">
+            <div className="bg-[#E53935]/10 border border-[#E53935]/30 rounded-3xl p-6 space-y-3">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-red-600" />
-                <h3 className="text-sm font-black uppercase text-red-900 tracking-tight">
+                <AlertTriangle className="w-5 h-5 text-[#E53935]" />
+                <h3 className="text-sm font-black uppercase text-white tracking-tight">
                   Things To Limit (General Lifestyle Guidance)
                 </h3>
               </div>
-              <p className="text-xs text-red-800/90 leading-relaxed">
+              <p className="text-xs text-neutral-300 leading-relaxed">
                 Rather than extreme medical restrictions, we recommend systematically minimizing these items to maximize your 180-day transformation:
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-slate-700">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
                 {[
                   "Excessive sugary sodas, juices & energy drinks",
                   "Excessive alcohol intake",
@@ -2047,9 +2178,9 @@ export default function HomeWorkoutChallengeView() {
                   "Very large, heavy meals late at night",
                   "Extremely restrictive or unsustainable crash diets"
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2 bg-white/80 p-2.5 rounded-xl border border-red-100">
-                    <X className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                    <span className="font-medium text-xs text-slate-800">{item}</span>
+                  <div key={idx} className="flex items-center gap-2 bg-[#0B0B0F] p-2.5 rounded-xl border border-neutral-800">
+                    <X className="w-3.5 h-3.5 text-[#E53935] shrink-0" />
+                    <span className="font-medium text-xs text-neutral-200">{item}</span>
                   </div>
                 ))}
               </div>
@@ -2064,19 +2195,19 @@ export default function HomeWorkoutChallengeView() {
       {/* ---------------------------------------------------- */}
       {activeTab === "progress" && (
         <div className="space-y-6">
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-8">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-8">
             <div>
-              <span className="text-xs font-mono font-bold text-amber-600 uppercase">
-                Trajectory & Badges
+              <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
+                Trajectory &amp; Badges
               </span>
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase">
-                Milestone Achievements & Checkpoints
+              <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
+                Milestone Achievements &amp; Checkpoints
               </h2>
             </div>
 
             {/* Badges Grid */}
             <div className="space-y-3">
-              <h3 className="text-xs font-black uppercase text-slate-900">Challenge Milestone Badges:</h3>
+              <h3 className="text-xs font-black uppercase text-white">Challenge Milestone Badges:</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {HOME_MILESTONE_BADGES.map((b) => {
                   const isUnlocked = state.achievements.includes(b.id);
@@ -2085,18 +2216,18 @@ export default function HomeWorkoutChallengeView() {
                       key={b.id} 
                       className={`p-4 rounded-2xl border space-y-2 text-center transition ${
                         isUnlocked 
-                          ? "bg-amber-50/60 border-amber-300 text-slate-900 shadow-xs" 
-                          : "bg-slate-50 border-slate-200 text-slate-400 opacity-60"
+                          ? "bg-[#18181D] border-[#D4AF37]/50 text-white shadow-xs" 
+                          : "bg-[#0B0B0F] border-neutral-800 text-neutral-500 opacity-60"
                       }`}
                     >
                       <div className={`h-10 w-10 mx-auto rounded-xl flex items-center justify-center font-bold ${
-                        isUnlocked ? "bg-amber-500 text-white" : "bg-slate-200 text-slate-400"
+                        isUnlocked ? "bg-[#D4AF37] text-black" : "bg-neutral-800 text-neutral-500"
                       }`}>
                         <Trophy className="w-5 h-5" />
                       </div>
                       <div>
                         <h4 className="text-xs font-black">{b.name}</h4>
-                        <span className="text-[10px] font-mono">{b.requirement}</span>
+                        <span className="text-[10px] font-mono text-neutral-400">{b.requirement}</span>
                       </div>
                     </div>
                   );
@@ -2105,11 +2236,11 @@ export default function HomeWorkoutChallengeView() {
             </div>
 
             {/* Weigh-in Tracker */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+            <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div>
-                  <h3 className="text-xs font-black uppercase text-slate-900">Log Current Bodyweight</h3>
-                  <span className="text-[11px] text-slate-500">Record a weekly weigh-in to monitor body composition changes.</span>
+                  <h3 className="text-xs font-black uppercase text-white">Log Current Bodyweight</h3>
+                  <span className="text-[11px] text-neutral-400">Record a weekly weigh-in to monitor body composition changes.</span>
                 </div>
 
                 <div className="flex gap-2 w-full sm:w-auto">
@@ -2118,12 +2249,12 @@ export default function HomeWorkoutChallengeView() {
                     step="0.1"
                     value={newWeightInput}
                     onChange={(e) => setNewWeightInput(e.target.value)}
-                    className="p-2 rounded-xl border border-slate-200 bg-white text-xs font-bold w-28 focus:ring-2 focus:ring-red-500 outline-none"
+                    className="p-2 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-bold w-28 focus:ring-2 focus:ring-[#E53935] outline-none"
                     placeholder="Weight (kg)"
                   />
                   <button
                     onClick={handleAddWeightLog}
-                    className="px-4 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl cursor-pointer"
+                    className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-bold rounded-xl cursor-pointer"
                   >
                     Log Weight
                   </button>
@@ -2132,11 +2263,11 @@ export default function HomeWorkoutChallengeView() {
 
               {state.weightLogs.length > 0 && (
                 <div className="space-y-1 pt-2">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase font-bold">Recent Weigh-Ins:</span>
+                  <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold">Recent Weigh-Ins:</span>
                   <div className="flex flex-wrap gap-2">
                     {state.weightLogs.slice(0, 8).map((log, i) => (
-                      <span key={i} className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800">
-                        {log.date}: <strong className="text-red-600">{log.weight} kg</strong>
+                      <span key={i} className="px-2.5 py-1 bg-[#0B0B0F] border border-neutral-800 rounded-lg text-xs font-mono font-bold text-neutral-200">
+                        {log.date}: <strong className="text-[#E53935]">{log.weight} kg</strong>
                       </span>
                     ))}
                   </div>
@@ -2144,17 +2275,17 @@ export default function HomeWorkoutChallengeView() {
               )}
             </div>
 
-            {/* Day 180 Final Completion Congratulatory Screen (Unlocks at Day 180 or 100% completion) */}
+            {/* Day 180 Final Completion Congratulatory Screen */}
             {totalCompletedWorkouts >= 180 && (
-              <div className="p-8 rounded-3xl bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 text-slate-900 shadow-xl space-y-4 text-center">
-                <Trophy className="w-16 h-16 mx-auto text-white drop-shadow-md" />
-                <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
+              <div className="p-8 rounded-3xl bg-gradient-to-br from-[#D4AF37] via-amber-500 to-[#E53935] text-black shadow-xl space-y-4 text-center">
+                <Trophy className="w-16 h-16 mx-auto text-black drop-shadow-md" />
+                <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-black">
                   180 Day Transformation Conquered!
                 </h3>
-                <p className="text-sm font-medium text-amber-950 max-w-xl mx-auto leading-relaxed">
+                <p className="text-sm font-medium text-neutral-900 max-w-xl mx-auto leading-relaxed">
                   Congratulations! You have completed all 180 days of the Sovereign Home Workout Challenge. You have built enduring strength, cardiovascular stamina, and unbreakable daily lifestyle habits.
                 </p>
-                <div className="inline-flex gap-4 bg-white/90 p-4 rounded-2xl font-mono text-xs font-black">
+                <div className="inline-flex gap-4 bg-black/90 text-white p-4 rounded-2xl font-mono text-xs font-black">
                   <span>180 Workouts</span>
                   <span>•</span>
                   <span>{totalCompletedCardio * 5} KM Logged</span>
@@ -2173,27 +2304,27 @@ export default function HomeWorkoutChallengeView() {
       {/* ---------------------------------------------------- */}
       {activeTab === "admin" && isAdmin && (
         <div className="space-y-6">
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs space-y-6">
+          <div className="bg-[#121216] p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-6">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center font-bold">
+              <div className="h-10 w-10 rounded-2xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 flex items-center justify-center font-bold">
                 <Shield className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-xs font-mono font-bold text-red-600 uppercase">Administrator Operations</span>
-                <h2 className="text-xl font-black text-slate-900 uppercase">
-                  Home Workout GIF & Exercise Asset Manager
+                <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">Administrator Operations</span>
+                <h2 className="text-xl font-black text-white uppercase">
+                  Home Workout GIF &amp; Exercise Asset Manager
                 </h2>
               </div>
             </div>
 
-            <form onSubmit={handleAdminSaveMedia} className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+            <form onSubmit={handleAdminSaveMedia} className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Target Home Movement</label>
+                  <label className="text-xs font-bold text-neutral-300">Target Home Movement</label>
                   <select
                     value={adminSelectedExerciseKey}
                     onChange={(e) => setAdminSelectedExerciseKey(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none cursor-pointer"
+                    className="w-full p-2.5 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-bold focus:ring-2 focus:ring-[#E53935] outline-none cursor-pointer"
                   >
                     {Object.values(HOME_EXERCISES_CATALOG).map((ex) => (
                       <option key={ex.id} value={ex.id}>
@@ -2204,7 +2335,7 @@ export default function HomeWorkoutChallengeView() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Media Type</label>
+                  <label className="text-xs font-bold text-neutral-300">Media Type</label>
                   <div className="grid grid-cols-2 gap-2">
                     {(["image", "video"] as const).map((t) => (
                       <button
@@ -2213,8 +2344,8 @@ export default function HomeWorkoutChallengeView() {
                         onClick={() => setAdminMediaType(t)}
                         className={`p-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
                           adminMediaType === t 
-                            ? "bg-slate-900 text-white border-slate-900" 
-                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                            ? "bg-[#E53935] text-white border-[#E53935]" 
+                            : "bg-[#0B0B0F] text-neutral-300 border-neutral-800 hover:border-neutral-600"
                         }`}
                       >
                         {t === "image" ? "Animated GIF / Image" : "MP4 Video"}
@@ -2225,28 +2356,28 @@ export default function HomeWorkoutChallengeView() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Media URL (Giphy / Cloud Storage / CDN)</label>
+                <label className="text-xs font-bold text-neutral-300">Media URL (Giphy / Cloud Storage / CDN)</label>
                 <input
                   type="url"
                   value={adminMediaUrl}
                   onChange={(e) => setAdminMediaUrl(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono font-medium focus:ring-2 focus:ring-red-500 outline-none"
+                  className="w-full p-2.5 rounded-xl border border-neutral-800 bg-[#0B0B0F] text-white text-xs font-mono font-medium focus:ring-2 focus:ring-[#E53935] outline-none"
                   placeholder="https://media.giphy.com/media/.../giphy.gif"
                 />
               </div>
 
               {adminUploadStatus && (
-                <p className="text-xs font-bold text-blue-700 bg-blue-50 p-2.5 rounded-xl border border-blue-200">
+                <p className="text-xs font-bold text-[#F4D06F] bg-[#D4AF37]/10 p-2.5 rounded-xl border border-[#D4AF37]/30">
                   {adminUploadStatus}
                 </p>
               )}
 
               <button
                 type="submit"
-                className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+                className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm"
               >
                 <Upload className="w-4 h-4" />
-                <span>Save & Broadcast GIF Site-Wide</span>
+                <span>Save &amp; Broadcast GIF Site-Wide</span>
               </button>
             </form>
           </div>

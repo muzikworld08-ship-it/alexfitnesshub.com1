@@ -1,0 +1,389 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useApp } from "../context/AppContext";
+import { fetchWithFirebaseAuth } from "../lib/firebase";
+import {
+  ActivityType,
+  CompletedExerciseDoc,
+  MemberDailyRoutineDoc,
+  MemberEnrollmentDoc,
+  MemberWeeklyDayConfig,
+  MemberWeeklyScheduleDoc,
+  ProgramScheduleSlotDoc,
+  WeekdayKey,
+  recordMemberDailyRoutine,
+  recordMemberExerciseCompletion,
+  saveMemberEnrollment,
+  saveMemberWeeklySchedule,
+  subscribeMemberCompletedExercises,
+  subscribeMemberSchedule,
+  subscribeProgramSchedules,
+  type SubscribedMemberScheduleState
+} from "../services/firestoreScheduleSync";
+import {
+  CORE_PROGRAM_CATALOG,
+  getBrowserTimeZone,
+  normalizeCoreProgramId,
+  resolveDailySchedule,
+  toLocalDateKey,
+  type ResolvedDailySchedule
+} from "../services/universalSchedulingEngine";
+import { resolveAthleteTier } from "../utils/athleteContext";
+import { getDeletedExerciseIds, subscribeDeletedExerciseIds } from "../utils/deletedExercisesStore";
+import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
+
+export interface UseUniversalProgramScheduleOptions {
+  programId: string;
+  dayNumber?: number;
+  targetDate?: Date | string;
+  track?: string;
+  tier?: "beginner" | "intermediate" | "advanced";
+  allowFallbackDynamicExercises?: boolean;
+}
+
+export interface SaveWeeklyPreferencesInput {
+  selectedTrainingDays: WeekdayKey[];
+  trainingDaysPerWeek?: number;
+  weekdayOverrides?: Partial<Record<WeekdayKey, MemberWeeklyDayConfig>>;
+  dateOverrides?: Record<string, MemberWeeklyDayConfig>;
+  startDateKey?: string;
+  timeZone?: string;
+}
+
+function getTierKey(rawTier: string): "beginner" | "intermediate" | "advanced" {
+  const lower = String(rawTier || "").toLowerCase();
+  if (lower.includes("adv")) return "advanced";
+  if (lower.includes("inter")) return "intermediate";
+  return "beginner";
+}
+
+export function useUniversalProgramSchedule(options: UseUniversalProgramScheduleOptions) {
+  const { user, exercises } = useApp();
+  const canonicalId = normalizeCoreProgramId(options.programId);
+  const firestoreProgramKey = canonicalId === "home_180_women" ? "home_180" : canonicalId;
+
+  const catalogEntry = useMemo(
+    () => CORE_PROGRAM_CATALOG.find((p) => p.id === firestoreProgramKey) || CORE_PROGRAM_CATALOG[0],
+    [firestoreProgramKey]
+  );
+
+  const [scheduleOverrides, setScheduleOverrides] = useState<Record<string, any>>(() => getScheduleOverrides());
+  const [deletedExerciseIds, setDeletedExerciseIds] = useState<string[]>(() => getDeletedExerciseIds());
+  const [programSlots, setProgramSlots] = useState<Record<string, ProgramScheduleSlotDoc>>({});
+  const [memberState, setMemberState] = useState<SubscribedMemberScheduleState>({
+    enrollment: null,
+    weeklySchedule: null,
+    dailyRoutines: {}
+  });
+  const [completedExercisesList, setCompletedExercisesList] = useState<CompletedExerciseDoc[]>([]);
+  const [scheduleLoading, setScheduleLoading] = useState<boolean>(false);
+  const [savingPreferences, setSavingPreferences] = useState<boolean>(false);
+
+  useEffect(() => {
+    const unsub = subscribeScheduleOverrides((next) => {
+      setScheduleOverrides(next);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeDeletedExerciseIds((ids) => {
+      setDeletedExerciseIds(ids);
+    });
+    return () => unsub();
+  }, []);
+
+  // Real-time subscription to `programs/{programId}/schedules`
+  useEffect(() => {
+    if (!firestoreProgramKey) return;
+    const unsub = subscribeProgramSchedules(
+      firestoreProgramKey,
+      (slots) => {
+        setProgramSlots(slots);
+      },
+      (err) => {
+        console.warn("[useUniversalProgramSchedule] Program slot listener warning:", err.message);
+      }
+    );
+    return () => unsub();
+  }, [firestoreProgramKey]);
+
+  // Real-time subscriptions to member enrollment, weekly schedule, daily routines, and completed exercises
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid || !firestoreProgramKey) {
+      setMemberState({ enrollment: null, weeklySchedule: null, dailyRoutines: {} });
+      setCompletedExercisesList([]);
+      return;
+    }
+
+    let isMounted = true;
+    setScheduleLoading(true);
+
+    const unsubSchedule = subscribeMemberSchedule(
+      uid,
+      firestoreProgramKey,
+      (state) => {
+        if (!isMounted) return;
+        setMemberState(state);
+        setScheduleLoading(false);
+      },
+      (err) => {
+        console.warn("[useUniversalProgramSchedule] Member schedule listener warning:", err.message);
+        if (isMounted) setScheduleLoading(false);
+      }
+    );
+
+    const unsubCompleted = subscribeMemberCompletedExercises(
+      uid,
+      firestoreProgramKey,
+      (records) => {
+        if (!isMounted) return;
+        setCompletedExercisesList(records);
+      },
+      (err) => {
+        console.warn("[useUniversalProgramSchedule] Completed exercises listener warning:", err.message);
+      }
+    );
+
+    // One-time backend API fallback read if Firestore snapshot is empty/offline
+    (async () => {
+      try {
+        const res = await fetchWithFirebaseAuth(
+          `/api/member/schedule?programId=${encodeURIComponent(firestoreProgramKey)}`
+        );
+        if (res.ok && isMounted) {
+          const data = await res.json().catch(() => ({}));
+          if (data?.success && (data.enrollment || data.weeklySchedule)) {
+            setMemberState((prev) => ({
+              enrollment: prev.enrollment || (data.enrollment as MemberEnrollmentDoc | null) || null,
+              weeklySchedule: prev.weeklySchedule || (data.weeklySchedule as MemberWeeklyScheduleDoc | null) || null,
+              dailyRoutines: prev.dailyRoutines
+            }));
+          }
+        }
+      } catch {
+        // Offline or unauthenticated; real-time listener / local cache still applies
+      } finally {
+        if (isMounted) setScheduleLoading(false);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+      unsubSchedule();
+      unsubCompleted();
+    };
+  }, [user?.uid, firestoreProgramKey]);
+
+  const effectiveTier = useMemo(() => {
+    if (options.tier) return options.tier;
+    return getTierKey(resolveAthleteTier(user));
+  }, [options.tier, user]);
+
+  const effectiveTrack = useMemo(() => {
+    if (options.track) return options.track;
+    if (canonicalId === "home_180_women" || canonicalId === "women_confidence") return "women";
+    if (user?.gender?.toLowerCase() === "female") return "women";
+    return undefined;
+  }, [options.track, canonicalId, user?.gender]);
+
+  const resolvedSchedule: ResolvedDailySchedule = useMemo(() => {
+    return resolveDailySchedule({
+      programId: canonicalId === "home_180_women" ? "home_180" : canonicalId,
+      dayNumber: options.dayNumber,
+      targetDate: options.targetDate,
+      timeZone: getBrowserTimeZone(),
+      track: effectiveTrack,
+      tier: effectiveTier,
+      allExercises: exercises,
+      scheduleOverrides,
+      programSlots,
+      memberWeeklySchedule: memberState.weeklySchedule,
+      enrollment: memberState.enrollment,
+      deletedExerciseIds,
+      allowFallbackDynamicExercises: options.allowFallbackDynamicExercises
+    });
+  }, [
+    canonicalId,
+    options.dayNumber,
+    options.targetDate,
+    effectiveTrack,
+    effectiveTier,
+    exercises,
+    scheduleOverrides,
+    programSlots,
+    memberState.weeklySchedule,
+    memberState.enrollment,
+    deletedExerciseIds,
+    options.allowFallbackDynamicExercises
+  ]);
+
+  const todayRoutineDoc: MemberDailyRoutineDoc | null = useMemo(() => {
+    return memberState.dailyRoutines[resolvedSchedule.dateKey] || null;
+  }, [memberState.dailyRoutines, resolvedSchedule.dateKey]);
+
+  const isDayCompleted = Boolean(todayRoutineDoc?.completed);
+
+  const completedExerciseIdSet = useMemo(() => {
+    const ids = new Set<string>();
+    for (const rec of completedExercisesList) {
+      if (rec.dateKey === resolvedSchedule.dateKey && rec.exerciseId) {
+        ids.add(String(rec.exerciseId));
+      }
+    }
+    if (Array.isArray(todayRoutineDoc?.completedExerciseIds)) {
+      for (const id of todayRoutineDoc.completedExerciseIds) {
+        ids.add(String(id));
+      }
+    }
+    return ids;
+  }, [completedExercisesList, resolvedSchedule.dateKey, todayRoutineDoc]);
+
+  const saveWeeklySchedulePreferences = useCallback(
+    async (input: SaveWeeklyPreferencesInput): Promise<{ ok: boolean; error?: string }> => {
+      if (!user?.uid) {
+        return { ok: false, error: "Please sign in to save your personalized weekly schedule." };
+      }
+
+      setSavingPreferences(true);
+      try {
+        const tz = input.timeZone || getBrowserTimeZone();
+        const startDateKey =
+          input.startDateKey ||
+          memberState.enrollment?.startDateKey ||
+          toLocalDateKey(new Date(), tz);
+
+        const weeklyPayload: Omit<MemberWeeklyScheduleDoc, "userId" | "updatedAt"> = {
+          programId: firestoreProgramKey,
+          trainingDaysPerWeek:
+            input.trainingDaysPerWeek || Math.max(1, input.selectedTrainingDays.length),
+          selectedTrainingDays: input.selectedTrainingDays,
+          weekdayOverrides: input.weekdayOverrides || memberState.weeklySchedule?.weekdayOverrides || {},
+          dateOverrides: input.dateOverrides || memberState.weeklySchedule?.dateOverrides || {},
+          timeZone: tz,
+          updatedBy: user.email || user.uid
+        };
+
+        const enrollmentPayload: Omit<MemberEnrollmentDoc, "userId" | "updatedAt"> = {
+          programId: firestoreProgramKey,
+          startDateKey,
+          timeZone: tz,
+          track: effectiveTrack || effectiveTier,
+          status: memberState.enrollment?.status || "active",
+          totalDays: catalogEntry.totalDays
+        };
+
+        // Optimistically update local member state while Firestore write commits
+        setMemberState((prev) => ({
+          ...prev,
+          weeklySchedule: { userId: user.uid, ...weeklyPayload },
+          enrollment: { userId: user.uid, ...enrollmentPayload }
+        }));
+
+        const [weeklyRes, enrRes] = await Promise.all([
+          saveMemberWeeklySchedule(user.uid, weeklyPayload),
+          saveMemberEnrollment(user.uid, enrollmentPayload)
+        ]);
+
+        // Mirror via authenticated server route as redundancy
+        fetchWithFirebaseAuth("/api/member/schedule", {
+          method: "POST",
+          body: JSON.stringify({
+            programId: firestoreProgramKey,
+            weeklySchedule: weeklyPayload,
+            enrollment: enrollmentPayload
+          })
+        }).catch(() => {});
+
+        if (!weeklyRes.ok && !weeklyRes.pendingSync) {
+          return { ok: false, error: weeklyRes.error || enrRes.error || "Failed saving schedule." };
+        }
+        return { ok: true };
+      } catch (err: any) {
+        return { ok: false, error: err?.message || "Could not update schedule." };
+      } finally {
+        setSavingPreferences(false);
+      }
+    },
+    [
+      user?.uid,
+      user?.email,
+      firestoreProgramKey,
+      memberState.enrollment,
+      memberState.weeklySchedule,
+      effectiveTrack,
+      effectiveTier,
+      catalogEntry.totalDays
+    ]
+  );
+
+  // Explicit user completion action — NEVER invoke on mount
+  const recordCompletedDay = useCallback(
+    async (opts?: {
+      caloriesBurned?: number;
+      durationMinutes?: number;
+      completedExerciseIds?: string[];
+      dayNumber?: number;
+      title?: string;
+      activityType?: ActivityType;
+    }) => {
+      if (!user?.uid) return { ok: false, pendingSync: false, error: "Not authenticated" };
+      const targetDayNum = opts?.dayNumber || resolvedSchedule.dayNumber;
+      return recordMemberDailyRoutine(user.uid, {
+        programId: firestoreProgramKey,
+        dateKey: resolvedSchedule.dateKey,
+        dayNumber: targetDayNum,
+        cycleDay: resolvedSchedule.cycleDay,
+        activityType: opts?.activityType ?? resolvedSchedule.activityType,
+        title: opts?.title ?? resolvedSchedule.title,
+        completed: true,
+        completedAtIso: new Date().toISOString(),
+        caloriesBurned: opts?.caloriesBurned ?? 320,
+        durationMinutes: opts?.durationMinutes ?? 45,
+        completedExerciseIds: opts?.completedExerciseIds || Array.from(completedExerciseIdSet),
+        timeZone: getBrowserTimeZone()
+      });
+    },
+    [user?.uid, firestoreProgramKey, resolvedSchedule, completedExerciseIdSet]
+  );
+
+  // Explicit per-exercise completion action — NEVER invoke on mount
+  const recordCompletedExercise = useCallback(
+    async (ex: {
+      id: string;
+      name: string;
+      setsCompleted?: number;
+      repsCompleted?: string;
+      durationSeconds?: number;
+      dayNumber?: number;
+    }) => {
+      if (!user?.uid || !ex?.id) return { ok: false, pendingSync: false, error: "Not authenticated" };
+      return recordMemberExerciseCompletion(user.uid, {
+        programId: firestoreProgramKey,
+        dateKey: resolvedSchedule.dateKey,
+        dayNumber: ex.dayNumber || resolvedSchedule.dayNumber,
+        exerciseId: ex.id,
+        exerciseName: ex.name,
+        setsCompleted: ex.setsCompleted,
+        repsCompleted: ex.repsCompleted,
+        durationSeconds: ex.durationSeconds,
+        completedAtIso: new Date().toISOString()
+      });
+    },
+    [user?.uid, firestoreProgramKey, resolvedSchedule.dateKey, resolvedSchedule.dayNumber]
+  );
+
+  return {
+    resolvedSchedule,
+    memberState,
+    programSlots,
+    todayRoutineDoc,
+    isDayCompleted,
+    completedExerciseIdSet,
+    scheduleLoading,
+    savingPreferences,
+    saveWeeklySchedulePreferences,
+    recordCompletedDay,
+    recordCompletedExercise
+  };
+}
