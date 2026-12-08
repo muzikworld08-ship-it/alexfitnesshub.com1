@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { BRAND_CONTACTS } from "../constants/socialLinks";
+import { resolveProgramOverridesObject } from "../data/challengeEngineDatabase";
+import { CORE_PROGRAM_CATALOG } from "../services/universalSchedulingEngine";
+
+test("BRAND_CONTACTS includes exact verified official social handles", () => {
+  const byId = Object.fromEntries(BRAND_CONTACTS.socials.map((s) => [s.id, s]));
+
+  assert.equal(byId.instagram?.handle, "@alex.fitnesshub");
+  assert.match(byId.instagram?.url || "", /instagram\.com\/alex\.fitnesshub/);
+
+  assert.equal(byId.tiktok?.handle, "@alexfitnesshub1");
+  assert.match(byId.tiktok?.url || "", /tiktok\.com\/@alexfitnesshub1/);
+
+  assert.equal(byId.facebook?.handle, "alexfitness hub");
+  assert.match(byId.facebook?.url || "", /facebook\.com\/alexfitnesshub/);
+
+  assert.equal(byId.threads?.handle, "@alex.fitnesshub");
+  assert.match(byId.threads?.url || "", /threads\.net\/@alex\.fitnesshub/);
+
+  assert.equal(byId.x?.handle, "@alexfitnesshub");
+  assert.match(byId.x?.url || "", /x\.com\/alexfitnesshub/);
+});
+
+test("resolveProgramOverridesObject prioritizes gender-specific admin overrides across multi-track programs", () => {
+  const multiTrackIds = ["home_180", "belly_fat_shred", "posture_vitality", "lifestyle_academy"];
+
+  for (const id of multiTrackIds) {
+    const entry = CORE_PROGRAM_CATALOG.find((p) => p.id === id);
+    assert.ok(entry?.supportsTracks?.includes("men"), `${id} supports men track`);
+    assert.ok(entry?.supportsTracks?.includes("women"), `${id} supports women track`);
+
+    const mockOverrides = {
+      [id]: {
+        "1": { title: "Default Legacy Day 1", exercises: [{ name: "Default Squat" }] }
+      },
+      [`${id}_men`]: {
+        "1": { title: `${id} Men Day 1`, exercises: [{ name: "Men Power Push" }] }
+      },
+      [`${id}_women`]: {
+        "1": { title: `${id} Women Day 1`, exercises: [{ name: "Women Glute Sculpt" }] }
+      }
+    };
+
+    const menResolved = resolveProgramOverridesObject(mockOverrides, id, "men", 1);
+    const womenResolved = resolveProgramOverridesObject(mockOverrides, id, "women", 1);
+
+    assert.equal(menResolved?.["1"]?.title, `${id} Men Day 1`);
+    assert.equal(womenResolved?.["1"]?.title, `${id} Women Day 1`);
+  }
+});
+
+test("BellyFatShredView enforces zero warm-ups policy across daily generator and guided steps", () => {
+  const src = fs.readFileSync(
+    path.join(process.cwd(), "src/components/BellyFatShredView.tsx"),
+    "utf8"
+  );
+  assert.match(src, /warmup:\s*\[\]\s*as\s*string\[\]/);
+  assert.match(src, /\[\s*"Core",\s*"HIIT",\s*"Strength",\s*"Finisher",\s*"Cooldown"\s*\]/);
+  assert.doesNotMatch(src, /intensity = "Mobility Warm-Up"/);
+  assert.doesNotMatch(src, /"Warmup"/);
+});
+
+test("Server and AdminDashboard preserve Render health check and admin athlete status/membership controls", () => {
+  const serverSrc = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf8");
+  const adminSrc = fs.readFileSync(path.join(process.cwd(), "src/components/AdminDashboard.tsx"), "utf8");
+
+  assert.match(serverSrc, /\/api\/health/);
+  assert.match(serverSrc, /\/api\/admin\/users\/:uid/);
+  assert.match(serverSrc, /isActive/);
+  assert.match(serverSrc, /isPremium/);
+
+  assert.match(adminSrc, /Suspend Athlete|Activate/);
+  assert.match(adminSrc, /Make Premium|Grant Premium|isPremium/);
+});

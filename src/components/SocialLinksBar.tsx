@@ -76,7 +76,7 @@ export default function SocialLinksBar({
             target="_blank"
             rel="noopener noreferrer"
             title={`${social.name}: ${social.handle}`}
-            aria-label={`${social.name} @alexfitnesshub`}
+            aria-label={`${social.name} ${social.handle}`}
             className={`flex items-center gap-1.5 p-2 rounded-xl transition-all duration-200 border cursor-pointer select-none ${
               isDark
                 ? "bg-[#121216] text-neutral-300 border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#18181D]"

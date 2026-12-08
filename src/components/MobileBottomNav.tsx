@@ -132,6 +132,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
         onLoad?: () => void;
         onChatMaximized?: () => void;
         onChatMinimized?: () => void;
+        onChatHidden?: () => void;
         isChatMaximized?: () => boolean;
       };
     };
@@ -148,6 +149,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
     const prevOnLoad = tawkApi.onLoad;
     const prevOnMax = tawkApi.onChatMaximized;
     const prevOnMin = tawkApi.onChatMinimized;
+    const prevOnHidden = tawkApi.onChatHidden;
 
     const handleTawkLoad = () => {
       if (typeof prevOnLoad === "function") prevOnLoad();
@@ -163,10 +165,16 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       if (typeof prevOnMin === "function") prevOnMin();
       runSync();
     };
+    const handleTawkHidden = () => {
+      isChatMaximized = false;
+      if (typeof prevOnHidden === "function") prevOnHidden();
+      runSync();
+    };
 
     tawkApi.onLoad = handleTawkLoad;
     tawkApi.onChatMaximized = handleTawkMax;
     tawkApi.onChatMinimized = handleTawkMin;
+    tawkApi.onChatHidden = handleTawkHidden;
 
     let observer: MutationObserver | null = null;
     if (typeof MutationObserver !== "undefined" && document.body) {
@@ -191,6 +199,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       if (tawkApi.onLoad === handleTawkLoad) tawkApi.onLoad = prevOnLoad;
       if (tawkApi.onChatMaximized === handleTawkMax) tawkApi.onChatMaximized = prevOnMax;
       if (tawkApi.onChatMinimized === handleTawkMin) tawkApi.onChatMinimized = prevOnMin;
+      if (tawkApi.onChatHidden === handleTawkHidden) tawkApi.onChatHidden = prevOnHidden;
       syncTawkMobileLauncherPosition({
         isMobileNavVisible: false,
         isChatMaximized: false,

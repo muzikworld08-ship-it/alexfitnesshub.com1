@@ -7,7 +7,10 @@ import {
   syncTawkMobileLauncherPosition,
   TAWK_MOBILE_BOTTOM_OFFSET_CSS,
   TAWK_MOBILE_BADGE_BOTTOM_OFFSET_CSS,
-  TAWK_MOBILE_RIGHT_OFFSET_CSS
+  TAWK_MOBILE_RIGHT_OFFSET_CSS,
+  TAWK_MOBILE_BUBBLE_TRANSFORM,
+  TAWK_MOBILE_BADGE_TRANSFORM,
+  TAWK_MOBILE_TRANSITION
 } from "../utils/tawkMobilePosition";
 
 function createMockElement(opts: {
@@ -72,7 +75,7 @@ test("isTawkLauncherElement distinguishes compact launcher bubbles/badges from 0
   assert.equal(isTawkLauncherElement(staticIframe, { width: 64, height: 64 }, "static"), null);
 });
 
-test("syncTawkMobileLauncherPosition elevates launcher on mobile and restores on desktop/maximized/hidden nav", () => {
+test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40% visible) on mobile and restores smoothly on maximize/desktop", () => {
   const prevWindow = (globalThis as Record<string, unknown>).window;
   const prevHTMLElement = (globalThis as Record<string, unknown>).HTMLElement;
 
@@ -128,7 +131,7 @@ test("syncTawkMobileLauncherPosition elevates launcher on mobile and restores on
   } as unknown as Document;
 
   try {
-    // 1. Mobile with bottom nav active -> moves bubble & badge above FAB, leaves openModal untouched
+    // 1. Mobile with bottom nav active -> docks at right: 0px, translates 60% off-screen (~40% visible), clears bottom nav & FAB
     const moved = syncTawkMobileLauncherPosition(
       { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: false },
       mockDoc
@@ -136,10 +139,29 @@ test("syncTawkMobileLauncherPosition elevates launcher on mobile and restores on
     assert.equal(moved, 2);
     assert.equal(bubble.style.getPropertyValue("bottom"), TAWK_MOBILE_BOTTOM_OFFSET_CSS);
     assert.equal(bubble.style.getPropertyValue("right"), TAWK_MOBILE_RIGHT_OFFSET_CSS);
+    assert.equal(bubble.style.getPropertyValue("transform"), TAWK_MOBILE_BUBBLE_TRANSFORM);
+    assert.equal(bubble.style.getPropertyValue("transition"), TAWK_MOBILE_TRANSITION);
     assert.equal(badge.style.getPropertyValue("bottom"), TAWK_MOBILE_BADGE_BOTTOM_OFFSET_CSS);
+    assert.equal(badge.style.getPropertyValue("transform"), TAWK_MOBILE_BADGE_TRANSFORM);
     assert.equal(openModal.style.getPropertyValue("bottom"), "0px");
 
-    // 2. Quick sheet open -> hides bubble so it does not float over modal sheet
+    // 2. Chat maximized on mobile -> slides out smoothly to translateX(0px)
+    syncTawkMobileLauncherPosition(
+      { isMobileNavVisible: true, isChatMaximized: true, isQuickSheetOpen: false },
+      mockDoc
+    );
+    assert.equal(bubble.style.getPropertyValue("transform"), "translateX(0px)");
+    assert.equal(bubble.style.getPropertyValue("transition"), TAWK_MOBILE_TRANSITION);
+
+    // 3. Chat minimized on mobile -> returns smoothly to partially hidden edge dock
+    syncTawkMobileLauncherPosition(
+      { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: false },
+      mockDoc
+    );
+    assert.equal(bubble.style.getPropertyValue("transform"), TAWK_MOBILE_BUBBLE_TRANSFORM);
+    assert.equal(bubble.style.getPropertyValue("right"), TAWK_MOBILE_RIGHT_OFFSET_CSS);
+
+    // 4. Quick sheet open -> hides bubble so it does not float over modal sheet
     syncTawkMobileLauncherPosition(
       { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: true },
       mockDoc
@@ -147,7 +169,7 @@ test("syncTawkMobileLauncherPosition elevates launcher on mobile and restores on
     assert.equal(bubble.style.getPropertyValue("opacity"), "0");
     assert.equal(bubble.style.getPropertyValue("pointer-events"), "none");
 
-    // 3. Quick sheet closed -> restores visibility while keeping elevated offset
+    // 5. Quick sheet closed -> restores visibility while keeping edge-docked offset
     syncTawkMobileLauncherPosition(
       { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: false },
       mockDoc
@@ -155,21 +177,22 @@ test("syncTawkMobileLauncherPosition elevates launcher on mobile and restores on
     assert.equal(bubble.style.getPropertyValue("opacity"), "");
     assert.equal(bubble.style.getPropertyValue("bottom"), TAWK_MOBILE_BOTTOM_OFFSET_CSS);
 
-    // 4. Desktop viewport (>= 768px) -> restores original 20px bottom/right
+    // 6. Desktop viewport (>= 768px) -> restores normal floating launcher position
     syncTawkMobileLauncherPosition(
       { isMobileNavVisible: true, isChatMaximized: false, viewportWidth: 1024 },
       mockDoc
     );
     assert.equal(bubble.style.getPropertyValue("bottom"), "20px");
     assert.equal(bubble.style.getPropertyValue("right"), "20px");
+    assert.equal(bubble.style.getPropertyValue("transform"), "");
   } finally {
     (globalThis as Record<string, unknown>).window = prevWindow;
     (globalThis as Record<string, unknown>).HTMLElement = prevHTMLElement;
   }
 });
 
-test("index.html sets Tawk_API.customStyle mobile yOffset to clear mobile bottom nav & FAB", () => {
+test("index.html sets Tawk_API.customStyle mobile xOffset=0 and yOffset=140 to dock cleanly above bottom nav", () => {
   const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
   assert.match(html, /Tawk_API\.customStyle/);
-  assert.match(html, /mobile:\s*\{[\s\S]*yOffset:\s*140/);
+  assert.match(html, /mobile:\s*\{[\s\S]*xOffset:\s*0[\s\S]*yOffset:\s*140/);
 });

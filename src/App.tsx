@@ -577,7 +577,7 @@ function FitnessAppContent() {
               </div>
 
               <div className="pt-2">
-                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-500 block mb-2">Connect (@alexfitnesshub)</span>
+                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-500 block mb-2">Connect (@alex.fitnesshub)</span>
                 <SocialLinksBar variant="dark" />
               </div>
 

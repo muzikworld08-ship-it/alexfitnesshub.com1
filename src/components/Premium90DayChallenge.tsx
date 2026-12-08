@@ -29,6 +29,7 @@ import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { 
   getWorkoutForProgramAndDay,
   normalizeProgramId,
+  resolveProgramOverridesObject,
   IMMORTAL_CHEST_TRICEPS,
   IMMORTAL_BACK_BICEPS,
   IMMORTAL_LEGS_SHOULDERS,
@@ -517,6 +518,11 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   // Certificate Sharing
   const [certificateShared, setCertificateShared] = useState(false);
 
+  // Track Selector for multi-gender programs/challenges (e.g. Posture Correction)
+  const [selectedTrack, setSelectedTrack] = useState<"Men" | "Women">(() => (
+    String((user as any)?.gender || "").toLowerCase() === "female" ? "Women" : "Men"
+  ));
+
   // Load state from Firestore
   useEffect(() => {
     if (!user || !isPremiumUser) return;
@@ -633,7 +639,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   };
 
   // 3. Daily Workout Generator Logic
-  const getDailyWorkoutDetail = (dayNum: number, challengeId: string) => {
+  const getDailyWorkoutDetail = (dayNum: number, challengeId: string, explicitTrack?: string) => {
     const weekNum = Math.ceil(dayNum / 7);
     const dayOfWeekIdx = (dayNum - 1) % 7;
     const isRecoveryDay = dayOfWeekIdx === 6; // Sunday/7th day is Recovery
@@ -668,9 +674,17 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       intensityLabel = "Absolute Maximum Effort (90-95%)";
     }
 
-    // Check if an admin override exists for this challenge
+    const normChallenge = normalizeProgramId(challengeId || "immortal_90");
+    const trackToUse =
+      normChallenge === "women_confidence"
+        ? "women"
+        : normChallenge === "immortal_90"
+        ? "men"
+        : (explicitTrack || selectedTrack.toLowerCase());
+
+    // Check if an admin override exists for this challenge & track
     const allOverrides = getScheduleOverrides();
-    const pOverrides = allOverrides[challengeId] || allOverrides[normalizeProgramId(challengeId)];
+    const pOverrides = resolveProgramOverridesObject(allOverrides, challengeId, trackToUse, dayNum);
     const hasProgramOverride = Boolean(pOverrides && (pOverrides[String(dayNum)] || pOverrides[`cycle_${((dayNum - 1) % 7) + 1}`]));
 
     // Delegate directly to the authoritative Admin Dashboard Challenge Engine for ALL programs
@@ -679,7 +693,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     const enginePlan = getWorkoutForProgramAndDay(progToQuery, dayNum, undefined, {
       fitnessLevel: athleteLevel,
       gender: (user as any)?.gender,
-      track: String((user as any)?.gender || "").toLowerCase() === "female" ? "women" : "men"
+      track: trackToUse
     });
     const isCardioDay = !!enginePlan.meta.isCardioOnly;
 
@@ -1011,6 +1025,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
   // Active workout object calculations (re-evaluates automatically on admin schedule override edits)
   const currentChallengeKey = initialChallengeId || dbState?.challengeId || "immortal_90";
+  const normCurrentChallengeKey = normalizeProgramId(currentChallengeKey);
+  const isMultiTrackChallenge = normCurrentChallengeKey !== "immortal_90" && normCurrentChallengeKey !== "women_confidence";
   const resolvedTierDep = resolveAthleteTier(user, dbState);
 
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState(0);
@@ -1025,16 +1041,17 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     recordCompletedExercise
   } = useUniversalProgramSchedule({
     programId: currentChallengeKey,
-    dayNumber: activeDisplayDay
+    dayNumber: activeDisplayDay,
+    track: isMultiTrackChallenge ? selectedTrack.toLowerCase() : (normCurrentChallengeKey === "women_confidence" ? "women" : "men")
   });
 
   const todayWorkoutDetail = React.useMemo(() => {
-    return getDailyWorkoutDetail(activeDisplayDay, currentChallengeKey);
-  }, [currentChallengeKey, activeDisplayDay, scheduleOverridesVersion, resolvedTierDep]);
+    return getDailyWorkoutDetail(activeDisplayDay, currentChallengeKey, isMultiTrackChallenge ? selectedTrack.toLowerCase() : undefined);
+  }, [currentChallengeKey, activeDisplayDay, scheduleOverridesVersion, resolvedTierDep, selectedTrack, isMultiTrackChallenge]);
 
   const previewWorkoutDetail = React.useMemo(() => {
-    return getDailyWorkoutDetail(previewDay, currentChallengeKey);
-  }, [previewDay, scheduleOverridesVersion, currentChallengeKey, resolvedTierDep]);
+    return getDailyWorkoutDetail(previewDay, currentChallengeKey, isMultiTrackChallenge ? selectedTrack.toLowerCase() : undefined);
+  }, [previewDay, scheduleOverridesVersion, currentChallengeKey, resolvedTierDep, selectedTrack, isMultiTrackChallenge]);
 
   // User Exercise Swapper State (when users lack equipment or want an alternative from the same category)
   const [swappingExerciseItem, setSwappingExerciseItem] = useState<{ exercise: any; index: number } | null>(null);
@@ -1541,6 +1558,32 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   </div>
                 </div>
                 <div className="shrink-0 flex flex-wrap items-center gap-2">
+                  {isMultiTrackChallenge && (
+                    <div className="flex items-center gap-1 p-1 bg-black rounded-xl border border-neutral-800">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTrack("Men")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                          selectedTrack === "Men"
+                            ? "bg-[#E53935] text-white shadow-xs"
+                            : "text-neutral-400 hover:text-white"
+                        }`}
+                      >
+                        Men Track
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTrack("Women")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                          selectedTrack === "Women"
+                            ? "bg-rose-600 text-white shadow-xs"
+                            : "text-neutral-400 hover:text-white"
+                        }`}
+                      >
+                        Women Track
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -1925,8 +1968,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                           todayWorkoutDetail.phase ||
                                           `Day ${activeDisplayDay}`
                                         )}
-                                        subtitle={`Day ${activeDisplayDay}`}
-                                        workoutKey={`p90-${dbState?.challengeId || "immortal_90"}-day-${activeDisplayDay}`}
+                                        subtitle={isMultiTrackChallenge ? `Day ${activeDisplayDay} • ${selectedTrack} Track` : `Day ${activeDisplayDay}`}
+                                        workoutKey={`p90-${dbState?.challengeId || "immortal_90"}-day-${activeDisplayDay}-${selectedTrack}`}
                                         onCompleteWorkout={handleCompleteWorkout}
                                         completeWorkoutLabel={`Finish Day ${dbState.currentDay} Workout`}
                                         isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}

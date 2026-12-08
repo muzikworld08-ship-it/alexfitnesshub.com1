@@ -9,7 +9,7 @@ import {
   Flame, Droplet, Clock, Coffee, ChevronDown,
   ChevronUp, Scale, AlertCircle, Dumbbell,
   MessageSquare, ChefHat, Tv, Users, Menu, X,
-  Timer, RotateCcw, Pause, Heart, Info as InfoIcon, FileText
+  Timer, RotateCcw, Pause, Heart, Info as InfoIcon, FileText, Camera
 } from "lucide-react";
 import { MyDigitalProductsView } from "./pdf/MyDigitalProductsView";
 import { uploadMediaToCloud } from "../utils/mediaStorageService";
@@ -18,6 +18,7 @@ import { isCapacitorNative } from "../platform/apiClient";
 import { captureNativePhoto } from "../platform/nativeMedia";
 import MobileDashboardStrip from "./MobileDashboardStrip";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
+import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
 
 // Lazy-load heavy workspace views so opening the dashboard never downloads all 9 tabs at once
 const WorkoutLibrary = lazyWithRetry(() => import("./WorkoutLibrary"), "DashWorkoutLibrary");
@@ -107,30 +108,34 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [profileUploadError, setProfileUploadError] = useState<string | null>(null);
+  const [showAvatarCameraModal, setShowAvatarCameraModal] = useState(false);
 
   const handleProfilePicUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       setProfileUploadError(null);
-      if (file.size > 10000000) {
-        setProfileUploadError("Image must be smaller than 10MB.");
+      if (file.size > 35_000_000) {
+        setProfileUploadError("Image must be smaller than 35MB.");
         return;
       }
       try {
-        const permanentCloudUrl = await uploadMediaToCloud(file, `avatar_${user?.uid || "guest"}`, "image");
+        const compressed = await compressImageFile(file, 1024, 0.86);
+        const permanentCloudUrl = await uploadMediaToCloud(compressed.file, `avatar_${user?.uid || "guest"}`, "image");
         if (permanentCloudUrl) {
           await updateProfilePicture(permanentCloudUrl);
         }
       } catch (err) {
         console.error("Failed to update profile picture to cloud storage:", err);
         setProfileUploadError("Failed to upload image. Please try again.");
+      } finally {
+        e.target.value = "";
       }
     }
   };
 
   const handleAvatarClick = async () => {
     if (!isCapacitorNative()) {
-      fileInputRef.current?.click();
+      setShowAvatarCameraModal(true);
       return;
     }
     setProfileUploadError(null);
@@ -237,6 +242,15 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
           <CloudSyncStatusBadge compact />
           <button
             type="button"
+            onClick={handleAvatarClick}
+            className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider text-[#F4D06F] hover:text-white bg-[#18181D] hover:bg-[#D4AF37]/15 border border-[#D4AF37]/30 transition-all cursor-pointer flex items-center gap-1.5"
+            title="Capture profile photo with camera or upload an image"
+          >
+            <Camera className="w-3.5 h-3.5 text-[#D4AF37]" />
+            <span>Photo / Camera</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowResetModal(true)}
             className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider text-neutral-300 hover:text-[#FF8A80] bg-[#18181D] hover:bg-[#E53935]/10 border border-neutral-800 hover:border-[#E53935]/40 transition-all cursor-pointer flex items-center gap-1.5"
             title="Reset settings, calibration targets and filters to fresh defaults without deleting your data"
@@ -246,6 +260,39 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
           </button>
         </div>
       </div>
+
+      {profileUploadError && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{profileUploadError}</span>
+          <button
+            type="button"
+            onClick={() => setProfileUploadError(null)}
+            className="text-[10px] uppercase font-mono hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <CameraCaptureModal
+        isOpen={showAvatarCameraModal}
+        title="Update Athlete Profile Photo"
+        defaultFacingMode="user"
+        onClose={() => setShowAvatarCameraModal(false)}
+        onCapture={async (result) => {
+          setProfileUploadError(null);
+          const permanentCloudUrl = await uploadMediaToCloud(
+            result.file,
+            `avatar_${user?.uid || "guest"}`,
+            "image"
+          );
+          if (permanentCloudUrl) {
+            await updateProfilePicture(permanentCloudUrl);
+          } else {
+            await updateProfilePicture(result.dataUrl);
+          }
+        }}
+      />
 
       <MobileDashboardStrip
         setView={setView}

@@ -158,10 +158,11 @@ app.use(helmet({
   xFrameOptions: false,
 }));
 
-// Ensure iframes can embed the preview without being blocked by legacy headers
+// Ensure iframes can embed the preview without being blocked by legacy headers and allow camera capture
 app.use((req, res, next) => {
   res.removeHeader("X-Frame-Options");
   res.removeHeader("Cross-Origin-Opener-Policy");
+  res.setHeader("Permissions-Policy", "camera=(self), fullscreen=(self)");
   next();
 });
 
@@ -331,10 +332,51 @@ app.get("/assets/:filename", async (req, res, next) => {
 // Expose the assets directory so that local GIF/image/video overrides can be served seamlessly
 app.use("/assets", express.static(ASSETS_DIR));
 
-// --- CDN IMAGE PROXY & CACHE REDIRECT ROUTE ---
+// --- CDN IMAGE PROXY & STREAMING ROUTE ---
+const isPrivateOrUnsafeHost = (hostname: string): boolean => {
+  const h = String(hostname || "").toLowerCase().trim().replace(/^\[|\]$/g, "");
+  if (!h) return true;
+  if (
+    h === "localhost" ||
+    h.endsWith(".localhost") ||
+    h === "0.0.0.0" ||
+    h === "::1" ||
+    h.endsWith(".local") ||
+    h.endsWith(".internal") ||
+    h === "metadata.google.internal"
+  ) {
+    return true;
+  }
+  if (/^127\./.test(h) || /^10\./.test(h) || /^169\.254\./.test(h) || /^192\.168\./.test(h)) {
+    return true;
+  }
+  const m172 = h.match(/^172\.(\d+)\./);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (/^(fc|fd|fe80|::ffff:127\.|::ffff:10\.|::ffff:192\.168\.|::ffff:169\.254\.)/i.test(h)) {
+    return true;
+  }
+  return false;
+};
+
+const parseSafePublicHttpUrl = (raw: string): URL | null => {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (isPrivateOrUnsafeHost(parsed.hostname)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
 const handleCdnImageProxy = async (req: any, res: any) => {
   try {
     const rawUrl = (req.query.url as string) || "";
+    const shouldStream = req.query.stream === "1" || req.query.stream === "true" || req.query.proxy === "1";
     if (!rawUrl) {
       return res.status(400).json({ error: "Missing required 'url' parameter." });
     }
@@ -345,15 +387,81 @@ const handleCdnImageProxy = async (req: any, res: any) => {
     }
 
     if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
+      if (!shouldStream) {
+        res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+        return res.redirect(302, rawUrl);
+      }
+
+      let currentUrl = parseSafePublicHttpUrl(rawUrl);
+      if (!currentUrl) {
+        return res.status(400).json({ error: "Blocked or invalid remote image URL." });
+      }
+
+      let upstreamRes: globalThis.Response | null = null;
+      for (let hop = 0; hop < 4; hop++) {
+        const resp = await fetch(currentUrl.toString(), {
+          redirect: "manual",
+          signal: AbortSignal.timeout(8000),
+          headers: {
+            "User-Agent": "Mozilla/5.0 (compatible; AlexFitnessHubMediaProxy/1.0)",
+            "Accept": "image/gif,image/webp,image/png,image/jpeg,image/avif,image/*,*/*;q=0.8"
+          }
+        });
+        if (resp.status >= 300 && resp.status < 400) {
+          const location = resp.headers.get("location");
+          if (!location) break;
+          const nextUrl = parseSafePublicHttpUrl(new URL(location, currentUrl).toString());
+          if (!nextUrl) {
+            return res.status(400).json({ error: "Blocked redirect target." });
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+        upstreamRes = resp;
+        break;
+      }
+
+      if (!upstreamRes || !upstreamRes.ok) {
+        return res.status(upstreamRes?.status || 502).json({ error: "Remote media fetch failed." });
+      }
+
+      const contentType = (upstreamRes.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
+      const pathnameLower = currentUrl.pathname.toLowerCase();
+      const looksLikeImagePath = /\.(gif|png|jpe?g|webp|svg|avif)$/.test(pathnameLower);
+      const isAllowedImageType =
+        contentType.startsWith("image/") ||
+        ((contentType === "application/octet-stream" || !contentType) && looksLikeImagePath);
+
+      if (!isAllowedImageType) {
+        return res.status(415).json({ error: "Upstream asset is not a supported image type." });
+      }
+
+      const buf = Buffer.from(await upstreamRes.arrayBuffer());
+      if (buf.length === 0 || buf.length > 25 * 1024 * 1024) {
+        return res.status(413).json({ error: "Image payload size out of bounds." });
+      }
+
+      const resolvedContentType = contentType.startsWith("image/")
+        ? contentType
+        : pathnameLower.endsWith(".gif")
+          ? "image/gif"
+          : pathnameLower.endsWith(".png")
+            ? "image/png"
+            : pathnameLower.endsWith(".webp")
+              ? "image/webp"
+              : "image/jpeg";
+
+      res.setHeader("Content-Type", resolvedContentType);
       res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
-      return res.redirect(302, rawUrl);
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      return res.status(200).send(buf);
     }
 
     res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
     return res.redirect(302, `/assets/${rawUrl.replace(/^\/+/, "")}`);
   } catch (err: any) {
     console.warn("[CDN Image Proxy Error]:", err?.message || err);
-    return res.status(500).json({ error: "Failed to route image via CDN proxy." });
+    return res.status(502).json({ error: "Failed to route image via CDN proxy." });
   }
 };
 
@@ -645,13 +753,13 @@ const brandFooter = `
       <a href="https://wa.me/2349015798601" style="color: #10B981; text-decoration: none; font-weight: bold; font-family: 'JetBrains Mono', monospace; font-size: 11px; margin: 0 8px;">WhatsApp (+2349015798601)</a>
     </div>
     <div style="margin-top: 12px; font-size: 10px; font-family: 'JetBrains Mono', monospace;">
-      <a href="https://www.instagram.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Instagram</a>
+      <a href="https://www.instagram.com/alex.fitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Instagram</a>
       <span style="color: #334155;">•</span>
-      <a href="https://www.threads.net/@alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Threads</a>
+      <a href="https://www.threads.net/@alex.fitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Threads</a>
       <span style="color: #334155;">•</span>
       <a href="https://x.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">X</a>
       <span style="color: #334155;">•</span>
-      <a href="https://www.tiktok.com/@alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">TikTok</a>
+      <a href="https://www.tiktok.com/@alexfitnesshub1" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">TikTok</a>
       <span style="color: #334155;">•</span>
       <a href="https://www.facebook.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Facebook</a>
     </div>
@@ -1793,6 +1901,159 @@ app.post("/api/admin/log-activity", requireAdmin, async (req: any, res: any) => 
     res.json({ success: true });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Admin Athlete Directory listing (supports server-side Firestore read regardless of client rules)
+app.get("/api/admin/users", requireAdmin, async (req: any, res: any) => {
+  try {
+    const docs = await getServerFirestoreCollection("users", req.authToken);
+    const users = docs
+      .map((d: any) => {
+        const data = typeof d.data === "function" ? d.data() : d.data;
+        if (!data || typeof data !== "object") return null;
+        return {
+          ...data,
+          uid: data.uid || d.id
+        };
+      })
+      .filter((u: any) => u && u.uid);
+
+    return res.json({ success: true, users });
+  } catch (err: any) {
+    console.warn("[Admin Users Directory Fetch Notice]:", err?.message || err);
+    return res.status(500).json({ success: false, error: "Could not load athletes directory from Firestore." });
+  }
+});
+
+// Admin Athlete Lifecycle Control: Premium grant/revoke, +30d extend, Activate/Deactivate account
+app.post("/api/admin/users/:uid/manage", requireAdmin, async (req: any, res: any) => {
+  try {
+    const targetUid = String(req.params.uid || "").trim();
+    const rawAction = String(req.body?.action || "").trim().toLowerCase();
+    const allowedActions = new Set([
+      "make_premium",
+      "activate",
+      "extend",
+      "make_free",
+      "suspend",
+      "cancel",
+      "activate_account",
+      "deactivate_account"
+    ]);
+    if (!targetUid || !allowedActions.has(rawAction)) {
+      return res.status(400).json({ success: false, error: "Valid target user UID and management action are required." });
+    }
+
+    let existingProfile: any = null;
+    try {
+      const snap = await getServerFirestoreDoc("users", targetUid, req.authToken);
+      if (snap.exists) {
+        existingProfile = snap.data();
+      }
+    } catch {}
+
+    const targetEmail = String(existingProfile?.email || req.body?.email || "").trim().toLowerCase();
+    const targetIsAdmin = existingProfile?.role === "admin" || isServerAdminEmail(targetEmail);
+    if (targetIsAdmin && (rawAction === "deactivate_account" || rawAction === "make_free" || rawAction === "suspend" || rawAction === "cancel")) {
+      return res.status(403).json({ success: false, error: "Root administrator accounts cannot be deactivated or downgraded." });
+    }
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const days = Math.max(1, Math.min(3650, Number(req.body?.days) || 30));
+    let patch: Record<string, any> = { updatedAt: nowIso };
+
+    if (rawAction === "make_premium" || rawAction === "activate") {
+      const expiry = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+      patch = {
+        ...patch,
+        subscriptionStatus: "premium",
+        subscription: "premium",
+        subscriptionTier: "monthly",
+        subscriptionPlan: "monthly",
+        isPremium: true,
+        premiumAccess: true,
+        accountType: targetIsAdmin ? "Admin Athlete" : "Premium Athlete",
+        badge: targetIsAdmin ? "Admin Athlete" : "Premium Athlete",
+        isFreeTrial: false,
+        freeTrialStatus: "none",
+        freeTrialDaysRemaining: 0,
+        subscriptionActivationDate: existingProfile?.subscriptionActivationDate || nowIso,
+        subscriptionExpiry: expiry
+      };
+    } else if (rawAction === "extend") {
+      let baseDate = existingProfile?.subscriptionExpiry ? new Date(existingProfile.subscriptionExpiry) : now;
+      if (isNaN(baseDate.getTime()) || baseDate < now) baseDate = now;
+      const extended = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+      const resolvedTier = existingProfile?.subscriptionTier && existingProfile.subscriptionTier !== "none" ? existingProfile.subscriptionTier : "monthly";
+      patch = {
+        ...patch,
+        subscriptionStatus: "premium",
+        subscription: "premium",
+        subscriptionTier: resolvedTier,
+        subscriptionPlan: existingProfile?.subscriptionPlan || resolvedTier,
+        isPremium: true,
+        premiumAccess: true,
+        accountType: targetIsAdmin ? "Admin Athlete" : "Premium Athlete",
+        badge: targetIsAdmin ? "Admin Athlete" : "Premium Athlete",
+        isFreeTrial: false,
+        freeTrialStatus: "none",
+        freeTrialDaysRemaining: 0,
+        subscriptionActivationDate: existingProfile?.subscriptionActivationDate || nowIso,
+        subscriptionExpiry: extended
+      };
+    } else if (rawAction === "make_free" || rawAction === "suspend" || rawAction === "cancel") {
+      patch = {
+        ...patch,
+        subscriptionStatus: "free",
+        subscription: "free",
+        subscriptionTier: "none",
+        subscriptionPlan: "none",
+        isPremium: false,
+        premiumAccess: false,
+        accountType: "Free Athlete",
+        badge: "Free Athlete",
+        isFreeTrial: false,
+        freeTrialStatus: "expired",
+        freeTrialDaysRemaining: 0,
+        subscriptionExpiry: rawAction === "cancel" ? null : nowIso
+      };
+    } else if (rawAction === "activate_account") {
+      patch = {
+        ...patch,
+        status: "active",
+        isActive: true,
+        isBlocked: false
+      };
+    } else if (rawAction === "deactivate_account") {
+      patch = {
+        ...patch,
+        status: "deactivated",
+        isActive: false,
+        isBlocked: true
+      };
+    }
+
+    const writeRes = await setServerFirestoreDoc("users", targetUid, patch, true, req.authToken);
+    await logAdminActivityOnFirebase(
+      req.user.email || "",
+      req.user.uid || "",
+      "ADMIN_MANAGE_ATHLETE",
+      `Executed '${rawAction}' on athlete ${targetEmail || targetUid}`,
+      { targetUid, action: rawAction, patch },
+      req.authToken
+    ).catch(() => {});
+
+    return res.json({
+      success: writeRes.success,
+      firestoreOk: writeRes.success,
+      userPatch: patch,
+      error: writeRes.error
+    });
+  } catch (err: any) {
+    console.error("[Admin Manage Athlete Error]:", err);
+    return res.status(500).json({ success: false, error: err?.message || "Failed updating athlete account." });
   }
 });
 
@@ -5800,19 +6061,30 @@ async function loadAuthoritativeProgramOverrides(userToken?: string, targetKeys?
 
 function resolveTargetScheduleKeys(programId: string, track?: string, targetProgramKey?: string): string[] {
   const cleanProg = String(programId || "").trim();
-  const cleanTrack = track ? String(track).toLowerCase().trim() : "";
+  const baseProg = cleanProg.replace(/_(women|men)$/i, "");
+  const cleanTrack = track
+    ? (String(track).toLowerCase().includes("women") ? "women" : String(track).toLowerCase().includes("men") ? "men" : "")
+    : "";
   const cleanTarget = targetProgramKey ? String(targetProgramKey).trim() : "";
 
-  if ((cleanProg === "home_180" || cleanProg.startsWith("home_180")) && cleanTrack === "women") {
-    return Array.from(new Set([cleanTarget && cleanTarget !== "home_180" ? cleanTarget : "home_180_women"]));
+  if (cleanTrack === "women") {
+    if (baseProg === "women_confidence") {
+      return ["women_confidence"];
+    }
+    const womenKey = `${baseProg}_women`;
+    return Array.from(new Set([cleanTarget && cleanTarget !== baseProg ? cleanTarget : womenKey]));
   }
-  if ((cleanProg === "home_180" || cleanProg.startsWith("home_180")) && cleanTrack === "men") {
-    return Array.from(new Set(["home_180", cleanTarget || "home_180_men"]));
+  if (cleanTrack === "men") {
+    const menKey = `${baseProg}_men`;
+    return Array.from(
+      new Set([
+        menKey,
+        ...(baseProg === "home_180" ? ["home_180"] : []),
+        ...(cleanTarget && !cleanTarget.endsWith("_women") ? [cleanTarget] : [])
+      ])
+    );
   }
-  return Array.from(new Set([
-    cleanTarget || cleanProg,
-    cleanTrack ? `${cleanProg}_${cleanTrack}` : null
-  ].filter(Boolean) as string[]));
+  return Array.from(new Set([cleanTarget || cleanProg].filter(Boolean)));
 }
 
 function stampDrillListAddedByAdmin(list: any): any {

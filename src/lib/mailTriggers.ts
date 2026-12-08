@@ -27,13 +27,13 @@ const emailFooter = `
       <a href="https://wa.me/2349015798601" style="color: #10B981; text-decoration: none; font-weight: bold; font-family: 'JetBrains Mono', monospace; font-size: 11px; margin: 0 8px;">WhatsApp (+2349015798601)</a>
     </div>
     <div style="margin-top: 12px; font-size: 10px; font-family: 'JetBrains Mono', monospace;">
-      <a href="https://www.instagram.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Instagram</a>
+      <a href="https://www.instagram.com/alex.fitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Instagram</a>
       <span style="color: #334155;">•</span>
-      <a href="https://www.threads.net/@alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Threads</a>
+      <a href="https://www.threads.net/@alex.fitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Threads</a>
       <span style="color: #334155;">•</span>
       <a href="https://x.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">X</a>
       <span style="color: #334155;">•</span>
-      <a href="https://www.tiktok.com/@alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">TikTok</a>
+      <a href="https://www.tiktok.com/@alexfitnesshub1" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">TikTok</a>
       <span style="color: #334155;">•</span>
       <a href="https://www.facebook.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Facebook</a>
     </div>

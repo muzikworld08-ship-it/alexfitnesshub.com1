@@ -1,5 +1,5 @@
 import { Exercise } from "../data/exercises";
-import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
+import { getWorkoutForProgramAndDay, resolveProgramOverridesObject } from "../data/challengeEngineDatabase";
 import { ChallengeExerciseItem } from "../types/challengeEngine";
 import { buildDynamicDayPlan, PROGRAM_SPLIT_DEFINITIONS } from "../utils/dynamicWorkoutEngine";
 import { sanitizeFormInstructions } from "../utils/formInstructions";
@@ -60,7 +60,8 @@ export const CORE_PROGRAM_CATALOG: CoreProgramCatalogEntry[] = [
     shortName: "Belly Fat Shred",
     totalDays: 140,
     audience: "Men & Women",
-    defaultDaysPerWeek: 6
+    defaultDaysPerWeek: 6,
+    supportsTracks: ["men", "women"]
   },
   {
     id: "posture_vitality",
@@ -69,7 +70,8 @@ export const CORE_PROGRAM_CATALOG: CoreProgramCatalogEntry[] = [
     shortName: "Posture Correction",
     totalDays: 60,
     audience: "Men & Women",
-    defaultDaysPerWeek: 5
+    defaultDaysPerWeek: 5,
+    supportsTracks: ["men", "women"]
   },
   {
     id: "lifestyle_academy",
@@ -78,7 +80,8 @@ export const CORE_PROGRAM_CATALOG: CoreProgramCatalogEntry[] = [
     shortName: "Lifestyle Academy",
     totalDays: 90,
     audience: "Men & Women",
-    defaultDaysPerWeek: 6
+    defaultDaysPerWeek: 6,
+    supportsTracks: ["men", "women"]
   }
 ];
 
@@ -502,16 +505,26 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
   const splitResolver = PROGRAM_SPLIT_DEFINITIONS[splitKey] || PROGRAM_SPLIT_DEFINITIONS.immortal_90;
   const fallbackSplit = splitResolver(cycleDay, track);
 
-  // Locate admin slot across granular Firestore slots & legacy scheduleOverrides
+  // Locate admin slot across granular Firestore slots & track-isolated scheduleOverrides
+  const resolvedTrackOverrides = resolveProgramOverridesObject(
+    params.scheduleOverrides,
+    canonicalProgramId,
+    track,
+    dayNumber
+  );
   const overrideProgKeys =
     canonicalProgramId === "home_180" && track === "women"
-      ? ["home_180_women", "home_180"]
-      : [canonicalProgramId, `${canonicalProgramId}_${track}`];
+      ? ["home_180", "home_180_women"]
+      : track === "women" || track === "men"
+      ? [canonicalProgramId, `${canonicalProgramId}_${track}`]
+      : [canonicalProgramId];
 
-  let legacyProgOverrides: Record<string, any> = {};
-  for (const k of overrideProgKeys) {
-    if (params.scheduleOverrides?.[k] && typeof params.scheduleOverrides[k] === "object") {
-      legacyProgOverrides = { ...legacyProgOverrides, ...params.scheduleOverrides[k] };
+  let legacyProgOverrides: Record<string, any> = resolvedTrackOverrides ? { ...resolvedTrackOverrides } : {};
+  if (!resolvedTrackOverrides) {
+    for (const k of overrideProgKeys) {
+      if (params.scheduleOverrides?.[k] && typeof params.scheduleOverrides[k] === "object") {
+        legacyProgOverrides = { ...legacyProgOverrides, ...params.scheduleOverrides[k] };
+      }
     }
   }
 

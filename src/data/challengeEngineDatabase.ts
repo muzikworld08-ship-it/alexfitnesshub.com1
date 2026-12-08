@@ -288,6 +288,7 @@ import { getCachedExerciseStorageTables } from "./authoritativeExerciseMap";
 import { normalizeProgramId } from "../utils/programNormalization";
 import { hasCustomExPrefix } from "../utils/exerciseHydration";
 import { sanitizeFormInstructions } from "../utils/formInstructions";
+import { findMatchingExercise } from "../utils/exerciseMatching";
 
 export { normalizeProgramId };
 
@@ -345,18 +346,20 @@ export function resolveProgramOverridesObject(
   const trackKey = cleanTrack ? `${baseTrackNormId}_${cleanTrack}` : null;
   const hasDayEntry = (obj: any) => Boolean(obj && typeof obj === "object" && (obj[String(safeDay)] || obj[`cycle_${cycleDay}`]));
 
-  return (cleanTrack === "women" && trackKey && hasDayEntry(allOverrides[trackKey]))
-    ? allOverrides[trackKey]
-    : (programId && hasDayEntry(allOverrides[programId]))
-      ? allOverrides[programId]
-      : (trackKey && hasDayEntry(allOverrides[trackKey]))
-        ? allOverrides[trackKey]
-        : (normId !== programId && hasDayEntry(allOverrides[normId]))
-          ? allOverrides[normId]
-          : ((cleanTrack === "women" && trackKey && allOverrides[trackKey]) ||
-             allOverrides[programId] ||
-             (trackKey && allOverrides[trackKey]) ||
-             (normId !== programId ? allOverrides[normId] : undefined));
+  if (cleanTrack && trackKey && hasDayEntry(allOverrides[trackKey])) {
+    return allOverrides[trackKey];
+  }
+  if (programId && hasDayEntry(allOverrides[programId])) {
+    return allOverrides[programId];
+  }
+  if (normId !== programId && hasDayEntry(allOverrides[normId])) {
+    return allOverrides[normId];
+  }
+  return (
+    (cleanTrack && trackKey && allOverrides[trackKey]) ||
+    allOverrides[programId] ||
+    (normId !== programId ? allOverrides[normId] : undefined)
+  );
 }
 
 const pickValidDrillMediaUrl = (val: any): string => {
@@ -409,7 +412,8 @@ export function resolveDrillGifUrl(
   const matched =
     (ex.exerciseId && exsById.get(ex.exerciseId)) ||
     (ex.id && exsById.get(ex.id)) ||
-    exercisesByLowerName.get(lower);
+    exercisesByLowerName.get(lower) ||
+    findMatchingExercise(Array.from(exsById.values()), ex.exerciseId || ex.id, name);
   const matchedMedia = matched
     ? (pickValidDrillMediaUrl(matched.customMediaUrl) || pickValidDrillMediaUrl(matched.gifUrl) || pickValidDrillMediaUrl(matched.imageUrl))
     : "";

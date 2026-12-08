@@ -389,13 +389,31 @@ export default function AdminWorkoutChallengeEngine() {
     };
   }, [selectedProgramId, allChallenges]);
 
+  const MULTI_TRACK_PROGRAM_IDS = new Set([
+    "home_180",
+    "belly_fat_shred",
+    "posture_vitality",
+    "lifestyle_academy"
+  ]);
+
+  const isMultiTrackProgram = useMemo(() => {
+    const normProgId = normalizeProgramId(selectedProgramId);
+    if (normProgId === "women_confidence" || normProgId === "immortal_90") return false;
+    return (
+      MULTI_TRACK_PROGRAM_IDS.has(normProgId) ||
+      selectedProgramId === "home_180" ||
+      selectedProgramId.startsWith("home_180") ||
+      !CHALLENGE_PROGRAMS_METADATA[selectedProgramId as ProgramId]
+    );
+  }, [selectedProgramId]);
+
   const effectiveTrack = useMemo<"men" | "women" | undefined>(() => {
     const normProgId = normalizeProgramId(selectedProgramId);
     if (normProgId === "women_confidence") return "women";
-    if (selectedProgramId === "home_180" || selectedProgramId.startsWith("home_180")) return adminTrack;
+    if (isMultiTrackProgram) return adminTrack;
     if (normProgId === "immortal_90") return "men";
     return undefined;
-  }, [selectedProgramId, adminTrack]);
+  }, [selectedProgramId, adminTrack, isMultiTrackProgram]);
 
   // Base day plan from challenge engine
   const baseDayPlan = useMemo(() => {
@@ -786,18 +804,18 @@ export default function AdminWorkoutChallengeEngine() {
       delete updatedDayData.intermediateExercises;
     }
 
-    // Strict Men vs Women track key isolation (Women home_180 never overwrites Men's home_180)
-    const isHomeProgram = selectedProgramId === "home_180" || selectedProgramId.startsWith("home_180");
-    const targetProgKey = (isHomeProgram && adminTrack === "women")
-      ? "home_180_women"
-      : (isHomeProgram && adminTrack === "men")
-        ? "home_180_men"
-        : selectedProgramId;
-    const keysToUpdate = (isHomeProgram && adminTrack === "women")
-      ? ["home_180_women"]
-      : (isHomeProgram && adminTrack === "men")
-        ? ["home_180", "home_180_men"]
-        : [selectedProgramId];
+    // Strict Men vs Women track key isolation across all multi-gender programs/challenges
+    const normBaseProg = normalizeProgramId(selectedProgramId).replace(/_(women|men)$/i, "");
+    const targetProgKey = isMultiTrackProgram
+      ? `${normBaseProg}_${adminTrack}`
+      : selectedProgramId;
+    const keysToUpdate = isMultiTrackProgram
+      ? (adminTrack === "women"
+          ? [`${normBaseProg}_women`]
+          : normBaseProg === "home_180"
+          ? ["home_180", "home_180_men"]
+          : [`${normBaseProg}_men`, normBaseProg])
+      : [selectedProgramId];
 
     const dayKey = String(effectiveDayNumber);
     const cycleKey = `cycle_${((effectiveDayNumber - 1) % 7) + 1}`;
@@ -879,7 +897,7 @@ export default function AdminWorkoutChallengeEngine() {
         method: "POST",
         body: JSON.stringify({
           programId: selectedProgramId,
-          track: isHomeProgram ? adminTrack : undefined,
+          track: isMultiTrackProgram ? adminTrack : undefined,
           targetProgramKey: targetProgKey,
           dayNumber: effectiveDayNumber,
           cycleDay: computedCycleDay,
@@ -1306,7 +1324,7 @@ export default function AdminWorkoutChallengeEngine() {
           method: "POST",
           body: JSON.stringify({
             programId: selectedProgramId,
-            track: (selectedProgramId === "home_180" || selectedProgramId.includes("home")) ? adminTrack : undefined,
+            track: isMultiTrackProgram ? adminTrack : undefined,
             dayNumber: effectiveDayNumber,
             cycleDay: ((effectiveDayNumber - 1) % 7) + 1,
             applyToAllCycleWeeks: viewMode === "cycle" || applyToAllCycleWeeks,
@@ -1579,23 +1597,23 @@ export default function AdminWorkoutChallengeEngine() {
         ...(savedLevels.intermediate !== undefined ? { intermediateExercises: hasNoLiftingDrills ? [] : savedLevels.intermediate } : {})
       };
 
-      const isHomeProgSave = selectedProgramId === "home_180" || selectedProgramId.startsWith("home_180");
-      const targetProgKey = (isHomeProgSave && adminTrack === "women")
-        ? "home_180_women"
-        : (isHomeProgSave && adminTrack === "men")
-          ? "home_180_men"
-          : selectedProgramId;
-      const pidsToSave = (isHomeProgSave && adminTrack === "women")
-        ? ["home_180_women"]
-        : (isHomeProgSave && adminTrack === "men")
-          ? ["home_180", "home_180_men"]
-          : [selectedProgramId];
+      const normBaseProgSave = normalizeProgramId(selectedProgramId).replace(/_(women|men)$/i, "");
+      const targetProgKey = isMultiTrackProgram
+        ? `${normBaseProgSave}_${adminTrack}`
+        : selectedProgramId;
+      const pidsToSave = isMultiTrackProgram
+        ? (adminTrack === "women"
+            ? [`${normBaseProgSave}_women`]
+            : normBaseProgSave === "home_180"
+            ? ["home_180", "home_180_men"]
+            : [`${normBaseProgSave}_men`, normBaseProgSave])
+        : [selectedProgramId];
 
       const res = await fetchWithFirebaseAuth("/api/admin/programs/save-day-override", {
         method: "POST",
         body: JSON.stringify({
           programId: selectedProgramId,
-          track: isHomeProgSave ? adminTrack : undefined,
+          track: isMultiTrackProgram ? adminTrack : undefined,
           targetProgramKey: targetProgKey,
           dayNumber: effectiveDayNumber,
           cycleDay: ((effectiveDayNumber - 1) % 7) + 1,
@@ -2234,12 +2252,12 @@ export default function AdminWorkoutChallengeEngine() {
           </div>
         </div>
 
-        {/* Track Switcher for Programs with separate Tracks (e.g. 180 Days Home Workout) */}
-        {(selectedProgramId === "home_180" || selectedProgramId.includes("home")) && (
+        {/* Track Switcher for Multi-Gender Programs & Challenges */}
+        {isMultiTrackProgram && (
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-neutral-950 rounded-2xl border border-neutral-800">
             <div className="flex items-center gap-2">
               <span className="text-xs font-black uppercase tracking-wider text-neutral-300">Workout Track:</span>
-              <span className="text-xs text-neutral-400">Separate progressive workouts for Men and Women</span>
+              <span className="text-xs text-neutral-400">Separate gender-tailored workouts for Men and Women</span>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -2284,15 +2302,17 @@ export default function AdminWorkoutChallengeEngine() {
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
               {[1, 2, 3, 4, 5, 6, 7].map(cycleDay => {
                 const isSelected = selectedCycleDay === cycleDay;
-                const canonicalLookupKey = (selectedProgramId === "home_180" && adminTrack === "women")
+                const normProgKey = normalizeProgramId(selectedProgramId).replace(/_(women|men)$/i, "");
+                const canonicalLookupKey = (normProgKey === "home_180" && adminTrack === "women")
                   ? "home_180_women"
-                  : normalizeProgramId(selectedProgramId);
+                  : normProgKey;
                 const canonical = (PROGRAM_CANONICAL_SPLITS[canonicalLookupKey] || PROGRAM_CANONICAL_SPLITS.immortal_90)[cycleDay];
                 const cycleKey = `cycle_${cycleDay}`;
-                const trackKey = (selectedProgramId === "home_180" && adminTrack)
-                  ? `home_180_${adminTrack}`
-                  : (adminTrack ? `${normalizeProgramId(selectedProgramId)}_${adminTrack}` : "");
-                const progOverrides = (trackKey && serverOverrides[trackKey]) || serverOverrides[selectedProgramId] || serverOverrides[normalizeProgramId(selectedProgramId)] || {};
+                const progOverrides =
+                  resolveProgramOverridesObject(serverOverrides, selectedProgramId, effectiveTrack, cycleDay) ||
+                  serverOverrides[selectedProgramId] ||
+                  serverOverrides[normProgKey] ||
+                  {};
                 const override = progOverrides[cycleKey] || progOverrides[String(cycleDay)];
                 
                 const isCardio = override?.isCardioOnly !== undefined ? override.isCardioOnly : canonical?.isCardio;

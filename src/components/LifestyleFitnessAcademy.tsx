@@ -406,11 +406,12 @@ const getStretchingRoutine = (title: string) => {
 const getDynamicWorkoutProgram = (
   challengeTitle: string, 
   level: "Beginner" | "Intermediate" | "Advanced", 
-  location: "Home" | "Gym"
+  location: "Home" | "Gym",
+  track?: string
 ) => {
   const days = [1, 2, 3, 4, 5, 6];
   return days.map(dNum => {
-    const enginePlan = getWorkoutForProgramAndDay("lifestyle_academy", dNum, undefined, { fitnessLevel: level });
+    const enginePlan = getWorkoutForProgramAndDay("lifestyle_academy", dNum, undefined, { fitnessLevel: level, track });
     const dayTitle = enginePlan.meta.title || `Day ${dNum}: ${enginePlan.meta.category}`;
     const warmUp = enginePlan.meta.isCardioOnly 
       ? "Dynamic Hip & Ankle Aerobic Prep - 5 mins"
@@ -454,6 +455,9 @@ export default function LifestyleFitnessAcademy() {
   const resolvedTier = resolveAthleteTier(user);
   const userLevel = (resolvedTier.charAt(0).toUpperCase() + resolvedTier.slice(1)) as "Beginner" | "Intermediate" | "Advanced";
   const userLocation = (user?.trainingLocation as "Home" | "Gym") || "Home";
+  const [selectedTrack, setSelectedTrack] = useState<"Men" | "Women">(() => (
+    user?.gender?.toLowerCase() === "female" ? "Women" : "Men"
+  ));
 
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState<number>(0);
   const {
@@ -466,6 +470,7 @@ export default function LifestyleFitnessAcademy() {
   } = useUniversalProgramSchedule({
     programId: "lifestyle_academy",
     dayNumber: selectedAcademyDayIdx + 1,
+    track: selectedTrack.toLowerCase(),
     tier: resolvedTier
   });
 
@@ -901,6 +906,30 @@ export default function LifestyleFitnessAcademy() {
                   <Award className="w-4 h-4 shrink-0 text-[#D4AF37]" />
                   <span className="truncate">Tailored Level: {userLevel}</span>
                 </div>
+                <div className="flex items-center gap-1 p-1 bg-black/70 rounded-xl border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTrack("Men")}
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                      selectedTrack === "Men"
+                        ? "bg-[#E53935] text-white shadow-xs"
+                        : "text-neutral-300 hover:text-white"
+                    }`}
+                  >
+                    Men Track
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTrack("Women")}
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
+                      selectedTrack === "Women"
+                        ? "bg-rose-600 text-white shadow-xs"
+                        : "text-neutral-300 hover:text-white"
+                    }`}
+                  >
+                    Women Track
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -1164,16 +1193,42 @@ export default function LifestyleFitnessAcademy() {
                       </p>
                     </div>
 
-                    <button 
-                      onClick={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
-                      className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
-                        progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted
-                          ? "bg-emerald-600 text-white shadow-md"
-                          : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200"
-                      }`}
-                    >
-                      {progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted ? "Daily Workout Done ✓" : "Mark Workout Done"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1 p-1 bg-black rounded-xl border border-neutral-800">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTrack("Men")}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                            selectedTrack === "Men"
+                              ? "bg-[#E53935] text-white shadow-xs"
+                              : "text-neutral-400 hover:text-white"
+                          }`}
+                        >
+                          Men Track
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTrack("Women")}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                            selectedTrack === "Women"
+                              ? "bg-rose-600 text-white shadow-xs"
+                              : "text-neutral-400 hover:text-white"
+                          }`}
+                        >
+                          Women Track
+                        </button>
+                      </div>
+                      <button 
+                        onClick={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
+                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                          progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted
+                            ? "bg-emerald-600 text-white shadow-md"
+                            : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200"
+                        }`}
+                      >
+                        {progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted ? "Daily Workout Done ✓" : "Mark Workout Done"}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Personalize 7-Day Weekly Schedule */}
@@ -1187,7 +1242,7 @@ export default function LifestyleFitnessAcademy() {
                   />
 
                   {(() => {
-                    const academyDays = getDynamicWorkoutProgram(activeChallenge.title, userLevel, userLocation);
+                    const academyDays = getDynamicWorkoutProgram(activeChallenge.title, userLevel, userLocation, selectedTrack.toLowerCase());
                     const safeDayIdx = Math.min(selectedAcademyDayIdx, Math.max(0, academyDays.length - 1));
                     const dayProg = academyDays[safeDayIdx];
                     if (!dayProg) return null;
@@ -1318,9 +1373,9 @@ export default function LifestyleFitnessAcademy() {
                               ) : (
                                 <div id="academy-gif-player-stage" className="scroll-mt-20">
                                   <SequentialWorkoutPlayer
-                                    workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}`}
+                                    workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}-${selectedTrack}`}
                                     workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
-                                    subtitle={`${userLevel} • ${userLocation}`}
+                                    subtitle={`${selectedTrack} Track • ${userLevel} • ${userLocation}`}
                                     exercises={playerExercises}
                                     onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
                                     completeWorkoutLabel="Mark Workout Done"

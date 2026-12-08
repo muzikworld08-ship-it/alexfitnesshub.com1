@@ -19,6 +19,25 @@ const isValidMediaUrl = (u?: string | null): u is string => {
   return Boolean(trimmed && trimmed !== "none" && trimmed !== "deleted" && trimmed !== "null");
 };
 
+const checkImageExt = (u?: string | null): boolean =>
+  Boolean(
+    u &&
+      (/\.(gif|png|jpe?g|webp|svg|avif)(\?|#|$)/i.test(u.trim()) ||
+        u.trim().toLowerCase().startsWith("data:image/") ||
+        u.toLowerCase().includes("giphy.com") ||
+        u.toLowerCase().includes("giphy.net"))
+  );
+
+const checkVideoExt = (u?: string | null): boolean =>
+  Boolean(
+    u &&
+      (/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u.trim()) ||
+        u.trim().toLowerCase().startsWith("data:video/"))
+  );
+
+const toStreamProxyUrl = (u: string): string =>
+  `/api/cdn-image?url=${encodeURIComponent(u)}&stream=1`;
+
 interface UnifiedExerciseMediaProps {
   exerciseId?: string;
   exerciseName?: string;
@@ -79,6 +98,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   );
 
   const [fallbackOverrideUrl, setFallbackOverrideUrl] = useState<string | null>(null);
+  const [fallbackStage, setFallbackStage] = useState<number>(0);
   const [offlineLocalUri, setOfflineLocalUri] = useState<string | null>(() =>
     getCachedOfflineMediaSrcSync(computedResolvedUrl)
   );
@@ -98,6 +118,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     let active = true;
     const syncOfflineResolution = () => {
       setFallbackOverrideUrl(null);
+      setFallbackStage(0);
       setHasError(false);
       setIsPaused(false);
       const syncLocal = getCachedOfflineMediaSrcSync(computedResolvedUrl);
@@ -133,28 +154,60 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isFullscreenModalOpen]);
 
-  const checkVideoExt = (u?: string | null) =>
-    Boolean(
-      u &&
-        (u.toLowerCase().endsWith(".mp4") ||
-          u.toLowerCase().endsWith(".webm") ||
-          u.toLowerCase().endsWith(".mov") ||
-          u.startsWith("data:video/"))
-    );
-  const isVideoUrl = checkVideoExt(resolvedMediaUrl) || checkVideoExt(computedResolvedUrl);
-  const resolvedMediaType = exercise?.customMediaType || (isVideoUrl ? "video" : "image");
+  const isExplicitImage = checkImageExt(resolvedMediaUrl) || checkImageExt(computedResolvedUrl);
+  const isVideoUrl = !isExplicitImage && (checkVideoExt(resolvedMediaUrl) || checkVideoExt(computedResolvedUrl));
+  const resolvedMediaType = isExplicitImage
+    ? "image"
+    : (exercise?.customMediaType === "video" && !isExplicitImage ? "video" : (isVideoUrl ? "video" : "image"));
 
   const handleMediaError = () => {
-    if (defaultFallbackUrl && resolvedMediaUrl !== defaultFallbackUrl) {
-      setFallbackOverrideUrl(defaultFallbackUrl);
-    } else {
-      setHasError(true);
+    const activeUrl = resolvedMediaUrl || "";
+    const isAlreadyProxied = activeUrl.includes("/api/cdn-image");
+
+    // Stage 0 -> 1: Try streaming current external HTTP/HTTPS image through /api/cdn-image?stream=1
+    if (
+      fallbackStage === 0 &&
+      resolvedMediaType !== "video" &&
+      (activeUrl.startsWith("http://") || activeUrl.startsWith("https://")) &&
+      !isAlreadyProxied
+    ) {
+      setFallbackStage(1);
+      setFallbackOverrideUrl(toStreamProxyUrl(activeUrl));
+      return;
     }
+
+    // Stage <= 1 -> 2: Try catalog/exercise default fallback directly
+    if (
+      fallbackStage <= 1 &&
+      defaultFallbackUrl &&
+      computedResolvedUrl !== defaultFallbackUrl &&
+      activeUrl !== defaultFallbackUrl
+    ) {
+      setFallbackStage(2);
+      setFallbackOverrideUrl(defaultFallbackUrl);
+      return;
+    }
+
+    // Stage <= 2 -> 3: Try streaming default fallback through /api/cdn-image?stream=1
+    if (
+      fallbackStage <= 2 &&
+      resolvedMediaType !== "video" &&
+      defaultFallbackUrl &&
+      (defaultFallbackUrl.startsWith("http://") || defaultFallbackUrl.startsWith("https://")) &&
+      activeUrl !== toStreamProxyUrl(defaultFallbackUrl)
+    ) {
+      setFallbackStage(3);
+      setFallbackOverrideUrl(toStreamProxyUrl(defaultFallbackUrl));
+      return;
+    }
+
+    setHasError(true);
   };
 
   const handleRetryMedia = () => {
     setHasError(false);
     setFallbackOverrideUrl(null);
+    setFallbackStage(0);
     setIsLoaded(false);
     setRetryCount((prev) => prev + 1);
   };
@@ -232,7 +285,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     <>
       <div
         ref={stageRef}
-        className={`exercise-media relative group ${className} ${aspectClass}`.trim()}
+        className={`exercise-media relative group ${resolvedMediaType === "video" ? "bg-[#111]" : "bg-white"} ${className} ${aspectClass}`.trim()}
       >
         {resolvedMediaType === "video" ? (
           <>
@@ -266,10 +319,11 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
           </>
         ) : (
           <OptimizedImage
-            key={`${resolvedMediaUrl}-${retryCount}`}
+            key={`${resolvedMediaUrl}-${retryCount}-${fallbackStage}`}
             src={resolvedMediaUrl}
             alt={exercise?.name || exerciseName || "Exercise Media"}
-            className="w-full h-full object-contain workout-gif-display"
+            fallbackSrc=""
+            className="w-full h-full object-contain workout-gif-display bg-white"
             format={resolvedMediaUrl?.toLowerCase()?.includes(".gif") ? "origin" : "webp"}
             fallbackType={fallbackType}
             aspectRatio={aspectRatio}
@@ -348,7 +402,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
           </div>
 
           <div
-            className="w-full max-w-4xl max-h-[80vh] rounded-[18px] bg-[#111] border border-neutral-800 overflow-hidden flex items-center justify-center p-2"
+            className={`w-full max-w-4xl max-h-[80vh] rounded-[18px] ${resolvedMediaType === "video" ? "bg-[#111]" : "bg-white"} border border-neutral-800 overflow-hidden flex items-center justify-center p-2`}
             onClick={(e) => e.stopPropagation()}
           >
             {resolvedMediaType === "video" ? (

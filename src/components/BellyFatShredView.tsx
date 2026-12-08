@@ -4,7 +4,7 @@ import {
   Flame, Droplets, Trophy, CheckSquare, LineChart, Shield, Calendar, Play, 
   ChevronRight, Dumbbell, Activity, Compass, Info, Check, Plus, AlertCircle, 
   Trash2, Upload, Sparkles, RefreshCw, ChevronLeft, ArrowRight, Heart, Zap, Clock, Footprints, Settings, Bell, Apple, Ban,
-  Pause, Award, Home, Lock
+  Pause, Award, Home, Lock, Camera
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
@@ -42,13 +42,15 @@ import { isEmailAdmin } from "../context/AppContext";
 import { Exercise } from "../data/exercises";
 import { ChallengeExerciseItem } from "../types/challengeEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
-import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
+import { getWorkoutForProgramAndDay, resolveProgramOverridesObject } from "../data/challengeEngineDatabase";
 import { getScheduleOverrides, setScheduleOverridesFromAdmin, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import UnassignedDayCard from "./UnassignedDayCard";
+import { CameraCaptureModal } from "./CameraCaptureModal";
+import { uploadMediaToCloud } from "../utils/mediaStorageService";
 
 // High-fidelity local types
 interface WeightEntry {
@@ -222,32 +224,27 @@ export const parseDrillDetails = (drill: string, sectionType: string): ParsedDri
   let coachingCue = "Engage deep transverse abdominis by drawing navel inward; maintain continuous rhythmic breathing.";
   let caloriesEst = "80-120 kcal";
 
-  if (sectionType.includes("warmup") || sectionType.includes("01")) {
-    intensity = "Mobility Warm-Up";
-    muscles = ["Hip Flexors", "Spine", "Shoulders"];
-    coachingCue = "Perform with controlled cadence; expand thoracic mobility to prime central nervous system.";
-    caloriesEst = "30-50 kcal";
-  } else if (sectionType.includes("core") || sectionType.includes("02")) {
+  if (sectionType.includes("core") || sectionType.includes("01")) {
     intensity = "Deep Core Compression";
     muscles = ["Transverse Abdominis", "Obliques", "Rectus Abdominis"];
     coachingCue = "Tuck pelvis slightly to eliminate anterior pelvic tilt; actively compress core like a tight corset.";
     caloriesEst = "60-90 kcal";
-  } else if (sectionType.includes("hiit") || sectionType.includes("03")) {
+  } else if (sectionType.includes("hiit") || sectionType.includes("02")) {
     intensity = "Anaerobic Burn";
     muscles = ["Cardiovascular", "Full Body", "Lower Abs"];
     coachingCue = "Push maximum explosive speed during work intervals to maximize excess post-exercise oxygen consumption (EPOC).";
     caloriesEst = "120-180 kcal";
-  } else if (sectionType.includes("strength") || sectionType.includes("04")) {
+  } else if (sectionType.includes("strength") || sectionType.includes("03")) {
     intensity = "Compound Strength";
     muscles = ["Quadriceps", "Glutes", "Pectorals", "Delts"];
     coachingCue = "Focus on full range of motion and deliberate 2-second eccentric lowering to recruit deep motor units.";
     caloriesEst = "100-150 kcal";
-  } else if (sectionType.includes("fullBodyCircuit") || sectionType.includes("finisher") || sectionType.includes("05")) {
+  } else if (sectionType.includes("fullBodyCircuit") || sectionType.includes("finisher") || sectionType.includes("04")) {
     intensity = "Peak Incline Finisher";
     muscles = ["Posterior Chain", "Core", "Calves", "Metabolic Engine"];
     coachingCue = "Lock into the target incline pace without resting hands on side rails to force continuous core stabilizing torque.";
     caloriesEst = "150-250 kcal";
-  } else if (sectionType.includes("cooldown") || sectionType.includes("06")) {
+  } else if (sectionType.includes("cooldown") || sectionType.includes("05")) {
     intensity = "Recovery Cooldown";
     muscles = ["Spine Decompression", "Hamstrings", "Hip Joint"];
     coachingCue = "Slow down breath cycle to 4-second inhales and 6-second exhales to flush lactic acid accumulation.";
@@ -308,7 +305,8 @@ const getWorkoutForWeekAndDay = (
   dayNum: number,
   availableExercises: Exercise[] = [],
   _adminOverrides: Record<string, any> = {},
-  userFitnessLevel?: string
+  userFitnessLevel?: string,
+  track?: string
 ) => {
   const daySeq = (week - 1) * 7 + dayNum;
   const userLevel = userFitnessLevel
@@ -330,7 +328,7 @@ const getWorkoutForWeekAndDay = (
     "belly_fat_shred", 
     daySeq, 
     availableExercises, 
-    { fitnessLevel: userLevel }
+    { fitnessLevel: userLevel, track }
   );
 
   const title = enginePlan.meta.title || `Day ${dayNum} Workout`;
@@ -363,8 +361,7 @@ const getWorkoutForWeekAndDay = (
     drills.push(`${cleanName}: ${setsStr} sets x ${repsStr}`);
   }
 
-  // Segment drills into sections for display based on category/focus
-  let warmupDrills: string[] = [];
+  // Segment drills into main workout sections (Zero Warm-Up Policy for Belly Fat Shred)
   let coreDrills: string[] = [];
   let hiitDrills: string[] = [];
   let strengthDrills: string[] = [];
@@ -376,16 +373,12 @@ const getWorkoutForWeekAndDay = (
     hiitDrills.push(`Cardio Assignment: ${dist} Aerobic Session (Zone 2)`);
     drills.forEach(d => {
       const lower = d.toLowerCase();
-      if (lower.includes("stretch") || lower.includes("mobility") || lower.includes("flow") || lower.includes("breathing") || lower.includes("reset")) {
+      if (lower.includes("stretch") || lower.includes("breathing") || lower.includes("reset")) {
         cooldownDrills.push(d);
       } else {
         coreDrills.push(d);
       }
     });
-    if (enginePlan.exercises.length === 0 && warmupDrills.length === 0) {
-      warmupDrills.push("Dynamic Joint & Ankle Mobilization — 3 mins");
-      warmupDrills.push("Light Aerobic Incline Walk — 3 mins");
-    }
   } else if (isRestDay) {
     drills.forEach(d => cooldownDrills.push(d));
     if (enginePlan.exercises.length === 0 && cooldownDrills.length === 0) {
@@ -393,7 +386,7 @@ const getWorkoutForWeekAndDay = (
       cooldownDrills.push("Spine & Hip Decompression Flow — 10 mins");
     }
   } else {
-    // Distribute actual admin/configured exercises across the routine without inventing unadded drills
+    // Distribute actual admin/configured exercises across main training sections (no warm-up section)
     enginePlan.exercises.forEach(ex => {
       const cleanName = (ex.exerciseName || (ex as any).name || "").trim();
       if (!cleanName) return;
@@ -402,9 +395,7 @@ const getWorkoutForWeekAndDay = (
       const presc = `${ex.sets || 3} sets x ${ex.reps || (isBeginner ? "10-12 reps" : "12 reps")}`;
       const drillStr = `${cleanName}: ${presc}`;
 
-      if (cat.includes("warmup") || cat.includes("mobility")) {
-        warmupDrills.push(drillStr);
-      } else if (cat.includes("core") || cat.includes("abs") || lower.includes("plank") || lower.includes("crunch") || lower.includes("twist")) {
+      if (cat.includes("core") || cat.includes("abs") || lower.includes("plank") || lower.includes("crunch") || lower.includes("twist")) {
         coreDrills.push(drillStr);
       } else if (cat.includes("hiit") || cat.includes("cardio") || lower.includes("burpee") || lower.includes("climber")) {
         hiitDrills.push(drillStr);
@@ -422,7 +413,7 @@ const getWorkoutForWeekAndDay = (
     duration,
     calBurn,
     title,
-    warmup: warmupDrills,
+    warmup: [] as string[],
     core: coreDrills,
     hiit: hiitDrills,
     strength: strengthDrills,
@@ -586,6 +577,9 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
 export default function BellyFatShredView() {
   const { user, setView, theme, recordProgramStopPoint, markProgramWorkoutComplete } = useApp();
   const { exercises: centralizedExercises } = useCentralizedExercises();
+  const [selectedTrack, setSelectedTrack] = useState<"Men" | "Women">(() => (
+    user?.gender?.toLowerCase() === "female" ? "Women" : "Men"
+  ));
   const [activeTab, setActiveTab] = useState<"dashboard" | "workouts" | "home-workouts" | "running" | "nutrition" | "analytics" | "coaching">("dashboard");
   const [isPlayingHomeWorkout, setIsPlayingHomeWorkout] = useState(false);
   const [celebrationModalData, setCelebrationModalData] = useState<{
@@ -671,7 +665,9 @@ export default function BellyFatShredView() {
       const daySeq = (progress.currentWeek - 1) * 7 + progress.currentDay;
       const dayKey = String(daySeq);
       const cycleKey = `cycle_${progress.currentDay}`;
-      const bellyOverrides = programScheduleOverrides["belly_fat_shred"] || {};
+      const trackKey = selectedTrack.toLowerCase();
+      const targetProgKey = `belly_fat_shred_${trackKey}`;
+      const bellyOverrides = resolveProgramOverridesObject(programScheduleOverrides, "belly_fat_shred", trackKey, daySeq) || {};
       const currentOverride = bellyOverrides[dayKey] || bellyOverrides[cycleKey];
 
       // Current items to audit
@@ -718,7 +714,8 @@ export default function BellyFatShredView() {
 
       const newAllOverrides = {
         ...programScheduleOverrides,
-        belly_fat_shred: updatedAllBelly
+        [targetProgKey]: updatedAllBelly,
+        ...(trackKey === "men" ? { belly_fat_shred: updatedAllBelly } : {})
       };
 
       setProgramScheduleOverrides(newAllOverrides);
@@ -734,7 +731,9 @@ export default function BellyFatShredView() {
           headers: saveHeaders,
           body: JSON.stringify({
             programId: "belly_fat_shred",
-            dayNumber: progress.currentDay,
+            track: trackKey,
+            targetProgramKey: targetProgKey,
+            dayNumber: daySeq,
             dayOverride: updatedDayData,
             user: { email: user?.email, role: user?.role }
           })
@@ -766,6 +765,7 @@ export default function BellyFatShredView() {
   };
   const [logPhotoNote, setLogPhotoNote] = useState("");
   const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const [showProgressCameraModal, setShowProgressCameraModal] = useState(false);
   const [currentDayTimer, setCurrentDayTimer] = useState<number | null>(null);
   const [timerActive, setTimerActive] = useState(false);
   const [premiumProgramContent, setPremiumProgramContent] = useState<any>(null);
@@ -969,8 +969,9 @@ export default function BellyFatShredView() {
   // Sync stop point to central AppContext whenever week/day updates
   useEffect(() => {
     if (progress && recordProgramStopPoint) {
-      const workoutName = `Week ${progress.currentWeek} Day ${progress.currentDay}: Core & Metabolic Shred`;
-      const workoutId = `bf-w${progress.currentWeek}-d${progress.currentDay}`;
+      const daySeq = (progress.currentWeek - 1) * 7 + progress.currentDay;
+      const workoutName = `Day ${daySeq}: Core & Metabolic Shred`;
+      const workoutId = `bf-d${daySeq}`;
       recordProgramStopPoint(
         "belly_fat_shred",
         workoutName,
@@ -1058,19 +1059,26 @@ export default function BellyFatShredView() {
   };
 
   // Active workout definition dynamically resolved BEFORE any conditional returns (preserves React hook order)
-  const bellyOverrides = programScheduleOverrides["belly_fat_shred"] || {};
-  const athleteLevel = resolveAthleteTier(user);
   const resolvedWeek = progress?.currentWeek || 1;
   const resolvedDay = progress?.currentDay || 1;
+  const currentSeqDay = (resolvedWeek - 1) * 7 + resolvedDay;
+  const bellyOverrides = resolveProgramOverridesObject(
+    programScheduleOverrides,
+    "belly_fat_shred",
+    selectedTrack.toLowerCase(),
+    currentSeqDay
+  ) || {};
+  const athleteLevel = resolveAthleteTier(user);
   const workoutInfo = useMemo(() => {
     return getWorkoutForWeekAndDay(
       resolvedWeek,
       resolvedDay,
       centralizedExercises,
       bellyOverrides,
-      athleteLevel
+      athleteLevel,
+      selectedTrack.toLowerCase()
     );
-  }, [resolvedWeek, resolvedDay, centralizedExercises, bellyOverrides, athleteLevel]);
+  }, [resolvedWeek, resolvedDay, centralizedExercises, bellyOverrides, athleteLevel, selectedTrack]);
 
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState(0);
   const {
@@ -1083,7 +1091,8 @@ export default function BellyFatShredView() {
     recordCompletedExercise
   } = useUniversalProgramSchedule({
     programId: "belly_fat_shred",
-    dayNumber: (resolvedWeek - 1) * 7 + resolvedDay,
+    dayNumber: currentSeqDay,
+    track: selectedTrack.toLowerCase(),
     tier: athleteLevel as "beginner" | "intermediate" | "advanced"
   });
 
@@ -1135,12 +1144,11 @@ export default function BellyFatShredView() {
     }
 
     const rawSections = [
-      { key: "warmup", stepIndex: 0, title: "01. Warm-Up Mobility", label: "01 • Warm-Up", drills: workoutInfo.warmup },
-      { key: "core", stepIndex: 1, title: "02. Midsection Compression", label: "02 • Midsection", drills: workoutInfo.core },
-      { key: "hiit", stepIndex: 2, title: "03. Metabolic HIIT", label: "03 • HIIT Burn", drills: workoutInfo.hiit },
-      { key: "strength", stepIndex: 3, title: "04. Compound Strength", label: "04 • Strength", drills: workoutInfo.strength },
-      { key: "fullBodyCircuit", stepIndex: 4, title: "05. Finisher & 12-3-30", label: "05 • Finisher", drills: workoutInfo.fullBodyCircuit },
-      { key: "cooldown", stepIndex: 5, title: "06. Recovery Cooldown", label: "06 • Cooldown", drills: workoutInfo.cooldown }
+      { key: "core", stepIndex: 0, title: "01. Midsection Compression", label: "01 • Midsection", drills: workoutInfo.core },
+      { key: "hiit", stepIndex: 1, title: "02. Metabolic HIIT", label: "02 • HIIT Burn", drills: workoutInfo.hiit },
+      { key: "strength", stepIndex: 2, title: "03. Compound Strength", label: "03 • Strength", drills: workoutInfo.strength },
+      { key: "fullBodyCircuit", stepIndex: 3, title: "04. Finisher & 12-3-30", label: "04 • Finisher", drills: workoutInfo.fullBodyCircuit },
+      { key: "cooldown", stepIndex: 4, title: "05. Recovery Cooldown", label: "05 • Cooldown", drills: workoutInfo.cooldown }
     ];
 
     const playerExercises: ShredPlayerExercise[] = [];
@@ -1477,20 +1485,20 @@ export default function BellyFatShredView() {
     setShredNotice({ type: "success", text: "Belly Fat Shred progress has been reset to Day 1." });
   };
 
-  // Interactive Daily Shred Guide Companion Handlers
+  // Interactive Daily Shred Guide Companion Handlers (5 main sections, zero warm-up)
   const handleNextGuideStep = () => {
     if (activeGuideStep === null || !progress) return;
     
-    if (activeGuideStep < 5) {
+    if (activeGuideStep < 4) {
       setActiveGuideStep(activeGuideStep + 1);
-    } else if (activeGuideStep === 5) {
+    } else if (activeGuideStep === 4) {
       // Complete today's session
       const wKey = `week_${progress.currentWeek}_day_${progress.currentDay}`;
       if (!progress.completedWorkouts.includes(wKey)) {
         handleToggleWorkout();
       }
       setGuideTimerRunning(false);
-      setActiveGuideStep(6);
+      setActiveGuideStep(5);
     }
   };
 
@@ -1563,21 +1571,12 @@ export default function BellyFatShredView() {
     syncProgress(updated);
   };
 
-  // Next Day Progression
+  // Next Day Progression (direct Day 1..140 sequence without weekly count locks)
   const handleNextDay = () => {
     let nextDay = progress.currentDay + 1;
     let nextWeek = progress.currentWeek;
     
     if (nextDay > 7) {
-      // Must complete 3 workouts of the week before unlocking the next week
-      const currentWeekWorkouts = progress.completedWorkouts.filter(w => w.startsWith(`week_${progress.currentWeek}_`));
-      if (currentWeekWorkouts.length < 3) {
-        setShredNotice({
-          type: "info",
-          text: `Progression Locked: Complete at least 3 workouts from Week ${progress.currentWeek} before advancing to the next week.`
-        });
-        return;
-      }
       nextDay = 1;
       nextWeek += 1;
     }
@@ -1585,7 +1584,7 @@ export default function BellyFatShredView() {
     if (nextWeek > 20) {
       setShredNotice({
         type: "success",
-        text: "Incredible job! You have completed all 20 weeks of the 5-Month Belly Fat Shred Program."
+        text: "Incredible job! You have completed all 140 days of the 5-Month Belly Fat Shred Program."
       });
       return;
     }
@@ -1736,7 +1735,6 @@ export default function BellyFatShredView() {
 
   if (isPlayingHomeWorkout) {
     const allDrillStrings = [
-      ...workoutInfo.warmup,
       ...workoutInfo.core,
       ...workoutInfo.hiit,
       ...workoutInfo.strength,
@@ -1807,7 +1805,31 @@ export default function BellyFatShredView() {
               HIIT intervals, targeted core compression, post-meal thermal walks, and high-fidelity hydration tracking.
             </p>
             
-            <div className="flex flex-wrap gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTrack("Men")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                    selectedTrack === "Men"
+                      ? "bg-[#E53935] text-white shadow-xs"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Men Track
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTrack("Women")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                    selectedTrack === "Women"
+                      ? "bg-rose-600 text-white shadow-xs"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Women Track
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -2074,8 +2096,8 @@ export default function BellyFatShredView() {
                       </button>
                     </div>
                   </div>
-                ) : activeGuideStep === 6 ? (
-                  /* STEP 6: CHALLENGE DAY COMPLETED */
+                ) : activeGuideStep === 5 ? (
+                  /* STEP 5: CHALLENGE DAY COMPLETED */
                   <div className="text-center py-6 space-y-5">
                     <div className="w-16 h-16 mx-auto bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-full flex items-center justify-center animate-bounce">
                       <Trophy className="w-8 h-8" />
@@ -2089,7 +2111,7 @@ export default function BellyFatShredView() {
                         Day {((progress.currentWeek - 1) * 7) + progress.currentDay} Shredded!
                       </h4>
                       <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
-                        Incredible performance! You successfully navigated all 6 functional training sections of today's belly fat shred.
+                        Incredible performance! You successfully completed all 5 functional training sections of today's belly fat shred.
                       </p>
                     </div>
 
@@ -2139,12 +2161,11 @@ export default function BellyFatShredView() {
                     </div>
                   </div>
                 ) : (
-                  /* STEPS 0 to 5: GUIDED COMPANION PLAYER */
+                  /* STEPS 0 to 4: GUIDED COMPANION PLAYER (NO WARM-UP) */
                   <div className="space-y-5">
                     {/* Stepper progress indicator */}
-                    <div className="grid grid-cols-6 gap-1 sm:gap-2 pb-2 border-b border-neutral-800">
+                    <div className="grid grid-cols-5 gap-1 sm:gap-2 pb-2 border-b border-neutral-800">
                       {[
-                        "Warmup",
                         "Core",
                         "HIIT",
                         "Strength",
@@ -2172,23 +2193,21 @@ export default function BellyFatShredView() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
                       <div>
                         <span className="text-[9px] font-mono text-neutral-400 uppercase">
-                          SECTION 0{activeGuideStep + 1} OF 06
+                          SECTION 0{activeGuideStep + 1} OF 05
                         </span>
                         <h4 className="text-sm font-black uppercase text-white leading-tight mt-0.5">
-                          {activeGuideStep === 0 && "01. Warm-Up Mobility"}
-                          {activeGuideStep === 1 && "02. Midsection Compression"}
-                          {activeGuideStep === 2 && "03. Metabolic HIIT"}
-                          {activeGuideStep === 3 && "04. Compound Overload Strength"}
-                          {activeGuideStep === 4 && "05. Full-Body Finisher & 12-3-30"}
-                          {activeGuideStep === 5 && "06. Recovery Cooldown"}
+                          {activeGuideStep === 0 && "01. Midsection Compression"}
+                          {activeGuideStep === 1 && "02. Metabolic HIIT"}
+                          {activeGuideStep === 2 && "03. Compound Overload Strength"}
+                          {activeGuideStep === 3 && "04. Full-Body Finisher & 12-3-30"}
+                          {activeGuideStep === 4 && "05. Recovery Cooldown"}
                         </h4>
                         <span className="text-[10px] text-[#E53935] font-semibold mt-1 block">
-                          {activeGuideStep === 0 && "Time target: 5-8 mins"}
-                          {activeGuideStep === 1 && "Time target: 10 mins"}
-                          {activeGuideStep === 2 && "Time target: 15-20 mins"}
-                          {activeGuideStep === 3 && "Time target: 20 mins"}
-                          {activeGuideStep === 4 && "Time target: 15-45 mins"}
-                          {activeGuideStep === 5 && "Time target: 5 mins"}
+                          {activeGuideStep === 0 && "Time target: 10 mins"}
+                          {activeGuideStep === 1 && "Time target: 15-20 mins"}
+                          {activeGuideStep === 2 && "Time target: 20 mins"}
+                          {activeGuideStep === 3 && "Time target: 15-45 mins"}
+                          {activeGuideStep === 4 && "Time target: 5 mins"}
                         </span>
                       </div>
 
@@ -2227,20 +2246,19 @@ export default function BellyFatShredView() {
                           STEP DRILLS • TAP TO TOGGLE COMPLETE
                         </span>
                         <span className="text-[9px] font-mono text-[#E53935] uppercase font-bold">
-                          Step {activeGuideStep + 1} of 6
+                          Step {activeGuideStep + 1} of 5
                         </span>
                       </div>
 
                       <SequentialWorkoutPlayer
-                        workoutKey={`belly-guide-${progress.currentWeek}-${progress.currentDay}-${activeGuideStep}`}
+                        workoutKey={`belly-guide-${progress.currentWeek}-${progress.currentDay}-${activeGuideStep}-${selectedTrack}`}
                         workoutTitle={
-                          activeGuideStep === 0 ? "01. Warm-Up Mobility" :
-                          activeGuideStep === 1 ? "02. Midsection Compression" :
-                          activeGuideStep === 2 ? "03. Metabolic HIIT" :
-                          activeGuideStep === 3 ? "04. Compound Strength" :
-                          activeGuideStep === 4 ? "05. Finisher & 12-3-30" : "06. Recovery Cooldown"
+                          activeGuideStep === 0 ? "01. Midsection Compression" :
+                          activeGuideStep === 1 ? "02. Metabolic HIIT" :
+                          activeGuideStep === 2 ? "03. Compound Strength" :
+                          activeGuideStep === 3 ? "04. Finisher & 12-3-30" : "05. Recovery Cooldown"
                         }
-                        subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140`}
+                        subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140 • ${selectedTrack} Track`}
                         exercises={shredScheduleData.exercises.filter((ex) =>
                           ex.drillId.startsWith(`step_${activeGuideStep}_drill_`)
                         )}
@@ -2283,16 +2301,14 @@ export default function BellyFatShredView() {
                     </div>
 
                     {/* Next Section Upcoming Drills Preview Banner */}
-                    {activeGuideStep < 5 && (() => {
+                    {activeGuideStep < 4 && (() => {
                       const nextStep = activeGuideStep + 1;
-                      const nextSectionName = nextStep === 1 ? "02. Midsection Compression" :
-                                              nextStep === 2 ? "03. Metabolic HIIT" :
-                                              nextStep === 3 ? "04. Compound Overload Strength" :
-                                              nextStep === 4 ? "05. Full-Body Finisher & 12-3-30" : "06. Recovery Cooldown";
-                      const nextDrills = nextStep === 1 ? workoutInfo.core :
-                                         nextStep === 2 ? workoutInfo.hiit :
-                                         nextStep === 3 ? workoutInfo.strength :
-                                         nextStep === 4 ? workoutInfo.fullBodyCircuit : workoutInfo.cooldown;
+                      const nextSectionName = nextStep === 1 ? "02. Metabolic HIIT" :
+                                              nextStep === 2 ? "03. Compound Overload Strength" :
+                                              nextStep === 3 ? "04. Full-Body Finisher & 12-3-30" : "05. Recovery Cooldown";
+                      const nextDrills = nextStep === 1 ? workoutInfo.hiit :
+                                         nextStep === 2 ? workoutInfo.strength :
+                                         nextStep === 3 ? workoutInfo.fullBodyCircuit : workoutInfo.cooldown;
                       return (
                         <div className="p-4 rounded-2xl border border-neutral-800 bg-[#18181D] text-left space-y-3">
                           <div className="flex items-center justify-between">
@@ -2313,11 +2329,10 @@ export default function BellyFatShredView() {
                                 {nextSectionName}
                               </h5>
                               <p className="text-[11px] text-neutral-400 font-sans mt-0.5">
-                                {nextStep === 1 && "Deep transverse abdominis activation & vacuum holds to tighten your inner waist wall."}
-                                {nextStep === 2 && "Maximal oxygen uptake cardio intervals to trigger rapid lipid breakdown."}
-                                {nextStep === 3 && "Heavy compound movements with 3s eccentric negatives to elevate metabolic burn."}
-                                {nextStep === 4 && "Zone 2 aerobic endurance & incline treadmill steps to burn stubborn fat."}
-                                {nextStep === 5 && "Full posterior chain release, slow breathing, and parasympathetic recovery."}
+                                {nextStep === 1 && "Maximal oxygen uptake cardio intervals to trigger rapid lipid breakdown."}
+                                {nextStep === 2 && "Heavy compound movements with 3s eccentric negatives to elevate metabolic burn."}
+                                {nextStep === 3 && "Zone 2 aerobic endurance & incline treadmill steps to burn stubborn fat."}
+                                {nextStep === 4 && "Full posterior chain release, slow breathing, and parasympathetic recovery."}
                               </p>
                             </div>
                           </div>
@@ -2394,7 +2409,7 @@ export default function BellyFatShredView() {
                           className="py-2.5 px-5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center gap-1.5 shadow-md shadow-[#E53935]/15"
                         >
                           <span>
-                            {activeGuideStep === 5 ? "Finish Workout 🏁" : `Proceed to Section 0${activeGuideStep + 2} ➜`}
+                            {activeGuideStep === 4 ? "Finish Workout 🏁" : `Proceed to Section 0${activeGuideStep + 2} ➜`}
                           </span>
                           <ChevronRight className="w-4 h-4 stroke-[3]" />
                         </button>
@@ -2945,6 +2960,30 @@ export default function BellyFatShredView() {
                 </div>
 
                 <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                  <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTrack("Men")}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                        selectedTrack === "Men"
+                          ? "bg-[#E53935] text-white shadow-xs"
+                          : "text-neutral-400 hover:text-white"
+                      }`}
+                    >
+                      Men Track
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTrack("Women")}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                        selectedTrack === "Women"
+                          ? "bg-rose-600 text-white shadow-xs"
+                          : "text-neutral-400 hover:text-white"
+                      }`}
+                    >
+                      Women Track
+                    </button>
+                  </div>
                   {isAdmin && (
                     <button
                       type="button"
@@ -3163,9 +3202,9 @@ export default function BellyFatShredView() {
 
                 <div id="belly-gif-player-stage" className="scroll-mt-20">
                 <SequentialWorkoutPlayer
-                  workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}`}
+                  workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}-${selectedTrack}`}
                   workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
-                  subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
+                  subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140 • ${selectedTrack} Track${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
                   exercises={shredScheduleData.exercises}
                   activeIndex={workoutPlayerIndex}
                   onActiveIndexChange={setWorkoutPlayerIndex}
@@ -4049,19 +4088,30 @@ export default function BellyFatShredView() {
                   </div>
                   
                   <form onSubmit={handleLogPhoto} className="space-y-4">
+                    <button
+                      type="button"
+                      onClick={() => setShowProgressCameraModal(true)}
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 text-[#F4D06F] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      <Camera className="w-4 h-4 text-[#D4AF37]" />
+                      <span>Use Camera / Upload Compressed Photo</span>
+                    </button>
+
                     <div>
-                      <label className="text-[9px] text-neutral-400 uppercase font-mono">Photo URL</label>
+                      <label className="text-[9px] text-neutral-400 uppercase font-mono">Photo Preview / URL</label>
+                      {logPhotoUrl && (
+                        <div className="mt-1.5 mb-2 rounded-xl overflow-hidden border border-neutral-800 bg-black h-36 flex items-center justify-center">
+                          <img src={logPhotoUrl} alt="Captured progress preview" className="w-full h-full object-contain" />
+                        </div>
+                      )}
                       <input 
-                        type="url" 
+                        type="text" 
                         required
-                        placeholder="Paste image link (or use Unsplash link)" 
+                        placeholder="Capture photo above or paste image URL" 
                         value={logPhotoUrl}
                         onChange={(e) => setLogPhotoUrl(e.target.value)}
                         className="border rounded-xl text-xs p-3 w-full mt-1.5 focus:border-[#E53935] focus:outline-none bg-black text-white border-neutral-800"
                       />
-                      <p className="text-[8px] text-neutral-500 mt-1">
-                        Use Unsplash links or external URLs. Refer to Unsplash search patterns.
-                      </p>
                     </div>
 
                     <div>
@@ -4085,6 +4135,21 @@ export default function BellyFatShredView() {
                 </div>
               </div>
             )}
+
+            <CameraCaptureModal
+              isOpen={showProgressCameraModal}
+              title="Capture Progress Photo"
+              defaultFacingMode="environment"
+              onClose={() => setShowProgressCameraModal(false)}
+              onCapture={async (result) => {
+                const permanentUrl = await uploadMediaToCloud(
+                  result.file,
+                  `belly_progress_${user?.uid || "guest"}_${Date.now()}`,
+                  "image"
+                ).catch(() => "");
+                setLogPhotoUrl(permanentUrl || result.dataUrl);
+              }}
+            />
 
           </div>
         )}

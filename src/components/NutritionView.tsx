@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { isCapacitorNative } from "../platform/apiClient";
 import { captureNativePhoto } from "../platform/nativeMedia";
+import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
 
 interface SeedMeal {
   name: string;
@@ -37,6 +38,7 @@ export default function NutritionView() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzerResult, setAnalyzerResult] = useState<any | null>(null);
   const [analyzerError, setAnalyzerError] = useState("");
+  const [showFoodCameraModal, setShowFoodCameraModal] = useState(false);
 
   // AI Daily Meal Planner States
   const [selectedGoal, setSelectedGoal] = useState<"loss fat" | "gain muscles" | "build muscles">("loss fat");
@@ -44,26 +46,25 @@ export default function NutritionView() {
   const [generatedPlanText, setGeneratedPlanText] = useState<string | null>(null);
   const [plannerError, setPlannerError] = useState("");
 
-  // Convert uploaded image file to base64
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Convert & compress uploaded image file to base64 (supports high-res mobile camera photos up to 35MB)
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 35_000_000) {
+      setAnalyzerError("Selected food photo exceeds 35MB limit.");
+      return;
+    }
     setAnalyzerImageName(file.name);
     setAnalyzerError("");
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64Data = reader.result as string;
-      const cleanBase64 = base64Data.split(",")[1];
+    try {
+      const processed = await compressImageFile(file);
       setAnalyzerImage({
-        data: cleanBase64,
-        mimeType: file.type,
+        data: processed.base64,
+        mimeType: processed.mimeType
       });
-    };
-    reader.onerror = () => {
-      setAnalyzerError("Failed to convert the selected food image.");
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setAnalyzerError("Failed to prepare the selected food image.");
+    }
   };
 
   const handleNativeFoodPhoto = async (mode: "camera" | "gallery") => {
@@ -541,19 +542,29 @@ export default function NutritionView() {
                     )}
                   </div>
                 ) : (
-                  <div className="relative border border-dashed border-neutral-700 rounded-xl p-4 text-center bg-[#18181D] hover:bg-[#1E1E25] transition duration-150">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageChange}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="flex flex-col items-center justify-center gap-1">
-                      <UploadCloud className="w-6 h-6 text-neutral-400" />
-                      <span className="text-[11px] text-neutral-300 font-medium truncate max-w-[200px]">
-                        {analyzerImageName ? `Selected: ${analyzerImageName}` : "Click to snap or drag food photo"}
-                      </span>
-                      <span className="text-[9px] text-neutral-500">Supports PNG, JPG (Max 5MB)</span>
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowFoodCameraModal(true)}
+                      className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer transition"
+                    >
+                      <Camera className="w-4 h-4 text-white" />
+                      <span>Use Camera (Snap Meal)</span>
+                    </button>
+                    <div className="relative border border-dashed border-neutral-700 rounded-xl p-4 text-center bg-[#18181D] hover:bg-[#1E1E25] transition duration-150">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageChange}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      />
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        <UploadCloud className="w-6 h-6 text-neutral-400" />
+                        <span className="text-[11px] text-neutral-300 font-medium truncate max-w-[200px]">
+                          {analyzerImageName ? `Selected: ${analyzerImageName}` : "Click to upload or drag food photo"}
+                        </span>
+                        <span className="text-[9px] text-neutral-500">Auto-compressed • PNG, JPG, HEIC up to 35MB</span>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -970,9 +981,19 @@ export default function NutritionView() {
           </div>
 
         </div>
-
       </div>
 
+      <CameraCaptureModal
+        isOpen={showFoodCameraModal}
+        title="AI Food Snap Camera"
+        defaultFacingMode="environment"
+        onClose={() => setShowFoodCameraModal(false)}
+        onCapture={(result) => {
+          setAnalyzerImageName(result.file.name || "camera_meal.jpg");
+          setAnalyzerImage({ data: result.base64, mimeType: result.mimeType });
+          setAnalyzerError("");
+        }}
+      />
     </div>
   );
 }

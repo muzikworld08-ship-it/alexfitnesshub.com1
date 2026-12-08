@@ -279,7 +279,9 @@ interface AppContextType {
   // Admin Workout & Media Operations
   adminTogglePremium: (exerciseId: string) => void;
   adminUpdateUserTier: (uid: string, level: "free" | "premium", tier: "monthly" | "yearly" | "none") => void;
-  adminModifySubscription: (uid: string, action: "activate" | "extend" | "suspend" | "cancel") => void;
+  adminModifySubscription: (uid: string, action: "activate" | "extend" | "suspend" | "cancel" | "make_premium" | "make_free") => Promise<void>;
+  adminSetUserAccountStatus: (uid: string, status: "active" | "deactivated") => Promise<void>;
+  refreshAllSystemUsers: () => Promise<void>;
   allSystemUsers: UserProfile[];
   uploadExerciseMedia: (exerciseId: string, mediaUrl: string | null, mediaType?: "image" | "video") => Promise<void>;
   bulkDeleteExerciseMedia: (exerciseIds: string[]) => Promise<{ success: boolean; clearedCount: number }>;
@@ -972,27 +974,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return headers;
   }, []);
 
-  // Synchronize registered user accounts from Firestore (admins only — regular athletes cannot list users collection)
+  // Synchronize registered user accounts from Backend Admin API + Firestore (admins only)
   const refreshAllSystemUsers = async () => {
     const isAdminUser = user?.role === "admin" || (user?.email ? isEmailAdmin(user.email) : false);
-    if (isMockFirebase || !isAdminUser) return;
+    if (!isAdminUser) return;
+
+    const mergedByUid = new Map<string, UserProfile>();
     try {
-      const snap = await getDocs(collection(db, "users"));
-      if (!snap.empty) {
-        const list: UserProfile[] = [];
-        snap.forEach(d => {
-          const u = d.data() as UserProfile;
-          if (u && (u.uid || d.id)) {
-            list.push({ ...u, uid: u.uid || d.id });
+      const headers = await getAdminHeaders();
+      const res = await fetch("/api/admin/users", { headers });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (Array.isArray(data?.users)) {
+          for (const u of data.users) {
+            if (u && u.uid) mergedByUid.set(u.uid, u as UserProfile);
           }
-        });
-        if (list.length > 0) {
-          setAllSystemUsers(list);
-          safeSetItem("all_system_users", JSON.stringify(list));
         }
       }
-    } catch (err) {
-      console.warn("Could not fetch users from Firestore:", err);
+    } catch (apiErr) {
+      console.warn("Could not fetch users from Admin API:", apiErr);
+    }
+
+    if (!isMockFirebase) {
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        if (!snap.empty) {
+          snap.forEach(d => {
+            const u = d.data() as UserProfile;
+            if (u && (u.uid || d.id)) {
+              const uid = u.uid || d.id;
+              if (!mergedByUid.has(uid)) {
+                mergedByUid.set(uid, { ...u, uid });
+              }
+            }
+          });
+        }
+      } catch (err) {
+        console.warn("Could not fetch users from Firestore:", err);
+      }
+    }
+
+    if (mergedByUid.size > 0) {
+      const list = Array.from(mergedByUid.values());
+      setAllSystemUsers(list);
+      safeSetItem("all_system_users", JSON.stringify(list));
     }
   };
 
@@ -2243,10 +2268,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
           setAuthDatabaseError(null);
 
-          // Verify if blocked
-          const isBlocked = profile && (profile.status === "blocked" || profile.isBlocked === true);
+          // Verify if blocked or deactivated by admin
+          const isBlocked = Boolean(
+            profile &&
+            !isEmailAdmin(profile.email) &&
+            (profile.status === "blocked" || profile.status === "deactivated" || profile.isBlocked === true || profile.isActive === false)
+          );
           if (isBlocked) {
-            console.warn(`Blocked user detected: ${profile?.email}`);
+            console.warn(`Blocked or deactivated user detected: ${profile?.email}`);
             setIsBlockedUser(true);
             setUser(null);
             setLoading(false);
@@ -4530,122 +4559,188 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     }
   };
 
-  const adminModifySubscription = async (uid: string, action: "activate" | "extend" | "suspend" | "cancel") => {
+  const adminModifySubscription = async (uid: string, action: "activate" | "extend" | "suspend" | "cancel" | "make_premium" | "make_free") => {
     const editIndex = allSystemUsers.findIndex(u => u.uid === uid);
+    const list = [...allSystemUsers];
+    const targetUser = editIndex !== -1 ? list[editIndex] : ({ uid, email: "" } as UserProfile);
+    let updatedUser = { ...targetUser };
+    const isAdmin = isEmailAdmin(targetUser.email);
+
+    const normalizedAction =
+      action === "make_premium" ? "activate" : action === "make_free" ? "cancel" : action;
+
+    const now = new Date();
+    if (normalizedAction === "activate") {
+      const expiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      updatedUser = {
+        ...updatedUser,
+        subscriptionStatus: "premium",
+        subscription: "premium",
+        subscriptionTier: "monthly",
+        subscriptionPlan: "monthly",
+        isPremium: true,
+        premiumAccess: true,
+        accountType: isAdmin ? "Admin Athlete" : "Premium Athlete",
+        badge: isAdmin ? "Admin Athlete" : "Premium Athlete",
+        isFreeTrial: false,
+        freeTrialStatus: "none",
+        freeTrialDaysRemaining: 0,
+        subscriptionActivationDate: now.toISOString(),
+        subscriptionExpiry: expiry,
+        paymentReference: "ADMIN_OVERRIDE_ACTIVATE_" + Math.random().toString(36).substring(2, 8).toUpperCase()
+      };
+    } else if (normalizedAction === "extend") {
+      let currentExpiry = updatedUser.subscriptionExpiry ? new Date(updatedUser.subscriptionExpiry) : now;
+      if (isNaN(currentExpiry.getTime()) || currentExpiry < now) currentExpiry = now;
+      const extended = new Date(currentExpiry.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const resolvedTier = updatedUser.subscriptionTier === "none" || !updatedUser.subscriptionTier ? "monthly" : updatedUser.subscriptionTier;
+      updatedUser = {
+        ...updatedUser,
+        subscriptionStatus: "premium",
+        subscription: "premium",
+        subscriptionTier: resolvedTier,
+        subscriptionPlan: updatedUser.subscriptionPlan || resolvedTier,
+        isPremium: true,
+        premiumAccess: true,
+        accountType: isAdmin ? "Admin Athlete" : "Premium Athlete",
+        badge: isAdmin ? "Admin Athlete" : "Premium Athlete",
+        isFreeTrial: false,
+        freeTrialStatus: "none",
+        freeTrialDaysRemaining: 0,
+        subscriptionExpiry: extended,
+        subscriptionActivationDate: updatedUser.subscriptionActivationDate || now.toISOString()
+      };
+    } else if (normalizedAction === "suspend") {
+      updatedUser = {
+        ...updatedUser,
+        subscriptionStatus: "free",
+        subscription: "free",
+        subscriptionTier: "none",
+        subscriptionPlan: "none",
+        isPremium: false,
+        premiumAccess: false,
+        accountType: isAdmin ? "Admin Athlete" : "Free Athlete",
+        badge: isAdmin ? "Admin Athlete" : "Free Athlete",
+        isFreeTrial: false,
+        freeTrialStatus: "expired",
+        freeTrialDaysRemaining: 0,
+        subscriptionExpiry: now.toISOString()
+      };
+    } else if (normalizedAction === "cancel") {
+      updatedUser = {
+        ...updatedUser,
+        subscriptionStatus: "free",
+        subscription: "free",
+        subscriptionTier: "none",
+        subscriptionPlan: "none",
+        isPremium: false,
+        premiumAccess: false,
+        accountType: isAdmin ? "Admin Athlete" : "Free Athlete",
+        badge: isAdmin ? "Admin Athlete" : "Free Athlete",
+        isFreeTrial: false,
+        freeTrialStatus: "expired",
+        freeTrialDaysRemaining: 0,
+        subscriptionExpiry: null
+      };
+    }
+
     if (editIndex !== -1) {
-      const list = [...allSystemUsers];
-      const targetUser = list[editIndex];
-      let updatedUser = { ...targetUser };
-      const isAdmin = isEmailAdmin(targetUser.email);
-
-      const now = new Date();
-      if (action === "activate") {
-        const expiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
-        updatedUser = {
-          ...updatedUser,
-          subscriptionStatus: "premium",
-          subscription: "premium",
-          subscriptionTier: "monthly",
-          subscriptionPlan: "monthly",
-          isPremium: true,
-          premiumAccess: true,
-          accountType: isAdmin ? "Admin Athlete" : "Premium Athlete",
-          badge: isAdmin ? "Admin Athlete" : "Premium Athlete",
-          isFreeTrial: false,
-          freeTrialStatus: "none",
-          freeTrialDaysRemaining: 0,
-          subscriptionActivationDate: now.toISOString(),
-          subscriptionExpiry: expiry,
-          paymentReference: "ADMIN_OVERRIDE_ACTIVATE_" + Math.random().toString(36).substring(2, 8).toUpperCase()
-        };
-      } else if (action === "extend") {
-        let currentExpiry = updatedUser.subscriptionExpiry ? new Date(updatedUser.subscriptionExpiry) : now;
-        if (currentExpiry < now) currentExpiry = now; // If already expired, extend from now
-        const extended = new Date(currentExpiry.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
-        const resolvedTier = updatedUser.subscriptionTier === "none" || !updatedUser.subscriptionTier ? "monthly" : updatedUser.subscriptionTier;
-        updatedUser = {
-          ...updatedUser,
-          subscriptionStatus: "premium",
-          subscription: "premium",
-          subscriptionTier: resolvedTier,
-          subscriptionPlan: updatedUser.subscriptionPlan || resolvedTier,
-          isPremium: true,
-          premiumAccess: true,
-          accountType: isAdmin ? "Admin Athlete" : "Premium Athlete",
-          badge: isAdmin ? "Admin Athlete" : "Premium Athlete",
-          isFreeTrial: false,
-          freeTrialStatus: "none",
-          freeTrialDaysRemaining: 0,
-          subscriptionExpiry: extended,
-          subscriptionActivationDate: updatedUser.subscriptionActivationDate || now.toISOString()
-        };
-      } else if (action === "suspend") {
-        updatedUser = {
-          ...updatedUser,
-          subscriptionStatus: "free",
-          subscription: "free",
-          subscriptionTier: "none",
-          subscriptionPlan: "none",
-          isPremium: false,
-          premiumAccess: false,
-          accountType: isAdmin ? "Admin Athlete" : "Free Athlete",
-          badge: isAdmin ? "Admin Athlete" : "Free Athlete",
-          isFreeTrial: false,
-          freeTrialStatus: "expired",
-          freeTrialDaysRemaining: 0,
-          subscriptionExpiry: now.toISOString() // past or now date
-        };
-      } else if (action === "cancel") {
-        updatedUser = {
-          ...updatedUser,
-          subscriptionStatus: "free",
-          subscription: "free",
-          subscriptionTier: "none",
-          subscriptionPlan: "none",
-          isPremium: false,
-          premiumAccess: false,
-          accountType: isAdmin ? "Admin Athlete" : "Free Athlete",
-          badge: isAdmin ? "Admin Athlete" : "Free Athlete",
-          isFreeTrial: false,
-          freeTrialStatus: "expired",
-          freeTrialDaysRemaining: 0,
-          subscriptionExpiry: null
-        };
-      }
-
       list[editIndex] = updatedUser;
       setAllSystemUsers(list);
       safeSetItem("all_system_users", JSON.stringify(list));
+    }
 
-      logAdminAction("MODIFY_USER_SUBSCRIPTION", `Modified subscription of user ${uid} to status: ${updatedUser.subscriptionStatus}, tier: ${updatedUser.subscriptionTier} (Action: ${action})`, { targetUid: uid, action, email: updatedUser.email });
+    try {
+      const headers = await getAdminHeaders();
+      await fetch(`/api/admin/users/${encodeURIComponent(uid)}/manage`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action, email: targetUser.email })
+      });
+    } catch (apiErr) {
+      console.warn("Admin manage subscription API notice:", apiErr);
+    }
 
-      // Synchronize immediately if targeting current user
-      if (user && user.uid === uid) {
-        await syncUserToStorageAndPlatform(updatedUser);
-      } else {
-        safeSetItem(`fit_user_${uid}`, JSON.stringify(updatedUser));
-        if (!isMockFirebase) {
-          try {
-            await setDoc(doc(db, "users", uid), {
-              subscriptionStatus: updatedUser.subscriptionStatus,
-              subscription: updatedUser.subscription,
-              subscriptionTier: updatedUser.subscriptionTier,
-              subscriptionPlan: updatedUser.subscriptionPlan || null,
-              isPremium: updatedUser.isPremium,
-              premiumAccess: updatedUser.premiumAccess,
-              accountType: updatedUser.accountType,
-              badge: updatedUser.badge,
-              isFreeTrial: updatedUser.isFreeTrial,
-              freeTrialStatus: updatedUser.freeTrialStatus,
-              freeTrialDaysRemaining: updatedUser.freeTrialDaysRemaining,
-              subscriptionActivationDate: updatedUser.subscriptionActivationDate || null,
-              subscriptionExpiry: updatedUser.subscriptionExpiry || null,
-              paymentReference: updatedUser.paymentReference || null
-            }, { merge: true });
-          } catch (err) {
-            console.warn("Firestore admin modify subscription sync notice:", err);
-          }
+    logAdminAction("MODIFY_USER_SUBSCRIPTION", `Modified subscription of user ${uid} to status: ${updatedUser.subscriptionStatus}, tier: ${updatedUser.subscriptionTier} (Action: ${action})`, { targetUid: uid, action, email: updatedUser.email });
+
+    if (user && user.uid === uid) {
+      await syncUserToStorageAndPlatform(updatedUser);
+    } else {
+      safeSetItem(`fit_user_${uid}`, JSON.stringify(updatedUser));
+      if (!isMockFirebase) {
+        try {
+          await setDoc(doc(db, "users", uid), {
+            subscriptionStatus: updatedUser.subscriptionStatus,
+            subscription: updatedUser.subscription,
+            subscriptionTier: updatedUser.subscriptionTier,
+            subscriptionPlan: updatedUser.subscriptionPlan || null,
+            isPremium: updatedUser.isPremium,
+            premiumAccess: updatedUser.premiumAccess,
+            accountType: updatedUser.accountType,
+            badge: updatedUser.badge,
+            isFreeTrial: updatedUser.isFreeTrial,
+            freeTrialStatus: updatedUser.freeTrialStatus,
+            freeTrialDaysRemaining: updatedUser.freeTrialDaysRemaining,
+            subscriptionActivationDate: updatedUser.subscriptionActivationDate || null,
+            subscriptionExpiry: updatedUser.subscriptionExpiry || null,
+            paymentReference: updatedUser.paymentReference || null
+          }, { merge: true });
+        } catch (err) {
+          console.warn("Firestore admin modify subscription sync notice:", err);
         }
+      }
+    }
+  };
+
+  const adminSetUserAccountStatus = async (uid: string, targetStatus: "active" | "deactivated") => {
+    const editIndex = allSystemUsers.findIndex(u => u.uid === uid);
+    const list = [...allSystemUsers];
+    const targetUser = editIndex !== -1 ? list[editIndex] : ({ uid, email: "" } as UserProfile);
+    if (isEmailAdmin(targetUser.email) && targetStatus === "deactivated") return;
+
+    const isActive = targetStatus === "active";
+    const patch = {
+      status: targetStatus,
+      isActive,
+      isBlocked: !isActive
+    };
+    const updatedUser: UserProfile = {
+      ...targetUser,
+      ...patch
+    } as UserProfile;
+
+    if (editIndex !== -1) {
+      list[editIndex] = updatedUser;
+      setAllSystemUsers(list);
+      safeSetItem("all_system_users", JSON.stringify(list));
+    }
+
+    try {
+      const headers = await getAdminHeaders();
+      await fetch(`/api/admin/users/${encodeURIComponent(uid)}/manage`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          action: isActive ? "activate_account" : "deactivate_account",
+          email: targetUser.email
+        })
+      });
+    } catch (apiErr) {
+      console.warn("Admin manage account status API notice:", apiErr);
+    }
+
+    logAdminAction(
+      isActive ? "ACTIVATE_USER_ACCOUNT" : "DEACTIVATE_USER_ACCOUNT",
+      `${isActive ? "Activated" : "Deactivated"} athlete account ${targetUser.email || uid}`,
+      { targetUid: uid, status: targetStatus, email: targetUser.email }
+    );
+
+    safeSetItem(`fit_user_${uid}`, JSON.stringify(updatedUser));
+    if (!isMockFirebase) {
+      try {
+        await setDoc(doc(db, "users", uid), patch, { merge: true });
+      } catch (err) {
+        console.warn("Firestore admin account status sync notice:", err);
       }
     }
   };
@@ -6151,6 +6246,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     adminTogglePremium,
     adminUpdateUserTier,
     adminModifySubscription,
+    adminSetUserAccountStatus,
+    refreshAllSystemUsers,
     allSystemUsers,
     uploadExerciseMedia,
     bulkDeleteExerciseMedia,
@@ -6244,6 +6341,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     adminTogglePremium,
     adminUpdateUserTier,
     adminModifySubscription,
+    adminSetUserAccountStatus,
+    refreshAllSystemUsers,
     allSystemUsers,
     uploadExerciseMedia,
     bulkDeleteExerciseMedia,

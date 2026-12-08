@@ -41,6 +41,8 @@ export default function AdminDashboard() {
     adminTogglePremium, 
     adminUpdateUserTier, 
     adminModifySubscription,
+    adminSetUserAccountStatus,
+    refreshAllSystemUsers,
     uploadExerciseMedia,
     editExercise,
     bulkDeleteExerciseMedia,
@@ -104,6 +106,9 @@ export default function AdminDashboard() {
   const [isBulkDeletingMedia, setIsBulkDeletingMedia] = useState(false);
   const [confirmBulkDeleteMedia, setConfirmBulkDeleteMedia] = useState(false);
   const [isPurgingImported, setIsPurgingImported] = useState(false);
+  const [directoryFeedback, setDirectoryFeedback] = useState<string | null>(null);
+  const [isRefreshingUsers, setIsRefreshingUsers] = useState(false);
+  const [busyUserUid, setBusyUserUid] = useState<string | null>(null);
 
   const handleSendCongratsEmail = async () => {
     if (!congratsEmailTo) {
@@ -1237,32 +1242,69 @@ export default function AdminDashboard() {
               <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-neutral-800 pb-4">
                 <div>
                   <h3 className="text-base font-black text-white tracking-tight uppercase">Active Athlete Accounts</h3>
-                  <p className="text-xs text-neutral-400">Database user directory with direct subscription overrides.</p>
+                  <p className="text-xs text-neutral-400">Full database control: make premium/free, extend, activate or deactivate accounts.</p>
                 </div>
-                
-                <input
-                  type="text"
-                  placeholder="Filter athletes..."
-                  value={userQuery}
-                  onChange={(e) => setUserQuery(e.target.value)}
-                  className="text-xs p-2.5 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] max-w-[200px]"
-                />
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={isRefreshingUsers}
+                    onClick={async () => {
+                      setIsRefreshingUsers(true);
+                      try {
+                        await refreshAllSystemUsers();
+                        setDirectoryFeedback("Synced latest athlete accounts from Firestore.");
+                        setTimeout(() => setDirectoryFeedback(null), 3000);
+                      } finally {
+                        setIsRefreshingUsers(false);
+                      }
+                    }}
+                    className="px-3 py-2 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 text-[#D4AF37] ${isRefreshingUsers ? "animate-spin" : ""}`} />
+                    <span>Refresh</span>
+                  </button>
+                  <input
+                    type="text"
+                    placeholder="Filter athletes..."
+                    value={userQuery}
+                    onChange={(e) => setUserQuery(e.target.value)}
+                    className="text-xs p-2.5 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] max-w-[200px]"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+              {directoryFeedback && (
+                <div className="px-3 py-2 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-between gap-2">
+                  <span>{directoryFeedback}</span>
+                  <button type="button" onClick={() => setDirectoryFeedback(null)} className="text-[10px] uppercase font-black cursor-pointer">Dismiss</button>
+                </div>
+              )}
+
+              <div className="space-y-2.5 max-h-[32rem] overflow-y-auto pr-1">
                 {filteredUsers.length === 0 ? (
                   <p className="text-center py-8 text-xs text-neutral-400">No matching athlete records identified.</p>
                 ) : (
                   filteredUsers.map((userProfile) => {
                     const isUserPremium = userProfile.subscriptionStatus === "premium";
+                    const isDeactivated = userProfile.status === "deactivated" || userProfile.status === "blocked" || userProfile.isBlocked === true || userProfile.isActive === false;
+                    const isRootAdmin = userProfile.role === "admin" || isEmailAdmin(userProfile.email);
+                    const isRowBusy = busyUserUid === userProfile.uid;
                     return (
                       <div key={userProfile.uid} className="p-3.5 border border-neutral-800 rounded-2xl bg-[#18181D] flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-neutral-700 transition">
                         <div className="min-w-0 flex-1">
                           <h5 className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
                             <span className="truncate">{userProfile.displayName || "Athlete"}</span>
-                            {userProfile.role === "admin" && (
+                            {isRootAdmin && (
                               <span className="text-[8px] font-bold bg-[#E53935]/20 text-[#E53935] border border-[#E53935]/30 px-1.5 py-0.5 rounded uppercase font-mono">ADMIN</span>
                             )}
+                            <span className={`text-[8px] font-mono font-bold px-1.5 py-0.5 rounded uppercase border ${
+                              isDeactivated
+                                ? "bg-rose-950/60 text-rose-300 border-rose-500/30"
+                                : "bg-emerald-950/40 text-emerald-300 border-emerald-500/30"
+                            }`}>
+                              {isDeactivated ? "DEACTIVATED" : "ACTIVE"}
+                            </span>
                           </h5>
                           <span className="text-[10px] text-neutral-400 font-mono tracking-wide block truncate">{userProfile.email}</span>
                         </div>
@@ -1270,44 +1312,109 @@ export default function AdminDashboard() {
                         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-between sm:justify-end w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-800">
                           <span className={`text-[9px] font-mono uppercase font-bold py-0.5 px-2 rounded-md shrink-0 ${
                             isUserPremium 
-                              ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30" 
+                              ? "bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/40" 
                               : "bg-[#121216] text-neutral-400 border border-neutral-800"
                           }`}>
                             {userProfile.subscriptionStatus || "free"}
                           </span>
                           
                           {/* Only toggle non-root admin accounts */}
-                          {userProfile.role !== "admin" && (
+                          {!isRootAdmin && (
                             <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                              <button
-                                onClick={() => adminModifySubscription(userProfile.uid, "activate")}
-                                title="Activate Premium (30 days)"
-                                className="px-2 py-1 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-emerald-500/30 transition-all cursor-pointer"
-                              >
-                                Activate
-                              </button>
-                              <button
-                                onClick={() => adminModifySubscription(userProfile.uid, "extend")}
-                                title="Extend subscription (+30 days)"
-                                className="px-2 py-1 bg-blue-950/50 text-blue-300 hover:bg-blue-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-blue-500/30 transition-all cursor-pointer"
-                              >
-                                Extend
-                              </button>
                               {isUserPremium ? (
                                 <button
-                                  onClick={() => adminModifySubscription(userProfile.uid, "suspend")}
-                                  title="Suspend Premium access immediately"
-                                  className="px-2 py-1 bg-amber-950/50 text-amber-300 hover:bg-amber-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-amber-500/30 transition-all cursor-pointer"
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={async () => {
+                                    setBusyUserUid(userProfile.uid);
+                                    try {
+                                      await adminModifySubscription(userProfile.uid, "make_free");
+                                      setDirectoryFeedback(`Set ${userProfile.displayName || userProfile.email} to Free tier.`);
+                                      setTimeout(() => setDirectoryFeedback(null), 3000);
+                                    } finally {
+                                      setBusyUserUid(null);
+                                    }
+                                  }}
+                                  title="Revoke Premium and set user to Free"
+                                  className="px-2 py-1 bg-amber-950/50 text-amber-300 hover:bg-amber-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-amber-500/30 transition-all cursor-pointer disabled:opacity-50"
                                 >
-                                  Suspend
+                                  Set Free
                                 </button>
                               ) : (
                                 <button
-                                  onClick={() => adminModifySubscription(userProfile.uid, "cancel")}
-                                  title="Cancel Premium subscription completely"
-                                  className="px-2 py-1 bg-rose-950/50 text-rose-300 hover:bg-rose-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-rose-500/30 transition-all cursor-pointer"
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={async () => {
+                                    setBusyUserUid(userProfile.uid);
+                                    try {
+                                      await adminModifySubscription(userProfile.uid, "make_premium");
+                                      setDirectoryFeedback(`Upgraded ${userProfile.displayName || userProfile.email} to Premium.`);
+                                      setTimeout(() => setDirectoryFeedback(null), 3000);
+                                    } finally {
+                                      setBusyUserUid(null);
+                                    }
+                                  }}
+                                  title="Grant Premium Access (30 days)"
+                                  className="px-2 py-1 bg-[#D4AF37]/20 text-[#F4D06F] hover:bg-[#D4AF37] hover:text-black text-[9px] font-black uppercase rounded-lg border border-[#D4AF37]/40 transition-all cursor-pointer disabled:opacity-50"
                                 >
-                                  Cancel
+                                  Make Premium
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isRowBusy}
+                                onClick={async () => {
+                                  setBusyUserUid(userProfile.uid);
+                                  try {
+                                    await adminModifySubscription(userProfile.uid, "extend");
+                                    setDirectoryFeedback(`Extended ${userProfile.displayName || userProfile.email} (+30 days).`);
+                                    setTimeout(() => setDirectoryFeedback(null), 3000);
+                                  } finally {
+                                    setBusyUserUid(null);
+                                  }
+                                }}
+                                title="Extend subscription (+30 days)"
+                                className="px-2 py-1 bg-blue-950/50 text-blue-300 hover:bg-blue-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-blue-500/30 transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                +30d
+                              </button>
+                              {isDeactivated ? (
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={async () => {
+                                    setBusyUserUid(userProfile.uid);
+                                    try {
+                                      await adminSetUserAccountStatus(userProfile.uid, "active");
+                                      setDirectoryFeedback(`Activated account for ${userProfile.displayName || userProfile.email}.`);
+                                      setTimeout(() => setDirectoryFeedback(null), 3000);
+                                    } finally {
+                                      setBusyUserUid(null);
+                                    }
+                                  }}
+                                  title="Reactivate athlete account"
+                                  className="px-2 py-1 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-emerald-500/30 transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                  Activate
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={async () => {
+                                    setBusyUserUid(userProfile.uid);
+                                    try {
+                                      await adminSetUserAccountStatus(userProfile.uid, "deactivated");
+                                      setDirectoryFeedback(`Deactivated account for ${userProfile.displayName || userProfile.email}.`);
+                                      setTimeout(() => setDirectoryFeedback(null), 3000);
+                                    } finally {
+                                      setBusyUserUid(null);
+                                    }
+                                  }}
+                                  title="Deactivate athlete account"
+                                  className="px-2 py-1 bg-rose-950/50 text-rose-300 hover:bg-rose-600 hover:text-white text-[9px] font-black uppercase rounded-lg border border-rose-500/30 transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                  Deactivate
                                 </button>
                               )}
                             </div>

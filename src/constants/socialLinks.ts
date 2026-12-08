@@ -18,15 +18,15 @@ export const BRAND_CONTACTS = {
     {
       id: "instagram",
       name: "Instagram",
-      handle: "@alexfitnesshub",
-      url: "https://www.instagram.com/alexfitnesshub",
+      handle: "@alex.fitnesshub",
+      url: "https://www.instagram.com/alex.fitnesshub",
       color: "hover:text-pink-500 hover:bg-pink-500/10"
     },
     {
       id: "threads",
       name: "Threads",
-      handle: "@alexfitnesshub",
-      url: "https://www.threads.net/@alexfitnesshub",
+      handle: "@alex.fitnesshub",
+      url: "https://www.threads.net/@alex.fitnesshub",
       color: "hover:text-slate-100 hover:bg-slate-800"
     },
     {
@@ -39,14 +39,14 @@ export const BRAND_CONTACTS = {
     {
       id: "tiktok",
       name: "TikTok",
-      handle: "@alexfitnesshub",
-      url: "https://www.tiktok.com/@alexfitnesshub",
+      handle: "@alexfitnesshub1",
+      url: "https://www.tiktok.com/@alexfitnesshub1",
       color: "hover:text-cyan-400 hover:bg-cyan-500/10"
     },
     {
       id: "facebook",
       name: "Facebook",
-      handle: "alexfitnesshub",
+      handle: "alexfitness hub",
       url: "https://www.facebook.com/alexfitnesshub",
       color: "hover:text-blue-500 hover:bg-blue-500/10"
     },

@@ -63,15 +63,9 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
   const [hasError, setHasError] = useState(false);
   const [currentSrc, setCurrentSrc] = useState<string | undefined>(initialComputedSrc);
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const isInitialMount = useRef(true);
 
-  // Sync source updates
+  // Sync source updates cleanly whenever src or CDN params change
   useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-
     if (!src || src.trim() === "") {
       setHasError(true);
       setCurrentSrc(fallbackSrc && fallbackSrc.trim() !== "" ? fallbackSrc : undefined);
@@ -88,7 +82,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
 
     const cdnUrl = getMediaCdnUrl(src, options);
     const resolvedUrl = cdnUrl || (fallbackSrc && fallbackSrc.trim() !== "" ? fallbackSrc : undefined);
-    
+
     setCurrentSrc(resolvedUrl);
     setHasError(false);
 
@@ -109,7 +103,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
     if (!hasError) {
       setHasError(true);
-      if (fallbackSrc && currentSrc !== fallbackSrc) {
+      if (fallbackSrc && fallbackSrc.trim() !== "" && currentSrc !== fallbackSrc) {
         const fallbackOptions: MediaImageOptions = { width, height, quality, format: "webp" };
         setCurrentSrc(getMediaCdnUrl(fallbackSrc, fallbackOptions));
       }

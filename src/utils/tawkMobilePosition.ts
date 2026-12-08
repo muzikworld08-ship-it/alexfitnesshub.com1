@@ -3,7 +3,11 @@ export const TAWK_MOBILE_BOTTOM_OFFSET_CSS =
   "max(140px, calc(130px + env(safe-area-inset-bottom, 10px)))";
 export const TAWK_MOBILE_BADGE_BOTTOM_OFFSET_CSS =
   "max(184px, calc(174px + env(safe-area-inset-bottom, 10px)))";
-export const TAWK_MOBILE_RIGHT_OFFSET_CSS = "14px";
+export const TAWK_MOBILE_RIGHT_OFFSET_CSS = "0px";
+export const TAWK_MOBILE_BUBBLE_TRANSFORM = "translateX(60%)";
+export const TAWK_MOBILE_BADGE_TRANSFORM = "translateX(55%)";
+export const TAWK_MOBILE_TRANSITION =
+  "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease";
 export const TAWK_LAUNCHER_MAX_DIMENSION_PX = 180;
 
 export interface TawkSyncOptions {
@@ -39,6 +43,10 @@ function saveOriginalInlineStyles(el: HTMLElement): void {
   el.dataset.afhTawkOrigBottomPriority = el.style.getPropertyPriority("bottom");
   el.dataset.afhTawkOrigRight = el.style.getPropertyValue("right");
   el.dataset.afhTawkOrigRightPriority = el.style.getPropertyPriority("right");
+  el.dataset.afhTawkOrigTransform = el.style.getPropertyValue("transform");
+  el.dataset.afhTawkOrigTransformPriority = el.style.getPropertyPriority("transform");
+  el.dataset.afhTawkOrigTransition = el.style.getPropertyValue("transition");
+  el.dataset.afhTawkOrigTransitionPriority = el.style.getPropertyPriority("transition");
   el.dataset.afhTawkOrigOpacity = el.style.getPropertyValue("opacity");
   el.dataset.afhTawkOrigOpacityPriority = el.style.getPropertyPriority("opacity");
   el.dataset.afhTawkOrigPointerEvents = el.style.getPropertyValue("pointer-events");
@@ -74,6 +82,18 @@ export function restoreTawkElementStyles(el: HTMLElement): void {
   );
   restoreInlineProperty(
     el,
+    "transform",
+    el.dataset.afhTawkOrigTransform,
+    el.dataset.afhTawkOrigTransformPriority
+  );
+  restoreInlineProperty(
+    el,
+    "transition",
+    el.dataset.afhTawkOrigTransition,
+    el.dataset.afhTawkOrigTransitionPriority
+  );
+  restoreInlineProperty(
+    el,
     "opacity",
     el.dataset.afhTawkOrigOpacity,
     el.dataset.afhTawkOrigOpacityPriority
@@ -86,6 +106,7 @@ export function restoreTawkElementStyles(el: HTMLElement): void {
   );
   delete el.dataset.afhTawkSaved;
   delete el.dataset.afhTawkAdjusted;
+  delete el.dataset.afhTawkSheetHidden;
 }
 
 export function findTawkCandidateElements(root: Document = document): HTMLElement[] {
@@ -122,7 +143,7 @@ export function syncTawkMobileLauncherPosition(
   if (typeof window === "undefined" || !root?.body) return 0;
 
   const viewportWidth = options.viewportWidth ?? window.innerWidth;
-  const shouldElevate =
+  const shouldDockEdge =
     options.isMobileNavVisible &&
     !options.isChatMaximized &&
     viewportWidth < MOBILE_BREAKPOINT_PX;
@@ -135,14 +156,26 @@ export function syncTawkMobileLauncherPosition(
     const rect = el.getBoundingClientRect();
     const kind = isTawkLauncherElement(el, rect, computed.position);
 
-    if (!shouldElevate || !kind) {
-      if (el.dataset.afhTawkAdjusted === "1") {
-        restoreTawkElementStyles(el);
+    if (!shouldDockEdge || !kind) {
+      if (el.dataset.afhTawkAdjusted === "1" || el.dataset.afhTawkSaved === "1") {
+        // When chat is maximized on mobile, smoothly slide out to 0px before restoring styles
+        if (options.isChatMaximized && viewportWidth < MOBILE_BREAKPOINT_PX && kind) {
+          el.style.setProperty("transition", TAWK_MOBILE_TRANSITION, "important");
+          el.style.setProperty("transform", "translateX(0px)", "important");
+          delete el.dataset.afhTawkAdjusted;
+        } else {
+          restoreTawkElementStyles(el);
+        }
       }
       continue;
     }
 
     saveOriginalInlineStyles(el);
+
+    if (el.style.getPropertyValue("transition") !== TAWK_MOBILE_TRANSITION) {
+      el.style.setProperty("transition", TAWK_MOBILE_TRANSITION, "important");
+    }
+
     const targetBottom =
       kind === "badge"
         ? TAWK_MOBILE_BADGE_BOTTOM_OFFSET_CSS
@@ -160,10 +193,19 @@ export function syncTawkMobileLauncherPosition(
     const currentRightPx = parseFloat(computed.right);
     const needsRightUpdate =
       el.dataset.afhTawkAdjusted !== "1" ||
-      (!Number.isNaN(currentRightPx) && Math.abs(currentRightPx - 14) > 2);
+      (!Number.isNaN(currentRightPx) && Math.abs(currentRightPx) > 2);
 
     if (needsRightUpdate && el.style.getPropertyValue("right") !== TAWK_MOBILE_RIGHT_OFFSET_CSS) {
       el.style.setProperty("right", TAWK_MOBILE_RIGHT_OFFSET_CSS, "important");
+    }
+
+    const targetTransform =
+      kind === "badge"
+        ? TAWK_MOBILE_BADGE_TRANSFORM
+        : TAWK_MOBILE_BUBBLE_TRANSFORM;
+
+    if (el.style.getPropertyValue("transform") !== targetTransform) {
+      el.style.setProperty("transform", targetTransform, "important");
     }
 
     if (options.isQuickSheetOpen) {

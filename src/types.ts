@@ -53,6 +53,7 @@ export interface UserProfile {
   waterLastLogged?: string; // date string YYYY-MM-DD
   status?: string;
   isBlocked?: boolean;
+  isActive?: boolean;
   workoutReminderSchedule?: WorkoutReminderSchedule;
 }
 
