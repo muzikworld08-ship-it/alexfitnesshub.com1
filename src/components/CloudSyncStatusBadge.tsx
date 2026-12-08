@@ -23,7 +23,8 @@ export const CloudSyncStatusBadge: React.FC<CloudSyncStatusBadgeProps> = ({
     return subscribeCloudSyncStatus(setSnap);
   }, []);
 
-  const handleRetry = async () => {
+  const handleRetry = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
     if (retrying) return;
     setRetrying(true);
     try {

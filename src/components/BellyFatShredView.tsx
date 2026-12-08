@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { LineChart as ReLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { doc, getDoc } from "firebase/firestore";
-import { db, handleFirestoreError, OperationType, isMockFirebase, auth, safeFirestoreSetDoc } from "../lib/firebase";
+import { db, handleFirestoreError, OperationType, isMockFirebase, auth, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { queueBellyFatShredReminderEmail } from "../lib/mailTriggers";
 import WorkoutVisual from "./WorkoutVisual";
 import { useCentralizedExercises } from "../hooks/useCentralizedExercises";
@@ -919,9 +919,10 @@ export default function BellyFatShredView() {
     }
 
     // 2. Firestore integration load (capped at 1500ms so startup never stalls)
-    if (!isMockFirebase && user?.uid && typeof user.uid === "string" && user.uid.trim()) {
+    const authUid = !isMockFirebase ? await waitForVerifiedFirebaseUid(user?.uid) : null;
+    if (authUid) {
       try {
-        const docRef = doc(db, "belly_fat_shred_progress", user.uid.trim());
+        const docRef = doc(db, "belly_fat_shred_progress", authUid);
         const docSnap = await Promise.race([
           getDoc(docRef),
           new Promise<null>(resolve => setTimeout(() => resolve(null), 1500))
@@ -990,10 +991,11 @@ export default function BellyFatShredView() {
     setProgress(updated);
     localStorage.setItem(`belly_fat_shred_progress_${user.uid.trim()}`, JSON.stringify(updated));
 
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+    if (authUid) {
       setSavingDb(true);
       try {
-        const docRef = doc(db, "belly_fat_shred_progress", user.uid.trim());
+        const docRef = doc(db, "belly_fat_shred_progress", authUid);
         await safeFirestoreSetDoc(docRef, cleanFirestoreData(updated), { merge: true });
       } catch (err) {
         console.warn("Notice syncing belly fat progress:", err);

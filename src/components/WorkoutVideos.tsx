@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useApp } from "../context/AppContext";
-import { db, auth, OperationType, handleFirestoreError, safeFirestoreAddDoc, safeFirestoreDeleteDoc } from "../lib/firebase";
+import { db, auth, OperationType, handleFirestoreError, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid } from "../lib/firebase";
 import PageHero from "./PageHero";
 import YouTubePlayer from "./video/YouTubePlayer";
 import { getCuratedFallback } from "../data/curatedVideos";
@@ -174,7 +174,8 @@ export default function WorkoutVideos() {
 
   // Add search term to history database
   const saveSearchToFirebase = async (term: string) => {
-    if (!user || !term.trim()) return;
+    const authUid = getVerifiedFirebaseUid(user?.uid);
+    if (!authUid || !term.trim()) return;
     try {
       // Avoid duplicate subsequent listings
       const isDuplicate = historyList.some(h => h.query.toLowerCase() === term.trim().toLowerCase());
@@ -182,7 +183,7 @@ export default function WorkoutVideos() {
 
       const historyPath = "video_search_history";
       await safeFirestoreAddDoc(collection(db, historyPath), {
-        userId: user.uid,
+        userId: authUid,
         query: term.trim(),
         timestamp: serverTimestamp()
       });
@@ -206,7 +207,8 @@ export default function WorkoutVideos() {
 
   // Toggle saving/bookmarking a video in Firestore
   const toggleFavoriteVideo = async (video: YouTubeVideo) => {
-    if (!user) {
+    const authUid = getVerifiedFirebaseUid(user?.uid);
+    if (!authUid) {
       triggerToast("Sign in to favorite workouts and save lists!");
       return;
     }
@@ -227,7 +229,7 @@ export default function WorkoutVideos() {
       try {
         const favPath = "favorite_videos";
         const newDocId = await safeFirestoreAddDoc(collection(db, favPath), {
-          userId: user.uid,
+          userId: authUid,
           videoId: video.id,
           title: video.title,
           channelTitle: video.channelTitle,

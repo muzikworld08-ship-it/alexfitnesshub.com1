@@ -15,7 +15,7 @@ import {
 } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, deleteDoc, onSnapshot } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
-import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, clearFirebaseIdToken } from "../lib/firebase";
+import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, clearFirebaseIdToken, getVerifiedFirebaseUid } from "../lib/firebase";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { resolveAthleteTier, persistAthleteTier } from "../utils/athleteContext";
 import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isIOSDevice, isStandalonePWA, isInCrossOriginFrame } from "../utils/iosCompat";
@@ -2451,11 +2451,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const filterSaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveWorkoutFiltersToFirebase = (uid: string, filters: WorkoutLibraryFilters) => {
     if (isMockFirebase) return;
+    const authUid = getVerifiedFirebaseUid(uid);
+    if (!authUid) return;
     if (filterSaveTimerRef.current) clearTimeout(filterSaveTimerRef.current);
     filterSaveTimerRef.current = setTimeout(async () => {
+      const currentAuthUid = getVerifiedFirebaseUid(uid);
+      if (!currentAuthUid) return;
       try {
-        await safeFirestoreSetDoc(doc(db, "workout_library_filters", uid), {
-          userId: uid,
+        await safeFirestoreSetDoc(doc(db, "workout_library_filters", currentAuthUid), {
+          userId: currentAuthUid,
           ...filters,
           updatedAt: new Date().toISOString()
         }, { merge: true });
@@ -2498,9 +2502,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (e) {}
     }
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(uid) : null;
+    if (authUid) {
       try {
-        const snap = await getDoc(doc(db, "workout_library_filters", uid));
+        const snap = await getDoc(doc(db, "workout_library_filters", authUid));
         if (snap.exists()) {
           const data = snap.data();
           const loadedFilters: WorkoutLibraryFilters = {
@@ -2524,10 +2529,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const saveProgramProgressToFirebase = async (uid: string, progress: Record<string, ProgramProgressItem>) => {
-    if (isMockFirebase) return;
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(uid) : null;
+    if (!authUid) return;
     try {
-      await safeFirestoreSetDoc(doc(db, "user_program_progress", uid), {
-        userId: uid,
+      await safeFirestoreSetDoc(doc(db, "user_program_progress", authUid), {
+        userId: authUid,
         progress,
         updatedAt: new Date().toISOString()
       }, { merge: true });
@@ -2547,9 +2553,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (e) {}
     }
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(uid) : null;
+    if (authUid) {
       try {
-        const snap = await getDoc(doc(db, "user_program_progress", uid));
+        const snap = await getDoc(doc(db, "user_program_progress", authUid));
         if (snap.exists()) {
           const data = snap.data();
           if (data && data.progress && typeof data.progress === "object") {
@@ -2952,8 +2959,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    if (!isMockFirebase) {
-      const q = query(collection(db, "custom_programs"), where("userId", "==", uid));
+    const verifiedAuthUid = !isMockFirebase ? getVerifiedFirebaseUid(uid) : null;
+
+    if (verifiedAuthUid) {
+      const q = query(collection(db, "custom_programs"), where("userId", "==", verifiedAuthUid));
       getDocs(q)
         .then((snapshot) => {
           const list: CustomProgram[] = [];
@@ -2993,8 +3002,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Hydrate saved workouts from Firestore
-    if (!isMockFirebase) {
-      getDoc(doc(db, "saved_workouts", uid))
+    if (verifiedAuthUid) {
+      getDoc(doc(db, "saved_workouts", verifiedAuthUid))
         .then((snapshot) => {
           if (snapshot.exists()) {
             const data = snapshot.data();
@@ -3023,8 +3032,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Load completed activity logs from Firestore if active
-    if (!isMockFirebase) {
-      const qActivity = query(collection(db, "user_workout_actions"), where("userId", "==", uid));
+    if (verifiedAuthUid) {
+      const qActivity = query(collection(db, "user_workout_actions"), where("userId", "==", verifiedAuthUid));
       getDocs(qActivity)
         .then((snapshot) => {
           const list: ActivityLog[] = [];
@@ -3072,8 +3081,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Load progress logs from Firestore if active
-    if (!isMockFirebase) {
-      const qProgress = query(collection(db, "progress_logs"), where("userId", "==", uid));
+    if (verifiedAuthUid) {
+      const qProgress = query(collection(db, "progress_logs"), where("userId", "==", verifiedAuthUid));
       getDocs(qProgress)
         .then((snapshot) => {
           const list: WeightGoalLog[] = [];
@@ -3114,8 +3123,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       safeSetItem(`fit_vitals_${uid}`, JSON.stringify(initialVitals));
     }
 
-    if (!isMockFirebase) {
-      const qVitals = query(collection(db, "vitals_logs"), where("userId", "==", uid));
+    if (verifiedAuthUid) {
+      const qVitals = query(collection(db, "vitals_logs"), where("userId", "==", verifiedAuthUid));
       getDocs(qVitals)
         .then((snapshot) => {
           const list: VitalsLog[] = [];
@@ -3265,9 +3274,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return nextList;
     });
 
-    if (!isMockFirebase && updated.uid) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(updated.uid) : null;
+    if (authUid) {
       // Fire-and-forget background synchronization to prevent UI main-thread latency or blockage from TCP offline retries
-      setDoc(doc(db, "users", updated.uid), { ...updated }, { merge: true })
+      setDoc(doc(db, "users", authUid), { ...updated }, { merge: true })
         .catch(err => {
           console.warn("Firestore background sync failed, relying on local state:", err);
         });
@@ -3538,9 +3548,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSavedWorkouts(nextSaves);
     safeSetItem(`fit_saves_${user.uid}`, JSON.stringify(nextSaves));
 
-    if (!isMockFirebase) {
-      safeFirestoreSetDoc(doc(db, "saved_workouts", user.uid), {
-        userId: user.uid,
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+    if (authUid) {
+      safeFirestoreSetDoc(doc(db, "saved_workouts", authUid), {
+        userId: authUid,
         workoutIds: nextSaves,
         updatedAt: new Date().toISOString()
       }, { merge: true }).catch(() => {});
@@ -3565,10 +3576,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     safeSetItem(`fit_activity_${user.uid}`, JSON.stringify(nextLogs));
 
     // Save to Firestore user_workout_actions if real connection
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+    if (authUid) {
       setDoc(doc(db, "user_workout_actions", newLog.id), {
         id: newLog.id,
-        userId: user.uid,
+        userId: authUid,
         workoutId: normId,
         completed: true,
         loggedAt: newLog.date,
@@ -3603,10 +3615,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     safeSetItem(`fit_weights_${user.uid}`, JSON.stringify(nextLogs));
 
     // Save to Firestore progress_logs if real connection
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+    if (authUid) {
       setDoc(doc(db, "progress_logs", newLog.id), {
         id: newLog.id,
-        userId: user.uid,
+        userId: authUid,
         weight,
         bodyFat: bodyFat || null,
         date: newLog.date,
@@ -3669,10 +3682,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setVitalsLogs(nextLogs);
     safeSetItem(`fit_vitals_${user.uid}`, JSON.stringify(nextLogs));
 
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+    if (authUid) {
       setDoc(doc(db, "vitals_logs", newLog.id), {
         id: newLog.id,
-        userId: user.uid,
+        userId: authUid,
         restingHeartRate: newLog.restingHeartRate || null,
         sleepDuration: newLog.sleepDuration,
         hydrationGlasses: newLog.hydrationGlasses,
@@ -3691,7 +3705,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setVitalsLogs(nextLogs);
     safeSetItem(`fit_vitals_${user.uid}`, JSON.stringify(nextLogs));
 
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+    if (authUid) {
       deleteDoc(doc(db, "vitals_logs", logId))
         .catch(err => handleFirestoreError(err, OperationType.DELETE, `vitals_logs/${logId}`));
     }
@@ -3708,15 +3723,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCalibrationGoals(updated);
     safeSetItem(`fit_calibration_goals_${activeUid}`, JSON.stringify(updated));
 
-    if (user && !isMockFirebase) {
-      setDoc(doc(db, "calibration_goals", user.uid), {
-        userId: user.uid,
+    const authUid = !isMockFirebase && user ? getVerifiedFirebaseUid(user.uid) : null;
+    if (authUid) {
+      setDoc(doc(db, "calibration_goals", authUid), {
+        userId: authUid,
         dailyHydrationGoal: updated.dailyHydrationGoal,
         dailySleepGoal: updated.dailySleepGoal,
         targetReadinessScore: updated.targetReadinessScore || 85,
         targetRestingHeartRate: updated.targetRestingHeartRate || 60,
         updatedAt: updated.updatedAt
-      }, { merge: true }).catch(err => handleFirestoreError(err, OperationType.WRITE, `calibration_goals/${user.uid}`));
+      }, { merge: true }).catch(err => handleFirestoreError(err, OperationType.WRITE, `calibration_goals/${authUid}`));
     }
   };
 
@@ -3743,9 +3759,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {}
     }
 
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(uid) : null;
+    if (authUid) {
       try {
-        const q = query(collection(db, "weekly_reports"), where("userId", "==", uid));
+        const q = query(collection(db, "weekly_reports"), where("userId", "==", authUid));
         const snapshot = await getDocs(q);
         const list: any[] = [];
         snapshot.forEach((docSnap) => {

@@ -57,20 +57,47 @@
           return matched;
         };
 
+        var joinArgs = function(args) {
+          var out = "";
+          for (var i = 0; i < args.length; i++) {
+            out += (i ? " " : "") + extractText(args[i]);
+          }
+          return out;
+        };
+
         var origError = console.error;
         console.error = function() {
-          for (var i = 0; i < arguments.length; i++) {
-            if (isBenign(arguments[i])) return;
-          }
+          var text = joinArgs(arguments);
+          if (isBenign(text)) return;
           return origError.apply(console, arguments);
         };
 
         var origWarn = console.warn;
         console.warn = function() {
-          for (var i = 0; i < arguments.length; i++) {
-            if (isBenign(arguments[i])) return;
-          }
+          var text = joinArgs(arguments);
+          if (isBenign(text)) return;
           return origWarn.apply(console, arguments);
+        };
+
+        var origInfo = console.info;
+        console.info = function() {
+          var text = joinArgs(arguments);
+          if (isThirdPartyWidgetNoise(text)) return;
+          return origInfo.apply(console, arguments);
+        };
+
+        var origLog = console.log;
+        console.log = function() {
+          var text = joinArgs(arguments);
+          if (isThirdPartyWidgetNoise(text)) return;
+          return origLog.apply(console, arguments);
+        };
+
+        var origDebug = console.debug;
+        console.debug = function() {
+          var text = joinArgs(arguments);
+          if (isThirdPartyWidgetNoise(text)) return;
+          return origDebug.apply(console, arguments);
         };
 
         window.addEventListener("error", function(e) {
@@ -258,34 +285,9 @@
         <style>@keyframes afhBootSlide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}</style>
       </div>
     </div>
-    <!-- Defensive polyfill for Tawk.to i18next to prevent third-party script crashes -->
+    <!-- Isolate unhandled third-party Tawk script errors without corrupting $_Tawk.i18next -->
     <script type="text/javascript">
       (function() {
-        var fallbackI18n = function(key) {
-          if (typeof key === 'string') return key;
-          return '';
-        };
-        fallbackI18n.language = 'en';
-        fallbackI18n.isInitialized = false;
-        fallbackI18n.t = function(k) { return typeof k === 'string' ? k : ''; };
-        fallbackI18n.exists = function() { return true; };
-        fallbackI18n.use = function() { return fallbackI18n; };
-        fallbackI18n.init = function(opts, cb) {
-          if (typeof opts === 'function') opts(null, fallbackI18n.t);
-          else if (typeof cb === 'function') cb(null, fallbackI18n.t);
-          return Promise.resolve(fallbackI18n.t);
-        };
-        fallbackI18n.on = function() {};
-        fallbackI18n.off = function() {};
-        fallbackI18n.getFixedT = function() { return fallbackI18n.t; };
-        fallbackI18n.changeLanguage = function(l, cb) { if (cb) cb(null, fallbackI18n.t); return Promise.resolve(fallbackI18n.t); };
-
-        window.$_Tawk = window.$_Tawk || {};
-        if (!window.$_Tawk.i18next) {
-          window.$_Tawk.i18next = fallbackI18n;
-        }
-
-        // Catch and suppress unhandled third-party tawk script errors
         window.addEventListener('error', function(event) {
           var msg = (event && event.message ? String(event.message) : '').toLowerCase();
           var file = (event && event.filename ? String(event.filename) : '').toLowerCase();

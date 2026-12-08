@@ -13,7 +13,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { doc, getDoc } from "firebase/firestore";
-import { db, isMockFirebase, safeFirestoreSetDoc } from "../lib/firebase";
+import { db, isMockFirebase, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { 
   WomenOnboardingProfile, 
   WomenDailyWorkout, 
@@ -232,9 +232,10 @@ export default function WomenConfidenceProgram() {
         }
 
         // 2. Try Firestore if logged in (capped at 1500ms so startup never hangs)
-        if (user?.uid && typeof user.uid === "string" && user.uid.trim() && !isMockFirebase) {
+        const authUid = !isMockFirebase ? await waitForVerifiedFirebaseUid(user?.uid) : null;
+        if (authUid) {
           try {
-            const docRef = doc(db, "users", user.uid.trim(), "programs", "women_confidence");
+            const docRef = doc(db, "users", authUid, "programs", "women_confidence");
             const docSnap = await Promise.race([
               getDoc(docRef),
               new Promise<null>(resolve => setTimeout(() => resolve(null), 1500))
@@ -331,8 +332,9 @@ export default function WomenConfidenceProgram() {
         });
       }
 
-      if (user?.uid && typeof user.uid === "string" && user.uid.trim() && !isMockFirebase) {
-        const docRef = doc(db, "users", user.uid.trim(), "programs", "women_confidence");
+      const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user?.uid) : null;
+      if (authUid) {
+        const docRef = doc(db, "users", authUid, "programs", "women_confidence");
         await safeFirestoreSetDoc(docRef, cleanFirestoreData(newState), { merge: true });
       }
     } catch (err) {

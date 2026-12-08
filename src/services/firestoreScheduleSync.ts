@@ -13,6 +13,7 @@ import {
 import {
   cleanFirestoreData,
   db,
+  getVerifiedFirebaseUid,
   isQuotaErrorObject,
   makeDailyRoutineDocId,
   makeExerciseCompletionDocId,
@@ -286,6 +287,9 @@ export async function saveMemberEnrollment(
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
   }
+  if (!getVerifiedFirebaseUid()) {
+    return { ok: false, pendingSync: false, error: "Please sign in with your account to sync to Cloud Firestore." };
+  }
 
   const progKey = sanitizeFirestoreIdSegment(enrollment.programId);
   const retryKey = `enrollment:${uid}:${progKey}`;
@@ -311,6 +315,9 @@ export async function saveMemberWeeklySchedule(
   }
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
+  }
+  if (!getVerifiedFirebaseUid()) {
+    return { ok: false, pendingSync: false, error: "Please sign in with your account to sync to Cloud Firestore." };
   }
 
   const progKey = sanitizeFirestoreIdSegment(schedule.programId);
@@ -379,6 +386,9 @@ export async function recordMemberDailyRoutine(
   }
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
+  }
+  if (!getVerifiedFirebaseUid()) {
+    return { ok: false, pendingSync: false, error: "Sign in required for Cloud Firestore sync." };
   }
 
   const progKey = sanitizeFirestoreIdSegment(routine.programId);
@@ -452,6 +462,9 @@ export async function recordMemberExerciseCompletion(
   }
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
+  }
+  if (!getVerifiedFirebaseUid()) {
+    return { ok: false, pendingSync: false, error: "Sign in required for Cloud Firestore sync." };
   }
 
   const progKey = sanitizeFirestoreIdSegment(record.programId);
@@ -574,7 +587,7 @@ export function subscribeMemberSchedule(
   onUpdate: (state: SubscribedMemberScheduleState) => void,
   onError?: (error: Error) => void
 ): () => void {
-  if (!db || !uid || !programId) {
+  if (!db || !uid || !programId || !getVerifiedFirebaseUid()) {
     return () => {};
   }
 
@@ -696,7 +709,7 @@ export function subscribeMemberCompletedExercises(
   onUpdate: (records: CompletedExerciseDoc[]) => void,
   onError?: (error: Error) => void
 ): () => void {
-  if (!db || !uid || !programId) return () => {};
+  if (!db || !uid || !programId || !getVerifiedFirebaseUid()) return () => {};
   const progKey = sanitizeFirestoreIdSegment(programId);
 
   try {
@@ -730,7 +743,7 @@ export async function readAllMemberScheduleData(
   uid: string,
   programId: string
 ): Promise<SubscribedMemberScheduleState> {
-  if (!db || !uid || !programId) {
+  if (!db || !uid || !programId || !getVerifiedFirebaseUid()) {
     return { enrollment: null, weeklySchedule: null, dailyRoutines: {} };
   }
   const progKey = sanitizeFirestoreIdSegment(programId);

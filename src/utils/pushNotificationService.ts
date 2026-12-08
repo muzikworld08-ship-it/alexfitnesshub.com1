@@ -2,7 +2,7 @@ import { WorkoutReminderSchedule } from "../types";
 export type { WorkoutReminderSchedule };
 import { doc, updateDoc } from "firebase/firestore";
 import { LocalNotifications, type Weekday } from "@capacitor/local-notifications";
-import { db } from "../lib/firebase";
+import { db, getVerifiedFirebaseUid } from "../lib/firebase";
 import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
 
 export const STORAGE_KEY_REMINDER_SCHEDULE = "alexfit_workout_reminder_schedule";
@@ -230,10 +230,11 @@ export async function saveReminderSchedule(
       void scheduleNativeDailyReminders(schedule);
     }
 
-    // Sync to Firestore user profile document if available
-    if (userUid && db) {
+    // Sync to Firestore user profile document if authenticated
+    const authUid = getVerifiedFirebaseUid(userUid);
+    if (authUid && db) {
       try {
-        const userRef = doc(db, "users", userUid);
+        const userRef = doc(db, "users", authUid);
         await updateDoc(userRef, {
           workoutReminderSchedule: schedule
         });

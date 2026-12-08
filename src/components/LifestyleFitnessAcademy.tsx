@@ -9,7 +9,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { doc, getDoc } from "firebase/firestore";
-import { db, safeFirestoreSetDoc } from "../lib/firebase";
+import { db, safeFirestoreSetDoc, getVerifiedFirebaseUid } from "../lib/firebase";
 import { queueLifestyleAcademyReminderEmail } from "../lib/mailTriggers";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { findMatchingExercise, isExerciseMatch } from "../utils/exerciseMatching";
@@ -551,9 +551,10 @@ export default function LifestyleFitnessAcademy() {
     try {
       localStorage.setItem(storageKey, JSON.stringify(newProgress));
       
-      if (user && user.uid) {
+      const authUid = getVerifiedFirebaseUid(user?.uid);
+      if (authUid) {
         // Quietly back up to Firestore
-        const userProgressRef = doc(db, "user_academy_progress", user.uid);
+        const userProgressRef = doc(db, "user_academy_progress", authUid);
         await safeFirestoreSetDoc(userProgressRef, {
           progress: newProgress,
           updatedAt: new Date().toISOString()

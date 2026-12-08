@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useApp, isEmailAdmin } from "../context/AppContext";
 import WorkoutVisual from "./WorkoutVisual";
-import { db, safeFirestoreSetDoc } from "../lib/firebase";
+import { db, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { motion, AnimatePresence } from "motion/react";
 import { 
@@ -371,15 +371,18 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   const loadChallengeData = async (uid: string): Promise<Premium90DayState | null> => {
     if (!uid || typeof uid !== "string" || !uid.trim()) return null;
     try {
-      const docRef = doc(db, "user_premium_challenges", uid.trim());
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data() as Premium90DayState;
-        if (!data.challengeId) {
-          data.challengeId = initialChallengeId || "immortal_90";
+      const authUid = await waitForVerifiedFirebaseUid(uid);
+      if (authUid) {
+        const docRef = doc(db, "user_premium_challenges", authUid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data() as Premium90DayState;
+          if (!data.challengeId) {
+            data.challengeId = initialChallengeId || "immortal_90";
+          }
+          localStorage.setItem(getLocalChallengeKey(uid), JSON.stringify(data));
+          return data;
         }
-        localStorage.setItem(getLocalChallengeKey(uid), JSON.stringify(data));
-        return data;
       }
     } catch (err) {
       console.warn("Firestore read failed, falling back to localStorage:", err);
@@ -402,8 +405,10 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   const saveChallengeData = async (uid: string, data: Premium90DayState): Promise<boolean> => {
     if (!uid || typeof uid !== "string" || !uid.trim()) return false;
     localStorage.setItem(getLocalChallengeKey(uid), JSON.stringify(data));
+    const authUid = getVerifiedFirebaseUid(uid);
+    if (!authUid) return true;
     try {
-      const docRef = doc(db, "user_premium_challenges", uid.trim());
+      const docRef = doc(db, "user_premium_challenges", authUid);
       await safeFirestoreSetDoc(docRef, cleanFirestoreData(data), { merge: true });
       return true;
     } catch (err) {

@@ -644,4 +644,60 @@ export async function fetchWithFirebaseAuth(input: RequestInfo | URL, init: Requ
   return res;
 }
 
+export function getVerifiedFirebaseUid(expectedUid?: string | null): string | null {
+  const currentUid = auth?.currentUser?.uid;
+  if (!currentUid || typeof currentUid !== "string" || !currentUid.trim()) {
+    return null;
+  }
+  const normalizedCurrent = currentUid.trim();
+  if (expectedUid && typeof expectedUid === "string" && expectedUid.trim() !== normalizedCurrent) {
+    return null;
+  }
+  return normalizedCurrent;
+}
+
+export async function waitForVerifiedFirebaseUid(
+  expectedUid?: string | null,
+  timeoutMs: number = 2500
+): Promise<string | null> {
+  const immediate = getVerifiedFirebaseUid(expectedUid);
+  if (immediate) return immediate;
+
+  if (auth && typeof (auth as any).authStateReady === "function") {
+    try {
+      await Promise.race([
+        (auth as any).authStateReady(),
+        new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))
+      ]);
+    } catch {}
+  }
+
+  return getVerifiedFirebaseUid(expectedUid);
+}
+
+export function subscribeAuthUid(cb: (uid: string | null) => void): () => void {
+  if (!auth) {
+    cb(null);
+    return () => {};
+  }
+  let unsub: (() => void) | null = null;
+  let cancelled = false;
+  import("firebase/auth")
+    .then(({ onAuthStateChanged }) => {
+      if (cancelled) return;
+      unsub = onAuthStateChanged(auth, (u) => {
+        cb(u?.uid ? u.uid.trim() : null);
+      });
+    })
+    .catch(() => {});
+  return () => {
+    cancelled = true;
+    if (unsub) {
+      try {
+        unsub();
+      } catch {}
+    }
+  };
+}
+
 export { app, db, auth, storage, isMockFirebase };

@@ -15,7 +15,7 @@ import { detectWorkoutType } from "../utils/dynamicWorkoutEngine";
 import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { doc, getDoc } from "firebase/firestore";
-import { db, isMockFirebase, safeFirestoreSetDoc } from "../lib/firebase";
+import { db, isMockFirebase, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { 
   HomeOnboardingProfile, 
   HomeDailyWorkout, 
@@ -244,8 +244,9 @@ export default function HomeWorkoutChallengeView() {
       }
 
       try {
-        if (!isMockFirebase && user.uid && typeof user.uid === "string" && user.uid.trim()) {
-          const docRef = doc(db, "home_workout_challenge", user.uid.trim());
+        const authUid = !isMockFirebase ? await waitForVerifiedFirebaseUid(user.uid) : null;
+        if (authUid) {
+          const docRef = doc(db, "home_workout_challenge", authUid);
           const snap = await Promise.race([
             getDoc(docRef),
             new Promise<null>(resolve => setTimeout(() => resolve(null), 1500))
@@ -310,9 +311,10 @@ export default function HomeWorkoutChallengeView() {
     const storageKey = user?.uid ? `fit_home_challenge_${uidKey}` : "fit_home_challenge_state";
     localStorage.setItem(storageKey, JSON.stringify(newState));
 
-    if (user?.uid && typeof user.uid === "string" && user.uid.trim() && !isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user?.uid) : null;
+    if (authUid) {
       try {
-        const docRef = doc(db, "home_workout_challenge", user.uid.trim());
+        const docRef = doc(db, "home_workout_challenge", authUid);
         await safeFirestoreSetDoc(docRef, cleanFirestoreData({ ...newState, updatedAt: new Date().toISOString() }), { merge: true });
       } catch (e) {
         console.warn("[HomeChallenge] Firestore sync notice:", e);

@@ -157,10 +157,18 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
 
   return (
     <div className="w-full rounded-2xl border border-neutral-800 bg-[#121216] text-white overflow-hidden">
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={isOpen}
         onClick={() => setIsOpen((v) => !v)}
-        className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-[#18181D] hover:bg-[#1E1E24] transition cursor-pointer text-left"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setIsOpen((v) => !v);
+          }
+        }}
+        className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-[#18181D] hover:bg-[#1E1E24] transition cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-black border border-neutral-800 flex items-center justify-center shrink-0">
@@ -189,7 +197,7 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
             <ChevronDown className="w-4 h-4 text-neutral-400" />
           )}
         </div>
-      </button>
+      </div>
 
       {isOpen && (
         <div className="p-4 sm:p-5 space-y-5 border-t border-neutral-800">

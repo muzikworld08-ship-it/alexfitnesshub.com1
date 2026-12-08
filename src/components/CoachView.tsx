@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { Sparkles, Send, Trash2, ShieldAlert, Cpu, Heart, CheckCircle2, Flame, Clock, BookOpen, Info, Apple, Award, Image as ImageIcon, Download, Trash, Check, Loader2, RefreshCw, Palette, Layers, HelpCircle } from "lucide-react";
 import { collection, getDocs, query, where, doc } from "firebase/firestore";
-import { db, isMockFirebase, auth, safeFirestoreAddDoc, safeFirestoreDeleteDoc } from "../lib/firebase";
+import { db, isMockFirebase, auth, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid } from "../lib/firebase";
 import PageHero from "./PageHero";
 import WorkoutVisual from "./WorkoutVisual";
 
@@ -141,7 +141,8 @@ export default function CoachView() {
         createdAt: new Date().toISOString()
       };
 
-      if (isMockFirebase) {
+      const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+      if (!authUid) {
         const nextList = [ { id: Math.random().toString(36).substring(7), ...payload }, ...savedGallery ];
         setSavedGallery(nextList);
         localStorage.setItem(`fit_gallery_${user.uid}`, JSON.stringify(nextList));
@@ -164,7 +165,8 @@ export default function CoachView() {
   const handleDeleteFromGallery = async (id: string) => {
     if (!user) return;
     try {
-      if (isMockFirebase) {
+      const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user.uid) : null;
+      if (!authUid) {
         const nextList = savedGallery.filter(item => item.id !== id);
         setSavedGallery(nextList);
         localStorage.setItem(`fit_gallery_${user.uid}`, JSON.stringify(nextList));

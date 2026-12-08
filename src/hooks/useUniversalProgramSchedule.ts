@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext";
-import { fetchWithFirebaseAuth } from "../lib/firebase";
+import { fetchWithFirebaseAuth, getVerifiedFirebaseUid, subscribeAuthUid } from "../lib/firebase";
 import {
   ActivityType,
   CompletedExerciseDoc,
@@ -77,6 +77,13 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
   const [completedExercisesList, setCompletedExercisesList] = useState<CompletedExerciseDoc[]>([]);
   const [scheduleLoading, setScheduleLoading] = useState<boolean>(false);
   const [savingPreferences, setSavingPreferences] = useState<boolean>(false);
+  const [verifiedAuthUid, setVerifiedAuthUid] = useState<string | null>(() => getVerifiedFirebaseUid());
+
+  useEffect(() => {
+    return subscribeAuthUid((uid) => {
+      setVerifiedAuthUid(uid);
+    });
+  }, []);
 
   useEffect(() => {
     const unsub = subscribeScheduleOverrides((next) => {
@@ -109,7 +116,7 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
 
   // Real-time subscriptions to member enrollment, weekly schedule, daily routines, and completed exercises
   useEffect(() => {
-    const uid = user?.uid;
+    const uid = verifiedAuthUid && user?.uid && verifiedAuthUid === user.uid.trim() ? verifiedAuthUid : null;
     if (!uid || !firestoreProgramKey) {
       setMemberState({ enrollment: null, weeklySchedule: null, dailyRoutines: {} });
       setCompletedExercisesList([]);
@@ -173,7 +180,7 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
       unsubSchedule();
       unsubCompleted();
     };
-  }, [user?.uid, firestoreProgramKey]);
+  }, [verifiedAuthUid, user?.uid, firestoreProgramKey]);
 
   const effectiveTier = useMemo(() => {
     if (options.tier) return options.tier;
@@ -241,7 +248,8 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
 
   const saveWeeklySchedulePreferences = useCallback(
     async (input: SaveWeeklyPreferencesInput): Promise<{ ok: boolean; error?: string }> => {
-      if (!user?.uid) {
+      const authUid = getVerifiedFirebaseUid(user?.uid);
+      if (!authUid) {
         return { ok: false, error: "Please sign in to save your personalized weekly schedule." };
       }
 
@@ -327,9 +335,10 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
       title?: string;
       activityType?: ActivityType;
     }) => {
-      if (!user?.uid) return { ok: false, pendingSync: false, error: "Not authenticated" };
+      const authUid = getVerifiedFirebaseUid(user?.uid);
+      if (!authUid) return { ok: false, pendingSync: false, error: "Not authenticated" };
       const targetDayNum = opts?.dayNumber || resolvedSchedule.dayNumber;
-      return recordMemberDailyRoutine(user.uid, {
+      return recordMemberDailyRoutine(authUid, {
         programId: firestoreProgramKey,
         dateKey: resolvedSchedule.dateKey,
         dayNumber: targetDayNum,
@@ -357,8 +366,9 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
       durationSeconds?: number;
       dayNumber?: number;
     }) => {
-      if (!user?.uid || !ex?.id) return { ok: false, pendingSync: false, error: "Not authenticated" };
-      return recordMemberExerciseCompletion(user.uid, {
+      const authUid = getVerifiedFirebaseUid(user?.uid);
+      if (!authUid || !ex?.id) return { ok: false, pendingSync: false, error: "Not authenticated" };
+      return recordMemberExerciseCompletion(authUid, {
         programId: firestoreProgramKey,
         dateKey: resolvedSchedule.dateKey,
         dayNumber: ex.dayNumber || resolvedSchedule.dayNumber,

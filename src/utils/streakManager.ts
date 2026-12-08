@@ -1,4 +1,4 @@
-import { db, auth, isMockFirebase, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc } from "../lib/firebase";
+import { db, auth, isMockFirebase, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc, getVerifiedFirebaseUid } from "../lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 
 let cachedCooldownDates: string[] | null = null;
@@ -137,9 +137,10 @@ function saveWorkoutCompletions(records: WorkoutCompletionRecord[]): void {
  * Synchronize streak records with Firestore across multiple devices
  */
 export async function syncStreakWithFirestore(uid: string): Promise<WorkoutCompletionRecord[]> {
-  if (!uid || isMockFirebase) return getStoredWorkoutCompletions();
+  const authUid = !isMockFirebase ? getVerifiedFirebaseUid(uid) : null;
+  if (!authUid) return getStoredWorkoutCompletions();
   try {
-    const snap = await getDoc(doc(db, "user_streak_history", uid));
+    const snap = await getDoc(doc(db, "user_streak_history", authUid));
     if (snap.exists()) {
       const cloudData = snap.data();
       const cloudRecords: WorkoutCompletionRecord[] = Array.isArray(cloudData.records) ? cloudData.records : [];
