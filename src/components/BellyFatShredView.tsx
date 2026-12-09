@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
+import { GymPageBackdrop, GymHeroBackdrop, GYM_BACKGROUND_IMAGE_URL } from "./GymBackgroundStage";
 import { LineChart as ReLineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { doc, getDoc } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType, isMockFirebase, auth, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
@@ -1224,8 +1225,9 @@ export default function BellyFatShredView() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-6 text-white text-center">
-        <div className="space-y-4 max-w-md bg-[#121216] border border-neutral-800 rounded-3xl p-8">
+      <div className="relative min-h-screen bg-black flex items-center justify-center p-6 text-white text-center overflow-x-hidden">
+        <GymPageBackdrop alt="Belly Fat Shred Background" />
+        <div className="relative z-10 space-y-4 max-w-md bg-[#121216] border border-neutral-800 rounded-3xl p-8">
           <AlertCircle className="w-12 h-12 text-[#E53935] mx-auto animate-bounce" />
           <h2 className="text-xl font-bold font-sans uppercase">Please Sign In</h2>
           <p className="text-xs text-neutral-400">
@@ -1238,11 +1240,14 @@ export default function BellyFatShredView() {
 
   if (loadingDb || !progress) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white gap-3">
-        <RefreshCw className="w-8 h-8 text-[#E53935] animate-spin" />
-        <p className="text-xs font-mono tracking-widest text-neutral-400 uppercase">
-          Synthesizing Transformational Matrix...
-        </p>
+      <div className="relative min-h-screen bg-black flex flex-col items-center justify-center text-white gap-3 overflow-x-hidden">
+        <GymPageBackdrop alt="Belly Fat Shred Background" />
+        <div className="relative z-10 flex flex-col items-center gap-3">
+          <RefreshCw className="w-8 h-8 text-[#E53935] animate-spin" />
+          <p className="text-xs font-mono tracking-widest text-neutral-400 uppercase">
+            Synthesizing Transformational Matrix...
+          </p>
+        </div>
       </div>
     );
   }
@@ -1793,8 +1798,9 @@ export default function BellyFatShredView() {
 
   if (!progress || loadingDb) {
     return (
-      <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans bg-black text-white">
-        <div className="max-w-7xl mx-auto mt-8">
+      <div className="relative min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans bg-black text-white overflow-x-hidden">
+        <GymPageBackdrop alt="Belly Fat Shred Background" />
+        <div className="relative z-10 max-w-7xl mx-auto mt-8">
           <DashboardSkeleton />
         </div>
       </div>
@@ -1802,13 +1808,13 @@ export default function BellyFatShredView() {
   }
 
   return (
-    <div className="min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-black text-white">
+    <div className="relative min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-black text-white">
+      <GymPageBackdrop alt="5 Month Belly Fat Shred Background" />
+      <div className="relative z-10">
       
-      {/* Luxury Header Card with Unobstructed Official Hero Showcase */}
+      {/* Luxury Header Card with Official ALEXFITNESSHUB Gym Backdrop */}
       <div className="max-w-7xl mx-auto mb-8 border rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl relative overflow-hidden w-full max-w-full min-w-0 bg-[#121216] border-neutral-800">
-        {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#E53935]/10 rounded-full filter blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-80 h-80 bg-[#D4AF37]/10 rounded-full filter blur-[100px] pointer-events-none" />
+        <GymHeroBackdrop intensity="deep" alt="5 Month Belly Fat Shred Hero" />
 
         <div className="flex flex-col lg:flex-row items-center justify-between gap-8 relative z-10">
           {/* Left: Program Branding and Controls */}
@@ -1899,17 +1905,14 @@ export default function BellyFatShredView() {
             </div>
           </div>
 
-          {/* Right: Unblocked, High-Definition Authentic Hero Image from Website File */}
+          {/* Right: Official Gym Facility Visual Showcase */}
           <div className="w-full sm:w-auto lg:w-96 xl:w-[28rem] h-64 sm:h-72 lg:h-80 rounded-3xl overflow-hidden relative shadow-2xl border border-neutral-800 shrink-0 group">
             <img
-              src="/images/belly-fat-shred-hero.png"
-              alt="5 Month Belly Fat Shred Official Hero"
+              src={GYM_BACKGROUND_IMAGE_URL}
+              alt="5 Month Belly Fat Shred Official Gym Showcase"
               loading="eager"
               decoding="async"
               className="w-full h-full object-cover object-center scale-100 group-hover:scale-105 transition-transform duration-500 filter brightness-105 contrast-105"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_23_31%20PM.png";
-              }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
             <div className="absolute bottom-3 left-3 bg-black/85 backdrop-blur-md px-3 py-1 rounded-full text-[9px] font-mono font-black text-[#F4D06F] border border-[#D4AF37]/30 uppercase tracking-widest">
@@ -4330,6 +4333,7 @@ export default function BellyFatShredView() {
           }}
         />
       )}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,104 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (hasVerifiedEmail() && request.auth.token.email.lower() in [
+          'alexfitnesshub@gmail.com',
+          'muzikworld08@gmail.com',
+          'admin@alexfitnesshub.com',
+          'admin@alexfitness.com',
+          'coach@alexfitness.com'
+        ]) ||
+        (firestore.exists(/databases/ai-studio-alexfitnesshub-fda7b410-4865-432e-8e96-51f159c2d9f9/documents/users/$(request.auth.uid)) &&
+         firestore.get(/databases/ai-studio-alexfitnesshub-fda7b410-4865-432e-8e96-51f159c2d9f9/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidMediaFile() {
+      return request.resource != null
+        && request.resource.size < 25 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType.matches('video/.*') ||
+          request.resource.contentType == 'application/pdf'
+        );
+    }
+
+    // Exercise GIFs, demonstrations & shared deduplicated media (Public read, Admin-only write/delete)
+    match /exercises/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidMediaFile();
+      allow delete: if isAdmin();
+    }
+
+    match /exercise_media/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidMediaFile();
+      allow delete: if isAdmin();
+    }
+
+    // Store product media & printable PDF assets (Public read, Admin-only write/delete)
+    match /products/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidMediaFile();
+      allow delete: if isAdmin();
+    }
+
+    match /printable_pdfs/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidMediaFile();
+      allow delete: if isAdmin();
+    }
+
+    match /admin/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidMediaFile();
+      allow delete: if isAdmin();
+    }
+
+    // Authenticated member uploads (owner or admin)
+    match /users/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if (isOwner(userId) || isAdmin()) && isValidMediaFile();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /avatars/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if (isOwner(userId) || isAdmin())
+        && request.resource != null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /community/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if (isOwner(userId) || isAdmin())
+        && request.resource != null
+        && request.resource.size < 15 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('video/.*'));
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+  }
+}

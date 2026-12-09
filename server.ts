@@ -4661,6 +4661,13 @@ app.post("/api/media/upload", async (req: any, res: any) => {
   try {
     const authHeader = req.headers.authorization;
     const reqToken = authHeader && authHeader.startsWith("Bearer ") ? authHeader.split("Bearer ")[1].trim() : undefined;
+    if (!reqToken) {
+      return res.status(401).json({ success: false, error: "Authentication required for media upload." });
+    }
+    const decodedToken = await verifyFirebaseIdToken(reqToken);
+    if (!decodedToken) {
+      return res.status(401).json({ success: false, error: "Invalid or expired session token." });
+    }
 
     const payloadData = req.body.fileData || req.body.data;
     const { filename = `upload_${Date.now()}`, mimeType = "image/png", exerciseId, sha256: bodySha256 } = req.body;
@@ -4678,8 +4685,20 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     }
 
     const detectedMime = match[1] || mimeType;
+    const allowedMime =
+      detectedMime.startsWith("image/") ||
+      detectedMime.startsWith("video/") ||
+      detectedMime === "application/pdf";
+    if (!allowedMime) {
+      return res.status(400).json({ success: false, error: "Unsupported media type. Only images, videos, and PDFs are permitted." });
+    }
+
     const base64Content = match[2];
     const buffer = Buffer.from(base64Content, "base64");
+    if (buffer.length > 25 * 1024 * 1024) {
+      return res.status(413).json({ success: false, error: "Media payload exceeds the 25MB limit." });
+    }
+
     const sha256 = (typeof bodySha256 === "string" && bodySha256.trim()) || crypto.createHash("sha256").update(buffer).digest("hex");
 
     // Reuse existing deduplicated URL if this exact GIF/file bytes were already uploaded
@@ -4693,13 +4712,15 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     else if (detectedMime.includes("jpeg") || detectedMime.includes("jpg")) ext = "jpg";
     else if (detectedMime.includes("mp4")) ext = "mp4";
     else if (detectedMime.includes("webp")) ext = "webp";
+    else if (detectedMime === "application/pdf") ext = "pdf";
 
     const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
     const cloudUrl = await uploadFileToFirebaseStorageServer(buffer, detectedMime, fullFilename, reqToken, sha256);
 
     if (cloudUrl) {
-      let firestoreSaved = true;
-      if (exerciseId) {
+      let firestoreSaved = false;
+      const isCallerAdmin = decodedToken.email ? isServerAdminEmail(decodedToken.email) : false;
+      if (exerciseId && isCallerAdmin) {
         const fsRes = await setServerFirestoreDoc("exercise_media", exerciseId, {
           exerciseId,
           customMediaUrl: cloudUrl,

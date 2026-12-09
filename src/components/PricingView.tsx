@@ -14,6 +14,7 @@ import {
   type NativeBillingPlan,
   type NativeOfferingPackageInfo
 } from "../platform/nativeBilling";
+import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 
 interface PricingViewProps {
   setView: (view: string) => void;
@@ -181,22 +182,6 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     }
   };
 
-  const selectedNativeKey: NativeBillingPlan =
-    selectedPlan === "monthly" ? "monthly" : selectedPlan === "annual" ? "yearly" : "multi";
-  const activeNativeOffering = nativeIapReady ? nativeOfferings[selectedNativeKey] : undefined;
-
-  const getDueTodayAmount = () => {
-    if (selectedPlan === "monthly") return (nativeIapReady && nativeOfferings.monthly?.priceString) || "₦19,999";
-    if (selectedPlan === "annual") return (nativeIapReady && nativeOfferings.yearly?.priceString) || "₦215,989";
-    if (nativeIapReady && nativeOfferings.multi?.priceString) return nativeOfferings.multi.priceString;
-    if (selectedMonths === 2) return "₦35,999";
-    if (selectedMonths === 3) return "₦49,999";
-    if (selectedMonths === 4) return "₦63,999";
-    if (selectedMonths === 5) return "₦77,999";
-    if (selectedMonths === 6) return "₦89,999";
-    return "₦49,999";
-  };
-
   const getModalPayableAmount = (planModal: string | null) => {
     if (planModal === "yearly") return (nativeIapReady && nativeOfferings.yearly?.priceString) || "₦215,989";
     if (planModal === "multi") {
@@ -208,23 +193,6 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
       return "₦89,999";
     }
     return (nativeIapReady && nativeOfferings.monthly?.priceString) || "₦19,999";
-  };
-
-  const getSubtotalAmount = () => {
-    if (selectedPlan === "monthly") return "₦19,999";
-    if (selectedPlan === "annual") return "₦239,988";
-    return `₦${(19999 * selectedMonths).toLocaleString()}`;
-  };
-
-  const getDiscountAmount = () => {
-    if (selectedPlan === "monthly") return "₦0";
-    if (selectedPlan === "annual") return "-₦23,999 (10% Off)";
-    if (selectedMonths === 2) return "-₦3,999 (10% Off)";
-    if (selectedMonths === 3) return "-₦9,998 (17% Off)";
-    if (selectedMonths === 4) return "-₦15,997 (20% Off)";
-    if (selectedMonths === 5) return "-₦21,996 (22% Off)";
-    if (selectedMonths === 6) return "-₦29,995 (25% Off)";
-    return "₦0";
   };
 
   const faqsList = [
@@ -263,11 +231,12 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-black text-white pb-24">
+    <div className="relative min-h-screen bg-black text-white pb-24 overflow-x-hidden">
+      <GymPageBackdrop alt="ALEXFITNESSHUB Membership Tiers Background" />
+
       {/* Hero Header Section */}
-      <div className="bg-gradient-to-b from-[#121216] via-black to-black text-white pt-12 pb-20 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#E53935]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[#121216] text-white pt-12 pb-20 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 relative overflow-hidden z-10">
+        <GymHeroBackdrop intensity="deep" alt="ALEXFITNESSHUB Official Gym Membership Hero" />
 
         <div className="max-w-4xl mx-auto text-center space-y-4 relative z-10">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#D4AF37] text-[10px] font-mono font-black uppercase tracking-widest">
@@ -419,13 +388,32 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               </div>
             </div>
             <div className="mt-6">
-              <span className={`w-full block py-2.5 text-center font-sans font-bold text-xs uppercase rounded-xl transition-all duration-200 ${
-                selectedPlan === "monthly"
-                  ? "bg-[#E53935] text-white shadow-sm"
-                  : "bg-[#18181D] text-neutral-200 hover:bg-neutral-800 border border-neutral-700"
-              }`}>
-                {selectedPlan === "monthly" ? "Selected Plan ✓" : "Select Monthly"}
-              </span>
+              <button
+                type="button"
+                disabled={submittingPlan !== null}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedPlan("monthly");
+                  handleInitiatePayment("monthly", 1);
+                }}
+                className={`w-full py-3.5 px-4 text-center font-sans font-black text-xs uppercase tracking-wider rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+                  selectedPlan === "monthly"
+                    ? "bg-[#E53935] hover:bg-[#D32F2F] text-white shadow-lg shadow-[#E53935]/25"
+                    : "bg-[#18181D] text-white hover:bg-[#E53935] border border-neutral-700 hover:border-[#E53935]"
+                }`}
+              >
+                {submittingPlan === "monthly" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>{nativeIapReady ? "CONNECTING STORE..." : "OPENING PAYSTACK..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>SELECT PLAN</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
             </div>
           </motion.div>
 
@@ -520,7 +508,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                   </div>
 
                   {/* Range Slider */}
-                  <div className="pt-1.5">
+                  <div className="pt-1.5" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="range"
                       min="2"
@@ -563,13 +551,32 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               </div>
             </div>
             <div className="mt-6">
-              <span className={`w-full block py-2.5 text-center font-sans font-bold text-xs uppercase rounded-xl transition-all duration-200 ${
-                selectedPlan === "volume"
-                  ? "bg-[#E53935] text-white shadow-sm"
-                  : "bg-[#18181D] text-neutral-200 hover:bg-neutral-800 border border-neutral-700"
-              }`}>
-                {selectedPlan === "volume" ? "Selected Plan ✓" : "Select Volume Plan"}
-              </span>
+              <button
+                type="button"
+                disabled={submittingPlan !== null}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedPlan("volume");
+                  handleInitiatePayment("multi", selectedMonths);
+                }}
+                className={`w-full py-3.5 px-4 text-center font-sans font-black text-xs uppercase tracking-wider rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+                  selectedPlan === "volume"
+                    ? "bg-[#E53935] hover:bg-[#D32F2F] text-white shadow-lg shadow-[#E53935]/25"
+                    : "bg-[#18181D] text-white hover:bg-[#E53935] border border-neutral-700 hover:border-[#E53935]"
+                }`}
+              >
+                {submittingPlan === "multi" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span>{nativeIapReady ? "CONNECTING STORE..." : "OPENING PAYSTACK..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>SELECT PLAN</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
             </div>
           </motion.div>
 
@@ -619,164 +626,59 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               </div>
             </div>
             <div className="mt-6">
-              <span className={`w-full block py-2.5 text-center font-sans font-bold text-xs uppercase rounded-xl transition-all duration-200 ${
-                selectedPlan === "annual"
-                  ? "bg-[#D4AF37] text-black font-black shadow-sm"
-                  : "bg-[#18181D] text-neutral-200 hover:bg-neutral-800 border border-neutral-700"
-              }`}>
-                {selectedPlan === "annual" ? "Selected Plan ✓" : "Select Annual"}
-              </span>
+              <button
+                type="button"
+                disabled={submittingPlan !== null}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedPlan("annual");
+                  handleInitiatePayment("yearly");
+                }}
+                className={`w-full py-3.5 px-4 text-center font-sans font-black text-xs uppercase tracking-wider rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+                  selectedPlan === "annual"
+                    ? "bg-[#D4AF37] hover:bg-[#E5C158] text-black shadow-lg shadow-[#D4AF37]/20"
+                    : "bg-[#18181D] text-[#D4AF37] hover:bg-[#D4AF37] hover:text-black border border-[#D4AF37]/40"
+                }`}
+              >
+                {submittingPlan === "yearly" ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    <span>{nativeIapReady ? "CONNECTING STORE..." : "OPENING PAYSTACK..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>SELECT PLAN</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
             </div>
           </motion.div>
 
         </div>
 
-        {/* Dynamic Billing Summary & Secure Checkout Panel */}
-        <div className="grid lg:grid-cols-12 gap-8 items-start max-w-6xl mx-auto mb-16 bg-[#121216] rounded-3xl border border-neutral-800 p-6 sm:p-8 shadow-2xl">
-          
-          {/* Left: Premium Benefits Checklist */}
-          <div className="lg:col-span-7 space-y-6 text-left">
-            <div>
-              <h3 className="text-lg font-display font-black text-white uppercase flex items-center gap-2">
-                <Crown className="w-5 h-5 text-[#D4AF37]" />
-                Premium Elite Athlete Benefits
-              </h3>
-              <p className="text-xs text-neutral-400 mt-1 font-sans">
-                Here is why upgrading to premium makes your physical transformation rapid and predictable:
-              </p>
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-4 text-xs font-medium text-neutral-300">
-              <div className="space-y-3">
-                <div className="flex gap-2.5 items-start">
-                  <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
-                  <span><strong className="text-white">1,200+ Guides</strong>: Anatomical, high-contrast, looping video loops.</span>
-                </div>
-                <div className="flex gap-2.5 items-start">
-                  <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
-                  <span><strong className="text-white">0.5x Slow-Motion</strong>: Complete biomechanical visual form feedback.</span>
-                </div>
-                <div className="flex gap-2.5 items-start">
-                  <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
-                  <span><strong className="text-white">3s Eccentric Coaching</strong>: Maximum muscle fiber tension recruitment.</span>
-                </div>
+        {/* Inline Direct Checkout Feedback, Security Assurance & Native Restore */}
+        {(checkoutError || restoreFeedback || isNativeDevice) && (
+          <div className="max-w-3xl mx-auto mb-10 space-y-3">
+            {checkoutError && (
+              <div className="p-4 rounded-2xl bg-red-950/60 border border-[#E53935]/50 text-red-200 text-xs font-bold flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 text-[#E53935]" />
+                <span>{checkoutError}</span>
               </div>
-              <div className="space-y-3">
-                <div className="flex gap-2.5 items-start">
-                  <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
-                  <span><strong className="text-white">AI Nutrition Matrix</strong>: High protein staple foods & macros calibration.</span>
-                </div>
-                <div className="flex gap-2.5 items-start">
-                  <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
-                  <span><strong className="text-white">Continuous AI Coach</strong>: Direct 24/7 access to live kinesiology advice.</span>
-                </div>
-                <div className="flex gap-2.5 items-start">
-                  <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
-                  <span><strong className="text-white">Athlete Performance Desk</strong>: Persistent weight trajectory & habit tracking.</span>
-                </div>
+            )}
+
+            {restoreFeedback && (
+              <div className="p-4 rounded-2xl bg-[#121216] border border-neutral-800 text-neutral-200 text-xs font-semibold">
+                {restoreFeedback}
               </div>
-            </div>
-          </div>
-
-          {/* Right: Dynamic Billing Summary & Paystack Action */}
-          <div className="lg:col-span-5 bg-[#18181D] rounded-2xl p-6 border border-neutral-800 space-y-4 text-left">
-            <div>
-              <span className="text-[9px] font-mono font-black text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-md uppercase">
-                ✓ SECURE SUBSCRIPTION CHECKOUT
-              </span>
-              <h4 className="text-sm font-sans font-black text-white uppercase mt-2.5">
-                Billing Summary
-              </h4>
-            </div>
-
-            {/* Dynamic Summary Values */}
-            <div className="space-y-2.5 border-b border-neutral-800 pb-4 text-xs font-semibold text-neutral-400">
-              <div className="flex justify-between">
-                <span>Selected Plan:</span>
-                <span className="text-white font-extrabold uppercase">
-                  {selectedPlan === "monthly" && "Monthly Starter (1 Month)"}
-                  {selectedPlan === "volume" &&
-                    (nativeIapReady ? "Quarterly Volume (3 Months)" : `Volume Selection (${selectedMonths} Months)`)}
-                  {selectedPlan === "annual" && "VIP Elite Club (12 Months)"}
-                </span>
-              </div>
-              {!activeNativeOffering?.priceString && (
-                <>
-                  <div className="flex justify-between">
-                    <span>Subtotal Cost:</span>
-                    <span className="line-through text-neutral-500">
-                      {getSubtotalAmount()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-emerald-400">
-                    <span>Package Discount:</span>
-                    <span className="font-bold">
-                      {getDiscountAmount()}
-                    </span>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between text-white text-sm font-black pt-2 border-t border-dashed border-neutral-700">
-                <span>DUE TODAY:</span>
-                <span className="text-base text-[#E53935]">
-                  {getDueTodayAmount()}
-                </span>
-              </div>
-            </div>
-
-            {/* Payment Gateway Notice */}
-            <div className="flex items-center gap-2.5 bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20 text-[10px] text-emerald-200 font-medium">
-              <Shield className="w-5 h-5 text-emerald-400 shrink-0" />
-              <span>
-                {nativeIapReady
-                  ? nativePlatform === "ios"
-                    ? "Billed securely through your Apple ID via App Store In-App Purchase. Manage or cancel anytime in iOS Settings."
-                    : "Billed securely through Google Play Billing. Manage or cancel anytime in Google Play Subscriptions."
-                  : "Billed securely via Paystack. Your details are encrypted with bank-level protocol protections. Premium benefits activate instantly upon completion."}
-              </span>
-            </div>
-
-            {/* Checkout CTA */}
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => {
-                if (selectedPlan === "monthly") {
-                  handleInitiatePayment("monthly", 1);
-                } else if (selectedPlan === "volume") {
-                  handleInitiatePayment("multi", selectedMonths);
-                } else if (selectedPlan === "annual") {
-                  handleInitiatePayment("yearly");
-                }
-              }}
-              disabled={submittingPlan !== null}
-              className="w-full py-4 bg-[#E53935] hover:bg-[#D32F2F] text-white font-sans font-black text-xs uppercase tracking-wider rounded-xl transition shadow-lg flex items-center justify-center gap-2 cursor-pointer border-0 disabled:opacity-50"
-            >
-              {submittingPlan ? (
-                <span className="flex items-center gap-2">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  <span>{nativeIapReady ? "CONTACTING STORE BILLING..." : "CONTACTING PAYSTACK GATEWAY..."}</span>
-                </span>
-              ) : (
-                <>
-                  <span>
-                    {nativeIapReady
-                      ? nativePlatform === "ios"
-                        ? "SUBSCRIBE WITH APPLE PAY / STORE"
-                        : "SUBSCRIBE WITH GOOGLE PLAY"
-                      : "ACTIVATE PREMIUM ACCESS NOW"}
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-white" />
-                </>
-              )}
-            </motion.button>
+            )}
 
             {isNativeDevice && (
               <button
                 type="button"
                 onClick={handleRestoreStorePurchases}
                 disabled={isRestoringPurchases}
-                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0B0B0F] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 font-sans font-bold text-[11px] uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[44px] py-3 px-4 rounded-2xl bg-[#121216] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 font-sans font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
               >
                 {isRestoringPurchases
                   ? "Restoring Store Purchases..."
@@ -785,21 +687,60 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                     : "Restore Google Play Purchases"}
               </button>
             )}
+          </div>
+        )}
 
-            {restoreFeedback && (
-              <div className="p-3 rounded-xl bg-[#0B0B0F] border border-neutral-800 text-neutral-200 text-[11px] font-semibold">
-                {restoreFeedback}
-              </div>
-            )}
+        {/* Premium Benefits Checklist & Instant Gateway Notice */}
+        <div className="max-w-6xl mx-auto mb-16 bg-[#121216] rounded-3xl border border-neutral-800 p-6 sm:p-8 shadow-2xl space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-800 pb-5 text-left">
+            <div>
+              <h3 className="text-lg font-display font-black text-white uppercase flex items-center gap-2">
+                <Crown className="w-5 h-5 text-[#D4AF37]" />
+                Premium Elite Athlete Benefits
+              </h3>
+              <p className="text-xs text-neutral-400 mt-1 font-sans">
+                Tap <strong className="text-white">SELECT PLAN</strong> on any tier above to launch instant checkout and activate full access immediately.
+              </p>
+            </div>
 
-            {checkoutError && (
-              <div className="p-3 rounded-xl bg-red-950/50 border border-[#E53935]/40 text-red-300 text-[11px] font-bold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-[#E53935]" />
-                <span>{checkoutError}</span>
-              </div>
-            )}
+            <div className="flex items-center gap-2.5 bg-emerald-500/10 px-4 py-2.5 rounded-xl border border-emerald-500/20 text-[11px] text-emerald-200 font-medium max-w-md">
+              <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                {nativeIapReady
+                  ? nativePlatform === "ios"
+                    ? "Secured by Apple App Store In-App Purchase."
+                    : "Secured by Google Play Billing."
+                  : "Direct 256-bit SSL Paystack checkout. Instant premium unlock on completion."}
+              </span>
+            </div>
           </div>
 
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-medium text-neutral-300 text-left">
+            <div className="flex gap-2.5 items-start">
+              <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+              <span><strong className="text-white">1,200+ Guides</strong>: Anatomical, high-contrast looping demonstrations.</span>
+            </div>
+            <div className="flex gap-2.5 items-start">
+              <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+              <span><strong className="text-white">0.5x Slow-Motion</strong>: Complete biomechanical visual form feedback.</span>
+            </div>
+            <div className="flex gap-2.5 items-start">
+              <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+              <span><strong className="text-white">3s Eccentric Coaching</strong>: Maximum muscle fiber tension recruitment.</span>
+            </div>
+            <div className="flex gap-2.5 items-start">
+              <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+              <span><strong className="text-white">AI Nutrition Matrix</strong>: High protein staple foods & macros calibration.</span>
+            </div>
+            <div className="flex gap-2.5 items-start">
+              <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+              <span><strong className="text-white">Continuous AI Coach</strong>: Direct 24/7 access to live kinesiology advice.</span>
+            </div>
+            <div className="flex gap-2.5 items-start">
+              <Zap className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
+              <span><strong className="text-white">Athlete Performance Desk</strong>: Persistent weight trajectory & habit tracking.</span>
+            </div>
+          </div>
         </div>
 
         {/* Pricing Feature Comparison Grid */}

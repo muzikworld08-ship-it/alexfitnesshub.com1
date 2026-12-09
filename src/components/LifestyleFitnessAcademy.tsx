@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
+import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 import { doc, getDoc } from "firebase/firestore";
 import { db, safeFirestoreSetDoc, getVerifiedFirebaseUid } from "../lib/firebase";
 import { queueLifestyleAcademyReminderEmail } from "../lib/mailTriggers";
@@ -720,22 +721,13 @@ export default function LifestyleFitnessAcademy() {
   const calculatedProgressPercentage = Math.min(100, Math.round((totalTasksCompleted / (totalCoursesUnlocked * 8)) * 100)) || 0;
 
   return (
-    <div id="academy-root-container" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full overflow-x-hidden text-white">
+    <div id="academy-root-container" className="relative min-h-screen bg-black text-white w-full max-w-full overflow-x-hidden">
+      <GymPageBackdrop alt="ALEXFITNESSHUB Lifestyle Fitness Academy Backdrop" />
+      <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full">
       
       {/* 1. ACADEMY HERO HEADER */}
-      <div className="relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-br from-[#121216] via-black to-[#18181D] border border-neutral-800 text-white p-5 sm:p-8 lg:p-12 shadow-2xl mb-8 sm:mb-12 w-full max-w-full">
-        {/* Background Authentic Website File Hero Image */}
-        <div className="absolute inset-0 z-0 select-none pointer-events-none opacity-20 mix-blend-luminosity">
-          <img 
-            src="/images/lifestyle-academy-stretch.png" 
-            alt="Lifestyle Fitness Academy Hero" 
-            className="w-full h-full object-cover object-center filter brightness-90"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_10_59%20PM.png";
-            }}
-          />
-        </div>
-        <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-[#E53935]/20 via-transparent to-transparent" />
+      <div className="relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-[#121216] border border-neutral-800 text-white p-5 sm:p-8 lg:p-12 shadow-2xl mb-8 sm:mb-12 w-full max-w-full">
+        <GymHeroBackdrop intensity="soft" alt="Lifestyle Fitness Academy Official Gym Background" />
         <div className="relative z-10 max-w-2xl text-left space-y-3 sm:space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#E53935]/15 border border-[#E53935]/35 rounded-full text-[11px] sm:text-xs font-black uppercase tracking-wider text-[#FF8A80]">
             <Sparkle className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#E53935] text-[#E53935]" />
@@ -1825,6 +1817,7 @@ export default function LifestyleFitnessAcademy() {
           }}
         />
       )}
+      </div>
     </div>
   );
 }

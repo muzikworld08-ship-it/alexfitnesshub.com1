@@ -29,6 +29,7 @@ import { CORE_PROGRAM_CATALOG } from "../services/universalSchedulingEngine";
 import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
+import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 
 interface DailyPlanSchema {
   wakeUpTime: string;
@@ -520,7 +521,9 @@ export default function DailyPlanView() {
 
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-black text-white">
+      <div className="relative min-h-screen w-full max-w-full overflow-x-hidden bg-black text-white">
+        <GymPageBackdrop alt="ALEXFITNESSHUB Daily Plan Background" />
+        <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full">
       
       {/* Persistent sub-navigation tabs */}
       <PersistentDashboardTabs />
@@ -541,8 +544,9 @@ export default function DailyPlanView() {
       )}
 
       {/* Greeting Header */}
-      <div id="plan_header_block" className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6 border-b border-neutral-800 pb-6">
-        <div>
+      <div id="plan_header_block" className="relative overflow-hidden rounded-3xl border border-neutral-800 bg-[#121216] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6 shadow-xl">
+        <GymHeroBackdrop intensity="deep" />
+        <div className="relative z-10">
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
             <span className="text-[10px] font-mono font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30">
               {activeProgramMeta.name} &bull; {resolvedSchedule.weekdayLabel} ({resolvedSchedule.dateKey})
@@ -1252,6 +1256,7 @@ export default function DailyPlanView() {
 
       </div>
 
+      </div>
     </div>
     </SectionErrorBoundary>
   );

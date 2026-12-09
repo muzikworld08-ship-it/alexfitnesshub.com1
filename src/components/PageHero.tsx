@@ -1,6 +1,7 @@
 import React from "react";
 import { Sparkles, Shield, ChevronRight } from "lucide-react";
 import { OptimizedImage } from "./OptimizedImage";
+import { GymHeroBackdrop, GYM_BACKGROUND_IMAGE_URL } from "./GymBackgroundStage";
 
 interface PageHeroProps {
   title: string;
@@ -19,9 +20,10 @@ export default function PageHero({
 }: PageHeroProps) {
   return (
     <div className="relative overflow-hidden rounded-3xl sm:rounded-[2rem] bg-[#121216] border border-neutral-800 shadow-2xl mb-8 sm:mb-12 grid grid-cols-1 md:grid-cols-12 min-h-0 md:min-h-[480px] w-full max-w-full">
-      
+      <GymHeroBackdrop intensity="deep" />
+
       {/* Left side text column */}
-      <div className="md:col-span-6 lg:col-span-7 p-5 sm:p-10 lg:p-16 flex flex-col justify-center space-y-4 sm:space-y-6 text-left relative z-10 bg-[#121216] w-full min-w-0">
+      <div className="md:col-span-6 lg:col-span-7 p-5 sm:p-10 lg:p-16 flex flex-col justify-center space-y-4 sm:space-y-6 text-left relative z-10 bg-black/55 backdrop-blur-[2px] w-full min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-[9px] font-mono font-black tracking-widest text-[#D4AF37] bg-[#D4AF37]/10 border border-[#D4AF37]/30 px-3 py-1.5 rounded-full uppercase">
             <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
@@ -59,9 +61,9 @@ export default function PageHero({
       </div>
 
       {/* Right side vertical full-height image column */}
-      <div className="md:col-span-6 lg:col-span-5 relative h-[240px] sm:h-[320px] md:h-full overflow-hidden select-none bg-[#0B0B0F] border-t md:border-t-0 md:border-l border-neutral-800 w-full">
+      <div className="md:col-span-6 lg:col-span-5 relative z-10 h-[240px] sm:h-[320px] md:h-full overflow-hidden select-none bg-[#0B0B0F] border-t md:border-t-0 md:border-l border-neutral-800 w-full">
         <OptimizedImage
-          src={imageUrl}
+          src={imageUrl || GYM_BACKGROUND_IMAGE_URL}
           alt={title}
           priority={true}
           loading="eager"

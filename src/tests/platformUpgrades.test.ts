@@ -139,3 +139,64 @@ test("Workout challenges and programs auto-focus and scroll directly to stopped 
   assert.match(appCtxSrc, /afh_focus_gif_player/);
 });
 
+test("Uploaded ALEXFITNESSHUB gym background is present and integrated across every public challenge and program page", () => {
+  const assetPath = path.join(process.cwd(), "public/assets/aistudio/IMG_20261209_125521_871_f7e3ffd0.jpg");
+  assert.ok(fs.existsSync(assetPath), "Uploaded gym image exists in public/assets/aistudio/");
+
+  const stageSrc = fs.readFileSync(path.join(process.cwd(), "src/components/GymBackgroundStage.tsx"), "utf8");
+  assert.match(stageSrc, /\/assets\/aistudio\/IMG_20261209_125521_871_f7e3ffd0\.jpg/);
+
+  const targetPages = [
+    "src/components/Premium90DayChallenge.tsx",
+    "src/components/FitnessChallenges.tsx",
+    "src/components/HomeWorkoutChallengeView.tsx",
+    "src/components/WomenConfidenceProgram.tsx",
+    "src/components/BellyFatShredView.tsx",
+    "src/components/LifestyleFitnessAcademy.tsx",
+    "src/components/DailyPlanView.tsx",
+    "src/components/WorkoutLibrary.tsx",
+    "src/components/WorkoutVideos.tsx",
+    "src/components/PageHero.tsx",
+    "src/components/HomeView.tsx",
+    "src/components/PricingView.tsx"
+  ];
+
+  for (const file of targetPages) {
+    const src = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+    assert.match(src, /GymBackgroundStage/, `${file} imports GymBackgroundStage`);
+    assert.match(src, /GymPageBackdrop|GymHeroBackdrop|GYM_BACKGROUND_IMAGE_URL/, `${file} renders brand gym backdrop`);
+  }
+});
+
+test("PricingView triggers direct one-click SELECT PLAN Paystack checkout without 2-step Billing Summary", () => {
+  const pricingSrc = fs.readFileSync(path.join(process.cwd(), "src/components/PricingView.tsx"), "utf8");
+
+  const selectPlanMatches = pricingSrc.match(/<span>SELECT PLAN<\/span>/g) || [];
+  assert.equal(selectPlanMatches.length, 3, "All 3 membership tier cards expose a direct SELECT PLAN CTA");
+
+  assert.match(pricingSrc, /handleInitiatePayment\("monthly", 1\)/);
+  assert.match(pricingSrc, /handleInitiatePayment\("multi", selectedMonths\)/);
+  assert.match(pricingSrc, /handleInitiatePayment\("yearly"\)/);
+
+  assert.doesNotMatch(pricingSrc, /Billing Summary/);
+  assert.doesNotMatch(pricingSrc, /ACTIVATE PREMIUM ACCESS NOW/);
+});
+
+test("Firebase Storage rules and server /api/media/upload enforce default-deny, admin catalog writes, and user authentication", () => {
+  const storageRules = fs.readFileSync(path.join(process.cwd(), "storage.rules"), "utf8");
+  assert.match(storageRules, /allow read, write: if false;/);
+  assert.match(storageRules, /match \/exercises\/\{allPaths=\*\*\}/);
+  assert.match(storageRules, /match \/exercise_media\/\{allPaths=\*\*\}/);
+  assert.match(storageRules, /match \/users\/\{userId\}\/\{allPaths=\*\*\}/);
+  assert.match(storageRules, /allow create, update: if isAdmin\(\)/);
+
+  const serverSrc = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf8");
+  const uploadSection = serverSrc.slice(
+    serverSrc.indexOf('app.post("/api/media/upload"'),
+    serverSrc.indexOf('app.post("/api/exercises/save-custom-media"')
+  );
+  assert.match(uploadSection, /verifyFirebaseIdToken/);
+  assert.match(uploadSection, /isServerAdminEmail/);
+});
+
+
