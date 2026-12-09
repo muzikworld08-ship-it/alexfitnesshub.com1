@@ -90,6 +90,15 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
     setIsLoaded(isCached);
   }, [src, width, height, quality, format, resize, fallbackSrc]);
 
+  useEffect(() => {
+    const node = imgRef.current;
+    if (node && node.complete && node.naturalWidth > 0 && !isLoaded) {
+      setIsLoaded(true);
+      markImageCached(currentSrc);
+      markImageCached(src);
+    }
+  }, [currentSrc, src, isLoaded]);
+
   // Check if image is already complete in DOM cache immediately
   const handleRef = (node: HTMLImageElement | null) => {
     imgRef.current = node;
@@ -114,6 +123,10 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
   };
 
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+    if (e.currentTarget && e.currentTarget.naturalWidth === 0) {
+      handleImageError(e);
+      return;
+    }
     setIsLoaded(true);
     markImageCached(currentSrc);
     markImageCached(src);
@@ -147,13 +160,13 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
 
   return (
     <div className={`optimized-image-container ${className}`} style={containerStyle}>
-      {/* Non-shifting skeleton placeholder */}
-      {showSkeleton && !isLoaded && !isGifMedia && (
+      {/* Non-shifting skeleton placeholder while image or GIF is still loading */}
+      {showSkeleton && !isLoaded && !hasError && (
         <div
-          className="absolute inset-0 bg-neutral-900 animate-pulse rounded-[inherit] z-10 flex items-center justify-center transition-opacity duration-300"
+          className="absolute inset-0 bg-[#141419] rounded-[inherit] z-10 flex items-center justify-center transition-opacity duration-200 pointer-events-none"
           aria-hidden="true"
         >
-          <div className="w-4 h-4 border-2 border-[#D4AF37]/50 border-t-transparent rounded-full animate-spin" />
+          <div className="w-4 h-4 border-2 border-[#D4AF37]/60 border-t-transparent rounded-full animate-spin" />
         </div>
       )}
 
@@ -167,13 +180,13 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
           width={width}
           height={height}
           loading={effectiveLoading}
-          decoding="async"
+          decoding={isGifMedia ? "auto" : "async"}
           {...({ fetchPriority: effectiveFetchPriority } as any)}
           referrerPolicy={referrerPolicy}
           onError={handleImageError}
           onLoad={handleImageLoad}
           className={`w-full h-full ${isGifMedia || className?.includes('object-contain') ? 'object-contain' : 'object-cover'} transition-opacity duration-150 ${
-            isGifMedia || isLoaded || hasError ? "opacity-100" : "opacity-0"
+            isLoaded || hasError ? "opacity-100" : "opacity-0"
           }`}
           {...restProps}
         />

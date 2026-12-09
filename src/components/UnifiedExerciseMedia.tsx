@@ -47,6 +47,7 @@ interface UnifiedExerciseMediaProps {
   fallbackType?: "pulsing" | "dumbbell" | "none";
   aspectRatio?: "16/9" | "4/3" | "1/1" | "9/16" | "auto" | string;
   priority?: boolean;
+  fitContainer?: boolean;
   showInteractiveControls?: boolean;
   showControls?: boolean;
   showFullscreenButton?: boolean;
@@ -61,6 +62,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   fallbackType = "pulsing",
   aspectRatio = "auto",
   priority = false,
+  fitContainer = false,
   showInteractiveControls = false,
   showControls,
   showFullscreenButton,
@@ -68,6 +70,14 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   const effectiveInteractiveControls = Boolean(
     showInteractiveControls || showControls || showFullscreenButton
   );
+  const useFitContainer = Boolean(
+    fitContainer ||
+      (aspectRatio === "auto" &&
+        !aspectClass &&
+        className.includes("h-full") &&
+        !className.includes("workout-gif-display"))
+  );
+  const mediaContainerClass = useFitContainer ? "exercise-media--fit" : "exercise-media";
   const { exercises, loading: hookLoading } = useCentralizedExercises();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -204,6 +214,19 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     setHasError(true);
   };
 
+  // Auto-escalate stalled external image fetches (e.g. CDN hotlink/rate throttle in Admin lists) to /api/cdn-image?stream=1
+  useEffect(() => {
+    if (isLoaded || hasError || resolvedMediaType === "video" || fallbackStage > 0) return;
+    const activeUrl = resolvedMediaUrl || "";
+    if (!(activeUrl.startsWith("http://") || activeUrl.startsWith("https://")) || activeUrl.includes("/api/cdn-image")) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      handleMediaError();
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [isLoaded, hasError, resolvedMediaType, fallbackStage, resolvedMediaUrl]);
+
   const handleRetryMedia = () => {
     setHasError(false);
     setFallbackOverrideUrl(null);
@@ -244,20 +267,34 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     setIsFullscreenModalOpen(true);
   };
 
-  if (hookLoading && !exercise) {
+  if (hookLoading && !exercise && !isValidMediaUrl(mediaUrl)) {
     return (
-      <div className={`exercise-media flex flex-col items-center justify-center ${className}`}>
-        <Dumbbell className="w-6 h-6 text-[#D4AF37] animate-spin" />
-        <span className="text-[10px] font-mono font-bold text-neutral-400 mt-2 uppercase tracking-wider">
-          Loading Exercise Demo
-        </span>
+      <div className={`${mediaContainerClass} flex flex-col items-center justify-center bg-[#141419] ${className}`}>
+        <Dumbbell className={`${useFitContainer ? "w-4 h-4" : "w-6 h-6"} text-[#D4AF37] animate-spin`} />
+        {!useFitContainer && (
+          <span className="text-[10px] font-mono font-bold text-neutral-400 mt-2 uppercase tracking-wider">
+            Loading Exercise Demo
+          </span>
+        )}
       </div>
     );
   }
 
   if (!resolvedMediaUrl || hasError) {
+    if (useFitContainer) {
+      return (
+        <button
+          type="button"
+          onClick={handleRetryMedia}
+          title={`Retry ${canonicalName || "exercise media"}`}
+          className={`${mediaContainerClass} flex flex-col items-center justify-center bg-[#141419] text-neutral-300 hover:text-white cursor-pointer ${className}`}
+        >
+          <Dumbbell className="w-4 h-4 text-[#E53935]" />
+        </button>
+      );
+    }
     return (
-      <div className={`exercise-media flex flex-col items-center justify-center p-4 text-center space-y-2.5 ${className}`}>
+      <div className={`${mediaContainerClass} flex flex-col items-center justify-center p-4 text-center space-y-2.5 bg-[#141419] ${className}`}>
         <div className="w-11 h-11 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-center">
           <Dumbbell className="w-5 h-5 text-[#E53935]" />
         </div>
@@ -281,11 +318,18 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     );
   }
 
+  const stageBgClass =
+    resolvedMediaType === "video"
+      ? "bg-[#111]"
+      : isLoaded
+        ? "bg-white"
+        : "bg-[#141419]";
+
   return (
     <>
       <div
         ref={stageRef}
-        className={`exercise-media relative group ${resolvedMediaType === "video" ? "bg-[#111]" : "bg-white"} ${className} ${aspectClass}`.trim()}
+        className={`${mediaContainerClass} relative group ${stageBgClass} ${className} ${aspectClass}`.trim()}
       >
         {resolvedMediaType === "video" ? (
           <>
@@ -310,10 +354,12 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
             />
             {!isLoaded && (
               <div className="absolute inset-0 bg-[#111]/85 flex flex-col items-center justify-center space-y-2 z-10">
-                <Dumbbell className="w-6 h-6 text-[#D4AF37] animate-spin" />
-                <span className="text-[10px] font-mono font-bold text-neutral-300 uppercase tracking-widest">
-                  Stream Loading
-                </span>
+                <Dumbbell className={`${useFitContainer ? "w-4 h-4" : "w-6 h-6"} text-[#D4AF37] animate-spin`} />
+                {!useFitContainer && (
+                  <span className="text-[10px] font-mono font-bold text-neutral-300 uppercase tracking-widest">
+                    Stream Loading
+                  </span>
+                )}
               </div>
             )}
           </>
@@ -323,12 +369,12 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
             src={resolvedMediaUrl}
             alt={exercise?.name || exerciseName || "Exercise Media"}
             fallbackSrc=""
-            className="w-full h-full object-contain workout-gif-display bg-white"
+            className="w-full h-full object-contain workout-gif-display"
             format={resolvedMediaUrl?.toLowerCase()?.includes(".gif") ? "origin" : "webp"}
             fallbackType={fallbackType}
             aspectRatio={aspectRatio}
-            priority={priority}
-            loading={priority ? "eager" : "lazy"}
+            priority={priority || useFitContainer}
+            loading={priority || useFitContainer ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : "auto"}
             onLoad={() => setIsLoaded(true)}
             onError={handleMediaError}

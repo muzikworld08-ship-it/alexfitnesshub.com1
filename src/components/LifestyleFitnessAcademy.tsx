@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useApp } from "../context/AppContext";
 import { 
   Award, BookOpen, Brain, CheckCircle2, ChevronRight, Clock, Coffee, 
@@ -438,11 +438,32 @@ const getDynamicWorkoutProgram = (
 };
 
 export default function LifestyleFitnessAcademy() {
-  const { user, setView, exercises, recordProgramStopPoint, markProgramWorkoutComplete } = useApp();
-  const [activeChallengeId, setActiveChallengeId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<"education" | "stretching" | "workout" | "habits">("education");
-  const [selectedAcademyDayIdx, setSelectedAcademyDayIdx] = useState<number>(0);
+  const { user, setView, exercises, programProgress, recordProgramStopPoint, markProgramWorkoutComplete } = useApp();
+  const academyChallengeStorageKey = `fit_academy_active_challenge_${user?.uid || "guest"}`;
+  const academyDayStorageKey = `fit_academy_day_idx_${user?.uid || "guest"}`;
+  const [activeChallengeId, setActiveChallengeId] = useState<number | null>(() => {
+    try {
+      const saved = localStorage.getItem(academyChallengeStorageKey);
+      if (saved) {
+        const parsed = parseInt(saved, 10);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+    } catch {}
+    const progChallenge = programProgress?.lifestyle_academy?.challengeId;
+    return typeof progChallenge === "number" && progChallenge > 0 ? progChallenge : null;
+  });
+  const [activeTab, setActiveTab] = useState<"education" | "stretching" | "workout" | "habits">("workout");
+  const [selectedAcademyDayIdx, setSelectedAcademyDayIdx] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(academyDayStorageKey);
+      const parsed = saved ? parseInt(saved, 10) : NaN;
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [scheduleOverridesTick, setScheduleOverridesTick] = useState<number>(0);
+  const hasAutoLedRef = useRef<boolean>(false);
 
   useEffect(() => {
     const unsub = subscribeScheduleOverrides(() => setScheduleOverridesTick(t => t + 1));
@@ -620,16 +641,38 @@ export default function LifestyleFitnessAcademy() {
     }
   };
 
-  // Sync stop point to central AppContext whenever activeChallengeId updates
+  // Auto-lead straight to saved stopped course & workout GIF player on open
   useEffect(() => {
+    if (hasAutoLedRef.current) return;
+    if (activeChallengeId) {
+      const ch = LIFESTYLE_CHALLENGES.find(c => c.id === activeChallengeId);
+      const isPrem = Boolean(user && (user.subscriptionStatus === "premium" || user.role === "admin"));
+      if (ch && (ch.isFree || isPrem)) {
+        hasAutoLedRef.current = true;
+        setActiveTab("workout");
+        scrollToGifPlayer("academy-gif-player-stage");
+      } else if (ch && !ch.isFree && !isPrem) {
+        setActiveChallengeId(null);
+      }
+    }
+  }, [activeChallengeId, user]);
+
+  // Sync stop point to central AppContext & localStorage whenever activeChallengeId or day updates
+  useEffect(() => {
+    try {
+      if (activeChallengeId) {
+        localStorage.setItem(academyChallengeStorageKey, String(activeChallengeId));
+      }
+      localStorage.setItem(academyDayStorageKey, String(selectedAcademyDayIdx));
+    } catch {}
     if (activeChallengeId && recordProgramStopPoint) {
       const challenge = LIFESTYLE_CHALLENGES.find(c => c.id === activeChallengeId);
       if (challenge) {
         recordProgramStopPoint(
           "lifestyle_academy",
-          `Challenge ${challenge.id}: ${challenge.title}`,
-          `lfa-c${challenge.id}`,
-          challenge.id,
+          `Challenge ${challenge.id}: ${challenge.title} (Day ${selectedAcademyDayIdx + 1})`,
+          `lfa-c${challenge.id}-d${selectedAcademyDayIdx + 1}`,
+          selectedAcademyDayIdx + 1,
           1,
           {
             challengeId: challenge.id,
@@ -638,9 +681,9 @@ export default function LifestyleFitnessAcademy() {
         );
       }
     }
-  }, [activeChallengeId]);
+  }, [activeChallengeId, selectedAcademyDayIdx]);
 
-  // Check if premium logic
+  // Check if premium logic and open straight into Workout GIF player
   const handleChallengeClick = (challenge: ChallengeData) => {
     const isPremiumUser = user && (user.subscriptionStatus === "premium" || user.role === "admin");
     if (!challenge.isFree && !isPremiumUser) {
@@ -650,8 +693,8 @@ export default function LifestyleFitnessAcademy() {
       return;
     }
     setActiveChallengeId(challenge.id);
-    setSelectedAcademyDayIdx(0);
-    setActiveTab("education");
+    setActiveTab("workout");
+    scrollToGifPlayer("academy-gif-player-stage");
   };
 
   const activeChallenge = LIFESTYLE_CHALLENGES.find(c => c.id === activeChallengeId);
@@ -721,6 +764,16 @@ export default function LifestyleFitnessAcademy() {
               </div>
             </div>
             <CloudSyncStatusBadge compact />
+            {!activeChallenge && (
+              <button
+                type="button"
+                onClick={() => handleChallengeClick(LIFESTYLE_CHALLENGES[0])}
+                className="px-5 py-3 bg-[#E53935] hover:bg-[#C62828] text-white rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#E53935]/25 cursor-pointer transition"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Start Workout</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -876,7 +929,12 @@ export default function LifestyleFitnessAcademy() {
           
           {/* Back button */}
           <button 
-            onClick={() => setActiveChallengeId(null)}
+            onClick={() => {
+              try {
+                localStorage.removeItem(academyChallengeStorageKey);
+              } catch {}
+              setActiveChallengeId(null);
+            }}
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-200 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -959,7 +1017,6 @@ export default function LifestyleFitnessAcademy() {
             >
               1. Scientific Core {isScienceCompleted ? "✓" : ""}
             </button>
-            {stretchingUnlocked && (
               <button
                 onClick={() => {
                   setActiveTab("stretching");
@@ -972,8 +1029,6 @@ export default function LifestyleFitnessAcademy() {
               >
                 2. Stretching Routine {isStretchingCompleted ? "✓" : ""}
               </button>
-            )}
-            {workoutUnlocked && (
               <button
                 onClick={() => {
                   setActiveTab("workout");
@@ -987,7 +1042,6 @@ export default function LifestyleFitnessAcademy() {
               >
                 3. Daily Workout {isWorkoutCompleted ? "✓" : ""}
               </button>
-            )}
             {habitsUnlocked && (
               <button
                 onClick={() => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useApp, isEmailAdmin, checkIsUserPremium } from "../context/AppContext";
 import { 
   Trophy, Flame, Zap, Award, CheckCircle2, Lock, Calendar, 
@@ -89,7 +89,7 @@ const DEFAULT_CHALLENGE_STATE: HomeChallengeState = {
 };
 
 export default function HomeWorkoutChallengeView() {
-  const { user, setView, exercises } = useApp();
+  const { user, setView, exercises, programProgress, recordProgramStopPoint } = useApp();
   const isPremium = checkIsUserPremium(user);
   const isAdmin = user && (user.role === "admin" || (user.email && isEmailAdmin(user.email)));
 
@@ -116,7 +116,16 @@ export default function HomeWorkoutChallengeView() {
   const [photoPreview, setPhotoPreview] = useState<string>("");
 
   // Workout player / timer state
-  const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(0);
+  const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(`fit_home_ex_idx_${user?.uid || "guest"}`);
+      const parsed = saved ? parseInt(saved, 10) : NaN;
+      if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+    } catch {}
+    const progIdx = programProgress?.home_180?.currentWorkoutIndex;
+    return typeof progIdx === "number" && progIdx >= 0 ? progIdx : 0;
+  });
+  const hasAutoLedRef = useRef<boolean>(false);
   const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
   const [timerSeconds, setTimerSeconds] = useState<number>(45);
   const [timerInitial, setTimerInitial] = useState<number>(45);
@@ -303,6 +312,36 @@ export default function HomeWorkoutChallengeView() {
     loadData();
     return () => { isMounted = false; };
   }, [user?.uid]);
+
+  // Auto-lead directly to stopped workout day / Start Workout GIF player on open
+  useEffect(() => {
+    if (hasAutoLedRef.current) return;
+    if (!isPremium || loading || !state.onboarding) return;
+    hasAutoLedRef.current = true;
+    setActiveTab("workout");
+    try {
+      window.sessionStorage.removeItem("afh_focus_gif_player");
+    } catch {}
+    scrollToGifPlayer("home-workout-player-section");
+  }, [isPremium, loading, state.onboarding]);
+
+  // Persist stop point whenever day or active exercise index changes
+  useEffect(() => {
+    if (loading || !state.onboarding) return;
+    try {
+      localStorage.setItem(`fit_home_ex_idx_${user?.uid || "guest"}`, String(activeExerciseIndex));
+    } catch {}
+    if (recordProgramStopPoint) {
+      recordProgramStopPoint(
+        "home_180",
+        `Day ${selectedDayNumber}: ${currentWorkout?.title || "Home Workout"}`,
+        `hw-d${selectedDayNumber}-ex${activeExerciseIndex + 1}`,
+        selectedDayNumber,
+        Math.ceil(selectedDayNumber / 7),
+        { currentWorkoutIndex: activeExerciseIndex }
+      );
+    }
+  }, [selectedDayNumber, activeExerciseIndex, loading]);
 
   // Sync state to local and Firestore
   const saveState = async (newState: HomeChallengeState) => {

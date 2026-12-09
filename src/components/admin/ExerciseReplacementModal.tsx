@@ -257,7 +257,11 @@ export default function ExerciseReplacementModal({
                   >
                     <div className="w-8 h-8 rounded-lg overflow-hidden bg-[#111] shrink-0">
                       <UnifiedExerciseMedia
+                        exerciseId={sm.id}
                         exerciseName={sm.name}
+                        mediaUrl={sm.customMediaUrl || sm.gifUrl || sm.imageUrl}
+                        fitContainer={true}
+                        priority={true}
                         className="w-full h-full object-contain"
                       />
                     </div>
@@ -303,7 +307,11 @@ export default function ExerciseReplacementModal({
                   <div className="flex items-start gap-3">
                     <div className="w-14 h-14 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0">
                       <UnifiedExerciseMedia
+                        exerciseId={ex.id}
                         exerciseName={ex.name}
+                        mediaUrl={ex.customMediaUrl || ex.gifUrl || ex.imageUrl}
+                        fitContainer={true}
+                        priority={true}
                         className="w-full h-full object-contain"
                       />
                     </div>

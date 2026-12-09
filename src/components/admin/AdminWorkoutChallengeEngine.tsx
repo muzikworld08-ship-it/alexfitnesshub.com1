@@ -2883,7 +2883,9 @@ export default function AdminWorkoutChallengeEngine() {
                         <UnifiedExerciseMedia
                           exerciseId={exercise.id}
                           exerciseName={exercise.exerciseName}
-                          mediaUrl={exercise.gifUrl}
+                          mediaUrl={exercise.gifUrl || (exercise as any).customMediaUrl}
+                          fitContainer={true}
+                          priority={true}
                           className="w-full h-full object-contain"
                         />
                       </div>

@@ -307,6 +307,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   const effectiveChallenges = allChallenges && allChallenges.length > 0 ? allChallenges : PREMIUM_CHALLENGES;
 
   const [activeSubTab, setActiveSubTab] = useState<"workout" | "analytics" | "badges" | "measurements" | "certificate">("workout");
+  const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(`fit_p90_ex_idx_${user?.uid || "guest"}`);
+      const parsed = saved ? parseInt(saved, 10) : NaN;
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const hasAutoLedRef = useRef<boolean>(false);
   const [scheduleOverridesVersion, setScheduleOverridesVersion] = useState(0);
 
   useEffect(() => {
@@ -774,8 +784,23 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     };
   };
 
-  // Sync stop point to central AppContext whenever currentDay or challengeId updates
+  // Auto-lead directly to where the user stopped (or Start Workout) on challenge open
   useEffect(() => {
+    if (hasAutoLedRef.current) return;
+    if (!isPremiumUser || loadingDb || !dbState?.onboarding) return;
+    hasAutoLedRef.current = true;
+    setActiveSubTab("workout");
+    try {
+      window.sessionStorage.removeItem("afh_focus_gif_player");
+    } catch {}
+    scrollToGifPlayer("p90-gif-player-stage");
+  }, [isPremiumUser, loadingDb, dbState?.onboarding]);
+
+  // Sync stop point to central AppContext whenever currentDay, challengeId, or exercise index updates
+  useEffect(() => {
+    try {
+      localStorage.setItem(`fit_p90_ex_idx_${user?.uid || "guest"}`, String(activeExerciseIndex));
+    } catch {}
     if (dbState && recordProgramStopPoint) {
       const workoutDetail = getDailyWorkoutDetail(dbState.currentDay, dbState.challengeId);
       const challengeInfo = effectiveChallenges.find(c => c.id === dbState.challengeId);
@@ -788,11 +813,12 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
         {
           challengeId: dbState.challengeId,
           challengeTitle: challengeInfo?.title || "90 Day Immortal Challenge",
-          completedDaysCount: dbState.completedDays.length
+          completedDaysCount: dbState.completedDays.length,
+          currentWorkoutIndex: activeExerciseIndex
         }
       );
     }
-  }, [dbState?.currentDay, dbState?.challengeId, dbState?.completedDays?.length]);
+  }, [dbState?.currentDay, dbState?.challengeId, dbState?.completedDays?.length, activeExerciseIndex]);
 
   // Mark Today's Workout completed
   const handleCompleteWorkout = async () => {
@@ -1970,6 +1996,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         )}
                                         subtitle={isMultiTrackChallenge ? `Day ${activeDisplayDay} • ${selectedTrack} Track` : `Day ${activeDisplayDay}`}
                                         workoutKey={`p90-${dbState?.challengeId || "immortal_90"}-day-${activeDisplayDay}-${selectedTrack}`}
+                                        activeIndex={activeExerciseIndex}
+                                        onActiveIndexChange={setActiveExerciseIndex}
                                         onCompleteWorkout={handleCompleteWorkout}
                                         completeWorkoutLabel={`Finish Day ${dbState.currentDay} Workout`}
                                         isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}

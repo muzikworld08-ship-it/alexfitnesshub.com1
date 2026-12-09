@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useApp, isEmailAdmin } from "../context/AppContext";
 import { resolveAthleteTier } from "../utils/athleteContext";
 import { 
@@ -129,13 +129,14 @@ export default function WomenConfidenceProgram() {
   const [activeTab, setActiveTab] = useState<
     "dashboard" | "workout" | "journey" | "lifestyle" | "nutrition" | 
     "recovery" | "reviews" | "achievements" | "measurements" | "history" | "journal"
-  >("dashboard");
+  >("workout");
 
   // State Management
   const [progState, setProgState] = useState<WomenConfidenceProgressState>(DEFAULT_CONFIDENCE_STATE);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
   const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(0);
+  const hasAutoLedRef = useRef<boolean>(false);
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState<number>(0);
 
   const {
@@ -221,7 +222,8 @@ export default function WomenConfidenceProgram() {
             loadedState = JSON.parse(local);
             if (loadedState && loadedState.onboarding && isMounted) {
               setProgState(loadedState);
-              setSelectedDayNumber(loadedState.currentDay || 1);
+              setSelectedDayNumber(loadedState.lastStoppedWorkout?.dayNumber || loadedState.currentDay || 1);
+              setActiveExerciseIndex(Math.max(0, loadedState.lastStoppedWorkout?.exerciseIndex || 0));
               setIsLoading(false);
               releasedFromCache = true;
             }
@@ -252,7 +254,8 @@ export default function WomenConfidenceProgram() {
         if (isMounted) {
           if (loadedState && loadedState.onboarding) {
             setProgState(loadedState);
-            setSelectedDayNumber(loadedState.currentDay || 1);
+            setSelectedDayNumber(loadedState.lastStoppedWorkout?.dayNumber || loadedState.currentDay || 1);
+            setActiveExerciseIndex(Math.max(0, loadedState.lastStoppedWorkout?.exerciseIndex || 0));
             if (loadedState.currentDay >= 180 && loadedState.completedDays.includes(180)) {
               setShowCompletionModal(true);
             }
@@ -294,7 +297,8 @@ export default function WomenConfidenceProgram() {
                 currentDay: loadedState?.currentDay || 1,
               };
               setProgState(autoState);
-              setSelectedDayNumber(autoState.currentDay || 1);
+              setSelectedDayNumber(autoState.lastStoppedWorkout?.dayNumber || autoState.currentDay || 1);
+              setActiveExerciseIndex(Math.max(0, autoState.lastStoppedWorkout?.exerciseIndex || 0));
               persistState(autoState).catch(() => {});
             } else {
               // Brand-new user, trigger onboarding once
@@ -312,6 +316,18 @@ export default function WomenConfidenceProgram() {
     loadProgress();
     return () => { isMounted = false; };
   }, [uid, storageKey]);
+
+  // Auto-lead straight to saved stopped exercise / Start Workout GIF player on open
+  useEffect(() => {
+    if (hasAutoLedRef.current) return;
+    if (isLoading || !progState.onboarding) return;
+    hasAutoLedRef.current = true;
+    setActiveTab("workout");
+    try {
+      window.sessionStorage.removeItem("afh_focus_gif_player");
+    } catch {}
+    scrollToGifPlayer("women-gif-player-stage");
+  }, [isLoading, progState.onboarding]);
 
   // Sync state to local storage and remote Firestore
   const persistState = async (newState: WomenConfidenceProgressState) => {
@@ -414,7 +430,9 @@ export default function WomenConfidenceProgram() {
 
     persistState(newState);
     setSelectedDayNumber(1);
-    setActiveTab("dashboard");
+    setActiveExerciseIndex(0);
+    setActiveTab("workout");
+    scrollToGifPlayer("women-gif-player-stage");
   };
 
   // Timer Handlers
@@ -1897,7 +1915,20 @@ export default function WomenConfidenceProgram() {
                     subtitle={`Day ${selectedDayNumber} of 180`}
                     workoutKey={`women-${selectedDayNumber}`}
                     activeIndex={activeExerciseIndex}
-                    onActiveIndexChange={setActiveExerciseIndex}
+                    onActiveIndexChange={(idx) => {
+                      setActiveExerciseIndex(idx);
+                      if (recordProgramStopPoint) {
+                        const targetEx = playerExercises[idx];
+                        recordProgramStopPoint(
+                          "women_confidence",
+                          currentWorkout.title,
+                          `wc-d${selectedDayNumber}-ex${idx + 1}`,
+                          selectedDayNumber,
+                          Math.ceil(selectedDayNumber / 7),
+                          { currentWorkoutIndex: idx }
+                        );
+                      }
+                    }}
                     onCompleteWorkout={() => handleCompleteFullDay(selectedDayNumber)}
                     completeWorkoutLabel={`Mark Day ${selectedDayNumber} Complete`}
                     isWorkoutCompleted={isSelectedDayCompleted || isUniversalDayCompleted}

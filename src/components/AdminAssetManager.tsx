@@ -480,7 +480,14 @@ export const AdminAssetManager: React.FC = () => {
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-[#111] border border-neutral-800 shrink-0 overflow-hidden">
-                        <UnifiedExerciseMedia exerciseId={ex.id} exerciseName={ex.name} />
+                        <UnifiedExerciseMedia
+                          exerciseId={ex.id}
+                          exerciseName={ex.name}
+                          mediaUrl={ex.customMediaUrl || ex.gifUrl || ex.imageUrl}
+                          fitContainer={true}
+                          priority={true}
+                          className="w-full h-full object-contain"
+                        />
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-xs font-bold text-white truncate">{ex.name}</h4>
@@ -522,7 +529,10 @@ export const AdminAssetManager: React.FC = () => {
                   <UnifiedExerciseMedia 
                     exerciseId={selectedExercise.id} 
                     exerciseName={selectedExercise.name} 
-                    mediaUrl={selectedExercise.customMediaUrl}
+                    mediaUrl={selectedExercise.customMediaUrl || selectedExercise.gifUrl || selectedExercise.imageUrl}
+                    fitContainer={true}
+                    priority={true}
+                    className="w-full h-full object-contain"
                   />
                 </div>
 

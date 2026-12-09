@@ -2791,6 +2791,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resumeProgram = useCallback((programId: string) => {
+    try {
+      window.sessionStorage.setItem("afh_focus_gif_player", "1");
+    } catch {}
     const item = programProgress[programId] || DEFAULT_PROGRAM_PROGRESS[programId];
     if (!item) {
       setView("challenges");

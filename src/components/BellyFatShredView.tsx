@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useApp } from "../context/AppContext";
 import { 
   Flame, Droplets, Trophy, CheckSquare, LineChart, Shield, Calendar, Play, 
@@ -580,8 +580,9 @@ export default function BellyFatShredView() {
   const [selectedTrack, setSelectedTrack] = useState<"Men" | "Women">(() => (
     user?.gender?.toLowerCase() === "female" ? "Women" : "Men"
   ));
-  const [activeTab, setActiveTab] = useState<"dashboard" | "workouts" | "home-workouts" | "running" | "nutrition" | "analytics" | "coaching">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "workouts" | "home-workouts" | "running" | "nutrition" | "analytics" | "coaching">("workouts");
   const [isPlayingHomeWorkout, setIsPlayingHomeWorkout] = useState(false);
+  const hasAutoLedRef = useRef<boolean>(false);
   const [celebrationModalData, setCelebrationModalData] = useState<{
     isOpen: boolean;
     completedDay: number;
@@ -776,7 +777,15 @@ export default function BellyFatShredView() {
   const [guideTimerSeconds, setGuideTimerSeconds] = useState<number>(0);
   const [guideTimerRunning, setGuideTimerRunning] = useState<boolean>(false);
   const [completedGuideDrills, setCompletedGuideDrills] = useState<Record<string, boolean>>({});
-  const [workoutPlayerIndex, setWorkoutPlayerIndex] = useState<number>(0);
+  const [workoutPlayerIndex, setWorkoutPlayerIndex] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(`fit_belly_ex_idx_${user?.uid || "guest"}`);
+      const parsed = saved ? parseInt(saved, 10) : NaN;
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [guidePlayerIndex, setGuidePlayerIndex] = useState<number>(0);
 
   // Default weight / waist if history empty
@@ -966,8 +975,23 @@ export default function BellyFatShredView() {
     setLoadingDb(false);
   };
 
-  // Sync stop point to central AppContext whenever week/day updates
+  // Auto-lead directly to where the user stopped / Start Workout GIF player on open
   useEffect(() => {
+    if (hasAutoLedRef.current) return;
+    if (loadingDb || !progress) return;
+    hasAutoLedRef.current = true;
+    setActiveTab("workouts");
+    try {
+      window.sessionStorage.removeItem("afh_focus_gif_player");
+    } catch {}
+    scrollToGifPlayer("belly-gif-player-stage");
+  }, [loadingDb, Boolean(progress)]);
+
+  // Sync stop point to central AppContext whenever week/day/exercise updates
+  useEffect(() => {
+    try {
+      localStorage.setItem(`fit_belly_ex_idx_${user?.uid || "guest"}`, String(workoutPlayerIndex));
+    } catch {}
     if (progress && recordProgramStopPoint) {
       const daySeq = (progress.currentWeek - 1) * 7 + progress.currentDay;
       const workoutName = `Day ${daySeq}: Core & Metabolic Shred`;
@@ -981,11 +1005,12 @@ export default function BellyFatShredView() {
         {
           currentWeek: progress.currentWeek,
           currentDay: progress.currentDay,
-          completedCount: progress.completedWorkouts.length
+          completedCount: progress.completedWorkouts.length,
+          currentWorkoutIndex: workoutPlayerIndex
         }
       );
     }
-  }, [progress?.currentWeek, progress?.currentDay, progress?.completedWorkouts?.length]);
+  }, [progress?.currentWeek, progress?.currentDay, progress?.completedWorkouts?.length, workoutPlayerIndex]);
 
   const syncProgress = async (updated: BellyFatShredProgress) => {
     if (!user?.uid || typeof user.uid !== "string" || !user.uid.trim()) return;

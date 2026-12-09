@@ -136,13 +136,12 @@ export default function DailyPlanView() {
   }, [user?.email]);
 
   useEffect(() => {
+    if (!plan || cooldownState.isWaiting) return;
     try {
-      if (window.sessionStorage.getItem("afh_focus_gif_player") === "1") {
-        window.sessionStorage.removeItem("afh_focus_gif_player");
-        scrollToGifPlayer("daily-plan-gif-player");
-      }
+      window.sessionStorage.removeItem("afh_focus_gif_player");
     } catch {}
-  }, []);
+    scrollToGifPlayer("daily-plan-gif-player");
+  }, [Boolean(plan), cooldownState.isWaiting]);
 
   useEffect(() => {
     if (!cooldownState.isWaiting) return;

@@ -1041,7 +1041,9 @@ export default function AdminDashboard() {
                         <UnifiedExerciseMedia 
                           exerciseId={exercise.id} 
                           exerciseName={exercise.name}
-                          mediaUrl={exercise.customMediaUrl}
+                          mediaUrl={exercise.customMediaUrl || exercise.gifUrl || exercise.imageUrl}
+                          fitContainer={true}
+                          priority={true}
                           className="w-full h-full object-contain" 
                         />
 

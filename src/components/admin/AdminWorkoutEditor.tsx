@@ -1120,6 +1120,8 @@ export default function AdminWorkoutEditor() {
                                 exerciseId={exercise.id}
                                 exerciseName={exercise.name}
                                 mediaUrl={exercise.customMediaUrl || exercise.gifUrl || exercise.imageUrl}
+                                fitContainer={true}
+                                priority={true}
                                 className="w-full h-full object-contain"
                               />
                             </div>
@@ -1361,6 +1363,8 @@ export default function AdminWorkoutEditor() {
                       exerciseId={exercise.id}
                       exerciseName={exercise.name}
                       mediaUrl={exercise.customMediaUrl || exercise.gifUrl || exercise.imageUrl}
+                      fitContainer={true}
+                      priority={true}
                       className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute top-2.5 left-2.5 flex gap-1.5 flex-wrap">
@@ -1962,11 +1966,13 @@ export default function AdminWorkoutEditor() {
                 
                 <div className="flex items-center gap-4">
                   <div className="w-24 h-24 rounded-2xl bg-[#111] overflow-hidden shrink-0 relative border border-neutral-800">
-                    <img 
-                      src={editForm.customMediaUrl || "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600&auto=format&fit=crop&q=80"} 
-                      alt="Preview" 
-                      className="w-full h-full object-contain" 
-                      referrerPolicy="no-referrer" 
+                    <UnifiedExerciseMedia
+                      exerciseId={editingExercise?.id}
+                      exerciseName={editForm.name || editingExercise?.name || "Preview"}
+                      mediaUrl={editForm.customMediaUrl || editingExercise?.gifUrl || editingExercise?.imageUrl}
+                      fitContainer={true}
+                      priority={true}
+                      className="w-full h-full object-contain"
                     />
                   </div>
 
@@ -2511,11 +2517,12 @@ export default function AdminWorkoutEditor() {
                 
                 <div className="flex items-center gap-4">
                   <div className="w-24 h-24 rounded-2xl bg-[#111] overflow-hidden shrink-0 relative border border-neutral-800">
-                    <img 
-                      src={newMediaInput || newWorkout.customMediaUrl || "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600&auto=format&fit=crop&q=80"} 
-                      alt="New Workout Preview" 
-                      className="w-full h-full object-contain" 
-                      referrerPolicy="no-referrer" 
+                    <UnifiedExerciseMedia
+                      exerciseName={newWorkout.name || "New Workout Preview"}
+                      mediaUrl={newMediaInput || newWorkout.customMediaUrl}
+                      fitContainer={true}
+                      priority={true}
+                      className="w-full h-full object-contain"
                     />
                   </div>
 

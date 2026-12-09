@@ -200,6 +200,8 @@ export default function EditWorkoutDrillModal({
                 exerciseId={exercise.id}
                 exerciseName={exercise.exerciseName}
                 mediaUrl={isGifCleared || gifUrl === "none" ? "none" : (gifUrl || exercise.gifUrl)}
+                fitContainer={true}
+                priority={true}
                 className="w-full h-full object-contain"
               />
             </div>
