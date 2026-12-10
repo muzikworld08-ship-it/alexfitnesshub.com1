@@ -1,81 +1,81 @@
 import React from "react";
 
-export const GYM_BACKGROUND_IMAGE_URL =
-  "/assets/aistudio/IMG_20261209_125521_871_f7e3ffd0.jpg";
+export const GYM_BACKGROUND_IMAGE_URL = "/assets/aistudio/IMG_20261209_125521_871_f7e3ffd0.jpg";
+
+interface GymPageBackdropProps {
+  /** Intensity of the atmospheric dark scrim so cards and typography stay crisp */
+  scrimClassName?: string;
+  imageOpacityClassName?: string;
+}
+
+/**
+ * Full-viewport fixed gym photography backdrop.
+ * Uses `-z-10` inside the root `relative isolate bg-black` container so it
+ * ALWAYS renders above the black canvas and STRICTLY BEHIND every static card,
+ * SequentialWorkoutPlayer panel, button, Navbar (z-40), and modal (z-50+).
+ */
+export const GymPageBackdrop: React.FC<GymPageBackdropProps> = ({
+  scrimClassName = "bg-gradient-to-b from-black/82 via-black/74 to-black/88",
+  imageOpacityClassName = "opacity-[0.24]"
+}) => {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="gym-page-backdrop"
+      className="fixed inset-0 -z-10 pointer-events-none select-none overflow-hidden"
+    >
+      <img
+        src={GYM_BACKGROUND_IMAGE_URL}
+        alt=""
+        loading="eager"
+        decoding="async"
+        className={`w-full h-full object-cover object-center ${imageOpacityClassName} brightness-90 contrast-110 scale-[1.02]`}
+      />
+      <div className={`absolute inset-0 ${scrimClassName}`} />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(229,57,53,0.10),_transparent_58%)]" />
+    </div>
+  );
+};
 
 interface GymHeroBackdropProps {
-  intensity?: "soft" | "medium" | "deep";
-  className?: string;
+  imageUrl?: string;
   alt?: string;
+  opacityClassName?: string;
+  overlayClassName?: string;
+  brightnessClassName?: string;
 }
 
 /**
- * Hero-card / showcase backdrop featuring the official ALEXFITNESSHUB gym image
- * with dark obsidian contrast scrims so white, gold (#D4AF37), and crimson (#E53935)
- * typography remains legible on mobile, tablet, and desktop viewports.
+ * Inline hero banner backdrop with seamless fallback to the official AlexFitnessHub gym photo.
  */
-export function GymHeroBackdrop({
-  intensity = "medium",
-  className = "",
-  alt = "ALEXFITNESSHUB Official Training Facility",
-}: GymHeroBackdropProps) {
-  const imageOpacity =
-    intensity === "soft"
-      ? "opacity-55"
-      : intensity === "deep"
-      ? "opacity-30"
-      : "opacity-40";
-
-  const scrimOverlay =
-    intensity === "soft"
-      ? "bg-gradient-to-b from-black/60 via-black/55 to-[#0B0B0F]/85"
-      : intensity === "deep"
-      ? "bg-gradient-to-b from-black/85 via-black/78 to-[#0B0B0F]/95"
-      : "bg-gradient-to-b from-black/75 via-black/68 to-[#0B0B0F]/92";
-
+export const GymHeroBackdrop: React.FC<GymHeroBackdropProps> = ({
+  imageUrl = GYM_BACKGROUND_IMAGE_URL,
+  alt = "AlexFitnessHub Elite Training Facility",
+  opacityClassName = "opacity-45",
+  overlayClassName = "bg-gradient-to-br from-black/75 via-black/55 to-[#121216]/85",
+  brightnessClassName = "brightness-95 contrast-110"
+}) => {
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 z-0 pointer-events-none select-none overflow-hidden ${className}`}
+      data-testid="gym-hero-backdrop"
+      className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden"
     >
       <img
-        src={GYM_BACKGROUND_IMAGE_URL}
+        src={imageUrl || GYM_BACKGROUND_IMAGE_URL}
         alt={alt}
         loading="eager"
         decoding="async"
-        className={`w-full h-full object-cover object-center ${imageOpacity}`}
+        className={`w-full h-full object-cover object-center ${opacityClassName} ${brightnessClassName}`}
+        onError={(e) => {
+          const img = e.currentTarget as HTMLImageElement;
+          if (!img.dataset.fallbackApplied) {
+            img.dataset.fallbackApplied = "1";
+            img.src = GYM_BACKGROUND_IMAGE_URL;
+          }
+        }}
       />
-      <div className={`absolute inset-0 ${scrimOverlay}`} />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(229,57,53,0.16),transparent_55%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(212,175,55,0.12),transparent_55%)]" />
+      <div className={`absolute inset-0 ${overlayClassName}`} />
     </div>
   );
-}
-
-/**
- * Full-viewport atmospheric backdrop for challenge, program, and training pages.
- * Keeps dark obsidian legibility and prevents horizontal overflow across all devices.
- */
-export function GymPageBackdrop({
-  alt = "ALEXFITNESSHUB Gym Atmosphere",
-}: {
-  alt?: string;
-}) {
-  return (
-    <div
-      aria-hidden="true"
-      className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden bg-black"
-    >
-      <img
-        src={GYM_BACKGROUND_IMAGE_URL}
-        alt={alt}
-        loading="eager"
-        decoding="async"
-        className="w-full h-full object-cover object-center opacity-25 sm:opacity-30"
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/82 via-black/72 to-[#0B0B0F]/96" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_center,rgba(229,57,53,0.12),transparent_50%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_right,rgba(212,175,55,0.08),transparent_48%)]" />
-    </div>
-  );
-}
+};

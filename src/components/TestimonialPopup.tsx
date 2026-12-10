@@ -46,23 +46,17 @@ const getGenderForName = (name: string, content?: string): "female" | "male" | "
   return "neutral";
 };
 
-type PositionType = "top-left" | "top-right" | "bottom-left" | "bottom-right" | "top-center" | "bottom-center";
+type PositionType = "below-header-left" | "below-header-right" | "bottom-left";
 
 const getPositionClasses = (pos: PositionType): string => {
   switch (pos) {
-    case "top-left":
-      return "top-5 left-5";
-    case "top-right":
-      return "top-5 right-5";
+    case "below-header-left":
+      return "top-[4.5rem] left-3 sm:top-24 sm:left-6";
+    case "below-header-right":
+      return "top-[4.5rem] right-3 sm:top-24 sm:right-6";
     case "bottom-left":
-      return "bottom-5 left-5";
-    case "top-center":
-      return "top-5 left-1/2 -translate-x-1/2";
-    case "bottom-center":
-      return "bottom-5 left-1/2 -translate-x-1/2";
-    case "bottom-right":
     default:
-      return "bottom-5 right-5";
+      return "bottom-24 left-3 md:bottom-6 md:left-6";
   }
 };
 
@@ -71,7 +65,7 @@ export const TestimonialPopup: React.FC = () => {
   const [currentReview, setCurrentReview] = useState<PopupTestimonial | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [status, setStatus] = useState<"idle" | "showing" | "waiting">("idle");
-  const [currentPosition, setCurrentPosition] = useState<PositionType>("bottom-right");
+  const [currentPosition, setCurrentPosition] = useState<PositionType>("bottom-left");
   
   const queueRef = useRef<PopupTestimonial[]>([]);
   const indexRef = useRef<number>(0);
@@ -104,14 +98,11 @@ export const TestimonialPopup: React.FC = () => {
     indexRef.current += 1;
     lastShownIdRef.current = nextReview.id;
 
-    // Pick random position
+    // Pick safe non-overlapping anchor position below Navbar and clear of bottom dock/FABs
     const positions: PositionType[] = [
-      "top-left",
-      "top-right",
-      "bottom-left",
-      "bottom-right",
-      "top-center",
-      "bottom-center"
+      "below-header-left",
+      "below-header-right",
+      "bottom-left"
     ];
     const randPos = positions[Math.floor(Math.random() * positions.length)];
     setCurrentPosition(randPos);
@@ -169,8 +160,8 @@ export const TestimonialPopup: React.FC = () => {
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.9 }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          // high z-index fixed to random positions on screen, with a compact glass-like small background
-          className={`fixed z-[9999] w-[210px] bg-[#121216]/95 backdrop-blur-md rounded-xl shadow-[0_8px_28px_rgba(0,0,0,0.65)] border border-neutral-800 p-2 select-none pointer-events-auto overflow-hidden ${getPositionClasses(currentPosition)}`}
+          // Sits at z-30 below Navbar (z-40) and modals (z-50+), cleared from fixed nav bars
+          className={`fixed z-30 w-[210px] max-w-[calc(100vw-1.5rem)] bg-[#121216]/95 backdrop-blur-md rounded-xl shadow-[0_8px_28px_rgba(0,0,0,0.65)] border border-neutral-800 p-2 select-none pointer-events-auto overflow-hidden ${getPositionClasses(currentPosition)}`}
         >
           {/* Close button */}
           <button

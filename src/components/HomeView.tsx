@@ -21,7 +21,7 @@ import { printablePdfService, getClientDeletedPdfIds } from "../services/printab
 import { PrintablePdfProduct } from "../types/printablePdf";
 import SocialLinksBar from "./SocialLinksBar";
 import { BRAND_CONTACTS } from "../constants/socialLinks";
-import { GymHeroBackdrop, GYM_BACKGROUND_IMAGE_URL } from "./GymBackgroundStage";
+import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 
 const workoutCategories = [
   {
@@ -704,7 +704,8 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
   ];
 
   return (
-    <div id="home-view-root" className="bg-background text-foreground min-h-screen relative font-sans">
+    <div id="home-view-root" className="bg-transparent text-foreground min-h-screen relative font-sans">
+      <GymPageBackdrop />
       
       {/* MORNING / SCHEDULED WORKOUT NOTIFICATION BANNER - DELIVERS TO USER EMAIL */}
       <MorningWorkoutBanner 
@@ -716,22 +717,15 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
         }} 
       />
 
-      {/* 1. HERO SECTION - OFFICIAL ALEXFITNESSHUB GYM VISUAL BANNER */}
-      <section id="hero-segment" className="relative h-[55vh] sm:h-[65vh] lg:h-[75vh] w-full overflow-hidden bg-black border-b border-neutral-800">
-        
-        {/* Official ALEXFITNESSHUB Gym Facility Background */}
-        <div className="absolute inset-0 z-0 select-none pointer-events-none">
-          <img 
-            src={GYM_BACKGROUND_IMAGE_URL}
-            alt="ALEXFITNESSHUB Official Training Facility"
-            loading="eager"
-            decoding="async"
-            {...({ fetchPriority: "high" } as any)}
-            className="w-full h-full object-cover object-center scale-100 filter brightness-105 contrast-105"
-          />
-          <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/55 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 to-transparent" />
-        </div>
+      {/* 1. HERO SECTION - COMPELLING SOLO VISUAL BANNER */}
+      <section id="hero-segment" className="relative h-[55vh] sm:h-[65vh] lg:h-[75vh] w-full overflow-hidden bg-black border-b border-border">
+        <GymHeroBackdrop
+          imageUrl="/images/hero-gym-facility.png"
+          alt="Alex Fitness Hub Elite Training Facility"
+          opacityClassName="opacity-85"
+          overlayClassName="bg-gradient-to-b from-black/20 via-transparent to-black/45"
+          brightnessClassName="brightness-105 contrast-105"
+        />
 
         {/* Dynamic visual badge for the solo hero */}
         <div className="absolute bottom-6 right-6 z-10 bg-card/95 backdrop-blur-md border border-border rounded-full px-5 py-2 flex items-center gap-2 shadow-lg">
@@ -752,22 +746,26 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       )}
 
       {/* NEW PROMOTIONAL ADVERT BANNER - LIFESTYLE FITNESS ACADEMY */}
-      <section id="academy-promo-advert" className="py-8 bg-black border-b border-neutral-800 relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <section id="academy-promo-advert" className="py-8 bg-black border-b border-neutral-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div 
             whileHover={{ y: -2 }}
             className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl overflow-hidden flex flex-col md:flex-row items-center justify-between p-6 sm:p-8 gap-8 text-left relative"
           >
-            <GymHeroBackdrop intensity="deep" alt="Lifestyle Fitness Academy Official Gym Background" />
+            {/* Background absolute highlights */}
+            <div className="absolute top-0 right-0 w-24 h-24 bg-[#E53935]/10 rounded-full filter blur-xl pointer-events-none" />
             
-            {/* Left side: Official Gym Image */}
-            <div className="relative z-10 w-full md:w-1/3 h-52 sm:h-60 rounded-2xl overflow-hidden shadow-inner shrink-0 bg-[#18181D] border border-neutral-800">
+            {/* Left side: Premium Image */}
+            <div className="w-full md:w-1/3 h-52 sm:h-60 rounded-2xl overflow-hidden relative shadow-inner shrink-0 bg-[#18181D] border border-neutral-800">
               <img 
-                src={GYM_BACKGROUND_IMAGE_URL}
+                src="/images/lifestyle-academy-stretch.png" 
                 alt="Lifestyle Fitness Academy Stretching & Mobility Coaching"
                 loading="eager"
                 decoding="async"
                 className="w-full h-full object-cover object-center filter brightness-105 contrast-105"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_10_59%20PM.png";
+                }}
               />
               <div className="absolute top-3 left-3 bg-[#E53935] text-white font-mono font-black text-[9px] uppercase tracking-wider px-3 py-1 rounded-md shadow-md">
                 Coaching Course
@@ -775,7 +773,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             </div>
 
             {/* Middle: Content */}
-            <div className="relative z-10 flex-grow space-y-4">
+            <div className="flex-grow space-y-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-[#D4AF37] text-[10px] font-black uppercase tracking-wider">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -811,7 +809,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             </div>
 
             {/* Right: CTA Button */}
-            <div className="relative z-10 shrink-0 w-full md:w-auto flex flex-col items-center sm:items-start md:items-end gap-2">
+            <div className="shrink-0 w-full md:w-auto flex flex-col items-center sm:items-start md:items-end gap-2">
               <button
                 onClick={() => setView("lifestyle-academy")}
                 className="w-full md:w-auto px-8 py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase rounded-xl shadow-lg hover:-translate-y-0.5 transition duration-200 cursor-pointer text-center whitespace-nowrap inline-flex items-center justify-center gap-2"
@@ -828,22 +826,27 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* NEW PROMOTIONAL ADVERT BANNER - IMMORTAL 90-DAY PREMIUM CHALLENGE */}
-      <section id="immortal-challenge-promo-advert" className="py-8 bg-black border-b border-neutral-800 relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <section id="immortal-challenge-promo-advert" className="py-8 bg-background border-b border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div 
             whileHover={{ y: -2 }}
             className="bg-gradient-to-br from-slate-900 via-red-950 to-slate-950 rounded-3xl border border-red-900/40 shadow-xl overflow-hidden flex flex-col md:flex-row items-center justify-between p-6 sm:p-8 gap-8 text-left relative"
           >
-            <GymHeroBackdrop intensity="deep" alt="Immortal 90-Day Challenge Official Gym Backdrop" />
+            {/* Background absolute highlights */}
+            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full filter blur-2xl pointer-events-none" />
+            <div className="absolute bottom-0 left-1/4 w-32 h-32 bg-red-500/10 rounded-full filter blur-2xl pointer-events-none" />
             
-            {/* Left side: Official Gym Image */}
-            <div className="relative z-10 w-full md:w-1/3 h-52 sm:h-60 rounded-2xl overflow-hidden shadow-inner shrink-0 bg-slate-900 border border-red-900/30">
+            {/* Left side: Premium Image */}
+            <div className="w-full md:w-1/3 h-52 sm:h-60 rounded-2xl overflow-hidden relative shadow-inner shrink-0 bg-slate-900 border border-red-900/30">
               <img 
-                src={GYM_BACKGROUND_IMAGE_URL}
+                src="/images/hero-athlete-shred.png" 
                 alt="Immortal 90-Day Challenge Athletic Training"
                 loading="eager"
                 decoding="async"
-                className="w-full h-full object-cover object-center filter brightness-105 contrast-105 saturate-100"
+                className="w-full h-full object-cover object-center filter brightness-110 contrast-110 saturate-100"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_15_20%20PM.png";
+                }}
               />
               <div className="absolute top-3 left-3 bg-amber-500 text-slate-950 font-mono font-black text-[9px] uppercase tracking-wider px-3 py-1 rounded-full shadow-md">
                 PREMIUM FLAGSHIP
@@ -851,7 +854,7 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
             </div>
 
             {/* Middle: Content */}
-            <div className="relative z-10 flex-grow space-y-4 text-white">
+            <div className="flex-grow space-y-4 text-white">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-500/10 text-amber-400 text-[10px] font-black uppercase tracking-wider rounded-lg border border-amber-500/20">
                   <Crown className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
@@ -1816,14 +1819,13 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
       </section>
 
       {/* 3.5 CLINICALLY STRUCTURED TRAINING PROGRAMS & WHAT THEY DO */}
-      <section id="programs-curriculum" className="relative py-24 bg-[#0B0B0F] border-b border-neutral-800 overflow-hidden">
-        <GymHeroBackdrop intensity="deep" alt="ALEXFITNESSHUB Programs Directory Backdrop" />
+      <section id="programs-curriculum" className="py-24 bg-[#0B0B0F] border-b border-neutral-800">
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           {/* Header */}
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
@@ -2446,7 +2448,10 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
 
       {/* 4.5 PREMIUM TRANSLATION SHOWCASE: 5-MONTH BELLY FAT SHRED PROGRAM */}
       <section className="py-24 bg-[#0B0B0F] border-b border-neutral-800 overflow-hidden relative">
-        <GymHeroBackdrop intensity="deep" alt="5-Month Belly Fat Shred Gym Backdrop" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full opacity-15 pointer-events-none">
+          <div className="absolute top-1/4 right-10 w-96 h-96 rounded-full bg-[#E53935] filter blur-[150px]" />
+          <div className="absolute bottom-1/4 left-10 w-96 h-96 rounded-full bg-[#D4AF37] filter blur-[150px]" />
+        </div>
 
         <motion.div
           initial={{ opacity: 0.85, y: 0 }}

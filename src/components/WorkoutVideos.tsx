@@ -2,8 +2,8 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useApp } from "../context/AppContext";
 import { db, auth, OperationType, handleFirestoreError, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid } from "../lib/firebase";
 import PageHero from "./PageHero";
-import { GymPageBackdrop } from "./GymBackgroundStage";
 import YouTubePlayer from "./video/YouTubePlayer";
+import { GymPageBackdrop } from "./GymBackgroundStage";
 import { getCuratedFallback } from "../data/curatedVideos";
 import { 
   collection, 
@@ -356,9 +356,8 @@ export default function WorkoutVideos() {
   };
 
   return (
-    <div className="relative min-h-screen bg-black text-white w-full max-w-full overflow-x-hidden">
-      <GymPageBackdrop alt="ALEXFITNESSHUB Workout Videos Background" />
-      <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 w-full max-w-full">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 min-h-screen w-full max-w-full overflow-x-hidden bg-transparent text-white">
+      <GymPageBackdrop />
       
       {/* Visual Header Banner */}
       <PageHero
@@ -890,7 +889,6 @@ export default function WorkoutVideos() {
         </div>
       )}
 
-      </div>
     </div>
   );
 }

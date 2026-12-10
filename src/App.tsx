@@ -647,7 +647,7 @@ function FitnessAppContent() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-black text-white transition-colors duration-200">
+    <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-black text-white transition-colors duration-200">
       
       {/* Dynamic Header Navbar navigation (omitted on admin desk to prevent header collisions and overlapping panels) */}
       {currentView !== "admin" && (

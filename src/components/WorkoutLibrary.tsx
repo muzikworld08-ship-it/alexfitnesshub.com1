@@ -20,7 +20,6 @@ import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramDa
 import WorkoutVisual from "./WorkoutVisual";
 import MuscleAnatomyVisual from "./MuscleAnatomyVisual";
 import PageHero from "./PageHero";
-import { GymPageBackdrop } from "./GymBackgroundStage";
 import WorkoutPlayer from "./WorkoutPlayer";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import { OptimizedImage } from "./OptimizedImage";
@@ -34,6 +33,7 @@ import {
   resolveExerciseFormInstructions,
   sanitizeFormInstructions
 } from "../utils/formInstructions";
+import { GymPageBackdrop } from "./GymBackgroundStage";
 
 // O(min(n,m))-space Levenshtein helper with O(1) length-diff fast reject for <= 1 typo matching
 function isWithinOneEdit(s1: string, s2: string): boolean {
@@ -2018,9 +2018,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   }
 
   return (
-    <div id="workout-library-root" className="w-full max-w-full min-h-screen relative text-white bg-black transition-colors duration-200 overflow-x-hidden">
-      <GymPageBackdrop alt="ALEXFITNESSHUB Workout Library Background" />
-      <div className="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 w-full max-w-full min-w-0">
+    <div id="workout-library-root" className="w-full max-w-full min-h-screen relative text-white bg-transparent transition-colors duration-200 overflow-x-hidden">
+      <GymPageBackdrop />
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 w-full max-w-full min-w-0">
       
       {/* Real-time Click Loading Overlay Simulation */}
       {isLiveLoading && (

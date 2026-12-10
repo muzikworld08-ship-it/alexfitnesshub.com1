@@ -14,7 +14,6 @@ import { Exercise } from "../data/exercises";
 import { detectWorkoutType } from "../utils/dynamicWorkoutEngine";
 import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
-import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 import { doc, getDoc } from "firebase/firestore";
 import { db, isMockFirebase, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { 
@@ -43,6 +42,7 @@ import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
@@ -759,14 +759,11 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   if (!isPremium) {
     return (
-      <div className="relative min-h-screen bg-black text-white w-full overflow-x-hidden">
-        <GymPageBackdrop alt="180 Day Home Challenge Background" />
-        <div className="relative z-10 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-          <div className="relative overflow-hidden bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-10 space-y-10">
-            <GymHeroBackdrop intensity="deep" />
+      <div className="min-h-screen bg-black text-white py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full overflow-x-hidden">
+        <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-10 space-y-10">
           
           {/* Header Banner */}
-          <div className="relative z-10 text-center space-y-4 max-w-3xl mx-auto">
+          <div className="text-center space-y-4 max-w-3xl mx-auto">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#18181D] text-[#D4AF37] font-mono text-xs font-black uppercase tracking-wider border border-[#D4AF37]/30">
               <Sparkles className="w-4 h-4 text-[#D4AF37]" />
               <span>Premium Home Transformation System</span>
@@ -892,7 +889,7 @@ export default function HomeWorkoutChallengeView() {
           </div>
 
           {/* CTA Banner */}
-          <div className="relative z-10 text-center space-y-4 pt-4 border-t border-neutral-800">
+          <div className="text-center space-y-4 pt-4 border-t border-neutral-800">
             <div className="space-y-1">
               <h3 className="text-xl sm:text-2xl font-black text-white">
                 Ready to transform your physique from home?
@@ -912,7 +909,6 @@ export default function HomeWorkoutChallengeView() {
             </button>
           </div>
 
-          </div>
         </div>
       </div>
     );
@@ -920,13 +916,10 @@ export default function HomeWorkoutChallengeView() {
 
   if (loading) {
     return (
-      <div className="relative min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 text-center overflow-x-hidden">
-        <GymPageBackdrop alt="180 Day Home Challenge Loading" />
-        <div className="relative z-10 flex flex-col items-center">
-          <div className="w-14 h-14 rounded-full border-4 border-neutral-800 border-t-[#E53935] animate-spin mb-4" />
-          <h2 className="text-lg font-black text-white uppercase">Loading 180 Day Home Challenge...</h2>
-          <p className="text-xs text-neutral-400 mt-1">Synchronizing your daily bodyweight schedule...</p>
-        </div>
+      <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-14 h-14 rounded-full border-4 border-neutral-800 border-t-[#E53935] animate-spin mb-4" />
+        <h2 className="text-lg font-black text-white uppercase">Loading 180 Day Home Challenge...</h2>
+        <p className="text-xs text-neutral-400 mt-1">Synchronizing your daily bodyweight schedule...</p>
       </div>
     );
   }
@@ -936,9 +929,7 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   if (!state.onboarding) {
     return (
-      <div className="relative min-h-screen bg-black text-white w-full overflow-x-hidden">
-        <GymPageBackdrop alt="180 Day Home Challenge Onboarding" />
-        <div className="relative z-10 py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
+      <div className="min-h-screen bg-black text-white py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
         <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-10 space-y-8">
           
           {/* Header */}
@@ -1276,7 +1267,6 @@ export default function HomeWorkoutChallengeView() {
           )}
 
         </div>
-        </div>
       </div>
     );
   }
@@ -1285,13 +1275,12 @@ export default function HomeWorkoutChallengeView() {
   // MAIN ACTIVE 180-DAY CHALLENGE DASHBOARD
   // ----------------------------------------------------
   return (
-    <div className="relative min-h-screen bg-black text-white w-full overflow-x-hidden">
-      <GymPageBackdrop alt="180 Day Home Challenge Background" />
-      <div className="relative z-10 py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8">
+    <div className="min-h-screen bg-transparent text-white py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8 overflow-x-hidden">
+      <GymPageBackdrop />
       
       {/* Top Banner & Header Summary */}
       <div className="relative overflow-hidden bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-8 space-y-6">
-        <GymHeroBackdrop intensity="medium" alt="180 Day Home Workout Hero" />
+        <GymHeroBackdrop opacityClassName="opacity-30" overlayClassName="bg-gradient-to-r from-[#121216]/95 via-[#121216]/85 to-[#121216]/75" />
         <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -2502,7 +2491,6 @@ export default function HomeWorkoutChallengeView() {
         />
       )}
 
-      </div>
     </div>
   );
 }

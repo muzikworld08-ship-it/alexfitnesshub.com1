@@ -4656,6 +4656,17 @@ async function uploadFileToFirebaseStorageServer(
   return null;
 }
 
+const ALLOWED_MEDIA_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/gif",
+  "image/webp",
+  "video/mp4",
+  "video/webm"
+]);
+const MAX_MEDIA_UPLOAD_BYTES = 25 * 1024 * 1024;
+
 // POST endpoint to handle base64 image uploads permanently to Firebase Storage (with SHA-256 deduplication)
 app.post("/api/media/upload", async (req: any, res: any) => {
   try {
@@ -4664,14 +4675,14 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     if (!reqToken) {
       return res.status(401).json({ success: false, error: "Authentication required for media upload." });
     }
-    const decodedToken = await verifyFirebaseIdToken(reqToken);
-    if (!decodedToken) {
+    const decodedUser = await verifyFirebaseIdToken(reqToken);
+    if (!decodedUser) {
       return res.status(401).json({ success: false, error: "Invalid or expired session token." });
     }
 
     const payloadData = req.body.fileData || req.body.data;
-    const { filename = `upload_${Date.now()}`, mimeType = "image/png", exerciseId, sha256: bodySha256 } = req.body;
-    if (!payloadData) {
+    const { mimeType = "image/png", exerciseId, sha256: bodySha256 } = req.body;
+    if (!payloadData || typeof payloadData !== "string") {
       return res.status(400).json({ success: false, error: "Missing required 'fileData' (base64 string or URL)." });
     }
 
@@ -4684,22 +4695,19 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       return res.status(400).json({ success: false, error: "Invalid base64 payload format." });
     }
 
-    const detectedMime = match[1] || mimeType;
-    const allowedMime =
-      detectedMime.startsWith("image/") ||
-      detectedMime.startsWith("video/") ||
-      detectedMime === "application/pdf";
-    if (!allowedMime) {
-      return res.status(400).json({ success: false, error: "Unsupported media type. Only images, videos, and PDFs are permitted." });
+    const detectedMime = String(match[1] || mimeType).toLowerCase().trim();
+    if (!ALLOWED_MEDIA_MIME_TYPES.has(detectedMime)) {
+      return res.status(400).json({ success: false, error: `Unsupported media MIME type: ${detectedMime}` });
     }
 
     const base64Content = match[2];
     const buffer = Buffer.from(base64Content, "base64");
-    if (buffer.length > 25 * 1024 * 1024) {
-      return res.status(413).json({ success: false, error: "Media payload exceeds the 25MB limit." });
+    if (buffer.length === 0 || buffer.length > MAX_MEDIA_UPLOAD_BYTES) {
+      return res.status(413).json({ success: false, error: "Media file must be between 1 byte and 25 MB." });
     }
 
-    const sha256 = (typeof bodySha256 === "string" && bodySha256.trim()) || crypto.createHash("sha256").update(buffer).digest("hex");
+    const sha256 = (typeof bodySha256 === "string" && /^[a-f0-9]{64}$/i.test(bodySha256.trim()) && bodySha256.trim().toLowerCase()) ||
+      crypto.createHash("sha256").update(buffer).digest("hex");
 
     // Reuse existing deduplicated URL if this exact GIF/file bytes were already uploaded
     const duplicateHit = getMediaHashIndex()[sha256];
@@ -4711,18 +4719,24 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     if (detectedMime.includes("gif")) ext = "gif";
     else if (detectedMime.includes("jpeg") || detectedMime.includes("jpg")) ext = "jpg";
     else if (detectedMime.includes("mp4")) ext = "mp4";
+    else if (detectedMime.includes("webm")) ext = "webm";
     else if (detectedMime.includes("webp")) ext = "webp";
-    else if (detectedMime === "application/pdf") ext = "pdf";
 
     const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
     const cloudUrl = await uploadFileToFirebaseStorageServer(buffer, detectedMime, fullFilename, reqToken, sha256);
 
+    const safeExerciseId = typeof exerciseId === "string" ? exerciseId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120) : "";
+    let isUploaderAdmin = Boolean(decodedUser.email && isServerAdminEmail(decodedUser.email));
+    if (!isUploaderAdmin && safeExerciseId) {
+      const userSnap = await getServerFirestoreDoc("users", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any));
+      isUploaderAdmin = userSnap.exists && userSnap.data()?.role === "admin";
+    }
+
     if (cloudUrl) {
       let firestoreSaved = false;
-      const isCallerAdmin = decodedToken.email ? isServerAdminEmail(decodedToken.email) : false;
-      if (exerciseId && isCallerAdmin) {
-        const fsRes = await setServerFirestoreDoc("exercise_media", exerciseId, {
-          exerciseId,
+      if (safeExerciseId && isUploaderAdmin) {
+        const fsRes = await setServerFirestoreDoc("exercise_media", safeExerciseId, {
+          exerciseId: safeExerciseId,
           customMediaUrl: cloudUrl,
           gifUrl: cloudUrl,
           imageUrl: cloudUrl,

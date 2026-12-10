@@ -13,7 +13,6 @@ import {
   Layers, X, ArrowRightLeft, Play
 } from "lucide-react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
-import { GymPageBackdrop, GymHeroBackdrop, GYM_BACKGROUND_IMAGE_URL } from "./GymBackgroundStage";
 import UniversalExerciseSwapperModal from "./UniversalExerciseSwapperModal";
 import { detectWorkoutType, getPreWorkoutStretchesForDay } from "../utils/dynamicWorkoutEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
@@ -44,6 +43,7 @@ import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
 import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
+import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
@@ -1155,19 +1155,24 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   })) || [];
 
   return (
-    <div id="premium_90_day_root" className="min-h-screen bg-black text-white font-sans pb-16 overflow-x-hidden relative">
-      <GymPageBackdrop alt="ALEXFITNESSHUB 90-Day Challenge Background" />
-
+    <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-16 overflow-x-hidden">
+      <GymPageBackdrop />
+      
       {/* Persistent navigation tabs across top dashboards */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         <PersistentDashboardTabs />
       </div>
 
-      {/* 1. Header Banner with Official ALEXFITNESSHUB Gym Backdrop */}
-      <div className="relative z-10 overflow-hidden text-white py-20 px-6 sm:px-12 text-center shadow-2xl rounded-3xl mx-4 mt-6 border border-neutral-800 bg-[#121216]">
-        <GymHeroBackdrop intensity="soft" alt="ALEXFITNESSHUB Immortal 90-Day & Posture Correction Hero" />
-
-        <div className="max-w-4xl mx-auto space-y-4 relative z-10 bg-black/75 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-2xl">
+      {/* 1. Header Banner with Premium Hero Photo */}
+      <div className="relative overflow-hidden bg-[#121216] text-white py-20 px-6 sm:px-12 text-center shadow-2xl rounded-3xl mx-4 mt-6 border border-neutral-800">
+        <GymHeroBackdrop
+          imageUrl="/images/hero-athlete-shred.png"
+          alt="Immortal 90-Day Challenge Hero"
+          opacityClassName="opacity-55"
+          overlayClassName="bg-gradient-to-b from-black/55 via-black/45 to-black/75"
+        />
+        
+        <div className="max-w-4xl mx-auto space-y-4 relative z-10 bg-black/80 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-2xl">
           <div className="inline-flex items-center gap-2 bg-[#18181D] px-3.5 py-1.5 rounded-full border border-[#D4AF37]/30 text-xs font-black uppercase tracking-widest text-[#D4AF37] shadow-md">
             <Crown className="w-4 h-4 text-[#D4AF37] shrink-0" />
             <span>AlexFitnessHub Premium Flagship</span>

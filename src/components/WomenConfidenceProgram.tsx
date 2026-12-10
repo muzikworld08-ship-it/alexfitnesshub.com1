@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
-import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { doc, getDoc } from "firebase/firestore";
 import { db, isMockFirebase, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
@@ -40,6 +39,7 @@ import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
+import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
 
 interface WomenConfidenceProgressState {
   userId: string;
@@ -772,22 +772,18 @@ export default function WomenConfidenceProgram() {
   // ----------------------------------------------------
   if (isLoading) {
     return (
-      <div className="relative min-h-screen bg-black flex flex-col items-center justify-center p-6 text-center overflow-x-hidden">
-        <GymPageBackdrop alt="Women Confidence Program Loading" />
-        <div className="relative z-10 flex flex-col items-center">
-          <div className="w-16 h-16 rounded-full border-4 border-neutral-800 border-t-[#E53935] animate-spin mb-4" />
-          <h2 className="text-xl font-bold text-white">Loading Women Confidence Program...</h2>
-          <p className="text-sm text-neutral-400 mt-1">Calibrating your 180-day personalized coaching journey...</p>
-        </div>
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 rounded-full border-4 border-neutral-800 border-t-[#E53935] animate-spin mb-4" />
+        <h2 className="text-xl font-bold text-white">Loading Women Confidence Program...</h2>
+        <p className="text-sm text-neutral-400 mt-1">Calibrating your 180-day personalized coaching journey...</p>
       </div>
     );
   }
 
   if (!progState.onboarding) {
     return (
-      <div className="relative min-h-screen bg-black text-white py-10 px-4 sm:px-6 overflow-x-hidden">
-        <GymPageBackdrop alt="Women Confidence Program Background" />
-        <div className="relative z-10 max-w-3xl mx-auto">
+      <div className="min-h-screen bg-black text-white py-10 px-4 sm:px-6">
+        <div className="max-w-3xl mx-auto">
           {/* Header Banner */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#F4D06F] text-xs font-bold uppercase tracking-wider mb-3">
@@ -1349,12 +1345,13 @@ export default function WomenConfidenceProgram() {
   const currentDaySteps = progState.dailySteps[todayStr] || (progState.dailyChecklist[todayStr]?.steps ? currentLifestyle.stepTarget : 0);
 
   return (
-    <div className="relative min-h-screen bg-black text-white w-full overflow-x-hidden">
-      <GymPageBackdrop alt="Women Confidence Program Background" />
-      <div className="relative z-10 pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full">
+    <div className="min-h-screen bg-transparent text-white pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden">
+      <GymPageBackdrop />
       {/* Top Hero Banner */}
-      <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-neutral-800 bg-[#121216] text-white p-5 sm:p-8 md:p-10 mb-6 sm:mb-8 w-full">
-        <GymHeroBackdrop intensity="medium" alt="Women Confidence Program Hero" />
+      <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-neutral-800 bg-gradient-to-br from-[#121216] via-[#0B0B0F] to-black text-white p-5 sm:p-8 md:p-10 mb-6 sm:mb-8 w-full">
+        <GymHeroBackdrop opacityClassName="opacity-30" overlayClassName="bg-gradient-to-br from-[#121216]/90 via-black/80 to-black/90" />
+        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#D4AF37_1px,transparent_1px)] [background-size:18px_18px]" />
+        
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 w-full">
           <div className="space-y-2 max-w-2xl min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -2584,7 +2581,6 @@ export default function WomenConfidenceProgram() {
           }}
         />
       )}
-      </div>
     </div>
   );
 }

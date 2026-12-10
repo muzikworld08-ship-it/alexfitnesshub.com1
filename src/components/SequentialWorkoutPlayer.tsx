@@ -167,7 +167,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     return (
       <div
         ref={containerRef}
-        className="bg-neutral-950 text-white border border-neutral-800 rounded-3xl p-6 sm:p-10 text-center space-y-3 w-full max-w-full overflow-hidden"
+        className="relative z-10 bg-neutral-950 text-white border border-neutral-800 rounded-3xl p-6 sm:p-10 text-center space-y-3 w-full max-w-full overflow-hidden"
       >
         <div className="w-12 h-12 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center mx-auto">
           <Dumbbell className="w-6 h-6 text-[#E53935]" />
@@ -188,7 +188,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       <div
         ref={containerRef}
         data-testid="workout-player-completion"
-        className="bg-neutral-950 text-white border border-neutral-800 rounded-3xl p-6 sm:p-10 shadow-2xl w-full max-w-full min-w-0 overflow-hidden space-y-6"
+        className="relative z-10 bg-neutral-950 text-white border border-neutral-800 rounded-3xl p-6 sm:p-10 shadow-2xl w-full max-w-full min-w-0 overflow-hidden space-y-6"
       >
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs font-mono font-bold uppercase tracking-wider text-neutral-400">
@@ -286,7 +286,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     <div
       ref={containerRef}
       data-testid="sequential-workout-player"
-      className="bg-neutral-950 text-white border border-neutral-800 rounded-2xl p-2.5 sm:p-4 shadow-2xl w-full max-w-full min-w-0 overflow-hidden space-y-2"
+      className="relative z-10 bg-neutral-950 text-white border border-neutral-800 rounded-2xl p-2.5 sm:p-4 shadow-2xl w-full max-w-full min-w-0 overflow-hidden space-y-2"
     >
       {/* Top Meta Bar: Exercise Counter, Difficulty & % Badge */}
       <div className="flex items-center justify-between gap-2 pb-1 border-b border-neutral-800/80">
