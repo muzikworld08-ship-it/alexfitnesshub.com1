@@ -357,7 +357,7 @@ export default function WorkoutVideos() {
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 min-h-screen w-full max-w-full overflow-x-hidden bg-transparent text-white">
-      <GymPageBackdrop />
+      <GymPageBackdrop tone="obsidian" />
       
       {/* Visual Header Banner */}
       <PageHero

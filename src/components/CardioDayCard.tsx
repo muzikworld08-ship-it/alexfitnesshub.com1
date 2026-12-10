@@ -78,10 +78,10 @@ export default function CardioDayCard({
   return (
     <div 
       id={`cardio-day-card-day-${dayNumber}`}
-      className="w-full max-w-4xl mx-auto rounded-3xl overflow-hidden border border-neutral-800 bg-[#121216] text-white shadow-2xl transition-all duration-300"
+      className="w-full max-w-4xl mx-auto rounded-3xl overflow-hidden border border-[#E5E5E5] dark:border-[#303030] bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-white shadow-lg dark:shadow-2xl transition-all duration-300"
     >
       {/* Visual Header featuring Cardio Trail Running Image */}
-      <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] bg-black overflow-hidden flex items-center justify-center">
+      <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] bg-[#0A0A0A] overflow-hidden flex items-center justify-center">
         <img 
           src="/images/cardio-day.jpg" 
           alt="Athletic woman trail running on scenic dirt path in sunny forest" 
@@ -133,47 +133,47 @@ export default function CardioDayCard({
 
         {/* Metric Badges */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 text-center">
-            <div className="flex items-center justify-center gap-1 text-emerald-400 text-xs font-mono font-bold uppercase mb-1">
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-center">
+            <div className="flex items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-mono font-bold uppercase mb-1">
               <Footprints className="w-3.5 h-3.5" /> Distance
             </div>
-            <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+            <div className="text-xl sm:text-2xl font-black font-mono text-[#171717] dark:text-white tabular-nums">
               {selectedDistance} KM
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 text-center">
-            <div className="flex items-center justify-center gap-1 text-[#D4AF37] text-xs font-mono font-bold uppercase mb-1">
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-center">
+            <div className="flex items-center justify-center gap-1 text-[#B58F1D] dark:text-[#D4AF37] text-xs font-mono font-bold uppercase mb-1">
               <Flame className="w-3.5 h-3.5" /> Est. Burn
             </div>
-            <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+            <div className="text-xl sm:text-2xl font-black font-mono text-[#171717] dark:text-white tabular-nums">
               ~{estimatedCalories} kcal
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 text-center">
-            <div className="flex items-center justify-center gap-1 text-[#E53935] text-xs font-mono font-bold uppercase mb-1">
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-center">
+            <div className="flex items-center justify-center gap-1 text-[#E10600] text-xs font-mono font-bold uppercase mb-1">
               <Heart className="w-3.5 h-3.5" /> Target Zone
             </div>
-            <div className="text-lg sm:text-xl font-black font-mono text-white">
+            <div className="text-lg sm:text-xl font-black font-mono text-[#171717] dark:text-white">
               Zone 2 (65-75%)
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 text-center">
-            <div className="flex items-center justify-center gap-1 text-sky-400 text-xs font-mono font-bold uppercase mb-1">
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-center">
+            <div className="flex items-center justify-center gap-1 text-sky-600 dark:text-sky-400 text-xs font-mono font-bold uppercase mb-1">
               <Clock className="w-3.5 h-3.5" /> Duration
             </div>
-            <div className="text-lg sm:text-xl font-black font-mono text-white">
+            <div className="text-lg sm:text-xl font-black font-mono text-[#171717] dark:text-white">
               35 - 50 mins
             </div>
           </div>
         </div>
 
         {/* Activity & Distance Selection */}
-        <div className="rounded-2xl p-5 border border-neutral-800 bg-[#18181D] space-y-4">
+        <div className="rounded-2xl p-5 border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span className="text-xs font-mono font-black uppercase text-[#D4AF37] tracking-wider">
+            <span className="text-xs font-mono font-black uppercase text-[#B58F1D] dark:text-[#D4AF37] tracking-wider">
               Choose Cardio Modality
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -187,10 +187,10 @@ export default function CardioDayCard({
                   key={opt.id}
                   type="button"
                   onClick={() => setSelectedActivity(opt.id as any)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold uppercase transition-all cursor-pointer ${
+                  className={`px-3 py-2 rounded-lg text-xs font-mono font-bold uppercase transition-all cursor-pointer ${
                     selectedActivity === opt.id
-                      ? "bg-[#E53935] text-white shadow-xs"
-                      : "bg-black text-neutral-300 border border-neutral-700 hover:border-neutral-500"
+                      ? "bg-[#E10600] text-white shadow-xs"
+                      : "bg-white dark:bg-[#0A0A0A] text-[#171717] dark:text-neutral-300 border border-[#E5E5E5] dark:border-[#303030] hover:border-neutral-400"
                   }`}
                 >
                   {opt.label}
@@ -200,17 +200,17 @@ export default function CardioDayCard({
           </div>
 
           {/* Distance pills */}
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-800">
-            <span className="text-[11px] font-mono text-neutral-400 font-bold uppercase">Target Distance:</span>
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5E5E5] dark:border-[#303030]">
+            <span className="text-[11px] font-mono text-[#666666] dark:text-neutral-400 font-bold uppercase">Target Distance:</span>
             {[3, 5, 8, 10].map(km => (
               <button
                 key={km}
                 type="button"
                 onClick={() => setSelectedDistance(km)}
-                className={`px-3 py-1 rounded-md text-xs font-mono font-bold cursor-pointer ${
+                className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold cursor-pointer ${
                   selectedDistance === km 
                     ? "bg-emerald-600 text-white shadow-xs" 
-                    : "bg-black text-neutral-300 border border-neutral-700 hover:border-neutral-500"
+                    : "bg-white dark:bg-[#0A0A0A] text-[#171717] dark:text-neutral-300 border border-[#E5E5E5] dark:border-[#303030] hover:border-neutral-400"
                 }`}
               >
                 {km} KM
@@ -220,16 +220,16 @@ export default function CardioDayCard({
         </div>
 
         {/* Active Session Stopwatch & Action Banner */}
-        <div className="rounded-2xl p-5 bg-black border border-neutral-800 text-white flex flex-col sm:flex-row items-center justify-between gap-5 shadow-lg">
+        <div className="rounded-2xl p-5 bg-[#F7F7F7] dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white flex flex-col sm:flex-row items-center justify-between gap-5 shadow-sm">
           <div className="flex items-center gap-4">
-            <div className="p-3 rounded-2xl bg-[#18181D] border border-neutral-700 font-mono text-2xl font-black text-emerald-400 tabular-nums">
+            <div className="p-3 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] font-mono text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
               {formatTimer(timerSeconds)}
             </div>
             <div>
-              <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 block tracking-wider">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-neutral-400 block tracking-wider">
                 Active Session Stopwatch
               </span>
-              <span className="text-xs text-neutral-200 font-semibold">
+              <span className="text-xs text-[#171717] dark:text-neutral-200 font-semibold">
                 {isRunning ? "Session in Progress (Tracking Time)..." : timerSeconds > 0 ? "Session Paused" : "Ready to Start"}
               </span>
             </div>
@@ -240,7 +240,7 @@ export default function CardioDayCard({
               <button
                 type="button"
                 onClick={() => setIsRunning(true)}
-                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
+                className="flex-1 sm:flex-initial px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
               >
                 <Play className="w-3.5 h-3.5 fill-white" /> Start Timer
               </button>
@@ -248,7 +248,7 @@ export default function CardioDayCard({
               <button
                 type="button"
                 onClick={() => setIsRunning(false)}
-                className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#F4D06F] text-black font-bold text-xs uppercase flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
+                className="flex-1 sm:flex-initial px-4 py-2.5 min-h-[44px] rounded-xl bg-[#D4AF37] hover:bg-[#F4D06F] text-black font-bold text-xs uppercase flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
               >
                 <Pause className="w-3.5 h-3.5 fill-current" /> Pause
               </button>
@@ -258,7 +258,7 @@ export default function CardioDayCard({
               <button
                 type="button"
                 onClick={() => { setIsRunning(false); setTimerSeconds(0); }}
-                className="p-2.5 rounded-xl bg-[#18181D] border border-neutral-700 hover:bg-neutral-800 text-neutral-300 hover:text-white cursor-pointer transition-colors"
+                className="p-2.5 min-h-[44px] rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#666666] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white cursor-pointer transition-colors"
                 title="Reset timer"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -269,10 +269,10 @@ export default function CardioDayCard({
               type="button"
               onClick={handleMarkComplete}
               disabled={completed}
-              className={`flex-1 sm:flex-initial px-6 py-2.5 rounded-xl font-bold font-sans text-xs uppercase tracking-wider shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all ${
+              className={`flex-1 sm:flex-initial px-6 py-2.5 min-h-[44px] rounded-xl font-bold font-sans text-xs uppercase tracking-wider shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all ${
                 completed
                   ? "bg-emerald-600 text-white cursor-default"
-                  : "bg-[#E53935] hover:bg-[#C62828] text-white hover:shadow-lg active:scale-98"
+                  : "bg-[#E10600] hover:bg-[#B80500] text-white hover:shadow-lg active:scale-98"
               }`}
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -283,23 +283,23 @@ export default function CardioDayCard({
 
         {/* Tactical Guidance */}
         <div className="grid sm:grid-cols-3 gap-3 text-left">
-          <div className="p-3.5 rounded-xl border border-neutral-800 bg-[#18181D] space-y-1">
-            <span className="text-[10px] font-mono text-emerald-400 font-black uppercase">Pacing Strategy</span>
-            <p className="text-xs text-neutral-300 font-medium leading-relaxed">
+          <div className="p-3.5 rounded-xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-1">
+            <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-black uppercase">Pacing Strategy</span>
+            <p className="text-xs text-[#666666] dark:text-[#BDBDBD] font-medium leading-relaxed">
               Maintain an easy conversation pace. You should be able to speak in complete sentences without gasping.
             </p>
           </div>
 
-          <div className="p-3.5 rounded-xl border border-neutral-800 bg-[#18181D] space-y-1">
-            <span className="text-[10px] font-mono text-[#D4AF37] font-black uppercase">Hydration Tip</span>
-            <p className="text-xs text-neutral-300 font-medium leading-relaxed">
+          <div className="p-3.5 rounded-xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-1">
+            <span className="text-[10px] font-mono text-[#B58F1D] dark:text-[#D4AF37] font-black uppercase">Hydration Tip</span>
+            <p className="text-xs text-[#666666] dark:text-[#BDBDBD] font-medium leading-relaxed">
               Take small sips of water every 15 minutes. Hydrate with 500ml water 30 minutes before stepping out.
             </p>
           </div>
 
-          <div className="p-3.5 rounded-xl border border-neutral-800 bg-[#18181D] space-y-1">
-            <span className="text-[10px] font-mono text-[#E53935] font-black uppercase">Post-Run Stretch</span>
-            <p className="text-xs text-neutral-300 font-medium leading-relaxed">
+          <div className="p-3.5 rounded-xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-1">
+            <span className="text-[10px] font-mono text-[#E10600] font-black uppercase">Post-Run Stretch</span>
+            <p className="text-xs text-[#666666] dark:text-[#BDBDBD] font-medium leading-relaxed">
               Spend 5 minutes stretching calves, hip flexors, and hamstrings immediately upon finishing your distance.
             </p>
           </div>

@@ -3,7 +3,7 @@ import { BRAND_CONTACTS } from "../constants/socialLinks";
 
 interface SocialLinksBarProps {
   className?: string;
-  variant?: "dark" | "light" | "footer";
+  variant?: "dark" | "light" | "footer" | "auto";
   showLabels?: boolean;
 }
 
@@ -42,10 +42,11 @@ export const SocialIcons = {
 
 export default function SocialLinksBar({
   className = "",
-  variant = "footer",
+  variant = "auto",
   showLabels = false
 }: SocialLinksBarProps) {
   const isDark = variant === "dark" || variant === "footer";
+  const isAuto = variant === "auto";
 
   const getIcon = (id: string) => {
     switch (id) {
@@ -78,9 +79,11 @@ export default function SocialLinksBar({
             title={`${social.name}: ${social.handle}`}
             aria-label={`${social.name} ${social.handle}`}
             className={`flex items-center gap-1.5 p-2 rounded-xl transition-all duration-200 border cursor-pointer select-none ${
-              isDark
-                ? "bg-[#121216] text-neutral-300 border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#18181D]"
-                : "bg-[#18181D] text-neutral-200 border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#222229] shadow-xs"
+              isAuto
+                ? "bg-[#F7F7F7] dark:bg-[#1C1C1C] text-[#171717] dark:text-neutral-200 border-[#E5E5E5] dark:border-[#303030] hover:border-[#D4AF37]/60 hover:bg-[#EFEFEF] dark:hover:bg-[#242424]"
+                : isDark
+                  ? "bg-[#121216] text-neutral-300 border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#18181D]"
+                  : "bg-white text-[#171717] border-[#E5E5E5] hover:border-[#D4AF37]/60 hover:bg-[#F7F7F7] shadow-xs"
             } ${social.color}`}
           >
             <div className="shrink-0">{getIcon(social.id)}</div>

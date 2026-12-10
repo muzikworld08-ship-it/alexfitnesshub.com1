@@ -107,21 +107,21 @@ export default function MobileDashboardStrip({
       aria-label="Mobile Athlete Training Hub"
       className="md:hidden space-y-3"
     >
-      {/* Crisp High-Contrast Dark Athlete Action Card */}
-      <div className="bg-[#121216] text-white rounded-2xl p-4 border border-neutral-800 shadow-lg space-y-3.5">
+      {/* Crisp High-Contrast Light/Dark Athlete Action Card */}
+      <div className="bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-white rounded-2xl p-4 border border-[#E5E5E5] dark:border-[#303030] shadow-sm dark:shadow-lg space-y-3.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#B58F1D] dark:text-[#D4AF37]">
               {formattedToday}{weeklySessionCount > 0 ? ` · ${weeklySessionCount} Sessions Logged` : ""}
             </p>
-            <h3 className="text-lg font-black tracking-tight text-white mt-0.5 truncate">
+            <h3 className="text-lg font-black tracking-tight text-[#171717] dark:text-white mt-0.5 truncate">
               Ready to train, {firstName}
             </h3>
           </div>
           <button
             type="button"
             onClick={() => navigate("library")}
-            className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#18181D] border border-neutral-700 hover:border-[#D4AF37]/50 text-xs font-bold text-neutral-100 flex items-center gap-1 shrink-0 cursor-pointer"
+            className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] hover:border-[#D4AF37]/50 text-xs font-bold text-[#171717] dark:text-neutral-100 flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <span>Drills</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -137,7 +137,7 @@ export default function MobileDashboardStrip({
               } catch {}
               navigate("daily-plan");
             }}
-            className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition cursor-pointer"
+            className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current shrink-0" />
             <span className="whitespace-nowrap">Start Workout</span>
@@ -146,7 +146,7 @@ export default function MobileDashboardStrip({
           <button
             type="button"
             onClick={() => navigate("progress-tracker")}
-            className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#18181D] hover:bg-neutral-800 text-white border border-neutral-700 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
+            className="min-h-[46px] px-3 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-white border border-[#E5E5E5] dark:border-[#303030] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-[0.98] transition cursor-pointer"
           >
             <Activity className="w-4 h-4 text-[#D4AF37] shrink-0" />
             <span className="whitespace-nowrap">Log Progress</span>
@@ -155,16 +155,16 @@ export default function MobileDashboardStrip({
       </div>
 
       {/* Single Active Day Bar */}
-      <div className="bg-[#121216] rounded-2xl p-3 border border-neutral-800 shadow-2xs flex items-center justify-between gap-2">
+      <div className="bg-white dark:bg-[#1C1C1C] rounded-2xl p-3 border border-[#E5E5E5] dark:border-[#303030] shadow-2xs flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#E53935] text-white flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[#E10600] text-white flex items-center justify-center shrink-0">
             <CalendarCheck className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] font-black uppercase tracking-wider text-[#D4AF37] block">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#B58F1D] dark:text-[#D4AF37] block">
               {selectedDayInfo?.isToday ? "Today's Focus" : "Selected Day"}
             </span>
-            <span className="text-xs font-bold text-white truncate block tabular-nums">
+            <span className="text-xs font-bold text-[#171717] dark:text-white truncate block tabular-nums">
               {selectedDayInfo?.label} {selectedDayInfo?.dateNum} ·{" "}
               {selectedDayInfo?.loggedCount
                 ? `${selectedDayInfo.loggedCount} session${selectedDayInfo.loggedCount > 1 ? "s" : ""}`
@@ -183,7 +183,7 @@ export default function MobileDashboardStrip({
               if (weekDays[prevIdx]) setSelectedDayKey(weekDays[prevIdx].key);
             }}
             aria-label="Previous day"
-            className="min-h-[36px] min-w-[36px] rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-neutral-200 flex items-center justify-center cursor-pointer"
+            className="min-h-[40px] min-w-[40px] rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold text-[#171717] dark:text-neutral-200 flex items-center justify-center cursor-pointer"
           >
             ←
           </button>
@@ -196,7 +196,7 @@ export default function MobileDashboardStrip({
               if (weekDays[nextIdx]) setSelectedDayKey(weekDays[nextIdx].key);
             }}
             aria-label="Next day"
-            className="min-h-[36px] min-w-[36px] rounded-xl bg-[#E53935] text-xs font-bold text-white flex items-center justify-center cursor-pointer"
+            className="min-h-[40px] min-w-[40px] rounded-xl bg-[#E10600] text-xs font-bold text-white flex items-center justify-center cursor-pointer"
           >
             →
           </button>
@@ -208,16 +208,16 @@ export default function MobileDashboardStrip({
         <button
           type="button"
           onClick={() => navigate("progress-tracker")}
-          className="bg-[#121216] rounded-2xl p-3 border border-neutral-800 hover:border-neutral-700 text-left space-y-1 active:scale-[0.98] transition cursor-pointer"
+          className="bg-white dark:bg-[#1C1C1C] rounded-2xl p-3 border border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600]/40 text-left space-y-1 active:scale-[0.98] transition cursor-pointer"
         >
-          <div className="flex items-center justify-between text-neutral-400">
+          <div className="flex items-center justify-between text-[#666666] dark:text-[#BDBDBD]">
             <span className="text-[10px] font-bold uppercase tracking-wider">Steps</span>
-            <Footprints className="w-3.5 h-3.5 text-[#E53935]" />
+            <Footprints className="w-3.5 h-3.5 text-[#E10600]" />
           </div>
-          <div className="text-base font-black text-white tabular-nums leading-tight">
+          <div className="text-base font-black text-[#171717] dark:text-white tabular-nums leading-tight">
             {healthData.steps.toLocaleString()}
           </div>
-          <div className="text-[10px] text-neutral-400 tabular-nums">
+          <div className="text-[10px] text-[#666666] dark:text-[#BDBDBD] tabular-nums">
             Goal {(healthData.stepGoal / 1000).toFixed(0)}k
           </div>
         </button>
@@ -225,16 +225,16 @@ export default function MobileDashboardStrip({
         <button
           type="button"
           onClick={() => navigate("progress-tracker")}
-          className="bg-[#121216] rounded-2xl p-3 border border-neutral-800 hover:border-neutral-700 text-left space-y-1 active:scale-[0.98] transition cursor-pointer"
+          className="bg-white dark:bg-[#1C1C1C] rounded-2xl p-3 border border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600]/40 text-left space-y-1 active:scale-[0.98] transition cursor-pointer"
         >
-          <div className="flex items-center justify-between text-neutral-400">
+          <div className="flex items-center justify-between text-[#666666] dark:text-[#BDBDBD]">
             <span className="text-[10px] font-bold uppercase tracking-wider">Burn</span>
             <Flame className="w-3.5 h-3.5 text-[#D4AF37]" />
           </div>
-          <div className="text-base font-black text-white tabular-nums leading-tight">
+          <div className="text-base font-black text-[#171717] dark:text-white tabular-nums leading-tight">
             {healthData.activeCalories}
           </div>
-          <div className="text-[10px] text-neutral-400 tabular-nums">
+          <div className="text-[10px] text-[#666666] dark:text-[#BDBDBD] tabular-nums">
             kcal active
           </div>
         </button>
@@ -242,16 +242,16 @@ export default function MobileDashboardStrip({
         <button
           type="button"
           onClick={() => navigate("daily-plan")}
-          className="bg-[#121216] rounded-2xl p-3 border border-neutral-800 hover:border-neutral-700 text-left space-y-1 active:scale-[0.98] transition cursor-pointer"
+          className="bg-white dark:bg-[#1C1C1C] rounded-2xl p-3 border border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600]/40 text-left space-y-1 active:scale-[0.98] transition cursor-pointer"
         >
-          <div className="flex items-center justify-between text-neutral-400">
+          <div className="flex items-center justify-between text-[#666666] dark:text-[#BDBDBD]">
             <span className="text-[10px] font-bold uppercase tracking-wider">Drills</span>
-            <Dumbbell className="w-3.5 h-3.5 text-[#E53935]" />
+            <Dumbbell className="w-3.5 h-3.5 text-[#E10600]" />
           </div>
-          <div className="text-base font-black text-white tabular-nums leading-tight">
+          <div className="text-base font-black text-[#171717] dark:text-white tabular-nums leading-tight">
             {activityLogs.length}
           </div>
-          <div className="text-[10px] text-neutral-400 tabular-nums">
+          <div className="text-[10px] text-[#666666] dark:text-[#BDBDBD] tabular-nums">
             logged total
           </div>
         </button>

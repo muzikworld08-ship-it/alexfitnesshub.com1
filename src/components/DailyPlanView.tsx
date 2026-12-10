@@ -522,7 +522,7 @@ export default function DailyPlanView() {
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-transparent text-white">
-        <GymPageBackdrop />
+        <GymPageBackdrop tone="obsidian" />
       
       {/* Persistent sub-navigation tabs */}
       <PersistentDashboardTabs />

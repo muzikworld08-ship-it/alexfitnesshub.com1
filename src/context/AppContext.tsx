@@ -22,6 +22,15 @@ import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isI
 import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
 import { signInWithNativeGoogle, signInWithNativeApple, signOutNative } from "../platform/nativeAuth";
 import { purchaseNativePlan, restoreNativeIapPurchases, type NativeBillingPlan } from "../platform/nativeBilling";
+import {
+  ThemePreference,
+  ResolvedTheme,
+  getStoredThemePreference,
+  getSystemResolvedTheme,
+  resolveTheme,
+  applyResolvedThemeToDocument,
+  isValidThemePreference
+} from "../utils/themeManager";
 import { 
   UserProfile, 
   SavedWorkout, 
@@ -207,7 +216,10 @@ interface AppContextType {
   user: UserProfile | null;
   loading: boolean;
   theme: "light" | "dark";
-  setTheme: (t: "light" | "dark") => void;
+  themeMode: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  setTheme: (t: "light" | "dark" | ThemePreference) => void;
+  setThemeMode: (mode: ThemePreference) => void;
   savedWorkouts: string[];
   activityLogs: ActivityLog[];
   weightLogs: WeightGoalLog[];
@@ -646,10 +658,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const user = userState;
   const [loading, setLoading] = useState(false);
-  const [theme, setThemeState] = useState<"light" | "dark">("light");
-  const setTheme = (t: "light" | "dark") => {
-    // Completely locked to light theme
-  };
+  const [themeMode, setThemeModeState] = useState<ThemePreference>(() => getStoredThemePreference());
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemResolvedTheme());
+  const resolvedTheme: ResolvedTheme = resolveTheme(themeMode, systemTheme);
+  const theme = resolvedTheme;
+  const hasExplicitThemeChangeRef = React.useRef(false);
   const [savedWorkouts, setSavedWorkouts] = useState<string[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [weightLogs, setWeightLogs] = useState<WeightGoalLog[]>([]);
@@ -1026,15 +1039,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [user?.role, user?.email]);
 
 
-  // Apply visual theme to document body
+  // Live OS prefers-color-scheme listener & DOM theme synchronization
   useEffect(() => {
-    const root = window.document.documentElement;
-    root.classList.remove("dark");
-    root.setAttribute("data-theme", "light");
-    try {
-      localStorage.setItem("fit_theme", "light");
-    } catch (e) {}
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleMediaChange = (e?: MediaQueryListEvent) => {
+      const nextSys: ResolvedTheme = (e ? e.matches : mq.matches) ? "dark" : "light";
+      setSystemTheme(nextSys);
+    };
+    handleMediaChange();
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", handleMediaChange);
+      return () => mq.removeEventListener("change", handleMediaChange);
+    }
+    if (typeof (mq as any).addListener === "function") {
+      (mq as any).addListener(handleMediaChange);
+      return () => (mq as any).removeListener(handleMediaChange);
+    }
   }, []);
+
+  useEffect(() => {
+    applyResolvedThemeToDocument(resolvedTheme, themeMode);
+  }, [resolvedTheme, themeMode]);
+
+  // Hydrate themePreference from authenticated user's Firestore profile when available
+  useEffect(() => {
+    const cloudPref = user?.themePreference;
+    if (user?.uid && isValidThemePreference(cloudPref) && !hasExplicitThemeChangeRef.current) {
+      setThemeModeState(cloudPref);
+    }
+  }, [user?.uid, user?.themePreference]);
 
   // Fetch and sync custom exercise overrides from Firestore and local Express server JSON file
   useEffect(() => {
@@ -2843,12 +2877,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log("[AppContext] Executing comprehensive settings reset while strictly preserving user data and history...");
       
-      // 1. Reset theme to pristine light mode
+      // 1. Reset theme back to automatic System Default
       try {
-        const root = window.document.documentElement;
-        root.classList.remove("dark");
-        root.setAttribute("data-theme", "light");
-        localStorage.setItem("fit_theme", "light");
+        hasExplicitThemeChangeRef.current = true;
+        setThemeModeState("system");
+        applyResolvedThemeToDocument(resolveTheme("system", getSystemResolvedTheme()), "system");
+        if (auth?.currentUser?.uid && !isMockFirebase) {
+          safeFirestoreSetDoc(doc(db, "users", auth.currentUser.uid), { themePreference: "system" }, { merge: true });
+        }
       } catch (e) {}
 
       // 2. Reset workout library search filters to fresh defaults
@@ -4748,9 +4784,25 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     }
   };
 
-  function setThemeAction(t: "light" | "dark") {
-    // Locked to light mode
-  }
+  const setThemeModeAction = useCallback((nextMode: ThemePreference) => {
+    const normalized: ThemePreference = isValidThemePreference(nextMode) ? nextMode : "system";
+    hasExplicitThemeChangeRef.current = true;
+    setThemeModeState(normalized);
+    const nextResolved = resolveTheme(normalized, getSystemResolvedTheme());
+    applyResolvedThemeToDocument(nextResolved, normalized);
+
+    if (auth?.currentUser?.uid && !isMockFirebase) {
+      safeFirestoreSetDoc(
+        doc(db, "users", auth.currentUser.uid),
+        { themePreference: normalized },
+        { merge: true }
+      ).catch(() => {});
+    }
+  }, []);
+
+  const setThemeAction = useCallback((t: "light" | "dark" | ThemePreference) => {
+    setThemeModeAction(isValidThemePreference(t) ? t : "system");
+  }, [setThemeModeAction]);
 
   // --- SEED SECTIONS ---
   const loadLocalCommunitySeed = () => {
@@ -6179,7 +6231,10 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     user,
     loading,
     theme,
+    themeMode,
+    resolvedTheme,
     setTheme: setThemeAction,
+    setThemeMode: setThemeModeAction,
     currentView,
     setView,
     goBack,
@@ -6285,7 +6340,10 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     user,
     loading,
     theme,
+    themeMode,
+    resolvedTheme,
     setThemeAction,
+    setThemeModeAction,
     currentView,
     setView,
     savedWorkouts,

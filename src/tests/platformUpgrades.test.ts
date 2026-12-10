@@ -140,15 +140,26 @@ test("Workout challenges and programs auto-focus and scroll directly to stopped 
 });
 
 test("GymBackgroundStage uses -z-10 behind App isolate root and never paints over SequentialWorkoutPlayer", () => {
+  const brandingSrc = fs.readFileSync(path.join(process.cwd(), "src/constants/branding.ts"), "utf8");
   const stageSrc = fs.readFileSync(path.join(process.cwd(), "src/components/GymBackgroundStage.tsx"), "utf8");
   const appSrc = fs.readFileSync(path.join(process.cwd(), "src/App.tsx"), "utf8");
   const playerSrc = fs.readFileSync(path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"), "utf8");
+  const themeSrc = fs.readFileSync(path.join(process.cwd(), "src/utils/themeManager.ts"), "utf8");
 
-  assert.match(stageSrc, /IMG_20261209_125521_871_f7e3ffd0\.jpg/);
+  assert.match(brandingSrc, /ALEXFITNESSHUB__No_Excuses__Just_Results_955eadd3\.png/);
+  assert.match(brandingSrc, /IMG_20261209_125521_871_f7e3ffd0\.jpg/);
+  assert.match(brandingSrc, /5825710837803454834__1__02d764fd\.jpg/);
+
+  assert.match(stageSrc, /OFFICIAL_GYM_BG_URL/);
+  assert.match(stageSrc, /OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL/);
+  assert.match(stageSrc, /tone\?: "adaptive" \| "obsidian"/);
   assert.match(stageSrc, /fixed inset-0 -z-10 pointer-events-none/);
   assert.doesNotMatch(stageSrc, /fixed inset-0 z-0/);
+
   assert.match(appSrc, /relative isolate min-h-screen/);
-  assert.match(playerSrc, /relative z-10 bg-neutral-950/);
+  assert.match(appSrc, /<AppLoader/);
+  assert.match(playerSrc, /relative z-10[^\n]*dark:bg-neutral-950/);
+  assert.match(themeSrc, /return "dark"/);
 
   const integratedViews = [
     "src/components/PageHero.tsx",

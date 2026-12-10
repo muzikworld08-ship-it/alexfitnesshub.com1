@@ -239,7 +239,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       subtitle: "Open your active daily schedule and drills",
       icon: Dumbbell,
       target: "daily-plan",
-      accentClass: "bg-[#E53935] text-white"
+      accentClass: "bg-[#E10600] text-white"
     },
     {
       id: "quick-progress",
@@ -247,7 +247,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       subtitle: "Record sessions, weigh-ins, and Apple Health sync",
       icon: Activity,
       target: "progress-tracker",
-      accentClass: "bg-[#18181D] border border-neutral-700 text-[#D4AF37]"
+      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#D4AF37]"
     },
     {
       id: "quick-nutrition",
@@ -255,7 +255,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       subtitle: "Analyze food photos and daily protein targets",
       icon: Apple,
       target: "nutrition",
-      accentClass: "bg-[#18181D] border border-neutral-700 text-white"
+      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white"
     },
     {
       id: "quick-coach",
@@ -263,7 +263,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       subtitle: "Get form, recovery, and macro adjustments",
       icon: Sparkles,
       target: "coach",
-      accentClass: "bg-[#18181D] border border-neutral-700 text-[#E53935]"
+      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#E10600]"
     },
     {
       id: "quick-challenges",
@@ -271,7 +271,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       subtitle: "Browse structured strength and shred programs",
       icon: Flame,
       target: "challenges",
-      accentClass: "bg-[#18181D] border border-neutral-700 text-[#D4AF37]"
+      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#D4AF37]"
     }
   ];
 
@@ -295,36 +295,36 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
             }}
             aria-label={isQuickSheetOpen ? "Close quick actions" : "Open quick workout actions"}
             aria-expanded={isQuickSheetOpen}
-            className={`pointer-events-auto absolute -top-14 right-1 w-12 h-12 rounded-full flex items-center justify-center shadow-[0_8px_22px_rgba(229,57,53,0.45)] border border-white/20 transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E53935] cursor-pointer ${
+            className={`pointer-events-auto absolute -top-14 right-1 w-12 h-12 rounded-full flex items-center justify-center shadow-[0_8px_22px_rgba(225,6,0,0.4)] border border-white/25 transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E10600] cursor-pointer ${
               isQuickSheetOpen
-                ? "bg-[#18181D] text-[#D4AF37] rotate-45"
-                : "bg-[#E53935] hover:bg-[#C62828] text-white"
+                ? "bg-[#171717] dark:bg-[#1C1C1C] text-[#D4AF37] rotate-45"
+                : "bg-[#E10600] hover:bg-[#B80500] text-white"
             }`}
           >
             <Plus className="w-5 h-5 stroke-[2.5]" />
           </button>
 
-          {/* Dark Charcoal Floating Navigation Bar */}
-          <div className="pointer-events-auto bg-[#121216]/95 backdrop-blur-md border border-neutral-800 rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.65)] px-1.5 h-[56px] grid grid-cols-5 items-center">
+          {/* Adaptive Light/Dark Floating Navigation Bar */}
+          <div className="pointer-events-auto bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md border border-[#E5E5E5] dark:border-[#303030] rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.65)] px-1.5 h-[56px] grid grid-cols-5 items-center transition-colors">
             {/* 1. Home */}
             <button
               type="button"
               onClick={() => navigateTo("home")}
               aria-current={activeTabId === "home" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer"
+              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
             >
               <Home
                 className={`w-[19px] h-[19px] transition-colors ${
                   activeTabId === "home"
-                    ? "text-[#E53935] fill-[#E53935]/15"
-                    : "text-neutral-400"
+                    ? "text-[#E10600] fill-[#E10600]/15"
+                    : "text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               />
               <span
                 className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
                   activeTabId === "home"
-                    ? "font-bold text-[#E53935]"
-                    : "font-medium text-neutral-400"
+                    ? "font-bold text-[#E10600]"
+                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               >
                 Home
@@ -336,18 +336,18 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
               type="button"
               onClick={() => navigateTo("community")}
               aria-current={activeTabId === "feed" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer"
+              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
             >
               <LayoutList
                 className={`w-[19px] h-[19px] transition-colors ${
-                  activeTabId === "feed" ? "text-[#E53935]" : "text-neutral-400"
+                  activeTabId === "feed" ? "text-[#E10600]" : "text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               />
               <span
                 className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
                   activeTabId === "feed"
-                    ? "font-bold text-[#E53935]"
-                    : "font-medium text-neutral-400"
+                    ? "font-bold text-[#E10600]"
+                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               >
                 Feed
@@ -359,20 +359,20 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
               type="button"
               onClick={() => navigateTo("library")}
               aria-current={activeTabId === "workouts" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer"
+              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
             >
               <PlayCircle
                 className={`w-[19px] h-[19px] transition-colors ${
                   activeTabId === "workouts"
-                    ? "text-[#E53935] fill-[#E53935]/15"
-                    : "text-neutral-400"
+                    ? "text-[#E10600] fill-[#E10600]/15"
+                    : "text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               />
               <span
                 className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
                   activeTabId === "workouts"
-                    ? "font-bold text-[#E53935]"
-                    : "font-medium text-neutral-400"
+                    ? "font-bold text-[#E10600]"
+                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               >
                 Workouts
@@ -384,20 +384,20 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
               type="button"
               onClick={() => navigateTo("challenges")}
               aria-current={activeTabId === "challenges" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer"
+              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
             >
               <Trophy
                 className={`w-[19px] h-[19px] transition-colors ${
                   activeTabId === "challenges"
-                    ? "text-[#D4AF37] fill-[#D4AF37]/15"
-                    : "text-neutral-400"
+                    ? "text-[#B58F1D] dark:text-[#D4AF37] fill-[#D4AF37]/15"
+                    : "text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               />
               <span
                 className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
                   activeTabId === "challenges"
-                    ? "font-bold text-[#D4AF37]"
-                    : "font-medium text-neutral-400"
+                    ? "font-bold text-[#B58F1D] dark:text-[#D4AF37]"
+                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               >
                 Challenges
@@ -409,7 +409,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
               type="button"
               onClick={() => navigateTo(user ? "dashboard" : "login")}
               aria-current={activeTabId === "profile" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer"
+              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
             >
               {user?.photoURL && user.photoURL.trim() !== "" ? (
                 <img
@@ -418,16 +418,16 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
                   referrerPolicy="no-referrer"
                   className={`w-5 h-5 rounded-full object-cover border ${
                     activeTabId === "profile"
-                      ? "border-[#E53935] ring-2 ring-[#E53935]/30"
-                      : "border-neutral-600"
+                      ? "border-[#E10600] ring-2 ring-[#E10600]/30"
+                      : "border-[#E5E5E5] dark:border-neutral-600"
                   }`}
                 />
               ) : user ? (
                 <span
                   className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${
                     activeTabId === "profile"
-                      ? "bg-[#E53935] text-white"
-                      : "bg-neutral-800 text-white border border-neutral-700"
+                      ? "bg-[#E10600] text-white"
+                      : "bg-[#F7F7F7] dark:bg-neutral-800 text-[#171717] dark:text-white border border-[#E5E5E5] dark:border-neutral-700"
                   }`}
                 >
                   {(user.displayName || user.email || "A").charAt(0).toUpperCase()}
@@ -435,15 +435,15 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
               ) : (
                 <UserIcon
                   className={`w-[19px] h-[19px] transition-colors ${
-                    activeTabId === "profile" ? "text-[#E53935]" : "text-neutral-400"
+                    activeTabId === "profile" ? "text-[#E10600]" : "text-[#666666] dark:text-[#BDBDBD]"
                   }`}
                 />
               )}
               <span
                 className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
                   activeTabId === "profile"
-                    ? "font-bold text-[#E53935]"
-                    : "font-medium text-neutral-400"
+                    ? "font-bold text-[#E10600]"
+                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
                 }`}
               >
                 {user ? "Profile" : "Sign In"}
@@ -463,7 +463,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16 }}
               onClick={() => setIsQuickSheetOpen(false)}
-              className="absolute inset-0 bg-black/75 backdrop-blur-xs"
+              className="absolute inset-0 bg-black/70 backdrop-blur-xs"
             />
             <motion.div
               initial={{ y: "100%" }}
@@ -473,20 +473,20 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
               role="dialog"
               aria-modal="true"
               aria-label="Quick Workout Actions"
-              className="relative w-full bg-[#121216] text-white rounded-t-3xl border-t border-neutral-800 shadow-2xl px-4 pt-2"
+              className="relative w-full bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-white rounded-t-3xl border-t border-[#E5E5E5] dark:border-[#303030] shadow-2xl px-4 pt-2"
               style={{
                 paddingBottom: "max(1.5rem, env(safe-area-inset-bottom, 1.5rem))"
               }}
             >
               {/* Centered Drag Handle */}
-              <div className="w-10 h-1.5 bg-neutral-700 rounded-full mx-auto my-2.5" />
+              <div className="w-10 h-1.5 bg-neutral-300 dark:bg-neutral-700 rounded-full mx-auto my-2.5" />
 
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] dark:border-[#303030]">
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">
+                  <h3 className="text-base font-bold text-[#171717] dark:text-white tracking-tight">
                     Quick Training Actions
                   </h3>
-                  <p className="text-xs text-neutral-400">
+                  <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
                     Jump straight into a workout, nutrition check, or metric log
                   </p>
                 </div>
@@ -494,13 +494,13 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
                   type="button"
                   onClick={() => setIsQuickSheetOpen(false)}
                   aria-label="Close quick actions"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="py-2 divide-y divide-neutral-800/80">
+              <div className="py-2 divide-y divide-[#E5E5E5] dark:divide-[#303030]">
                 {quickActions.map((action) => {
                   const Icon = action.icon;
                   return (
@@ -515,7 +515,7 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
                         }
                         navigateTo(action.target);
                       }}
-                      className="w-full min-h-[58px] py-2.5 px-2 flex items-center gap-3.5 text-left rounded-xl hover:bg-[#18181D] active:scale-[0.99] transition cursor-pointer"
+                      className="w-full min-h-[58px] py-2.5 px-2 flex items-center gap-3.5 text-left rounded-xl hover:bg-[#F7F7F7] dark:hover:bg-[#242424] active:scale-[0.99] transition cursor-pointer"
                     >
                       <span
                         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${action.accentClass}`}
@@ -523,14 +523,14 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
                         <Icon className="w-5 h-5" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-white truncate">
+                        <span className="block text-sm font-bold text-[#171717] dark:text-white truncate">
                           {action.title}
                         </span>
-                        <span className="block text-xs text-neutral-400 truncate">
+                        <span className="block text-xs text-[#666666] dark:text-[#BDBDBD] truncate">
                           {action.subtitle}
                         </span>
                       </span>
-                      <ChevronRight className="w-4 h-4 text-neutral-500 shrink-0" />
+                      <ChevronRight className="w-4 h-4 text-[#666666] dark:text-neutral-500 shrink-0" />
                     </button>
                   );
                 })}

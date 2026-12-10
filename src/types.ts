@@ -54,6 +54,7 @@ export interface UserProfile {
   status?: string;
   isBlocked?: boolean;
   isActive?: boolean;
+  themePreference?: "system" | "light" | "dark";
   workoutReminderSchedule?: WorkoutReminderSchedule;
 }
 

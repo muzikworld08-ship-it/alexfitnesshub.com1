@@ -12,6 +12,10 @@ import SocialLinksBar from "./components/SocialLinksBar";
 import { BRAND_CONTACTS } from "./constants/socialLinks";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
 import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove } from "./utils/iosCompat";
+import AppLoader from "./components/AppLoader";
+import Logo from "./components/Logo";
+import { usePullToRefresh } from "./hooks/usePullToRefresh";
+import { RefreshCw } from "lucide-react";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
 const TestimonialPopup = lazyWithRetry(() => import("./components/TestimonialPopup").then(m => ({ default: m.TestimonialPopup })), "TestimonialPopup");
@@ -112,8 +116,8 @@ function FitnessAppContent() {
       return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6 mt-4">
           <div className="space-y-2 pb-4">
-            <div className="h-6 w-48 rounded bg-neutral-800 animate-pulse" />
-            <div className="h-4 w-96 rounded bg-neutral-800 animate-pulse" />
+            <div className="h-6 w-48 rounded bg-[#E5E5E5] dark:bg-[#262626] animate-pulse" />
+            <div className="h-4 w-96 max-w-full rounded bg-[#E5E5E5] dark:bg-[#262626] animate-pulse" />
           </div>
           <CardGridSkeleton count={3} />
         </div>
@@ -123,8 +127,8 @@ function FitnessAppContent() {
       return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6 mt-4">
           <div className="space-y-2 pb-4">
-            <div className="h-6 w-48 rounded bg-neutral-800 animate-pulse" />
-            <div className="h-4 w-96 rounded bg-neutral-800 animate-pulse" />
+            <div className="h-6 w-48 rounded bg-[#E5E5E5] dark:bg-[#262626] animate-pulse" />
+            <div className="h-4 w-96 max-w-full rounded bg-[#E5E5E5] dark:bg-[#262626] animate-pulse" />
           </div>
           <ListSkeleton count={4} />
         </div>
@@ -137,15 +141,55 @@ function FitnessAppContent() {
     );
   };
 
-  // Instantly enforce ALEXFITNESSHUB obsidian dark theme on initial render
-  React.useLayoutEffect(() => {
-    try {
-      const root = window.document.documentElement;
-      root.classList.add("dark");
-      root.setAttribute("data-theme", "dark");
-      localStorage.setItem("fit_theme", "dark");
-    } catch (e) {}
-  }, []);
+  // AppLoader controls initial boot splash (min 800ms), auth restoration, and major program transitions
+  const MAJOR_PROGRAM_VIEWS = React.useMemo(
+    () =>
+      new Set([
+        "challenges",
+        "immortal-90",
+        "immortal_90",
+        "90-day-immortal",
+        "90_day_immortal",
+        "home-workout-challenge",
+        "180-day-challenge",
+        "home-challenge",
+        "women-confidence",
+        "belly-fat-shred",
+        "lifestyle-academy",
+        "daily-plan",
+        "admin",
+      ]),
+    []
+  );
+  const [isInitialBootLoader, setIsInitialBootLoader] = useState(true);
+  const [isRouteTransitionLoader, setIsRouteTransitionLoader] = useState(false);
+  const prevMajorViewRef = React.useRef<string>(currentView);
+
+  useEffect(() => {
+    if (!loading) {
+      setIsInitialBootLoader(false);
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const prev = prevMajorViewRef.current;
+    prevMajorViewRef.current = currentView;
+    if (prev !== currentView && MAJOR_PROGRAM_VIEWS.has(currentView)) {
+      setIsRouteTransitionLoader(true);
+      const timer = window.setTimeout(() => {
+        setIsRouteTransitionLoader(false);
+      }, 150);
+      return () => window.clearTimeout(timer);
+    }
+  }, [currentView, MAJOR_PROGRAM_VIEWS]);
+
+  const { pullDistance, isRefreshing } = usePullToRefresh({
+    enabled: currentView !== "admin",
+    onRefresh: () => {
+      window.dispatchEvent(new CustomEvent("afh:pull-refresh", { detail: { view: currentView } }));
+      preloadCriticalFitnessAssets();
+    },
+  });
 
   // Warm critical media cache after initial 2s boot window
   React.useEffect(() => {
@@ -507,41 +551,39 @@ function FitnessAppContent() {
 
   if (isBlockedUser) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#090d16] text-white p-6 font-sans select-none">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white p-6 font-sans select-none">
         <div
-          className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl text-center space-y-6 animate-scale-in"
+          className="w-full max-w-md bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl p-8 shadow-2xl text-center space-y-6 animate-scale-in"
         >
-          <div className="mx-auto w-16 h-16 rounded-full bg-red-950/50 border border-red-500/30 flex items-center justify-center">
-            <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
+          <div className="flex justify-center">
+            <Logo size="md" showFullEmblemOnly />
           </div>
           
           <div className="space-y-2">
-            <h2 className="text-2xl font-bold font-display tracking-tight text-red-500 uppercase">Account Suspended</h2>
-            <p className="text-sm text-slate-400 leading-relaxed">
+            <h2 className="text-2xl font-bold font-display tracking-tight text-[#E10600] uppercase">Account Suspended</h2>
+            <p className="text-sm text-[#666666] dark:text-slate-400 leading-relaxed">
               Your AlexFitnessHub Athlete profile has been suspended by an administrator. Access to workouts, AI calibration, and community channels is currently restricted.
             </p>
           </div>
 
-          <div className="h-[1px] bg-slate-800 w-full" />
+          <div className="h-[1px] bg-[#E5E5E5] dark:bg-slate-800 w-full" />
 
           <div className="space-y-4 text-left">
-            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Coach Alex Support Desk</h3>
+            <h3 className="text-xs font-bold text-[#666666] dark:text-slate-400 uppercase tracking-wider">Coach Alex Support Desk</h3>
             
             <div className="space-y-3">
               <a 
                 href="mailto:alexfitnesshub@gmail.com" 
-                className="flex items-center gap-3 p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-red-500/30 hover:bg-slate-900 transition-all duration-200"
+                className="flex items-center gap-3 p-3 rounded-lg bg-[#F7F7F7] dark:bg-slate-950 border border-[#E5E5E5] dark:border-slate-800 hover:border-red-500/30 hover:bg-[#EFEFEF] dark:hover:bg-slate-900 transition-all duration-200"
               >
-                <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                  <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-[#E5E5E5] dark:border-slate-800">
+                  <svg className="w-4 h-4 text-[#666666] dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                   </svg>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Email Address</div>
-                  <div className="text-xs font-mono text-slate-200">alexfitnesshub@gmail.com</div>
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-[#666666] dark:text-slate-500">Email Address</div>
+                  <div className="text-xs font-mono text-[#171717] dark:text-slate-200">alexfitnesshub@gmail.com</div>
                 </div>
               </a>
 
@@ -549,36 +591,36 @@ function FitnessAppContent() {
                 href={BRAND_CONTACTS.whatsapp.url} 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-emerald-500/30 hover:bg-slate-900 transition-all duration-200"
+                className="flex items-center gap-3 p-3 rounded-lg bg-[#F7F7F7] dark:bg-slate-950 border border-[#E5E5E5] dark:border-slate-800 hover:border-emerald-500/30 hover:bg-[#EFEFEF] dark:hover:bg-slate-900 transition-all duration-200"
               >
-                <div className="p-2 rounded bg-slate-900 border border-slate-800">
+                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-[#E5E5E5] dark:border-slate-800">
                   <svg className="w-4 h-4 text-emerald-500" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.746.953 3.71 1.458 5.705 1.459h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
                   </svg>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">WhatsApp Desktop / Mobile</div>
-                  <div className="text-xs font-mono text-slate-200">{BRAND_CONTACTS.whatsapp.formatted}</div>
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-[#666666] dark:text-slate-500">WhatsApp Desktop / Mobile</div>
+                  <div className="text-xs font-mono text-[#171717] dark:text-slate-200">{BRAND_CONTACTS.whatsapp.formatted}</div>
                 </div>
               </a>
 
               <div 
-                className="flex items-center gap-3 p-3 rounded-lg bg-slate-950 border border-slate-800"
+                className="flex items-center gap-3 p-3 rounded-lg bg-[#F7F7F7] dark:bg-slate-950 border border-[#E5E5E5] dark:border-slate-800"
               >
-                <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                  <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="p-2 rounded bg-white dark:bg-slate-900 border border-[#E5E5E5] dark:border-slate-800">
+                  <svg className="w-4 h-4 text-[#666666] dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                   </svg>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Phone Hotline</div>
-                  <div className="text-xs font-mono text-slate-200">{BRAND_CONTACTS.whatsapp.formatted}</div>
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-[#666666] dark:text-slate-500">Phone Hotline</div>
+                  <div className="text-xs font-mono text-[#171717] dark:text-slate-200">{BRAND_CONTACTS.whatsapp.formatted}</div>
                 </div>
               </div>
 
               <div className="pt-2">
-                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-500 block mb-2">Connect (@alex.fitnesshub)</span>
-                <SocialLinksBar variant="dark" />
+                <span className="text-[10px] uppercase tracking-wider font-bold text-[#666666] dark:text-slate-500 block mb-2">Connect (@alex.fitnesshub)</span>
+                <SocialLinksBar />
               </div>
 
             </div>
@@ -606,19 +648,17 @@ function FitnessAppContent() {
 
   if (authDatabaseError) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#090d16] text-[#F8FAFC] p-6 font-sans">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white p-6 font-sans">
         <div
-          className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl text-center space-y-6 animate-scale-in"
+          className="w-full max-w-md bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl p-8 shadow-2xl text-center space-y-6 animate-scale-in"
         >
-          <div className="mx-auto w-16 h-16 rounded-full bg-amber-950/50 border border-amber-500/30 flex items-center justify-center">
-            <svg className="w-8 h-8 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
+          <div className="flex justify-center">
+            <Logo size="md" showFullEmblemOnly />
           </div>
           
           <div className="space-y-2">
-            <h2 className="text-2xl font-bold font-display tracking-tight text-amber-500 uppercase">Database Error</h2>
-            <p className="text-sm text-slate-400 leading-relaxed">
+            <h2 className="text-2xl font-bold font-display tracking-tight text-[#E10600] uppercase">Connection Notice</h2>
+            <p className="text-sm text-[#666666] dark:text-slate-400 leading-relaxed">
               {authDatabaseError}
             </p>
           </div>
@@ -628,7 +668,7 @@ function FitnessAppContent() {
               onClick={() => {
                 setAuthDatabaseError(null);
               }}
-              className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold transition-all duration-200"
+              className="flex-1 py-3 bg-[#171717] dark:bg-slate-800 hover:bg-neutral-800 dark:hover:bg-slate-700 text-white rounded-xl font-bold transition-all duration-200"
             >
               Continue Offline
             </button>
@@ -647,7 +687,30 @@ function FitnessAppContent() {
   }
 
   return (
-    <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-black text-white transition-colors duration-200">
+    <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white transition-colors duration-200">
+      <AppLoader
+        visible={isInitialBootLoader || loading || isRouteTransitionLoader}
+        message={
+          loading
+            ? "Restoring your athlete profile..."
+            : isRouteTransitionLoader
+              ? "Loading program session..."
+              : "Preparing AlexFitnessHub..."
+        }
+      />
+
+      {(pullDistance > 10 || isRefreshing) && (
+        <div
+          aria-hidden="true"
+          className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] shadow-lg text-xs font-bold text-[#171717] dark:text-white"
+          style={{
+            top: `calc(var(--afh-header-h, 3.5rem) + env(safe-area-inset-top, 0px) + ${Math.round(Math.min(24, pullDistance * 0.35))}px)`,
+          }}
+        >
+          <RefreshCw className={`w-3.5 h-3.5 text-[#E10600] ${isRefreshing ? "animate-spin" : ""}`} />
+          <span>{isRefreshing ? "Refreshing..." : "Release to refresh"}</span>
+        </div>
+      )}
       
       {/* Dynamic Header Navbar navigation (omitted on admin desk to prevent header collisions and overlapping panels) */}
       {currentView !== "admin" && (

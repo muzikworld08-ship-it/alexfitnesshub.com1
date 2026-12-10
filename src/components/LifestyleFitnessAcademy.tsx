@@ -722,7 +722,7 @@ export default function LifestyleFitnessAcademy() {
 
   return (
     <div id="academy-root-container" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white">
-      <GymPageBackdrop />
+      <GymPageBackdrop tone="obsidian" />
       
       {/* 1. ACADEMY HERO HEADER */}
       <div className="relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-br from-[#121216] via-black to-[#18181D] border border-neutral-800 text-white p-5 sm:p-8 lg:p-12 shadow-2xl mb-8 sm:mb-12 w-full max-w-full">

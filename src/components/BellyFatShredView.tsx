@@ -1804,7 +1804,7 @@ export default function BellyFatShredView() {
 
   return (
     <div className="min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white">
-      <GymPageBackdrop />
+      <GymPageBackdrop tone="obsidian" />
       
       {/* Luxury Header Card with Unobstructed Official Hero Showcase */}
       <div className="max-w-7xl mx-auto mb-8 border rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl relative overflow-hidden w-full max-w-full min-w-0 bg-[#121216] border-neutral-800">

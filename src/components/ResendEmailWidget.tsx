@@ -78,28 +78,28 @@ export default function ResendEmailWidget({
 
   if (compact) {
     return (
-      <div className={`bg-neutral-900/90 border border-neutral-800 rounded-2xl p-4 text-white ${className}`}>
+      <div className={`bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl p-4 text-[#171717] dark:text-white ${className}`}>
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2 text-red-400">
+          <div className="flex items-center gap-2 text-[#E10600]">
             <Mail className="w-4 h-4" />
             <span className="text-xs font-mono font-bold uppercase tracking-wider">
               Resend Email Protocol
             </span>
           </div>
-          <span className="text-[10px] font-mono text-neutral-400 bg-neutral-800 px-2 py-0.5 rounded">
+          <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 bg-[#F7F7F7] dark:bg-neutral-800 px-2 py-0.5 rounded">
             onboarding@resend.dev
           </span>
         </div>
 
         {status === "success" ? (
-          <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-xl p-3 text-center space-y-1">
-            <div className="flex items-center justify-center gap-1.5 text-emerald-400 text-xs font-bold">
+          <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-500/40 rounded-xl p-3 text-center space-y-1">
+            <div className="flex items-center justify-center gap-1.5 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
               <CheckCircle2 className="w-4 h-4" />
               <span>Delivered via Resend!</span>
             </div>
-            <p className="text-[11px] text-neutral-300">{message}</p>
+            <p className="text-[11px] text-[#171717] dark:text-neutral-300">{message}</p>
             {resendId && (
-              <p className="text-[9px] font-mono text-emerald-500/80 truncate">ID: {resendId}</p>
+              <p className="text-[9px] font-mono text-emerald-700 dark:text-emerald-500/80 truncate">ID: {resendId}</p>
             )}
           </div>
         ) : (
@@ -110,12 +110,12 @@ export default function ResendEmailWidget({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter email for daily report..."
-                className="flex-1 bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-red-500 font-mono"
+                className="flex-1 bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-xl px-3 py-2 text-xs text-[#171717] dark:text-white placeholder-[#666666] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E10600] font-mono"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="px-3.5 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0"
+                className="px-3.5 py-2 bg-[#E10600] hover:bg-[#B80500] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0"
               >
                 {loading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -128,7 +128,7 @@ export default function ResendEmailWidget({
               </button>
             </div>
             {status === "error" && (
-              <p className="text-[11px] text-red-400 flex items-center gap-1">
+              <p className="text-[11px] text-[#E10600] flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
                 <span>{message}</span>
               </p>
@@ -140,49 +140,49 @@ export default function ResendEmailWidget({
   }
 
   return (
-    <div className={`bg-gradient-to-br from-neutral-900 via-neutral-900 to-neutral-950 border border-neutral-800 rounded-2xl p-5 text-white shadow-xl ${className}`}>
+    <div className={`bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl p-5 text-[#171717] dark:text-white shadow-sm dark:shadow-xl ${className}`}>
       <div className="flex items-start justify-between gap-4 mb-4">
         <div>
-          <div className="flex items-center gap-2 text-red-400 mb-1">
+          <div className="flex items-center gap-2 text-[#E10600] mb-1">
             <Mail className="w-4 h-4" />
             <span className="text-xs font-mono font-bold uppercase tracking-wider">
               Resend Athlete Notification
             </span>
           </div>
-          <h4 className="text-sm font-bold text-white">
+          <h4 className="text-sm font-bold text-[#171717] dark:text-white">
             Send Day {dayNumber} Completion &amp; Nutrition Rules to Your Inbox
           </h4>
         </div>
         <div className="text-right shrink-0">
-          <span className="text-[10px] font-mono text-neutral-400 bg-neutral-800 px-2 py-0.5 rounded border border-neutral-700">
+          <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 bg-[#F7F7F7] dark:bg-neutral-800 px-2 py-0.5 rounded border border-[#E5E5E5] dark:border-neutral-700">
             Resend API v2
           </span>
         </div>
       </div>
 
-      <div className="text-xs text-neutral-300 leading-relaxed mb-4 space-y-1 bg-neutral-950/60 p-3 rounded-xl border border-neutral-800/80">
-        <div className="flex items-center gap-1.5 text-amber-400 font-bold text-[11px] uppercase tracking-wide">
+      <div className="text-xs text-[#666666] dark:text-neutral-300 leading-relaxed mb-4 space-y-1 bg-[#F7F7F7] dark:bg-[#141414] p-3 rounded-xl border border-[#E5E5E5] dark:border-[#303030]">
+        <div className="flex items-center gap-1.5 text-[#B58F1D] dark:text-amber-400 font-bold text-[11px] uppercase tracking-wide">
           <Sparkles className="w-3 h-3" />
           <span>Included in your email summary:</span>
         </div>
         <p>&bull; Day {dayNumber} training completion receipt &amp; streak count</p>
-        <p>&bull; Coach Alex's strict instructions: <strong className="text-white">Cut out added sugar</strong> &amp; <strong className="text-white">no late-night eating</strong></p>
+        <p>&bull; Coach Alex's strict instructions: <strong className="text-[#171717] dark:text-white">Cut out added sugar</strong> &amp; <strong className="text-[#171717] dark:text-white">no late-night eating</strong></p>
         <p>&bull; Next workout unlock confirmation (ready tomorrow after 5 hours)</p>
       </div>
 
       {status === "success" ? (
-        <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-4 text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400">
+        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-4 text-center space-y-2">
+          <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="w-5 h-5" />
           </div>
-          <p className="text-xs font-bold text-emerald-400">{message}</p>
+          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{message}</p>
           {resendId && (
-            <p className="text-[10px] font-mono text-neutral-400">Resend Message ID: {resendId}</p>
+            <p className="text-[10px] font-mono text-[#666666] dark:text-neutral-400">Resend Message ID: {resendId}</p>
           )}
           <button
             type="button"
             onClick={() => setStatus("idle")}
-            className="text-[11px] text-neutral-400 hover:text-white underline font-mono cursor-pointer"
+            className="text-[11px] text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white underline font-mono cursor-pointer"
           >
             Send to another email
           </button>
@@ -190,7 +190,7 @@ export default function ResendEmailWidget({
       ) : (
         <form onSubmit={handleSendEmail} className="space-y-3">
           <div>
-            <label className="block text-[11px] font-mono text-neutral-400 uppercase tracking-wider mb-1.5">
+            <label className="block text-[11px] font-mono text-[#666666] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
               Recipient Email Address
             </label>
             <input
@@ -198,13 +198,13 @@ export default function ResendEmailWidget({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-red-500 font-mono transition"
+              className="w-full bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-xl px-4 py-2.5 text-xs text-[#171717] dark:text-white placeholder-[#666666] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E10600] font-mono transition"
             />
           </div>
 
           {status === "error" && (
-            <div className="bg-red-950/40 border border-red-500/30 rounded-xl p-3 flex items-start gap-2 text-xs text-red-300">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="bg-red-50 dark:bg-red-950/40 border border-red-500/30 rounded-xl p-3 flex items-start gap-2 text-xs text-[#E10600] dark:text-red-300">
+              <AlertCircle className="w-4 h-4 text-[#E10600] dark:text-red-400 shrink-0 mt-0.5" />
               <span>{message}</span>
             </div>
           )}
@@ -212,7 +212,7 @@ export default function ResendEmailWidget({
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 px-4 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-red-900/30 cursor-pointer"
+            className="w-full py-3 min-h-[44px] px-4 bg-[#E10600] hover:bg-[#B80500] disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-red-900/20 cursor-pointer"
           >
             {loading ? (
               <>

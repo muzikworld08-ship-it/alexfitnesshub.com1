@@ -265,7 +265,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
 
   return (
     <div className="min-h-screen bg-transparent text-white pb-24">
-      <GymPageBackdrop />
+      <GymPageBackdrop tone="obsidian" />
       {/* Hero Header Section */}
       <div className="bg-gradient-to-b from-[#121216] via-black to-black text-white pt-12 pb-20 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 relative overflow-hidden">
         <GymHeroBackdrop opacityClassName="opacity-30" overlayClassName="bg-gradient-to-b from-[#121216]/85 via-black/75 to-black" />

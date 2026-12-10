@@ -1156,7 +1156,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
   return (
     <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-16 overflow-x-hidden">
-      <GymPageBackdrop />
+      <GymPageBackdrop tone="obsidian" />
       
       {/* Persistent navigation tabs across top dashboards */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">

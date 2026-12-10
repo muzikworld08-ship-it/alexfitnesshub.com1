@@ -1,32 +1,65 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* =========================================================================
+   ALEXFITNESSHUB DUAL-THEME DESIGN SYSTEM
+   Light Mode Default (:root) + Automatic/Manual Dark Mode (.dark)
+   ========================================================================= */
+
 :root {
-  --bg-color: #000000;
-  --text-color: #FFFFFF;
+  --bg-color: #F7F7F7;
+  --text-color: #171717;
 
-  --bg-primary: #000000;
-  --bg-secondary: #121216;
-  --bg-tertiary: #18181D;
-  --bg-card: #121216;
-  --bg-surface-elevated: #18181D;
+  --bg-primary: #F7F7F7;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #F1F1F4;
+  --bg-card: #FFFFFF;
+  --bg-surface-elevated: #F1F1F4;
 
-  --text-primary: #FFFFFF;
-  --text-secondary: #A1A1AA;
-  --text-tertiary: #A1A1AA;
-  --text-highlight: #E53935;
+  --text-primary: #171717;
+  --text-secondary: #666666;
+  --text-tertiary: #666666;
+  --text-highlight: #E10600;
 
-  --border-color: #27272A;
-  --accent-red: #E53935;
+  --border-color: #E5E5E5;
+  --accent-red: #E10600;
   --accent-gold: #D4AF37;
   --accent-gold-hover: #F4D06F;
   --gold-btn-text: #000000;
   --accent-green: #22C55E;
   --accent-warning: #F4B400;
 
-  --overlay-bg: rgba(9, 10, 14, 0.94);
+  --overlay-bg: rgba(247, 247, 247, 0.94);
   --afh-header-h: 3.5rem;
   --afh-bottom-clearance: 6.5rem;
+  color-scheme: light;
+}
+
+.dark {
+  --bg-color: #0A0A0A;
+  --text-color: #FFFFFF;
+
+  --bg-primary: #0A0A0A;
+  --bg-secondary: #141414;
+  --bg-tertiary: #141414;
+  --bg-card: #1C1C1C;
+  --bg-surface-elevated: #1C1C1C;
+
+  --text-primary: #FFFFFF;
+  --text-secondary: #BDBDBD;
+  --text-tertiary: #BDBDBD;
+  --text-highlight: #E10600;
+
+  --border-color: #303030;
+  --accent-red: #E10600;
+  --accent-gold: #D4AF37;
+  --accent-gold-hover: #F4D06F;
+  --gold-btn-text: #000000;
+  --accent-green: #22C55E;
+  --accent-warning: #F4B400;
+
+  --overlay-bg: rgba(10, 10, 10, 0.94);
+  color-scheme: dark;
 }
 
 @media (min-width: 768px) {
@@ -57,14 +90,13 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    color-scheme: dark;
     overflow-x: clip;
   }
 
   body {
     font-family: 'Roboto Condensed', sans-serif;
-    background-color: #000000;
-    color: #FFFFFF;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
     overflow-x: clip;
     -webkit-overflow-scrolling: touch;
   }
@@ -80,7 +112,7 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   font-size: 28px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #FFFFFF;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -89,7 +121,7 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   font-size: 22px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #FFFFFF;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -98,19 +130,19 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   font-size: 20px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #FFFFFF;
+  color: var(--text-primary);
   line-height: 1.2;
 }
 
 .text-normal {
   font-size: 15px;
-  color: #A1A1AA;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
 .text-equipment {
   font-size: 14px;
-  color: #A1A1AA;
+  color: var(--text-secondary);
 }
 
 .btn-text {
@@ -131,9 +163,9 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
 
 /* Premium Navigation Styling */
 .nav-container {
-  background-color: #000000;
+  background-color: var(--bg-secondary);
   height: 80px;
-  border-bottom: 1px solid #27272A;
+  border-bottom: 1px solid var(--border-color);
 }
 
 /* Standard Premium Accent Links */
@@ -141,56 +173,56 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   color: #D4AF37;
 }
 .link-accent:hover {
-  color: #E53935;
+  color: #E10600;
 }
 
 /* Premium Primary/Secondary Button styling */
 .btn-primary {
-  background-color: #E53935;
+  background-color: #E10600;
   color: #FFFFFF;
   border-radius: 10px;
   padding: 14px 28px;
   font-weight: 700;
   text-transform: uppercase;
   transition: transform 0.15s ease-out, background-color 0.15s ease-out, border-color 0.15s ease-out, box-shadow 0.15s ease-out;
-  border: 1px solid #E53935;
+  border: 1px solid #E10600;
   cursor: pointer;
 }
 .btn-primary:hover {
-  background-color: #C62828;
-  border-color: #C62828;
+  background-color: #C40500;
+  border-color: #C40500;
   transform: translateY(-1px);
 }
 
 .btn-secondary {
-  background-color: #18181D;
-  color: #FFFFFF;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
   border-radius: 10px;
   padding: 14px 28px;
   font-weight: 700;
   text-transform: uppercase;
-  border: 1px solid #27272A;
+  border: 1px solid var(--border-color);
   transition: transform 0.15s ease-out, color 0.15s ease-out, border-color 0.15s ease-out, box-shadow 0.15s ease-out;
   cursor: pointer;
 }
 .btn-secondary:hover {
-  border-color: #E53935;
-  color: #E53935;
+  border-color: #E10600;
+  color: #E10600;
   transform: translateY(-1px);
 }
 
 /* Premium Universal Cards */
 .premium-card {
-  background-color: #121216;
-  border: 1px solid #27272A;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 18px;
   padding: 32px;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease-out;
 }
 .premium-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-  border-color: rgba(212, 175, 55, 0.35);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  border-color: rgba(212, 175, 55, 0.45);
 }
 
 /* Universal Border-Box Reset to Prevent Padding/Border Overflow */
@@ -205,45 +237,78 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
 .exercise-media {
   width: 100%;
   aspect-ratio: 16 / 9;
-  min-height: 170px;
-  max-height: 360px;
+  min-height: 200px;
+  max-height: 420px;
   overflow: hidden;
   border-radius: 16px;
-  background: #111;
+  background: var(--bg-secondary);
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.exercise-media--showcase {
+  width: 100%;
+  min-height: 270px;
+  height: 42vh;
+  max-height: 440px;
+  aspect-ratio: auto;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg-secondary);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .exercise-media--showcase {
+    min-height: 360px;
+    height: 410px;
+    max-height: 460px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .exercise-media--showcase {
+    min-height: 400px;
+    height: 440px;
+    max-height: 500px;
+  }
+}
+
 .exercise-media--portrait {
   aspect-ratio: 9 / 16;
-  max-height: 340px;
+  max-height: 380px;
 }
 
 .exercise-media--square {
   aspect-ratio: 1 / 1;
-  min-height: 170px;
-  max-height: 320px;
+  min-height: 200px;
+  max-height: 360px;
 }
 
 .exercise-media--stage {
   aspect-ratio: 16 / 9;
-  min-height: 170px;
-  max-height: 360px;
+  min-height: 210px;
+  max-height: 400px;
 }
 
 @media (max-width: 767px) {
   .exercise-media,
   .exercise-media--stage {
-    aspect-ratio: 16 / 9;
-    min-height: 155px;
-    max-height: 195px;
+    aspect-ratio: 4 / 3;
+    min-height: 210px;
+    max-height: 310px;
   }
 }
 
 .exercise-media img,
-.exercise-media video {
+.exercise-media video,
+.exercise-media--showcase img,
+.exercise-media--showcase video {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -334,16 +399,16 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
 }
 
 .workout-frame-bold {
-  border: 2px solid rgba(229, 57, 53, 0.5) !important;
-  box-shadow: 0 12px 30px -8px rgba(229, 57, 53, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+  border: 2px solid rgba(225, 6, 0, 0.5) !important;
+  box-shadow: 0 12px 30px -8px rgba(225, 6, 0, 0.22), 0 0 0 1px rgba(212, 175, 55, 0.12) !important;
 }
 
 .workout-card-bold {
   border-radius: 1.25rem;
   overflow: hidden;
-  background-color: #121216;
-  border: 1px solid #27272A;
-  color: #FFFFFF;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease-out;
   display: flex;
   flex-direction: column;
@@ -352,8 +417,8 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
 
 .workout-card-bold:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 28px -8px rgba(0, 0, 0, 0.65);
-  border-color: rgba(229, 57, 53, 0.45);
+  box-shadow: 0 14px 28px -8px rgba(0, 0, 0, 0.28);
+  border-color: rgba(225, 6, 0, 0.45);
 }
 
 .workout-grid-bold {
@@ -374,7 +439,7 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   position: absolute;
   top: 0.75rem;
   left: 0.75rem;
-  background: rgba(0, 0, 0, 0.85);
+  background: rgba(10, 10, 10, 0.85);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: #FFFFFF;
@@ -395,7 +460,7 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   inset-inline: 0;
   bottom: 0;
   height: 4.5rem;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.45) 50%, transparent 100%);
+  background: linear-gradient(to top, rgba(10, 10, 10, 0.92) 0%, rgba(10, 10, 10, 0.45) 50%, transparent 100%);
   pointer-events: none;
   z-index: 5;
 }
@@ -416,8 +481,8 @@ html, body, #root {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  background-color: #000000;
-  color: #FFFFFF;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
   -webkit-overflow-scrolling: touch;
 }
 
@@ -454,20 +519,121 @@ button, a, input, select, textarea, [role="button"] {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Custom Sleek Dark Scrollbar */
+/* Custom Sleek Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a0a0d;
+  background: var(--bg-primary);
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: var(--border-color);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #666666;
+}
+
+/* =========================================================================
+   APP LOADER GPU-ONLY KEYFRAMES (2.4s continuous loop, reduced-motion safe)
+   ========================================================================= */
+
+@keyframes afhLoaderRingOrbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes afhLoaderRingDraw {
+  0% {
+    stroke-dashoffset: 300;
+    opacity: 0.72;
+  }
+  50% {
+    stroke-dashoffset: 90;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 300;
+    opacity: 0.72;
+  }
+}
+
+@keyframes afhLoaderLogoBounce {
+  0%, 100% {
+    transform: scale(0.92);
+  }
+  50% {
+    transform: scale(1);
+  }
+}
+
+@keyframes afhLoaderGlowPulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes afhLoaderWordmarkSweep {
+  0% {
+    transform: translateX(-140%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.65;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateX(240%);
+    opacity: 0;
+  }
+}
+
+.afh-loader-ring-spin {
+  animation: afhLoaderRingOrbit 2.4s linear infinite;
+  will-change: transform;
+}
+
+.afh-loader-ring-stroke {
+  animation: afhLoaderRingDraw 2.4s ease-in-out infinite;
+  will-change: stroke-dashoffset, opacity;
+}
+
+.afh-loader-logo-bounce {
+  animation: afhLoaderLogoBounce 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.afh-loader-glow-pulse {
+  animation: afhLoaderGlowPulse 1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.afh-loader-wordmark-sweep {
+  animation: afhLoaderWordmarkSweep 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .afh-loader-ring-spin,
+  .afh-loader-ring-stroke,
+  .afh-loader-logo-bounce,
+  .afh-loader-glow-pulse,
+  .afh-loader-wordmark-sweep {
+    animation: none !important;
+    transform: none !important;
+  }
 }
 
 /* Fast & Responsive Element Transitions */
@@ -558,5 +724,3 @@ button, a, input, select, textarea, [role="button"] {
 .cv-auto-section {
   content-visibility: visible;
 }
-
-

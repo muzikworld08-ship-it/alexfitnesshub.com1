@@ -1276,7 +1276,7 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   return (
     <div className="min-h-screen bg-transparent text-white py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8 overflow-x-hidden">
-      <GymPageBackdrop />
+      <GymPageBackdrop tone="obsidian" />
       
       {/* Top Banner & Header Summary */}
       <div className="relative overflow-hidden bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-8 space-y-6">

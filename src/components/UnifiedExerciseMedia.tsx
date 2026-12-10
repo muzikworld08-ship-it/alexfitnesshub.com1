@@ -77,7 +77,11 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
         className.includes("h-full") &&
         !className.includes("workout-gif-display"))
   );
-  const mediaContainerClass = useFitContainer ? "exercise-media--fit" : "exercise-media";
+  const mediaContainerClass = useFitContainer
+    ? "exercise-media--fit"
+    : aspectRatio === "showcase"
+      ? "exercise-media--showcase"
+      : "exercise-media";
   const { exercises, loading: hookLoading } = useCentralizedExercises();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -269,10 +273,10 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
 
   if (hookLoading && !exercise && !isValidMediaUrl(mediaUrl)) {
     return (
-      <div className={`${mediaContainerClass} flex flex-col items-center justify-center bg-[#141419] ${className}`}>
+      <div className={`${mediaContainerClass} flex flex-col items-center justify-center ${useFitContainer ? "bg-[#141419]" : "bg-[#F7F7F7] dark:bg-[#141419]"} ${className}`}>
         <Dumbbell className={`${useFitContainer ? "w-4 h-4" : "w-6 h-6"} text-[#D4AF37] animate-spin`} />
         {!useFitContainer && (
-          <span className="text-[10px] font-mono font-bold text-neutral-400 mt-2 uppercase tracking-wider">
+          <span className="text-[10px] font-mono font-bold text-[#666666] dark:text-[#BDBDBD] mt-2 uppercase tracking-wider">
             Loading Exercise Demo
           </span>
         )}
@@ -294,22 +298,22 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       );
     }
     return (
-      <div className={`${mediaContainerClass} flex flex-col items-center justify-center p-4 text-center space-y-2.5 bg-[#141419] ${className}`}>
-        <div className="w-11 h-11 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-center">
-          <Dumbbell className="w-5 h-5 text-[#E53935]" />
+      <div className={`${mediaContainerClass} flex flex-col items-center justify-center p-4 text-center space-y-2.5 bg-[#F7F7F7] dark:bg-[#141419] ${className}`}>
+        <div className="w-11 h-11 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-center">
+          <Dumbbell className="w-5 h-5 text-[#E10600]" />
         </div>
         <div className="space-y-1 max-w-xs">
-          <span className="text-xs font-mono font-bold text-white uppercase tracking-tight block truncate">
+          <span className="text-xs font-mono font-bold text-[#171717] dark:text-white uppercase tracking-tight block truncate">
             {canonicalName || "EXERCISE DEMO"}
           </span>
-          <span className="text-[11px] text-neutral-400 block">
+          <span className="text-[11px] text-[#666666] dark:text-[#BDBDBD] block">
             Media preview unavailable on this connection.
           </span>
         </div>
         <button
           type="button"
           onClick={handleRetryMedia}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer transition"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer transition"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Retry Media</span>
@@ -323,7 +327,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       ? "bg-[#111]"
       : isLoaded
         ? "bg-white"
-        : "bg-[#141419]";
+        : "bg-[#F7F7F7] dark:bg-[#141419]";
 
   return (
     <>

@@ -1346,7 +1346,7 @@ export default function WomenConfidenceProgram() {
 
   return (
     <div className="min-h-screen bg-transparent text-white pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden">
-      <GymPageBackdrop />
+      <GymPageBackdrop tone="obsidian" />
       {/* Top Hero Banner */}
       <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-neutral-800 bg-gradient-to-br from-[#121216] via-[#0B0B0F] to-black text-white p-5 sm:p-8 md:p-10 mb-6 sm:mb-8 w-full">
         <GymHeroBackdrop opacityClassName="opacity-30" overlayClassName="bg-gradient-to-br from-[#121216]/90 via-black/80 to-black/90" />
