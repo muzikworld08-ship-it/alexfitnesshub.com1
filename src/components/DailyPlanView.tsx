@@ -6,7 +6,6 @@ import {
   Clock, Coffee, Utensils, Moon, Activity, Award, Scale, RefreshCw, 
   Trash2, Bell, ArrowUpRight, ShieldAlert, Footprints, Play
 } from "lucide-react";
-import PersistentDashboardTabs from "./PersistentDashboardTabs";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { 
   getProgramWaitState, 
@@ -16,7 +15,6 @@ import {
   clearProgramWaitState
 } from "../utils/programWaitManager";
 import { sendEmail } from "../services/emailNotificationService";
-import WorkoutReminderCard from "./WorkoutReminderCard";
 import { SectionErrorBoundary } from "./ErrorBoundary";
 import { resolveActiveProgramId } from "../utils/athleteContext";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
@@ -523,9 +521,6 @@ export default function DailyPlanView() {
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-transparent text-white">
         <GymPageBackdrop tone="obsidian" />
-      
-      {/* Persistent sub-navigation tabs */}
-      <PersistentDashboardTabs />
 
       {/* Dynamic Alerts Banner */}
       {activeNotification && (
@@ -605,10 +600,6 @@ export default function DailyPlanView() {
         
         {/* LEFT COLUMN: THE MASTER PLAN & WORKOUT SESSION */}
         <div className="lg:col-span-2 space-y-6">
-          
-          {/* SCHEDULED WORKOUT PUSH NOTIFICATIONS CARD */}
-          <WorkoutReminderCard />
-
           {/* TODAY'S PLAN TIMELINE ROUTINE */}
           <div id="todays_plan_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 relative overflow-hidden transition-all shadow-xl">
             

@@ -32,7 +32,7 @@ import { getExerciseGifUrl, Exercise, EXERCISES } from "../../data/exercises";
 import { ChallengeValidationService } from "../../services/challengeValidationService";
 import { useApp } from "../../context/AppContext";
 import { getChallengeWorkouts } from "../../data/challenges";
-import { auth, db, safeFirestoreSetDoc, getFirebaseIdToken, fetchWithFirebaseAuth } from "../../lib/firebase";
+import { auth, db, cleanFirestoreData, safeFirestoreSetDoc, safeFirestoreSetDocWithResult, waitForVerifiedFirebaseUid, getFirebaseIdToken, fetchWithFirebaseAuth } from "../../lib/firebase";
 import { doc, getDoc, collection, getDocs } from "firebase/firestore";
 import DeleteWorkoutConfirmModal, { DeleteWorkoutTarget } from "./DeleteWorkoutConfirmModal";
 import ExerciseReplacementModal from "./ExerciseReplacementModal";
@@ -696,6 +696,79 @@ export default function AdminWorkoutChallengeEngine() {
     setScheduleOverridesFromAdmin(updatedOverrides);
   };
 
+  // Keep client-side fallback documents compact (< 1 MiB Firestore cap) and free of undefined/NaN
+  const compactScheduleForClientFirestore = (schedule: Record<string, any>, aggressive: boolean = false): Record<string, any> => {
+    const cleanDrillList = (list: any[]) =>
+      Array.isArray(list)
+        ? list
+            .filter((item) => item && typeof item === "object")
+            .map((item) => {
+              const cleaned = cleanFirestoreData({ ...item }) as Record<string, any>;
+              for (const k of ["gifUrl", "imageUrl", "customMediaUrl"]) {
+                if (typeof cleaned[k] === "string" && cleaned[k].startsWith("data:") && cleaned[k].length > 48_000) {
+                  delete cleaned[k];
+                }
+              }
+              if (aggressive) {
+                if (cleaned.gifUrl) {
+                  if (cleaned.imageUrl === cleaned.gifUrl) delete cleaned.imageUrl;
+                  if (cleaned.customMediaUrl === cleaned.gifUrl) delete cleaned.customMediaUrl;
+                }
+                delete cleaned.coachingCues;
+              }
+              return cleaned;
+            })
+        : [];
+
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(schedule || {})) {
+      if (!k || !v || typeof v !== "object") continue;
+      out[k] = cleanFirestoreData({ ...v });
+    }
+    for (const k of Object.keys(out)) {
+      if (/^\d+$/.test(k) && out[k]?.isOneOff !== true) {
+        const cyc = ((Number(k) - 1) % 7) + 1;
+        if (out[`cycle_${cyc}`]) {
+          delete out[k];
+        }
+      }
+    }
+    for (const k of Object.keys(out)) {
+      const d = { ...out[k] };
+      if (Array.isArray(d.exercises)) d.exercises = cleanDrillList(d.exercises);
+      if (Array.isArray(d.beginnerExercises)) d.beginnerExercises = cleanDrillList(d.beginnerExercises);
+      if (Array.isArray(d.intermediateExercises)) {
+        if (d.intermediateExercises.length === 0 && d.intermediateExplicitlyCleared !== true) {
+          delete d.intermediateExercises;
+        } else {
+          d.intermediateExercises = cleanDrillList(d.intermediateExercises);
+        }
+      }
+      if (Array.isArray(d.advancedExercises)) d.advancedExercises = cleanDrillList(d.advancedExercises);
+      if (d.levels && typeof d.levels === "object") {
+        const levels = { ...d.levels };
+        if (Array.isArray(levels.beginner)) levels.beginner = cleanDrillList(levels.beginner);
+        if (Array.isArray(levels.intermediate)) {
+          if (levels.intermediate.length === 0 && d.intermediateExplicitlyCleared !== true) {
+            delete levels.intermediate;
+          } else {
+            levels.intermediate = cleanDrillList(levels.intermediate);
+          }
+        }
+        if (Array.isArray(levels.advanced)) levels.advanced = cleanDrillList(levels.advanced);
+        d.levels = levels;
+      }
+      if (aggressive && d.levels) {
+        delete d.beginnerExercises;
+        delete d.intermediateExercises;
+        delete d.advancedExercises;
+        if (Array.isArray(d.levels.beginner)) delete d.exercises;
+      }
+      out[k] = d;
+    }
+    return out;
+  };
+
   // Reorder Exercises Handler
   const handleReorderExercises = async (
     newExercises: ChallengeExerciseItem[], 
@@ -823,11 +896,8 @@ export default function AdminWorkoutChallengeEngine() {
     const computedCycleDay = ((effectiveDayNumber - 1) % 7) + 1;
     const totalProgDays = currentProgramMeta.totalDays || 90;
 
-    let previousOverridesSnapshot: Record<string, any> | null = null;
-    setServerOverrides(prev => {
-      previousOverridesSnapshot = prev;
-      const next = { ...prev };
-
+    const buildUpdatedOverridesMap = (baseMap: Record<string, any>): Record<string, any> => {
+      const next = { ...baseMap };
       keysToUpdate.forEach(key => {
         const progCopy = { ...(next[key] || {}) };
         if (isCycleSplitting) {
@@ -845,34 +915,46 @@ export default function AdminWorkoutChallengeEngine() {
         }
         next[key] = progCopy;
       });
-      broadcastOverridesUpdated(next);
       return next;
-    });
+    };
+
+    const previousOverridesSnapshot: Record<string, any> = { ...serverOverrides };
+    const optimisticOverrides = buildUpdatedOverridesMap(previousOverridesSnapshot);
+    setServerOverrides(optimisticOverrides);
+    broadcastOverridesUpdated(optimisticOverrides);
 
     const adminEmail = user?.email || localStorage.getItem("fit_saved_email") || "muzikworld08@gmail.com";
 
-    const tryClientFirestoreFallback = async (): Promise<boolean> => {
+    const tryClientFirestoreFallback = async (): Promise<{ ok: boolean; error?: string }> => {
       try {
+        await waitForVerifiedFirebaseUid(undefined, 2500);
         const latestOverrides = getScheduleOverrides();
+        let lastError: string | undefined;
         const fsResults = await Promise.all(
           keysToUpdate.map(async (persistKey) => {
-            const fullSchedule: Record<string, any> = {
-              ...(latestOverrides[persistKey] || serverOverrides[persistKey] || {})
+            const rawSchedule: Record<string, any> = {
+              ...(latestOverrides[persistKey] || previousOverridesSnapshot[persistKey] || {})
             };
             if (isCycleSplitting) {
-              fullSchedule[cycleKey] = { ...updatedDayData, cycleDay: computedCycleDay };
-              for (const existingKey of Object.keys(fullSchedule)) {
-                if (/^\d+$/.test(existingKey) && fullSchedule[existingKey]?.isOneOff !== true) {
+              rawSchedule[cycleKey] = { ...updatedDayData, cycleDay: computedCycleDay };
+              for (const existingKey of Object.keys(rawSchedule)) {
+                if (/^\d+$/.test(existingKey) && rawSchedule[existingKey]?.isOneOff !== true) {
                   const cycForNum = ((Number(existingKey) - 1) % 7) + 1;
-                  if (fullSchedule[`cycle_${cycForNum}`]) {
-                    delete fullSchedule[existingKey];
+                  if (rawSchedule[`cycle_${cycForNum}`]) {
+                    delete rawSchedule[existingKey];
                   }
                 }
               }
             } else {
-              fullSchedule[dayKey] = { ...updatedDayData, dayNumber: effectiveDayNumber, isOneOff: true };
+              rawSchedule[dayKey] = { ...updatedDayData, dayNumber: effectiveDayNumber, isOneOff: true };
             }
-            return await safeFirestoreSetDoc(
+
+            let fullSchedule = compactScheduleForClientFirestore(rawSchedule, false);
+            if (JSON.stringify(fullSchedule).length > 720_000) {
+              fullSchedule = compactScheduleForClientFirestore(fullSchedule, true);
+            }
+
+            let res = await safeFirestoreSetDocWithResult(
               doc(db, "program_schedules", persistKey),
               {
                 programId: persistKey,
@@ -883,12 +965,55 @@ export default function AdminWorkoutChallengeEngine() {
               { merge: false },
               true
             );
+            if (!res.ok && !res.quotaExceeded) {
+              fullSchedule = compactScheduleForClientFirestore(fullSchedule, true);
+              res = await safeFirestoreSetDocWithResult(
+                doc(db, "program_schedules", persistKey),
+                {
+                  programId: persistKey,
+                  schedule: fullSchedule,
+                  updatedAt: new Date().toISOString(),
+                  updatedBy: adminEmail
+                },
+                { merge: false },
+                true
+              );
+            }
+            if (res.ok) {
+              saveProgramScheduleSlot(
+                persistKey,
+                isCycleSplitting ? cycleKey : `day_${effectiveDayNumber}`,
+                {
+                  cycleDay: computedCycleDay,
+                  dayNumber: effectiveDayNumber,
+                  activityType: normalizeActivityType(
+                    updatedDayData.isRestDay
+                      ? "rest"
+                      : updatedDayData.isCardioOnly
+                        ? "cardio"
+                        : updatedDayData.activityType
+                  ),
+                  title: updatedDayData.title || splitTitle,
+                  category: updatedDayData.category || splitCategory,
+                  targetMuscles: Array.isArray(updatedDayData.targetMuscles) ? updatedDayData.targetMuscles : [],
+                  exercises: Array.isArray(updatedDayData.exercises) ? updatedDayData.exercises : [],
+                  levels: updatedDayData.levels,
+                  updatedBy: adminEmail
+                }
+              ).catch(() => {});
+            } else if (res.error) {
+              lastError = res.error;
+            }
+            return res.ok;
           })
         );
-        return fsResults.length > 0 && fsResults.every(Boolean);
-      } catch (fsErr) {
+        return {
+          ok: fsResults.length > 0 && fsResults.every(Boolean),
+          error: lastError
+        };
+      } catch (fsErr: any) {
         console.error(`[Firestore Admin Persist ERROR] Fallback write failed:`, fsErr);
-        return false;
+        return { ok: false, error: fsErr?.message || String(fsErr) };
       }
     };
 
@@ -909,66 +1034,47 @@ export default function AdminWorkoutChallengeEngine() {
 
       const resData = await res.json().catch(() => ({}));
       let confirmedInCloud = Boolean(res.ok && resData?.success !== false && resData?.cloudSaved !== false);
+      let fallbackError: string | undefined;
       if (!confirmedInCloud && !resData?.quotaExceeded) {
-        confirmedInCloud = await tryClientFirestoreFallback();
+        const fb = await tryClientFirestoreFallback();
+        confirmedInCloud = fb.ok;
+        fallbackError = fb.error;
       }
 
       if (confirmedInCloud) {
-        setServerOverrides(prev => {
-          const next = { ...prev };
-          keysToUpdate.forEach(pid => {
-            if (pid === (keysToUpdate[0] || selectedProgramId) && resData?.allProgramOverrides) {
-              next[pid] = resData.allProgramOverrides;
-              return;
-            }
-            const progCopy = { ...(next[pid] || {}) };
-            if (isCycleSplitting) {
-              progCopy[`cycle_${computedCycleDay}`] = updatedDayData;
-              for (const existingKey of Object.keys(progCopy)) {
-                if (/^\d+$/.test(existingKey) && progCopy[existingKey]?.isOneOff !== true) {
-                  const cycForNum = ((Number(existingKey) - 1) % 7) + 1;
-                  if (progCopy[`cycle_${cycForNum}`]) {
-                    delete progCopy[existingKey];
-                  }
-                }
-              }
-            } else {
-              progCopy[String(effectiveDayNumber)] = { ...updatedDayData, isOneOff: true };
-            }
-            next[pid] = progCopy;
-          });
-          broadcastOverridesUpdated(next);
-          return next;
+        const syncedOverrides = buildUpdatedOverridesMap(previousOverridesSnapshot);
+        keysToUpdate.forEach(pid => {
+          if (pid === (keysToUpdate[0] || selectedProgramId) && resData?.allProgramOverrides) {
+            syncedOverrides[pid] = resData.allProgramOverrides;
+          }
         });
+        setServerOverrides(syncedOverrides);
+        broadcastOverridesUpdated(syncedOverrides);
 
         setSaveErrorMsg(null);
         setSaveSuccessMsg(`Routine for ${targetTier.toUpperCase()} manifested successfully!`);
         setTimeout(() => setSaveSuccessMsg(null), 3000);
         return true;
       } else {
-        if (previousOverridesSnapshot) {
-          setServerOverrides(previousOverridesSnapshot);
-          broadcastOverridesUpdated(previousOverridesSnapshot);
-        }
+        setServerOverrides(previousOverridesSnapshot);
+        broadcastOverridesUpdated(previousOverridesSnapshot);
         setSaveSuccessMsg(null);
-        setSaveErrorMsg(resData?.error || "Could not confirm permanent Cloud Firestore save. Changes reverted.");
+        setSaveErrorMsg(resData?.error || fallbackError || "Could not confirm permanent Cloud Firestore save. Changes reverted.");
         return false;
       }
     } catch (err: any) {
       console.error("[Server Admin API Error] Failed saving reordered exercises:", err);
-      const fsFallbackOk = await tryClientFirestoreFallback();
-      if (fsFallbackOk) {
+      const fb = await tryClientFirestoreFallback();
+      if (fb.ok) {
         setSaveErrorMsg(null);
         setSaveSuccessMsg(`Routine for ${targetTier.toUpperCase()} saved to Cloud Firestore.`);
         setTimeout(() => setSaveSuccessMsg(null), 3000);
         return true;
       }
-      if (previousOverridesSnapshot) {
-        setServerOverrides(previousOverridesSnapshot);
-        broadcastOverridesUpdated(previousOverridesSnapshot);
-      }
+      setServerOverrides(previousOverridesSnapshot);
+      broadcastOverridesUpdated(previousOverridesSnapshot);
       setSaveSuccessMsg(null);
-      setSaveErrorMsg(err?.message || "Could not confirm permanent Cloud Firestore save. Please check network/permissions.");
+      setSaveErrorMsg(fb.error || err?.message || "Could not confirm permanent Cloud Firestore save. Please check network/permissions.");
       return false;
     }
   };
@@ -1317,24 +1423,38 @@ export default function AdminWorkoutChallengeEngine() {
         [selectedDifficultyLevel]: updated
       };
 
+      const normBaseProg = normalizeProgramId(selectedProgramId).replace(/_(women|men)$/i, "");
+      const targetProgKey = isMultiTrackProgram ? `${normBaseProg}_${adminTrack}` : selectedProgramId;
+      const keysToUpdate = isMultiTrackProgram
+        ? (adminTrack === "women"
+            ? [`${normBaseProg}_women`]
+            : normBaseProg === "home_180"
+            ? ["home_180", "home_180_men"]
+            : [`${normBaseProg}_men`, normBaseProg])
+        : [selectedProgramId];
+      const computedCycleDay = ((effectiveDayNumber - 1) % 7) + 1;
+      const isCycleMode = viewMode === "cycle" || applyToAllCycleWeeks;
+
       // 1. Call atomic remove-drill endpoint for this program/day/tier
       let apiRemoved = false;
+      let remData: any = {};
       try {
         const remRes = await fetchWithFirebaseAuth("/api/admin/programs/remove-drill", {
           method: "POST",
           body: JSON.stringify({
             programId: selectedProgramId,
             track: isMultiTrackProgram ? adminTrack : undefined,
+            targetProgramKey: targetProgKey,
             dayNumber: effectiveDayNumber,
-            cycleDay: ((effectiveDayNumber - 1) % 7) + 1,
-            applyToAllCycleWeeks: viewMode === "cycle" || applyToAllCycleWeeks,
+            cycleDay: computedCycleDay,
+            applyToAllCycleWeeks: isCycleMode,
             totalDays: currentProgramMeta.totalDays,
             tier: selectedDifficultyLevel,
             exerciseId: targetId,
             exerciseName: target.exerciseName || target.name
           })
         });
-        const remData = await remRes.json().catch(() => ({}));
+        remData = await remRes.json().catch(() => ({}));
         if (remRes.ok && remData?.success && remData?.cloudSaved !== false) {
           apiRemoved = true;
         }
@@ -1342,15 +1462,47 @@ export default function AdminWorkoutChallengeEngine() {
         console.warn("[Admin remove-drill] Falling back to direct schedule save:", remErr);
       }
 
-      // 2. Persist full day state cleanly to Firestore + overrides store
+      if (apiRemoved) {
+        const nextOverrides = { ...serverOverrides };
+        const returnedKeys: string[] = Array.isArray(remData?.targetKeys) && remData.targetKeys.length > 0
+          ? remData.targetKeys
+          : keysToUpdate;
+        returnedKeys.forEach((pid, idx) => {
+          if (idx === 0 && remData?.allProgramOverrides && typeof remData.allProgramOverrides === "object") {
+            nextOverrides[pid] = remData.allProgramOverrides;
+            return;
+          }
+          const progCopy = { ...(nextOverrides[pid] || {}) };
+          const slotKey = isCycleMode ? `cycle_${computedCycleDay}` : String(effectiveDayNumber);
+          if (remData?.savedOverride && typeof remData.savedOverride === "object") {
+            progCopy[slotKey] = remData.savedOverride;
+          } else {
+            progCopy[slotKey] = {
+              ...(progCopy[slotKey] || {}),
+              levels: nextLevels,
+              [`${selectedDifficultyLevel}Exercises`]: updated,
+              ...(selectedDifficultyLevel === "beginner" ? { exercises: updated } : {})
+            };
+          }
+          nextOverrides[pid] = progCopy;
+        });
+        setServerOverrides(nextOverrides);
+        broadcastOverridesUpdated(nextOverrides);
+        setSaveErrorMsg(null);
+        setSaveSuccessMsg(`Removed "${target.exerciseName || target.name}" from ${selectedDifficultyLevel.toUpperCase()} routine.`);
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+        return;
+      }
+
+      // 2. If server remove-drill did not confirm, save updated day via save-day-override + client Firestore fallback
       const cloudOk = await handleReorderExercises(updated, selectedDifficultyLevel, nextLevels);
 
-      if (cloudOk || apiRemoved) {
+      if (cloudOk) {
         setSaveErrorMsg(null);
         setSaveSuccessMsg(`Removed "${target.exerciseName || target.name}" from ${selectedDifficultyLevel.toUpperCase()} routine.`);
         setTimeout(() => setSaveSuccessMsg(null), 3000);
       } else {
-        setSaveErrorMsg("Could not confirm routine update in Cloud Firestore.");
+        setSaveErrorMsg(remData?.error || "Could not confirm routine update in Cloud Firestore.");
       }
     } catch (err: any) {
       console.error("[Firestore Admin Transaction ERROR] Routine drill removal error:", err);
@@ -1649,34 +1801,36 @@ export default function AdminWorkoutChallengeEngine() {
 
       let serverConfirmed = Boolean(res.ok && data?.success && data?.cloudSaved !== false && data?.firestoreOk !== false);
       let clientFallbackConfirmed = false;
+      let clientFallbackError: string | undefined;
 
       // Only attempt direct authenticated client SDK write if server could not confirm (and not already blocked by quota)
       if (!serverConfirmed && !data?.quotaExceeded) {
         try {
+          await waitForVerifiedFirebaseUid(undefined, 2500);
           const auditEmail = user?.email || localStorage.getItem("fit_saved_email") || "admin";
           const latestSnapshot = getScheduleOverrides();
           const fallbackResults = await Promise.all(
             pidsToSave.map(async (pid) => {
-              const progCopy: Record<string, any> = {
+              const rawSchedule: Record<string, any> = {
                 ...(latestSnapshot[pid] || serverOverrides[pid] || {})
               };
               if (isCycleMode) {
-                progCopy[`cycle_${computedCycle}`] = {
+                rawSchedule[`cycle_${computedCycle}`] = {
                   ...dayData,
                   cycleDay: computedCycle,
                   updatedAt: new Date().toISOString(),
                   updatedBy: auditEmail
                 };
-                for (const existingKey of Object.keys(progCopy)) {
-                  if (/^\d+$/.test(existingKey) && progCopy[existingKey]?.isOneOff !== true) {
+                for (const existingKey of Object.keys(rawSchedule)) {
+                  if (/^\d+$/.test(existingKey) && rawSchedule[existingKey]?.isOneOff !== true) {
                     const cycForNum = ((Number(existingKey) - 1) % 7) + 1;
-                    if (progCopy[`cycle_${cycForNum}`]) {
-                      delete progCopy[existingKey];
+                    if (rawSchedule[`cycle_${cycForNum}`]) {
+                      delete rawSchedule[existingKey];
                     }
                   }
                 }
               } else {
-                progCopy[String(effectiveDayNumber)] = {
+                rawSchedule[String(effectiveDayNumber)] = {
                   ...dayData,
                   dayNumber: effectiveDayNumber,
                   isOneOff: true,
@@ -1684,7 +1838,11 @@ export default function AdminWorkoutChallengeEngine() {
                   updatedBy: auditEmail
                 };
               }
-              return await safeFirestoreSetDoc(
+              let progCopy = compactScheduleForClientFirestore(rawSchedule, false);
+              if (JSON.stringify(progCopy).length > 720_000) {
+                progCopy = compactScheduleForClientFirestore(progCopy, true);
+              }
+              let writeRes = await safeFirestoreSetDocWithResult(
                 doc(db, "program_schedules", pid),
                 {
                   programId: pid,
@@ -1695,44 +1853,61 @@ export default function AdminWorkoutChallengeEngine() {
                 { merge: false },
                 true
               );
+              if (!writeRes.ok && !writeRes.quotaExceeded) {
+                progCopy = compactScheduleForClientFirestore(progCopy, true);
+                writeRes = await safeFirestoreSetDocWithResult(
+                  doc(db, "program_schedules", pid),
+                  {
+                    programId: pid,
+                    schedule: progCopy,
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: auditEmail
+                  },
+                  { merge: false },
+                  true
+                );
+              }
+              if (!writeRes.ok && writeRes.error) {
+                clientFallbackError = writeRes.error;
+              }
+              return writeRes.ok;
             })
           );
           clientFallbackConfirmed = fallbackResults.length > 0 && fallbackResults.every(Boolean);
-        } catch (fsErr) {
+        } catch (fsErr: any) {
+          clientFallbackError = fsErr?.message || String(fsErr);
           console.warn("Direct Firestore fallback notice:", fsErr);
         }
       }
 
       if (!serverConfirmed && !clientFallbackConfirmed) {
-        throw new Error(data?.error || "Cloud Firestore did not confirm schedule override save. Changes were not confirmed.");
+        throw new Error(data?.error || clientFallbackError || "Cloud Firestore did not confirm schedule override save. Changes were not confirmed.");
       }
 
-      setServerOverrides(prev => {
-        const next = { ...prev };
-        pidsToSave.forEach(pid => {
-          if (pid === (pidsToSave[0] || selectedProgramId) && data?.allProgramOverrides) {
-            next[pid] = data.allProgramOverrides;
-            return;
-          }
-          const progCopy = { ...(next[pid] || {}) };
-          if (isCycleMode) {
-            progCopy[`cycle_${computedCycle}`] = data?.savedOverride || { ...dayData, cycleDay: computedCycle };
-            for (const existingKey of Object.keys(progCopy)) {
-              if (/^\d+$/.test(existingKey) && progCopy[existingKey]?.isOneOff !== true) {
-                const cycForNum = ((Number(existingKey) - 1) % 7) + 1;
-                if (progCopy[`cycle_${cycForNum}`]) {
-                  delete progCopy[existingKey];
-                }
+      const nextOverrides = { ...serverOverrides };
+      pidsToSave.forEach(pid => {
+        if (pid === (pidsToSave[0] || selectedProgramId) && data?.allProgramOverrides) {
+          nextOverrides[pid] = data.allProgramOverrides;
+          return;
+        }
+        const progCopy = { ...(nextOverrides[pid] || {}) };
+        if (isCycleMode) {
+          progCopy[`cycle_${computedCycle}`] = data?.savedOverride || { ...dayData, cycleDay: computedCycle };
+          for (const existingKey of Object.keys(progCopy)) {
+            if (/^\d+$/.test(existingKey) && progCopy[existingKey]?.isOneOff !== true) {
+              const cycForNum = ((Number(existingKey) - 1) % 7) + 1;
+              if (progCopy[`cycle_${cycForNum}`]) {
+                delete progCopy[existingKey];
               }
             }
-          } else {
-            progCopy[String(effectiveDayNumber)] = data?.savedOverride || { ...dayData, dayNumber: effectiveDayNumber, isOneOff: true };
           }
-          next[pid] = progCopy;
-        });
-        broadcastOverridesUpdated(next);
-        return next;
+        } else {
+          progCopy[String(effectiveDayNumber)] = data?.savedOverride || { ...dayData, dayNumber: effectiveDayNumber, isOneOff: true };
+        }
+        nextOverrides[pid] = progCopy;
       });
+      setServerOverrides(nextOverrides);
+      broadcastOverridesUpdated(nextOverrides);
 
       setSaveErrorMsg(null);
       setSaveSuccessMsg(`Day ${effectiveDayNumber} (${splitTitle}) configuration successfully saved and manifested!`);

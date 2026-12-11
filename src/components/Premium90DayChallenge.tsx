@@ -21,7 +21,6 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, 
   Tooltip, ResponsiveContainer, Legend 
 } from "recharts";
-import PersistentDashboardTabs from "./PersistentDashboardTabs";
 import { getChallengeWorkouts } from "../data/challenges";
 import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveAthleteTier } from "../utils/athleteContext";
@@ -1157,11 +1156,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   return (
     <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-16 overflow-x-hidden">
       <GymPageBackdrop tone="obsidian" />
-      
-      {/* Persistent navigation tabs across top dashboards */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <PersistentDashboardTabs />
-      </div>
 
       {/* 1. Header Banner with Premium Hero Photo */}
       <div className="relative overflow-hidden bg-[#121216] text-white py-20 px-6 sm:px-12 text-center shadow-2xl rounded-3xl mx-4 mt-6 border border-neutral-800">

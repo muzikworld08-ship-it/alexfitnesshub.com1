@@ -9,7 +9,7 @@ import {
   Flame, Droplet, Clock, Coffee, ChevronDown,
   ChevronUp, Scale, AlertCircle, Dumbbell,
   MessageSquare, ChefHat, Tv, Users, Menu, X,
-  Timer, RotateCcw, Pause, Heart, Info as InfoIcon, FileText, Camera
+  Timer, RotateCcw, Pause, Heart, Info as InfoIcon, FileText, Camera, Settings
 } from "lucide-react";
 import { MyDigitalProductsView } from "./pdf/MyDigitalProductsView";
 import { uploadMediaToCloud } from "../utils/mediaStorageService";
@@ -19,7 +19,6 @@ import { captureNativePhoto } from "../platform/nativeMedia";
 import MobileDashboardStrip from "./MobileDashboardStrip";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
-import ThemeModeSelector from "./ThemeModeSelector";
 import PWAInstallButton from "./PWAInstallButton";
 
 // Lazy-load heavy workspace views so opening the dashboard never downloads all 9 tabs at once
@@ -36,7 +35,6 @@ const ProgressTrackerView = lazyWithRetry(() => import("./ProgressTrackerView"),
 import PageHero from "./PageHero";
 import { useCentralizedExercises } from "../hooks/useCentralizedExercises";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
-import PersistentDashboardTabs from "./PersistentDashboardTabs";
 import ContinueProgramTracker from "./ContinueProgramTracker";
 import ConsistencyStreakCounter from "./ConsistencyStreakCounter";
 import AppleHealthSyncCard from "./AppleHealthSyncCard";
@@ -242,7 +240,15 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
 
         <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto justify-start lg:justify-end">
           <CloudSyncStatusBadge compact />
-          <ThemeModeSelector compact />
+          <button
+            type="button"
+            onClick={() => setView("settings")}
+            className="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider text-[#171717] dark:text-white bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#EFEFEF] dark:hover:bg-[#242424] border border-[#E5E5E5] dark:border-[#303030] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            title="Open App Appearance & Workout Notification Settings"
+          >
+            <Settings className="w-3.5 h-3.5 text-[#E10600]" />
+            <span>Settings</span>
+          </button>
           <button
             type="button"
             onClick={handleAvatarClick}
@@ -396,11 +402,6 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
             <AppleHealthSyncCard onNavigate={setView} />
             <OfflineMediaPackCard />
           </div>
-
-          {/* Persistent sub-navigation tabs */}
-          <PersistentDashboardTabs 
-            activeTab={activeTab}
-          />
 
           {/* Main workspace section renderer */}
           <div className="transition-all duration-300 bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-white p-4 sm:p-8 rounded-2xl sm:rounded-3xl border border-[#E5E5E5] dark:border-[#303030] shadow-sm dark:shadow-lg min-h-[75vh] w-full max-w-full min-w-0">

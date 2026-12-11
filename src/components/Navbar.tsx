@@ -4,8 +4,8 @@ import {
   Menu, X, Shield, Lock, Award, ChevronDown, Calendar, Flame, 
   Dumbbell, Sparkles, BookOpen, Activity, Heart, Users, Video, 
   Bookmark, BarChart3, Calculator, Crown, Star, ArrowRight, LogOut,
-  ShoppingBag, RotateCcw, Bell, BellRing, Mail, Clock, FileText,
-  Layers, Repeat, Trophy
+  ShoppingBag, RotateCcw, FileText,
+  Layers, Repeat, Trophy, Settings
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import Logo from "./Logo";
@@ -14,19 +14,8 @@ import { PWAInstallButton } from "./PWAInstallButton";
 import { usePWAInstall } from "../hooks/usePWAInstall";
 import { safeScrollToTop } from "../utils/iosCompat";
 import { useStore } from "../context/StoreContext";
-import WorkoutReminderModal from "./WorkoutReminderModal";
-import { 
-  getSavedReminderSchedule, 
-  saveReminderSchedule, 
-  formatTime12Hour, 
-  requestNotificationPermission, 
-  getNotificationPermission, 
-  REMINDER_SCHEDULE_EVENT, 
-  WorkoutReminderSchedule 
-} from "../utils/pushNotificationService";
 import SocialLinksBar from "./SocialLinksBar";
 import { BRAND_CONTACTS } from "../constants/socialLinks";
-import ThemeModeSelector from "./ThemeModeSelector";
 
 interface NavbarProps {
   currentView: string;
@@ -39,26 +28,9 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
   const { cartCount, setIsCartOpen } = useStore();
   const { isInstalled, isInstallable, isIOS } = usePWAInstall();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
-  const [reminderSchedule, setReminderSchedule] = useState<WorkoutReminderSchedule>(() => getSavedReminderSchedule());
-  const [notificationPerm, setNotificationPerm] = useState<string>(() => getNotificationPermission());
 
   const isPremium = checkIsUserPremium(user);
   const [upgradeToast, setUpgradeToast] = useState<{ message: string; visible: boolean } | null>(null);
-
-  // Sync reminder schedule and permission
-  useEffect(() => {
-    const handleScheduleUpdate = () => {
-      setReminderSchedule(getSavedReminderSchedule());
-      setNotificationPerm(getNotificationPermission());
-    };
-    window.addEventListener(REMINDER_SCHEDULE_EVENT, handleScheduleUpdate);
-    window.addEventListener("focus", handleScheduleUpdate);
-    return () => {
-      window.removeEventListener(REMINDER_SCHEDULE_EVENT, handleScheduleUpdate);
-      window.removeEventListener("focus", handleScheduleUpdate);
-    };
-  }, []);
 
   // Keyboard ESC listener to close drawer
   useEffect(() => {
@@ -146,6 +118,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
     { id: "daily-calibration-desk", label: "Biometric Calibration Desk", desc: "Hydration, calories & sleep targets", icon: Calculator, color: "text-indigo-600 bg-indigo-50" },
     { id: "community", label: "Community Arena", desc: "Share updates & connect with athletes", icon: Users, color: "text-teal-600 bg-teal-50" },
     { id: "success-stories", label: "Transformation Stories", desc: "Verified athlete before/after reviews", icon: Star, color: "text-yellow-600 bg-yellow-50" },
+    { id: "settings", label: "App Settings & Notifications", desc: "Theme appearance (Dark, Light, System), workout reminders & email alerts", icon: Settings, color: "text-amber-600 bg-amber-50" },
     { id: "pricing", label: "Membership Plans", desc: "Full athlete training memberships", icon: Crown, color: "text-white bg-gradient-to-r from-red-600 to-rose-600" },
     ...((user?.role === "admin" || (user?.email && isEmailAdmin(user.email))) ? [
       { id: "admin", label: "Admin Management Console", desc: "System settings, analytics & user controls", icon: Shield, color: "text-red-700 bg-red-100" },
@@ -352,87 +325,6 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                     </button>
                   </div>
                 )}
-
-                {/* Appearance Mode Switcher (System / Light / Dark) */}
-                <ThemeModeSelector compact />
-              </div>
-
-              {/* NOTIFICATION SETTINGS CARD IN HAMBURGER DRAWER */}
-              <div className="px-4 sm:px-5 pt-3">
-                <div className="p-3.5 bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#D4AF37]/30 rounded-2xl shadow-2xs">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#D4AF37] text-black flex items-center justify-center shadow-2xs shrink-0">
-                        <BellRing className="w-4 h-4 animate-pulse" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <h4 className="text-xs font-black uppercase text-[#171717] dark:text-white tracking-tight">
-                            Workout Notifications
-                          </h4>
-                          {reminderSchedule.enabled ? (
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                          ) : (
-                            <span className="w-2 h-2 rounded-full bg-neutral-400 dark:bg-neutral-600" />
-                          )}
-                        </div>
-                        <p className="text-[10px] text-[#666666] dark:text-[#BDBDBD] mt-0.5">
-                          {reminderSchedule.enabled 
-                            ? `Active at ${formatTime12Hour(reminderSchedule.scheduledTime)}` 
-                            : "Alerts & Dispatches Off"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Quick Toggle Switch */}
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!reminderSchedule.enabled && notificationPerm !== "granted") {
-                          const perm = await requestNotificationPermission();
-                          setNotificationPerm(perm);
-                          if (perm !== "granted") {
-                            setIsReminderModalOpen(true);
-                            return;
-                          }
-                        }
-                        const updated = { ...reminderSchedule, enabled: !reminderSchedule.enabled };
-                        setReminderSchedule(updated);
-                        await saveReminderSchedule(updated, user?.uid);
-                      }}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                        reminderSchedule.enabled ? "bg-emerald-600" : "bg-neutral-300 dark:bg-neutral-700"
-                      }`}
-                      aria-label="Toggle workout reminders"
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-2xs ring-0 transition duration-200 ease-in-out ${
-                          reminderSchedule.enabled ? "translate-x-5" : "translate-x-0"
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {/* Email & Settings action bar */}
-                  <div className="mt-2.5 pt-2 border-t border-[#E5E5E5] dark:border-[#303030] flex items-center justify-between text-[10px] text-[#666666] dark:text-[#BDBDBD]">
-                    <span className="flex items-center gap-1 truncate max-w-[200px]" title={user?.email || reminderSchedule.notificationEmail || "Direct to Email"}>
-                      <Mail className="w-3 h-3 text-[#E10600] shrink-0" />
-                      <span className="truncate">
-                        Email: {reminderSchedule.emailNotificationsEnabled !== false ? (user?.email || reminderSchedule.notificationEmail || "Active") : "Muted"}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        setIsReminderModalOpen(true);
-                      }}
-                      className="text-[#9A7B1C] dark:text-[#D4AF37] hover:text-[#785E12] dark:hover:text-[#F4D06F] font-bold uppercase tracking-wider text-[10px] cursor-pointer hover:underline shrink-0"
-                    >
-                      Settings &rarr;
-                    </button>
-                  </div>
-                </div>
               </div>
 
               {/* Scrollable Single Navigation Section */}
@@ -453,14 +345,7 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
                     return (
                       <button
                         key={item.id}
-                        onClick={() => {
-                          if (item.id === "notification-settings") {
-                            setIsMenuOpen(false);
-                            setIsReminderModalOpen(true);
-                          } else {
-                            handleCustomNav(item.id);
-                          }
-                        }}
+                        onClick={() => handleCustomNav(item.id)}
                         className={`w-full min-h-[50px] flex items-center gap-3 p-2.5 rounded-xl text-left transition-all cursor-pointer border ${
                           isCurrent 
                             ? "bg-[#E10600]/10 dark:bg-[#E10600]/15 border-[#E10600] text-[#171717] dark:text-white shadow-2xs font-bold" 
@@ -605,11 +490,6 @@ export default function Navbar({ currentView, setView, onOpenAuth }: NavbarProps
         )}
       </AnimatePresence>
 
-      {/* Daily Workout Reminder & Notification Settings Modal */}
-      <WorkoutReminderModal
-        isOpen={isReminderModalOpen}
-        onClose={() => setIsReminderModalOpen(false)}
-      />
     </>
   );
 }

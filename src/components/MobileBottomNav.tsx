@@ -84,7 +84,8 @@ const PROFILE_VIEWS = new Set([
   "coach",
   "bmiCalculator",
   "my-digital-products",
-  "pricing"
+  "pricing",
+  "settings"
 ]);
 
 export default function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {

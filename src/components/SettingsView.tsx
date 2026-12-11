@@ -1,0 +1,435 @@
+import React, { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  Bell,
+  Check,
+  Mail,
+  Palette,
+  RotateCcw,
+  ShieldCheck,
+  Sliders,
+  Volume2,
+  VolumeX
+} from "lucide-react";
+import { useApp } from "../context/AppContext";
+import { GymPageBackdrop } from "./GymBackgroundStage";
+import ThemeModeSelector from "./ThemeModeSelector";
+import WorkoutReminderCard from "./WorkoutReminderCard";
+import {
+  getNotificationPermission,
+  getSavedReminderSchedule,
+  playWorkoutReminderChime,
+  REMINDER_SCHEDULE_EVENT,
+  saveReminderSchedule,
+  WorkoutReminderSchedule
+} from "../utils/pushNotificationService";
+
+interface SettingsViewProps {
+  setView: (view: string) => void;
+}
+
+const LEAD_TIME_OPTIONS = [
+  { value: 0, label: "At workout time" },
+  { value: 15, label: "15 min before" },
+  { value: 30, label: "30 min before" },
+  { value: 60, label: "1 hour before" }
+];
+
+export default function SettingsView({ setView }: SettingsViewProps) {
+  const { user, themeMode, resolvedTheme, resetAllSettings } = useApp();
+  const [schedule, setSchedule] = useState<WorkoutReminderSchedule>(() =>
+    getSavedReminderSchedule()
+  );
+  const [permission, setPermission] = useState(() => getNotificationPermission());
+  const [emailSavedNotice, setEmailSavedNotice] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetDoneNotice, setResetDoneNotice] = useState(false);
+
+  useEffect(() => {
+    const syncSchedule = () => {
+      setSchedule(getSavedReminderSchedule());
+      setPermission(getNotificationPermission());
+    };
+    window.addEventListener(REMINDER_SCHEDULE_EVENT, syncSchedule);
+    window.addEventListener("focus", syncSchedule);
+    return () => {
+      window.removeEventListener(REMINDER_SCHEDULE_EVENT, syncSchedule);
+      window.removeEventListener("focus", syncSchedule);
+    };
+  }, []);
+
+  const handleToggleEmailDispatches = async () => {
+    const currentlyEnabled = schedule.emailNotificationsEnabled !== false;
+    const updated: WorkoutReminderSchedule = {
+      ...schedule,
+      emailNotificationsEnabled: !currentlyEnabled,
+      notificationEmail: schedule.notificationEmail || user?.email || ""
+    };
+    setSchedule(updated);
+    await saveReminderSchedule(updated, user?.uid);
+  };
+
+  const handleSaveNotificationEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = (schedule.notificationEmail ?? user?.email ?? "").trim();
+    const updated: WorkoutReminderSchedule = {
+      ...schedule,
+      notificationEmail: trimmed
+    };
+    if (trimmed) {
+      try {
+        localStorage.setItem("alexfit_reminder_email", trimmed);
+      } catch {
+        // Ignore restricted storage mode
+      }
+    }
+    setSchedule(updated);
+    await saveReminderSchedule(updated, user?.uid);
+    setEmailSavedNotice(true);
+    window.setTimeout(() => setEmailSavedNotice(false), 2500);
+  };
+
+  const handleLeadTimeChange = async (leadMinutes: number) => {
+    const updated: WorkoutReminderSchedule = {
+      ...schedule,
+      leadTimeMinutes: leadMinutes
+    };
+    setSchedule(updated);
+    await saveReminderSchedule(updated, user?.uid);
+  };
+
+  const handleToggleSound = async () => {
+    const updated: WorkoutReminderSchedule = {
+      ...schedule,
+      soundEnabled: !schedule.soundEnabled
+    };
+    setSchedule(updated);
+    await saveReminderSchedule(updated, user?.uid);
+    if (updated.soundEnabled) {
+      playWorkoutReminderChime();
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    setIsResetting(true);
+    try {
+      await resetAllSettings();
+      setShowResetConfirm(false);
+      setResetDoneNotice(true);
+      window.setTimeout(() => setResetDoneNotice(false), 3000);
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  const activeThemeLabel =
+    themeMode === "system"
+      ? `System (${resolvedTheme === "dark" ? "Dark" : "Light"})`
+      : themeMode === "dark"
+        ? "Dark Mode"
+        : "Light Mode";
+
+  return (
+    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-[#171717] dark:text-white transition-colors">
+      <GymPageBackdrop tone="adaptive" />
+
+      {/* Header */}
+      <div className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#666666] dark:text-[#BDBDBD]">
+            <span>AlexFitnessHub Preferences</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>{activeThemeLabel}</span>
+            <span aria-hidden="true">&middot;</span>
+            <span>
+              Reminders {schedule.enabled ? "Active" : "Paused"}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2.5">
+            <Sliders className="w-6 h-6 text-[#E10600] shrink-0" />
+            <span>App Settings &amp; Notifications</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-[#666666] dark:text-[#BDBDBD] max-w-2xl">
+            Manage your visual appearance theme, daily workout push reminders, alert timing, audio chimes, and email dispatches in one dedicated workspace.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setView(user ? "dashboard" : "home")}
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#EFEFEF] dark:hover:bg-[#242424] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-white flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center"
+        >
+          <ArrowLeft className="w-4 h-4 text-[#E10600]" />
+          <span>{user ? "Back to Dashboard" : "Back Home"}</span>
+        </button>
+      </div>
+
+      {/* Section 1: App Appearance */}
+      <section
+        aria-labelledby="settings-appearance-heading"
+        className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
+              <Palette className="w-5 h-5" />
+            </div>
+            <div>
+              <h2
+                id="settings-appearance-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+              >
+                App Appearance
+              </h2>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                Choose Dark Obsidian, Crisp Light, or follow your device System appearance automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <ThemeModeSelector />
+      </section>
+
+      {/* Section 2: Workout Push Notifications */}
+      <section
+        aria-labelledby="settings-notifications-heading"
+        className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#D4AF37]/15 border border-[#D4AF37]/35 text-[#B38B1E] dark:text-[#D4AF37] flex items-center justify-center shrink-0">
+              <Bell className="w-5 h-5" />
+            </div>
+            <div>
+              <h2
+                id="settings-notifications-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+              >
+                Workout Notifications &amp; Timing
+              </h2>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                Browser push permission: {permission === "granted" ? "Granted" : permission === "denied" ? "Blocked in browser" : permission === "unsupported" ? "Email fallback active" : "Not yet requested"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <WorkoutReminderCard />
+
+        {/* Inline Lead Time & Chime Preferences */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white">
+                Reminder Lead Time
+              </h3>
+              <span className="text-[11px] font-mono text-[#666666] dark:text-[#BDBDBD] tabular-nums">
+                {schedule.leadTimeMinutes === 0
+                  ? "Exact start"
+                  : `${schedule.leadTimeMinutes}m prior`}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {LEAD_TIME_OPTIONS.map((opt) => {
+                const active = schedule.leadTimeMinutes === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handleLeadTimeChange(opt.value)}
+                    aria-pressed={active}
+                    className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer whitespace-nowrap ${
+                      active
+                        ? "bg-[#E10600] text-white border-[#E10600] shadow-xs"
+                        : "bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-neutral-200 border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600]/40"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white">
+                  Athletic Audio Chime
+                </h3>
+                <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-1">
+                  Play a crisp two-tone chime alongside scheduled workout alerts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleSound}
+                aria-pressed={schedule.soundEnabled}
+                className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  schedule.soundEnabled
+                    ? "bg-[#E10600] text-white border-[#E10600]"
+                    : "bg-white dark:bg-[#1C1C1C] text-[#666666] dark:text-neutral-300 border-[#E5E5E5] dark:border-[#303030]"
+                }`}
+              >
+                {schedule.soundEnabled ? (
+                  <>
+                    <Volume2 className="w-4 h-4" />
+                    <span>Sound On</span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="w-4 h-4" />
+                    <span>Muted</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={playWorkoutReminderChime}
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1C] hover:bg-[#EFEFEF] dark:hover:bg-[#242424] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold text-[#171717] dark:text-white transition cursor-pointer self-start whitespace-nowrap"
+            >
+              Preview Alert Chime
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Direct Email Workout Dispatches */}
+      <section
+        aria-labelledby="settings-email-heading"
+        className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
+              <Mail className="w-5 h-5" />
+            </div>
+            <div>
+              <h2
+                id="settings-email-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+              >
+                Direct Email Dispatches
+              </h2>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                Receive morning training dispatches and 7-day accountability summaries in your inbox.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleEmailDispatches}
+            aria-pressed={schedule.emailNotificationsEnabled !== false}
+            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border transition cursor-pointer whitespace-nowrap shrink-0 ${
+              schedule.emailNotificationsEnabled !== false
+                ? "bg-[#E10600] text-white border-[#E10600]"
+                : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-neutral-300 border-[#E5E5E5] dark:border-[#303030]"
+            }`}
+          >
+            {schedule.emailNotificationsEnabled !== false ? "Email Active" : "Email Paused"}
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveNotificationEmail} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <input
+            type="email"
+            aria-label="Notification email address"
+            placeholder={user?.email || "athlete@example.com"}
+            value={schedule.notificationEmail ?? (user?.email || "")}
+            onChange={(e) =>
+              setSchedule((prev) => ({ ...prev, notificationEmail: e.target.value }))
+            }
+            disabled={schedule.emailNotificationsEnabled === false}
+            className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm text-[#171717] dark:text-white placeholder-[#888888] focus:outline-none focus:ring-2 focus:ring-[#E10600] disabled:opacity-50"
+          />
+          <button
+            type="submit"
+            disabled={schedule.emailNotificationsEnabled === false}
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {emailSavedNotice ? (
+              <>
+                <Check className="w-4 h-4" />
+                <span>Saved</span>
+              </>
+            ) : (
+              <span>Save Email</span>
+            )}
+          </button>
+        </form>
+      </section>
+
+      {/* Section 4: Preferences & Data Safety */}
+      <section
+        aria-labelledby="settings-reset-heading"
+        className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#D4AF37] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h2
+                id="settings-reset-heading"
+                className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white"
+              >
+                Reset App Preferences
+              </h2>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5 max-w-xl">
+                Restore local theme, filters, and calibration preferences without deleting your account, workout history, or Cloud Firestore progress.
+              </p>
+            </div>
+          </div>
+
+          {!showResetConfirm && (
+            <button
+              type="button"
+              onClick={() => setShowResetConfirm(true)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#E10600]/10 border border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600]/40 text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-white flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="w-4 h-4 text-[#E10600]" />
+              <span>Reset Preferences</span>
+            </button>
+          )}
+        </div>
+
+        {showResetConfirm && (
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E10600]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-[#171717] dark:text-neutral-200">
+              Reset local display and filter preferences? Your workouts, streak, and subscription remain untouched.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowResetConfirm(false)}
+                disabled={isResetting}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold text-[#666666] dark:text-neutral-300 cursor-pointer whitespace-nowrap"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmReset}
+                disabled={isResetting}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap"
+              >
+                {isResetting ? "Resetting..." : "Confirm Reset"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {resetDoneNotice && (
+          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-2.5">
+            Local preferences have been reset cleanly.
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

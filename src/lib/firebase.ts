@@ -268,42 +268,56 @@ export function cleanFirestoreData<T>(obj: T): T {
 }
 
 /**
- * Quota-resilient Firestore document write wrapper.
- * Automatically avoids hammering Firestore when daily write quotas are exceeded,
- * preventing noisy gRPC error streams while keeping local and offline state responsive.
+ * Quota-resilient Firestore document write wrapper with full error diagnostics.
+ * Automatically awaits Firebase Auth hydration so authenticated admin fallbacks
+ * never fail prematurely with permission-denied due to unhydrated auth state.
  */
+export async function safeFirestoreSetDocWithResult(
+  docRef: any,
+  data: any,
+  options: { merge?: boolean } = { merge: true },
+  bypassQuota: boolean = false
+): Promise<FirestoreWriteResult & { quotaExceeded?: boolean }> {
+  if (!bypassQuota && isFirestoreQuotaExhausted()) {
+    console.warn(`[Firestore Quota Notice] Brief cooldown active, skipping non-critical write to ${docRef?.path || "document"}`);
+    return { ok: false, pendingSync: false, code: "resource-exhausted", quotaExceeded: true, error: "Firestore write quota cooldown active." };
+  }
+  try {
+    if (auth && !auth.currentUser) {
+      await waitForVerifiedFirebaseUid(undefined, 2500);
+    }
+    const { setDoc } = await import("firebase/firestore");
+    const cleaned = cleanFirestoreData(data);
+    await setDoc(docRef, cleaned, options);
+    firestoreQuotaCooldownUntil = 0;
+    return { ok: true, pendingSync: false };
+  } catch (err: any) {
+    const msg = String(err?.message || err);
+    const code = err?.code ? String(err.code) : undefined;
+    if (
+      msg.includes("resource-exhausted") ||
+      msg.includes("RESOURCE_EXHAUSTED") ||
+      msg.includes("Quota limit exceeded") ||
+      msg.includes("quota exceeded") ||
+      code === "resource-exhausted"
+    ) {
+      markFirestoreQuotaExhausted();
+      console.warn("[Firestore Quota Resiliency] Write quota reached; retrying shortly.");
+      return { ok: false, pendingSync: false, code: "resource-exhausted", quotaExceeded: true, error: msg };
+    }
+    handleFirestoreError(err, OperationType.WRITE, docRef?.path || null);
+    return { ok: false, pendingSync: false, code, error: msg };
+  }
+}
+
 export async function safeFirestoreSetDoc(
   docRef: any,
   data: any,
   options: { merge?: boolean } = { merge: true },
   bypassQuota: boolean = false
 ): Promise<boolean> {
-  if (!bypassQuota && isFirestoreQuotaExhausted()) {
-    console.warn(`[Firestore Quota Notice] Brief cooldown active, skipping non-critical write to ${docRef?.path || 'document'}`);
-    return false;
-  }
-  try {
-    const { setDoc } = await import("firebase/firestore");
-    const cleaned = cleanFirestoreData(data);
-    await setDoc(docRef, cleaned, options);
-    firestoreQuotaCooldownUntil = 0;
-    return true;
-  } catch (err: any) {
-    const msg = String(err?.message || err);
-    if (
-      msg.includes("resource-exhausted") ||
-      msg.includes("RESOURCE_EXHAUSTED") ||
-      msg.includes("Quota limit exceeded") ||
-      msg.includes("quota exceeded") ||
-      (err?.code === "resource-exhausted")
-    ) {
-      markFirestoreQuotaExhausted();
-      console.warn("[Firestore Quota Resiliency] Write quota reached; retrying shortly.");
-      return false;
-    }
-    handleFirestoreError(err, OperationType.WRITE, docRef?.path || null);
-    return false;
-  }
+  const res = await safeFirestoreSetDocWithResult(docRef, data, options, bypassQuota);
+  return res.ok;
 }
 
 /**

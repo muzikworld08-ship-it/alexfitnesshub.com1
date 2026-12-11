@@ -61,6 +61,7 @@ const PrintablePdfStoreView = lazyWithRetry(() => import("./components/pdf/Print
 const PdfProductDetailView = lazyWithRetry(() => import("./components/pdf/PdfProductDetailView").then(m => ({ default: m.PdfProductDetailView })), "PdfProductDetailView");
 const PdfDownloadSuccessView = lazyWithRetry(() => import("./components/pdf/PdfDownloadSuccessView").then(m => ({ default: m.PdfDownloadSuccessView })), "PdfDownloadSuccessView");
 const MyDigitalProductsView = lazyWithRetry(() => import("./components/pdf/MyDigitalProductsView").then(m => ({ default: m.MyDigitalProductsView })), "MyDigitalProductsView");
+const SettingsView = lazyWithRetry(() => import("./components/SettingsView"), "SettingsView");
 
 
 
@@ -859,6 +860,10 @@ function FitnessAppContent() {
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 w-full">
                   <MyDigitalProductsView onNavigateStore={() => handleSetView("printable-pdfs")} />
                 </div>
+              )}
+
+              {["settings", "preferences"].includes(currentView) && (
+                <SettingsView setView={handleSetView} />
               )}
 
               {currentView === "admin" && (

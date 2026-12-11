@@ -210,4 +210,44 @@ test("PricingView supports one-click SELECT PLAN Paystack checkout per tier card
   assert.match(serverSrc, /verifyFirebaseIdToken\(reqToken\)/);
 });
 
+test("SettingsView centralizes App Appearance and Workout Notifications and removes PersistentDashboardTabs from other pages", () => {
+  const routesSrc = fs.readFileSync(path.join(process.cwd(), "src/constants/routes.ts"), "utf8");
+  const appSrc = fs.readFileSync(path.join(process.cwd(), "src/App.tsx"), "utf8");
+  const settingsSrc = fs.readFileSync(path.join(process.cwd(), "src/components/SettingsView.tsx"), "utf8");
+  const navbarSrc = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf8");
+  const dashSrc = fs.readFileSync(path.join(process.cwd(), "src/components/DashboardView.tsx"), "utf8");
+  const dailySrc = fs.readFileSync(path.join(process.cwd(), "src/components/DailyPlanView.tsx"), "utf8");
+  const p90Src = fs.readFileSync(path.join(process.cwd(), "src/components/Premium90DayChallenge.tsx"), "utf8");
 
+  assert.match(routesSrc, /"\/settings":\s*"settings"/);
+  assert.match(appSrc, /SettingsView/);
+
+  assert.match(settingsSrc, /<ThemeModeSelector\b/);
+  assert.match(settingsSrc, /<WorkoutReminderCard\b/);
+  assert.match(settingsSrc, /Gym(Page|Hero)Backdrop/);
+
+  assert.doesNotMatch(navbarSrc, /ThemeModeSelector/);
+  assert.doesNotMatch(navbarSrc, /WorkoutReminderModal/);
+  assert.match(navbarSrc, /id:\s*"settings"/);
+
+  assert.doesNotMatch(dashSrc, /ThemeModeSelector/);
+  assert.doesNotMatch(dashSrc, /PersistentDashboardTabs/);
+  assert.doesNotMatch(dailySrc, /WorkoutReminderCard/);
+  assert.doesNotMatch(dailySrc, /PersistentDashboardTabs/);
+  assert.doesNotMatch(p90Src, /PersistentDashboardTabs/);
+});
+
+test("Firestore routine saves sanitize values, compact schedules, await verified auth, and preserve remove-drill results", () => {
+  const firebaseSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/firebase.ts"), "utf8");
+  const serverSrc = fs.readFileSync(path.join(process.cwd(), "server.ts"), "utf8");
+  const engineSrc = fs.readFileSync(path.join(process.cwd(), "src/components/admin/AdminWorkoutChallengeEngine.tsx"), "utf8");
+
+  assert.match(firebaseSrc, /safeFirestoreSetDocWithResult/);
+  assert.match(firebaseSrc, /waitForVerifiedFirebaseUid/);
+
+  assert.match(serverSrc, /sanitizeFirestoreValue/);
+  assert.match(serverSrc, /compactProgramScheduleForFirestore/);
+
+  assert.match(engineSrc, /compactScheduleForClientFirestore/);
+  assert.match(engineSrc, /safeFirestoreSetDocWithResult/);
+});

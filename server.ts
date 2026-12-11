@@ -1344,18 +1344,41 @@ function sendJsonWithWeakEtag(req: any, res: any, payload: any, versionTag: stri
   return res.json(payload);
 }
 
+function sanitizeFirestoreValue(val: any): any {
+  if (val === undefined || typeof val === "function" || typeof val === "symbol") return undefined;
+  if (val === null) return null;
+  if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+  if (val instanceof Date) return val.toISOString();
+  if (Array.isArray(val)) {
+    return val
+      .map((item) => sanitizeFirestoreValue(item))
+      .filter((item) => item !== undefined);
+  }
+  if (typeof val === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (!k) continue;
+      const cleanV = sanitizeFirestoreValue(v);
+      if (cleanV !== undefined) out[k] = cleanV;
+    }
+    return out;
+  }
+  return val;
+}
+
 // Ultra-reliable server-side document write handler supporting metadata REST fallback in Cloud Run
 async function setServerFirestoreDoc(collectionName: string, docId: string, data: any, merge: boolean = false, userToken?: string): Promise<{ success: boolean; error?: string; status?: number; quotaExceeded?: boolean }> {
   const projectId = firebaseConfig.projectId;
   const dbId = firebaseConfig.firestoreDatabaseId || "(default)";
   const safeDocId = String(docId || "").replace(/\//g, "_");
+  const cleanData = sanitizeFirestoreValue(data) || {};
   let primaryRestError = "";
   let primaryRestStatus = 0;
 
   // 1. Try writing via REST API using userToken if available
   if (userToken) {
     try {
-      const fields = formatFirestoreRestFields(data);
+      const fields = formatFirestoreRestFields(cleanData);
       let url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${dbId}/documents/${collectionName}/${encodeURIComponent(safeDocId)}`;
       const queryParams: string[] = [];
       if (merge) {
@@ -1404,7 +1427,7 @@ async function setServerFirestoreDoc(collectionName: string, docId: string, data
   const saToken = await getMetadataServiceAccountToken();
   if (saToken) {
     try {
-      const fields = formatFirestoreRestFields(data);
+      const fields = formatFirestoreRestFields(cleanData);
       let url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${dbId}/documents/${collectionName}/${encodeURIComponent(safeDocId)}`;
       const queryParams: string[] = [];
       
@@ -1461,7 +1484,7 @@ async function setServerFirestoreDoc(collectionName: string, docId: string, data
       ? doc(db, ...(segs as [string, ...string[]]), safeDocId)
       : doc(db, collectionName, safeDocId);
     await Promise.race([
-      setDoc(docRef, data, { merge }),
+      setDoc(docRef, cleanData, { merge }),
       new Promise((_, reject) => setTimeout(() => reject(new Error("Server Firestore setDoc timeout")), 10000))
     ]);
     serverFirestoreQuotaExhaustedAt = 0;
@@ -6146,6 +6169,90 @@ function stampDayDrillsAddedByAdmin(dayObj: any): any {
   return stamped;
 }
 
+function compactDrillListForCloud(list: any[], aggressive: boolean): any[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const clean = sanitizeFirestoreValue(item) || {};
+      // Strip oversized inline base64 blobs (>48KB) so single program documents stay well below Firestore's 1 MiB ceiling
+      for (const mediaKey of ["gifUrl", "imageUrl", "customMediaUrl"]) {
+        if (typeof clean[mediaKey] === "string" && clean[mediaKey].startsWith("data:") && clean[mediaKey].length > 48_000) {
+          delete clean[mediaKey];
+        }
+      }
+      if (aggressive) {
+        if (clean.gifUrl) {
+          if (clean.imageUrl === clean.gifUrl) delete clean.imageUrl;
+          if (clean.customMediaUrl === clean.gifUrl) delete clean.customMediaUrl;
+        }
+        delete clean.coachingCues;
+      }
+      return clean;
+    });
+}
+
+function compactProgramScheduleForFirestore(schedule: Record<string, any>, aggressive: boolean = false): Record<string, any> {
+  if (!schedule || typeof schedule !== "object") return {};
+  const compacted: Record<string, any> = {};
+
+  for (const [rawKey, rawDay] of Object.entries(schedule)) {
+    if (!rawKey || !rawDay || typeof rawDay !== "object") continue;
+    compacted[rawKey] = sanitizeFirestoreValue(rawDay);
+  }
+
+  // Prune stale non-one-off numeric keys when canonical cycle_N exists
+  for (const k of Object.keys(compacted)) {
+    if (/^\d+$/.test(k) && compacted[k]?.isOneOff !== true) {
+      const cyc = ((Number(k) - 1) % 7) + 1;
+      if (compacted[`cycle_${cyc}`]) {
+        delete compacted[k];
+      }
+    }
+  }
+
+  for (const k of Object.keys(compacted)) {
+    const dayObj = { ...compacted[k] };
+    if (Array.isArray(dayObj.exercises)) dayObj.exercises = compactDrillListForCloud(dayObj.exercises, aggressive);
+    if (Array.isArray(dayObj.beginnerExercises)) dayObj.beginnerExercises = compactDrillListForCloud(dayObj.beginnerExercises, aggressive);
+    if (Array.isArray(dayObj.intermediateExercises)) {
+      if (dayObj.intermediateExercises.length === 0 && dayObj.intermediateExplicitlyCleared !== true) {
+        delete dayObj.intermediateExercises;
+      } else {
+        dayObj.intermediateExercises = compactDrillListForCloud(dayObj.intermediateExercises, aggressive);
+      }
+    }
+    if (Array.isArray(dayObj.advancedExercises)) dayObj.advancedExercises = compactDrillListForCloud(dayObj.advancedExercises, aggressive);
+
+    if (dayObj.levels && typeof dayObj.levels === "object") {
+      const levels = { ...dayObj.levels };
+      if (Array.isArray(levels.beginner)) levels.beginner = compactDrillListForCloud(levels.beginner, aggressive);
+      if (Array.isArray(levels.intermediate)) {
+        if (levels.intermediate.length === 0 && dayObj.intermediateExplicitlyCleared !== true) {
+          delete levels.intermediate;
+        } else {
+          levels.intermediate = compactDrillListForCloud(levels.intermediate, aggressive);
+        }
+      }
+      if (Array.isArray(levels.advanced)) levels.advanced = compactDrillListForCloud(levels.advanced, aggressive);
+      dayObj.levels = levels;
+    }
+
+    if (aggressive && dayObj.levels) {
+      // challengeEngineDatabase resolves levels.beginner / levels.intermediate / levels.advanced first
+      delete dayObj.beginnerExercises;
+      delete dayObj.intermediateExercises;
+      delete dayObj.advancedExercises;
+      if (Array.isArray(dayObj.levels.beginner)) {
+        delete dayObj.exercises;
+      }
+    }
+    compacted[k] = dayObj;
+  }
+
+  return compacted;
+}
+
 async function persistProgramOverridesToCloud(
   overrides: Record<string, any>,
   userEmail: string = "admin",
@@ -6167,12 +6274,31 @@ async function persistProgramOverridesToCloud(
       keysToPersist.map(async (progId) => {
         const progData = overrides[progId];
         if (progData && typeof progData === "object") {
-          return await setServerFirestoreDoc("program_schedules", progId, {
+          let compacted = compactProgramScheduleForFirestore(progData, false);
+          const approxBytes = Buffer.byteLength(JSON.stringify(compacted), "utf8");
+          if (approxBytes > 720_000) {
+            compacted = compactProgramScheduleForFirestore(compacted, true);
+          }
+          overrides[progId] = compacted;
+
+          let res = await setServerFirestoreDoc("program_schedules", progId, {
             programId: progId,
-            schedule: progData,
+            schedule: compacted,
             updatedAt: new Date().toISOString(),
             updatedBy: userEmail
           }, false, userToken);
+
+          if (!res.success && res.status === 400) {
+            compacted = compactProgramScheduleForFirestore(compacted, true);
+            overrides[progId] = compacted;
+            res = await setServerFirestoreDoc("program_schedules", progId, {
+              programId: progId,
+              schedule: compacted,
+              updatedAt: new Date().toISOString(),
+              updatedBy: userEmail
+            }, false, userToken);
+          }
+          return res;
         }
         return { success: true };
       })
@@ -7605,20 +7731,23 @@ app.post("/api/admin/programs/remove-drill", requireAdmin, async (req: any, res)
     : "beginner";
 
   try {
-    const { overrides: allOverrides } = await loadAuthoritativeProgramOverrides(req.authToken);
+    const targetKeys = resolveTargetScheduleKeys(programId, track, targetProgramKey);
+    const { overrides: allOverrides } = await loadAuthoritativeProgramOverrides(req.authToken, targetKeys);
 
     const targetId = String(exerciseId || "").toLowerCase().trim();
     const targetName = String(exerciseName || "").toLowerCase().trim();
+    const targetNameClean = targetName.replace(/[^a-z0-9]/g, "");
     const matchesTarget = (item: any) => {
       if (!item) return false;
       const itemId = String(item.id || item.exerciseId || "").toLowerCase().trim();
+      const itemExId = String(item.exerciseId || "").toLowerCase().trim();
       const itemName = String(item.exerciseName || item.name || "").toLowerCase().trim();
-      if (targetId && itemId === targetId) return true;
+      const itemClean = itemName.replace(/[^a-z0-9]/g, "");
+      if (targetId && (itemId === targetId || itemExId === targetId)) return true;
       if (targetName && itemName === targetName) return true;
+      if (targetNameClean && itemClean === targetNameClean) return true;
       return false;
     };
-
-    const targetKeys = resolveTargetScheduleKeys(programId, track, targetProgramKey);
 
     const computedCycleDay = Number(cycleDay) || (((Number(dayNumber) - 1) % 7) + 1);
     const maxDays = Number(totalDays) || 90;
@@ -7646,6 +7775,7 @@ app.post("/api/admin/programs/remove-drill", requireAdmin, async (req: any, res)
         levels: nextLevels,
         [`${normalizedTier}Exercises`]: nextLevels[normalizedTier],
         ...(normalizedTier === "beginner" ? { exercises: nextLevels.beginner } : {}),
+        ...(normalizedTier === "intermediate" ? { intermediateExplicitlyCleared: Array.isArray(nextLevels.intermediate) && nextLevels.intermediate.length === 0 } : {}),
         updatedAt: new Date().toISOString(),
         updatedBy: req.user?.email || "admin",
         ...(applyToAllCycleWeeks ? { cycleDay: computedCycleDay } : { dayNumber: Number(dayNumber), isOneOff: true })
@@ -7653,6 +7783,14 @@ app.post("/api/admin/programs/remove-drill", requireAdmin, async (req: any, res)
 
       allOverrides[key][scheduleKey] = updatedDay;
       if (applyToAllCycleWeeks) {
+        for (const existingKey of Object.keys(allOverrides[key])) {
+          if (/^\d+$/.test(existingKey) && allOverrides[key][existingKey]?.isOneOff !== true) {
+            const cycForNum = ((Number(existingKey) - 1) % 7) + 1;
+            if (allOverrides[key][`cycle_${cycForNum}`]) {
+              delete allOverrides[key][existingKey];
+            }
+          }
+        }
         for (let d = computedCycleDay; d <= maxDays; d += 7) {
           if (allOverrides[key][String(d)]?.isOneOff !== true) {
             delete allOverrides[key][String(d)];
@@ -7674,13 +7812,40 @@ app.post("/api/admin/programs/remove-drill", requireAdmin, async (req: any, res)
       });
     }
 
+    const primaryReturnKey = targetKeys[0] || programId;
+    const primarySlotId = applyToAllCycleWeeks ? `cycle_${computedCycleDay}` : (dayNumber ? `day_${Number(dayNumber)}` : `cycle_${computedCycleDay}`);
+    const savedOverride = applyToAllCycleWeeks
+      ? allOverrides[primaryReturnKey]?.[`cycle_${computedCycleDay}`]
+      : (allOverrides[primaryReturnKey]?.[String(dayNumber)] || allOverrides[primaryReturnKey]?.[`cycle_${computedCycleDay}`]);
+
+    // Mirror granular slot update in background/parallel
+    await Promise.all(
+      targetKeys.map(async (key) => {
+        const slotObj = allOverrides[key]?.[applyToAllCycleWeeks ? `cycle_${computedCycleDay}` : String(dayNumber)] || savedOverride;
+        if (!slotObj) return;
+        await setServerFirestoreDoc(`programs/${encodeURIComponent(key)}/schedules`, primarySlotId, {
+          programId: key,
+          scheduleId: primarySlotId,
+          cycleDay: computedCycleDay,
+          ...(dayNumber ? { dayNumber: Number(dayNumber) } : {}),
+          activityType: String(slotObj.activityType || (slotObj.isRestDay ? "REST" : slotObj.isCardioOnly ? "CARDIO" : "WORKOUT")).toUpperCase(),
+          title: slotObj.title || slotObj.category || `Day ${dayNumber || computedCycleDay}`,
+          category: slotObj.category || slotObj.title || "Training",
+          exercises: Array.isArray(slotObj.exercises) ? slotObj.exercises : [],
+          ...(slotObj.levels ? { levels: slotObj.levels } : {}),
+          updatedBy: req.user?.email || "admin",
+          updatedAt: new Date().toISOString()
+        }, true, req.authToken).catch(() => {});
+      })
+    );
+
     lastProgramOverridesCloudSync = Date.now();
     await logAdminActivityOnFirebase(
       req.user?.email || "",
       req.user?.uid || "",
       "PROGRAM_DRILL_REMOVE",
-      `Admin removed drill "${exerciseName || exerciseId}" strictly from ${programId} Day ${dayNumber || computedCycleDay} (${normalizedTier}) without affecting global library.`,
-      { programId, dayNumber, cycleDay: computedCycleDay, tier: normalizedTier, exerciseId, exerciseName },
+      `Admin removed drill "${exerciseName || exerciseId}" strictly from ${primaryReturnKey} Day ${dayNumber || computedCycleDay} (${normalizedTier}) without affecting global library.`,
+      { programId: primaryReturnKey, dayNumber, cycleDay: computedCycleDay, tier: normalizedTier, exerciseId, exerciseName },
       req.authToken
     );
 
@@ -7688,8 +7853,10 @@ app.post("/api/admin/programs/remove-drill", requireAdmin, async (req: any, res)
       success: true,
       cloudSaved: true,
       firestoreOk: true,
-      message: `Removed drill from ${programId} (${normalizedTier}). Global library preserved.`,
-      allProgramOverrides: allOverrides[programId]
+      targetKeys,
+      message: `Removed drill from ${primaryReturnKey} (${normalizedTier}). Global library preserved.`,
+      savedOverride,
+      allProgramOverrides: allOverrides[primaryReturnKey]
     });
   } catch (err: any) {
     console.error("Failed single-row drill removal:", err);
