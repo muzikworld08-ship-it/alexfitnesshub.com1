@@ -1,8 +1,8 @@
 export const MOBILE_BREAKPOINT_PX = 768;
 export const TAWK_MOBILE_BOTTOM_OFFSET_CSS =
-  "max(140px, calc(130px + env(safe-area-inset-bottom, 10px)))";
+  "max(84px, calc(76px + env(safe-area-inset-bottom, 8px)))";
 export const TAWK_MOBILE_BADGE_BOTTOM_OFFSET_CSS =
-  "max(184px, calc(174px + env(safe-area-inset-bottom, 10px)))";
+  "max(128px, calc(120px + env(safe-area-inset-bottom, 8px)))";
 export const TAWK_MOBILE_RIGHT_OFFSET_CSS = "0px";
 export const TAWK_MOBILE_BUBBLE_TRANSFORM = "translateX(60%)";
 export const TAWK_MOBILE_BADGE_TRANSFORM = "translateX(55%)";
@@ -14,6 +14,7 @@ export interface TawkSyncOptions {
   isMobileNavVisible: boolean;
   isChatMaximized?: boolean;
   isQuickSheetOpen?: boolean;
+  isWorkoutActive?: boolean;
   viewportWidth?: number;
 }
 
@@ -208,7 +209,8 @@ export function syncTawkMobileLauncherPosition(
       el.style.setProperty("transform", targetTransform, "important");
     }
 
-    if (options.isQuickSheetOpen) {
+    const shouldTemporarilyHide = Boolean(options.isQuickSheetOpen || options.isWorkoutActive);
+    if (shouldTemporarilyHide) {
       if (el.style.getPropertyValue("opacity") !== "0") {
         el.style.setProperty("opacity", "0", "important");
       }
@@ -231,7 +233,7 @@ export function syncTawkMobileLauncherPosition(
       delete el.dataset.afhTawkSheetHidden;
     }
 
-    if (options.isQuickSheetOpen) {
+    if (shouldTemporarilyHide) {
       el.dataset.afhTawkSheetHidden = "1";
     }
 

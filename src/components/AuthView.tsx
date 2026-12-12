@@ -152,16 +152,16 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
   const passHasNumberOrSpecial = /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
 
   const getPasswordStrength = () => {
-    if (!password) return { label: "None", color: "bg-neutral-700", percent: 0, textColor: "text-neutral-400" };
+    if (!password) return { label: "None", color: "bg-neutral-300 dark:bg-neutral-700", percent: 0, textColor: "text-[#555555] dark:text-neutral-400" };
     let score = 0;
     if (passHasMinLength) score += 1;
     if (passHasLetter) score += 1;
     if (passHasNumberOrSpecial) score += 1;
     if (password.length >= 10) score += 1;
 
-    if (score <= 1) return { label: "Weak (6+ chars required)", color: "bg-rose-500", percent: 30, textColor: "text-rose-400" };
-    if (score === 2 || score === 3) return { label: "Good", color: "bg-amber-500", percent: 70, textColor: "text-amber-400" };
-    return { label: "Strong", color: "bg-emerald-500", percent: 100, textColor: "text-emerald-400" };
+    if (score <= 1) return { label: "Weak (6+ chars required)", color: "bg-rose-500", percent: 30, textColor: "text-rose-600 dark:text-rose-400" };
+    if (score === 2 || score === 3) return { label: "Good", color: "bg-amber-500", percent: 70, textColor: "text-amber-700 dark:text-amber-400" };
+    return { label: "Strong", color: "bg-emerald-500", percent: 100, textColor: "text-emerald-700 dark:text-emerald-400" };
   };
 
   const strength = getPasswordStrength();
@@ -294,13 +294,13 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-5rem)] flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8 bg-black text-white">
+    <div className="w-full min-h-[calc(100vh-5rem)] flex items-center justify-center py-8 sm:py-10 px-4 sm:px-6 lg:px-8 bg-transparent text-[#171717] dark:text-white">
       <div className="w-full max-w-md">
         
         {/* Card Container */}
-        <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl overflow-hidden">
+        <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-xl dark:shadow-2xl overflow-hidden">
           
-          {/* Top Brand Banner */}
+          {/* Top Brand Banner (Intentional Dark Showcase Header) */}
           <div className="bg-gradient-to-b from-[#18181D] via-[#121216] to-[#121216] p-6 sm:p-8 text-white text-center relative overflow-hidden border-b border-neutral-800">
             <div className="absolute -right-6 -bottom-6 opacity-10 pointer-events-none">
               <Dumbbell className="w-36 h-36 text-[#D4AF37]" />
@@ -318,7 +318,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                 ? "Create Account" 
                 : "Sign In"}
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-400 mt-1 font-medium">
+            <p className="text-xs sm:text-sm text-neutral-300 mt-1 font-medium">
               {isForgot 
                 ? "Enter your email to receive recovery instructions" 
                 : isSignUp 
@@ -338,10 +338,10 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                     setMessage("");
                     setValidation({});
                   }}
-                  className={`py-2 text-xs font-bold font-sans uppercase rounded-lg transition-all cursor-pointer ${
+                  className={`min-h-[40px] py-2 text-xs font-bold font-sans uppercase rounded-lg transition-all cursor-pointer ${
                     !isSignUp 
                       ? "bg-[#E53935] text-white shadow-md" 
-                      : "text-neutral-400 hover:text-white"
+                      : "text-neutral-300 hover:text-white"
                   }`}
                 >
                   Sign In
@@ -355,10 +355,10 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                     setMessage("");
                     setValidation({});
                   }}
-                  className={`py-2 text-xs font-bold font-sans uppercase rounded-lg transition-all cursor-pointer ${
+                  className={`min-h-[40px] py-2 text-xs font-bold font-sans uppercase rounded-lg transition-all cursor-pointer ${
                     isSignUp 
                       ? "bg-[#E53935] text-white shadow-md" 
-                      : "text-neutral-400 hover:text-white"
+                      : "text-neutral-300 hover:text-white"
                   }`}
                 >
                   Create Account
@@ -377,13 +377,13 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                   initial={{ opacity: 0, y: -8, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8 }}
-                  className="p-4 rounded-2xl bg-red-950/50 border border-[#E53935]/50 text-xs text-red-200 space-y-3 font-bold shadow-xs"
+                  className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-[#E53935]/40 dark:border-[#E53935]/50 text-xs text-red-700 dark:text-red-200 space-y-3 font-bold shadow-xs"
                 >
                   <div className="flex items-start gap-2.5">
                     <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
                     <div className="space-y-1">
-                      <p className="font-extrabold text-red-300 uppercase tracking-wide text-[11px]">Authentication Error</p>
-                      <p className="leading-relaxed text-red-200 font-semibold text-xs">{error}</p>
+                      <p className="font-extrabold text-[#C62828] dark:text-red-300 uppercase tracking-wide text-[11px]">Authentication Error</p>
+                      <p className="leading-relaxed text-red-700 dark:text-red-200 font-semibold text-xs">{error}</p>
                     </div>
                   </div>
 
@@ -398,7 +398,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                           setErrorCode(null);
                           setValidation({});
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E53935] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#D32F2F] transition shadow-xs cursor-pointer border-0"
+                        className="inline-flex items-center gap-1.5 px-3 min-h-[36px] py-1.5 rounded-lg bg-[#E53935] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#D32F2F] transition shadow-xs cursor-pointer border-0"
                       >
                         <span>Sign In with this Email</span>
                         <ArrowRight className="w-3 h-3" />
@@ -417,7 +417,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                           setErrorCode(null);
                           setValidation({});
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#18181D] border border-neutral-700 text-neutral-200 hover:bg-neutral-800 text-[11px] font-bold uppercase tracking-wider transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 min-h-[36px] py-1.5 rounded-lg bg-white dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 text-[11px] font-bold uppercase tracking-wider transition cursor-pointer"
                       >
                         <KeyRound className="w-3 h-3 text-[#E53935]" />
                         <span>Forgot Password?</span>
@@ -431,7 +431,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                           setErrorCode(null);
                           setValidation({});
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E53935] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#D32F2F] transition cursor-pointer border-0"
+                        className="inline-flex items-center gap-1 px-3 min-h-[36px] py-1.5 rounded-lg bg-[#E53935] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#D32F2F] transition cursor-pointer border-0"
                       >
                         <span>Create Account</span>
                         <ArrowRight className="w-3 h-3" />
@@ -450,7 +450,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                           setErrorCode(null);
                           setValidation({});
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E53935] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#D32F2F] transition shadow-xs cursor-pointer border-0"
+                        className="inline-flex items-center gap-1.5 px-3 min-h-[36px] py-1.5 rounded-lg bg-[#E53935] text-white text-[11px] font-bold uppercase tracking-wider hover:bg-[#D32F2F] transition shadow-xs cursor-pointer border-0"
                       >
                         <span>Create Account with {email || "this email"}</span>
                         <ArrowRight className="w-3 h-3" />
@@ -465,12 +465,12 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                   initial={{ opacity: 0, y: -8, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8 }}
-                  className="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 text-xs text-emerald-200 flex items-start gap-2.5 font-semibold shadow-xs"
+                  className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-500/40 text-xs text-emerald-800 dark:text-emerald-200 flex items-start gap-2.5 font-semibold shadow-xs"
                 >
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <p className="font-bold text-emerald-300">Email Dispatched</p>
-                    <p className="leading-relaxed text-emerald-200">{message}</p>
+                    <p className="font-bold text-emerald-800 dark:text-emerald-300">Email Dispatched</p>
+                    <p className="leading-relaxed text-emerald-700 dark:text-emerald-200">{message}</p>
                   </div>
                 </motion.div>
               )}
@@ -484,7 +484,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                   type="button"
                   disabled={submitting}
                   onClick={() => handleOAuth("google")}
-                  className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-neutral-700 bg-[#18181D] hover:bg-neutral-800 text-white font-sans font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer disabled:opacity-60"
+                  className="w-full min-h-[44px] flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white font-sans font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer disabled:opacity-60"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -500,7 +500,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                   type="button"
                   disabled={submitting}
                   onClick={() => handleOAuth("apple")}
-                  className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-neutral-700 bg-black hover:bg-[#18181D] text-white font-sans font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer disabled:opacity-60"
+                  className="w-full min-h-[44px] flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-neutral-800 dark:border-neutral-700 bg-black hover:bg-[#18181D] text-white font-sans font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer disabled:opacity-60"
                 >
                   <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
                     <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.85c.65-.8 1.1-1.92.98-3.04-1 .04-2.16.67-2.84 1.47-.58.67-1.1 1.77-.96 2.87 1.11.08 2.19-.57 2.82-1.3" />
@@ -509,11 +509,11 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                 </button>
 
                 <div className="relative flex py-2 items-center">
-                  <div className="flex-grow border-t border-neutral-800"></div>
-                  <span className="flex-shrink mx-3 text-[10px] font-mono uppercase tracking-widest text-neutral-500 font-bold">
+                  <div className="flex-grow border-t border-[#E5E5E5] dark:border-neutral-800"></div>
+                  <span className="flex-shrink mx-3 text-[10px] font-mono uppercase tracking-widest text-[#737373] dark:text-neutral-500 font-bold">
                     OR USE EMAIL
                   </span>
-                  <div className="flex-grow border-t border-neutral-800"></div>
+                  <div className="flex-grow border-t border-[#E5E5E5] dark:border-neutral-800"></div>
                 </div>
               </div>
             )}
@@ -524,11 +524,11 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
               {/* Full Name (Sign Up only) */}
               {isSignUp && !isForgot && (
                 <div>
-                  <label htmlFor="auth-view-name" className="block text-[10px] font-mono font-black text-neutral-400 mb-1 uppercase">
+                  <label htmlFor="auth-view-name" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 mb-1 uppercase">
                     ATHLETE FULL NAME <span className="text-[#E53935]">*</span>
                   </label>
                   <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                       <User className="w-4 h-4" />
                     </span>
                     <input
@@ -542,12 +542,12 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                         setTouched(prev => ({ ...prev, name: true }));
                         setValidation(prev => ({ ...prev, name: validateName(name) }));
                       }}
-                      className={`w-full pl-10 pr-10 py-2.5 text-sm rounded-xl bg-[#0B0B0F] border text-white placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
+                      className={`w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
                         touched.name && !validation.name && name.trim().length >= 2
                           ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                           : touched.name && validation.name
                           ? "border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
-                          : "border-neutral-800 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
+                          : "border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
                       }`}
                     />
                     <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -560,7 +560,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                     </div>
                   </div>
                   {touched.name && validation.name && (
-                    <p className="mt-1.5 text-xs text-red-400 font-bold flex items-center gap-1.5 animate-fade-in">
+                    <p className="mt-1.5 text-xs text-red-600 dark:text-red-400 font-bold flex items-center gap-1.5 animate-fade-in">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#E53935]" />
                       <span>{validation.name}</span>
                     </p>
@@ -568,18 +568,18 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
 
                   {/* Starting Fitness Level */}
                   <div className="mt-4">
-                    <label htmlFor="auth-view-fitness-level" className="block text-[10px] font-mono font-black text-neutral-400 mb-1 uppercase">
+                    <label htmlFor="auth-view-fitness-level" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 mb-1 uppercase">
                       STARTING FITNESS LEVEL <span className="text-[#E53935]">*</span>
                     </label>
                     <div className="relative">
-                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                         <Dumbbell className="w-4 h-4" />
                       </span>
                       <select
                         id="auth-view-fitness-level"
                         value={fitnessExperienceLevel}
                         onChange={(e) => setFitnessExperienceLevel(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-[#0B0B0F] border border-neutral-800 text-white font-semibold focus:outline-none focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
+                        className="w-full min-h-[44px] pl-10 pr-4 py-2.5 text-sm rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-semibold focus:outline-none focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
                       >
                         <option value="Beginner">Beginner (Starting Fresh / Tailored Routine)</option>
                         <option value="Intermediate">Intermediate (Consistent Experience)</option>
@@ -592,11 +592,11 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
 
               {/* Email Address */}
               <div>
-                <label htmlFor="auth-view-email" className="block text-[10px] font-mono font-black text-neutral-400 mb-1 uppercase">
+                <label htmlFor="auth-view-email" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 mb-1 uppercase">
                   EMAIL ADDRESS <span className="text-[#E53935]">*</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                     <Mail className="w-4 h-4" />
                   </span>
                   <input
@@ -610,12 +610,12 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                       setTouched(prev => ({ ...prev, email: true }));
                       setValidation(prev => ({ ...prev, email: validateEmail(email) }));
                     }}
-                    className={`w-full pl-10 pr-10 py-2.5 text-sm rounded-xl bg-[#0B0B0F] border text-white placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
+                    className={`w-full min-h-[44px] pl-10 pr-10 py-2.5 text-sm rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
                       touched.email && !validation.email && email.trim()
                         ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                         : (touched.email && validation.email) || (errorCode === "auth/invalid-email" || errorCode === "auth/user-not-found")
                         ? "border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
-                        : "border-neutral-800 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
+                        : "border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
                     }`}
                   />
                   <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -628,7 +628,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                   </div>
                 </div>
                 {touched.email && validation.email && (
-                  <p className="mt-1.5 text-xs text-red-400 font-bold flex items-center gap-1.5 animate-fade-in">
+                  <p className="mt-1.5 text-xs text-red-600 dark:text-red-400 font-bold flex items-center gap-1.5 animate-fade-in">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#E53935]" />
                     <span>{validation.email}</span>
                   </p>
@@ -639,7 +639,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
               {!isForgot && (
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label htmlFor="auth-view-password" className="block text-[10px] font-mono font-black text-neutral-400 uppercase">
+                    <label htmlFor="auth-view-password" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 uppercase">
                       PASSWORD <span className="text-[#E53935]">*</span>
                     </label>
                     <button
@@ -651,13 +651,13 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                         setMessage("");
                         setValidation({});
                       }}
-                      className="text-[10px] text-[#E53935] hover:underline font-bold bg-transparent border-0 cursor-pointer"
+                      className="text-[10px] text-[#E53935] hover:underline font-bold bg-transparent border-0 cursor-pointer py-1"
                     >
                       Forgot Password?
                     </button>
                   </div>
                   <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                       <Lock className="w-4 h-4" />
                     </span>
                     <input
@@ -671,18 +671,18 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                         setTouched(prev => ({ ...prev, password: true }));
                         setValidation(prev => ({ ...prev, password: validatePassword(password) }));
                       }}
-                      className={`w-full pl-10 pr-10 py-2.5 text-sm rounded-xl bg-[#0B0B0F] border text-white placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
+                      className={`w-full min-h-[44px] pl-10 pr-11 py-2.5 text-sm rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
                         touched.password && !validation.password && password.length >= 6
                           ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                           : (touched.password && validation.password) || (errorCode === "auth/wrong-password" || errorCode === "auth/invalid-credential")
                           ? "border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
-                          : "border-neutral-800 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
+                          : "border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
                       }`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-neutral-500 hover:text-white cursor-pointer bg-transparent border-0"
+                      className="absolute inset-y-0 right-0 flex items-center pr-3 min-w-[40px] justify-center text-[#737373] dark:text-neutral-500 hover:text-[#171717] dark:hover:text-white cursor-pointer bg-transparent border-0"
                       aria-label={showPassword ? "Hide password" : "Show password"}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -691,7 +691,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
 
                   {/* Inline Error Message for Password */}
                   {touched.password && validation.password && (
-                    <p className="mt-1.5 text-xs text-red-400 font-bold flex items-center gap-1.5 animate-fade-in">
+                    <p className="mt-1.5 text-xs text-red-600 dark:text-red-400 font-bold flex items-center gap-1.5 animate-fade-in">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#E53935]" />
                       <span>{validation.password}</span>
                     </p>
@@ -699,14 +699,14 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
 
                   {/* Live Password Requirement Checklist & Strength (On Sign Up) */}
                   {isSignUp && password.length > 0 && (
-                    <div className="mt-3 p-3 bg-[#18181D] border border-neutral-800 rounded-xl space-y-2">
-                      <div className="flex items-center justify-between text-[10px] font-mono font-bold text-neutral-300">
+                    <div className="mt-3 p-3 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-mono font-bold text-[#333333] dark:text-neutral-300">
                         <span>PASSWORD STRENGTH</span>
                         <span className={strength.textColor}>{strength.label}</span>
                       </div>
                       
                       {/* Strength Progress Bar */}
-                      <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden">
                         <div 
                           className={`h-full transition-all duration-300 ${strength.color}`} 
                           style={{ width: `${strength.percent}%` }}
@@ -715,27 +715,27 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
 
                       {/* Requirement Indicators */}
                       <div className="pt-1 grid grid-cols-1 gap-1 text-[11px]">
-                        <div className={`flex items-center gap-1.5 ${passHasMinLength ? "text-emerald-400 font-bold" : "text-neutral-400"}`}>
+                        <div className={`flex items-center gap-1.5 ${passHasMinLength ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-[#555555] dark:text-neutral-400"}`}>
                           {passHasMinLength ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           ) : (
-                            <X className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                            <X className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                           )}
                           <span>At least 6 characters (current: {password.length})</span>
                         </div>
-                        <div className={`flex items-center gap-1.5 ${passHasLetter ? "text-emerald-400 font-bold" : "text-neutral-400"}`}>
+                        <div className={`flex items-center gap-1.5 ${passHasLetter ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-[#555555] dark:text-neutral-400"}`}>
                           {passHasLetter ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           ) : (
-                            <X className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                            <X className="w-3.5 h-3.5 text-[#737373] dark:text-neutral-500 shrink-0" />
                           )}
                           <span>Contains at least one letter</span>
                         </div>
-                        <div className={`flex items-center gap-1.5 ${passHasNumberOrSpecial ? "text-emerald-400 font-bold" : "text-neutral-400"}`}>
+                        <div className={`flex items-center gap-1.5 ${passHasNumberOrSpecial ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-[#555555] dark:text-neutral-400"}`}>
                           {passHasNumberOrSpecial ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           ) : (
-                            <X className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                            <X className="w-3.5 h-3.5 text-[#737373] dark:text-neutral-500 shrink-0" />
                           )}
                           <span>Contains a number or special character (recommended)</span>
                         </div>
@@ -745,8 +745,8 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
 
                   {/* Sign In Minimum Length Helper */}
                   {!isSignUp && password.length > 0 && password.length < 6 && (
-                    <p className="mt-1 text-[10px] text-amber-400 font-medium flex items-center gap-1">
-                      <HelpCircle className="w-3 h-3 text-amber-400 shrink-0" />
+                    <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1">
+                      <HelpCircle className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>Passwords are at least 6 characters long</span>
                     </p>
                   )}
@@ -761,12 +761,12 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 text-[#E53935] border-neutral-700 bg-[#0B0B0F] rounded focus:ring-[#E53935] accent-[#E53935] cursor-pointer"
+                      className="w-4 h-4 text-[#E53935] border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#0B0B0F] rounded focus:ring-[#E53935] accent-[#E53935] cursor-pointer"
                     />
-                    <span className="text-xs text-neutral-300 font-medium">Keep me signed in</span>
+                    <span className="text-xs text-[#333333] dark:text-neutral-300 font-medium">Keep me signed in</span>
                   </label>
-                  <span className="text-[10px] text-neutral-400 font-mono flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-[10px] text-[#555555] dark:text-neutral-400 font-mono flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     Encrypted
                   </span>
                 </div>
@@ -776,7 +776,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full mt-2 py-3.5 px-4 bg-[#E53935] hover:bg-[#D32F2F] text-white font-sans font-black text-xs uppercase tracking-widest rounded-xl transition duration-200 shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 border-0"
+                className="w-full min-h-[48px] mt-2 py-3.5 px-4 bg-[#E53935] hover:bg-[#D32F2F] text-white font-sans font-black text-xs uppercase tracking-widest rounded-xl transition duration-200 shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 border-0"
               >
                 {submitting ? (
                   <span className="flex items-center gap-2">
@@ -793,7 +793,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
             </form>
 
             {/* Bottom Navigation Links */}
-            <div className="pt-4 border-t border-neutral-800 text-center text-xs text-neutral-400 font-medium space-y-2">
+            <div className="pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 text-center text-xs text-[#555555] dark:text-neutral-400 font-medium space-y-2">
               {isForgot ? (
                 <button
                   type="button"
@@ -804,7 +804,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                     setMessage("");
                     setValidation({});
                   }}
-                  className="text-xs text-[#E53935] hover:underline font-bold bg-transparent border-0 cursor-pointer"
+                  className="text-xs text-[#E53935] hover:underline font-bold bg-transparent border-0 cursor-pointer py-1"
                 >
                   ← Back to Sign In
                 </button>
@@ -831,7 +831,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                 <button
                   type="button"
                   onClick={() => setView("home")}
-                  className="text-[11px] text-neutral-500 hover:text-white underline cursor-pointer bg-transparent border-0"
+                  className="text-[11px] text-[#737373] dark:text-neutral-500 hover:text-[#171717] dark:hover:text-white underline cursor-pointer bg-transparent border-0 py-1"
                 >
                   Return to Home
                 </button>

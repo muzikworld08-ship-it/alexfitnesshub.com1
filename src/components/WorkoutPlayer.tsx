@@ -26,6 +26,7 @@ import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import { detectWorkoutType } from "../utils/dynamicWorkoutEngine";
 import UniversalExerciseSwapperModal from "./UniversalExerciseSwapperModal";
 import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/formInstructions";
+import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
 
 interface WorkoutPlayerProps {
   exercises: Exercise[];
@@ -37,6 +38,12 @@ interface WorkoutPlayerProps {
 
 export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComplete, preWorkoutStretches }: WorkoutPlayerProps) {
   const workoutTimer = useWorkoutTimer();
+  useEffect(() => {
+    setWorkoutFocusActive(true);
+    return () => {
+      setWorkoutFocusActive(false);
+    };
+  }, []);
   const [workoutExercises, setWorkoutExercises] = useState<Exercise[]>(() => {
     return Array.isArray(exercises) ? exercises.filter(Boolean) : [];
   });
@@ -375,27 +382,27 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
       id="immersive-workout-player-container"
     >
       {/* Top Header */}
-      <header className="flex items-center justify-between px-6 py-4 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 shrink-0">
-        <div className="flex items-center gap-3">
+      <header className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 shrink-0 gap-2">
+        <div className="flex items-center gap-3 min-w-0">
           <button 
             onClick={onClose}
-            className="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition text-slate-300 hover:text-white border-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition text-slate-300 hover:text-white border-0 cursor-pointer flex items-center justify-center shrink-0"
             title="Exit workout player"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#C0392B] font-bold">ALEX FITNESS CO-PILOT</span>
-            <h1 className="text-sm font-black uppercase tracking-tight truncate max-w-[200px] sm:max-w-md">{sessionTitle}</h1>
+          <div className="min-w-0">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-[#C0392B] font-bold block">ALEX FITNESS CO-PILOT</span>
+            <h1 className="text-sm font-black uppercase tracking-tight truncate max-w-[160px] sm:max-w-md">{sessionTitle}</h1>
           </div>
         </div>
 
         {/* Header Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setIsSwapperOpen(true)}
-            className="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-xl text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-xl text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
             title="Missing equipment or can't perform? Swap with alternative from same category"
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -415,7 +422,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
               }
               onClose();
             }}
-            className="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-[44px] px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer"
             title="Minimize workout to persistent floating overlay"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -424,7 +431,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
 
           <button
             onClick={() => setIsMuted(!isMuted)}
-            className="p-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl transition text-slate-300 hover:text-white border-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] p-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl transition text-slate-300 hover:text-white border-0 cursor-pointer flex items-center justify-center"
             title={isMuted ? "Unmute audio coach" : "Mute audio coach"}
           >
             {isMuted ? <VolumeX className="w-4 h-4 text-rose-500" /> : <Volume2 className="w-4 h-4" />}
@@ -432,7 +439,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
 
           <button
             onClick={toggleFullscreen}
-            className="p-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl transition text-slate-300 hover:text-white border-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] p-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl transition text-slate-300 hover:text-white border-0 cursor-pointer flex items-center justify-center"
             title={isFullscreen ? "Exit Fullscreen" : "Fullscreen Mode"}
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -693,7 +700,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
                     <button
                       type="button"
                       onClick={() => setRepsDone(r => Math.max(0, r - 1))}
-                      className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-lg transition flex items-center justify-center cursor-pointer border border-slate-700"
+                      className="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-lg transition flex items-center justify-center cursor-pointer border border-slate-700"
                     >
                       -
                     </button>
@@ -704,7 +711,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
                     <button
                       type="button"
                       onClick={() => setRepsDone(r => r + 1)}
-                      className="w-10 h-10 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-lg transition flex items-center justify-center cursor-pointer shadow-md shadow-red-600/30"
+                      className="w-11 h-11 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-lg transition flex items-center justify-center cursor-pointer shadow-md shadow-red-600/30"
                     >
                       +
                     </button>
@@ -713,7 +720,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
                   <button
                     type="button"
                     onClick={handlePhaseTransition}
-                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                    className="w-full min-h-[44px] py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
                   >
                     <CheckCircle className="w-4 h-4" />
                     <span>Complete Set {currentSet} ({repsDone > 0 ? repsDone : targetRepsNum} Reps) & Rest</span>
@@ -745,7 +752,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
 
       {/* Persistent Audio Coaching Coach Voice Status Indicator or Player Controls bar */}
       {phase !== "completed" && (
-        <footer className="px-6 py-4 bg-slate-900 border-t border-slate-800 shrink-0">
+        <footer className="px-4 sm:px-6 py-4 pb-safe bg-slate-900 border-t border-slate-800 shrink-0">
           <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             
             {/* Playlist Control Buttons */}
@@ -753,7 +760,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
               <button
                 onClick={handlePrev}
                 disabled={currentIndex === 0}
-                className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:hover:bg-slate-800 rounded-xl transition cursor-pointer border-0"
+                className="min-w-[44px] min-h-[44px] p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:hover:bg-slate-800 rounded-xl transition cursor-pointer border-0 flex items-center justify-center"
                 title="Previous exercise"
               >
                 <SkipBack className="w-4 h-4" />
@@ -761,7 +768,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
 
               <button
                 onClick={() => setIsPlaying(!isPlaying)}
-                className="p-4 bg-[#C0392B] hover:bg-[#A82E22] text-white rounded-full transition shadow-md active:scale-95 duration-150 cursor-pointer border-0 flex items-center justify-center"
+                className="min-w-[48px] min-h-[48px] p-4 bg-[#C0392B] hover:bg-[#A82E22] text-white rounded-full transition shadow-md active:scale-95 duration-150 cursor-pointer border-0 flex items-center justify-center"
                 title={isPlaying ? "Pause Active Training" : "Resume Training Session"}
               >
                 {isPlaying ? <Pause className="w-5 h-5 fill-white" /> : <Play className="w-5 h-5 fill-white ml-0.5" />}
@@ -769,7 +776,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
 
               <button
                 onClick={handleNext}
-                className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition cursor-pointer border-0"
+                className="min-w-[44px] min-h-[44px] p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition cursor-pointer border-0 flex items-center justify-center"
                 title="Next exercise"
               >
                 <SkipForward className="w-4 h-4" />
@@ -790,7 +797,7 @@ export default function WorkoutPlayer({ exercises, sessionTitle, onClose, onComp
             <div>
               <button
                 onClick={() => setPhase("completed")}
-                className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition shadow active:scale-95 font-mono cursor-pointer border-0"
+                className="min-h-[44px] px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition shadow active:scale-95 font-mono cursor-pointer border-0"
               >
                 Finish Session
               </button>

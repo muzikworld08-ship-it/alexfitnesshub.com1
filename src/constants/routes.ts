@@ -42,7 +42,9 @@ export type AppView =
   | "payment-success"
   | "bmiCalculator"
   | "success-stories"
-  | "settings";
+  | "settings"
+  | "cardio"
+  | "profile";
 
 /**
  * 1:1 Canonical View -> Path mapping
@@ -87,7 +89,9 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   "payment-success": "/payment/success",
   bmiCalculator: "/body-stats-calculator",
   "success-stories": "/success-stories",
-  settings: "/settings"
+  settings: "/settings",
+  cardio: "/cardio",
+  profile: "/profile"
 };
 
 /**
@@ -193,7 +197,10 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/physique-assessment": "bmiCalculator",
   "/success-stories": "success-stories",
   "/settings": "settings",
-  "/preferences": "settings"
+  "/preferences": "settings",
+  "/cardio": "cardio",
+  "/profile": "profile",
+  "/account": "profile"
 };
 
 /**

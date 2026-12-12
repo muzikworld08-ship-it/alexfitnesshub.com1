@@ -4,6 +4,7 @@ import { Star, X, Check } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { PopupTestimonial } from "../types";
 import { samplePopupTestimonials } from "../data/sampleTestimonials";
+import { WORKOUT_FOCUS_EVENT, isWorkoutFocusActive } from "../utils/workoutFocusSignal";
 
 const getInitials = (name: string) => {
   return name.trim().substring(0, 2).toUpperCase();
@@ -51,9 +52,9 @@ type PositionType = "below-header-left" | "below-header-right" | "bottom-left";
 const getPositionClasses = (pos: PositionType): string => {
   switch (pos) {
     case "below-header-left":
-      return "top-[4.5rem] left-3 sm:top-24 sm:left-6";
+      return "top-[calc(var(--afh-header-h,3.5rem)+0.85rem)] left-3 sm:top-[calc(var(--afh-header-h,5rem)+1rem)] sm:left-6";
     case "below-header-right":
-      return "top-[4.5rem] right-3 sm:top-24 sm:right-6";
+      return "top-[calc(var(--afh-header-h,3.5rem)+0.85rem)] right-3 sm:top-[calc(var(--afh-header-h,5rem)+1rem)] sm:right-6";
     case "bottom-left":
     default:
       return "bottom-24 left-3 md:bottom-6 md:left-6";
@@ -66,10 +67,27 @@ export const TestimonialPopup: React.FC = () => {
   const [isVisible, setIsVisible] = useState(false);
   const [status, setStatus] = useState<"idle" | "showing" | "waiting">("idle");
   const [currentPosition, setCurrentPosition] = useState<PositionType>("bottom-left");
+  const [isSuppressed, setIsSuppressed] = useState<boolean>(() => isWorkoutFocusActive());
   
   const queueRef = useRef<PopupTestimonial[]>([]);
   const indexRef = useRef<number>(0);
   const lastShownIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const syncSuppression = () => {
+      const path = typeof window !== "undefined" ? window.location.pathname.toLowerCase() : "";
+      const isRestrictedRoute = path.includes("/admin") || path.includes("/login") || path.includes("/cardio");
+      setIsSuppressed(isWorkoutFocusActive() || isRestrictedRoute);
+    };
+    syncSuppression();
+    const onFocusChange = () => syncSuppression();
+    window.addEventListener(WORKOUT_FOCUS_EVENT, onFocusChange as EventListener);
+    window.addEventListener("popstate", syncSuppression);
+    return () => {
+      window.removeEventListener(WORKOUT_FOCUS_EVENT, onFocusChange as EventListener);
+      window.removeEventListener("popstate", syncSuppression);
+    };
+  }, []);
 
   // Filter to active reviews, fall back to sample dataset if database state is still fetching
   const activeReviews = popupTestimonials && popupTestimonials.length > 0
@@ -77,7 +95,7 @@ export const TestimonialPopup: React.FC = () => {
     : samplePopupTestimonials.filter(r => r.status === "enabled");
 
   const showNextPopup = () => {
-    if (activeReviews.length === 0) return;
+    if (activeReviews.length === 0 || isSuppressed) return;
 
     // Rebuild and sort queue by gender (female, then male, then neutral)
     if (queueRef.current.length === 0 || indexRef.current >= queueRef.current.length) {
@@ -98,12 +116,11 @@ export const TestimonialPopup: React.FC = () => {
     indexRef.current += 1;
     lastShownIdRef.current = nextReview.id;
 
-    // Pick safe non-overlapping anchor position below Navbar and clear of bottom dock/FABs
-    const positions: PositionType[] = [
-      "below-header-left",
-      "below-header-right",
-      "bottom-left"
-    ];
+    // On mobile viewports always dock bottom-left safely above bottom dock; on desktop allow clean corner rotation
+    const isNarrowMobile = typeof window !== "undefined" && window.innerWidth < 768;
+    const positions: PositionType[] = isNarrowMobile
+      ? ["bottom-left"]
+      : ["bottom-left", "below-header-right", "below-header-left"];
     const randPos = positions[Math.floor(Math.random() * positions.length)];
     setCurrentPosition(randPos);
 
@@ -113,7 +130,7 @@ export const TestimonialPopup: React.FC = () => {
 
   // State-Machine Timing Controller
   useEffect(() => {
-    if (activeReviews.length === 0) return;
+    if (activeReviews.length === 0 || isSuppressed) return;
 
     let timer: NodeJS.Timeout | null = null;
 
@@ -132,7 +149,6 @@ export const TestimonialPopup: React.FC = () => {
     } else if (status === "waiting") {
       // Wait exactly 90 minutes (5400000 ms) before the next popup as strictly requested
       const delayMs = 90 * 60 * 1000;
-      console.log(`[Social Proof] Scheduled next popup in exactly 90 minutes`);
       timer = setTimeout(() => {
         showNextPopup();
         setStatus("showing");
@@ -142,14 +158,14 @@ export const TestimonialPopup: React.FC = () => {
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [status, activeReviews.length]);
+  }, [status, activeReviews.length, isSuppressed]);
 
   const handleClose = () => {
     setIsVisible(false);
     setStatus("waiting");
   };
 
-  if (activeReviews.length === 0 || !currentReview) return null;
+  if (activeReviews.length === 0 || !currentReview || isSuppressed) return null;
 
   return (
     <AnimatePresence>

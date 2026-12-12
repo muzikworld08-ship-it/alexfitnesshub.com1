@@ -349,21 +349,21 @@ export const AdminPdfManager: React.FC = () => {
   return (
     <div className="space-y-6 w-full max-w-full">
       {/* Top Banner & Stats */}
-      <div className="p-4 sm:p-6 bg-[#121216] border border-neutral-800 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
+      <div className="p-4 sm:p-6 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full shadow-2xs">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
             <span className="inline-flex items-center gap-1 bg-[#E53935]/15 text-[#E53935] text-[10px] font-mono font-black uppercase px-2.5 py-1 rounded-full border border-[#E53935]/30">
               <FileText className="w-3.5 h-3.5 text-[#E53935]" />
               Digital Goods Control
             </span>
-            <span className="text-[10px] font-mono text-neutral-300 bg-[#18181D] px-2 py-0.5 rounded-full border border-neutral-800">
+            <span className="text-[10px] font-mono text-[#525252] dark:text-neutral-300 bg-[#F7F7F7] dark:bg-[#18181D] px-2 py-0.5 rounded-full border border-[#E5E5E5] dark:border-neutral-800">
               Secure Delivery Engine
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+          <h2 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white tracking-tight">
             Printable PDF Products & Order Management
           </h2>
-          <p className="text-xs text-neutral-400 mt-0.5">
+          <p className="text-xs text-[#737373] dark:text-neutral-400 mt-0.5">
             Create products, configure photo personalization coordinates, manage master PDF templates, and monitor customer orders.
           </p>
         </div>
@@ -371,14 +371,14 @@ export const AdminPdfManager: React.FC = () => {
         <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto justify-between sm:justify-start">
           <button
             onClick={openAddModal}
-            className="flex-1 sm:flex-initial py-2.5 px-4 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+            className="flex-1 sm:flex-initial min-h-[42px] py-2.5 px-4 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Add PDF Product</span>
           </button>
           <button
             onClick={loadData}
-            className="p-2.5 bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-300 hover:text-white rounded-xl transition-colors cursor-pointer shrink-0"
+            className="min-w-[42px] min-h-[42px] flex items-center justify-center p-2.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#E5E5E5] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-800 text-[#525252] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white rounded-xl transition-colors cursor-pointer shrink-0"
             title="Refresh Data"
           >
             <RefreshCw className="w-4 h-4" />
@@ -386,49 +386,66 @@ export const AdminPdfManager: React.FC = () => {
         </div>
       </div>
 
+      {message && (
+        <div className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-3 ${
+          message.isError
+            ? "bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-200"
+            : "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-200"
+        }`}>
+          <span>{message.text}</span>
+          <button
+            type="button"
+            onClick={() => setMessage(null)}
+            className="px-2 py-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-[11px] font-black uppercase cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full">
-        <div className="p-4 bg-[#121216] border border-neutral-800 rounded-2xl min-w-0">
-          <span className="text-[10px] font-mono uppercase font-bold text-neutral-400 block truncate">Total Revenue</span>
-          <p className="text-lg sm:text-2xl font-black text-emerald-400 mt-1 truncate tabular-nums">
+        <div className="p-4 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl min-w-0 shadow-2xs">
+          <span className="text-[10px] font-mono uppercase font-bold text-[#737373] dark:text-neutral-400 block truncate">Total Revenue</span>
+          <p className="text-lg sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 truncate tabular-nums">
             ₦{totalRevenue.toLocaleString()}
           </p>
-          <span className="text-[10px] text-neutral-500 font-mono block truncate">From paid PDF orders</span>
+          <span className="text-[10px] text-[#737373] dark:text-neutral-500 font-mono block truncate">From paid PDF orders</span>
         </div>
 
-        <div className="p-4 bg-[#121216] border border-neutral-800 rounded-2xl min-w-0">
-          <span className="text-[10px] font-mono uppercase font-bold text-neutral-400 block truncate">Active Products</span>
-          <p className="text-lg sm:text-2xl font-black text-white mt-1 truncate tabular-nums">
+        <div className="p-4 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl min-w-0 shadow-2xs">
+          <span className="text-[10px] font-mono uppercase font-bold text-[#737373] dark:text-neutral-400 block truncate">Active Products</span>
+          <p className="text-lg sm:text-2xl font-black text-[#171717] dark:text-white mt-1 truncate tabular-nums">
             {products.filter((p) => p.isActive).length} / {products.length}
           </p>
-          <span className="text-[10px] text-neutral-500 font-mono block truncate">Catalog editions</span>
+          <span className="text-[10px] text-[#737373] dark:text-neutral-500 font-mono block truncate">Catalog editions</span>
         </div>
 
-        <div className="p-4 bg-[#121216] border border-neutral-800 rounded-2xl min-w-0">
-          <span className="text-[10px] font-mono uppercase font-bold text-neutral-400 block truncate">Paid Orders</span>
-          <p className="text-lg sm:text-2xl font-black text-blue-400 mt-1 truncate tabular-nums">
+        <div className="p-4 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl min-w-0 shadow-2xs">
+          <span className="text-[10px] font-mono uppercase font-bold text-[#737373] dark:text-neutral-400 block truncate">Paid Orders</span>
+          <p className="text-lg sm:text-2xl font-black text-blue-600 dark:text-blue-400 mt-1 truncate tabular-nums">
             {paidOrdersCount}
           </p>
-          <span className="text-[10px] text-neutral-500 font-mono block truncate">Confirmed transactions</span>
+          <span className="text-[10px] text-[#737373] dark:text-neutral-500 font-mono block truncate">Confirmed transactions</span>
         </div>
 
-        <div className="p-4 bg-[#121216] border border-neutral-800 rounded-2xl min-w-0">
-          <span className="text-[10px] font-mono uppercase font-bold text-neutral-400 block truncate">Total Downloads</span>
-          <p className="text-lg sm:text-2xl font-black text-[#F4D06F] mt-1 truncate tabular-nums">
+        <div className="p-4 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl min-w-0 shadow-2xs">
+          <span className="text-[10px] font-mono uppercase font-bold text-[#737373] dark:text-neutral-400 block truncate">Total Downloads</span>
+          <p className="text-lg sm:text-2xl font-black text-amber-600 dark:text-[#F4D06F] mt-1 truncate tabular-nums">
             {totalDownloads}
           </p>
-          <span className="text-[10px] text-neutral-500 font-mono block truncate">Secure PDF requests</span>
+          <span className="text-[10px] text-[#737373] dark:text-neutral-500 font-mono block truncate">Secure PDF requests</span>
         </div>
       </div>
 
       {/* Sub-tab Navigation */}
-      <div className="flex border-b border-neutral-800 gap-4 sm:gap-6 overflow-x-auto scrollbar-none">
+      <div className="flex border-b border-[#E5E5E5] dark:border-neutral-800 gap-4 sm:gap-6 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveSubTab("products")}
-          className={`pb-3 text-xs font-black uppercase tracking-wider transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+          className={`min-h-[40px] pb-3 text-xs font-black uppercase tracking-wider transition-all cursor-pointer border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeSubTab === "products"
               ? "border-[#E53935] text-[#E53935]"
-              : "border-transparent text-neutral-400 hover:text-white"
+              : "border-transparent text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
           }`}
         >
           <Layers className="w-4 h-4" />
@@ -437,10 +454,10 @@ export const AdminPdfManager: React.FC = () => {
 
         <button
           onClick={() => setActiveSubTab("orders")}
-          className={`pb-3 text-xs font-black uppercase tracking-wider transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+          className={`min-h-[40px] pb-3 text-xs font-black uppercase tracking-wider transition-all cursor-pointer border-b-2 flex items-center gap-2 whitespace-nowrap ${
             activeSubTab === "orders"
               ? "border-[#E53935] text-[#E53935]"
-              : "border-transparent text-neutral-400 hover:text-white"
+              : "border-transparent text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
           }`}
         >
           <DollarSign className="w-4 h-4" />
@@ -453,20 +470,24 @@ export const AdminPdfManager: React.FC = () => {
         <div className="space-y-4">
           {/* Search bar */}
           <div className="relative max-w-sm">
-            <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#737373] dark:text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={productSearch}
               onChange={(e) => setProductSearch(e.target.value)}
               placeholder="Search products by title or category..."
-              className="w-full pl-9 pr-4 py-2 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-medium text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935]"
+              className="w-full min-h-[42px] pl-9 pr-4 py-2 bg-white dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-medium text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935]"
             />
           </div>
 
-          <div className="bg-[#121216] rounded-3xl border border-neutral-800 overflow-hidden">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden shadow-2xs">
+            <div className="sm:hidden px-4 py-2 bg-[#F7F7F7] dark:bg-[#18181D] border-b border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-mono text-[#737373] dark:text-neutral-400 flex items-center justify-between">
+              <span>← Scroll horizontally to inspect columns</span>
+              <span>Edit / Delete at right →</span>
+            </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#18181D] border-b border-neutral-800 text-neutral-400 font-mono uppercase text-[10px]">
+              <table className="w-full min-w-[680px] text-left text-xs">
+                <thead className="bg-[#F7F7F7] dark:bg-[#18181D] border-b border-[#E5E5E5] dark:border-neutral-800 text-[#737373] dark:text-neutral-400 font-mono uppercase text-[10px]">
                   <tr>
                     <th className="py-3 px-4">Product</th>
                     <th className="py-3 px-4">Category</th>
@@ -477,37 +498,37 @@ export const AdminPdfManager: React.FC = () => {
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-800/80">
+                <tbody className="divide-y divide-[#E5E5E5] dark:divide-neutral-800/80">
                   {filteredProducts.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#18181D] transition-colors">
+                    <tr key={p.id} className="hover:bg-[#FAFAFA] dark:hover:bg-[#18181D] transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <img
                             src={p.coverImage}
                             alt={p.title}
-                            className="w-10 h-12 object-cover rounded-lg border border-neutral-800 bg-[#111] shrink-0"
+                            className="w-10 h-12 object-cover rounded-lg border border-[#E5E5E5] dark:border-neutral-800 bg-[#111] shrink-0"
                           />
                           <div className="min-w-0">
-                            <span className="font-black text-white block truncate max-w-xs">
+                            <span className="font-black text-[#171717] dark:text-white block truncate max-w-xs">
                               {p.title}
                             </span>
-                            <span className="text-[10px] text-neutral-400 font-mono truncate block">
+                            <span className="text-[10px] text-[#737373] dark:text-neutral-400 font-mono truncate block">
                               {p.masterPdfFilename ? `PDF: ${p.masterPdfFilename}` : "Standard master template"}
                             </span>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-neutral-200">{p.category}</td>
-                      <td className="py-3.5 px-4 font-black text-[#F4D06F] font-mono tabular-nums">₦{p.priceNGN.toLocaleString()}</td>
-                      <td className="py-3.5 px-4 font-mono text-neutral-300 tabular-nums">{p.pageCount} pgs</td>
+                      <td className="py-3.5 px-4 font-bold text-[#525252] dark:text-neutral-200">{p.category}</td>
+                      <td className="py-3.5 px-4 font-black text-amber-600 dark:text-[#F4D06F] font-mono tabular-nums">₦{p.priceNGN.toLocaleString()}</td>
+                      <td className="py-3.5 px-4 font-mono text-[#525252] dark:text-neutral-300 tabular-nums">{p.pageCount} pgs</td>
                       <td className="py-3.5 px-4">
                         {p.requiresPersonalization ? (
-                          <span className="inline-flex items-center gap-1 bg-amber-950/60 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30">
-                            <Sparkles className="w-3 h-3 text-amber-400" />
+                          <span className="inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-500/30">
+                            <Sparkles className="w-3 h-3 text-amber-500 dark:text-amber-400" />
                             Photo Required
                           </span>
                         ) : (
-                          <span className="text-[10px] text-neutral-400 font-mono">Standard</span>
+                          <span className="text-[10px] text-[#737373] dark:text-neutral-400 font-mono">Standard</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4">
@@ -515,8 +536,8 @@ export const AdminPdfManager: React.FC = () => {
                           onClick={() => handleToggleProductStatus(p)}
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full border cursor-pointer transition-colors ${
                             p.isActive
-                              ? "bg-emerald-950/60 text-emerald-300 border-emerald-500/30 hover:bg-emerald-950"
-                              : "bg-[#18181D] text-neutral-400 border-neutral-700 hover:bg-neutral-800"
+                              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-950"
+                              : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#737373] dark:text-neutral-400 border-[#D4D4D4] dark:border-neutral-700 hover:bg-[#E5E5E5] dark:hover:bg-neutral-800"
                           }`}
                         >
                           {p.isActive ? "Active (Live)" : "Disabled"}
@@ -526,14 +547,14 @@ export const AdminPdfManager: React.FC = () => {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => openEditModal(p)}
-                            className="p-1.5 text-neutral-400 hover:text-white hover:bg-[#18181D] rounded-lg transition-colors cursor-pointer"
+                            className="min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] rounded-lg transition-colors cursor-pointer"
                             title="Edit Product"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => setProductToDelete(p)}
-                            className="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+                            className="min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 text-rose-500 dark:text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
                             title="Delete Product"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -555,26 +576,26 @@ export const AdminPdfManager: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             {/* Search */}
             <div className="relative max-w-sm w-full">
-              <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#737373] dark:text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={orderSearch}
                 onChange={(e) => setOrderSearch(e.target.value)}
                 placeholder="Search email, order ID or reference..."
-                className="w-full pl-9 pr-4 py-2 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-medium text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935]"
+                className="w-full min-h-[42px] pl-9 pr-4 py-2 bg-white dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-medium text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935]"
               />
             </div>
 
             {/* Filter */}
-            <div className="flex items-center gap-1.5 bg-[#121216] p-1 rounded-xl border border-neutral-800">
+            <div className="flex items-center gap-1.5 bg-white dark:bg-[#121216] p-1 rounded-xl border border-[#E5E5E5] dark:border-neutral-800 overflow-x-auto scrollbar-none">
               {["all", "paid", "pending", "failed"].map((st) => (
                 <button
                   key={st}
                   onClick={() => setOrderStatusFilter(st)}
-                  className={`py-1.5 px-3 rounded-lg text-xs font-bold uppercase transition-colors cursor-pointer ${
+                  className={`min-h-[34px] py-1.5 px-3 rounded-lg text-xs font-bold uppercase transition-colors cursor-pointer ${
                     orderStatusFilter === st
                       ? "bg-[#E53935] text-white"
-                      : "text-neutral-400 hover:text-white"
+                      : "text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                   }`}
                 >
                   {st}
@@ -583,10 +604,14 @@ export const AdminPdfManager: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-[#121216] rounded-3xl border border-neutral-800 overflow-hidden">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden shadow-2xs">
+            <div className="sm:hidden px-4 py-2 bg-[#F7F7F7] dark:bg-[#18181D] border-b border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-mono text-[#737373] dark:text-neutral-400 flex items-center justify-between">
+              <span>← Scroll horizontally to inspect orders</span>
+              <span>Actions at right →</span>
+            </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#18181D] border-b border-neutral-800 text-neutral-400 font-mono uppercase text-[10px]">
+              <table className="w-full min-w-[740px] text-left text-xs">
+                <thead className="bg-[#F7F7F7] dark:bg-[#18181D] border-b border-[#E5E5E5] dark:border-neutral-800 text-[#737373] dark:text-neutral-400 font-mono uppercase text-[10px]">
                   <tr>
                     <th className="py-3 px-4">Order ID</th>
                     <th className="py-3 px-4">Customer Email</th>
@@ -598,51 +623,51 @@ export const AdminPdfManager: React.FC = () => {
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-800/80">
+                <tbody className="divide-y divide-[#E5E5E5] dark:divide-neutral-800/80">
                   {filteredOrders.map((o) => (
-                    <tr key={o.id} className="hover:bg-[#18181D] transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-neutral-200">
+                    <tr key={o.id} className="hover:bg-[#FAFAFA] dark:hover:bg-[#18181D] transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#171717] dark:text-neutral-200">
                         {o.orderNumber || o.id}
                       </td>
-                      <td className="py-3.5 px-4 font-medium text-neutral-300">
+                      <td className="py-3.5 px-4 font-medium text-[#525252] dark:text-neutral-300">
                         {o.customerEmail}
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-white">
+                      <td className="py-3.5 px-4 font-bold text-[#171717] dark:text-white">
                         <span className="block truncate max-w-xs">{o.productTitle}</span>
                         {o.personalizationRequired && (
-                          <span className="text-[10px] text-amber-400 font-mono block">Personalized Photo</span>
+                          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono block">Personalized Photo</span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 font-black text-[#F4D06F] font-mono tabular-nums">
+                      <td className="py-3.5 px-4 font-black text-amber-600 dark:text-[#F4D06F] font-mono tabular-nums">
                         ₦{o.amountNGN.toLocaleString()}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-neutral-400">
+                      <td className="py-3.5 px-4 font-mono text-[11px] text-[#737373] dark:text-neutral-400">
                         {o.paymentReference}
                       </td>
                       <td className="py-3.5 px-4">
                         {o.paymentStatus === "paid" ? (
-                          <span className="inline-flex items-center gap-1 bg-emerald-950/60 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">
                             <CheckCircle2 className="w-3 h-3" />
                             PAID
                           </span>
                         ) : o.paymentStatus === "failed" ? (
-                          <span className="inline-flex items-center gap-1 bg-rose-950/60 text-rose-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-500/30">
+                          <span className="inline-flex items-center gap-1 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-500/30">
                             FAILED
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 bg-amber-950/60 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30">
+                          <span className="inline-flex items-center gap-1 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-500/30">
                             PENDING
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-neutral-300 tabular-nums">
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#525252] dark:text-neutral-300 tabular-nums">
                         {o.downloadCount || 0} times
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         {o.personalizationRequired && o.paymentStatus === "paid" && (
                           <button
                             onClick={() => handleRegeneratePdf(o.id)}
-                            className="py-1 px-2.5 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 rounded-lg text-[10px] font-bold uppercase transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="min-h-[34px] py-1 px-2.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#E5E5E5] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 rounded-lg text-[10px] font-bold uppercase transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Regenerate personalized PDF from customer photo"
                           >
                             <RefreshCw className="w-3 h-3 text-[#E53935]" />
@@ -661,15 +686,16 @@ export const AdminPdfManager: React.FC = () => {
 
       {/* Add / Edit Product Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto">
-          <div className="relative w-full max-w-3xl bg-[#121216] rounded-3xl shadow-2xl border border-neutral-800 overflow-hidden my-8">
-            <div className="p-5 border-b border-neutral-800 flex items-center justify-between bg-[#18181D]">
-              <h3 className="text-base font-black text-white">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6 bg-black/75 dark:bg-black/80 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-3xl bg-white dark:bg-[#121216] rounded-3xl shadow-2xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden my-8">
+            <div className="p-5 border-b border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between bg-[#F7F7F7] dark:bg-[#18181D]">
+              <h3 className="text-base font-black text-[#171717] dark:text-white">
                 {editingProduct ? "Edit Printable PDF Product" : "Add New Printable PDF Product"}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-neutral-400 hover:text-white rounded-lg cursor-pointer"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded-lg cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -678,23 +704,23 @@ export const AdminPdfManager: React.FC = () => {
             <form onSubmit={handleSaveProduct} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="text-xs font-bold text-neutral-300 uppercase">Product Title *</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Product Title *</label>
                   <input
                     type="text"
                     required
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
                     placeholder="e.g. ALEXFITNESSHUB Weight Loss Journal"
-                    className="w-full px-3.5 py-2.5 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[42px] px-3.5 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-bold text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-300 uppercase">Category</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Category</label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[42px] px-3.5 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="Journal">Journal</option>
                     <option value="Meal Planner">Meal Planner</option>
@@ -705,55 +731,55 @@ export const AdminPdfManager: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-300 uppercase">Price in Naira (NGN) *</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Price in Naira (NGN) *</label>
                   <input
                     type="number"
                     required
                     min={100}
                     value={formPrice}
                     onChange={(e) => setFormPrice(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] font-mono"
+                    className="w-full min-h-[42px] px-3.5 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] font-mono"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-300 uppercase">Original Price (Strikeout)</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Original Price (Strikeout)</label>
                   <input
                     type="number"
                     value={formOriginalPrice || ""}
                     onChange={(e) => setFormOriginalPrice(e.target.value ? Number(e.target.value) : undefined)}
-                    className="w-full px-3.5 py-2.5 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] font-mono"
+                    className="w-full min-h-[42px] px-3.5 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] font-mono"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-300 uppercase">Page Count</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Page Count</label>
                   <input
                     type="number"
                     min={1}
                     value={formPageCount}
                     onChange={(e) => setFormPageCount(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-[#E53935] font-mono"
+                    className="w-full min-h-[42px] px-3.5 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] font-mono"
                   />
                 </div>
               </div>
 
               {/* Cover Image & Upload */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-neutral-300 uppercase">Product Cover Image</label>
-                <div className="flex items-center gap-3">
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Product Cover Image</label>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <input
                     type="text"
                     value={formCoverImage}
                     onChange={(e) => setFormCoverImage(e.target.value)}
                     placeholder="Cover image URL or upload below..."
-                    className="flex-1 px-3.5 py-2 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-medium text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                    className="flex-1 min-h-[42px] px-3.5 py-2 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-medium text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                   <button
                     type="button"
                     onClick={() => coverFileInputRef.current?.click()}
                     disabled={isUploadingCover}
-                    className="py-2 px-3 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white rounded-xl text-xs font-bold uppercase transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+                    className="min-h-[42px] py-2 px-3 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#E5E5E5] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white rounded-xl text-xs font-bold uppercase transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{isUploadingCover ? "Uploading..." : "Upload Cover"}</span>
@@ -767,18 +793,18 @@ export const AdminPdfManager: React.FC = () => {
                   />
                 </div>
                 {formCoverImage && (
-                  <div className="w-20 h-24 rounded-lg overflow-hidden border border-neutral-800 bg-[#111] mt-1">
+                  <div className="w-20 h-24 rounded-lg overflow-hidden border border-[#E5E5E5] dark:border-neutral-800 bg-[#111] mt-1">
                     <img src={formCoverImage} alt="Cover preview" className="w-full h-full object-cover" />
                   </div>
                 )}
               </div>
 
               {/* Master PDF File Upload */}
-              <div className="space-y-2 p-4 bg-[#18181D] border border-neutral-800 rounded-2xl">
-                <div className="flex items-center justify-between">
+              <div className="space-y-2 p-4 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-bold text-white uppercase block">Master PDF Template</span>
-                    <span className="text-[11px] text-neutral-400">
+                    <span className="text-xs font-bold text-[#171717] dark:text-white uppercase block">Master PDF Template</span>
+                    <span className="text-[11px] text-[#737373] dark:text-neutral-400">
                       Private protected storage. Never publicly exposed.
                     </span>
                   </div>
@@ -786,7 +812,7 @@ export const AdminPdfManager: React.FC = () => {
                     type="button"
                     onClick={() => pdfFileInputRef.current?.click()}
                     disabled={isUploadingPdf}
-                    className="py-2 px-3.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
+                    className="min-h-[40px] py-2 px-3.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{isUploadingPdf ? "Uploading PDF..." : "Upload Master PDF"}</span>
@@ -801,17 +827,17 @@ export const AdminPdfManager: React.FC = () => {
                 </div>
 
                 {masterPdfFilename ? (
-                  <div className="flex flex-col gap-1 text-xs text-emerald-300 bg-emerald-950/60 p-2.5 rounded-xl border border-emerald-500/30 mt-2">
+                  <div className="flex flex-col gap-1 text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 mt-2">
                     <div className="flex items-center gap-2 font-bold">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>Master Template File: {masterPdfFilename}</span>
                     </div>
-                    <span className="text-[10px] text-emerald-400 pl-6">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 pl-6">
                       ✓ Chunked and synced to Cloud Firestore — permanently protected against Render spin-downs.
                     </span>
                   </div>
                 ) : (
-                  <div className="text-[11px] text-neutral-400 font-mono mt-1">
+                  <div className="text-[11px] text-[#737373] dark:text-neutral-400 font-mono mt-1">
                     No custom master PDF uploaded yet. The system will use its auto-compiled high-resolution master template.
                   </div>
                 )}
@@ -819,36 +845,36 @@ export const AdminPdfManager: React.FC = () => {
 
               {/* Descriptions */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-neutral-300 uppercase">Short Description *</label>
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Short Description *</label>
                 <textarea
                   required
                   rows={2}
                   value={formShortDesc}
                   onChange={(e) => setFormShortDesc(e.target.value)}
                   placeholder="Summary shown on cards and catalogs..."
-                  className="w-full px-3.5 py-2 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-medium text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                  className="w-full px-3.5 py-2 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-medium text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-neutral-300 uppercase">Full Description</label>
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Full Description</label>
                 <textarea
                   rows={4}
                   value={formFullDesc}
                   onChange={(e) => setFormFullDesc(e.target.value)}
                   placeholder="Detailed breakdown shown on product page..."
-                  className="w-full px-3.5 py-2 bg-[#18181D] border border-neutral-800 rounded-xl text-xs font-medium text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                  className="w-full px-3.5 py-2 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-medium text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               {/* Personalization Section & Coordinates Configuration */}
-              <div className="p-4 bg-[#18181D] border border-neutral-800 rounded-2xl space-y-4">
-                <div className="flex items-center justify-between">
+              <div className="p-4 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl space-y-4">
+                <div className="flex items-center justify-between gap-3">
                   <div>
-                    <span className="text-xs font-black uppercase text-white block">
+                    <span className="text-xs font-black uppercase text-[#171717] dark:text-white block">
                       Customer Photo Personalization
                     </span>
-                    <span className="text-[11px] text-neutral-400">
+                    <span className="text-[11px] text-[#737373] dark:text-neutral-400">
                       When enabled, customer uploads exactly 1 photo rendered onto their custom PDF copy.
                     </span>
                   </div>
@@ -856,71 +882,71 @@ export const AdminPdfManager: React.FC = () => {
                     type="checkbox"
                     checked={formRequiresPersonalization}
                     onChange={(e) => setFormRequiresPersonalization(e.target.checked)}
-                    className="w-5 h-5 accent-[#E53935] cursor-pointer"
+                    className="w-5 h-5 accent-[#E53935] cursor-pointer shrink-0"
                   />
                 </div>
 
                 {formRequiresPersonalization && (
-                  <div className="space-y-3 pt-3 border-t border-neutral-800">
-                    <span className="text-xs font-bold text-neutral-200 uppercase block">
+                  <div className="space-y-3 pt-3 border-t border-[#E5E5E5] dark:border-neutral-800">
+                    <span className="text-xs font-bold text-[#171717] dark:text-neutral-200 uppercase block">
                       Photo Placement Coordinates & Dimensions (PDF Points)
                     </span>
 
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                       <div>
-                        <label className="text-[10px] font-mono text-neutral-400 uppercase block">Page #</label>
+                        <label className="text-[10px] font-mono text-[#737373] dark:text-neutral-400 uppercase block">Page #</label>
                         <input
                           type="number"
                           min={1}
                           value={photoPage}
                           onChange={(e) => setPhotoPage(Number(e.target.value))}
-                          className="w-full px-2.5 py-1.5 bg-[#121216] border border-neutral-800 rounded-lg text-xs font-bold text-white font-mono"
+                          className="w-full px-2.5 py-1.5 bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-800 rounded-lg text-xs font-bold text-[#171717] dark:text-white font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-mono text-neutral-400 uppercase block">X Pos (pt)</label>
+                        <label className="text-[10px] font-mono text-[#737373] dark:text-neutral-400 uppercase block">X Pos (pt)</label>
                         <input
                           type="number"
                           value={photoX}
                           onChange={(e) => setPhotoX(Number(e.target.value))}
-                          className="w-full px-2.5 py-1.5 bg-[#121216] border border-neutral-800 rounded-lg text-xs font-bold text-white font-mono"
+                          className="w-full px-2.5 py-1.5 bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-800 rounded-lg text-xs font-bold text-[#171717] dark:text-white font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-mono text-neutral-400 uppercase block">Y Pos (pt)</label>
+                        <label className="text-[10px] font-mono text-[#737373] dark:text-neutral-400 uppercase block">Y Pos (pt)</label>
                         <input
                           type="number"
                           value={photoY}
                           onChange={(e) => setPhotoY(Number(e.target.value))}
-                          className="w-full px-2.5 py-1.5 bg-[#121216] border border-neutral-800 rounded-lg text-xs font-bold text-white font-mono"
+                          className="w-full px-2.5 py-1.5 bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-800 rounded-lg text-xs font-bold text-[#171717] dark:text-white font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-mono text-neutral-400 uppercase block">Width (pt)</label>
+                        <label className="text-[10px] font-mono text-[#737373] dark:text-neutral-400 uppercase block">Width (pt)</label>
                         <input
                           type="number"
                           value={photoWidth}
                           onChange={(e) => setPhotoWidth(Number(e.target.value))}
-                          className="w-full px-2.5 py-1.5 bg-[#121216] border border-neutral-800 rounded-lg text-xs font-bold text-white font-mono"
+                          className="w-full px-2.5 py-1.5 bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-800 rounded-lg text-xs font-bold text-[#171717] dark:text-white font-mono"
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-mono text-neutral-400 uppercase block">Height (pt)</label>
+                        <label className="text-[10px] font-mono text-[#737373] dark:text-neutral-400 uppercase block">Height (pt)</label>
                         <input
                           type="number"
                           value={photoHeight}
                           onChange={(e) => setPhotoHeight(Number(e.target.value))}
-                          className="w-full px-2.5 py-1.5 bg-[#121216] border border-neutral-800 rounded-lg text-xs font-bold text-white font-mono"
+                          className="w-full px-2.5 py-1.5 bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-800 rounded-lg text-xs font-bold text-[#171717] dark:text-white font-mono"
                         />
                       </div>
                     </div>
 
                     {/* Interactive Visual Placement Preview Simulation */}
                     <div className="pt-2">
-                      <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-1.5">
+                      <span className="text-[10px] font-mono uppercase text-[#737373] dark:text-neutral-400 block mb-1.5">
                         Interactive Visual Placement Preview (Page {photoPage} Simulation):
                       </span>
-                      <div className="relative w-48 h-64 bg-white border-2 border-neutral-700 rounded-lg mx-auto shadow-inner overflow-hidden">
+                      <div className="relative w-48 h-64 bg-white border-2 border-[#D4D4D4] dark:border-neutral-700 rounded-lg mx-auto shadow-inner overflow-hidden">
                         {/* Simulated page content lines */}
                         <div className="p-3 space-y-1.5 opacity-30 select-none">
                           <div className="h-2 w-3/4 bg-slate-400 rounded" />
@@ -950,10 +976,10 @@ export const AdminPdfManager: React.FC = () => {
               </div>
 
               {/* Active Toggle */}
-              <div className="flex items-center justify-between p-3 bg-[#18181D] border border-neutral-800 rounded-xl">
+              <div className="flex items-center justify-between p-3 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl">
                 <div>
-                  <span className="text-xs font-bold text-white uppercase block">Product Visibility</span>
-                  <span className="text-[11px] text-neutral-400">Live products appear in the public PDF store.</span>
+                  <span className="text-xs font-bold text-[#171717] dark:text-white uppercase block">Product Visibility</span>
+                  <span className="text-[11px] text-[#737373] dark:text-neutral-400">Live products appear in the public PDF store.</span>
                 </div>
                 <input
                   type="checkbox"
@@ -964,18 +990,18 @@ export const AdminPdfManager: React.FC = () => {
               </div>
 
               {/* Submit CTA */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-neutral-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="py-2.5 px-4 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-300 rounded-xl text-xs font-bold uppercase transition-colors cursor-pointer"
+                  className="min-h-[42px] py-2.5 px-4 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#E5E5E5] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#525252] dark:text-neutral-300 rounded-xl text-xs font-bold uppercase transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={actionLoading}
-                  className="py-2.5 px-6 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[42px] py-2.5 px-6 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {actionLoading ? "Saving..." : editingProduct ? "Update Product" : "Create Product"}
                 </button>
@@ -987,26 +1013,26 @@ export const AdminPdfManager: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {productToDelete && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="w-full max-w-md bg-[#121216] rounded-3xl p-6 shadow-2xl border border-neutral-800 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-950/60 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/75 dark:bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md bg-white dark:bg-[#121216] rounded-3xl p-6 shadow-2xl border border-[#E5E5E5] dark:border-neutral-800 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
               <Trash2 className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-black text-white">Delete PDF Product?</h3>
-            <p className="text-xs text-neutral-400">
-              Are you sure you want to remove <span className="font-bold text-white">"{productToDelete.title}"</span>? Customers who have already purchased will maintain their download access.
+            <h3 className="text-lg font-black text-[#171717] dark:text-white">Delete PDF Product?</h3>
+            <p className="text-xs text-[#737373] dark:text-neutral-400">
+              Are you sure you want to remove <span className="font-bold text-[#171717] dark:text-white">"{productToDelete.title}"</span>? Customers who have already purchased will maintain their download access.
             </p>
             <div className="flex items-center justify-center gap-3 pt-2">
               <button
                 onClick={() => setProductToDelete(null)}
-                className="py-2.5 px-4 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-300 rounded-xl text-xs font-bold uppercase cursor-pointer"
+                className="min-h-[42px] py-2.5 px-4 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#E5E5E5] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#525252] dark:text-neutral-300 rounded-xl text-xs font-bold uppercase cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleDeleteProduct}
                 disabled={actionLoading}
-                className="py-2.5 px-5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
+                className="min-h-[42px] py-2.5 px-5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
               >
                 {actionLoading ? "Deleting..." : "Confirm Delete"}
               </button>

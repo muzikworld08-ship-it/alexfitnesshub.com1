@@ -16,6 +16,7 @@ import AppLoader from "./components/AppLoader";
 import Logo from "./components/Logo";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { RefreshCw } from "lucide-react";
+import { resetWorkoutFocusActive } from "./utils/workoutFocusSignal";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
 const TestimonialPopup = lazyWithRetry(() => import("./components/TestimonialPopup").then(m => ({ default: m.TestimonialPopup })), "TestimonialPopup");
@@ -62,6 +63,8 @@ const PdfProductDetailView = lazyWithRetry(() => import("./components/pdf/PdfPro
 const PdfDownloadSuccessView = lazyWithRetry(() => import("./components/pdf/PdfDownloadSuccessView").then(m => ({ default: m.PdfDownloadSuccessView })), "PdfDownloadSuccessView");
 const MyDigitalProductsView = lazyWithRetry(() => import("./components/pdf/MyDigitalProductsView").then(m => ({ default: m.MyDigitalProductsView })), "MyDigitalProductsView");
 const SettingsView = lazyWithRetry(() => import("./components/SettingsView"), "SettingsView");
+const ProfileView = lazyWithRetry(() => import("./components/ProfileView"), "ProfileView");
+const CardioView = lazyWithRetry(() => import("./components/CardioView"), "CardioView");
 
 
 
@@ -219,17 +222,16 @@ function FitnessAppContent() {
       prevUserUid.current = currentUid;
       if (currentUid) {
         setIsAuthOpen(false);
-        if (currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView) {
-          if (needsOnboarding) {
-            setView("onboarding");
+        const isAuthEntryView = currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView;
+        if (needsOnboarding && (currentView === "home" || isAuthEntryView)) {
+          setView("onboarding");
+        } else if (isAuthEntryView) {
+          const attempted = safeStorageGet("fit_attempted_view");
+          if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
+            safeStorageRemove("fit_attempted_view");
+            setView(attempted);
           } else {
-            const attempted = safeStorageGet("fit_attempted_view");
-            if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-              safeStorageRemove("fit_attempted_view");
-              setView(attempted);
-            } else {
-              setView("dashboard");
-            }
+            setView("home");
           }
         }
       }
@@ -252,8 +254,8 @@ function FitnessAppContent() {
           console.log(`[DevOps Auth Sync] Redirecting to attempted view: ${attempted}`);
           setView(attempted);
         } else {
-          console.log("[DevOps Auth Sync] Successfully authenticated. Redirecting user to dashboard.");
-          setView("dashboard");
+          console.log("[DevOps Auth Sync] Successfully authenticated. Navigating to Personalized Home Dashboard.");
+          setView("home");
         }
       }
     } else if (!currentUid && previousUid) {
@@ -277,7 +279,7 @@ function FitnessAppContent() {
 
     if (currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth") {
       if (user) {
-        // If logged in, route to onboarding only if brand-new/incomplete, otherwise dashboard
+        // If logged in, route to onboarding only if brand-new/incomplete, otherwise personalized home dashboard
         setIsAuthOpen(false);
         if (needsOnboarding) {
           setView("onboarding");
@@ -287,7 +289,7 @@ function FitnessAppContent() {
             safeStorageRemove("fit_attempted_view");
             setView(attempted);
           } else {
-            setView("dashboard");
+            setView("home");
           }
         }
       } else {
@@ -299,7 +301,7 @@ function FitnessAppContent() {
         // Route to signup if trying to access onboarding unauthenticated
         setView("signup");
       } else if (!needsOnboarding) {
-        setView("dashboard");
+        setView("home");
       }
     }
   }, [currentView, user, loading, setView]);
@@ -378,6 +380,7 @@ function FitnessAppContent() {
 
   // Keep window.location.pathname & state in sync with currentView without stripping initial callback query params
   React.useEffect(() => {
+    resetWorkoutFocusActive();
     if (isNavigatingHistoryRef.current) {
       isNavigatingHistoryRef.current = false;
       return;
@@ -864,6 +867,14 @@ function FitnessAppContent() {
 
               {["settings", "preferences"].includes(currentView) && (
                 <SettingsView setView={handleSetView} />
+              )}
+
+              {["profile", "account"].includes(currentView) && (
+                <ProfileView setView={handleSetView} />
+              )}
+
+              {currentView === "cardio" && (
+                <CardioView setView={handleSetView} />
               )}
 
               {currentView === "admin" && (

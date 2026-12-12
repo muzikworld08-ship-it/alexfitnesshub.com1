@@ -108,10 +108,10 @@ export default function BodyStatsCalculatorView() {
   }, [effectiveWeightKg, effectiveHeightCm]);
 
   const bmiCategory = useMemo(() => {
-    if (bmi < 18.5) return { label: "Underweight", color: "text-amber-400", bg: "bg-amber-950/50", border: "border-amber-500/30", advice: "Caloric surplus & progressive hypertrophy recommended." };
-    if (bmi < 25.0) return { label: "Normal (Healthy Weight)", color: "text-emerald-400", bg: "bg-emerald-950/50", border: "border-emerald-500/30", advice: "Ideal baseline. Optimize body recomposition or lean muscle growth." };
-    if (bmi < 30.0) return { label: "Overweight", color: "text-orange-400", bg: "bg-orange-950/50", border: "border-orange-500/30", advice: "Structured caloric deficit & Zone 2 cardio protocol recommended." };
-    return { label: "Obese (Class I-III)", color: "text-[#E53935]", bg: "bg-red-950/50", border: "border-[#E53935]/30", advice: "Prioritize consistent fat oxidation, low-impact cardio & metabolic resistance." };
+    if (bmi < 18.5) return { label: "Underweight", color: "text-amber-700 dark:text-amber-400", bg: "bg-amber-50 dark:bg-amber-950/50", border: "border-amber-300 dark:border-amber-500/30", advice: "Caloric surplus & progressive hypertrophy recommended." };
+    if (bmi < 25.0) return { label: "Normal (Healthy Weight)", color: "text-emerald-700 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-950/50", border: "border-emerald-300 dark:border-emerald-500/30", advice: "Ideal baseline. Optimize body recomposition or lean muscle growth." };
+    if (bmi < 30.0) return { label: "Overweight", color: "text-orange-700 dark:text-orange-400", bg: "bg-orange-50 dark:bg-orange-950/50", border: "border-orange-300 dark:border-orange-500/30", advice: "Structured caloric deficit & Zone 2 cardio protocol recommended." };
+    return { label: "Obese (Class I-III)", color: "text-[#E53935]", bg: "bg-red-50 dark:bg-red-950/50", border: "border-red-300 dark:border-[#E53935]/30", advice: "Prioritize consistent fat oxidation, low-impact cardio & metabolic resistance." };
   }, [bmi]);
 
   // Healthy Weight Range for height
@@ -362,7 +362,7 @@ export default function BodyStatsCalculatorView() {
   }, [assessmentFocus, assessmentGear, assessmentDays, assessmentExperience]);
 
   return (
-    <div className="min-h-screen bg-[#000000] text-white pb-24">
+    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white pb-24">
       {/* Hero Banner */}
       <PageHero
         title="Body Stats & Macro Calculator"
@@ -375,14 +375,14 @@ export default function BodyStatsCalculatorView() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-10 space-y-8">
         
         {/* Mode Switcher Navigation */}
-        <div className="bg-[#121216] rounded-2xl p-2 border border-neutral-800 shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white dark:bg-[#121216] rounded-2xl p-2 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setActiveTab("calculator")}
-              className={`px-5 py-2.5 rounded-xl text-xs font-mono font-black uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-mono font-black uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
                 activeTab === "calculator"
                   ? "bg-[#E53935] text-white shadow-md shadow-[#E53935]/20"
-                  : "text-neutral-400 hover:bg-[#18181D] hover:text-white"
+                  : "text-[#555555] dark:text-neutral-400 hover:bg-[#F5F5F5] dark:hover:bg-[#18181D] hover:text-[#171717] dark:hover:text-white"
               }`}
             >
               <Activity className="w-4 h-4" />
@@ -390,10 +390,10 @@ export default function BodyStatsCalculatorView() {
             </button>
             <button
               onClick={() => setActiveTab("assessment")}
-              className={`px-5 py-2.5 rounded-xl text-xs font-mono font-black uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-mono font-black uppercase tracking-wider transition-all duration-200 flex items-center gap-2 cursor-pointer ${
                 activeTab === "assessment"
                   ? "bg-[#E53935] text-white shadow-md shadow-[#E53935]/20"
-                  : "text-neutral-400 hover:bg-[#18181D] hover:text-white"
+                  : "text-[#555555] dark:text-neutral-400 hover:bg-[#F5F5F5] dark:hover:bg-[#18181D] hover:text-[#171717] dark:hover:text-white"
               }`}
             >
               <Target className="w-4 h-4" />
@@ -401,20 +401,20 @@ export default function BodyStatsCalculatorView() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-[#18181D] rounded-xl border border-neutral-800">
-            <span className="text-[10px] font-mono font-bold text-neutral-400 uppercase">Unit System:</span>
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-[#F7F7F7] dark:bg-[#18181D] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+            <span className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase">Unit System:</span>
             <button
               onClick={() => handleUnitChange("metric")}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-black transition-all cursor-pointer ${
-                units === "metric" ? "bg-[#E53935] text-white shadow-xs" : "text-neutral-400 hover:text-white"
+              className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[10px] font-mono font-black transition-all cursor-pointer ${
+                units === "metric" ? "bg-[#E53935] text-white shadow-xs" : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
               }`}
             >
               Metric (kg, cm)
             </button>
             <button
               onClick={() => handleUnitChange("imperial")}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-black transition-all cursor-pointer ${
-                units === "imperial" ? "bg-[#E53935] text-white shadow-xs" : "text-neutral-400 hover:text-white"
+              className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[10px] font-mono font-black transition-all cursor-pointer ${
+                units === "imperial" ? "bg-[#E53935] text-white shadow-xs" : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
               }`}
             >
               Imperial (lbs, ft/in)
@@ -423,8 +423,8 @@ export default function BodyStatsCalculatorView() {
         </div>
 
         {saveSuccess && (
-          <div className="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-bold flex items-center gap-3 animate-fade-in">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-mono font-bold flex items-center gap-3 animate-fade-in">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{saveSuccess}</span>
           </div>
         )}
@@ -434,13 +434,13 @@ export default function BodyStatsCalculatorView() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
             {/* LEFT COLUMN: INPUT CONTROLS (5 Cols) */}
-            <div className="lg:col-span-5 bg-[#121216] rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-lg space-y-6 text-left">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
+            <div className="lg:col-span-5 bg-white dark:bg-[#121216] rounded-3xl p-6 sm:p-8 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg space-y-6 text-left">
+              <div className="flex items-center justify-between border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
                 <div className="space-y-0.5">
                   <span className="text-[10px] font-mono font-black uppercase text-[#E53935] tracking-widest">
                     STEP 1: BIOMETRICS
                   </span>
-                  <h3 className="text-xl font-display font-black uppercase text-white">
+                  <h3 className="text-xl font-display font-black uppercase text-[#171717] dark:text-white">
                     Your Physiological Data
                   </h3>
                 </div>
@@ -451,17 +451,17 @@ export default function BodyStatsCalculatorView() {
 
               {/* Sex Toggle */}
               <div className="space-y-2">
-                <label className="text-xs font-mono font-bold text-neutral-300 uppercase">
+                <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase">
                   Biological Sex (Formula Calibration)
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setGender("male")}
-                    className={`py-2.5 px-4 rounded-xl text-xs font-mono font-bold uppercase transition-all cursor-pointer border ${
+                    className={`min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-mono font-bold uppercase transition-all cursor-pointer border ${
                       gender === "male"
                         ? "bg-[#E53935] text-white border-[#E53935] shadow-sm"
-                        : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800"
+                        : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800"
                     }`}
                   >
                     Male
@@ -469,10 +469,10 @@ export default function BodyStatsCalculatorView() {
                   <button
                     type="button"
                     onClick={() => setGender("female")}
-                    className={`py-2.5 px-4 rounded-xl text-xs font-mono font-bold uppercase transition-all cursor-pointer border ${
+                    className={`min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-mono font-bold uppercase transition-all cursor-pointer border ${
                       gender === "female"
                         ? "bg-[#E53935] text-white border-[#E53935] shadow-sm"
-                        : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800"
+                        : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800"
                     }`}
                   >
                     Female
@@ -483,7 +483,7 @@ export default function BodyStatsCalculatorView() {
               {/* Age & Weight Row */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-mono font-bold text-neutral-300 uppercase">
+                  <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase">
                     Age (Years)
                   </label>
                   <input
@@ -492,12 +492,12 @@ export default function BodyStatsCalculatorView() {
                     max={100}
                     value={age}
                     onChange={(e) => setAge(Math.max(1, parseInt(e.target.value) || 0))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-mono text-sm font-bold text-white focus:border-[#E53935] focus:outline-none transition-colors"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-mono text-sm font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-mono font-bold text-neutral-300 uppercase">
+                  <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase">
                     Weight ({units === "metric" ? "kg" : "lbs"})
                   </label>
                   {units === "metric" ? (
@@ -508,7 +508,7 @@ export default function BodyStatsCalculatorView() {
                       max={250}
                       value={weightKg}
                       onChange={(e) => setWeightKg(parseFloat(e.target.value) || 0)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-mono text-sm font-bold text-white focus:border-[#E53935] focus:outline-none transition-colors"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-mono text-sm font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                     />
                   ) : (
                     <input
@@ -518,7 +518,7 @@ export default function BodyStatsCalculatorView() {
                       max={550}
                       value={weightLbs}
                       onChange={(e) => setWeightLbs(parseFloat(e.target.value) || 0)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-mono text-sm font-bold text-white focus:border-[#E53935] focus:outline-none transition-colors"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-mono text-sm font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                     />
                   )}
                 </div>
@@ -526,7 +526,7 @@ export default function BodyStatsCalculatorView() {
 
               {/* Height Input */}
               <div className="space-y-1.5">
-                <label className="text-xs font-mono font-bold text-neutral-300 uppercase">
+                <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase">
                   Height ({units === "metric" ? "Centimeters" : "Feet & Inches"})
                 </label>
                 {units === "metric" ? (
@@ -536,7 +536,7 @@ export default function BodyStatsCalculatorView() {
                     max={250}
                     value={heightCm}
                     onChange={(e) => setHeightCm(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-mono text-sm font-bold text-white focus:border-[#E53935] focus:outline-none transition-colors"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-mono text-sm font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                   />
                 ) : (
                   <div className="grid grid-cols-2 gap-3">
@@ -547,9 +547,9 @@ export default function BodyStatsCalculatorView() {
                         max={8}
                         value={heightFeet}
                         onChange={(e) => setHeightFeet(parseInt(e.target.value) || 0)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-mono text-sm font-bold text-white focus:border-[#E53935] focus:outline-none"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-mono text-sm font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none"
                       />
-                      <span className="absolute right-3 top-2.5 text-xs text-neutral-400 font-mono">ft</span>
+                      <span className="absolute right-3 top-3 text-xs text-[#555555] dark:text-neutral-400 font-mono">ft</span>
                     </div>
                     <div className="relative">
                       <input
@@ -558,20 +558,20 @@ export default function BodyStatsCalculatorView() {
                         max={11}
                         value={heightInches}
                         onChange={(e) => setHeightInches(parseInt(e.target.value) || 0)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-mono text-sm font-bold text-white focus:border-[#E53935] focus:outline-none"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-mono text-sm font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none"
                       />
-                      <span className="absolute right-3 top-2.5 text-xs text-neutral-400 font-mono">in</span>
+                      <span className="absolute right-3 top-3 text-xs text-[#555555] dark:text-neutral-400 font-mono">in</span>
                     </div>
                   </div>
                 )}
               </div>
 
               {/* Optional Body Fat Estimation */}
-              <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3">
+              <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-mono font-bold text-neutral-300 uppercase flex items-center gap-1.5">
+                  <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase flex items-center gap-1.5">
                     <span>Body Fat % (Optional)</span>
-                    <span className="text-[9px] bg-[#121216] border border-neutral-800 px-1.5 py-0.5 rounded text-neutral-400 font-normal">Katch-McArdle</span>
+                    <span className="text-[9px] bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 px-1.5 py-0.5 rounded text-[#555555] dark:text-neutral-400 font-normal">Katch-McArdle</span>
                   </label>
                   <button
                     type="button"
@@ -585,8 +585,8 @@ export default function BodyStatsCalculatorView() {
                 {hasCustomBodyFat && (
                   <div className="space-y-2 pt-1 animate-fade-in">
                     <div className="flex items-center justify-between text-xs font-mono">
-                      <span className="text-neutral-400">Estimated Body Fat:</span>
-                      <span className="font-bold text-white">{bodyFatPercent}%</span>
+                      <span className="text-[#555555] dark:text-neutral-400">Estimated Body Fat:</span>
+                      <span className="font-bold text-[#171717] dark:text-white">{bodyFatPercent}%</span>
                     </div>
                     <input
                       type="range"
@@ -596,7 +596,7 @@ export default function BodyStatsCalculatorView() {
                       onChange={(e) => setBodyFatPercent(parseInt(e.target.value))}
                       className="w-full accent-[#E53935] cursor-pointer"
                     />
-                    <div className="flex justify-between text-[9px] font-mono text-neutral-500">
+                    <div className="flex justify-between text-[9px] font-mono text-[#737373] dark:text-neutral-500">
                       <span>Lean (8-14%)</span>
                       <span>Athletic (15-20%)</span>
                       <span>High (25%+)</span>
@@ -607,13 +607,13 @@ export default function BodyStatsCalculatorView() {
 
               {/* Activity Level Selector */}
               <div className="space-y-1.5">
-                <label className="text-xs font-mono font-bold text-neutral-300 uppercase">
+                <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase">
                   Daily Physical Activity Level
                 </label>
                 <select
                   value={activityLevel}
                   onChange={(e) => setActivityLevel(e.target.value as ActivityLevel)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-sans text-xs font-bold text-white focus:border-[#E53935] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-sans text-xs font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                 >
                   <option value="sedentary">Sedentary (Desk Job, Little to No Exercise)</option>
                   <option value="light">Light Activity (1-3 Workout Sessions / Week)</option>
@@ -625,13 +625,13 @@ export default function BodyStatsCalculatorView() {
 
               {/* Primary Transformation Goal */}
               <div className="space-y-1.5">
-                <label className="text-xs font-mono font-bold text-neutral-300 uppercase">
+                <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase">
                   Primary Transformation Goal
                 </label>
                 <select
                   value={goal}
                   onChange={(e) => setGoal(e.target.value as FitnessGoal)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-sans text-xs font-bold text-white focus:border-[#E53935] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-sans text-xs font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                 >
                   <option value="rapid_fat_loss">Rapid Fat Loss & Visceral Melt (-25% Deficit)</option>
                   <option value="fat_loss">Moderate Fat Loss & Definition (-15% Deficit)</option>
@@ -643,13 +643,13 @@ export default function BodyStatsCalculatorView() {
 
               {/* Diet Strategy Preset */}
               <div className="space-y-1.5">
-                <label className="text-xs font-mono font-bold text-neutral-300 uppercase">
+                <label className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 uppercase">
                   Macronutrient Distribution Preset
                 </label>
                 <select
                   value={dietPreset}
                   onChange={(e) => setDietPreset(e.target.value as DietPreset)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] font-sans text-xs font-bold text-white focus:border-[#E53935] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-sans text-xs font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                 >
                   <option value="high_protein">High Protein Bodybuilding (40% P / 35% C / 25% F)</option>
                   <option value="balanced">Balanced Athletic Standard (35% P / 40% C / 25% F)</option>
@@ -661,7 +661,7 @@ export default function BodyStatsCalculatorView() {
               {/* Meals per day slider */}
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs font-mono">
-                  <span className="font-bold text-neutral-300 uppercase">Meals Per Day:</span>
+                  <span className="font-bold text-[#333333] dark:text-neutral-300 uppercase">Meals Per Day:</span>
                   <span className="font-black text-[#E53935]">{mealsPerDay} Meals / Day</span>
                 </div>
                 <div className="flex gap-2">
@@ -670,10 +670,10 @@ export default function BodyStatsCalculatorView() {
                       key={num}
                       type="button"
                       onClick={() => setMealsPerDay(num)}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
+                      className={`flex-1 min-h-[40px] py-1.5 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
                         mealsPerDay === num
                           ? "bg-[#E53935] text-white border-[#E53935]"
-                          : "bg-[#18181D] text-neutral-400 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                          : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#555555] dark:text-neutral-400 border-[#D4D4D4] dark:border-neutral-800 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                       }`}
                     >
                       {num}
@@ -691,16 +691,16 @@ export default function BodyStatsCalculatorView() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 
                 {/* 1. BMI Card */}
-                <div className="bg-[#121216] rounded-3xl p-5 border border-neutral-800 shadow-sm text-left relative overflow-hidden flex flex-col justify-between">
+                <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm text-left relative overflow-hidden flex flex-col justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
+                      <span className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
                         Body Mass Index
                       </span>
-                      <Activity className="w-3.5 h-3.5 text-neutral-500" />
+                      <Activity className="w-3.5 h-3.5 text-[#737373] dark:text-neutral-500" />
                     </div>
-                    <div className="text-3xl font-display font-black text-white tracking-tight">
-                      {bmi} <span className="text-xs font-sans font-normal text-neutral-400">BMI</span>
+                    <div className="text-3xl font-display font-black text-[#171717] dark:text-white tracking-tight">
+                      {bmi} <span className="text-xs font-sans font-normal text-[#555555] dark:text-neutral-400">BMI</span>
                     </div>
                   </div>
                   <div className="mt-3">
@@ -711,44 +711,44 @@ export default function BodyStatsCalculatorView() {
                 </div>
 
                 {/* 2. BMR Card */}
-                <div className="bg-[#121216] rounded-3xl p-5 border border-neutral-800 shadow-sm text-left relative overflow-hidden flex flex-col justify-between">
+                <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm text-left relative overflow-hidden flex flex-col justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
+                      <span className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
                         Basal Metabolism
                       </span>
                       <Heart className="w-3.5 h-3.5 text-[#E53935]" />
                     </div>
-                    <div className="text-3xl font-display font-black text-white tracking-tight">
-                      {bmr.toLocaleString()} <span className="text-xs font-sans font-normal text-neutral-400">kcal</span>
+                    <div className="text-3xl font-display font-black text-[#171717] dark:text-white tracking-tight">
+                      {bmr.toLocaleString()} <span className="text-xs font-sans font-normal text-[#555555] dark:text-neutral-400">kcal</span>
                     </div>
                   </div>
-                  <p className="mt-3 text-[10px] text-neutral-500 font-mono">
+                  <p className="mt-3 text-[10px] text-[#737373] dark:text-neutral-500 font-mono">
                     Resting 24-hr metabolic baseline.
                   </p>
                 </div>
 
                 {/* 3. TDEE Maintenance Card */}
-                <div className="bg-[#121216] rounded-3xl p-5 border border-neutral-800 shadow-sm text-left relative overflow-hidden flex flex-col justify-between">
+                <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm text-left relative overflow-hidden flex flex-col justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
+                      <span className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
                         TDEE Maintenance
                       </span>
-                      <Flame className="w-3.5 h-3.5 text-[#F4D06F]" />
+                      <Flame className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#F4D06F]" />
                     </div>
-                    <div className="text-3xl font-display font-black text-white tracking-tight">
-                      {tdee.toLocaleString()} <span className="text-xs font-sans font-normal text-neutral-400">kcal</span>
+                    <div className="text-3xl font-display font-black text-[#171717] dark:text-white tracking-tight">
+                      {tdee.toLocaleString()} <span className="text-xs font-sans font-normal text-[#555555] dark:text-neutral-400">kcal</span>
                     </div>
                   </div>
-                  <p className="mt-3 text-[10px] text-neutral-500 font-mono">
+                  <p className="mt-3 text-[10px] text-[#737373] dark:text-neutral-500 font-mono">
                     Daily caloric burn with exercise.
                   </p>
                 </div>
 
               </div>
 
-              {/* TARGET CALORIC INTAKE HERO CARD */}
+              {/* TARGET CALORIC INTAKE HERO CARD (intentional dark showcase banner) */}
               <div className="bg-gradient-to-br from-[#121216] via-[#18181D] to-[#0B0B0F] text-white rounded-3xl p-6 sm:p-8 border border-[#D4AF37]/30 shadow-xl text-left relative overflow-hidden">
                 <div className="absolute right-0 top-0 w-64 h-64 bg-[#E53935]/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -790,17 +790,17 @@ export default function BodyStatsCalculatorView() {
               </div>
 
               {/* MACRONUTRIENT DISTRIBUTION GRID */}
-              <div className="bg-[#121216] rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-lg text-left space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-800 pb-4">
+              <div className="bg-white dark:bg-[#121216] rounded-3xl p-6 sm:p-8 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg text-left space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
                   <div className="space-y-0.5">
                     <span className="text-[10px] font-mono font-black uppercase text-[#E53935] tracking-widest">
                       CALIBRATED NUTRITIONAL DIVISION
                     </span>
-                    <h4 className="text-lg font-display font-black uppercase text-white">
+                    <h4 className="text-lg font-display font-black uppercase text-[#171717] dark:text-white">
                       Daily Macronutrient Targets
                     </h4>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-[10px] font-mono text-[#F4D06F] font-bold">
+                  <span className="px-3 py-1 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[10px] font-mono text-[#8A6D12] dark:text-[#F4D06F] font-bold">
                     {dietPreset.replace("_", " ").toUpperCase()}
                   </span>
                 </div>
@@ -814,38 +814,38 @@ export default function BodyStatsCalculatorView() {
                       <span>PROTEIN</span>
                       <span>{macros.proteinPercent}%</span>
                     </div>
-                    <div className="text-2xl font-display font-black text-white">
-                      {macros.proteinGrams} <span className="text-xs font-mono font-normal text-neutral-400">grams</span>
+                    <div className="text-2xl font-display font-black text-[#171717] dark:text-white">
+                      {macros.proteinGrams} <span className="text-xs font-mono font-normal text-[#555555] dark:text-neutral-400">grams</span>
                     </div>
-                    <div className="text-[10px] font-mono text-neutral-400">
+                    <div className="text-[10px] font-mono text-[#555555] dark:text-neutral-400">
                       {macros.proteinKcal} kcal ({(macros.proteinGrams / effectiveWeightKg).toFixed(1)}g / kg body mass)
                     </div>
                   </div>
 
                   {/* Carbohydrates */}
                   <div className="p-4 rounded-2xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 space-y-2">
-                    <div className="flex justify-between items-center text-xs font-mono font-bold text-[#F4D06F]">
+                    <div className="flex justify-between items-center text-xs font-mono font-bold text-[#8A6D12] dark:text-[#F4D06F]">
                       <span>CARBOHYDRATES</span>
                       <span>{macros.carbPercent}%</span>
                     </div>
-                    <div className="text-2xl font-display font-black text-white">
-                      {macros.carbGrams} <span className="text-xs font-mono font-normal text-neutral-400">grams</span>
+                    <div className="text-2xl font-display font-black text-[#171717] dark:text-white">
+                      {macros.carbGrams} <span className="text-xs font-mono font-normal text-[#555555] dark:text-neutral-400">grams</span>
                     </div>
-                    <div className="text-[10px] font-mono text-neutral-400">
+                    <div className="text-[10px] font-mono text-[#555555] dark:text-neutral-400">
                       {macros.carbKcal} kcal (Glycogen & stamina fuel)
                     </div>
                   </div>
 
                   {/* Dietary Fats */}
-                  <div className="p-4 rounded-2xl bg-sky-950/30 border border-sky-500/30 space-y-2">
-                    <div className="flex justify-between items-center text-xs font-mono font-bold text-sky-400">
+                  <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-500/30 space-y-2">
+                    <div className="flex justify-between items-center text-xs font-mono font-bold text-sky-700 dark:text-sky-400">
                       <span>HEALTHY FATS</span>
                       <span>{macros.fatPercent}%</span>
                     </div>
-                    <div className="text-2xl font-display font-black text-white">
-                      {macros.fatGrams} <span className="text-xs font-mono font-normal text-neutral-400">grams</span>
+                    <div className="text-2xl font-display font-black text-[#171717] dark:text-white">
+                      {macros.fatGrams} <span className="text-xs font-mono font-normal text-[#555555] dark:text-neutral-400">grams</span>
                     </div>
-                    <div className="text-[10px] font-mono text-neutral-400">
+                    <div className="text-[10px] font-mono text-[#555555] dark:text-neutral-400">
                       {macros.fatKcal} kcal (Endocrine & hormonal balance)
                     </div>
                   </div>
@@ -853,31 +853,31 @@ export default function BodyStatsCalculatorView() {
                 </div>
 
                 {/* Per-Meal Breakdown Table */}
-                <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3">
-                  <div className="flex items-center justify-between text-xs font-mono font-bold text-neutral-200">
+                <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+                  <div className="flex items-center justify-between text-xs font-mono font-bold text-[#171717] dark:text-neutral-200">
                     <span className="flex items-center gap-1.5">
                       <Utensils className="w-3.5 h-3.5 text-[#E53935]" />
                       <span>Meal Blueprint ({mealsPerDay} Equal Feedings)</span>
                     </span>
-                    <span className="text-neutral-400 font-normal">Fiber Target: {macros.fiberGrams}g/day</span>
+                    <span className="text-[#555555] dark:text-neutral-400 font-normal">Fiber Target: {macros.fiberGrams}g/day</span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono pt-1">
-                    <div className="p-2.5 bg-[#121216] rounded-xl border border-neutral-800">
-                      <span className="text-[10px] text-neutral-400 block">Calories</span>
-                      <strong className="text-white">{perMealMacros.calories} kcal</strong>
+                    <div className="p-2.5 bg-white dark:bg-[#121216] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                      <span className="text-[10px] text-[#555555] dark:text-neutral-400 block">Calories</span>
+                      <strong className="text-[#171717] dark:text-white">{perMealMacros.calories} kcal</strong>
                     </div>
-                    <div className="p-2.5 bg-[#121216] rounded-xl border border-neutral-800">
+                    <div className="p-2.5 bg-white dark:bg-[#121216] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
                       <span className="text-[10px] text-[#E53935] block">Protein</span>
-                      <strong className="text-white">{perMealMacros.protein}g</strong>
+                      <strong className="text-[#171717] dark:text-white">{perMealMacros.protein}g</strong>
                     </div>
-                    <div className="p-2.5 bg-[#121216] rounded-xl border border-neutral-800">
-                      <span className="text-[10px] text-[#F4D06F] block">Carbs</span>
-                      <strong className="text-white">{perMealMacros.carbs}g</strong>
+                    <div className="p-2.5 bg-white dark:bg-[#121216] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                      <span className="text-[10px] text-[#8A6D12] dark:text-[#F4D06F] block">Carbs</span>
+                      <strong className="text-[#171717] dark:text-white">{perMealMacros.carbs}g</strong>
                     </div>
-                    <div className="p-2.5 bg-[#121216] rounded-xl border border-neutral-800">
-                      <span className="text-[10px] text-sky-400 block">Fats</span>
-                      <strong className="text-white">{perMealMacros.fat}g</strong>
+                    <div className="p-2.5 bg-white dark:bg-[#121216] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                      <span className="text-[10px] text-sky-600 dark:text-sky-400 block">Fats</span>
+                      <strong className="text-[#171717] dark:text-white">{perMealMacros.fat}g</strong>
                     </div>
                   </div>
                 </div>
@@ -887,7 +887,7 @@ export default function BodyStatsCalculatorView() {
                   <button
                     type="button"
                     onClick={handleSaveToProfile}
-                    className="w-full sm:flex-1 py-3 px-5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer border-0"
+                    className="w-full min-h-[44px] sm:flex-1 py-3 px-5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer border-0"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Apply to My Active Plan</span>
@@ -896,18 +896,18 @@ export default function BodyStatsCalculatorView() {
                   <button
                     type="button"
                     onClick={handleCopySummary}
-                    className="w-full sm:w-auto py-3 px-5 rounded-xl bg-[#18181D] hover:bg-neutral-800 text-neutral-200 font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer border border-neutral-700"
+                    className="w-full min-h-[44px] sm:w-auto py-3 px-5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer border border-[#D4D4D4] dark:border-neutral-700"
                   >
-                    {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    {copied ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     <span>{copied ? "Copied Plan!" : "Copy Formula"}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setView("coach")}
-                    className="w-full sm:w-auto py-3 px-5 rounded-xl bg-[#18181D] hover:bg-neutral-800 text-[#F4D06F] font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer border border-[#D4AF37]/30"
+                    className="w-full min-h-[44px] sm:w-auto py-3 px-5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#8A6D12] dark:text-[#F4D06F] font-mono font-bold text-xs uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer border border-[#D4AF37]/40 dark:border-[#D4AF37]/30"
                   >
-                    <Bot className="w-4 h-4 text-[#F4D06F]" />
+                    <Bot className="w-4 h-4 text-[#8A6D12] dark:text-[#F4D06F]" />
                     <span>Consult Coach Alex</span>
                   </button>
                 </div>
@@ -921,15 +921,15 @@ export default function BodyStatsCalculatorView() {
 
         {/* TAB 2: AI PHYSIQUE ASSESSMENT & PROGRAM MATCHER */}
         {activeTab === "assessment" && (
-          <div className="bg-[#121216] rounded-3xl p-6 sm:p-10 border border-neutral-800 shadow-lg text-left space-y-8">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl p-6 sm:p-10 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg text-left space-y-8">
             <div className="max-w-3xl space-y-2">
               <span className="text-[10px] font-mono font-black uppercase text-[#E53935] tracking-widest bg-[#E53935]/10 border border-[#E53935]/30 px-3 py-1 rounded-full inline-block">
                 AI PHYSIQUE ASSESSMENT & GOAL MATCHER
               </span>
-              <h3 className="text-2xl sm:text-3xl font-display font-black uppercase text-white">
+              <h3 className="text-2xl sm:text-3xl font-display font-black uppercase text-[#171717] dark:text-white">
                 Not Sure Which Program Matches Your Goal?
               </h3>
-              <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed font-sans">
+              <p className="text-xs sm:text-sm text-[#555555] dark:text-neutral-400 leading-relaxed font-sans">
                 Answer 4 rapid diagnostic checkpoints. Our cognitive system compares your biometric baseline ({effectiveWeightKg}kg, {bmi} BMI) with our structured roadmaps to recommend your optimal training regimen.
               </p>
             </div>
@@ -938,8 +938,8 @@ export default function BodyStatsCalculatorView() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
               
               {/* Question 1 */}
-              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3">
-                <label className="text-xs font-mono font-black text-white uppercase flex items-center gap-2">
+              <div className="p-5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+                <label className="text-xs font-mono font-black text-[#171717] dark:text-white uppercase flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-[#E53935] text-white text-[10px] flex items-center justify-center font-bold">1</span>
                   <span>Where is your highest priority focus?</span>
                 </label>
@@ -955,15 +955,15 @@ export default function BodyStatsCalculatorView() {
                       key={opt.id}
                       type="button"
                       onClick={() => setAssessmentFocus(opt.id)}
-                      className={`w-full p-3 rounded-xl text-left border transition-all cursor-pointer flex items-start justify-between ${
+                      className={`w-full min-h-[44px] p-3 rounded-xl text-left border transition-all cursor-pointer flex items-start justify-between ${
                         assessmentFocus === opt.id
-                          ? "bg-[#121216] border-[#E53935] shadow-sm ring-1 ring-[#E53935]"
-                          : "bg-[#121216]/60 border-neutral-800 hover:bg-[#121216]"
+                          ? "bg-white dark:bg-[#121216] border-[#E53935] shadow-sm ring-1 ring-[#E53935]"
+                          : "bg-white/70 dark:bg-[#121216]/60 border-[#E5E5E5] dark:border-neutral-800 hover:bg-white dark:hover:bg-[#121216]"
                       }`}
                     >
                       <div className="space-y-0.5">
-                        <strong className="text-xs font-sans font-bold text-white block">{opt.label}</strong>
-                        <span className="text-[10px] text-neutral-400 font-sans block">{opt.desc}</span>
+                        <strong className="text-xs font-sans font-bold text-[#171717] dark:text-white block">{opt.label}</strong>
+                        <span className="text-[10px] text-[#555555] dark:text-neutral-400 font-sans block">{opt.desc}</span>
                       </div>
                       {assessmentFocus === opt.id && (
                         <CheckCircle2 className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
@@ -974,8 +974,8 @@ export default function BodyStatsCalculatorView() {
               </div>
 
               {/* Question 2 */}
-              <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3">
-                <label className="text-xs font-mono font-black text-white uppercase flex items-center gap-2">
+              <div className="p-5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+                <label className="text-xs font-mono font-black text-[#171717] dark:text-white uppercase flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-[#E53935] text-white text-[10px] flex items-center justify-center font-bold">2</span>
                   <span>Available Training Equipment</span>
                 </label>
@@ -989,15 +989,15 @@ export default function BodyStatsCalculatorView() {
                       key={opt.id}
                       type="button"
                       onClick={() => setAssessmentGear(opt.id)}
-                      className={`w-full p-3 rounded-xl text-left border transition-all cursor-pointer flex items-start justify-between ${
+                      className={`w-full min-h-[44px] p-3 rounded-xl text-left border transition-all cursor-pointer flex items-start justify-between ${
                         assessmentGear === opt.id
-                          ? "bg-[#121216] border-[#E53935] shadow-sm ring-1 ring-[#E53935]"
-                          : "bg-[#121216]/60 border-neutral-800 hover:bg-[#121216]"
+                          ? "bg-white dark:bg-[#121216] border-[#E53935] shadow-sm ring-1 ring-[#E53935]"
+                          : "bg-white/70 dark:bg-[#121216]/60 border-[#E5E5E5] dark:border-neutral-800 hover:bg-white dark:hover:bg-[#121216]"
                       }`}
                     >
                       <div className="space-y-0.5">
-                        <strong className="text-xs font-sans font-bold text-white block">{opt.label}</strong>
-                        <span className="text-[10px] text-neutral-400 font-sans block">{opt.desc}</span>
+                        <strong className="text-xs font-sans font-bold text-[#171717] dark:text-white block">{opt.label}</strong>
+                        <span className="text-[10px] text-[#555555] dark:text-neutral-400 font-sans block">{opt.desc}</span>
                       </div>
                       {assessmentGear === opt.id && (
                         <CheckCircle2 className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
@@ -1009,7 +1009,7 @@ export default function BodyStatsCalculatorView() {
 
             </div>
 
-            {/* RECOMMENDED PROGRAM RESULT CARD */}
+            {/* RECOMMENDED PROGRAM RESULT CARD (intentional dark showcase banner) */}
             <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-[#121216] via-[#18181D] to-[#0B0B0F] text-white border border-[#D4AF37]/40 shadow-xl space-y-6">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
                 <div className="space-y-1">
@@ -1051,7 +1051,7 @@ export default function BodyStatsCalculatorView() {
                 <button
                   type="button"
                   onClick={() => setView(recommendedProgram.view)}
-                  className="w-full sm:flex-1 py-3.5 px-6 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-lg shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer border-0"
+                  className="w-full min-h-[44px] sm:flex-1 py-3.5 px-6 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-lg shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer border-0"
                 >
                   <span>Launch {recommendedProgram.name}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1060,7 +1060,7 @@ export default function BodyStatsCalculatorView() {
                 <button
                   type="button"
                   onClick={() => setView("coach")}
-                  className="w-full sm:w-auto py-3.5 px-6 rounded-2xl bg-[#18181D] hover:bg-neutral-800 text-[#F4D06F] font-mono font-bold text-xs uppercase tracking-wider transition duration-200 flex items-center justify-center gap-2 cursor-pointer border border-[#D4AF37]/30"
+                  className="w-full min-h-[44px] sm:w-auto py-3.5 px-6 rounded-2xl bg-[#18181D] hover:bg-neutral-800 text-[#F4D06F] font-mono font-bold text-xs uppercase tracking-wider transition duration-200 flex items-center justify-center gap-2 cursor-pointer border border-[#D4AF37]/30"
                 >
                   <Bot className="w-4 h-4 text-[#F4D06F]" />
                   <span>Fine-Tune with Coach Alex</span>

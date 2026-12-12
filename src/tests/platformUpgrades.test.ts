@@ -81,7 +81,7 @@ test("Navbar removes Posture Correction Challenge menu link while keeping 90-Day
   const navbarSrc = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf8");
   const p90Src = fs.readFileSync(path.join(process.cwd(), "src/components/Premium90DayChallenge.tsx"), "utf8");
 
-  const drawerSectionMatch = navbarSrc.match(/const drawerMenuItems = \[([\s\S]*?)\];/);
+  const drawerSectionMatch = navbarSrc.match(/const drawerMenuItems:\s*DrawerMenuItem\[\]\s*=\s*useMemo\(\(\)\s*=>\s*\[([\s\S]*?)\],\s*\[isAdmin\]\);/);
   assert.ok(drawerSectionMatch, "drawerMenuItems exists in Navbar.tsx");
   const drawerSection = drawerSectionMatch[1];
 
@@ -182,13 +182,16 @@ test("GymBackgroundStage uses -z-10 behind App isolate root and never paints ove
 
 test("TestimonialPopup anchors below header Navbar and above mobile bottom dock without z-9999 overlap", () => {
   const popupSrc = fs.readFileSync(path.join(process.cwd(), "src/components/TestimonialPopup.tsx"), "utf8");
+  const playerSrc = fs.readFileSync(path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"), "utf8");
 
   assert.doesNotMatch(popupSrc, /"top-5 /);
   assert.doesNotMatch(popupSrc, /"bottom-5 /);
   assert.doesNotMatch(popupSrc, /z-\[9999\]/);
-  assert.match(popupSrc, /top-\[4\.5rem\]/);
+  assert.match(popupSrc, /top-\[calc\(var\(--afh-header-h/);
+  assert.match(popupSrc, /WORKOUT_FOCUS_EVENT/);
   assert.match(popupSrc, /bottom-24/);
   assert.match(popupSrc, /fixed z-30/);
+  assert.match(playerSrc, /setWorkoutFocusActive/);
 });
 
 test("PricingView supports one-click SELECT PLAN Paystack checkout per tier card and storage rules/media endpoint are hardened", () => {
@@ -251,3 +254,78 @@ test("Firestore routine saves sanitize values, compact schedules, await verified
   assert.match(engineSrc, /compactScheduleForClientFirestore/);
   assert.match(engineSrc, /safeFirestoreSetDocWithResult/);
 });
+
+test("MobileBottomNav and Navbar enforce 5-tab dock without center FAB and categorized searchable drawer with admin gate", () => {
+  const bottomNavSrc = fs.readFileSync(path.join(process.cwd(), "src/components/MobileBottomNav.tsx"), "utf8");
+  const navbarSrc = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf8");
+
+  assert.match(bottomNavSrc, /grid-cols-5/);
+  assert.match(bottomNavSrc, /Home/);
+  assert.match(bottomNavSrc, /Workouts/);
+  assert.match(bottomNavSrc, /Progress/);
+  assert.match(bottomNavSrc, /Challenges/);
+  assert.match(bottomNavSrc, /Profile/);
+  assert.match(bottomNavSrc, /isQuickSheetOpen:\s*false/);
+  assert.doesNotMatch(bottomNavSrc, /QuickActionModal|floatingAction|\brounded-full[^\n]*-top-/);
+
+  assert.match(navbarSrc, /DRAWER_CATEGORIES/);
+  assert.match(navbarSrc, /setMenuSearch/);
+  assert.match(navbarSrc, /filteredItems/);
+  assert.match(navbarSrc, /\.\.\.\(isAdmin/);
+});
+
+test("App and routes register /cardio and /profile with GymPageBackdrop integration", () => {
+  const routesSrc = fs.readFileSync(path.join(process.cwd(), "src/constants/routes.ts"), "utf8");
+  const appSrc = fs.readFileSync(path.join(process.cwd(), "src/App.tsx"), "utf8");
+  const cardioSrc = fs.readFileSync(path.join(process.cwd(), "src/components/CardioView.tsx"), "utf8");
+  const profileSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ProfileView.tsx"), "utf8");
+
+  assert.match(routesSrc, /cardio:\s*"\/cardio"/);
+  assert.match(routesSrc, /profile:\s*"\/profile"/);
+  assert.match(routesSrc, /"\/cardio":\s*"cardio"/);
+  assert.match(routesSrc, /"\/profile":\s*"profile"/);
+
+  assert.match(appSrc, /currentView === "cardio"/);
+  assert.match(appSrc, /<CardioView/);
+  assert.match(appSrc, /\["profile",\s*"account"\]\.includes\(currentView\)/);
+  assert.match(appSrc, /<ProfileView/);
+
+  assert.match(cardioSrc, /GymPageBackdrop/);
+  assert.match(profileSrc, /GymPageBackdrop/);
+});
+
+test("SequentialWorkoutPlayer collapses secondary accordions on drill change and supports Fullscreen Focus Mode", () => {
+  const playerSrc = fs.readFileSync(path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"), "utf8");
+
+  assert.match(playerSrc, /resetAccordionPanels/);
+  assert.match(playerSrc, /setShowEquipmentPanel\(false\)/);
+  assert.match(playerSrc, /setShowModificationsPanel\(false\)/);
+  assert.match(playerSrc, /setShowExtraInfoPanel\(false\)/);
+  assert.match(playerSrc, /Equipment/);
+  assert.match(playerSrc, /Exercise Modifications/);
+  assert.match(playerSrc, /Additional Coaching Information/);
+  assert.match(playerSrc, /isFullscreenFocus/);
+  assert.match(playerSrc, /setIsFullscreenFocus/);
+});
+
+test("ProgressTrackerView implements 8 real-data sections with zero hardcoded cardio_1 or meal_1 sample records", () => {
+  const trackerSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ProgressTrackerView.tsx"), "utf8");
+
+  const expectedSections = [
+    "overview",
+    "activity",
+    "streaks",
+    "workouts",
+    "cardio",
+    "calendar",
+    "measurements",
+    "reports"
+  ];
+  for (const id of expectedSections) {
+    assert.match(trackerSrc, new RegExp(`id:\\s*"${id}"`), `SECTION_TABS includes ${id}`);
+  }
+
+  assert.doesNotMatch(trackerSrc, /cardio_1/);
+  assert.doesNotMatch(trackerSrc, /meal_1/);
+});
+

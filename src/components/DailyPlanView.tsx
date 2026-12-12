@@ -519,18 +519,18 @@ export default function DailyPlanView() {
 
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-transparent text-white">
-        <GymPageBackdrop tone="obsidian" />
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white">
+        <GymPageBackdrop />
 
       {/* Dynamic Alerts Banner */}
       {activeNotification && (
-        <div id="alert_notification_bar" className="fixed top-24 left-4 right-4 md:left-auto md:right-10 max-w-[calc(100vw-2rem)] md:w-[420px] z-50 p-4 bg-[#121216] border-2 border-[#D4AF37] text-white rounded-2xl shadow-2xl flex gap-3 items-start">
-          <Bell className="w-5 h-5 text-[#D4AF37] shrink-0 mt-0.5" />
+        <div id="alert_notification_bar" className="fixed top-24 left-4 right-4 md:left-auto md:right-10 max-w-[calc(100vw-2rem)] md:w-[420px] z-50 p-4 bg-white dark:bg-[#121216] border-2 border-[#D4AF37] text-[#171717] dark:text-white rounded-2xl shadow-2xl flex gap-3 items-start">
+          <Bell className="w-5 h-5 text-[#9A7B1C] dark:text-[#D4AF37] shrink-0 mt-0.5" />
           <div className="text-xs">
-            <span className="font-mono text-[#D4AF37] uppercase font-black tracking-widest block mb-1">
+            <span className="font-mono text-[#9A7B1C] dark:text-[#D4AF37] uppercase font-black tracking-widest block mb-1">
               AI SMART ALERT: {notificationType}
             </span>
-            <p className="font-bold leading-normal text-neutral-200">
+            <p className="font-bold leading-normal text-[#333333] dark:text-neutral-200">
               {activeNotification}
             </p>
           </div>
@@ -538,19 +538,19 @@ export default function DailyPlanView() {
       )}
 
       {/* Greeting Header */}
-      <div id="plan_header_block" className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6 border-b border-neutral-800 pb-6">
+      <div id="plan_header_block" className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6 border-b border-[#E5E5E5] dark:border-neutral-800 pb-6">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <span className="text-[10px] font-mono font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30">
+            <span className="text-[10px] font-mono font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#D4AF37]/15 text-[#9A7B1C] dark:text-[#F4D06F] border border-[#D4AF37]/30">
               {activeProgramMeta.name} &bull; {resolvedSchedule.weekdayLabel} ({resolvedSchedule.dateKey})
             </span>
             <CloudSyncStatusBadge compact />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight mt-1 flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white uppercase tracking-tight mt-1 flex items-center gap-2">
             <Sparkles className="w-7 h-7 text-[#E53935]" /> My Daily Plan
           </h1>
-          <p className="text-xs text-neutral-400 mt-2 max-w-2xl">
-            Welcome, <span className="font-extrabold text-white">{user?.displayName || "Athlete"}</span>! Your daily trainer, nutritionist, and 7-day schedule are synced in real time to Cloud Firestore.
+          <p className="text-xs text-[#666666] dark:text-neutral-400 mt-2 max-w-2xl">
+            Welcome, <span className="font-extrabold text-[#171717] dark:text-white">{user?.displayName || "Athlete"}</span>! Your daily trainer, nutritionist, and 7-day schedule are synced in real time to Cloud Firestore.
           </p>
         </div>
 
@@ -558,7 +558,7 @@ export default function DailyPlanView() {
           <button
             type="button"
             onClick={() => scrollToGifPlayer("daily-plan-gif-player")}
-            className="p-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             START GIF WORKOUT
@@ -566,16 +566,16 @@ export default function DailyPlanView() {
 
           <button
             onClick={() => triggerGoalNotification("Morning Motivation")}
-            className="p-2.5 rounded-xl bg-[#121216] border border-neutral-800 hover:border-neutral-600 font-mono text-[10px] font-bold text-neutral-200 flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 font-mono text-[10px] font-bold text-[#171717] dark:text-neutral-200 flex items-center gap-1.5 transition-all cursor-pointer"
           >
-            <Bell className="w-3.5 h-3.5 text-[#D4AF37]" />
+            <Bell className="w-3.5 h-3.5 text-[#9A7B1C] dark:text-[#D4AF37]" />
             TEST MORNING ALARM
           </button>
 
           <button
             onClick={() => fetchDailyPlan()}
             disabled={loading}
-            className="p-2.5 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-[#E5E5E5] dark:border-neutral-700 font-mono text-[10px] font-black text-[#171717] dark:text-white flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             REFRESH AI PLAN
@@ -601,12 +601,12 @@ export default function DailyPlanView() {
         {/* LEFT COLUMN: THE MASTER PLAN & WORKOUT SESSION */}
         <div className="lg:col-span-2 space-y-6">
           {/* TODAY'S PLAN TIMELINE ROUTINE */}
-          <div id="todays_plan_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 relative overflow-hidden transition-all shadow-xl">
+          <div id="todays_plan_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-6 relative overflow-hidden transition-all shadow-xl">
             
             {loading ? (
               <div className="min-h-[400px] flex flex-col justify-center items-center">
                 <div className="w-10 h-10 border-4 border-[#E53935] border-t-transparent rounded-full animate-spin mb-3" />
-                <span className="text-xs font-bold text-neutral-400 animate-pulse uppercase tracking-wider font-mono">
+                <span className="text-xs font-bold text-[#666666] dark:text-neutral-400 animate-pulse uppercase tracking-wider font-mono">
                   Formulating personalized circadian plan...
                 </span>
               </div>
@@ -614,45 +614,45 @@ export default function DailyPlanView() {
               <>
                 <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
                   <div className="flex items-center gap-2">
-                    <Clock className="w-5 h-5 text-[#D4AF37]" />
-                    <h2 className="text-base font-black text-white uppercase tracking-tight">
+                    <Clock className="w-5 h-5 text-[#9A7B1C] dark:text-[#D4AF37]" />
+                    <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight">
                       Today's Circular Schedule
                     </h2>
                   </div>
-                  <span className="text-[10px] bg-[#18181D] text-[#F4D06F] font-mono font-bold px-2.5 py-1 rounded-full border border-[#D4AF37]/30">
+                  <span className="text-[10px] bg-[#F7F7F7] dark:bg-[#18181D] text-[#9A7B1C] dark:text-[#F4D06F] font-mono font-bold px-2.5 py-1 rounded-full border border-[#D4AF37]/30">
                     {method || "Adaptive Baseline Engine"}
                   </span>
                 </div>
 
-                <div className="space-y-4 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-neutral-800">
+                <div className="space-y-4 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#E5E5E5] dark:before:bg-neutral-800">
                   
                   {/* Wake up */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center shrink-0 z-10">
-                      <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center shrink-0 z-10">
+                      <Clock className="w-3.5 h-3.5 text-[#9A7B1C] dark:text-[#D4AF37]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">
                           {plan?.wakeUpTime || "06:00 AM"}
                         </span>
-                        <strong className="text-xs font-bold text-white">Wake Up &amp; Reset</strong>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Wake Up &amp; Reset</strong>
                       </div>
-                      <p className="text-xs text-neutral-400 mt-1">{plan?.morningRoutine || "Hydrate, perform 5 minutes dynamic joint activation stretching."}</p>
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1">{plan?.morningRoutine || "Hydrate, perform 5 minutes dynamic joint activation stretching."}</p>
                     </div>
                   </div>
 
                   {/* Breakfast */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
-                      <Coffee className="w-3.5 h-3.5 text-emerald-400" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Coffee className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">BREAKFAST</span>
-                        <strong className="text-xs font-bold text-white">Fulfilling Nutritional Intake</strong>
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">BREAKFAST</span>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Fulfilling Nutritional Intake</strong>
                       </div>
-                      <p className="text-xs text-neutral-400 mt-1 italic font-medium">
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 italic font-medium">
                         "{plan?.breakfastRecommendation || "High-protein egg white scramble & whole grains."}"
                       </p>
                     </div>
@@ -660,31 +660,31 @@ export default function DailyPlanView() {
 
                   {/* Hydration */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-sky-500/40 flex items-center justify-center shrink-0 z-10">
-                      <Droplet className="w-3.5 h-3.5 text-sky-400" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-sky-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Droplet className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">HYDRATION</span>
-                        <strong className="text-xs font-bold text-white">Fluid Balance Reminders</strong>
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">HYDRATION</span>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Fluid Balance Reminders</strong>
                       </div>
-                      <p className="text-xs text-neutral-400 mt-1">{plan?.waterIntakeSchedule || "Drink 500ml upon arising, 1L during activity."}</p>
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1">{plan?.waterIntakeSchedule || "Drink 500ml upon arising, 1L during activity."}</p>
                     </div>
                   </div>
 
                   {/* Workout */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-[#E53935]/50 flex items-center justify-center shrink-0 z-10">
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E53935]/50 flex items-center justify-center shrink-0 z-10">
                       <Dumbbell className="w-3.5 h-3.5 text-[#E53935]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">
                           {resolvedSchedule.activityType}
                         </span>
-                        <strong className="text-xs font-bold text-white">Physical Drill Focus</strong>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Physical Drill Focus</strong>
                       </div>
-                      <p className="text-xs mt-1 font-semibold text-[#FF8A80]">
+                      <p className="text-xs mt-1 font-semibold text-[#E53935] dark:text-[#FF8A80]">
                         {resolvedSchedule.title}
                       </p>
                     </div>
@@ -692,15 +692,15 @@ export default function DailyPlanView() {
 
                   {/* Lunch */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
-                      <Utensils className="w-3.5 h-3.5 text-emerald-400" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Utensils className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">LUNCH</span>
-                        <strong className="text-xs font-bold text-white">Anabolic Energy Midpoint</strong>
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">LUNCH</span>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Anabolic Energy Midpoint</strong>
                       </div>
-                      <p className="text-xs text-neutral-400 mt-1 italic">
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 italic">
                         "{plan?.lunchRecommendation || "Oven roasted chicken breast with brown rice & spinach."}"
                       </p>
                     </div>
@@ -708,15 +708,15 @@ export default function DailyPlanView() {
 
                   {/* Snack */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center shrink-0 z-10">
-                      <Coffee className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4AF37]/40 flex items-center justify-center shrink-0 z-10">
+                      <Coffee className="w-3.5 h-3.5 text-[#9A7B1C] dark:text-[#D4AF37]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">MID-DAY SNACK</span>
-                        <strong className="text-xs font-bold text-white">Metabolism Replenishment</strong>
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">MID-DAY SNACK</span>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Metabolism Replenishment</strong>
                       </div>
-                      <p className="text-xs text-neutral-400 mt-1">
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1">
                         "{plan?.snackRecommendation || "High-protein Greek yogurt blended with berries."}"
                       </p>
                     </div>
@@ -724,15 +724,15 @@ export default function DailyPlanView() {
 
                   {/* Dinner */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
-                      <Utensils className="w-3.5 h-3.5 text-emerald-400" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-emerald-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Utensils className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">DINNER</span>
-                        <strong className="text-xs font-bold text-white">Nighttime Re-synthesis Food</strong>
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">DINNER</span>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Nighttime Re-synthesis Food</strong>
                       </div>
-                      <p className="text-xs text-neutral-400 mt-1 italic">
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 italic">
                         "{plan?.dinnerRecommendation || "Flaked white fish with baked yam wedges and avocado."}"
                       </p>
                     </div>
@@ -740,31 +740,31 @@ export default function DailyPlanView() {
 
                   {/* Evening Routine */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-neutral-700 flex items-center justify-center shrink-0 z-10">
-                      <Moon className="w-3.5 h-3.5 text-neutral-400" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 flex items-center justify-center shrink-0 z-10">
+                      <Moon className="w-3.5 h-3.5 text-[#666666] dark:text-neutral-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">WINDDOWN</span>
-                        <strong className="text-xs font-bold text-white">Parasympathetic Activation</strong>
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">WINDDOWN</span>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Parasympathetic Activation</strong>
                       </div>
-                      <p className="text-xs text-neutral-400 mt-1">{plan?.eveningRoutine || "Dim artificial lights, cease screen exposure."}</p>
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1">{plan?.eveningRoutine || "Dim artificial lights, cease screen exposure."}</p>
                     </div>
                   </div>
 
                   {/* Sleep */}
                   <div className="flex gap-4 relative">
-                    <div className="w-7.5 h-7.5 rounded-full bg-[#18181D] border border-indigo-500/40 flex items-center justify-center shrink-0 z-10">
-                      <Moon className="w-3.5 h-3.5 text-indigo-400" />
+                    <div className="w-7.5 h-7.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-indigo-500/40 flex items-center justify-center shrink-0 z-10">
+                      <Moon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black font-mono text-neutral-400">
+                        <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400">
                           {plan?.bedTime || "10:00 PM"}
                         </span>
-                        <strong className="text-xs font-bold text-white">Sleep Activation &amp; Healing</strong>
+                        <strong className="text-xs font-bold text-[#171717] dark:text-white">Sleep Activation &amp; Healing</strong>
                       </div>
-                      <p className="text-xs text-[#FF8A80] font-bold mt-1">
+                      <p className="text-xs text-[#E53935] dark:text-[#FF8A80] font-bold mt-1">
                         Sleep reminder: {plan?.sleepReminder || "Sleep at least 8 hours for maximum muscle cell repair cycles."}
                       </p>
                     </div>
@@ -776,23 +776,23 @@ export default function DailyPlanView() {
           </div>
 
           {/* WORKOUT / REST / CARDIO / UNASSIGNED SESSION SECTION */}
-          <div id="exercise_list_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl">
+          <div id="exercise_list_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-6 transition-all shadow-xl">
             <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
               <div className="flex items-center gap-2">
                 <Dumbbell className="w-5 h-5 text-[#E53935]" />
                 <div>
-                  <h2 className="text-base font-black text-white uppercase tracking-tight">
+                  <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight">
                     Day {resolvedSchedule.dayNumber}: {resolvedSchedule.title}
                   </h2>
-                  <p className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider">
+                  <p className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 uppercase tracking-wider">
                     {resolvedSchedule.weekdayLabel} &bull; {resolvedSchedule.activityType}
                     {isDayCompleted ? " • COMPLETED ✓" : ""}
                   </p>
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-[10px] font-bold text-neutral-400 font-mono block">EST. TIME</span>
-                <span className="text-xs font-black text-[#D4AF37] font-mono">{plan?.workoutDurationMinutes || "45"} MINS</span>
+                <span className="text-[10px] font-bold text-[#666666] dark:text-neutral-400 font-mono block">EST. TIME</span>
+                <span className="text-xs font-black text-[#9A7B1C] dark:text-[#D4AF37] font-mono">{plan?.workoutDurationMinutes || "45"} MINS</span>
               </div>
             </div>
 
@@ -856,8 +856,8 @@ export default function DailyPlanView() {
                 {user?.healthRestrictions && user.healthRestrictions !== "None" && (
                   <div className="p-3 bg-[#E53935]/10 border border-[#E53935]/30 rounded-xl mb-4 flex gap-2 items-start">
                     <ShieldAlert className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
-                    <div className="text-[11px] text-neutral-200">
-                      <span className="font-extrabold text-[#FF8A80] block">Health restrictions adaptation:</span>
+                    <div className="text-[11px] text-[#333333] dark:text-neutral-200">
+                      <span className="font-extrabold text-[#E53935] dark:text-[#FF8A80] block">Health restrictions adaptation:</span>
                       {plan?.injuryRestoration || `Bypassing biomechanical stresses that trigger your ${user?.healthRestrictions || "health condition"}. Monitor strain levels carefully.`}
                     </div>
                   </div>
@@ -897,7 +897,7 @@ export default function DailyPlanView() {
                             className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
                               isChecked
                                 ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                : "bg-neutral-900 text-neutral-200 hover:bg-[#E53935] hover:text-white border border-neutral-700"
+                                : "bg-white dark:bg-neutral-900 text-[#171717] dark:text-neutral-200 hover:bg-[#E53935] hover:text-white border border-[#E5E5E5] dark:border-neutral-700"
                             }`}
                           >
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
@@ -908,10 +908,10 @@ export default function DailyPlanView() {
                     />
                   </div>
                 ) : (
-                  <div className="col-span-2 text-center py-10 px-4 bg-[#18181D] border border-neutral-800 rounded-2xl mb-6">
-                    <ShieldAlert className="w-8 h-8 text-[#D4AF37] mx-auto mb-2" />
-                    <h4 className="text-sm font-bold text-white">No Approved Movements Scheduled</h4>
-                    <p className="text-xs text-neutral-400 max-w-md mx-auto mt-1">
+                  <div className="col-span-2 text-center py-10 px-4 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl mb-6">
+                    <ShieldAlert className="w-8 h-8 text-[#9A7B1C] dark:text-[#D4AF37] mx-auto mb-2" />
+                    <h4 className="text-sm font-bold text-[#171717] dark:text-white">No Approved Movements Scheduled</h4>
+                    <p className="text-xs text-[#666666] dark:text-neutral-400 max-w-md mx-auto mt-1">
                       Movement drills must be assigned to this slot before they are displayed. Adjust your schedule in My Training Week if needed.
                     </p>
                   </div>
@@ -919,13 +919,13 @@ export default function DailyPlanView() {
 
                 {/* Strict separation: show Cardio block ONLY when activityType === COMBINED */}
                 {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                  <div className="p-4 bg-[#18181D] rounded-xl border border-emerald-500/35 text-xs mb-4 flex items-start gap-3">
-                    <Footprints className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="p-4 bg-[#F7F7F7] dark:bg-[#18181D] rounded-xl border border-emerald-500/35 text-xs mb-4 flex items-start gap-3">
+                    <Footprints className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-mono text-[10px] text-emerald-400 font-black uppercase tracking-widest block mb-1">
+                      <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 font-black uppercase tracking-widest block mb-1">
                         COMBINED DAY CARDIO BLOCK: {resolvedSchedule.cardioPlan.distance} &bull; {resolvedSchedule.cardioPlan.durationMinutes} MIN
                       </span>
-                      <p className="font-semibold text-neutral-200 leading-relaxed">
+                      <p className="font-semibold text-[#333333] dark:text-neutral-200 leading-relaxed">
                         {resolvedSchedule.cardioPlan.instructions}
                       </p>
                     </div>
@@ -933,12 +933,12 @@ export default function DailyPlanView() {
                 )}
 
                 {/* Workout Finish & 5-Hour Recovery Activation Bar */}
-                <div className="mt-6 pt-4 border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="mt-6 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div>
-                    <h4 className="text-xs font-black uppercase tracking-tight text-white">
+                    <h4 className="text-xs font-black uppercase tracking-tight text-[#171717] dark:text-white">
                       Day {resolvedSchedule.dayNumber} Routine Progress
                     </h4>
-                    <p className="text-[11px] text-neutral-400">
+                    <p className="text-[11px] text-[#666666] dark:text-neutral-400">
                       {resolvedSchedule.workoutExercises.filter((ex, idx) => {
                         const exId = String(ex.id || ex.exerciseId || `ex_${idx}`);
                         return !!completedExercises[ex.exerciseName || ex.name] || completedExerciseIdSet.has(exId);
@@ -949,7 +949,7 @@ export default function DailyPlanView() {
                   <button
                     onClick={handleFinishDailyWorkout}
                     disabled={resolvedSchedule.workoutExercises.length === 0 || isDayCompleted}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-red-600/20 transition flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-6 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-red-600/20 transition flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>
@@ -964,15 +964,15 @@ export default function DailyPlanView() {
           </div>
 
           {/* DYNAMIC MEAL CALCULATOR & TRACKER */}
-          <div id="meal_tracker_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl">
+          <div id="meal_tracker_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-6 transition-all shadow-xl">
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center gap-2">
-                <Utensils className="w-5 h-5 text-[#D4AF37]" />
-                <h2 className="text-base font-black text-white uppercase tracking-tight">
+                <Utensils className="w-5 h-5 text-[#9A7B1C] dark:text-[#D4AF37]" />
+                <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight">
                   Daily Meal Tracker &amp; Log
                 </h2>
               </div>
-              <span className="text-[10px] font-black font-mono text-[#D4AF37]">
+              <span className="text-[10px] font-black font-mono text-[#9A7B1C] dark:text-[#D4AF37]">
                 {user?.dietaryPreference || "Standard"} ARCHE-TYPE
               </span>
             </div>
@@ -981,7 +981,7 @@ export default function DailyPlanView() {
               
               {/* Form log a custom meal */}
               <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-neutral-400 mb-3">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#666666] dark:text-neutral-400 mb-3">
                   Log What You Ate Today
                 </h3>
                 <form onSubmit={handleAddMeal} className="space-y-2.5">
@@ -990,7 +990,7 @@ export default function DailyPlanView() {
                     required
                     value={mealName}
                     onChange={(e) => setMealName(e.target.value)}
-                    className="w-full p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                    className="w-full p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                     placeholder="Meal Name e.g. Oatmeal Swallow & Fish"
                   />
                   <div className="grid grid-cols-2 gap-2">
@@ -998,14 +998,14 @@ export default function DailyPlanView() {
                       type="number"
                       value={mealCals}
                       onChange={(e) => setMealCals(e.target.value)}
-                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                      className="p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Cals (kcal)"
                     />
                     <input
                       type="number"
                       value={mealProt}
                       onChange={(e) => setMealProt(e.target.value)}
-                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                      className="p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Protein (g)"
                     />
                   </div>
@@ -1014,20 +1014,20 @@ export default function DailyPlanView() {
                       type="number"
                       value={mealCarbs}
                       onChange={(e) => setMealCarbs(e.target.value)}
-                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                      className="p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Carbs (g)"
                     />
                     <input
                       type="number"
                       value={mealFat}
                       onChange={(e) => setMealFat(e.target.value)}
-                      className="p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                      className="p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                       placeholder="Fat (g)"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow cursor-pointer"
+                    className="w-full min-h-[44px] py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow cursor-pointer"
                   >
                     ADD MEAL TO LOGS
                   </button>
@@ -1036,28 +1036,28 @@ export default function DailyPlanView() {
 
               {/* Logged meals list */}
               <div className="flex flex-col">
-                <h3 className="text-xs font-black uppercase tracking-wider text-neutral-400 mb-3 block">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#666666] dark:text-neutral-400 mb-3 block">
                   Logged Food List ({loggedMeals.length})
                 </h3>
-                <div className="flex-1 max-h-[175px] overflow-y-auto pr-1 space-y-1.5 border border-neutral-800 rounded-xl p-2.5 bg-[#0B0B0F]">
+                <div className="flex-1 max-h-[175px] overflow-y-auto pr-1 space-y-1.5 border border-[#E5E5E5] dark:border-neutral-800 rounded-xl p-2.5 bg-[#F7F7F7] dark:bg-[#0B0B0F]">
                   {loggedMeals.length === 0 ? (
-                    <div className="text-center py-10 text-[10px] text-neutral-500 font-mono">
+                    <div className="text-center py-10 text-[10px] text-[#777777] dark:text-neutral-500 font-mono">
                       No foods logged yet. Fill out the form above.
                     </div>
                   ) : (
                     loggedMeals.map(m => (
-                      <div key={m.id} className="flex justify-between items-center p-2 rounded-lg bg-[#18181D] border border-neutral-800">
+                      <div key={m.id} className="flex justify-between items-center p-2 rounded-lg bg-white dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
                         <div className="max-w-[70%] text-left">
-                          <span className="text-xs font-bold text-white block truncate">
+                          <span className="text-xs font-bold text-[#171717] dark:text-white block truncate">
                             {m.name}
                           </span>
-                          <span className="text-[9px] font-mono text-neutral-400">
+                          <span className="text-[9px] font-mono text-[#666666] dark:text-neutral-400">
                             {m.calories} kcal &bull; P: {m.protein}g F: {m.fat}g
                           </span>
                         </div>
                         <button
                           onClick={() => handleRemoveMeal(m.id, m.calories)}
-                          className="p-1 hover:text-[#E53935] text-neutral-500 transition-colors cursor-pointer"
+                          className="p-1 hover:text-[#E53935] text-[#777777] dark:text-neutral-500 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1076,24 +1076,24 @@ export default function DailyPlanView() {
         <div className="space-y-6">
 
           {/* DYNAMIC NUTRITION TARGETS AND METABOLIC BALANCES */}
-          <div id="nutrition_balances_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
-            <h2 className="text-base font-black text-white uppercase tracking-tight mb-4 flex items-center gap-2">
+          <div id="nutrition_balances_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
+            <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight mb-4 flex items-center gap-2">
               <Activity className="w-5 h-5 text-[#E53935]" /> Target Calorie Balance
             </h2>
 
-            <div className="relative p-6 bg-[#18181D] border border-neutral-800 rounded-3xl mb-6 text-center">
-              <span className="text-[10px] font-black font-mono text-neutral-400 uppercase tracking-widest block mb-1">
+            <div className="relative p-6 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl mb-6 text-center">
+              <span className="text-[10px] font-black font-mono text-[#666666] dark:text-neutral-400 uppercase tracking-widest block mb-1">
                 CALORIES ALLOWED TODAY
               </span>
-              <div className="text-4xl font-mono font-black text-white tabular-nums">
-                {loggedCalories} <span className="text-xs text-neutral-400">/ {plan?.dailyCalories || "2200"}</span>
+              <div className="text-4xl font-mono font-black text-[#171717] dark:text-white tabular-nums">
+                {loggedCalories} <span className="text-xs text-[#666666] dark:text-neutral-400">/ {plan?.dailyCalories || "2200"}</span>
               </div>
-              <p className="text-[10px] text-[#D4AF37] font-bold mt-2">
+              <p className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-bold mt-2">
                 Goal calibration is: <span className="uppercase">{user?.fitnessGoals || "Body Recomposition"}</span>
               </p>
               
               {/* Simple progress metric */}
-              <div className="w-full h-1.5 bg-neutral-800 rounded-full mt-4 overflow-hidden">
+              <div className="w-full h-1.5 bg-[#E5E5E5] dark:bg-neutral-800 rounded-full mt-4 overflow-hidden">
                 <div 
                   className="h-full bg-[#E53935] transition-all duration-300"
                   style={{ width: `${Math.min(100, (loggedCalories / (plan?.dailyCalories || 2200)) * 100)}%` }}
@@ -1103,88 +1103,88 @@ export default function DailyPlanView() {
 
             {/* Macros Subdivision grid */}
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
-                <span className="text-[9px] font-black text-neutral-400 block font-mono">PROTEIN GOAL</span>
-                <span className="text-sm font-mono font-black text-white">
+              <div className="p-2.5 bg-[#F7F7F7] dark:bg-[#18181D] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[9px] font-black text-[#666666] dark:text-neutral-400 block font-mono">PROTEIN GOAL</span>
+                <span className="text-sm font-mono font-black text-[#171717] dark:text-white">
                   {currentMacros.protein}g / {plan?.proteinTarget || "150"}g
                 </span>
               </div>
-              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
-                <span className="text-[9px] font-black text-neutral-400 block font-mono">CARBOHYDRATE GOAL</span>
-                <span className="text-sm font-mono font-black text-white">
+              <div className="p-2.5 bg-[#F7F7F7] dark:bg-[#18181D] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[9px] font-black text-[#666666] dark:text-neutral-400 block font-mono">CARBOHYDRATE GOAL</span>
+                <span className="text-sm font-mono font-black text-[#171717] dark:text-white">
                   {currentMacros.carbs}g / {plan?.carbohydrateTarget || "220"}g
                 </span>
               </div>
-              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
-                <span className="text-[9px] font-black text-neutral-400 block font-mono">FAT GOAL</span>
-                <span className="text-sm font-mono font-black text-white">
+              <div className="p-2.5 bg-[#F7F7F7] dark:bg-[#18181D] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[9px] font-black text-[#666666] dark:text-neutral-400 block font-mono">FAT GOAL</span>
+                <span className="text-sm font-mono font-black text-[#171717] dark:text-white">
                   {currentMacros.fat}g / {plan?.fatTarget || "65"}g
                 </span>
               </div>
-              <div className="p-2.5 bg-[#18181D] rounded-xl border border-neutral-800">
-                <span className="text-[9px] font-black text-neutral-400 block font-mono">FIBER TARGET</span>
-                <span className="text-sm font-mono font-black text-white">
+              <div className="p-2.5 bg-[#F7F7F7] dark:bg-[#18181D] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[9px] font-black text-[#666666] dark:text-neutral-400 block font-mono">FIBER TARGET</span>
+                <span className="text-sm font-mono font-black text-[#171717] dark:text-white">
                   {plan?.fiberTarget || "25"}g
                 </span>
               </div>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-neutral-800 text-xs text-neutral-400 space-y-2">
+            <div className="mt-4 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 text-xs text-[#666666] dark:text-neutral-400 space-y-2">
               <div className="flex justify-between gap-2 text-[11px]">
                 <span className="font-mono shrink-0">FRUITS:</span>
-                <strong className="text-white text-right">{plan?.recommendedFruits?.join(", ") || "Apples, Papaya"}</strong>
+                <strong className="text-[#171717] dark:text-white text-right">{plan?.recommendedFruits?.join(", ") || "Apples, Papaya"}</strong>
               </div>
               <div className="flex justify-between gap-2 text-[11px]">
                 <span className="font-mono shrink-0">VEGGIES:</span>
-                <strong className="text-white text-right">{plan?.recommendedVegetables?.join(", ") || "Broccoli, Spinach"}</strong>
+                <strong className="text-[#171717] dark:text-white text-right">{plan?.recommendedVegetables?.join(", ") || "Broccoli, Spinach"}</strong>
               </div>
             </div>
           </div>
 
           {/* DYNAMIC REGENERATION DECISION ENGINE & ACTIVE FEEDBACK */}
-          <div id="dynamic_regeneration_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
-            <h2 className="text-base font-black text-white uppercase tracking-tight mb-2 flex items-center gap-2">
-              <RefreshCw className="w-5 h-5 text-[#D4AF37]" /> Adaptive Regeneration
+          <div id="dynamic_regeneration_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
+            <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight mb-2 flex items-center gap-2">
+              <RefreshCw className="w-5 h-5 text-[#9A7B1C] dark:text-[#D4AF37]" /> Adaptive Regeneration
             </h2>
-            <p className="text-[11px] text-neutral-400 mb-4 leading-normal">
+            <p className="text-[11px] text-[#666666] dark:text-neutral-400 mb-4 leading-normal">
               If things are too difficult today, or if you logged massive completions, trigger an immediate AI adaptation.
             </p>
 
             <div className="space-y-2 text-xs">
               <button
                 onClick={() => executeAdherenceRegeneration("Easier Alternative")}
-                className="w-full text-left p-3 rounded-xl border border-[#D4AF37]/30 hover:border-[#D4AF37] bg-[#D4AF37]/10 text-[#F4D06F] transition-all flex justify-between items-center cursor-pointer"
+                className="w-full text-left p-3 rounded-xl border border-[#D4AF37]/30 hover:border-[#D4AF37] bg-[#D4AF37]/10 text-[#9A7B1C] dark:text-[#F4D06F] transition-all flex justify-between items-center cursor-pointer"
               >
                 <div>
                   <span className="font-extrabold block uppercase tracking-wide font-mono text-[10px]">
                     I'm Missing Goals
                   </span>
-                  <span className="text-[10px] text-neutral-300">Provide easier alternatives &amp; reduce workload.</span>
+                  <span className="text-[10px] text-[#444444] dark:text-neutral-300">Provide easier alternatives &amp; reduce workload.</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-[#D4AF37] shrink-0 rotate-90" />
+                <ArrowUpRight className="w-4 h-4 text-[#9A7B1C] dark:text-[#D4AF37] shrink-0 rotate-90" />
               </button>
 
               <button
                 onClick={() => executeAdherenceRegeneration("Intensify Training")}
-                className="w-full text-left p-3 rounded-xl border border-emerald-500/30 hover:border-emerald-400 bg-emerald-500/10 text-emerald-300 transition-all flex justify-between items-center cursor-pointer"
+                className="w-full text-left p-3 rounded-xl border border-emerald-500/30 hover:border-emerald-400 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 transition-all flex justify-between items-center cursor-pointer"
               >
                 <div>
                   <span className="font-extrabold block uppercase tracking-wide font-mono text-[10px]">
                     Progressing Fast
                   </span>
-                  <span className="text-[10px] text-neutral-300">Increase training load &amp; nutritional targets.</span>
+                  <span className="text-[10px] text-[#444444] dark:text-neutral-300">Increase training load &amp; nutritional targets.</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-emerald-400 shrink-0" />
+                <ArrowUpRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               </button>
             </div>
           </div>
 
           {/* LOG BODY WEIGHT WEIGHT LOG ATOM */}
-          <div id="body_weight_logs_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
-            <h2 className="text-base font-black text-white uppercase tracking-tight mb-2 flex items-center gap-2">
-              <Scale className="w-5 h-5 text-[#D4AF37]" /> Biometrics Progress
+          <div id="body_weight_logs_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-6 transition-all shadow-xl text-left">
+            <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight mb-2 flex items-center gap-2">
+              <Scale className="w-5 h-5 text-[#9A7B1C] dark:text-[#D4AF37]" /> Biometrics Progress
             </h2>
-            <p className="text-[11px] text-neutral-400 mb-4 leading-normal">
+            <p className="text-[11px] text-[#666666] dark:text-neutral-400 mb-4 leading-normal">
               Report your bodyweight metrics today to track weight progress and update structural coefficients.
             </p>
 
@@ -1195,12 +1195,12 @@ export default function DailyPlanView() {
                 required
                 value={newWeight}
                 onChange={(e) => setNewWeight(e.target.value)}
-                className="flex-1 p-2.5 rounded-xl text-xs bg-[#0B0B0F] border border-neutral-800 text-white placeholder-neutral-500 font-mono focus:outline-none focus:border-[#E53935]"
+                className="flex-1 p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 font-mono focus:outline-none focus:border-[#E53935]"
                 placeholder="Weight today (KG) (e.g. 78.5)"
               />
               <button
                 type="submit"
-                className="px-4 bg-[#E53935] hover:bg-[#C62828] text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow cursor-pointer"
+                className="min-h-[44px] px-4 bg-[#E53935] hover:bg-[#C62828] text-white font-mono font-black text-[10px] uppercase rounded-xl tracking-widest transition-all shadow cursor-pointer"
               >
                 LOG WEIGHT
               </button>
@@ -1208,25 +1208,25 @@ export default function DailyPlanView() {
           </div>
 
           {/* GUIDANCE HUB: HOW TO USE THE HUB */}
-          <div id="premium_guidance_card" className="bg-[#121216] text-neutral-100 rounded-3xl p-6 transition-all relative overflow-hidden text-left border border-neutral-800">
+          <div id="premium_guidance_card" className="bg-white dark:bg-[#121216] text-[#171717] dark:text-neutral-100 rounded-3xl p-6 transition-all relative overflow-hidden text-left border border-[#E5E5E5] dark:border-neutral-800">
             <div className="absolute -top-16 -right-16 w-32 h-32 bg-[#D4AF37]/10 rounded-full blur-2xl pointer-events-none" />
 
             <div className="flex items-center gap-2 mb-3">
-              <Award className="w-5 h-5 text-[#D4AF37]" />
-              <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] font-mono">
+              <Award className="w-5 h-5 text-[#9A7B1C] dark:text-[#D4AF37]" />
+              <h3 className="text-xs font-black uppercase tracking-widest text-[#9A7B1C] dark:text-[#D4AF37] font-mono">
                 Alex's Premium Insights
               </h3>
             </div>
 
-            <p className="text-[11px] text-neutral-300 leading-normal mb-4">
+            <p className="text-[11px] text-[#555555] dark:text-neutral-300 leading-normal mb-4">
               Welcome to the premium hub! Here are high-fidelity capabilities designed exclusively for you:
             </p>
 
-            <div className="space-y-3.5 text-xs text-neutral-200">
+            <div className="space-y-3.5 text-xs text-[#444444] dark:text-neutral-200">
               <div className="flex gap-2">
                 <div className="w-1.5 h-1.5 rounded-full bg-[#D4AF37] shrink-0 mt-2" />
                 <p className="text-[11px] leading-snug">
-                  <span className="font-extrabold text-white block">520+ Exercise Database</span>
+                  <span className="font-extrabold text-[#171717] dark:text-white block">520+ Exercise Database</span>
                   Access video-guided movement tutorials on the main library segment with absolute target sets.
                 </p>
               </div>
@@ -1234,7 +1234,7 @@ export default function DailyPlanView() {
               <div className="flex gap-2">
                 <div className="w-1.5 h-1.5 rounded-full bg-[#E53935] shrink-0 mt-2" />
                 <p className="text-[11px] leading-snug">
-                  <span className="font-extrabold text-white block">Dynamic AI Regeneration Daily</span>
+                  <span className="font-extrabold text-[#171717] dark:text-white block">Dynamic AI Regeneration Daily</span>
                   Utilize feedback triggers to automatically loosen or tighten calories parameters and target protocols.
                 </p>
               </div>

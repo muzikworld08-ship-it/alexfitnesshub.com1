@@ -331,37 +331,37 @@ export default function DailyCalibrationDesk() {
       {/* ========================================================================= */}
       {/* TODAY'S TARGET PROGRESS BARS & FIRESTORE TARGETS SUMMARY (PROMINENT SECTION) */}
       {/* ========================================================================= */}
-      <div className="bg-[#121216] rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-xl space-y-6" id="today_target_progress_section">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-neutral-800 pb-4">
+      <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 sm:p-8 border border-[#E5E5E5] dark:border-neutral-800 shadow-xl space-y-6" id="today_target_progress_section">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30">
+            <div className="p-2.5 rounded-2xl bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30">
               <Target className="w-5 h-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black uppercase tracking-tight text-white">
+                <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
                   Today's Target Progress & Goal Adherence
                 </h2>
-                <span className="px-2 py-0.5 rounded-md bg-[#18181D] border border-neutral-700 text-[#D4AF37] text-[10px] font-mono font-bold">
+                <span className="px-2 py-0.5 rounded-md bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#8A6D12] dark:text-[#D4AF37] text-[10px] font-mono font-bold">
                   {todayStr}
                 </span>
               </div>
-              <p className="text-[11px] text-neutral-400">
+              <p className="text-[11px] text-[#555555] dark:text-neutral-400">
                 Live compliance progress bars calculated against your Firestore targets
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#18181D] border border-neutral-700">
-              <span className="text-[10px] font-black uppercase tracking-wider text-neutral-400">Daily Compliance:</span>
-              <span className={`text-xs font-mono font-black ${combinedComplianceScore >= 100 ? 'text-emerald-400' : combinedComplianceScore >= 75 ? 'text-[#D4AF37]' : 'text-amber-400'}`}>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[#555555] dark:text-neutral-400">Daily Compliance:</span>
+              <span className={`text-xs font-mono font-black ${combinedComplianceScore >= 100 ? 'text-emerald-600 dark:text-emerald-400' : combinedComplianceScore >= 75 ? 'text-[#8A6D12] dark:text-[#D4AF37]' : 'text-amber-600 dark:text-amber-400'}`}>
                 {combinedComplianceScore}%
               </span>
             </div>
             <button
               onClick={() => setShowGoalsModal(true)}
-              className="text-xs font-bold text-[#E53935] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-[#E53935] hover:underline flex items-center gap-1 cursor-pointer min-h-[36px]"
             >
               <Settings2 className="w-3.5 h-3.5" />
               Adjust Targets
@@ -372,13 +372,13 @@ export default function DailyCalibrationDesk() {
         {/* Progress Bars Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* 1. Daily Hydration Progress */}
-          <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3.5 shadow-xs">
+          <div className="p-5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3.5 shadow-xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sky-400">
+              <div className="flex items-center gap-2 text-sky-600 dark:text-sky-400">
                 <Droplet className="w-4 h-4 fill-sky-500/20" />
                 <span className="text-xs font-black uppercase tracking-wider">Hydration Protocol</span>
               </div>
-              <span className="text-xs font-mono font-black text-sky-400">
+              <span className="text-xs font-mono font-black text-sky-600 dark:text-sky-400">
                 {hydPct}%
               </span>
             </div>
@@ -386,20 +386,20 @@ export default function DailyCalibrationDesk() {
             {/* Main Progress Metric */}
             <div className="flex items-baseline justify-between">
               <div>
-                <span className="text-2xl font-black font-mono text-white">
+                <span className="text-2xl font-black font-mono text-[#171717] dark:text-white">
                   {hydCurrent}
                 </span>
-                <span className="text-xs font-bold text-neutral-400 ml-1">
+                <span className="text-xs font-bold text-[#555555] dark:text-neutral-400 ml-1">
                   / {hydGoal} glasses ({hydGoal * 0.25}L)
                 </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-neutral-400">
+              <span className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400">
                 {(hydCurrent * 0.25).toFixed(2)}L logged
               </span>
             </div>
 
             {/* Visual Bar */}
-            <div className="w-full bg-neutral-800 h-3 rounded-full overflow-hidden p-0.5">
+            <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-3 rounded-full overflow-hidden p-0.5">
               <motion.div 
                 className={`h-full rounded-full transition-all duration-500 ${
                   hydPct >= 100 
@@ -414,26 +414,26 @@ export default function DailyCalibrationDesk() {
             {/* Status Footer & Quick Controls */}
             <div className="flex items-center justify-between text-[11px] font-medium pt-1">
               {hydPct >= 100 ? (
-                <span className="text-emerald-400 font-bold flex items-center gap-1">
+                <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Target Met! {hydSurplus > 0 ? `(+${hydSurplus} glass surplus)` : ""}
                 </span>
               ) : (
-                <span className="text-sky-300 font-semibold">
+                <span className="text-sky-700 dark:text-sky-300 font-semibold">
                   💧 {hydRemaining} glass{hydRemaining > 1 ? 'es' : ''} ({hydRemaining * 0.25}L) remaining
                 </span>
               )}
-              <div className="flex gap-1 shrink-0">
+              <div className="flex gap-1.5 shrink-0">
                 <button
                   onClick={() => handleLiveGlassChange(-1)}
-                  className="w-6 h-6 rounded-lg bg-[#121216] border border-neutral-700 text-neutral-300 flex items-center justify-center text-xs font-bold hover:bg-neutral-800 transition cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-300 flex items-center justify-center text-xs font-bold hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 transition cursor-pointer"
                   title="Minus 1 glass"
                 >
                   -
                 </button>
                 <button
                   onClick={() => handleLiveGlassChange(1)}
-                  className="w-6 h-6 rounded-lg bg-sky-500 text-white flex items-center justify-center text-xs font-bold hover:bg-sky-600 transition cursor-pointer shadow-xs"
+                  className="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center text-xs font-bold hover:bg-sky-600 transition cursor-pointer shadow-xs"
                   title="Add 1 glass"
                 >
                   +
@@ -443,13 +443,13 @@ export default function DailyCalibrationDesk() {
           </div>
 
           {/* 2. Daily Sleep Progress */}
-          <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3.5 shadow-xs">
+          <div className="p-5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3.5 shadow-xs">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-indigo-400">
+              <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
                 <Moon className="w-4 h-4" />
                 <span className="text-xs font-black uppercase tracking-wider">Restorative Sleep</span>
               </div>
-              <span className="text-xs font-mono font-black text-indigo-400">
+              <span className="text-xs font-mono font-black text-indigo-600 dark:text-indigo-400">
                 {slpPct}%
               </span>
             </div>
@@ -457,20 +457,20 @@ export default function DailyCalibrationDesk() {
             {/* Main Progress Metric */}
             <div className="flex items-baseline justify-between">
               <div>
-                <span className="text-2xl font-black font-mono text-white">
+                <span className="text-2xl font-black font-mono text-[#171717] dark:text-white">
                   {slpCurrent}
                 </span>
-                <span className="text-xs font-bold text-neutral-400 ml-1">
+                <span className="text-xs font-bold text-[#555555] dark:text-neutral-400 ml-1">
                   / {slpGoal} hrs target
                 </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-neutral-400">
+              <span className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400">
                 {slpDiff >= 0 ? `+${slpDiff}h surplus` : `${slpDiff}h deficit`}
               </span>
             </div>
 
             {/* Visual Bar */}
-            <div className="w-full bg-neutral-800 h-3 rounded-full overflow-hidden p-0.5">
+            <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-3 rounded-full overflow-hidden p-0.5">
               <motion.div 
                 className={`h-full rounded-full transition-all duration-500 ${
                   slpPct >= 100 
@@ -485,23 +485,23 @@ export default function DailyCalibrationDesk() {
             {/* Status Footer */}
             <div className="flex items-center justify-between text-[11px] font-medium pt-1">
               {slpPct >= 100 ? (
-                <span className="text-emerald-400 font-bold flex items-center gap-1">
+                <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Target Rest Achieved!
                 </span>
               ) : (
-                <span className="text-indigo-300 font-semibold">
+                <span className="text-indigo-700 dark:text-indigo-300 font-semibold">
                   🌙 {Math.abs(slpDiff)}h under target sleep
                 </span>
               )}
-              <span className="text-[10px] font-bold text-neutral-400 uppercase">
+              <span className="text-[10px] font-bold text-[#555555] dark:text-neutral-400 uppercase">
                 {todayLog ? "Logged Today" : "Estimated Checkpoint"}
               </span>
             </div>
           </div>
 
           {/* 3. Kinetic Readiness vs Target Threshold */}
-          <div className="p-5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-3.5 shadow-xs">
+          <div className="p-5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3.5 shadow-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-[#E53935]">
                 <Activity className="w-4 h-4" />
@@ -515,20 +515,20 @@ export default function DailyCalibrationDesk() {
             {/* Main Progress Metric */}
             <div className="flex items-baseline justify-between">
               <div>
-                <span className="text-2xl font-black font-mono text-white">
+                <span className="text-2xl font-black font-mono text-[#171717] dark:text-white">
                   {readCurrent}%
                 </span>
-                <span className="text-xs font-bold text-neutral-400 ml-1">
+                <span className="text-xs font-bold text-[#555555] dark:text-neutral-400 ml-1">
                   / {readTarget}% target
                 </span>
               </div>
-              <span className="text-[10px] font-mono font-bold text-emerald-400">
+              <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400">
                 {readCurrent >= readTarget ? "Optimal Capacity" : "Recovery State"}
               </span>
             </div>
 
             {/* Visual Bar */}
-            <div className="w-full bg-neutral-800 h-3 rounded-full overflow-hidden p-0.5">
+            <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-3 rounded-full overflow-hidden p-0.5">
               <motion.div 
                 className={`h-full rounded-full transition-all duration-500 ${
                   readCurrent >= readTarget 
@@ -542,10 +542,10 @@ export default function DailyCalibrationDesk() {
 
             {/* Status Footer */}
             <div className="flex items-center justify-between text-[11px] font-medium pt-1">
-              <span className="text-neutral-300 font-semibold truncate">
+              <span className="text-[#333333] dark:text-neutral-300 font-semibold truncate">
                 {readCurrent >= 80 ? "⚡ High Training Capacity" : "🔋 Focus On Recovery"}
               </span>
-              <span className="text-[10px] font-bold text-neutral-400 uppercase">
+              <span className="text-[10px] font-bold text-[#555555] dark:text-neutral-400 uppercase">
                 Goal: {readTarget}%+
               </span>
             </div>
@@ -563,53 +563,53 @@ export default function DailyCalibrationDesk() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-[#121216] rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-neutral-800 shadow-2xl space-y-6"
+              className="bg-white dark:bg-[#121216] rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto"
             >
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
+              <div className="flex items-center justify-between border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-2xl bg-[#E53935]/15 text-[#E53935]">
+                  <div className="p-2.5 rounded-2xl bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#E53935]">
                     <Target className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-black uppercase tracking-tight text-white">
+                    <h3 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
                       Daily Calibration Targets
                     </h3>
-                    <p className="text-[11px] text-neutral-400">
+                    <p className="text-[11px] text-[#555555] dark:text-neutral-400">
                       Configured targets are synced and stored in Firestore database
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowGoalsModal(false)}
-                  className="w-8 h-8 rounded-full bg-[#18181D] border border-neutral-700 text-neutral-300 hover:bg-neutral-800 flex items-center justify-center text-xs font-bold transition cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#333333] dark:text-neutral-300 hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 flex items-center justify-center text-xs font-bold transition cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
 
               {goalsSuccessMsg && (
-                <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{goalsSuccessMsg}</span>
                 </div>
               )}
 
               {goalsErrorMsg && (
-                <div className="p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
                   <span>{goalsErrorMsg}</span>
                 </div>
               )}
 
               <form onSubmit={handleSaveGoals} className="space-y-5" id="calibration_goals_form">
                 {/* Hydration Goal Setting */}
-                <div className="space-y-2 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
+                <div className="space-y-2 p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
-                      <Droplet className="w-4 h-4 text-sky-400 fill-sky-500/20" />
+                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                      <Droplet className="w-4 h-4 text-sky-600 dark:text-sky-400 fill-sky-500/20" />
                       Daily Hydration Target (Glasses)
                     </label>
-                    <span className="text-xs font-mono font-bold text-sky-400">
+                    <span className="text-xs font-mono font-bold text-sky-600 dark:text-sky-400">
                       {(goalHydration * 0.25).toFixed(1)} Liters / Day
                     </span>
                   </div>
@@ -618,7 +618,7 @@ export default function DailyCalibrationDesk() {
                     <button
                       type="button"
                       onClick={() => setGoalHydration(prev => Math.max(4, prev - 1))}
-                      className="w-9 h-9 rounded-xl bg-[#121216] border border-neutral-700 flex items-center justify-center text-sky-400 font-bold hover:bg-neutral-800 transition cursor-pointer"
+                      className="w-10 h-10 rounded-xl bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 flex items-center justify-center text-sky-600 dark:text-sky-400 font-bold hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 transition cursor-pointer"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -628,12 +628,12 @@ export default function DailyCalibrationDesk() {
                       max="40"
                       value={goalHydration}
                       onChange={(e) => setGoalHydration(parseInt(e.target.value, 10) || 0)}
-                      className="flex-1 p-2.5 rounded-xl border border-neutral-700 bg-[#0B0B0F] text-center font-mono font-black text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      className="flex-1 min-h-[42px] p-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 bg-white dark:bg-[#0B0B0F] text-center font-mono font-black text-sm text-[#171717] dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                     />
                     <button
                       type="button"
                       onClick={() => setGoalHydration(prev => Math.min(40, prev + 1))}
-                      className="w-9 h-9 rounded-xl bg-sky-500 text-white flex items-center justify-center font-bold hover:bg-sky-600 transition cursor-pointer"
+                      className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center font-bold hover:bg-sky-600 transition cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -646,10 +646,10 @@ export default function DailyCalibrationDesk() {
                         key={g}
                         type="button"
                         onClick={() => setGoalHydration(g)}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition cursor-pointer ${
+                        className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition cursor-pointer ${
                           goalHydration === g 
                             ? "bg-sky-600 text-white" 
-                            : "bg-[#121216] text-sky-300 border border-neutral-700"
+                            : "bg-white dark:bg-[#121216] text-sky-700 dark:text-sky-300 border border-[#D4D4D4] dark:border-neutral-700"
                         }`}
                       >
                         {g} glasses ({g * 0.25}L)
@@ -659,13 +659,13 @@ export default function DailyCalibrationDesk() {
                 </div>
 
                 {/* Sleep Goal Setting */}
-                <div className="space-y-2 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
+                <div className="space-y-2 p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
-                      <Moon className="w-4 h-4 text-indigo-400" />
+                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                      <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                       Daily Sleep Target (Hours)
                     </label>
-                    <span className="text-xs font-mono font-bold text-indigo-400">
+                    <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
                       Rest Goal
                     </span>
                   </div>
@@ -674,7 +674,7 @@ export default function DailyCalibrationDesk() {
                     <button
                       type="button"
                       onClick={() => setGoalSleep(prev => Math.max(4, parseFloat((prev - 0.5).toFixed(1))))}
-                      className="w-9 h-9 rounded-xl bg-[#121216] border border-neutral-700 flex items-center justify-center text-indigo-400 font-bold hover:bg-neutral-800 transition cursor-pointer"
+                      className="w-10 h-10 rounded-xl bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 transition cursor-pointer"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -685,12 +685,12 @@ export default function DailyCalibrationDesk() {
                       max="16"
                       value={goalSleep}
                       onChange={(e) => setGoalSleep(parseFloat(e.target.value) || 0)}
-                      className="flex-1 p-2.5 rounded-xl border border-neutral-700 bg-[#0B0B0F] text-center font-mono font-black text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="flex-1 min-h-[42px] p-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 bg-white dark:bg-[#0B0B0F] text-center font-mono font-black text-sm text-[#171717] dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <button
                       type="button"
                       onClick={() => setGoalSleep(prev => Math.min(16, parseFloat((prev + 0.5).toFixed(1))))}
-                      className="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center font-bold hover:bg-indigo-600 transition cursor-pointer"
+                      className="w-10 h-10 rounded-xl bg-indigo-500 text-white flex items-center justify-center font-bold hover:bg-indigo-600 transition cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -703,10 +703,10 @@ export default function DailyCalibrationDesk() {
                         key={s}
                         type="button"
                         onClick={() => setGoalSleep(s)}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition cursor-pointer ${
+                        className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition cursor-pointer ${
                           goalSleep === s 
                             ? "bg-indigo-600 text-white" 
-                            : "bg-[#121216] text-indigo-300 border border-neutral-700"
+                            : "bg-white dark:bg-[#121216] text-indigo-700 dark:text-indigo-300 border border-[#D4D4D4] dark:border-neutral-700"
                         }`}
                       >
                         {s} hrs
@@ -718,7 +718,7 @@ export default function DailyCalibrationDesk() {
                 {/* Optional Target Readiness Threshold */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold uppercase text-neutral-400">
+                    <label className="text-[10px] font-extrabold uppercase text-[#555555] dark:text-neutral-400">
                       Target Readiness (%)
                     </label>
                     <input 
@@ -727,11 +727,11 @@ export default function DailyCalibrationDesk() {
                       max="100"
                       value={goalReadiness}
                       onChange={(e) => setGoalReadiness(parseInt(e.target.value, 10) || 85)}
-                      className="w-full p-2.5 rounded-xl border border-neutral-700 bg-[#0B0B0F] text-white text-center font-mono font-bold text-xs"
+                      className="w-full min-h-[42px] p-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#0B0B0F] text-[#171717] dark:text-white text-center font-mono font-bold text-xs"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold uppercase text-neutral-400">
+                    <label className="text-[10px] font-extrabold uppercase text-[#555555] dark:text-neutral-400">
                       Target Resting HR (BPM)
                     </label>
                     <input 
@@ -740,7 +740,7 @@ export default function DailyCalibrationDesk() {
                       max="100"
                       value={goalRestingHR}
                       onChange={(e) => setGoalRestingHR(parseInt(e.target.value, 10) || 60)}
-                      className="w-full p-2.5 rounded-xl border border-neutral-700 bg-[#0B0B0F] text-white text-center font-mono font-bold text-xs"
+                      className="w-full min-h-[42px] p-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#0B0B0F] text-[#171717] dark:text-white text-center font-mono font-bold text-xs"
                     />
                   </div>
                 </div>
@@ -749,14 +749,14 @@ export default function DailyCalibrationDesk() {
                   <button
                     type="button"
                     onClick={() => setShowGoalsModal(false)}
-                    className="flex-1 py-3 rounded-xl border border-neutral-700 text-xs font-bold text-neutral-300 hover:bg-neutral-800 transition cursor-pointer"
+                    className="flex-1 min-h-[44px] py-3 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#333333] dark:text-neutral-300 hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 transition cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={savingGoals}
-                    className="flex-1 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider shadow-md shadow-red-900/30 transition cursor-pointer flex items-center justify-center gap-2"
+                    className="flex-1 min-h-[44px] py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider shadow-md shadow-red-900/20 transition cursor-pointer flex items-center justify-center gap-2"
                   >
                     {savingGoals ? (
                       <>
@@ -780,23 +780,23 @@ export default function DailyCalibrationDesk() {
       {/* Main Grid: Data Entry Form + Live Readiness Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Data Entry Form */}
-        <div className="lg:col-span-7 bg-[#121216] rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-xl space-y-6">
-          <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
+        <div className="lg:col-span-7 bg-white dark:bg-[#121216] rounded-3xl p-5 sm:p-8 border border-[#E5E5E5] dark:border-neutral-800 shadow-xl space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-2xl bg-[#E53935]/15 text-[#E53935]">
+              <div className="p-2.5 rounded-2xl bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#E53935]">
                 <Activity className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-black uppercase tracking-tight text-white">
+                <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
                   Log Daily Biometrics Checkpoint
                 </h2>
-                <p className="text-[11px] text-neutral-400">
+                <p className="text-[11px] text-[#555555] dark:text-neutral-400">
                   Record daily outputs to calibrate progress bars and kinetic readiness
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full text-[10px] font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full text-[10px] font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
               Firestore Connected
             </div>
           </div>
@@ -806,9 +806,9 @@ export default function DailyCalibrationDesk() {
             <motion.div 
               initial={{ opacity: 0, y: -10 }} 
               animate={{ opacity: 1, y: 0 }} 
-              className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-3 font-semibold"
+              className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-3 font-semibold"
             >
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{successToast}</span>
             </motion.div>
           )}
@@ -817,9 +817,9 @@ export default function DailyCalibrationDesk() {
             <motion.div 
               initial={{ opacity: 0, y: -10 }} 
               animate={{ opacity: 1, y: 0 }} 
-              className="p-4 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs flex items-center gap-3 font-semibold"
+              className="p-4 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-500/30 text-red-700 dark:text-red-300 text-xs flex items-center gap-3 font-semibold"
             >
-              <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+              <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
               <span>{errorMessage}</span>
             </motion.div>
           )}
@@ -827,7 +827,7 @@ export default function DailyCalibrationDesk() {
           <form onSubmit={handleFormSubmit} className="space-y-6" id="daily_calibration_form">
             {/* Date Selector */}
             <div className="space-y-2">
-              <label className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
+              <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#333333] dark:text-neutral-300 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-[#E53935]" />
                 Calibration Date Checkpoint
               </label>
@@ -837,12 +837,12 @@ export default function DailyCalibrationDesk() {
                   required
                   value={logDate}
                   onChange={(e) => setLogDate(e.target.value)}
-                  className="flex-1 p-3 rounded-2xl border border-neutral-700 bg-[#0B0B0F] text-white text-xs font-mono font-bold focus:ring-2 focus:ring-[#E53935] focus:outline-none"
+                  className="flex-1 min-h-[44px] p-3 rounded-2xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#0B0B0F] text-[#171717] dark:text-white text-xs font-mono font-bold focus:ring-2 focus:ring-[#E53935] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setLogDate(todayStr)}
-                  className="px-3.5 py-3 rounded-2xl border border-neutral-700 bg-[#18181D] text-xs font-bold text-neutral-300 hover:bg-neutral-800 transition cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-3 rounded-2xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-xs font-bold text-[#171717] dark:text-neutral-300 hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 transition cursor-pointer"
                 >
                   Today
                 </button>
@@ -850,13 +850,13 @@ export default function DailyCalibrationDesk() {
             </div>
 
             {/* Hydration Input with Presets */}
-            <div className="space-y-2.5 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
-                  <Droplet className="w-4 h-4 text-sky-400 fill-sky-500/20" />
+            <div className="space-y-2.5 p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                  <Droplet className="w-4 h-4 text-sky-600 dark:text-sky-400 fill-sky-500/20" />
                   Daily Hydration (Glasses / Water Intake)
                 </label>
-                <span className="text-xs font-mono font-bold text-sky-400">
+                <span className="text-xs font-mono font-bold text-sky-600 dark:text-sky-400">
                   Target: {hydGoal} glasses ({(hydGoal * 0.25).toFixed(1)}L)
                 </span>
               </div>
@@ -865,7 +865,7 @@ export default function DailyCalibrationDesk() {
                 <button
                   type="button"
                   onClick={() => setHydrationInput(prev => Math.max(0, (typeof prev === "number" ? prev : parseInt(prev as string, 10) || 0) - 1))}
-                  className="w-10 h-10 rounded-xl bg-[#121216] border border-neutral-700 flex items-center justify-center text-sky-400 font-bold hover:bg-neutral-800 transition cursor-pointer shrink-0 shadow-xs"
+                  className="w-11 h-11 rounded-xl bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 flex items-center justify-center text-sky-600 dark:text-sky-400 font-bold hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 transition cursor-pointer shrink-0 shadow-xs"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
@@ -876,13 +876,13 @@ export default function DailyCalibrationDesk() {
                   max="40"
                   value={hydrationInput}
                   onChange={(e) => setHydrationInput(e.target.value)}
-                  className="flex-1 p-3 rounded-2xl border border-neutral-700 bg-[#0B0B0F] text-center text-base font-mono font-black text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                  className="flex-1 min-h-[44px] p-3 rounded-2xl border border-[#D4D4D4] dark:border-neutral-700 bg-white dark:bg-[#0B0B0F] text-center text-base font-mono font-black text-[#171717] dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
                   placeholder="e.g. 8"
                 />
                 <button
                   type="button"
                   onClick={() => setHydrationInput(prev => Math.min(40, (typeof prev === "number" ? prev : parseInt(prev as string, 10) || 0) + 1))}
-                  className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center font-bold hover:bg-sky-600 transition cursor-pointer shrink-0 shadow-xs"
+                  className="w-11 h-11 rounded-xl bg-sky-500 text-white flex items-center justify-center font-bold hover:bg-sky-600 transition cursor-pointer shrink-0 shadow-xs"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -895,10 +895,10 @@ export default function DailyCalibrationDesk() {
                     key={g}
                     type="button"
                     onClick={() => setHydrationInput(g)}
-                    className={`px-3 py-1.5 rounded-xl text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
+                    className={`min-h-[34px] px-3 py-1.5 rounded-xl text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
                       Number(hydrationInput) === g 
                         ? "bg-sky-600 text-white shadow-xs" 
-                        : "bg-[#121216] border border-neutral-700 text-sky-300 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 text-sky-700 dark:text-sky-300 hover:bg-[#EAEAEA] dark:hover:bg-neutral-800"
                     }`}
                   >
                     {g} Glasses ({(g * 0.25).toFixed(1)}L)
@@ -908,13 +908,13 @@ export default function DailyCalibrationDesk() {
             </div>
 
             {/* Sleep Hours Input with Presets */}
-            <div className="space-y-2.5 p-4 rounded-2xl bg-[#18181D] border border-neutral-800">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
-                  <Moon className="w-4 h-4 text-indigo-400" />
+            <div className="space-y-2.5 p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                  <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                   Sleep Duration (Hours)
                 </label>
-                <span className="text-xs font-mono font-bold text-indigo-400">
+                <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
                   Target: {slpGoal} hours
                 </span>
               </div>
@@ -928,7 +928,7 @@ export default function DailyCalibrationDesk() {
                   step="0.1"
                   value={sleepHours}
                   onChange={(e) => setSleepHours(e.target.value)}
-                  className="w-full p-3 rounded-2xl border border-neutral-700 bg-[#0B0B0F] text-center text-base font-mono font-black text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  className="w-full min-h-[44px] p-3 rounded-2xl border border-[#D4D4D4] dark:border-neutral-700 bg-white dark:bg-[#0B0B0F] text-center text-base font-mono font-black text-[#171717] dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                   placeholder="e.g. 7.5"
                 />
               </div>
@@ -940,10 +940,10 @@ export default function DailyCalibrationDesk() {
                     key={s}
                     type="button"
                     onClick={() => setSleepHours(s)}
-                    className={`px-3 py-1.5 rounded-xl text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
+                    className={`min-h-[34px] px-3 py-1.5 rounded-xl text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
                       Number(sleepHours) === s 
                         ? "bg-indigo-600 text-white shadow-xs" 
-                        : "bg-[#121216] border border-neutral-700 text-indigo-300 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 text-indigo-700 dark:text-indigo-300 hover:bg-[#EAEAEA] dark:hover:bg-neutral-800"
                     }`}
                   >
                     {s} hrs
@@ -955,9 +955,9 @@ export default function DailyCalibrationDesk() {
             {/* Optional Biometrics: Resting Heart Rate & Energy Level */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
+                <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#333333] dark:text-neutral-300 flex items-center gap-1.5">
                   <Heart className="w-3.5 h-3.5 text-[#E53935]" />
-                  Resting Heart Rate (BPM) <span className="text-[9px] text-neutral-500 font-normal">(Optional)</span>
+                  Resting Heart Rate (BPM) <span className="text-[9px] text-[#737373] dark:text-neutral-500 font-normal">(Optional)</span>
                 </label>
                 <input 
                   type="number"
@@ -966,13 +966,13 @@ export default function DailyCalibrationDesk() {
                   value={heartRateInput}
                   onChange={(e) => setHeartRateInput(e.target.value)}
                   placeholder="e.g. 62"
-                  className="w-full p-3 rounded-2xl border border-neutral-700 bg-[#0B0B0F] text-white text-xs font-mono font-bold focus:ring-2 focus:ring-[#E53935] focus:outline-none"
+                  className="w-full min-h-[44px] p-3 rounded-2xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#0B0B0F] text-[#171717] dark:text-white text-xs font-mono font-bold focus:ring-2 focus:ring-[#E53935] focus:outline-none"
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-300 flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#333333] dark:text-neutral-300 flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" />
                   Subjective Energy Level
                 </label>
                 <div className="grid grid-cols-5 gap-1">
@@ -981,10 +981,10 @@ export default function DailyCalibrationDesk() {
                       key={lvl}
                       type="button"
                       onClick={() => setEnergyLevel(lvl)}
-                      className={`py-2.5 rounded-xl text-xs font-black transition cursor-pointer flex flex-col items-center justify-center ${
+                      className={`min-h-[44px] py-2 rounded-xl text-xs font-black transition cursor-pointer flex flex-col items-center justify-center ${
                         energyLevel === lvl 
                           ? "bg-[#D4AF37] text-black shadow-xs" 
-                          : "bg-[#18181D] border border-neutral-700 text-neutral-300 hover:bg-neutral-800"
+                          : "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#333333] dark:text-neutral-300 hover:bg-[#EAEAEA] dark:hover:bg-neutral-800"
                       }`}
                     >
                       <span>{lvl === 1 ? "😴" : lvl === 2 ? "🥱" : lvl === 3 ? "⚡" : lvl === 4 ? "🔥" : "🚀"}</span>
@@ -997,15 +997,15 @@ export default function DailyCalibrationDesk() {
 
             {/* Optional Athlete Notes */}
             <div className="space-y-2">
-              <label className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-300 block">
-                Athlete Vitals Notes & Electrolyte Status <span className="text-[9px] text-neutral-500 font-normal">(Optional)</span>
+              <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#333333] dark:text-neutral-300 block">
+                Athlete Vitals Notes & Electrolyte Status <span className="text-[9px] text-[#737373] dark:text-neutral-500 font-normal">(Optional)</span>
               </label>
               <textarea 
                 rows={2}
                 value={notesInput}
                 onChange={(e) => setNotesInput(e.target.value)}
                 placeholder="e.g. Took magnesium & lemon cucumber water, woke up with high energy and restored readiness."
-                className="w-full p-3 rounded-2xl border border-neutral-700 bg-[#0B0B0F] text-white text-xs focus:ring-2 focus:ring-[#E53935] focus:outline-none resize-none"
+                className="w-full p-3 rounded-2xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#0B0B0F] text-[#171717] dark:text-white text-xs focus:ring-2 focus:ring-[#E53935] focus:outline-none resize-none"
               />
             </div>
 
@@ -1013,7 +1013,7 @@ export default function DailyCalibrationDesk() {
             <button
               type="submit"
               disabled={loggingInProgress}
-              className="w-full py-3.5 px-6 rounded-2xl bg-[#E53935] hover:bg-[#C62828] disabled:bg-neutral-800 text-white font-sans font-black uppercase text-xs tracking-wider shadow-lg shadow-red-900/30 transition duration-200 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[48px] py-3.5 px-6 rounded-2xl bg-[#E53935] hover:bg-[#C62828] disabled:bg-neutral-400 dark:disabled:bg-neutral-800 text-white font-sans font-black uppercase text-xs tracking-wider shadow-lg shadow-red-900/20 transition duration-200 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loggingInProgress ? (
                 <>
@@ -1033,9 +1033,9 @@ export default function DailyCalibrationDesk() {
         {/* Right Column: Live Readiness Score Card & Recovery Prescription */}
         <div className="lg:col-span-5 space-y-6">
           {/* Real-time Dynamic Readiness Score Preview */}
-          <div className={`p-6 sm:p-7 rounded-3xl border shadow-xl transition-all duration-300 space-y-5 bg-[#121216] border-neutral-800 ${previewReadiness.borderClass}`}>
+          <div className={`p-6 sm:p-7 rounded-3xl border shadow-xl transition-all duration-300 space-y-5 bg-white dark:bg-[#121216] border-[#E5E5E5] dark:border-neutral-800 ${previewReadiness.borderClass}`}>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
+              <span className="text-[10px] font-black uppercase tracking-widest text-[#555555] dark:text-neutral-400">
                 Live Readiness Calculation
               </span>
               <span className={`px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase border ${previewReadiness.badgeClass}`}>
@@ -1050,9 +1050,9 @@ export default function DailyCalibrationDesk() {
                   <span className={`text-5xl font-black font-mono tracking-tight ${previewReadiness.colorClass}`}>
                     {previewReadiness.score}
                   </span>
-                  <span className="text-base font-bold text-neutral-400">/ 100</span>
+                  <span className="text-base font-bold text-[#555555] dark:text-neutral-400">/ 100</span>
                 </div>
-                <p className="text-xs font-bold text-neutral-300">
+                <p className="text-xs font-bold text-[#333333] dark:text-neutral-300">
                   Neuromuscular Kinetic Index
                 </p>
               </div>
@@ -1061,7 +1061,7 @@ export default function DailyCalibrationDesk() {
               <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
                 <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
                   <path
-                    className="text-neutral-800"
+                    className="text-neutral-200 dark:text-neutral-800"
                     strokeWidth="3.5"
                     stroke="currentColor"
                     fill="none"
@@ -1084,13 +1084,13 @@ export default function DailyCalibrationDesk() {
             </div>
 
             {/* Metric Breakdown Bars */}
-            <div className="space-y-3 pt-2 border-t border-neutral-800">
+            <div className="space-y-3 pt-2 border-t border-[#E5E5E5] dark:border-neutral-800">
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px] font-bold">
-                  <span className="text-neutral-400">Sleep Score ({sleepHours} hrs vs {slpGoal}h goal)</span>
-                  <span className="text-indigo-400 font-mono">{previewReadiness.breakdown.sleepScore}%</span>
+                  <span className="text-[#555555] dark:text-neutral-400">Sleep Score ({sleepHours} hrs vs {slpGoal}h goal)</span>
+                  <span className="text-indigo-600 dark:text-indigo-400 font-mono">{previewReadiness.breakdown.sleepScore}%</span>
                 </div>
-                <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
                   <div 
                     className="bg-indigo-500 h-full rounded-full transition-all duration-300"
                     style={{ width: `${previewReadiness.breakdown.sleepScore}%` }}
@@ -1100,10 +1100,10 @@ export default function DailyCalibrationDesk() {
 
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px] font-bold">
-                  <span className="text-neutral-400">Hydration Factor ({hydrationInput} / {hydGoal} glasses)</span>
-                  <span className="text-sky-400 font-mono">{previewReadiness.breakdown.hydrationScore}%</span>
+                  <span className="text-[#555555] dark:text-neutral-400">Hydration Factor ({hydrationInput} / {hydGoal} glasses)</span>
+                  <span className="text-sky-600 dark:text-sky-400 font-mono">{previewReadiness.breakdown.hydrationScore}%</span>
                 </div>
-                <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
                   <div 
                     className="bg-sky-500 h-full rounded-full transition-all duration-300"
                     style={{ width: `${previewReadiness.breakdown.hydrationScore}%` }}
@@ -1114,10 +1114,10 @@ export default function DailyCalibrationDesk() {
               {previewReadiness.breakdown.heartRateScore !== undefined && (
                 <div className="space-y-1">
                   <div className="flex justify-between text-[11px] font-bold">
-                    <span className="text-neutral-400">Resting HR Factor ({heartRateInput} bpm)</span>
+                    <span className="text-[#555555] dark:text-neutral-400">Resting HR Factor ({heartRateInput} bpm)</span>
                     <span className="text-[#E53935] font-mono">{previewReadiness.breakdown.heartRateScore}%</span>
                   </div>
-                  <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
                     <div 
                       className="bg-[#E53935] h-full rounded-full transition-all duration-300"
                       style={{ width: `${previewReadiness.breakdown.heartRateScore}%` }}
@@ -1128,8 +1128,8 @@ export default function DailyCalibrationDesk() {
             </div>
 
             {/* Coach Prescription Callout */}
-            <div className="p-4 rounded-2xl text-xs leading-relaxed font-medium bg-[#18181D] border border-neutral-800 text-neutral-200">
-              <div className="flex items-center gap-2 font-bold mb-1 uppercase tracking-wider text-[10px] text-[#D4AF37]">
+            <div className="p-4 rounded-2xl text-xs leading-relaxed font-medium bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-neutral-200">
+              <div className="flex items-center gap-2 font-bold mb-1 uppercase tracking-wider text-[10px] text-[#8A6D12] dark:text-[#D4AF37]">
                 <Award className="w-4 h-4" />
                 Training Intensity Prescription
               </div>
@@ -1138,57 +1138,57 @@ export default function DailyCalibrationDesk() {
           </div>
 
           {/* Quick Target Settings Card */}
-          <div className="p-6 rounded-3xl bg-[#121216] border border-neutral-800 shadow-xl space-y-4">
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-xs font-black text-[#171717] dark:text-white uppercase tracking-wider flex items-center gap-2">
                 <Target className="w-4 h-4 text-[#E53935]" />
                 Active Firestore Targets
               </h3>
               <button
                 onClick={() => setShowGoalsModal(true)}
-                className="text-[10px] uppercase font-black tracking-wider text-[#E53935] hover:underline cursor-pointer"
+                className="text-[10px] uppercase font-black tracking-wider text-[#E53935] hover:underline cursor-pointer py-1"
               >
                 Edit Targets
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="p-3 rounded-2xl bg-[#18181D] border border-neutral-800">
-                <span className="text-[9px] font-black uppercase text-sky-400 block">Hydration Target</span>
-                <span className="text-lg font-black font-mono text-white">
-                  {hydGoal} <span className="text-[10px] font-normal text-neutral-400">glasses</span>
+              <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[9px] font-black uppercase text-sky-600 dark:text-sky-400 block">Hydration Target</span>
+                <span className="text-lg font-black font-mono text-[#171717] dark:text-white">
+                  {hydGoal} <span className="text-[10px] font-normal text-[#555555] dark:text-neutral-400">glasses</span>
                 </span>
-                <span className="text-[9px] text-neutral-400 block mt-0.5">{(hydGoal * 0.25).toFixed(1)}L per day</span>
+                <span className="text-[9px] text-[#555555] dark:text-neutral-400 block mt-0.5">{(hydGoal * 0.25).toFixed(1)}L per day</span>
               </div>
 
-              <div className="p-3 rounded-2xl bg-[#18181D] border border-neutral-800">
-                <span className="text-[9px] font-black uppercase text-indigo-400 block">Sleep Target</span>
-                <span className="text-lg font-black font-mono text-white">
-                  {slpGoal} <span className="text-[10px] font-normal text-neutral-400">hours</span>
+              <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[9px] font-black uppercase text-indigo-600 dark:text-indigo-400 block">Sleep Target</span>
+                <span className="text-lg font-black font-mono text-[#171717] dark:text-white">
+                  {slpGoal} <span className="text-[10px] font-normal text-[#555555] dark:text-neutral-400">hours</span>
                 </span>
-                <span className="text-[9px] text-neutral-400 block mt-0.5">Restorative sleep</span>
+                <span className="text-[9px] text-[#555555] dark:text-neutral-400 block mt-0.5">Restorative sleep</span>
               </div>
             </div>
 
             {/* Reminder Setting */}
-            <div className="pt-3 border-t border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="pt-3 border-t border-[#E5E5E5] dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-[#E53935]" />
-                <span className="text-[11px] font-bold text-neutral-400">
+                <span className="text-[11px] font-bold text-[#555555] dark:text-neutral-400">
                   Daily Alert Time
                 </span>
                 <input 
                   type="time" 
                   value={remTime}
                   onChange={(e) => saveReminder(e.target.value)}
-                  className="p-1.5 px-2.5 border border-neutral-700 bg-[#0B0B0F] text-white rounded-xl text-xs font-mono font-bold focus:outline-none focus:border-[#E53935]"
+                  className="min-h-[36px] p-1.5 px-2.5 border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#0B0B0F] text-[#171717] dark:text-white rounded-xl text-xs font-mono font-bold focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowReminderModal(true)}
-                className="px-3 py-1.5 rounded-xl bg-[#E53935]/15 hover:bg-[#E53935]/25 text-[#E53935] text-[11px] font-mono font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#E53935]/30"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#E53935]/10 dark:bg-[#E53935]/15 hover:bg-[#E53935]/20 dark:hover:bg-[#E53935]/25 text-[#E53935] text-[11px] font-mono font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#E53935]/30"
               >
                 <Bell className="w-3.5 h-3.5" />
                 <span>Configure Push Reminders</span>
@@ -1201,30 +1201,30 @@ export default function DailyCalibrationDesk() {
       {/* ========================================================================= */}
       {/* BIOMETRIC RECOVERY SLOPE (Recharts Analytics with Target Lines) */}
       {/* ========================================================================= */}
-      <div className="bg-[#121216] rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-800 pb-4">
+      <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 sm:p-8 border border-[#E5E5E5] dark:border-neutral-800 shadow-xl space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-[#E53935]" />
-              <h2 className="text-base font-black uppercase tracking-tight text-white">
+              <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
                 Biometric Recovery Trends & Readiness Trajectory
               </h2>
             </div>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-[#555555] dark:text-neutral-400">
               Interactive timeline visualizer tracking sleep duration, cellular hydration, and readiness scores compared against targets.
             </p>
           </div>
 
           {/* Time Range Filter Buttons */}
-          <div className="flex items-center gap-1.5 bg-[#18181D] border border-neutral-800 p-1 rounded-2xl shrink-0">
+          <div className="flex items-center gap-1.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 p-1 rounded-2xl shrink-0">
             {(["7", "14", "30", "all"] as const).map((range) => (
               <button
                 key={range}
                 onClick={() => setTimeRange(range)}
-                className={`px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
+                className={`min-h-[34px] px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wider transition cursor-pointer ${
                   timeRange === range
                     ? "bg-[#E53935] text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                 }`}
               >
                 {range === "all" ? "All Time" : `${range} Days`}
@@ -1237,8 +1237,8 @@ export default function DailyCalibrationDesk() {
         <div className="w-full h-[320px] flex items-center justify-center">
           {chartData.length === 0 ? (
             <div className="text-center p-8 space-y-2">
-              <Activity className="w-8 h-8 text-neutral-600 mx-auto" />
-              <p className="text-xs text-neutral-400 italic">No biometric logs recorded yet. Use the form above to log your first checkpoint.</p>
+              <Activity className="w-8 h-8 text-[#737373] dark:text-neutral-600 mx-auto" />
+              <p className="text-xs text-[#555555] dark:text-neutral-400 italic">No biometric logs recorded yet. Use the form above to log your first checkpoint.</p>
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -1249,24 +1249,24 @@ export default function DailyCalibrationDesk() {
                     <stop offset="95%" stopColor="#E53935" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#27272A" className="opacity-60" />
-                <XAxis dataKey="date" stroke="#9ca3af" fontSize={10} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={theme === "light" ? "#E5E7EB" : "#27272A"} className="opacity-70" />
+                <XAxis dataKey="date" stroke={theme === "light" ? "#555555" : "#9ca3af"} fontSize={10} tickLine={false} />
                 <YAxis yAxisId="score" domain={[0, 100]} stroke="#E53935" fontSize={10} tickLine={false} />
-                <YAxis yAxisId="secondary" orientation="right" domain={[0, 14]} stroke="#38bdf8" fontSize={10} tickLine={false} />
+                <YAxis yAxisId="secondary" orientation="right" domain={[0, 14]} stroke="#0284c7" fontSize={10} tickLine={false} />
                 <Tooltip 
                   contentStyle={{ 
-                    backgroundColor: "#121216", 
-                    color: "#f8fafc", 
+                    backgroundColor: theme === "light" ? "#FFFFFF" : "#121216", 
+                    color: theme === "light" ? "#171717" : "#f8fafc", 
                     borderRadius: '16px', 
-                    border: "1px solid #27272A", 
+                    border: theme === "light" ? "1px solid #E5E5E5" : "1px solid #27272A", 
                     fontSize: '11px',
-                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)'
+                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.25)'
                   }} 
                 />
                 <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase' }} />
                 <Area yAxisId="score" name="Readiness Score (0-100)" type="monotone" dataKey="Readiness Score" stroke="#E53935" strokeWidth={3} fill="url(#readinessGradient)" activeDot={{ r: 6 }} dot={{ r: 3 }} />
-                <Line yAxisId="secondary" name="Sleep (Hours)" type="monotone" dataKey="Sleep (Hours)" stroke="#818cf8" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line yAxisId="secondary" name="Hydration (Glasses)" type="monotone" dataKey="Hydration (Glasses)" stroke="#38bdf8" strokeWidth={2} strokeDasharray="4 4" dot={{ r: 2.5 }} />
+                <Line yAxisId="secondary" name="Sleep (Hours)" type="monotone" dataKey="Sleep (Hours)" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line yAxisId="secondary" name="Hydration (Glasses)" type="monotone" dataKey="Hydration (Glasses)" stroke="#0284c7" strokeWidth={2} strokeDasharray="4 4" dot={{ r: 2.5 }} />
               </AreaChart>
             </ResponsiveContainer>
           )}
@@ -1276,26 +1276,26 @@ export default function DailyCalibrationDesk() {
       {/* ========================================================================= */}
       {/* HISTORICAL CHECKPOINTS AUDIT LOG TABLE */}
       {/* ========================================================================= */}
-      <div className="bg-[#121216] rounded-3xl p-6 sm:p-8 border border-neutral-800 shadow-xl space-y-4">
-        <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
+      <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 sm:p-8 border border-[#E5E5E5] dark:border-neutral-800 shadow-xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-[#E53935]" />
-            <h3 className="text-sm font-black uppercase tracking-tight text-white">
+            <h3 className="text-sm font-black uppercase tracking-tight text-[#171717] dark:text-white">
               Historical Checkpoints Audit Log
             </h3>
           </div>
-          <span className="text-xs font-mono font-bold text-[#D4AF37]">
+          <span className="text-xs font-mono font-bold text-[#8A6D12] dark:text-[#D4AF37]">
             {vitalsLogs.length} Records Stored in Firestore
           </span>
         </div>
 
         {vitalsLogs.length === 0 ? (
-          <p className="text-xs text-neutral-400 py-6 text-center italic">No checkpoints logged yet.</p>
+          <p className="text-xs text-[#555555] dark:text-neutral-400 py-6 text-center italic">No checkpoints logged yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-sans">
               <thead>
-                <tr className="border-b border-neutral-800 text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                <tr className="border-b border-[#E5E5E5] dark:border-neutral-800 text-[10px] font-black uppercase tracking-wider text-[#555555] dark:text-neutral-400">
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Readiness Score</th>
                   <th className="py-3 px-4">Sleep Hours</th>
@@ -1306,7 +1306,7 @@ export default function DailyCalibrationDesk() {
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800">
+              <tbody className="divide-y divide-[#E5E5E5] dark:divide-neutral-800">
                 {[...vitalsLogs].reverse().map((log) => {
                   const s = log.sleepDuration || 7.5;
                   const h = log.hydrationGlasses || 8;
@@ -1315,8 +1315,8 @@ export default function DailyCalibrationDesk() {
                   const res = calculateReadinessScore(s, h, hr, log.energyLevel);
 
                   return (
-                    <tr key={log.id} className="hover:bg-[#18181D] transition">
-                      <td className="py-3.5 px-4 font-mono font-bold text-white whitespace-nowrap">
+                    <tr key={log.id} className="hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] transition">
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#171717] dark:text-white whitespace-nowrap">
                         {log.date}
                       </td>
                       <td className="py-3.5 px-4">
@@ -1324,19 +1324,19 @@ export default function DailyCalibrationDesk() {
                           {score}% • {res.label}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-indigo-400 font-bold whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-indigo-600 dark:text-indigo-400 font-bold whitespace-nowrap">
                         {s} hrs
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-sky-400 font-bold whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-sky-600 dark:text-sky-400 font-bold whitespace-nowrap">
                         {h} glasses ({(h * 0.25).toFixed(1)}L)
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-neutral-300 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-[#333333] dark:text-neutral-300 whitespace-nowrap">
                         {hr ? `${hr} bpm` : "—"}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {log.energyLevel ? `${"⭐".repeat(log.energyLevel)}` : "—"}
                       </td>
-                      <td className="py-3.5 px-4 text-neutral-400 max-w-[200px] truncate" title={log.notes}>
+                      <td className="py-3.5 px-4 text-[#555555] dark:text-neutral-400 max-w-[200px] truncate" title={log.notes}>
                         {log.notes || "—"}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -1345,14 +1345,14 @@ export default function DailyCalibrationDesk() {
                             <button
                               type="button"
                               onClick={() => handleDeleteLog(log.id)}
-                              className="px-2 py-1 rounded-lg bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-bold uppercase cursor-pointer"
+                              className="min-h-[32px] px-2 py-1 rounded-lg bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-bold uppercase cursor-pointer"
                             >
                               Delete
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteLogId(null)}
-                              className="px-2 py-1 rounded-lg bg-[#18181D] border border-neutral-700 text-neutral-300 text-[10px] font-bold cursor-pointer"
+                              className="min-h-[32px] px-2 py-1 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#333333] dark:text-neutral-300 text-[10px] font-bold cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -1361,7 +1361,7 @@ export default function DailyCalibrationDesk() {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteLogId(log.id)}
-                            className="p-1.5 rounded-lg text-neutral-400 hover:text-[#E53935] hover:bg-[#E53935]/15 transition cursor-pointer"
+                            className="p-2 rounded-lg text-[#555555] dark:text-neutral-400 hover:text-[#E53935] hover:bg-[#E53935]/15 transition cursor-pointer"
                             title="Delete Checkpoint"
                           >
                             <Trash2 className="w-4 h-4" />

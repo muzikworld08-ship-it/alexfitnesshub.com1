@@ -1,0 +1,591 @@
+import React, { useEffect, useRef, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import {
+  Award,
+  Bell,
+  Bookmark,
+  Camera,
+  Check,
+  ChevronRight,
+  Crown,
+  FileText,
+  LogOut,
+  Palette,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  User as UserIcon,
+  Users
+} from "lucide-react";
+import { useApp, checkIsUserPremium, isEmailAdmin } from "../context/AppContext";
+import { db, isMockFirebase } from "../lib/firebase";
+import { uploadMediaToCloud } from "../utils/mediaStorageService";
+import { isCapacitorNative } from "../platform/apiClient";
+import { captureNativePhoto } from "../platform/nativeMedia";
+import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
+import { GymPageBackdrop } from "./GymBackgroundStage";
+import ThemeModeSelector from "./ThemeModeSelector";
+import PWAInstallButton from "./PWAInstallButton";
+
+interface ProfileViewProps {
+  setView: (view: string) => void;
+}
+
+export default function ProfileView({ setView }: ProfileViewProps) {
+  const {
+    user,
+    logout,
+    resetAllSettings,
+    updateProfileDetails,
+    updateProfilePicture,
+    programProgress,
+    activityLogs
+  } = useApp();
+
+  const isPremium = checkIsUserPremium(user);
+  const isAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const [assignedCoach, setAssignedCoach] = useState<string | null>(null);
+
+  const [weight, setWeight] = useState<string>(() => (user?.weight ? String(user.weight) : ""));
+  const [height, setHeight] = useState<string>(() => (user?.height ? String(user.height) : ""));
+  const [gender, setGender] = useState<string>(() => user?.gender || "");
+  const [fitnessGoals, setFitnessGoals] = useState<string>(() => user?.fitnessGoals || "");
+  const [savingStats, setSavingStats] = useState(false);
+  const [statsNotice, setStatsNotice] = useState<string | null>(null);
+
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+
+  useEffect(() => {
+    setWeight(user?.weight ? String(user.weight) : "");
+    setHeight(user?.height ? String(user.height) : "");
+    setGender(user?.gender || "");
+    setFitnessGoals(user?.fitnessGoals || "");
+  }, [user?.weight, user?.height, user?.gender, user?.fitnessGoals]);
+
+  useEffect(() => {
+    let active = true;
+    const loadCoach = async () => {
+      if (!user?.uid) return;
+      try {
+        const cached = localStorage.getItem(`premium_90_day_challenge_${user.uid}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.assignedCoach && active) {
+            setAssignedCoach(String(parsed.assignedCoach));
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (!isMockFirebase) {
+        try {
+          const snap = await getDoc(doc(db, "user_premium_challenges", user.uid));
+          if (snap.exists() && active) {
+            const data = snap.data() as Record<string, unknown>;
+            if (typeof data.assignedCoach === "string" && data.assignedCoach.trim()) {
+              setAssignedCoach(data.assignedCoach.trim());
+            }
+          }
+        } catch {
+          // ignore network errors
+        }
+      }
+    };
+    void loadCoach();
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
+
+  if (!user) {
+    return (
+      <div className="min-h-screen w-full max-w-xl mx-auto px-4 py-12 flex flex-col items-center justify-center text-center space-y-5">
+        <GymPageBackdrop tone="adaptive" />
+        <div className="w-16 h-16 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-center shadow-sm">
+          <UserIcon className="w-8 h-8 text-[#E10600]" />
+        </div>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-black uppercase tracking-tight text-[#171717] dark:text-white">
+            Athlete Profile
+          </h1>
+          <p className="text-sm text-[#666666] dark:text-[#BDBDBD]">
+            Sign in to view your profile, membership status, assigned coach, and preferences.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setView("login")}
+          className="min-h-[46px] px-6 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer shadow-sm"
+        >
+          Sign In / Create Account
+        </button>
+      </div>
+    );
+  }
+
+  const handleAvatarButtonClick = async () => {
+    setPhotoError(null);
+    if (!isCapacitorNative()) {
+      setShowCameraModal(true);
+      return;
+    }
+    try {
+      setPhotoUploading(true);
+      const captured = await captureNativePhoto("gallery", "avatar");
+      if (!captured) return;
+      const cloudUrl = await uploadMediaToCloud(
+        captured.file,
+        `avatar_${user.uid}`,
+        "image"
+      );
+      if (cloudUrl) {
+        await updateProfilePicture(cloudUrl);
+      }
+    } catch (err: any) {
+      setPhotoError(err?.message || "Could not update profile photo.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoError(null);
+    setPhotoUploading(true);
+    try {
+      const compressed = await compressImageFile(file, 1024, 0.86);
+      const cloudUrl = await uploadMediaToCloud(compressed.file, `avatar_${user.uid}`, "image");
+      if (cloudUrl) {
+        await updateProfilePicture(cloudUrl);
+      }
+    } catch (err: any) {
+      setPhotoError(err?.message || "Failed to upload photo.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const handleSaveStats = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingStats(true);
+    setStatsNotice(null);
+    try {
+      await updateProfileDetails({
+        weight: weight ? parseFloat(weight) : undefined,
+        height: height ? parseFloat(height) : undefined,
+        gender: gender || undefined,
+        fitnessGoals: fitnessGoals.trim() || undefined
+      });
+      setStatsNotice("Personal profile details saved.");
+      window.setTimeout(() => setStatsNotice(null), 3000);
+    } catch {
+      setStatsNotice("Could not save details right now. Please try again.");
+    } finally {
+      setSavingStats(false);
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    setIsResetting(true);
+    try {
+      await resetAllSettings();
+      setShowResetConfirm(false);
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  const activeProgramsCount = Object.values(programProgress || {}).filter(
+    (p) => p && (p.enrolled || p.hasJoined || (p.completedWorkoutIds?.length || 0) > 0)
+  ).length;
+
+  const weightNum = parseFloat(weight);
+  const heightNum = parseFloat(height);
+  const bmi =
+    weightNum > 0 && heightNum > 0
+      ? (weightNum / Math.pow(heightNum / 100, 2)).toFixed(1)
+      : null;
+
+  return (
+    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-[#171717] dark:text-white transition-colors">
+      <GymPageBackdrop tone="adaptive" />
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {/* Profile Header Card */}
+      <section className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="relative shrink-0">
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || "Athlete"}
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-20 rounded-2xl object-cover border-2 border-[#E10600]"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-2xl bg-[#E10600] text-white flex items-center justify-center text-2xl font-black uppercase">
+                  {(user.displayName || user.email || "A").charAt(0)}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={handleAvatarButtonClick}
+                disabled={photoUploading}
+                aria-label="Update profile photo"
+                className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-xl bg-white dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white hover:border-[#E10600] flex items-center justify-center shadow-md cursor-pointer"
+              >
+                <Camera className="w-4 h-4 text-[#E10600]" />
+              </button>
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {isPremium ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#9A7B1C] dark:text-[#F4D06F] text-[10px] font-mono font-black uppercase">
+                    <Crown className="w-3 h-3 text-[#D4AF37]" />
+                    {isAdmin ? "Admin & Premium Athlete" : "Premium Athlete"}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#666666] dark:text-[#BDBDBD] text-[10px] font-mono font-black uppercase">
+                    Free Tier Athlete
+                  </span>
+                )}
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#171717] dark:text-white truncate">
+                {user.displayName || "AlexFitnessHub Athlete"}
+              </h1>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] truncate">
+                {user.email}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <PWAInstallButton variant="compact" />
+            <button
+              type="button"
+              onClick={() => setView("pricing")}
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition ${
+                isPremium
+                  ? "bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white hover:border-[#D4AF37]"
+                  : "bg-[#E10600] hover:bg-[#B80500] text-white"
+              }`}
+            >
+              {isPremium ? "Manage Membership" : "Upgrade to Premium"}
+            </button>
+          </div>
+        </div>
+
+        {photoError && (
+          <p className="mt-3 text-xs font-semibold text-[#E10600]">{photoError}</p>
+        )}
+
+        {/* Quick Real Telemetry Strip */}
+        <div className="mt-5 pt-4 border-t border-[#E5E5E5] dark:border-[#303030] grid grid-cols-3 gap-3 text-center">
+          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
+            <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#BDBDBD] block">
+              Active Programs
+            </span>
+            <span className="text-lg font-black font-mono text-[#171717] dark:text-white tabular-nums">
+              {activeProgramsCount}
+            </span>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
+            <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#BDBDBD] block">
+              Logged Drills
+            </span>
+            <span className="text-lg font-black font-mono text-[#171717] dark:text-white tabular-nums">
+              {activityLogs?.length || 0}
+            </span>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
+            <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#BDBDBD] block">
+              BMI Estimate
+            </span>
+            <span className="text-lg font-black font-mono text-[#171717] dark:text-white tabular-nums">
+              {bmi || "—"}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Personal Stats & Assigned Coach */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <form
+          onSubmit={handleSaveStats}
+          className="lg:col-span-2 bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5E5E5] dark:border-[#303030]">
+            <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
+              Personal Biometrics &amp; Goals
+            </h2>
+            {statsNotice && (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                <Check className="w-3.5 h-3.5" /> {statsNotice}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="text-xs font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block mb-1.5">
+                Weight (kg)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                value={weight}
+                onChange={(e) => setWeight(e.target.value)}
+                placeholder="e.g. 74.5"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm font-mono text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block mb-1.5">
+                Height (cm)
+              </label>
+              <input
+                type="number"
+                value={height}
+                onChange={(e) => setHeight(e.target.value)}
+                placeholder="e.g. 176"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm font-mono text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block mb-1.5">
+                Track / Gender
+              </label>
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+              >
+                <option value="">Select</option>
+                <option value="Male">Men</option>
+                <option value="Female">Women</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block mb-1.5">
+              Primary Training Focus
+            </label>
+            <input
+              type="text"
+              value={fitnessGoals}
+              onChange={(e) => setFitnessGoals(e.target.value)}
+              placeholder="e.g. Build lean muscle, trim waistline, improve 5KM endurance"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingStats}
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition"
+          >
+            {savingStats ? "Saving..." : "Save Profile Details"}
+          </button>
+        </form>
+
+        {/* Assigned Coach & Membership Card */}
+        <div className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
+              Assigned Personal Coach
+            </h2>
+            <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-[#E10600]/10 border border-[#E10600]/30 text-[#E10600] flex items-center justify-center shrink-0">
+                <Award className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#171717] dark:text-white truncate">
+                  {assignedCoach || "AlexFitnessHub Coaching Desk"}
+                </p>
+                <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
+                  {user.subscriptionPlan && user.subscriptionPlan !== "none"
+                    ? `${user.subscriptionPlan.toUpperCase()} Member`
+                    : isPremium
+                      ? "Active Premium Access"
+                      : "Standard Athlete Account"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setView("coach")}
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#EFEFEF] dark:hover:bg-[#242424] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-white flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+            <span>Open AI Coach Desk</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Appearance Theme Selector */}
+      <section className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Palette className="w-5 h-5 text-[#E10600]" />
+            <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
+              App Appearance
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setView("settings")}
+            className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5 cursor-pointer"
+          >
+            <Bell className="w-3.5 h-3.5 text-[#D4AF37]" />
+            <span>Notification Settings</span>
+          </button>
+        </div>
+        <ThemeModeSelector />
+      </section>
+
+      {/* Account Shortcuts */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: "Workout Notifications", desc: "Reminders, timing & chimes", view: "settings", icon: Bell },
+          { label: "Community Arena", desc: "Connect with fellow athletes", view: "community", icon: Users },
+          { label: "Transformation Stories", desc: "Athlete milestones & results", view: "success-stories", icon: Star },
+          { label: "Saved Drills & PDFs", desc: "Bookmarked workouts & guides", view: "saved-exercises", icon: Bookmark },
+          { label: "My Digital Journals", desc: "Purchased workbooks & downloads", view: "my-digital-products", icon: FileText },
+          { label: "Body Stats Calculator", desc: "Macro & calorie targets", view: "bmiCalculator", icon: ShieldCheck }
+        ].slice(0, 4).map((item) => {
+          const IconComp = item.icon;
+          return (
+            <button
+              key={item.view}
+              type="button"
+              onClick={() => setView(item.view)}
+              className="p-4 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600]/50 text-left flex items-center justify-between gap-3 transition cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="p-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#E10600] shrink-0">
+                  <IconComp className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-black uppercase text-[#171717] dark:text-white truncate">
+                    {item.label}
+                  </div>
+                  <div className="text-[11px] text-[#666666] dark:text-[#BDBDBD] truncate">
+                    {item.desc}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#666666] dark:text-neutral-500 shrink-0" />
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Account Controls: Reset Settings & Sign Out */}
+      <section className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
+              Account Actions
+            </h2>
+            <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
+              Reset display preferences or sign out of your session.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowResetConfirm((v) => !v)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#EFEFEF] dark:hover:bg-[#242424] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-2 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 text-[#E10600]" />
+              <span>Reset Settings</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                setView("home");
+              }}
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+
+        {showResetConfirm && (
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E10600]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-[#171717] dark:text-neutral-200">
+              Reset local display and filter preferences? Your workouts, streak, and subscription stay saved.
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowResetConfirm(false)}
+                disabled={isResetting}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold text-[#666666] dark:text-neutral-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmReset}
+                disabled={isResetting}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                {isResetting ? "Resetting..." : "Confirm Reset"}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <CameraCaptureModal
+        isOpen={showCameraModal}
+        title="Update Athlete Profile Photo"
+        defaultFacingMode="user"
+        onClose={() => setShowCameraModal(false)}
+        onCapture={async (captured) => {
+          setShowCameraModal(false);
+          setPhotoUploading(true);
+          try {
+            const url = await uploadMediaToCloud(captured.file, `avatar_${user.uid}`, "image");
+            if (url) {
+              await updateProfilePicture(url);
+            }
+          } catch (err: any) {
+            setPhotoError(err?.message || "Failed to save profile photo.");
+          } finally {
+            setPhotoUploading(false);
+          }
+        }}
+      />
+    </div>
+  );
+}

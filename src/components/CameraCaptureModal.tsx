@@ -245,13 +245,13 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[140] bg-black/90 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-[140] bg-black/75 dark:bg-black/90 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
     >
-      <div className="w-full max-w-lg rounded-3xl bg-[#121216] border border-neutral-800 overflow-hidden shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
+      <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden shadow-2xl text-[#171717] dark:text-white">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#0B0B0F]">
           <div className="flex items-center gap-2 min-w-0">
             <Camera className="w-4 h-4 text-[#E53935] shrink-0" />
-            <h3 className="text-sm font-black uppercase tracking-wider text-white truncate">{title}</h3>
+            <h3 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white truncate">{title}</h3>
           </div>
           <button
             type="button"
@@ -260,7 +260,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
               onClose();
             }}
             aria-label="Close camera modal"
-            className="min-h-[36px] min-w-[36px] rounded-xl bg-[#18181D] border border-neutral-800 hover:border-[#E53935] text-neutral-300 hover:text-white flex items-center justify-center cursor-pointer"
+            className="min-h-[38px] min-w-[38px] rounded-xl bg-white dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 hover:border-[#E53935] text-[#555555] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -283,7 +283,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
             className="hidden"
           />
 
-          <div className="relative w-full aspect-[4/3] rounded-2xl bg-black border border-neutral-800 overflow-hidden flex items-center justify-center">
+          <div className="relative w-full aspect-[4/3] rounded-2xl bg-black border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden flex items-center justify-center">
             {previewResult ? (
               <img src={previewResult.dataUrl} alt="Captured preview" className="w-full h-full object-contain" />
             ) : cameraError ? (
@@ -316,7 +316,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setPreviewResult(null)}
-                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#18181D] border border-neutral-700 hover:bg-neutral-800 text-neutral-200 text-xs font-bold uppercase cursor-pointer"
+                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 hover:bg-[#ECECEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 text-xs font-bold uppercase cursor-pointer"
               >
                 Retake
               </button>
@@ -337,9 +337,9 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setFacingMode((prev) => (prev === "user" ? "environment" : "user"))}
-                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#18181D] border border-neutral-800 hover:border-[#D4AF37]/50 text-neutral-200 text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 hover:border-[#D4AF37]/50 text-[#171717] dark:text-neutral-200 text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <RefreshCw className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" />
                     <span>Flip</span>
                   </button>
                   <button
@@ -357,7 +357,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
                 <button
                   type="button"
                   onClick={() => nativeCameraInputRef.current?.click()}
-                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 hover:border-[#E53935]/50 text-neutral-200 text-[11px] font-bold uppercase flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 hover:border-[#E53935]/50 text-[#171717] dark:text-neutral-200 text-[11px] font-bold uppercase flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Camera className="w-3.5 h-3.5 text-[#E53935]" />
                   <span>Device Camera</span>
@@ -365,9 +365,9 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
                 <button
                   type="button"
                   onClick={() => galleryInputRef.current?.click()}
-                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 hover:border-[#D4AF37]/50 text-neutral-200 text-[11px] font-bold uppercase flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 hover:border-[#D4AF37]/50 text-[#171717] dark:text-neutral-200 text-[11px] font-bold uppercase flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <Upload className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" />
                   <span>Upload From Device</span>
                 </button>
               </div>

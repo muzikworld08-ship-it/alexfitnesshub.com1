@@ -48,21 +48,21 @@ export const StoreHeroBanner: React.FC<StoreHeroBannerProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectCategory && onSelectCategory("Men")}
-                className="px-3 py-1 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
               >
                 Men's Pro Series
               </button>
               <button
                 type="button"
                 onClick={() => onSelectCategory && onSelectCategory("Women")}
-                className="px-3 py-1 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
               >
                 Women's Sculpt
               </button>
               <button
                 type="button"
                 onClick={() => onSelectCategory && onSelectCategory("ALEXFITNESSHUB Collections")}
-                className="px-3 py-1 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
               >
                 Signature Pump Covers
               </button>
@@ -75,7 +75,7 @@ export const StoreHeroBanner: React.FC<StoreHeroBannerProps> = ({
             <button
               type="button"
               onClick={onOpenCart}
-              className="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-3.5 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-red-950/50 hover:shadow-red-900/60 transition-all cursor-pointer group"
+              className="w-full min-h-[44px] sm:w-auto flex items-center justify-center gap-3 px-6 py-3.5 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-red-950/50 hover:shadow-red-900/60 transition-all cursor-pointer group"
             >
               <div className="relative">
                 <ShoppingBag className="w-4 h-4 group-hover:scale-110 transition-transform" />

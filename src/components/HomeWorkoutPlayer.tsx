@@ -20,6 +20,7 @@ import {
 import { HomeWorkoutCircuit, HomeExercise, bellyFatCardioCircuit } from "../data/homeWorkouts";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
+import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
 
 interface HomeWorkoutPlayerProps {
   onComplete: (caloriesBurned: number, durationMinutes: number) => void;
@@ -51,11 +52,15 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
     type: "hydration" | "posture";
   } | null>(null);
 
-  // Auto-request HTML5 Notification permission on mount
+  // Suppress floating widgets during active workout player and auto-request Notification permission
   useEffect(() => {
+    setWorkoutFocusActive(true);
     if (typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission().catch(e => console.log("System notification request blocked:", e));
+      Notification.requestPermission().catch(() => {});
     }
+    return () => {
+      setWorkoutFocusActive(false);
+    };
   }, []);
 
   // System-level + In-app notification dispatcher

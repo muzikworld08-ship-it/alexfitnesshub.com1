@@ -26,22 +26,22 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
   const currentPreview = pages[currentPageIndex] || product.coverImage;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 dark:bg-black/85 backdrop-blur-xs animate-in fade-in duration-200" onClick={onClose}>
       <div 
-        className="relative w-full max-w-4xl bg-[#121216] rounded-3xl shadow-2xl border border-neutral-800 overflow-hidden flex flex-col max-h-[92vh] text-white"
+        className="relative w-full max-w-4xl bg-white dark:bg-[#121216] rounded-3xl shadow-2xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden flex flex-col max-h-[92vh] text-[#171717] dark:text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="p-4 sm:p-5 border-b border-neutral-800 flex items-center justify-between bg-[#0B0B0F]">
+        <div className="p-4 sm:p-5 border-b border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between bg-[#F7F7F7] dark:bg-[#0B0B0F]">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-red-500/15 text-[#E53935] border border-red-500/30 flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black text-white truncate">
+              <h3 className="text-sm sm:text-base font-black text-[#171717] dark:text-white truncate">
                 {product.title}
               </h3>
-              <p className="text-xs text-neutral-400 font-mono">
+              <p className="text-xs text-[#555555] dark:text-neutral-400 font-mono">
                 Sample Preview • Page {currentPageIndex + 1} of {pages.length} ({product.pageCount} Total Pages)
               </p>
             </div>
@@ -49,7 +49,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-2 text-neutral-400 hover:text-white hover:bg-[#18181D] rounded-xl transition-colors cursor-pointer"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center p-2 text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#E5E5E5]/60 dark:hover:bg-[#18181D] rounded-xl transition-colors cursor-pointer shrink-0"
             aria-label="Close preview"
           >
             <X className="w-5 h-5" />
@@ -57,8 +57,8 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
         </div>
 
         {/* Center Preview Display */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-center bg-[#0B0B0F] min-h-[360px] sm:min-h-[500px]">
-          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-neutral-800 overflow-hidden bg-[#18181D] group">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-center bg-[#F0F0F2] dark:bg-[#0B0B0F] min-h-[340px] sm:min-h-[460px]">
+          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden bg-white dark:bg-[#18181D] group">
             <img
               src={currentPreview}
               alt={`Preview page ${currentPageIndex + 1}`}
@@ -80,24 +80,24 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
         </div>
 
         {/* Bottom Controller Footer */}
-        <div className="p-4 sm:p-5 border-t border-neutral-800 bg-[#0B0B0F] flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-t border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#0B0B0F] flex flex-col sm:flex-row items-center justify-between gap-3">
           {/* Pagination buttons */}
           <div className="flex items-center gap-2">
             <button
               onClick={() => setCurrentPageIndex((prev) => Math.max(0, prev - 1))}
               disabled={currentPageIndex === 0}
-              className="p-2 border border-neutral-800 bg-[#18181D] rounded-xl text-neutral-300 hover:text-white hover:bg-[#22222A] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center p-2 border border-[#D4D4D4] dark:border-neutral-800 bg-white dark:bg-[#18181D] rounded-xl text-[#333333] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white hover:bg-[#EFEFEF] dark:hover:bg-[#22222A] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
               title="Previous sample page"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs font-mono font-bold text-neutral-300 px-2">
+            <span className="text-xs font-mono font-bold text-[#333333] dark:text-neutral-300 px-2">
               {currentPageIndex + 1} / {pages.length}
             </span>
             <button
               onClick={() => setCurrentPageIndex((prev) => Math.min(pages.length - 1, prev + 1))}
               disabled={currentPageIndex === pages.length - 1}
-              className="p-2 border border-neutral-800 bg-[#18181D] rounded-xl text-neutral-300 hover:text-white hover:bg-[#22222A] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center p-2 border border-[#D4D4D4] dark:border-neutral-800 bg-white dark:bg-[#18181D] rounded-xl text-[#333333] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white hover:bg-[#EFEFEF] dark:hover:bg-[#22222A] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
               title="Next sample page"
             >
               <ChevronRight className="w-5 h-5" />
@@ -107,8 +107,8 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
           {/* Pricing & CTA */}
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <div className="text-right">
-              <span className="text-[10px] text-neutral-400 uppercase font-mono block">One-time payment</span>
-              <span className="text-lg font-black text-[#F4D06F] font-sans">
+              <span className="text-[10px] text-[#555555] dark:text-neutral-400 uppercase font-mono block">One-time payment</span>
+              <span className="text-lg font-black text-[#8A6D12] dark:text-[#F4D06F] font-sans">
                 ₦{product.priceNGN.toLocaleString()}
               </span>
             </div>
@@ -119,7 +119,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                   onClose();
                   onBuyNow();
                 }}
-                className="flex-1 sm:flex-initial py-2.5 px-5 bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 sm:flex-initial min-h-[42px] py-2.5 px-5 bg-[#E53935] hover:bg-[#C62828] text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-sm hover:shadow-md cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Download className="w-4 h-4" />
                 <span>Buy & Download</span>

@@ -141,7 +141,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
   const needsUpgrade = (ex: Exercise) => ex.isPremium && !isUserPremium;
 
   return (
-    <div id="saved-exercises-root" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 bg-black text-white min-h-screen w-full max-w-full overflow-x-hidden">
+    <div id="saved-exercises-root" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 bg-transparent text-[#171717] dark:text-white min-h-screen w-full max-w-full overflow-x-hidden">
       
       {/* 1. HERO TITLE BLOCK */}
       <PageHero
@@ -154,7 +154,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
 
       {/* 2. SEARCH & RECOMMENDATION SECTION */}
       {bookmarkedExercises.length > 0 && (
-        <div className="bg-[#121216] rounded-2xl border border-neutral-800 p-5 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
+        <div className="bg-white dark:bg-[#121216] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 p-5 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
           {/* Custom Styled Input bar */}
           <div className="relative w-full md:max-w-md">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#E53935] pointer-events-none" />
@@ -163,7 +163,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
               placeholder="Search by exercise name or primary muscle family..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] text-white placeholder:text-neutral-500 text-xs font-sans focus:outline-hidden focus:border-[#E53935] transition-all outline-hidden font-bold"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-white placeholder:text-neutral-500 text-xs font-sans focus:outline-hidden focus:border-[#E53935] transition-all outline-hidden font-bold"
             />
             {searchQuery && (
               <button 
@@ -184,10 +184,10 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                   setSelectedCategory(cat);
                   setSearchQuery("");
                 }}
-                className={`px-3.5 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all whitespace-nowrap cursor-pointer ${
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all whitespace-nowrap cursor-pointer ${
                   selectedCategory === cat
                     ? "bg-[#E53935] text-white shadow-xs"
-                    : "bg-[#18181D] border border-neutral-800 text-neutral-300 hover:border-[#E53935] hover:text-white"
+                    : "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 hover:border-[#E53935] hover:text-[#171717] dark:hover:text-white"
                 }`}
               >
                 {cat}
@@ -199,29 +199,29 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
 
       {/* 3. EXERCISES GRID LISTING */}
       {bookmarkedExercises.length === 0 ? (
-        <div className="py-20 px-8 text-center border-2 border-dashed border-neutral-800 rounded-3xl bg-[#121216] max-w-3xl mx-auto flex flex-col items-center justify-center shadow-xs">
+        <div className="py-20 px-8 text-center border-2 border-dashed border-[#D4D4D4] dark:border-neutral-800 rounded-3xl bg-white dark:bg-[#121216] max-w-3xl mx-auto flex flex-col items-center justify-center shadow-xs">
           <div className="w-16 h-16 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 flex items-center justify-center mb-4">
             <Bookmark className="w-8 h-8 text-[#E53935]" />
           </div>
-          <h3 className="text-lg font-sans font-extrabold text-white leading-tight">Your Saved Vault is Empty</h3>
-          <p className="text-xs text-neutral-400 max-w-md mx-auto mt-2 leading-relaxed">
+          <h3 className="text-lg font-sans font-extrabold text-[#171717] dark:text-white leading-tight">Your Saved Vault is Empty</h3>
+          <p className="text-xs text-[#555555] dark:text-neutral-400 max-w-md mx-auto mt-2 leading-relaxed">
             As you explore the workout library, bookmark technical movements so you can store tips, record practice sets, and customize coaching media.
           </p>
           <button
             onClick={() => setView("library")}
-            className="mt-6 px-5 py-2.5 bg-[#E53935] hover:bg-[#D32F2F] text-white text-[10px] font-mono font-black uppercase tracking-widest rounded-xl transition shadow-md active:scale-95 cursor-pointer"
+            className="mt-6 min-h-[44px] px-5 py-2.5 bg-[#E53935] hover:bg-[#D32F2F] text-white text-[10px] font-mono font-black uppercase tracking-widest rounded-xl transition shadow-md active:scale-95 cursor-pointer"
           >
             Go to Workout Library
           </button>
         </div>
       ) : filteredExercises.length === 0 ? (
-        <div className="p-12 text-center border-2 border-dashed border-neutral-800 rounded-2xl bg-[#121216] shadow-xs">
+        <div className="p-12 text-center border-2 border-dashed border-[#D4D4D4] dark:border-neutral-800 rounded-2xl bg-white dark:bg-[#121216] shadow-xs">
           <HelpCircle className="w-10 h-10 text-[#E53935] mx-auto mb-3" />
-          <h4 className="text-sm font-bold text-white">No saved matches found</h4>
-          <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">Try adapting your search tag or filter query.</p>
+          <h4 className="text-sm font-bold text-[#171717] dark:text-white">No saved matches found</h4>
+          <p className="text-xs text-[#555555] dark:text-neutral-400 max-w-sm mx-auto mt-1">Try adapting your search tag or filter query.</p>
           <button 
             onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}
-            className="mt-4 px-5 py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white text-[10px] font-bold rounded-lg uppercase tracking-widest font-mono transition cursor-pointer"
+            className="mt-4 min-h-[44px] px-5 py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white text-[10px] font-bold rounded-lg uppercase tracking-widest font-mono transition cursor-pointer"
           >
             Reset Filters
           </button>
@@ -233,7 +233,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
             return (
               <div 
                 key={ex.id}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:shadow-lg transition-all"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935] hover:shadow-lg transition-all"
               >
                 {/* Visual Media Header Block */}
                 <div className="relative w-full aspect-[16/10] bg-[#111] overflow-hidden flex items-center justify-center">
@@ -263,19 +263,19 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                 </div>
 
                 {/* Content Body Block */}
-                <div className="p-5 flex flex-col justify-between flex-1 bg-[#121216]">
+                <div className="p-5 flex flex-col justify-between flex-1 bg-white dark:bg-[#121216]">
                   <div>
-                    <div className="text-[9px] text-[#D4AF37] uppercase font-sans tracking-wide mb-1.5 font-bold">{ex.category}</div>
-                    <h3 className="font-sans font-black text-base text-white tracking-tight leading-snug group-hover:text-[#F4D06F] transition-colors">
+                    <div className="text-[9px] text-[#8A6D12] dark:text-[#D4AF37] uppercase font-sans tracking-wide mb-1.5 font-bold">{ex.category}</div>
+                    <h3 className="font-sans font-black text-base text-[#171717] dark:text-white tracking-tight leading-snug group-hover:text-[#E53935] dark:group-hover:text-[#F4D06F] transition-colors">
                       {ex.name}
                     </h3>
-                    <p className="text-xs text-neutral-400 mt-1.5 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1.5 line-clamp-2 leading-relaxed">
                       {(Array.isArray(ex.instructions) && ex.instructions[0]) ? ex.instructions[0] : "Focus on high structural execution on every repetition."}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-1.5">
                       {(Array.isArray(ex.equipment) ? ex.equipment : [String(ex.equipment || "Bodyweight")]).map((eq) => (
-                        <span key={eq} className="bg-[#18181D] text-[9px] font-sans font-extrabold text-neutral-300 px-2 py-1 rounded uppercase border border-neutral-800">
+                        <span key={eq} className="bg-[#F7F7F7] dark:bg-[#18181D] text-[9px] font-sans font-extrabold text-[#333333] dark:text-neutral-300 px-2 py-1 rounded uppercase border border-[#E5E5E5] dark:border-neutral-800">
                           {eq}
                         </span>
                       ))}
@@ -283,10 +283,10 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                   </div>
 
                   {/* Footer actions */}
-                  <div className="mt-6 pt-4 border-t border-neutral-800 flex items-center justify-between gap-2">
+                  <div className="mt-6 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-2">
                     <button
                       onClick={() => toggleSaveWorkout(ex.id)}
-                      className="bg-[#18181D] hover:bg-[#E53935] hover:text-white text-neutral-300 text-[10px] px-3.5 py-2 rounded-lg font-bold uppercase transition-all flex items-center gap-1 shadow-xs cursor-pointer border border-neutral-800"
+                      className="min-h-[40px] bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#E53935] hover:text-white text-[#333333] dark:text-neutral-300 text-[10px] px-3.5 py-2 rounded-lg font-bold uppercase transition-all flex items-center gap-1 shadow-xs cursor-pointer border border-[#E5E5E5] dark:border-neutral-800"
                       title="Remove from saved list"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -295,7 +295,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
 
                     <button
                       onClick={() => handleOpenDetail(ex)}
-                      className="px-4 py-2 rounded-lg text-[10px] font-bold text-white uppercase bg-[#E53935] hover:bg-[#D32F2F] flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+                      className="min-h-[40px] px-4 py-2 rounded-lg text-[10px] font-bold text-white uppercase bg-[#E53935] hover:bg-[#D32F2F] flex items-center gap-1.5 transition shadow-xs cursor-pointer"
                     >
                       {hasUpgrade ? (
                         <>
@@ -341,22 +341,22 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
         <div 
           id="saved-modal-backdrop"
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedExerciseId(null); }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm cursor-pointer animate-fade-in p-2 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm cursor-pointer animate-fade-in p-2 sm:p-4"
         >
-          <div className="relative w-full max-w-4xl max-h-[92vh] sm:max-h-[88vh] bg-[#121216] rounded-3xl border border-[#E53935]/50 shadow-2xl flex flex-col cursor-default animate-slide-down overflow-hidden">
+          <div className="relative w-full max-w-4xl max-h-[92vh] sm:max-h-[88vh] bg-white dark:bg-[#121216] rounded-3xl border border-[#E53935]/50 shadow-2xl flex flex-col cursor-default animate-slide-down overflow-hidden">
             
             {/* Header control banner */}
-            <div className="px-6 py-4 border-b border-neutral-800 bg-[#18181D] flex items-center justify-between flex-shrink-0">
+            <div className="px-6 py-4 border-b border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-2">
                 <span className="bg-[#E53935] text-white text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded">
                   {selectedExercise.category}
                 </span>
-                <span className="text-xs text-neutral-500">•</span>
-                <span className="text-xs font-bold text-[#F4D06F]">Saved Target ID</span>
+                <span className="text-xs text-[#555555] dark:text-neutral-400">•</span>
+                <span className="text-xs font-bold text-[#8A6D12] dark:text-[#F4D06F]">Saved Target ID</span>
               </div>
               <button
                 onClick={() => setSelectedExerciseId(null)}
-                className="p-1.5 rounded-lg bg-[#121216] border border-neutral-700 hover:bg-[#E53935] text-neutral-300 hover:text-white transition cursor-pointer"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center p-1.5 rounded-lg bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 hover:bg-[#E53935] text-[#333333] dark:text-neutral-300 hover:text-white transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -368,7 +368,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                 
                 {/* Standard Media Visual Column */}
                 <div className="md:col-span-7 space-y-4">
-                  <h4 className="text-xs font-mono font-bold text-neutral-400 uppercase tracking-widest">
+                  <h4 className="text-xs font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-widest">
                     Execution Demonstration Loop
                   </h4>
                   <WorkoutVisual 
@@ -382,11 +382,11 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                   />
 
                   {/* Muscles Worked Matrix Map */}
-                  <div className="p-5 bg-[#18181D] rounded-2xl border border-neutral-800">
-                    <h5 className="text-[10px] font-mono font-bold text-neutral-400 uppercase tracking-widest mb-3">Target Muscles Worked</h5>
+                  <div className="p-5 bg-[#F7F7F7] dark:bg-[#18181D] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
+                    <h5 className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-widest mb-3">Target Muscles Worked</h5>
                     <div className="flex flex-wrap gap-1.5">
                       {(Array.isArray(selectedExercise.musclesWorked) ? selectedExercise.musclesWorked : (Array.isArray(selectedExercise.muscleGroups) ? selectedExercise.muscleGroups : [selectedExercise.category || "Full Body"])).map((muscle) => (
-                        <span key={muscle} className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-sans font-bold px-2.5 py-1 rounded">
+                        <span key={muscle} className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-sans font-bold px-2.5 py-1 rounded">
                           {muscle}
                         </span>
                       ))}
@@ -397,18 +397,18 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                 {/* Right Metadata and Logging Panel */}
                 <div className="md:col-span-5 space-y-6 flex flex-col justify-between">
                   <div>
-                    <h2 className="text-xl sm:text-2xl font-sans font-black text-white tracking-tight leading-tight">
+                    <h2 className="text-xl sm:text-2xl font-sans font-black text-[#171717] dark:text-white tracking-tight leading-tight">
                       {selectedExercise.name}
                     </h2>
                     
                     {/* Equipment labels */}
-                    <div className="mt-3 flex flex-wrap gap-1.5 pb-4 border-b border-neutral-800">
+                    <div className="mt-3 flex flex-wrap gap-1.5 pb-4 border-b border-[#E5E5E5] dark:border-neutral-800">
                       {(Array.isArray(selectedExercise.equipment) ? selectedExercise.equipment : [String(selectedExercise.equipment || "Bodyweight")]).map((eq) => (
-                        <span key={eq} className="bg-[#18181D] border border-neutral-800 text-[10px] font-sans font-bold text-neutral-200 px-2 py-0.5 rounded">
+                        <span key={eq} className="bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[10px] font-sans font-bold text-[#171717] dark:text-neutral-200 px-2 py-0.5 rounded">
                           {eq}
                         </span>
                       ))}
-                      <span className="bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-[10px] font-sans font-bold text-[#F4D06F] px-2 py-0.5 rounded">
+                      <span className="bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-[10px] font-sans font-bold text-[#8A6D12] dark:text-[#F4D06F] px-2 py-0.5 rounded">
                         {selectedExercise.difficulty}
                       </span>
                     </div>
@@ -419,15 +419,15 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                         <div className="flex gap-3">
                           <Lock className="w-5 h-5 text-[#E53935] mt-0.5 shrink-0" />
                           <div>
-                            <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-white">Biomechanical Upgrade Required</h4>
-                            <p className="text-[10px] text-neutral-300 mt-1 leading-relaxed">
+                            <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-[#171717] dark:text-white">Biomechanical Upgrade Required</h4>
+                            <p className="text-[10px] text-[#333333] dark:text-neutral-300 mt-1 leading-relaxed">
                               Upgrade to unlocked master accounts to read precise instructions, alternative setups, injury prevention tips, and complete logs.
                             </p>
                           </div>
                         </div>
                         <button
                           onClick={() => setView("pricing")}
-                          className="w-full py-2.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-[10px] font-mono font-black uppercase tracking-widest shadow-lg transition cursor-pointer"
+                          className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-[10px] font-mono font-black uppercase tracking-widest shadow-lg transition cursor-pointer"
                         >
                           Unlock All Premium Exercises
                         </button>
@@ -436,28 +436,28 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                       <div className="mt-6 space-y-4">
                         {/* Dynamic Step Instructions */}
                         <div>
-                          <h4 className="text-[10px] font-mono font-bold text-[#D4AF37] uppercase tracking-widest mb-2">Step-by-step Execution</h4>
-                          <ol className="list-decimal list-inside space-y-1.5 text-xs text-neutral-300 leading-relaxed font-sans">
+                          <h4 className="text-[10px] font-mono font-bold text-[#8A6D12] dark:text-[#D4AF37] uppercase tracking-widest mb-2">Step-by-step Execution</h4>
+                          <ol className="list-decimal list-inside space-y-1.5 text-xs text-[#333333] dark:text-neutral-300 leading-relaxed font-sans">
                             {(Array.isArray(selectedExercise.instructions)
                               ? selectedExercise.instructions
                               : (typeof selectedExercise.instructions === "string" && (selectedExercise.instructions as string).trim()
                                   ? [selectedExercise.instructions]
                                   : ["Execute movement with controlled tempo and proper alignment."])
                             ).map((inst, i) => (
-                              <li key={i} className="pl-1 text-neutral-300"><span className="font-semibold text-white">{inst}</span></li>
+                              <li key={i} className="pl-1 text-[#333333] dark:text-neutral-300"><span className="font-semibold text-[#171717] dark:text-white">{inst}</span></li>
                             ))}
                           </ol>
                         </div>
 
                         {/* Starting/Execution states */}
-                        <div className="mt-6 space-y-3.5 pt-4 border-t border-neutral-800">
+                        <div className="mt-6 space-y-3.5 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
                           <div>
                             <span className="text-[10px] font-mono font-bold text-[#E53935] uppercase tracking-widest block">Position:</span>
-                            <span className="text-xs text-neutral-300 leading-relaxed">{selectedExercise.startingPosition}</span>
+                            <span className="text-xs text-[#333333] dark:text-neutral-300 leading-relaxed">{selectedExercise.startingPosition}</span>
                           </div>
                           <div>
                             <span className="text-[10px] font-mono font-bold text-[#E53935] uppercase tracking-widest block">Execution:</span>
-                            <span className="text-xs text-neutral-300 leading-relaxed">{selectedExercise.movementExecution}</span>
+                            <span className="text-xs text-[#333333] dark:text-neutral-300 leading-relaxed">{selectedExercise.movementExecution}</span>
                           </div>
                         </div>
                       </div>
@@ -466,48 +466,48 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
 
                   {/* Practice Completion Logger */}
                   {!needsUpgrade(selectedExercise) && (
-                    <div className="mt-8 pt-6 border-t border-neutral-800 bg-[#18181D] p-5 rounded-2xl border border-neutral-800">
+                    <div className="mt-8 pt-6 border-t border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] p-5 rounded-2xl border">
                       <div className="flex items-center gap-2 mb-4">
                         <Clipboard className="w-4 h-4 text-[#E53935]" />
-                        <h4 className="text-[10px] font-mono font-bold text-white uppercase tracking-widest leading-none">Record Log Training Set</h4>
+                        <h4 className="text-[10px] font-mono font-bold text-[#171717] dark:text-white uppercase tracking-widest leading-none">Record Log Training Set</h4>
                       </div>
 
                       <form onSubmit={handleLogCompletion} className="space-y-4">
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider block mb-1">Reps Performed</label>
+                            <label className="text-[9px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider block mb-1">Reps Performed</label>
                             <input 
                               type="number" 
                               value={loggedReps}
                               onChange={(e) => setLoggedReps(e.target.value)}
-                              className="w-full bg-[#121216] border border-neutral-700 text-white px-3 py-1.5 rounded-lg text-xs focus:ring-1 focus:ring-[#E53935] outline-none" 
+                              className="w-full min-h-[40px] bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white px-3 py-1.5 rounded-lg text-xs focus:ring-1 focus:ring-[#E53935] outline-none" 
                             />
                           </div>
                           <div>
-                            <label className="text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider block mb-1">Load / Weight (KG)</label>
+                            <label className="text-[9px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider block mb-1">Load / Weight (KG)</label>
                             <input 
                               type="number" 
                               value={loggedWeight}
                               onChange={(e) => setLoggedWeight(e.target.value)}
-                              className="w-full bg-[#121216] border border-neutral-700 text-white px-3 py-1.5 rounded-lg text-xs focus:ring-1 focus:ring-[#E53935] outline-none" 
+                              className="w-full min-h-[40px] bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white px-3 py-1.5 rounded-lg text-xs focus:ring-1 focus:ring-[#E53935] outline-none" 
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider block mb-1">Performance Form Notes</label>
+                          <label className="text-[9px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider block mb-1">Performance Form Notes</label>
                           <textarea 
                             rows={2}
                             placeholder="e.g., felt solid elbow lockout, slow negative velocity."
                             value={loggedNotes}
                             onChange={(e) => setLoggedNotes(e.target.value)}
-                            className="w-full bg-[#121216] border border-neutral-700 text-white px-3 py-1.5 rounded-lg text-xs placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] outline-none resize-none"
+                            className="w-full bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white px-3 py-1.5 rounded-lg text-xs placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] outline-none resize-none"
                           />
                         </div>
 
                         <button
                           type="submit"
-                          className="w-full py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white font-mono font-bold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                          className="w-full min-h-[44px] py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white font-mono font-bold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Submit Session Log</span>
@@ -515,7 +515,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                       </form>
 
                       {logSuccess && (
-                        <div className="mt-3 p-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-lg text-[10px] font-mono flex items-center gap-1">
+                        <div className="mt-3 p-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 rounded-lg text-[10px] font-mono flex items-center gap-1">
                           <Check className="w-3 h-3 shrink-0" />
                           <span>Session successfully logged in your personal analytics!</span>
                         </div>
@@ -527,10 +527,10 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
             </div>
 
             {/* Bottom standard quick footer */}
-            <div className="px-6 py-4 border-t border-neutral-800 bg-[#18181D] flex items-center justify-end flex-shrink-0">
+            <div className="px-6 py-4 border-t border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] flex items-center justify-end flex-shrink-0">
               <button
                 onClick={() => setSelectedExerciseId(null)}
-                className="px-4 py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white font-mono text-[10px] font-bold uppercase tracking-wider rounded-xl transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white font-mono text-[10px] font-bold uppercase tracking-wider rounded-xl transition cursor-pointer"
               >
                 Close Panel
               </button>

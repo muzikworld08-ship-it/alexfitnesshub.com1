@@ -194,38 +194,38 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
   const nextOccurrence = getNextScheduledReminderInfo(schedule);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-fade-in overflow-y-auto">
+    <div className="fixed inset-0 z-[140] flex items-center justify-center p-3 pb-24 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in overflow-y-auto">
       {/* Backdrop */}
       <div className="fixed inset-0" onClick={onClose} />
 
       {/* Modal Container */}
-      <div className="relative w-full max-w-xl bg-[#121216] rounded-3xl shadow-2xl border border-neutral-800 overflow-hidden z-10 flex flex-col max-h-[92vh] my-auto animate-scale-in text-white">
+      <div className="relative w-full max-w-xl bg-white dark:bg-[#1C1C1C] rounded-3xl shadow-2xl border border-[#E5E5E5] dark:border-[#303030] overflow-hidden z-10 flex flex-col max-h-[86vh] my-auto animate-scale-in text-[#171717] dark:text-white">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0B0B0F] via-[#121216] to-[#18181D] text-white p-5 sm:p-6 flex items-start justify-between border-b border-neutral-800">
+        <div className="bg-[#F7F7F7] dark:bg-[#141414] text-[#171717] dark:text-white p-5 sm:p-6 flex items-start justify-between border-b border-[#E5E5E5] dark:border-[#303030]">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#E53935]/15 border border-[#E53935]/30 flex items-center justify-center text-[#E53935] shrink-0 shadow-inner">
+            <div className="w-12 h-12 rounded-2xl bg-[#E10600]/10 dark:bg-[#E10600]/15 border border-[#E10600]/30 flex items-center justify-center text-[#E10600] shrink-0 shadow-inner">
               <BellRing className="w-6 h-6 animate-pulse" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white font-sans">
+                <h3 className="text-lg sm:text-xl font-black uppercase tracking-tight text-[#171717] dark:text-white font-sans">
                   Daily Workout Reminders
                 </h3>
                 {schedule.enabled && permission === "granted" && (
-                  <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded-full">
+                  <span className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded-full">
                     Active
                   </span>
                 )}
               </div>
-              <p className="text-xs text-neutral-400 mt-0.5">
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
                 Receive browser-based push alerts at your scheduled training times.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-[#18181D] transition cursor-pointer"
+            className="p-1.5 rounded-xl text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white hover:bg-[#E5E5E5] dark:hover:bg-[#1C1C1C] transition cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -237,14 +237,14 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
 
           {/* Permission Status Banner */}
           {permission === "granted" ? (
-            <div className="p-4 bg-emerald-950/30 border border-emerald-500/30 rounded-2xl flex items-center justify-between gap-3 text-white">
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 rounded-2xl flex items-center justify-between gap-3 text-[#171717] dark:text-white">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
                   <p className="text-xs font-bold">Browser Push Permission Granted</p>
-                  <p className="text-[11px] text-emerald-300">
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
                     Your browser will alert you at your scheduled workout time.
                   </p>
                 </div>
@@ -253,7 +253,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                 type="button"
                 onClick={handleToggleEnabled}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
-                  schedule.enabled ? "bg-emerald-600" : "bg-neutral-700"
+                  schedule.enabled ? "bg-emerald-600" : "bg-neutral-300 dark:bg-neutral-700"
                 }`}
               >
                 <span
@@ -264,15 +264,15 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
               </button>
             </div>
           ) : permission === "unsupported" ? (
-            <div className="p-4 bg-sky-950/30 border border-sky-500/30 rounded-2xl flex items-start gap-3 text-sky-200">
-              <Info className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
+            <div className="p-4 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-500/30 rounded-2xl flex items-start gap-3 text-sky-900 dark:text-sky-200">
+              <Info className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
               <div className="text-xs">
-                <p className="font-bold text-white">
+                <p className="font-bold text-[#171717] dark:text-white">
                   {isIOSDevice() && !isStandalonePWA()
                     ? "Add to iPhone Home Screen for Push Alerts"
                     : "Email Reminders Active"}
                 </p>
-                <p className="text-sky-300 mt-1 leading-relaxed">
+                <p className="text-sky-800 dark:text-sky-300 mt-1 leading-relaxed">
                   {isIOSDevice() && !isStandalonePWA()
                     ? "On iPhone/iPad (iOS 16.4+), tap the Safari Share button and choose \"Add to Home Screen\" to unlock native push alerts, or keep Email Notifications enabled below."
                     : "Browser push notifications are unavailable in this browser window. Automated Email Notifications remain active below."}
@@ -280,22 +280,22 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
               </div>
             </div>
           ) : permission === "denied" ? (
-            <div className="p-4 bg-[#E53935]/10 border border-[#E53935]/30 rounded-2xl flex items-start gap-3 text-rose-200">
-              <AlertCircle className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
+            <div className="p-4 bg-[#E10600]/10 border border-[#E10600]/30 rounded-2xl flex items-start gap-3 text-[#171717] dark:text-rose-200">
+              <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0 mt-0.5" />
               <div className="text-xs">
-                <p className="font-bold text-white">Notifications Blocked by Browser</p>
-                <p className="text-rose-300 mt-1 leading-relaxed">
+                <p className="font-bold text-[#171717] dark:text-white">Notifications Blocked by Browser</p>
+                <p className="text-[#666666] dark:text-rose-300 mt-1 leading-relaxed">
                   To receive daily workout reminders, tap the lock or site settings icon in your browser address bar and change <strong>Notifications</strong> to <strong>Allow</strong>.
                 </p>
               </div>
             </div>
           ) : (
-            <div className="p-4 bg-[#D4AF37]/10 border border-[#D4AF37]/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-neutral-200">
+            <div className="p-4 bg-amber-50 dark:bg-[#D4AF37]/10 border border-amber-300 dark:border-[#D4AF37]/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[#171717] dark:text-neutral-200">
               <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-[#F4D06F] shrink-0 mt-0.5" />
+                <AlertCircle className="w-5 h-5 text-[#B58F1D] dark:text-[#F4D06F] shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-xs font-bold text-white">Browser Permission Required</p>
-                  <p className="text-[11px] text-neutral-400 mt-0.5 leading-relaxed">
+                  <p className="text-xs font-bold text-[#171717] dark:text-white">Browser Permission Required</p>
+                  <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-0.5 leading-relaxed">
                     Allow notifications to receive daily popups for your training times even when browsing other tabs.
                   </p>
                 </div>
@@ -304,7 +304,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                 type="button"
                 onClick={handleRequestPermission}
                 disabled={isRequestingPermission}
-                className="px-4 py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition cursor-pointer shadow-xs shrink-0 flex items-center justify-center gap-1.5"
+                className="px-4 py-2 bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition cursor-pointer shadow-xs shrink-0 flex items-center justify-center gap-1.5"
               >
                 <Zap className="w-3.5 h-3.5" />
                 <span>{isRequestingPermission ? "Allowing..." : "Enable Push"}</span>
@@ -315,11 +315,11 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
           {/* Section 1: Scheduled Workout Time */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-mono font-black uppercase text-neutral-300 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#E53935]" />
+              <label className="text-xs font-mono font-black uppercase text-[#171717] dark:text-neutral-300 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#E10600]" />
                 <span>Scheduled Workout Time</span>
               </label>
-              <span className="text-xs font-mono font-bold text-[#F4D06F] bg-[#18181D] px-2.5 py-1 rounded-lg border border-neutral-800">
+              <span className="text-xs font-mono font-bold text-[#B58F1D] dark:text-[#F4D06F] bg-[#F7F7F7] dark:bg-[#141414] px-2.5 py-1 rounded-lg border border-[#E5E5E5] dark:border-[#303030]">
                 {formatTime12Hour(schedule.scheduledTime)}
               </span>
             </div>
@@ -330,7 +330,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                   type="time"
                   value={schedule.scheduledTime}
                   onChange={handleTimeChange}
-                  className="w-full px-4 py-3 bg-[#18181D] border border-neutral-700 rounded-xl text-sm font-mono font-bold text-white focus:outline-hidden focus:border-[#E53935] focus:ring-1 focus:ring-[#E53935]"
+                  className="w-full px-4 py-3 bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-xl text-sm font-mono font-bold text-[#171717] dark:text-white focus:outline-hidden focus:border-[#E10600] focus:ring-1 focus:ring-[#E10600]"
                 />
               </div>
 
@@ -345,8 +345,8 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                       onClick={() => handleSelectPreset(preset.time)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
                         isSelected
-                          ? "bg-[#E53935] text-white shadow-xs"
-                          : "bg-[#18181D] text-neutral-300 hover:bg-neutral-800 border border-neutral-800"
+                          ? "bg-[#E10600] text-white shadow-xs"
+                          : "bg-[#F7F7F7] dark:bg-[#141414] text-[#171717] dark:text-neutral-300 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 border border-[#E5E5E5] dark:border-[#303030]"
                       }`}
                     >
                       <span>{preset.label}</span>
@@ -359,7 +359,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
 
           {/* Section 2: Lead Time Alert */}
           <div className="space-y-3">
-            <label className="text-xs font-mono font-black uppercase text-neutral-300 flex items-center gap-2">
+            <label className="text-xs font-mono font-black uppercase text-[#171717] dark:text-neutral-300 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#D4AF37]" />
               <span>Reminder Timing</span>
             </label>
@@ -373,8 +373,8 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                     onClick={() => handleLeadTimeChange(opt.value)}
                     className={`p-2.5 rounded-xl text-xs font-bold border transition text-center cursor-pointer ${
                       isSelected
-                        ? "bg-[#E53935]/15 text-white border-[#E53935] ring-1 ring-[#E53935]"
-                        : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-700"
+                        ? "bg-[#E10600]/15 text-[#E10600] dark:text-white border-[#E10600] ring-1 ring-[#E10600]"
+                        : "bg-[#F7F7F7] dark:bg-[#141414] text-[#171717] dark:text-neutral-300 border-[#E5E5E5] dark:border-[#303030]"
                     }`}
                   >
                     {opt.label}
@@ -387,29 +387,29 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
           {/* Section 3: Active Workout Days */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-mono font-black uppercase text-neutral-300 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#E53935]" />
+              <label className="text-xs font-mono font-black uppercase text-[#171717] dark:text-neutral-300 flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-[#E10600]" />
                 <span>Active Workout Days</span>
               </label>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => handleSetQuickDays("all")}
-                  className="text-[10px] font-bold text-neutral-300 hover:text-white bg-[#18181D] border border-neutral-800 px-2 py-0.5 rounded-md cursor-pointer"
+                  className="text-[10px] font-bold text-[#666666] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] px-2 py-0.5 rounded-md cursor-pointer"
                 >
                   All
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetQuickDays("weekdays")}
-                  className="text-[10px] font-bold text-neutral-300 hover:text-white bg-[#18181D] border border-neutral-800 px-2 py-0.5 rounded-md cursor-pointer"
+                  className="text-[10px] font-bold text-[#666666] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] px-2 py-0.5 rounded-md cursor-pointer"
                 >
                   Mon-Fri
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSetQuickDays("weekends")}
-                  className="text-[10px] font-bold text-neutral-300 hover:text-white bg-[#18181D] border border-neutral-800 px-2 py-0.5 rounded-md cursor-pointer"
+                  className="text-[10px] font-bold text-[#666666] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] px-2 py-0.5 rounded-md cursor-pointer"
                 >
                   Sat-Sun
                 </button>
@@ -426,8 +426,8 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                     onClick={() => handleDayToggle(day.id)}
                     className={`py-3 px-1 rounded-xl text-center text-xs font-black transition cursor-pointer flex flex-col items-center gap-1 ${
                       isActive
-                        ? "bg-[#E53935] text-white shadow-xs"
-                        : "bg-[#18181D] text-neutral-400 hover:text-white border border-neutral-800"
+                        ? "bg-[#E10600] text-white shadow-xs"
+                        : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white border border-[#E5E5E5] dark:border-[#303030]"
                     }`}
                   >
                     <span>{day.label}</span>
@@ -443,19 +443,19 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
           </div>
 
           {/* Section 4: Chime Audio Toggle */}
-          <div className="p-4 bg-[#18181D] border border-neutral-800 rounded-2xl flex items-center justify-between gap-4">
+          <div className="p-4 bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={playWorkoutReminderChime}
                 title="Preview sound chime"
-                className="w-9 h-9 rounded-xl bg-[#121216] border border-neutral-700 text-neutral-300 hover:text-[#F4D06F] flex items-center justify-center shrink-0 cursor-pointer transition shadow-2xs"
+                className="w-9 h-9 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#666666] dark:text-neutral-300 hover:text-[#B58F1D] dark:hover:text-[#F4D06F] flex items-center justify-center shrink-0 cursor-pointer transition shadow-2xs"
               >
                 <Volume2 className="w-4 h-4" />
               </button>
               <div>
-                <p className="text-xs font-bold text-white">Audio Chime</p>
-                <p className="text-[11px] text-neutral-400">
+                <p className="text-xs font-bold text-[#171717] dark:text-white">Audio Chime</p>
+                <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD]">
                   Plays a high-frequency athletic audio chime alongside browser notification.
                 </p>
               </div>
@@ -465,25 +465,25 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
               onClick={handleToggleSound}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
                 schedule.soundEnabled
-                  ? "bg-[#E53935]/15 text-white border-[#E53935]/40"
-                  : "bg-[#121216] text-neutral-400 border-neutral-800"
+                  ? "bg-[#E10600]/15 text-[#E10600] dark:text-white border-[#E10600]/40"
+                  : "bg-white dark:bg-[#1C1C1C] text-[#666666] dark:text-neutral-400 border-[#E5E5E5] dark:border-[#303030]"
               }`}
             >
-              {schedule.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#E53935]" /> : <VolumeX className="w-3.5 h-3.5" />}
+              {schedule.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#E10600]" /> : <VolumeX className="w-3.5 h-3.5" />}
               <span>{schedule.soundEnabled ? "On" : "Muted"}</span>
             </button>
           </div>
 
           {/* Section 5: Direct Email Workout Dispatches */}
-          <div className="p-4 bg-[#18181D] border border-neutral-800 rounded-2xl space-y-3">
+          <div className="p-4 bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#121216] border border-neutral-700 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                  <Mail className="w-4 h-4 text-[#E53935]" />
+                <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white flex items-center justify-center shrink-0 shadow-2xs">
+                  <Mail className="w-4 h-4 text-[#E10600]" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">Direct Email Dispatches</p>
-                  <p className="text-[11px] text-neutral-400">
+                  <p className="text-xs font-bold text-[#171717] dark:text-white">Direct Email Dispatches</p>
+                  <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD]">
                     Deliver morning workout alerts directly to your personal email based on your program & tracking.
                   </p>
                 </div>
@@ -501,8 +501,8 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   schedule.emailNotificationsEnabled !== false
-                    ? "bg-[#E53935]/15 text-white border-[#E53935]/40"
-                    : "bg-[#121216] text-neutral-400 border-neutral-800"
+                    ? "bg-[#E10600]/15 text-[#E10600] dark:text-white border-[#E10600]/40"
+                    : "bg-white dark:bg-[#1C1C1C] text-[#666666] dark:text-neutral-400 border-[#E5E5E5] dark:border-[#303030]"
                 }`}
               >
                 <span>{schedule.emailNotificationsEnabled !== false ? "Enabled" : "Disabled"}</span>
@@ -510,7 +510,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
             </div>
 
             {schedule.emailNotificationsEnabled !== false && (
-              <div className="pt-2 border-t border-neutral-800 flex flex-col sm:flex-row items-center gap-2">
+              <div className="pt-2 border-t border-[#E5E5E5] dark:border-[#303030] flex flex-col sm:flex-row items-center gap-2">
                 <input
                   type="email"
                   placeholder="Enter email for daily workout dispatches"
@@ -519,7 +519,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                     const updated = { ...schedule, notificationEmail: e.target.value };
                     setSchedule(updated);
                   }}
-                  className="w-full text-xs px-3 py-2 bg-[#121216] border border-neutral-700 text-white placeholder-neutral-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E53935] font-sans"
+                  className="w-full text-xs px-3 py-2 bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white placeholder:text-[#666666] dark:placeholder:text-neutral-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E10600] font-sans"
                 />
                 <button
                   type="button"
@@ -529,7 +529,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
                     }
                     saveReminderSchedule(schedule, user?.uid);
                   }}
-                  className="w-full sm:w-auto px-3 py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white text-xs font-bold uppercase rounded-xl tracking-wider shrink-0 cursor-pointer"
+                  className="w-full sm:w-auto px-3 py-2 bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold uppercase rounded-xl tracking-wider shrink-0 cursor-pointer"
                 >
                   Save Email
                 </button>
@@ -538,16 +538,16 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
           </div>
 
           {/* Next Reminder Occurrence Display */}
-          <div className="p-4 bg-[#E53935]/10 border border-[#E53935]/25 rounded-2xl flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2.5 text-neutral-300 font-medium">
-              <Clock className="w-4 h-4 text-[#E53935] shrink-0" />
+          <div className="p-4 bg-[#E10600]/10 border border-[#E10600]/25 rounded-2xl flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5 text-[#171717] dark:text-neutral-300 font-medium">
+              <Clock className="w-4 h-4 text-[#E10600] shrink-0" />
               <div>
-                <span className="font-bold text-white">Next Reminder: </span>
+                <span className="font-bold text-[#171717] dark:text-white">Next Reminder: </span>
                 <span>{nextOccurrence.displaySummary}</span>
               </div>
             </div>
             {nextOccurrence.timeRemaining && (
-              <span className="font-mono font-bold text-[#F4D06F] bg-[#121216] px-2.5 py-1 rounded-lg border border-neutral-800 shrink-0">
+              <span className="font-mono font-bold text-[#B58F1D] dark:text-[#F4D06F] bg-white dark:bg-[#1C1C1C] px-2.5 py-1 rounded-lg border border-[#E5E5E5] dark:border-[#303030] shrink-0">
                 {nextOccurrence.timeRemaining}
               </span>
             )}
@@ -558,14 +558,14 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
             <div
               className={`p-3.5 rounded-xl text-xs flex items-start gap-2.5 ${
                 testResult.success
-                  ? "bg-emerald-950/30 text-emerald-200 border border-emerald-500/30"
-                  : "bg-[#D4AF37]/10 text-[#F4D06F] border border-[#D4AF37]/30"
+                  ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-500/30"
+                  : "bg-amber-50 dark:bg-[#D4AF37]/10 text-amber-800 dark:text-[#F4D06F] border border-amber-200 dark:border-[#D4AF37]/30"
               }`}
             >
               {testResult.success ? (
-                <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               ) : (
-                <Info className="w-4 h-4 text-[#F4D06F] shrink-0 mt-0.5" />
+                <Info className="w-4 h-4 text-[#B58F1D] dark:text-[#F4D06F] shrink-0 mt-0.5" />
               )}
               <p className="leading-relaxed">{testResult.message}</p>
             </div>
@@ -573,12 +573,12 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
         </div>
 
         {/* Footer Actions */}
-        <div className="p-5 sm:p-6 bg-[#0B0B0F] border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="p-5 sm:p-6 bg-[#F7F7F7] dark:bg-[#141414] border-t border-[#E5E5E5] dark:border-[#303030] flex flex-col sm:flex-row items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleSendTestNotification}
             disabled={isSendingTest}
-            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 text-xs font-bold uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white dark:bg-[#1C1C1C] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-neutral-200 text-xs font-bold uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
           >
             <Bell className="w-3.5 h-3.5 text-[#D4AF37]" />
             <span>{isSendingTest ? "Testing..." : "Send Test Push Alert"}</span>
@@ -588,14 +588,14 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-neutral-400 hover:text-white text-xs font-bold uppercase tracking-wider transition cursor-pointer"
+              className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white text-xs font-bold uppercase tracking-wider transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleManualSave}
-              className="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+              className="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
             >
               {saveSuccess ? (
                 <>

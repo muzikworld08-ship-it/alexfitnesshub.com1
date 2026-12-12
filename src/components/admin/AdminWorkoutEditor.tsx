@@ -654,25 +654,25 @@ export default function AdminWorkoutEditor() {
   };
 
   return (
-    <div id="admin_workout_editor_root" className="space-y-6 text-neutral-100">
+    <div id="admin_workout_editor_root" className="space-y-6 text-[#171717] dark:text-neutral-100">
       
-      {/* Command Control Header - AlexFitnessHub Dark Command Desk */}
-      <div className="bg-[#121216] rounded-3xl p-6 sm:p-7 border border-neutral-800 space-y-5">
+      {/* Command Control Header - AlexFitnessHub Command Desk */}
+      <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 sm:p-7 border border-[#E5E5E5] dark:border-neutral-800 space-y-5 shadow-xs">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 bg-red-950/60 text-red-400 text-[10px] font-mono font-black uppercase px-2.5 py-1 rounded-full border border-[#E53935]/40">
+              <span className="inline-flex items-center gap-1 bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400 text-[10px] font-mono font-black uppercase px-2.5 py-1 rounded-full border border-red-200 dark:border-[#E53935]/40">
                 <Dumbbell className="w-3 h-3 text-[#E53935]" />
                 Workout Management Desk
               </span>
-              <span className="text-xs font-mono font-bold tabular-nums text-neutral-300 bg-[#18181D] px-2.5 py-1 rounded-full border border-neutral-800">
+              <span className="text-xs font-mono font-bold tabular-nums text-[#525252] dark:text-neutral-300 bg-[#F7F7F7] dark:bg-[#18181D] px-2.5 py-1 rounded-full border border-[#E5E5E5] dark:border-neutral-800">
                 {filteredExercises.length} of {exercises.length} Exercises Loaded
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight font-sans">
+            <h2 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white uppercase tracking-tight font-sans">
               Exercise Catalog & Prescription Desk
             </h2>
-            <p className="text-xs text-neutral-400 max-w-2xl font-medium leading-relaxed">
+            <p className="text-xs text-[#525252] dark:text-neutral-400 max-w-2xl font-medium leading-relaxed">
               Configure authoritative workout targets, progressive overload prescriptions (sets × reps), difficulty ratings, and visual GIF demonstration media.
             </p>
           </div>
@@ -683,7 +683,7 @@ export default function AdminWorkoutEditor() {
               type="button"
               id="admin-add-exercise-btn"
               onClick={handleOpenAddModal}
-              className="w-full lg:w-auto bg-[#E53935] hover:bg-[#C62828] active:scale-95 text-white font-sans font-black uppercase tracking-wider text-xs px-6 py-3.5 rounded-2xl transition-all shadow-lg shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              className="w-full lg:w-auto min-h-[44px] bg-[#E53935] hover:bg-[#C62828] active:scale-95 text-white font-sans font-black uppercase tracking-wider text-xs px-6 py-3.5 rounded-2xl transition-all shadow-lg shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add New Exercise</span>
@@ -692,9 +692,9 @@ export default function AdminWorkoutEditor() {
         </div>
 
         {/* Secondary Audit, Cleaner & Optimization Action Bar */}
-        <div className="pt-4 border-t border-neutral-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-neutral-400 text-[11px] font-mono uppercase font-bold">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
+        <div className="pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[#525252] dark:text-neutral-400 text-[11px] font-mono uppercase font-bold">
+            <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-[#D4AF37]" />
             <span>Database Maintenance & Integrity Tools:</span>
           </div>
 
@@ -703,13 +703,13 @@ export default function AdminWorkoutEditor() {
               type="button"
               onClick={() => handleRunHomeAuditPurge(false)}
               disabled={isPurgingHome || isResettingPrograms}
-              className="w-full sm:w-auto bg-[#18181D] hover:bg-neutral-800 text-white border border-neutral-700 font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[40px] bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 text-[#171717] dark:text-white border border-[#D4D4D4] dark:border-neutral-700 font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
               title="Scan and delete any workouts categorized as 'home' that contain restricted equipment tags (barbell, dumbbell, machines)"
             >
               {isPurgingHome ? (
-                <RefreshCw className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-spin" />
               ) : (
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               )}
               <span>{isPurgingHome ? "Auditing Home..." : "Purge Restricted Home Workouts"}</span>
             </button>
@@ -718,13 +718,13 @@ export default function AdminWorkoutEditor() {
               type="button"
               onClick={handleRemoveFemaleFromAll}
               disabled={isUpdatingAudience || isPurgingHome || isResettingPrograms}
-              className="w-full sm:w-auto bg-[#18181D] hover:bg-neutral-800 text-white border border-neutral-700 font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[40px] bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 text-[#171717] dark:text-white border border-[#D4D4D4] dark:border-neutral-700 font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
               title="Set all workouts to Unisex and remove female-only tags allowing admin to manage all workouts universally"
             >
               {isUpdatingAudience ? (
-                <RefreshCw className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 animate-spin" />
               ) : (
-                <Users className="w-3.5 h-3.5 text-cyan-400" />
+                <Users className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
               )}
               <span>{isUpdatingAudience ? "Removing Female Tags..." : "Remove Female Tag From All"}</span>
             </button>
@@ -733,7 +733,7 @@ export default function AdminWorkoutEditor() {
               type="button"
               onClick={() => handleResetAndCleanAllPrograms(false)}
               disabled={isResettingPrograms || isPurgingHome}
-              className="w-full sm:w-auto bg-amber-600 hover:bg-amber-500 text-white font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[40px] bg-amber-600 hover:bg-amber-500 text-white font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0 disabled:opacity-50"
               title="One-Click Auto Clean: on back & biceps day removes chest or leg drills; limits daily workouts to 10 max"
             >
               <RotateCcw className={`w-3.5 h-3.5 ${isResettingPrograms ? "animate-spin" : ""}`} />
@@ -746,10 +746,10 @@ export default function AdminWorkoutEditor() {
                 setIsArchiveModalOpen(true);
                 loadArchivedExercises();
               }}
-              className="w-full sm:w-auto bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-700 font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              className="w-full sm:w-auto min-h-[40px] bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 border border-[#D4D4D4] dark:border-neutral-700 font-sans font-black uppercase tracking-wider text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
               title="View soft-deleted archived exercises and restore them back to the catalog"
             >
-              <Trash2 className="w-3.5 h-3.5 text-neutral-400" />
+              <Trash2 className="w-3.5 h-3.5 text-[#525252] dark:text-neutral-400" />
               <span>Archived / Deleted</span>
             </button>
           </div>
@@ -757,15 +757,15 @@ export default function AdminWorkoutEditor() {
 
         {/* Inline Confirmation Prompt for Maintenance Actions */}
         {pendingMaintenanceAction && (
-          <div className="p-4 rounded-2xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
+          <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
             <div className="space-y-1">
-              <p className="font-black uppercase tracking-wide flex items-center gap-1.5 text-amber-300">
-                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <p className="font-black uppercase tracking-wide flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 {pendingMaintenanceAction === "purge_home"
                   ? "Confirm Home Workout Equipment Integrity Audit"
                   : "Confirm One-Click Reset & Auto-Clean All Program Days"}
               </p>
-              <p className="text-[11px] text-amber-200/80 leading-relaxed">
+              <p className="text-[11px] text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
                 {pendingMaintenanceAction === "purge_home"
                   ? "Scans workouts categorized as 'home' and deletes any containing restricted equipment tags (barbell, dumbbell)."
                   : "Scans every program split day to remove mismatched body-part drills and enforce a strict 10-drill daily cap."}
@@ -779,14 +779,14 @@ export default function AdminWorkoutEditor() {
                     ? handleRunHomeAuditPurge(true)
                     : handleResetAndCleanAllPrograms(true)
                 }
-                className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black uppercase tracking-wider text-[11px] cursor-pointer"
+                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black uppercase tracking-wider text-[11px] cursor-pointer"
               >
                 Confirm & Run
               </button>
               <button
                 type="button"
                 onClick={() => setPendingMaintenanceAction(null)}
-                className="px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-700 text-neutral-200 font-bold text-[11px] hover:bg-neutral-800 cursor-pointer"
+                className="min-h-[38px] px-3 py-2 rounded-xl bg-white dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 font-bold text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
               >
                 Cancel
               </button>
@@ -797,7 +797,7 @@ export default function AdminWorkoutEditor() {
 
       {/* Cloud Persistence Error Banner */}
       {cloudErrorMsg && (
-        <div className="p-4 rounded-2xl bg-red-950/70 border border-[#E53935]/50 text-red-200 text-xs font-bold flex items-center justify-between gap-3 animate-fade-in">
+        <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-[#E53935]/50 text-red-800 dark:text-red-200 text-xs font-bold flex items-center justify-between gap-3 animate-fade-in">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0" />
             <span>{cloudErrorMsg}</span>
@@ -805,7 +805,7 @@ export default function AdminWorkoutEditor() {
           <button
             type="button"
             onClick={() => setCloudErrorMsg(null)}
-            className="text-red-300 hover:text-white text-xs px-2 py-0.5 rounded bg-red-900/40 cursor-pointer"
+            className="text-red-700 dark:text-red-300 hover:text-red-900 dark:hover:text-white text-xs px-2.5 py-1 rounded bg-red-100 dark:bg-red-900/40 cursor-pointer"
           >
             Dismiss
           </button>
@@ -814,15 +814,15 @@ export default function AdminWorkoutEditor() {
 
       {/* Audience Notice Banner */}
       {audienceNotice && (
-        <div className="p-4 rounded-2xl bg-cyan-950/60 border border-cyan-500/40 text-cyan-200 text-xs font-bold flex items-center justify-between gap-3 animate-fade-in">
+        <div className="p-4 rounded-2xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-500/40 text-cyan-800 dark:text-cyan-200 text-xs font-bold flex items-center justify-between gap-3 animate-fade-in">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-cyan-400 shrink-0" />
+            <Users className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
             <span>{audienceNotice}</span>
           </div>
           <button 
             type="button" 
             onClick={() => setAudienceNotice(null)} 
-            className="text-cyan-300 hover:text-white text-xs px-2 py-0.5 rounded bg-cyan-900/40 cursor-pointer"
+            className="text-cyan-700 dark:text-cyan-300 hover:text-cyan-900 dark:hover:text-white text-xs px-2.5 py-1 rounded bg-cyan-100 dark:bg-cyan-900/40 cursor-pointer"
           >
             Dismiss
           </button>
@@ -830,15 +830,15 @@ export default function AdminWorkoutEditor() {
       )}
 
       {/* Sub-Desk Navigation Switcher */}
-      <div className="flex items-center justify-between gap-3 border-b border-neutral-800 pb-3 flex-wrap">
+      <div className="flex items-center justify-between gap-3 border-b border-[#E5E5E5] dark:border-neutral-800 pb-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setAdminWorkoutSubTab("catalog")}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border ${
+            className={`min-h-[42px] px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border ${
               adminWorkoutSubTab === "catalog"
                 ? "bg-[#E53935] text-white border-[#E53935]"
-                : "bg-[#121216] text-neutral-300 border-neutral-800 hover:bg-[#18181D] hover:text-white"
+                : "bg-white dark:bg-[#121216] text-[#171717] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-[#F7F7F7] dark:hover:bg-[#18181D]"
             }`}
           >
             <Dumbbell className={`w-4 h-4 ${adminWorkoutSubTab === "catalog" ? "text-white" : "text-[#E53935]"}`} />
@@ -853,15 +853,15 @@ export default function AdminWorkoutEditor() {
           <button
             type="button"
             onClick={() => setAdminWorkoutSubTab("schedules")}
-            className={`px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border ${
+            className={`min-h-[42px] px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer border ${
               adminWorkoutSubTab === "schedules"
                 ? "bg-[#E53935] text-white border-[#E53935]"
-                : "bg-[#121216] text-neutral-300 border-neutral-800 hover:bg-[#18181D] hover:text-white"
+                : "bg-white dark:bg-[#121216] text-[#171717] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-[#F7F7F7] dark:hover:bg-[#18181D]"
             }`}
           >
-            <Repeat className={`w-4 h-4 ${adminWorkoutSubTab === "schedules" ? "text-white" : "text-[#F4D06F]"}`} />
+            <Repeat className={`w-4 h-4 ${adminWorkoutSubTab === "schedules" ? "text-white" : "text-amber-600 dark:text-[#F4D06F]"}`} />
             <span>Program Schedules & Vertical Split Architect</span>
-            <span className="text-[10px] bg-[#D4AF37]/20 text-[#F4D06F] border border-[#D4AF37]/40 px-2 py-0.5 rounded-full font-mono font-bold">
+            <span className="text-[10px] bg-amber-100 dark:bg-[#D4AF37]/20 text-amber-800 dark:text-[#F4D06F] border border-amber-300 dark:border-[#D4AF37]/40 px-2 py-0.5 rounded-full font-mono font-bold">
               All Programs
             </span>
           </button>
@@ -871,7 +871,7 @@ export default function AdminWorkoutEditor() {
         <button
           type="button"
           onClick={handleOpenAddModal}
-          className="px-4 py-2 bg-[#18181D] hover:bg-neutral-800 text-[#F4D06F] border border-[#D4AF37]/40 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+          className="min-h-[40px] px-4 py-2 bg-white dark:bg-[#18181D] hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 text-amber-700 dark:text-[#F4D06F] border border-amber-300 dark:border-[#D4AF37]/40 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
           title="Add a new custom exercise"
         >
           <Plus className="w-3.5 h-3.5 text-[#E53935] stroke-[2.5]" />
@@ -890,18 +890,18 @@ export default function AdminWorkoutEditor() {
       {adminWorkoutSubTab === "catalog" && (
         <>
           {/* Filter and View Layout Controls */}
-          <div className="bg-[#121216] rounded-3xl p-5 border border-neutral-800 space-y-4">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl p-5 border border-[#E5E5E5] dark:border-neutral-800 space-y-4 shadow-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           
           {/* Search Box */}
           <div className="relative sm:col-span-2 lg:col-span-3">
-            <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#737373] dark:text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search by exercise name, target muscle, or ID..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#18181D] border border-neutral-800 rounded-xl pl-9 pr-3 py-2.5 text-xs font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-all"
+              className="w-full min-h-[42px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl pl-9 pr-3 py-2.5 text-xs font-bold text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-all"
             />
           </div>
 
@@ -910,11 +910,11 @@ export default function AdminWorkoutEditor() {
             <select
               value={selectedProgram}
               onChange={(e) => setSelectedProgram(e.target.value)}
-              className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+              className="w-full min-h-[42px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
             >
-              <option value="All">Program: All Programs</option>
+              <option value="All" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Program: All Programs</option>
               {availableProgramOptions.map(p => (
-                <option key={p} value={p}>Program: {p}</option>
+                <option key={p} value={p} className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Program: {p}</option>
               ))}
             </select>
           </div>
@@ -924,10 +924,10 @@ export default function AdminWorkoutEditor() {
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+              className="w-full min-h-[42px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
             >
               {CATEGORIES.map(cat => (
-                <option key={cat} value={cat}>Category: {cat}</option>
+                <option key={cat} value={cat} className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Category: {cat}</option>
               ))}
             </select>
           </div>
@@ -937,12 +937,12 @@ export default function AdminWorkoutEditor() {
             <select
               value={audienceFilter}
               onChange={(e) => setAudienceFilter(e.target.value as any)}
-              className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+              className="w-full min-h-[42px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
             >
-              <option value="All">Audience: All ({exercises.length})</option>
-              <option value="Unisex">Audience: 👥 Unisex ({catalogCounts.unisex})</option>
-              <option value="Men">Audience: ⚡ Men ({catalogCounts.men})</option>
-              <option value="Women">Audience: 🌸 Women ({catalogCounts.women})</option>
+              <option value="All" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Audience: All ({exercises.length})</option>
+              <option value="Unisex" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Audience: 👥 Unisex ({catalogCounts.unisex})</option>
+              <option value="Men" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Audience: ⚡ Men ({catalogCounts.men})</option>
+              <option value="Women" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Audience: 🌸 Women ({catalogCounts.women})</option>
             </select>
           </div>
 
@@ -951,10 +951,10 @@ export default function AdminWorkoutEditor() {
             <select
               value={selectedDifficulty}
               onChange={(e) => setSelectedDifficulty(e.target.value)}
-              className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-2 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+              className="w-full min-h-[42px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-2 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
             >
               {DIFFICULTIES.map(diff => (
-                <option key={diff} value={diff}>{diff}</option>
+                <option key={diff} value={diff} className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">{diff}</option>
               ))}
             </select>
           </div>
@@ -964,21 +964,21 @@ export default function AdminWorkoutEditor() {
             <select
               value={premiumFilter}
               onChange={(e) => setPremiumFilter(e.target.value as any)}
-              className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+              className="w-full min-h-[42px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-3 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
             >
-              <option value="All">Tier: All</option>
-              <option value="Premium">Tier: Premium ({catalogCounts.premium})</option>
-              <option value="Free">Tier: Free ({catalogCounts.free})</option>
+              <option value="All" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Tier: All</option>
+              <option value="Premium" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Tier: Premium ({catalogCounts.premium})</option>
+              <option value="Free" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Tier: Free ({catalogCounts.free})</option>
             </select>
           </div>
 
         </div>
 
         {/* View Switcher & Result Stats Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-neutral-800 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E5E5E5] dark:border-neutral-800 text-xs">
           <div className="flex items-center gap-3">
-            <span className="text-neutral-400 font-medium tabular-nums">
-              Showing <strong className="text-white font-bold">{displayedExercises.length}</strong> of <strong className="text-white font-bold">{filteredExercises.length}</strong> matched ({exercises.length} total)
+            <span className="text-[#525252] dark:text-neutral-400 font-medium tabular-nums">
+              Showing <strong className="text-[#171717] dark:text-white font-bold">{displayedExercises.length}</strong> of <strong className="text-[#171717] dark:text-white font-bold">{filteredExercises.length}</strong> matched ({exercises.length} total)
             </span>
             {searchQuery && (
               <button 
@@ -990,23 +990,23 @@ export default function AdminWorkoutEditor() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-auto">
+          <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
             {/* Sort Dropdown */}
-            <div className="flex items-center gap-1.5 bg-[#18181D] border border-neutral-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-neutral-300">
-              <span className="text-[10px] font-mono uppercase text-neutral-500">Sort:</span>
+            <div className="flex items-center gap-1.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#525252] dark:text-neutral-300">
+              <span className="text-[10px] font-mono uppercase text-[#737373] dark:text-neutral-500">Sort:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="bg-transparent border-none text-xs font-bold text-white focus:outline-none cursor-pointer"
+                className="bg-transparent border-none text-xs font-bold text-[#171717] dark:text-white focus:outline-none cursor-pointer"
               >
-                <option value="name" className="bg-[#18181D] text-white">Name (A-Z)</option>
-                <option value="category" className="bg-[#18181D] text-white">Category</option>
-                <option value="difficulty" className="bg-[#18181D] text-white">Difficulty</option>
-                <option value="customMedia" className="bg-[#18181D] text-white">Custom Media First</option>
+                <option value="name" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Name (A-Z)</option>
+                <option value="category" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Category</option>
+                <option value="difficulty" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Difficulty</option>
+                <option value="customMedia" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Custom Media First</option>
               </select>
               <button
                 onClick={() => setSortOrder(prev => prev === "asc" ? "desc" : "asc")}
-                className="p-1 text-neutral-400 hover:text-white cursor-pointer"
+                className="p-1 text-[#525252] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white cursor-pointer"
                 title={`Toggle sort order (Currently ${sortOrder.toUpperCase()})`}
               >
                 <ArrowUpDown className="w-3.5 h-3.5" />
@@ -1014,13 +1014,13 @@ export default function AdminWorkoutEditor() {
             </div>
 
             {/* Layout Mode Toggle */}
-            <div className="flex bg-[#18181D] p-1 rounded-xl border border-neutral-800">
+            <div className="flex bg-[#F7F7F7] dark:bg-[#18181D] p-1 rounded-xl border border-[#D4D4D4] dark:border-neutral-800">
               <button
                 onClick={() => setViewMode("table")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                   viewMode === "table"
                     ? "bg-[#E53935] text-white"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[#525252] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                 }`}
                 title="Table Layout"
               >
@@ -1030,10 +1030,10 @@ export default function AdminWorkoutEditor() {
 
               <button
                 onClick={() => setViewMode("grid")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                   viewMode === "grid"
                     ? "bg-[#E53935] text-white"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[#525252] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                 }`}
                 title="Grid Layout"
               >
@@ -1046,7 +1046,7 @@ export default function AdminWorkoutEditor() {
             <button
               type="button"
               onClick={handleOpenAddModal}
-              className="bg-[#E53935] hover:bg-[#C62828] active:scale-95 text-white text-xs font-black uppercase tracking-wider px-3.5 py-1.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[38px] bg-[#E53935] hover:bg-[#C62828] active:scale-95 text-white text-xs font-black uppercase tracking-wider px-3.5 py-1.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
               title="Add New Exercise to Catalog"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1057,17 +1057,17 @@ export default function AdminWorkoutEditor() {
       </div>
 
       {/* =========================================================================
-          TABLE VIEW: AlexFitnessHub Dark Data Desk
+          TABLE VIEW: AlexFitnessHub Data Desk
           ========================================================================= */}
       {viewMode === "table" && (
-        <div className="bg-[#121216] rounded-3xl border border-neutral-800 overflow-hidden">
-          <div className="sm:hidden px-4 py-2.5 bg-[#18181D] border-b border-neutral-800 text-[11px] font-mono text-neutral-400 flex items-center justify-between">
+        <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden shadow-xs">
+          <div className="sm:hidden px-4 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] border-b border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-mono text-[#525252] dark:text-neutral-400 flex items-center justify-between">
             <span>← Scroll horizontally to see full workout row</span>
             <span>Edit / Delete at far right →</span>
           </div>
           <div className="overflow-x-auto overflow-y-auto max-h-[750px] scrollbar-thin">
             <table className="w-full min-w-[780px] text-left border-collapse text-xs">
-              <thead className="bg-[#18181D] text-[10px] uppercase font-mono tracking-wider text-neutral-400 border-b border-neutral-800 sticky top-0 z-10">
+              <thead className="bg-[#F7F7F7] dark:bg-[#18181D] text-[10px] uppercase font-mono tracking-wider text-[#525252] dark:text-neutral-400 border-b border-[#E5E5E5] dark:border-neutral-800 sticky top-0 z-10">
                 <tr>
                   <th className="py-3.5 px-4 font-bold">#</th>
                   <th className="py-3.5 px-4 font-bold">Exercise & Media</th>
@@ -1079,17 +1079,17 @@ export default function AdminWorkoutEditor() {
                   <th className="py-3.5 px-4 font-bold text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800/80">
+              <tbody className="divide-y divide-[#E5E5E5] dark:divide-neutral-800/80">
                 {filteredExercises.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-16 text-center text-neutral-400 space-y-2">
-                      <Dumbbell className="w-8 h-8 text-neutral-600 mx-auto mb-2" />
-                      <p className="font-bold text-white text-sm">No exercises matched your query.</p>
-                      <p className="text-xs text-neutral-500 mt-1">Try clearing filters, search keywords, or add a new exercise directly.</p>
+                    <td colSpan={8} className="py-16 text-center text-[#525252] dark:text-neutral-400 space-y-2">
+                      <Dumbbell className="w-8 h-8 text-[#737373] dark:text-neutral-600 mx-auto mb-2" />
+                      <p className="font-bold text-[#171717] dark:text-white text-sm">No exercises matched your query.</p>
+                      <p className="text-xs text-[#737373] dark:text-neutral-500 mt-1">Try clearing filters, search keywords, or add a new exercise directly.</p>
                       <button
                         type="button"
                         onClick={handleOpenAddModal}
-                        className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs uppercase tracking-wider rounded-xl transition cursor-pointer"
+                        className="mt-3 min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs uppercase tracking-wider rounded-xl transition cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                         <span>Add New Exercise</span>
@@ -1103,19 +1103,19 @@ export default function AdminWorkoutEditor() {
                     return (
                       <tr 
                         key={exercise.id} 
-                        className={`hover:bg-[#18181D]/70 transition-colors ${
-                          isQuickEditing ? "bg-red-950/20" : ""
+                        className={`hover:bg-[#F7F7F7] dark:hover:bg-[#18181D]/70 transition-colors ${
+                          isQuickEditing ? "bg-red-50/70 dark:bg-red-950/20" : ""
                         }`}
                       >
                         {/* Index */}
-                        <td className="py-3 px-4 font-mono tabular-nums text-[11px] text-neutral-500">
+                        <td className="py-3 px-4 font-mono tabular-nums text-[11px] text-[#737373] dark:text-neutral-500">
                           {index + 1}
                         </td>
 
                         {/* Exercise & Thumbnail */}
                         <td className="py-3 px-4 min-w-[240px]">
                           <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#111] shrink-0 border border-neutral-800 relative group">
+                            <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#111] shrink-0 border border-[#D4D4D4] dark:border-neutral-800 relative group">
                               <UnifiedExerciseMedia
                                 exerciseId={exercise.id}
                                 exerciseName={exercise.name}
@@ -1132,14 +1132,14 @@ export default function AdminWorkoutEditor() {
                                   type="text"
                                   value={quickName}
                                   onChange={(e) => setQuickName(e.target.value)}
-                                  className="w-full bg-[#18181D] border border-[#E53935] rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none"
+                                  className="w-full bg-white dark:bg-[#18181D] border border-[#E53935] rounded-lg px-2 py-1 text-xs font-bold text-[#171717] dark:text-white focus:outline-none"
                                 />
                               ) : (
                                 <>
-                                  <h4 className="font-extrabold text-xs sm:text-sm text-white truncate leading-snug">
+                                  <h4 className="font-extrabold text-xs sm:text-sm text-[#171717] dark:text-white truncate leading-snug">
                                     {exercise.name}
                                   </h4>
-                                  <span className="text-[10px] font-mono text-neutral-500 truncate block">
+                                  <span className="text-[10px] font-mono text-[#737373] dark:text-neutral-500 truncate block">
                                     ID: {exercise.id}
                                   </span>
                                 </>
@@ -1155,22 +1155,22 @@ export default function AdminWorkoutEditor() {
                             onChange={(e) => handleSetAudience(exercise, e.target.value as any)}
                             className={`px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer ${
                               exercise.genderSuitability === "Women"
-                                ? "bg-rose-950/60 text-rose-300 border-rose-500/30"
+                                ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30"
                                 : exercise.genderSuitability === "Men"
-                                ? "bg-amber-950/60 text-amber-300 border-amber-500/30"
-                                : "bg-[#18181D] text-neutral-300 border-neutral-700"
+                                ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30"
+                                : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#525252] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700"
                             }`}
                             title="Set workout target audience"
                           >
-                            <option value="Unisex" className="bg-[#18181D] text-white">👥 Unisex</option>
-                            <option value="Men" className="bg-[#18181D] text-white">⚡ Men</option>
-                            <option value="Women" className="bg-[#18181D] text-white">🌸 Women</option>
+                            <option value="Unisex" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">👥 Unisex</option>
+                            <option value="Men" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">⚡ Men</option>
+                            <option value="Women" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">🌸 Women</option>
                           </select>
                           {exercise.genderSuitability === "Women" && (
                             <button
                               type="button"
                               onClick={() => handleSetAudience(exercise, "Unisex")}
-                              className="text-[9px] text-cyan-400 hover:text-cyan-300 underline block mt-1 font-medium cursor-pointer"
+                              className="text-[9px] text-cyan-700 dark:text-cyan-400 hover:text-cyan-900 dark:hover:text-cyan-300 underline block mt-1 font-medium cursor-pointer"
                               title="Make this workout unisex"
                             >
                               Remove Female
@@ -1180,21 +1180,21 @@ export default function AdminWorkoutEditor() {
 
                         {/* Category & Muscle & Program Assignments */}
                         <td className="py-3 px-4 min-w-[160px]">
-                          <span className="inline-block px-2 py-0.5 rounded-md bg-[#18181D] border border-neutral-700 text-neutral-200 font-bold text-[10px]">
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 font-bold text-[10px]">
                             {exercise.category}
                           </span>
-                          <div className="text-[10px] text-neutral-400 font-medium truncate mt-0.5">
+                          <div className="text-[10px] text-[#525252] dark:text-neutral-400 font-medium truncate mt-0.5">
                             {exercise.muscleGroups?.slice(0, 2).join(", ") || exercise.bodyPart || "Core"}
                           </div>
                           {exercise.programAssignments && exercise.programAssignments.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {exercise.programAssignments.slice(0, 2).map((prog, pIdx) => (
-                                <span key={pIdx} className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-red-950/60 text-red-300 border border-[#E53935]/30 truncate max-w-[140px]" title={prog}>
+                                <span key={pIdx} className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-[#E53935]/30 truncate max-w-[140px]" title={prog}>
                                   {prog}
                                 </span>
                               ))}
                               {exercise.programAssignments.length > 2 && (
-                                <span className="text-[9px] font-mono text-neutral-500">+{exercise.programAssignments.length - 2}</span>
+                                <span className="text-[9px] font-mono text-[#737373] dark:text-neutral-500">+{exercise.programAssignments.length - 2}</span>
                               )}
                             </div>
                           )}
@@ -1209,24 +1209,24 @@ export default function AdminWorkoutEditor() {
                                 value={quickSets}
                                 onChange={(e) => setQuickSets(e.target.value)}
                                 placeholder="Sets"
-                                className="w-16 bg-[#18181D] border border-[#E53935] rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none"
+                                className="w-16 bg-white dark:bg-[#18181D] border border-[#E53935] rounded-lg px-2 py-1 text-xs font-bold text-[#171717] dark:text-white focus:outline-none"
                               />
-                              <span className="text-neutral-500">×</span>
+                              <span className="text-[#737373] dark:text-neutral-500">×</span>
                               <input
                                 type="text"
                                 value={quickReps}
                                 onChange={(e) => setQuickReps(e.target.value)}
                                 placeholder="Reps"
-                                className="w-20 bg-[#18181D] border border-[#E53935] rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none"
+                                className="w-20 bg-white dark:bg-[#18181D] border border-[#E53935] rounded-lg px-2 py-1 text-xs font-bold text-[#171717] dark:text-white focus:outline-none"
                               />
                             </div>
                           ) : (
                             <div className="flex items-center gap-2">
-                              <span className="px-2 py-1 rounded-lg bg-[#18181D] border border-neutral-800 text-white font-black text-[11px] font-mono tabular-nums">
+                              <span className="px-2 py-1 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white font-black text-[11px] font-mono tabular-nums">
                                 {exercise.recommendedSets || "3-4"} Sets
                               </span>
-                              <span className="text-neutral-500 font-mono text-xs">×</span>
-                              <span className="px-2 py-1 rounded-lg bg-red-950/60 border border-[#E53935]/30 text-red-300 font-black text-[11px] font-mono tabular-nums">
+                              <span className="text-[#737373] dark:text-neutral-500 font-mono text-xs">×</span>
+                              <span className="px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-[#E53935]/30 text-red-700 dark:text-red-300 font-black text-[11px] font-mono tabular-nums">
                                 {exercise.recommendedReps || "10-12"} Reps
                               </span>
                             </div>
@@ -1236,15 +1236,15 @@ export default function AdminWorkoutEditor() {
                         {/* Difficulty & Tier */}
                         <td className="py-3 px-4 min-w-[140px]">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-md bg-[#18181D] border border-neutral-800 text-neutral-300 text-[10px] font-mono font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#525252] dark:text-neutral-300 text-[10px] font-mono font-bold">
                               {exercise.difficulty || "Intermediate"}
                             </span>
                             {exercise.isPremium ? (
-                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-amber-950/60 border border-[#D4AF37]/40 text-[#F4D06F] text-[10px] font-black uppercase">
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-[#D4AF37]/40 text-amber-800 dark:text-[#F4D06F] text-[10px] font-black uppercase">
                                 <Sparkles className="w-2.5 h-2.5" /> Premium
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold uppercase">
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold uppercase">
                                 Free
                               </span>
                             )}
@@ -1254,11 +1254,11 @@ export default function AdminWorkoutEditor() {
                         {/* Media Status */}
                         <td className="py-3 px-4 min-w-[120px]">
                           {exercise.customMediaUrl ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-500/30">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Custom
+                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-500/30">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Custom
                             </span>
                           ) : (
-                            <span className="text-[10px] font-mono text-neutral-400 bg-[#18181D] px-2 py-0.5 rounded-md border border-neutral-800">
+                            <span className="text-[10px] font-mono text-[#525252] dark:text-neutral-400 bg-[#F7F7F7] dark:bg-[#18181D] px-2 py-0.5 rounded-md border border-[#E5E5E5] dark:border-neutral-800">
                               Standard
                             </span>
                           )}
@@ -1271,13 +1271,13 @@ export default function AdminWorkoutEditor() {
                               <button
                                 onClick={() => handleSaveQuickEdit(exercise.id)}
                                 disabled={isSavingQuick}
-                                className="px-2.5 py-1.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-lg font-bold text-[11px] flex items-center gap-1 cursor-pointer transition"
+                                className="min-h-[34px] px-2.5 py-1.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-lg font-bold text-[11px] flex items-center gap-1 cursor-pointer transition"
                               >
                                 <Save className="w-3 h-3" /> Save
                               </button>
                               <button
                                 onClick={() => setQuickEditId(null)}
-                                className="px-2.5 py-1.5 bg-[#18181D] hover:bg-neutral-800 text-neutral-300 border border-neutral-700 rounded-lg font-bold text-[11px] cursor-pointer transition"
+                                className="min-h-[34px] px-2.5 py-1.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-300 border border-[#D4D4D4] dark:border-neutral-700 rounded-lg font-bold text-[11px] cursor-pointer transition"
                               >
                                 Cancel
                               </button>
@@ -1286,14 +1286,14 @@ export default function AdminWorkoutEditor() {
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 onClick={() => handleStartQuickEdit(exercise)}
-                                className="p-1.5 text-neutral-400 hover:text-white hover:bg-[#18181D] rounded-lg transition cursor-pointer"
+                                className="min-h-[34px] min-w-[34px] p-1.5 text-[#525252] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] rounded-lg transition cursor-pointer flex items-center justify-center"
                                 title="Quick Edit Sets & Reps"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => handleOpenEdit(exercise)}
-                                className="px-2.5 py-1.5 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer"
+                                className="min-h-[34px] px-2.5 py-1.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white text-[11px] font-bold rounded-xl transition cursor-pointer"
                                 title="Full Workout Configuration"
                               >
                                 Edit All
@@ -1310,7 +1310,7 @@ export default function AdminWorkoutEditor() {
                                     reps: exercise.recommendedReps
                                   });
                                 }}
-                                className="p-1.5 text-neutral-500 hover:text-[#E53935] hover:bg-red-950/40 rounded-lg transition cursor-pointer"
+                                className="min-h-[34px] min-w-[34px] p-1.5 text-[#737373] dark:text-neutral-500 hover:text-[#E53935] hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition cursor-pointer flex items-center justify-center"
                                 title="Delete Exercise"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1326,14 +1326,14 @@ export default function AdminWorkoutEditor() {
             </table>
           </div>
           {filteredExercises.length > visibleCount && (
-            <div className="p-4 bg-[#18181D] border-t border-neutral-800 flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-neutral-400 tabular-nums">
+            <div className="p-4 bg-[#F7F7F7] dark:bg-[#18181D] border-t border-[#E5E5E5] dark:border-neutral-800 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-medium text-[#525252] dark:text-neutral-400 tabular-nums">
                 Showing {displayedExercises.length} of {filteredExercises.length} workouts
               </span>
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + 30)}
-                className="px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider cursor-pointer transition"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider cursor-pointer transition"
               >
                 Load More Workouts ({filteredExercises.length - visibleCount} remaining)
               </button>
@@ -1354,7 +1354,7 @@ export default function AdminWorkoutEditor() {
             return (
               <div
                 key={exercise.id}
-                className="bg-[#121216] rounded-3xl border border-neutral-800 overflow-hidden hover:border-neutral-700 transition-all flex flex-col justify-between"
+                className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden hover:border-[#D4D4D4] dark:hover:border-neutral-700 transition-all flex flex-col justify-between shadow-xs"
               >
                 {/* Media Header */}
                 <div>
@@ -1389,35 +1389,35 @@ export default function AdminWorkoutEditor() {
                   {/* Body Details */}
                   <div className="p-4 space-y-3">
                     {isQuickEditing ? (
-                      <div className="space-y-2 bg-[#18181D] p-3 rounded-2xl border border-[#E53935]/40">
+                      <div className="space-y-2 bg-[#F7F7F7] dark:bg-[#18181D] p-3 rounded-2xl border border-[#E53935]/40">
                         <div>
-                          <label className="block text-[9px] font-black uppercase text-neutral-400">Exercise Name</label>
+                          <label className="block text-[9px] font-black uppercase text-[#525252] dark:text-neutral-400">Exercise Name</label>
                           <input
                             type="text"
                             value={quickName}
                             onChange={(e) => setQuickName(e.target.value)}
-                            className="w-full bg-[#121216] border border-neutral-700 rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                            className="w-full bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 rounded-lg px-2 py-1 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="block text-[9px] font-black uppercase text-neutral-400">Sets</label>
+                            <label className="block text-[9px] font-black uppercase text-[#525252] dark:text-neutral-400">Sets</label>
                             <input
                               type="text"
                               value={quickSets}
                               onChange={(e) => setQuickSets(e.target.value)}
                               placeholder="e.g. 3-4"
-                              className="w-full bg-[#121216] border border-neutral-700 rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 rounded-lg px-2 py-1 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[9px] font-black uppercase text-neutral-400">Reps</label>
+                            <label className="block text-[9px] font-black uppercase text-[#525252] dark:text-neutral-400">Reps</label>
                             <input
                               type="text"
                               value={quickReps}
                               onChange={(e) => setQuickReps(e.target.value)}
                               placeholder="e.g. 10-12"
-                              className="w-full bg-[#121216] border border-neutral-700 rounded-lg px-2 py-1 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 rounded-lg px-2 py-1 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                         </div>
@@ -1431,7 +1431,7 @@ export default function AdminWorkoutEditor() {
                           </button>
                           <button
                             onClick={() => setQuickEditId(null)}
-                            className="px-3 bg-[#121216] hover:bg-neutral-800 border border-neutral-700 text-neutral-300 font-bold text-[11px] py-1.5 rounded-lg cursor-pointer"
+                            className="px-3 bg-white dark:bg-[#121216] hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-300 font-bold text-[11px] py-1.5 rounded-lg cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -1439,18 +1439,18 @@ export default function AdminWorkoutEditor() {
                       </div>
                     ) : (
                       <div>
-                        <h3 className="font-black text-sm text-white leading-snug line-clamp-1">
+                        <h3 className="font-black text-sm text-[#171717] dark:text-white leading-snug line-clamp-1">
                           {exercise.name}
                         </h3>
 
                         {/* Prescriptions Tiles */}
                         <div className="mt-2.5 grid grid-cols-2 gap-2 text-center">
-                          <div className="bg-[#18181D] p-2 rounded-xl border border-neutral-800">
-                            <span className="block text-[8px] font-mono uppercase font-bold text-neutral-500">Target Sets</span>
-                            <span className="block text-xs font-black text-white tabular-nums">{exercise.recommendedSets || "3-4"} Sets</span>
+                          <div className="bg-[#F7F7F7] dark:bg-[#18181D] p-2 rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                            <span className="block text-[8px] font-mono uppercase font-bold text-[#737373] dark:text-neutral-500">Target Sets</span>
+                            <span className="block text-xs font-black text-[#171717] dark:text-white tabular-nums">{exercise.recommendedSets || "3-4"} Sets</span>
                           </div>
-                          <div className="bg-[#18181D] p-2 rounded-xl border border-neutral-800">
-                            <span className="block text-[8px] font-mono uppercase font-bold text-neutral-500">Target Reps</span>
+                          <div className="bg-[#F7F7F7] dark:bg-[#18181D] p-2 rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                            <span className="block text-[8px] font-mono uppercase font-bold text-[#737373] dark:text-neutral-500">Target Reps</span>
                             <span className="block text-xs font-black text-[#E53935] tabular-nums">{exercise.recommendedReps || "10-12"} Reps</span>
                           </div>
                         </div>
@@ -1459,7 +1459,7 @@ export default function AdminWorkoutEditor() {
                         <div className="mt-2.5 flex items-center justify-between gap-1 flex-wrap">
                           <div className="flex flex-wrap gap-1">
                             {exercise.muscleGroups?.slice(0, 2).map((m, i) => (
-                              <span key={i} className="text-[9px] font-bold text-neutral-300 bg-[#18181D] border border-neutral-800 px-2 py-0.5 rounded-md">
+                              <span key={i} className="text-[9px] font-bold text-[#525252] dark:text-neutral-300 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 px-2 py-0.5 rounded-md">
                                 {m}
                               </span>
                             ))}
@@ -1471,22 +1471,22 @@ export default function AdminWorkoutEditor() {
                               onChange={(e) => handleSetAudience(exercise, e.target.value as any)}
                               className={`px-2 py-0.5 rounded-full border text-[9px] font-mono font-bold uppercase transition-colors cursor-pointer ${
                                 exercise.genderSuitability === "Women"
-                                  ? "bg-rose-950/60 text-rose-300 border-rose-500/30"
+                                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30"
                                   : exercise.genderSuitability === "Men"
-                                  ? "bg-amber-950/60 text-amber-300 border-amber-500/30"
-                                  : "bg-[#18181D] text-neutral-300 border-neutral-700"
+                                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30"
+                                  : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#525252] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700"
                               }`}
                               title="Set workout target audience"
                             >
-                              <option value="Unisex" className="bg-[#18181D] text-white">👥 Unisex</option>
-                              <option value="Men" className="bg-[#18181D] text-white">⚡ Men</option>
-                              <option value="Women" className="bg-[#18181D] text-white">🌸 Women</option>
+                              <option value="Unisex" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">👥 Unisex</option>
+                              <option value="Men" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">⚡ Men</option>
+                              <option value="Women" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">🌸 Women</option>
                             </select>
                             {exercise.genderSuitability === "Women" && (
                               <button
                                 type="button"
                                 onClick={() => handleSetAudience(exercise, "Unisex")}
-                                className="text-[8px] text-cyan-400 hover:text-cyan-300 underline font-medium cursor-pointer"
+                                className="text-[8px] text-cyan-700 dark:text-cyan-400 hover:text-cyan-900 dark:hover:text-cyan-300 underline font-medium cursor-pointer"
                                 title="Remove female tag"
                               >
                                 Unisex
@@ -1500,10 +1500,10 @@ export default function AdminWorkoutEditor() {
                 </div>
 
                 {/* Footer Controls */}
-                <div className="p-3.5 pt-2.5 border-t border-neutral-800 flex items-center justify-between gap-2 mt-2">
+                <div className="p-3.5 pt-2.5 border-t border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-2 mt-2">
                   <button
                     onClick={() => handleStartQuickEdit(exercise)}
-                    className="text-[11px] font-bold text-neutral-300 hover:text-white bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition cursor-pointer"
+                    className="min-h-[34px] text-[11px] font-bold text-[#525252] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-800 px-2.5 py-1.5 rounded-xl flex items-center gap-1 transition cursor-pointer"
                   >
                     <Edit3 className="w-3 h-3" /> Quick Edit
                   </button>
@@ -1511,7 +1511,7 @@ export default function AdminWorkoutEditor() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleOpenEdit(exercise)}
-                      className="bg-[#E53935] hover:bg-[#C62828] text-white text-[11px] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 transition cursor-pointer"
+                      className="min-h-[34px] bg-[#E53935] hover:bg-[#C62828] text-white text-[11px] font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 transition cursor-pointer"
                     >
                       Edit All
                     </button>
@@ -1527,7 +1527,7 @@ export default function AdminWorkoutEditor() {
                           reps: exercise.recommendedReps
                         });
                       }}
-                      className="text-neutral-500 hover:text-[#E53935] p-1.5 rounded-xl hover:bg-red-950/40 transition cursor-pointer"
+                      className="min-h-[34px] min-w-[34px] text-[#737373] dark:text-neutral-500 hover:text-[#E53935] p-1.5 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer flex items-center justify-center"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1542,7 +1542,7 @@ export default function AdminWorkoutEditor() {
             <button
               type="button"
               onClick={() => setVisibleCount((prev) => prev + 30)}
-              className="px-5 py-2.5 rounded-2xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition"
+              className="min-h-[42px] px-5 py-2.5 rounded-2xl bg-white dark:bg-[#18181D] hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white text-xs font-black uppercase tracking-wider cursor-pointer transition"
             >
               Load More Workouts ({filteredExercises.length - visibleCount} remaining)
             </button>
@@ -1557,61 +1557,61 @@ export default function AdminWorkoutEditor() {
           FULL EDIT MODAL
           ========================================================================= */}
       {editingExercise && (
-        <div className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl max-w-2xl w-full p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto text-left text-neutral-100">
+        <div className="fixed inset-0 z-[80] bg-black/75 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl max-w-2xl w-full p-5 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto text-left text-[#171717] dark:text-neutral-100">
             
-            <div className="flex justify-between items-center border-b border-neutral-800 pb-4">
+            <div className="flex justify-between items-center border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
               <div>
                 <span className="text-[10px] font-mono font-black uppercase text-[#E53935] tracking-wider">Exercise Customizer</span>
-                <h3 className="text-xl font-black text-white uppercase">Edit Workout Details</h3>
+                <h3 className="text-xl font-black text-[#171717] dark:text-white uppercase">Edit Workout Details</h3>
               </div>
               <button
                 onClick={() => setEditingExercise(null)}
-                className="text-neutral-400 hover:text-white hover:bg-[#18181D] p-2 rounded-xl cursor-pointer transition"
+                className="text-neutral-500 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl cursor-pointer transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {editSuccessMsg && (
-              <div className="p-3 bg-emerald-950/60 border border-emerald-500/30 rounded-xl text-emerald-300 text-xs font-bold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" /> {editSuccessMsg}
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> {editSuccessMsg}
               </div>
             )}
 
             <div className="space-y-4">
               {/* Workout Name */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Workout Name *</label>
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Workout Name *</label>
                 <input
                   type="text"
                   value={editForm.name || ""}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   placeholder="e.g., Incline Dumbbell Press"
-                  className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                  className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               {/* Sets and Reps */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Recommended Sets *</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Recommended Sets *</label>
                   <input
                     type="text"
                     value={editForm.recommendedSets || ""}
                     onChange={(e) => setEditForm({ ...editForm, recommendedSets: e.target.value })}
                     placeholder="e.g., 3-4 Sets"
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Recommended Reps *</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Recommended Reps *</label>
                   <input
                     type="text"
                     value={editForm.recommendedReps || ""}
                     onChange={(e) => setEditForm({ ...editForm, recommendedReps: e.target.value })}
                     placeholder="e.g., 8-12 Reps or 45s"
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
               </div>
@@ -1619,7 +1619,7 @@ export default function AdminWorkoutEditor() {
               {/* Category, Difficulty & Estimated Duration */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Category</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Category</label>
                   <select
                     value={editForm.category || "Gym Workouts"}
                     onChange={(e) => {
@@ -1629,10 +1629,10 @@ export default function AdminWorkoutEditor() {
                       if (cat === "Triceps" && !updatedMuscles.includes("Triceps")) updatedMuscles.push("Triceps");
                       setEditForm({ ...editForm, category: cat, muscleGroups: updatedMuscles });
                     }}
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
                   >
                     {CATEGORIES.filter(c => c !== "All").map(cat => (
-                      <option key={cat} value={cat} className="bg-[#18181D] text-white">{cat}</option>
+                      <option key={cat} value={cat} className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">{cat}</option>
                     ))}
                   </select>
                   <div className="flex flex-wrap gap-1 mt-1.5">
@@ -1647,10 +1647,10 @@ export default function AdminWorkoutEditor() {
                           }
                           setEditForm({ ...editForm, category: quickCat, muscleGroups: updatedMuscles });
                         }}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
                           editForm.category === quickCat
                             ? "bg-[#E53935] text-white border-[#E53935]"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {quickCat}
@@ -1659,33 +1659,33 @@ export default function AdminWorkoutEditor() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Difficulty</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Difficulty</label>
                   <select
                     value={editForm.difficulty || "Intermediate"}
                     onChange={(e) => setEditForm({ ...editForm, difficulty: e.target.value as any })}
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
                   >
-                    <option value="Beginner" className="bg-[#18181D] text-white">Beginner</option>
-                    <option value="Intermediate" className="bg-[#18181D] text-white">Intermediate</option>
-                    <option value="Advanced" className="bg-[#18181D] text-white">Advanced</option>
+                    <option value="Beginner" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Beginner</option>
+                    <option value="Intermediate" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Intermediate</option>
+                    <option value="Advanced" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Advanced</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Duration (Mins)</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Duration (Mins)</label>
                   <input
                     type="number"
                     min="1"
                     max="120"
                     value={editForm.durationMinutes || 10}
                     onChange={(e) => setEditForm({ ...editForm, durationMinutes: parseInt(e.target.value) || 10 })}
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
               </div>
 
               {/* Location Suitability (Gym vs Home) */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Training Facility Suitability</label>
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Training Facility Suitability</label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["Gym", "Home", "Both"] as const).map(loc => {
                     const isSelected = (editForm.locationSuitability || "Gym") === loc;
@@ -1694,10 +1694,10 @@ export default function AdminWorkoutEditor() {
                         key={loc}
                         type="button"
                         onClick={() => setEditForm({ ...editForm, locationSuitability: loc })}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                           isSelected
                             ? "bg-[#E53935] text-white border-[#E53935]"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {loc === "Both" ? "Gym & Home (Both)" : loc}
@@ -1709,7 +1709,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Muscle Groups Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Target Muscle Groups <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -1726,10 +1726,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedMuscles, muscle];
                           setEditForm({ ...editForm, muscleGroups: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-[#E53935] text-white border-[#E53935]"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {muscle}
@@ -1741,7 +1741,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Equipment Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Equipment Required <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -1758,10 +1758,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedEq, eq];
                           setEditForm({ ...editForm, equipment: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-blue-600 text-white border-blue-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {eq}
@@ -1772,17 +1772,17 @@ export default function AdminWorkoutEditor() {
               </div>
 
               {/* Audience & Gender Suitability */}
-              <div className="p-4 bg-[#18181D] rounded-2xl border border-neutral-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-black uppercase text-white">
+              <div className="p-4 bg-[#F7F7F7] dark:bg-[#18181D] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="block text-xs font-black uppercase text-[#171717] dark:text-white">
                     Workout Target Audience (Admin Controlled)
                   </label>
-                  <span className="text-[10px] font-mono text-neutral-400 font-bold">
+                  <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 font-bold">
                     Defaults to Unisex / Universal
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1793,10 +1793,10 @@ export default function AdminWorkoutEditor() {
                         programAssignments: (editForm.programAssignments || []).filter(p => !p.toLowerCase().includes("women"))
                       });
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
                       editForm.genderSuitability === "Unisex" || (!editForm.genderSuitability && (!editForm.womenCategories || editForm.womenCategories.length === 0))
                         ? "bg-[#E53935] text-white border-[#E53935]"
-                        : "bg-[#121216] text-neutral-300 border-neutral-700 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                     }`}
                   >
                     <Users className="w-3.5 h-3.5" />
@@ -1813,10 +1813,10 @@ export default function AdminWorkoutEditor() {
                         programAssignments: (editForm.programAssignments || []).filter(p => !p.toLowerCase().includes("women"))
                       });
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
                       editForm.genderSuitability === "Men"
                         ? "bg-amber-600 text-white border-amber-500"
-                        : "bg-[#121216] text-neutral-300 border-neutral-700 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                     }`}
                   >
                     <Flame className="w-3.5 h-3.5" />
@@ -1835,10 +1835,10 @@ export default function AdminWorkoutEditor() {
                         programAssignments: hasWomen ? progs : [...progs, "Women Confidence Program (180 Days)"]
                       });
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
                       editForm.genderSuitability === "Women" || (editForm.womenCategories && editForm.womenCategories.length > 0)
                         ? "bg-rose-600 text-white border-rose-500"
-                        : "bg-[#121216] text-neutral-300 border-neutral-700 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                     }`}
                   >
                     <Heart className="w-3.5 h-3.5" />
@@ -1852,8 +1852,8 @@ export default function AdminWorkoutEditor() {
                   const matched = STRONG_MEN_EXERCISE_BLOCKLIST.find(b => probe.includes(b));
                   if (matched && (editForm.genderSuitability === "Women" || (editForm.womenCategories && editForm.womenCategories.length > 0))) {
                     return (
-                      <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                      <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>
                           <strong>Women's Program Exclusion Notice:</strong> This exercise name contains '<strong>{matched}</strong>' (heavy bodybuilding movement). The Women Confidence Program engine strictly excludes this movement.
                         </span>
@@ -1866,7 +1866,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Program Assignments */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Program Category Inclusions <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -1883,10 +1883,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedProgs, prog];
                           setEditForm({ ...editForm, programAssignments: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-amber-600 text-white border-amber-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {prog}
@@ -1898,7 +1898,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Women's Categories Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Women's Workout Focus <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -1915,10 +1915,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedWCats, wCat];
                           setEditForm({ ...editForm, womenCategories: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-rose-600 text-white border-rose-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {wCat}
@@ -1930,7 +1930,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Goal Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Target Goals <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -1947,10 +1947,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedGoals, goal];
                           setEditForm({ ...editForm, goals: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-emerald-600 text-white border-emerald-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {goal}
@@ -1961,11 +1961,11 @@ export default function AdminWorkoutEditor() {
               </div>
 
               {/* Media Preview & Upload */}
-              <div className="space-y-2 bg-[#18181D] p-4 rounded-2xl border border-neutral-800">
-                <label className="block text-xs font-black uppercase text-neutral-300">Workout Image / Video</label>
+              <div className="space-y-2 bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300">Workout Image / Video</label>
                 
                 <div className="flex items-center gap-4">
-                  <div className="w-24 h-24 rounded-2xl bg-[#111] overflow-hidden shrink-0 relative border border-neutral-800">
+                  <div className="w-24 h-24 rounded-2xl bg-[#111] overflow-hidden shrink-0 relative border border-neutral-300 dark:border-neutral-800">
                     <UnifiedExerciseMedia
                       exerciseId={editingExercise?.id}
                       exerciseName={editForm.name || editingExercise?.name || "Preview"}
@@ -1976,19 +1976,19 @@ export default function AdminWorkoutEditor() {
                     />
                   </div>
 
-                  <div className="space-y-2 flex-1">
+                  <div className="space-y-2 flex-1 min-w-0">
                     <input
                       type="text"
                       placeholder="Paste Image/GIF/Video URL"
                       value={editForm.customMediaUrl || ""}
                       onChange={(e) => setEditForm({ ...editForm, customMediaUrl: e.target.value })}
-                      className={`w-full bg-[#121216] border rounded-xl px-3 py-2 text-xs font-bold text-white placeholder-neutral-500 focus:outline-none ${
-                        editModalDuplicateGifMatch ? "border-[#E53935]" : "border-neutral-700 focus:border-[#E53935]"
+                      className={`w-full min-h-[40px] bg-white dark:bg-[#121216] border rounded-xl px-3 py-2 text-xs font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none ${
+                        editModalDuplicateGifMatch ? "border-[#E53935]" : "border-[#D4D4D4] dark:border-neutral-700 focus:border-[#E53935]"
                       }`}
                     />
                     
-                    <label className="inline-flex items-center gap-1.5 bg-[#121216] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer transition">
-                      <ImageIcon className="w-3.5 h-3.5 text-[#F4D06F]" />
+                    <label className="inline-flex items-center gap-1.5 min-h-[40px] bg-white dark:bg-[#121216] hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer transition">
+                      <ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-[#F4D06F]" />
                       Upload from Device
                       <input 
                         type="file" 
@@ -2001,10 +2001,10 @@ export default function AdminWorkoutEditor() {
                 </div>
 
                 {editModalDuplicateGifMatch && (
-                  <div className="mt-2 p-3 bg-red-950/60 border border-[#E53935]/40 rounded-xl text-xs text-red-200 flex items-start gap-2">
+                  <div className="mt-2 p-3 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-[#E53935]/40 rounded-xl text-xs text-red-800 dark:text-red-200 flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
                     <div>
-                      <strong className="font-bold text-red-300">Duplicate Workout GIF:</strong> This GIF already belongs to &quot;{editModalDuplicateGifMatch.name}&quot; ({editModalDuplicateGifMatch.category}). Each workout must have a unique GIF.
+                      <strong className="font-bold text-red-700 dark:text-red-300">Duplicate Workout GIF:</strong> This GIF already belongs to &quot;{editModalDuplicateGifMatch.name}&quot; ({editModalDuplicateGifMatch.category}). Each workout must have a unique GIF.
                     </div>
                   </div>
                 )}
@@ -2014,11 +2014,11 @@ export default function AdminWorkoutEditor() {
               {(() => {
                 const editFormInstructions = clampFormInstructionsInput(editForm.formInstructions || "");
                 return (
-                  <div className="space-y-2 bg-[#18181D] p-4 rounded-2xl border border-neutral-800">
+                  <div className="space-y-2 bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="edit-modal-form-instructions"
-                        className="block text-xs font-black uppercase tracking-wide text-white"
+                        className="block text-xs font-black uppercase tracking-wide text-[#171717] dark:text-white"
                       >
                         {FORM_INSTRUCTIONS_LABEL}
                       </label>
@@ -2027,8 +2027,8 @@ export default function AdminWorkoutEditor() {
                           editFormInstructions.length >= FORM_INSTRUCTIONS_MAX_LENGTH
                             ? "text-[#E53935]"
                             : editFormInstructions.length >= 175
-                            ? "text-[#F4D06F]"
-                            : "text-neutral-400"
+                            ? "text-amber-600 dark:text-[#F4D06F]"
+                            : "text-neutral-500 dark:text-neutral-400"
                         }`}
                       >
                         {formatFormInstructionsCounter(editFormInstructions)}
@@ -2046,17 +2046,17 @@ export default function AdminWorkoutEditor() {
                           formInstructions: clampFormInstructionsInput(e.target.value)
                         })
                       }
-                      className="w-full bg-[#121216] border border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935] resize-none leading-relaxed"
+                      className="w-full bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#171717] dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935] resize-none leading-relaxed"
                     />
                   </div>
                 );
               })()}
 
               {/* Premium Tier Toggle */}
-              <div className="flex items-center justify-between p-4 bg-[#18181D] rounded-2xl border border-neutral-800">
+              <div className="flex items-center justify-between p-4 bg-[#F7F7F7] dark:bg-[#18181D] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
                 <div>
-                  <span className="block text-xs font-black uppercase text-white">Premium Workout Lock</span>
-                  <span className="block text-[11px] text-neutral-400">Requires active athlete membership to unlock</span>
+                  <span className="block text-xs font-black uppercase text-[#171717] dark:text-white">Premium Workout Lock</span>
+                  <span className="block text-[11px] text-neutral-600 dark:text-neutral-400">Requires active athlete membership to unlock</span>
                 </div>
                 <input
                   type="checkbox"
@@ -2068,7 +2068,7 @@ export default function AdminWorkoutEditor() {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-neutral-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => {
@@ -2083,7 +2083,7 @@ export default function AdminWorkoutEditor() {
                   });
                   setEditingExercise(null);
                 }}
-                className="px-4 py-2.5 rounded-xl bg-red-950/60 hover:bg-red-900/60 text-red-300 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer border border-[#E53935]/40"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer border border-red-200 dark:border-[#E53935]/40"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete Workout
@@ -2093,7 +2093,7 @@ export default function AdminWorkoutEditor() {
                 <button
                   type="button"
                   onClick={() => setEditingExercise(null)}
-                  className="px-5 py-2.5 rounded-xl bg-[#18181D] border border-neutral-700 text-neutral-300 font-bold text-xs hover:bg-neutral-800 hover:text-white cursor-pointer"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold text-xs hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -2101,7 +2101,7 @@ export default function AdminWorkoutEditor() {
                   type="button"
                   onClick={handleSaveEdit}
                   disabled={isSavingEdit}
-                  className="bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-6 py-2.5 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
+                  className="min-h-[44px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-6 py-2.5 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
                 >
                   {isSavingEdit ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -2121,17 +2121,17 @@ export default function AdminWorkoutEditor() {
           ADD NEW WORKOUT MODAL
           ========================================================================= */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#121216] rounded-3xl border border-neutral-800 shadow-2xl max-w-2xl w-full p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto text-left text-neutral-100">
+        <div className="fixed inset-0 z-[80] bg-black/75 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl max-w-2xl w-full p-5 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto text-left text-[#171717] dark:text-neutral-100">
             
-            <div className="flex justify-between items-center border-b border-neutral-800 pb-4">
+            <div className="flex justify-between items-center border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
               <div>
                 <span className="text-[10px] font-mono font-black uppercase text-[#E53935] tracking-wider">New Exercise</span>
-                <h3 className="text-xl font-black text-white uppercase">Create Workout</h3>
+                <h3 className="text-xl font-black text-[#171717] dark:text-white uppercase">Create Workout</h3>
               </div>
               <button
                 onClick={handleCloseAddModal}
-                className="text-neutral-400 hover:text-white hover:bg-[#18181D] p-2 rounded-xl cursor-pointer transition"
+                className="text-neutral-500 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl cursor-pointer transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2141,37 +2141,37 @@ export default function AdminWorkoutEditor() {
               {/* Workout Name */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-black uppercase text-neutral-300">Workout Name *</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300">Workout Name *</label>
                 </div>
                 <input
                   type="text"
                   value={newWorkout.name || ""}
                   onChange={(e) => setNewWorkout({ ...newWorkout, name: e.target.value })}
                   placeholder="e.g., Bulgarian Split Squats"
-                  className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition"
+                  className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition"
                 />
               </div>
 
               {/* Sets and Reps */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Recommended Sets *</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Recommended Sets *</label>
                   <input
                     type="text"
                     value={newWorkout.recommendedSets || "3-4"}
                     onChange={(e) => setNewWorkout({ ...newWorkout, recommendedSets: e.target.value })}
                     placeholder="e.g., 3-4 Sets"
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Recommended Reps *</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Recommended Reps *</label>
                   <input
                     type="text"
                     value={newWorkout.recommendedReps || "10-12"}
                     onChange={(e) => setNewWorkout({ ...newWorkout, recommendedReps: e.target.value })}
                     placeholder="e.g., 10-12 Reps"
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
               </div>
@@ -2179,7 +2179,7 @@ export default function AdminWorkoutEditor() {
               {/* Category, Difficulty & Duration */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Category *</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Category *</label>
                   <select
                     value={newWorkout.category || "Gym Workouts"}
                     onChange={(e) => {
@@ -2189,10 +2189,10 @@ export default function AdminWorkoutEditor() {
                       if (cat === "Triceps" && !updatedMuscles.includes("Triceps")) updatedMuscles.push("Triceps");
                       setNewWorkout({ ...newWorkout, category: cat, muscleGroups: updatedMuscles });
                     }}
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
                   >
                     {CATEGORIES.filter(c => c !== "All").map(cat => (
-                      <option key={cat} value={cat} className="bg-[#18181D] text-white">{cat}</option>
+                      <option key={cat} value={cat} className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">{cat}</option>
                     ))}
                   </select>
                   <div className="flex flex-wrap gap-1 mt-1.5">
@@ -2207,10 +2207,10 @@ export default function AdminWorkoutEditor() {
                           }
                           setNewWorkout({ ...newWorkout, category: quickCat, muscleGroups: updatedMuscles });
                         }}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
                           newWorkout.category === quickCat
                             ? "bg-[#E53935] text-white border-[#E53935]"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {quickCat}
@@ -2219,33 +2219,33 @@ export default function AdminWorkoutEditor() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Difficulty</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Difficulty</label>
                   <select
                     value={newWorkout.difficulty || "Intermediate"}
                     onChange={(e) => setNewWorkout({ ...newWorkout, difficulty: e.target.value as any })}
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935] cursor-pointer"
                   >
-                    <option value="Beginner" className="bg-[#18181D] text-white">Beginner</option>
-                    <option value="Intermediate" className="bg-[#18181D] text-white">Intermediate</option>
-                    <option value="Advanced" className="bg-[#18181D] text-white">Advanced</option>
+                    <option value="Beginner" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Beginner</option>
+                    <option value="Intermediate" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Intermediate</option>
+                    <option value="Advanced" className="bg-white dark:bg-[#18181D] text-[#171717] dark:text-white">Advanced</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Duration (Mins)</label>
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Duration (Mins)</label>
                   <input
                     type="number"
                     min="1"
                     max="120"
                     value={newWorkout.durationMinutes || 10}
                     onChange={(e) => setNewWorkout({ ...newWorkout, durationMinutes: parseInt(e.target.value) || 10 })}
-                    className="w-full bg-[#18181D] border border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl px-4 py-2.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
               </div>
 
               {/* Location Suitability (Gym vs Home) */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">Training Facility Suitability</label>
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">Training Facility Suitability</label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["Gym", "Home", "Both"] as const).map(loc => {
                     const isSelected = (newWorkout.locationSuitability || "Gym") === loc;
@@ -2254,10 +2254,10 @@ export default function AdminWorkoutEditor() {
                         key={loc}
                         type="button"
                         onClick={() => setNewWorkout({ ...newWorkout, locationSuitability: loc })}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                           isSelected
                             ? "bg-[#E53935] text-white border-[#E53935]"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {loc === "Both" ? "Gym & Home (Both)" : loc}
@@ -2269,7 +2269,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Muscle Groups Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Target Muscle Groups <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2286,10 +2286,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedMuscles, muscle];
                           setNewWorkout({ ...newWorkout, muscleGroups: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-[#E53935] text-white border-[#E53935]"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {muscle}
@@ -2301,7 +2301,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Equipment Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Equipment Required <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2318,10 +2318,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedEq, eq];
                           setNewWorkout({ ...newWorkout, equipment: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-blue-600 text-white border-blue-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {eq}
@@ -2332,17 +2332,17 @@ export default function AdminWorkoutEditor() {
               </div>
 
               {/* Audience & Gender Suitability */}
-              <div className="p-4 bg-[#18181D] rounded-2xl border border-neutral-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-black uppercase text-white">
+              <div className="p-4 bg-[#F7F7F7] dark:bg-[#18181D] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="block text-xs font-black uppercase text-[#171717] dark:text-white">
                     Workout Target Audience (Admin Controlled)
                   </label>
-                  <span className="text-[10px] font-mono text-neutral-400 font-bold">
+                  <span className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 font-bold">
                     Defaults to Unisex / Universal
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -2353,10 +2353,10 @@ export default function AdminWorkoutEditor() {
                         programAssignments: (newWorkout.programAssignments || []).filter(p => !p.toLowerCase().includes("women"))
                       });
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
                       newWorkout.genderSuitability === "Unisex" || (!newWorkout.genderSuitability && (!newWorkout.womenCategories || newWorkout.womenCategories.length === 0))
                         ? "bg-[#E53935] text-white border-[#E53935]"
-                        : "bg-[#121216] text-neutral-300 border-neutral-700 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                     }`}
                   >
                     <Users className="w-3.5 h-3.5" />
@@ -2373,10 +2373,10 @@ export default function AdminWorkoutEditor() {
                         programAssignments: (newWorkout.programAssignments || []).filter(p => !p.toLowerCase().includes("women"))
                       });
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
                       newWorkout.genderSuitability === "Men"
                         ? "bg-amber-600 text-white border-amber-500"
-                        : "bg-[#121216] text-neutral-300 border-neutral-700 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                     }`}
                   >
                     <Dumbbell className="w-3.5 h-3.5" />
@@ -2395,10 +2395,10 @@ export default function AdminWorkoutEditor() {
                         programAssignments: hasWomen ? progs : [...progs, "Women Confidence Program (180 Days)"]
                       });
                     }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
                       newWorkout.genderSuitability === "Women" || (newWorkout.womenCategories && newWorkout.womenCategories.length > 0)
                         ? "bg-rose-600 text-white border-rose-500"
-                        : "bg-[#121216] text-neutral-300 border-neutral-700 hover:bg-neutral-800"
+                        : "bg-white dark:bg-[#121216] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
                     }`}
                   >
                     <Heart className="w-3.5 h-3.5" />
@@ -2409,7 +2409,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Program Assignments */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Program Category Inclusions <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2426,10 +2426,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedProgs, prog];
                           setNewWorkout({ ...newWorkout, programAssignments: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-amber-600 text-white border-amber-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {prog}
@@ -2441,7 +2441,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Women's Categories Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Women's Workout Focus <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2458,10 +2458,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedWCats, wCat];
                           setNewWorkout({ ...newWorkout, womenCategories: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-rose-600 text-white border-rose-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {wCat}
@@ -2473,7 +2473,7 @@ export default function AdminWorkoutEditor() {
 
               {/* Goal Assignment */}
               <div>
-                <label className="block text-xs font-black uppercase text-neutral-300 mb-1.5">
+                <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300 mb-1.5">
                   Target Goals <span className="text-[10px] text-neutral-500 font-normal font-mono">(Multi-Select)</span>
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2490,10 +2490,10 @@ export default function AdminWorkoutEditor() {
                             : [...selectedGoals, goal];
                           setNewWorkout({ ...newWorkout, goals: updated });
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
                             ? "bg-emerald-600 text-white border-emerald-500"
-                            : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:bg-neutral-800 hover:text-white"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-neutral-700 dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         {goal}
@@ -2504,11 +2504,11 @@ export default function AdminWorkoutEditor() {
               </div>
 
               {/* Image / GIF / Video */}
-              <div className="space-y-2 bg-[#18181D] p-4 rounded-2xl border border-neutral-800">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-black uppercase text-neutral-300">Workout Image / GIF URL</label>
+              <div className="space-y-2 bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="block text-xs font-black uppercase text-neutral-700 dark:text-neutral-300">Workout Image / GIF URL</label>
                   {newModalDuplicateGifMatch && (
-                    <span className="text-[11px] font-bold text-red-300 bg-red-950/60 border border-[#E53935]/40 px-2 py-0.5 rounded-md flex items-center gap-1">
+                    <span className="text-[11px] font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-[#E53935]/40 px-2 py-0.5 rounded-md flex items-center gap-1">
                       <AlertCircle className="w-3 h-3 text-[#E53935]" />
                       GIF Already Exists
                     </span>
@@ -2516,7 +2516,7 @@ export default function AdminWorkoutEditor() {
                 </div>
                 
                 <div className="flex items-center gap-4">
-                  <div className="w-24 h-24 rounded-2xl bg-[#111] overflow-hidden shrink-0 relative border border-neutral-800">
+                  <div className="w-24 h-24 rounded-2xl bg-[#111] overflow-hidden shrink-0 relative border border-neutral-300 dark:border-neutral-800">
                     <UnifiedExerciseMedia
                       exerciseName={newWorkout.name || "New Workout Preview"}
                       mediaUrl={newMediaInput || newWorkout.customMediaUrl}
@@ -2526,19 +2526,19 @@ export default function AdminWorkoutEditor() {
                     />
                   </div>
 
-                  <div className="space-y-2 flex-1">
+                  <div className="space-y-2 flex-1 min-w-0">
                     <input
                       type="text"
                       placeholder="Paste unique Image or GIF URL"
                       value={newMediaInput}
                       onChange={(e) => setNewMediaInput(e.target.value)}
-                      className={`w-full bg-[#121216] border rounded-xl px-3 py-2 text-xs font-bold text-white placeholder-neutral-500 focus:outline-none ${
-                        newModalDuplicateGifMatch ? "border-[#E53935]" : "border-neutral-700 focus:border-[#E53935]"
+                      className={`w-full min-h-[40px] bg-white dark:bg-[#121216] border rounded-xl px-3 py-2 text-xs font-bold text-[#171717] dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none ${
+                        newModalDuplicateGifMatch ? "border-[#E53935]" : "border-[#D4D4D4] dark:border-neutral-700 focus:border-[#E53935]"
                       }`}
                     />
                     
-                    <label className="inline-flex items-center gap-1.5 bg-[#121216] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer transition">
-                      <ImageIcon className="w-3.5 h-3.5 text-[#F4D06F]" />
+                    <label className="inline-flex items-center gap-1.5 min-h-[40px] bg-white dark:bg-[#121216] hover:bg-neutral-100 dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer transition">
+                      <ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-[#F4D06F]" />
                       Upload from Device
                       <input 
                         type="file" 
@@ -2551,11 +2551,11 @@ export default function AdminWorkoutEditor() {
                 </div>
 
                 {newModalDuplicateGifMatch && (
-                  <div className="mt-2 p-3 bg-red-950/60 border border-[#E53935]/40 rounded-xl text-xs text-red-200 flex items-start justify-between gap-2">
+                  <div className="mt-2 p-3 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-[#E53935]/40 rounded-xl text-xs text-red-800 dark:text-red-200 flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
                       <div>
-                        <strong className="font-bold text-red-300">Duplicate Workout GIF:</strong> This GIF already exists in the file under &quot;{newModalDuplicateGifMatch.name}&quot; ({newModalDuplicateGifMatch.category}). Only non-duplicate workout GIFs can be added.
+                        <strong className="font-bold text-red-700 dark:text-red-300">Duplicate Workout GIF:</strong> This GIF already exists in the file under &quot;{newModalDuplicateGifMatch.name}&quot; ({newModalDuplicateGifMatch.category}). Only non-duplicate workout GIFs can be added.
                       </div>
                     </div>
                     <button
@@ -2576,11 +2576,11 @@ export default function AdminWorkoutEditor() {
               {(() => {
                 const newFormInstructions = clampFormInstructionsInput(newWorkout.formInstructions || "");
                 return (
-                  <div className="space-y-2 bg-[#18181D] p-4 rounded-2xl border border-neutral-800">
+                  <div className="space-y-2 bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="add-new-modal-form-instructions"
-                        className="block text-xs font-black uppercase tracking-wide text-white"
+                        className="block text-xs font-black uppercase tracking-wide text-[#171717] dark:text-white"
                       >
                         {FORM_INSTRUCTIONS_LABEL}
                       </label>
@@ -2589,8 +2589,8 @@ export default function AdminWorkoutEditor() {
                           newFormInstructions.length >= FORM_INSTRUCTIONS_MAX_LENGTH
                             ? "text-[#E53935]"
                             : newFormInstructions.length >= 175
-                            ? "text-[#F4D06F]"
-                            : "text-neutral-400"
+                            ? "text-amber-600 dark:text-[#F4D06F]"
+                            : "text-neutral-500 dark:text-neutral-400"
                         }`}
                       >
                         {formatFormInstructionsCounter(newFormInstructions)}
@@ -2608,17 +2608,17 @@ export default function AdminWorkoutEditor() {
                           formInstructions: clampFormInstructionsInput(e.target.value)
                         })
                       }
-                      className="w-full bg-[#121216] border border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs font-medium text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935] resize-none leading-relaxed"
+                      className="w-full bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#171717] dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935] resize-none leading-relaxed"
                     />
                   </div>
                 );
               })()}
 
               {/* Premium Toggle */}
-              <div className="flex items-center justify-between p-4 bg-[#18181D] rounded-2xl border border-neutral-800">
+              <div className="flex items-center justify-between p-4 bg-[#F7F7F7] dark:bg-[#18181D] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
                 <div>
-                  <span className="block text-xs font-black uppercase text-white">Make Workout Premium</span>
-                  <span className="block text-[11px] text-neutral-400">Accessible only to active subscribing athletes</span>
+                  <span className="block text-xs font-black uppercase text-[#171717] dark:text-white">Make Workout Premium</span>
+                  <span className="block text-[11px] text-neutral-600 dark:text-neutral-400">Accessible only to active subscribing athletes</span>
                 </div>
                 <input
                   type="checkbox"
@@ -2629,7 +2629,7 @@ export default function AdminWorkoutEditor() {
               </div>
 
               {cloudErrorMsg && (
-                <div className="p-3 bg-red-950/60 border border-[#E53935]/40 rounded-xl text-xs font-bold text-red-200 flex items-center gap-2">
+                <div className="p-3 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-[#E53935]/40 rounded-xl text-xs font-bold text-red-800 dark:text-red-200 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0" />
                   <span>{cloudErrorMsg}</span>
                 </div>
@@ -2637,17 +2637,17 @@ export default function AdminWorkoutEditor() {
             </div>
 
             {/* Modal Actions */}
-            <div className="flex gap-3 justify-end pt-4 border-t border-neutral-800">
+            <div className="flex gap-3 justify-end pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
               <button
                 onClick={handleCloseAddModal}
-                className="px-5 py-2.5 rounded-xl bg-[#18181D] border border-neutral-700 text-neutral-300 font-bold text-xs hover:bg-neutral-800 hover:text-white cursor-pointer"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold text-xs hover:bg-neutral-200 dark:hover:bg-neutral-800 hover:text-[#171717] dark:hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveNewWorkout}
                 disabled={isSavingNew || Boolean(newModalDuplicateGifMatch)}
-                className="bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 text-white font-black uppercase tracking-wider text-xs px-6 py-2.5 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
+                className="min-h-[44px] bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 text-white font-black uppercase tracking-wider text-xs px-6 py-2.5 rounded-xl transition-all flex items-center gap-2 cursor-pointer"
               >
                 {isSavingNew ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
@@ -2674,48 +2674,48 @@ export default function AdminWorkoutEditor() {
 
       {/* Purge Result Modal */}
       {purgeResult && (
-        <div className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#121216] rounded-3xl max-w-xl w-full border border-neutral-800 shadow-2xl p-6 sm:p-7 space-y-5 animate-scale-up text-neutral-100">
+        <div className="fixed inset-0 z-[80] bg-black/75 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl max-w-xl w-full border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl p-6 sm:p-7 space-y-5 animate-scale-up text-[#171717] dark:text-neutral-100">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
-                  purgeResult.deletedCount > 0 ? "bg-amber-950/60 border-amber-500/30 text-amber-400" : "bg-emerald-950/60 border-emerald-500/30 text-emerald-400"
+                  purgeResult.deletedCount > 0 ? "bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-500/30 text-amber-600 dark:text-amber-400" : "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                 }`}>
                   <ShieldCheck className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-white uppercase font-sans">
+                  <h3 className="text-lg font-black text-[#171717] dark:text-white uppercase font-sans">
                     {purgeResult.deletedCount > 0 ? "Restricted Home Workouts Purged" : "Home Workout Audit Clean"}
                   </h3>
-                  <p className="text-xs text-neutral-400 font-mono tabular-nums mt-0.5">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 font-mono tabular-nums mt-0.5">
                     {purgeResult.scannedCount} entries scanned across database
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setPurgeResult(null)}
-                className="p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-[#18181D] transition cursor-pointer"
+                className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded-xl hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 text-xs text-neutral-300 leading-relaxed">
+            <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed">
               {purgeResult.message}
             </div>
 
             {purgeResult.deletedWorkouts.length > 0 && (
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                <div className="text-[11px] font-black uppercase text-neutral-400 tracking-wider">
+                <div className="text-[11px] font-black uppercase text-neutral-500 dark:text-neutral-400 tracking-wider">
                   Deleted Restricted Items ({purgeResult.deletedWorkouts.length})
                 </div>
                 {purgeResult.deletedWorkouts.map((item, idx) => (
-                  <div key={idx} className="p-3 bg-red-950/40 border border-[#E53935]/30 rounded-xl text-xs space-y-1">
-                    <div className="flex items-center justify-between font-bold text-white">
+                  <div key={idx} className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-[#E53935]/30 rounded-xl text-xs space-y-1">
+                    <div className="flex items-center justify-between font-bold text-[#171717] dark:text-white">
                       <span>{item.name}</span>
                       <span className="text-[10px] font-mono text-[#E53935] uppercase font-black">{item.category}</span>
                     </div>
-                    <div className="text-[11px] text-red-300 font-medium">
+                    <div className="text-[11px] text-red-700 dark:text-red-300 font-medium">
                       ⚠️ {item.reason}
                     </div>
                   </div>
@@ -2727,7 +2727,7 @@ export default function AdminWorkoutEditor() {
               <button
                 type="button"
                 onClick={() => setPurgeResult(null)}
-                className="px-6 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer"
+                className="min-h-[44px] px-6 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer"
               >
                 Done
               </button>
@@ -2738,22 +2738,22 @@ export default function AdminWorkoutEditor() {
 
       {/* Archived / Deleted Exercises Recovery Modal */}
       {isArchiveModalOpen && (
-        <div className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#121216] rounded-3xl max-w-2xl w-full border border-neutral-800 shadow-2xl p-6 sm:p-7 space-y-5 max-h-[85vh] flex flex-col text-neutral-100">
-            <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-4">
+        <div className="fixed inset-0 z-[80] bg-black/75 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl max-w-2xl w-full border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl p-6 sm:p-7 space-y-5 max-h-[85vh] flex flex-col text-[#171717] dark:text-neutral-100">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
               <div>
-                <span className="text-[10px] font-mono font-black uppercase text-[#F4D06F] tracking-wider">Soft-Delete Recovery Vault</span>
-                <h3 className="text-lg font-black text-white uppercase font-sans">
+                <span className="text-[10px] font-mono font-black uppercase text-amber-700 dark:text-[#F4D06F] tracking-wider">Soft-Delete Recovery Vault</span>
+                <h3 className="text-lg font-black text-[#171717] dark:text-white uppercase font-sans">
                   Archived / Deleted Exercises
                 </h3>
-                <p className="text-xs text-neutral-400 mt-0.5">
+                <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
                   Restore any previously archived exercise back to the active catalog and Cloud Firestore.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsArchiveModalOpen(false)}
-                className="p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-[#18181D] transition cursor-pointer"
+                className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded-xl hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2761,12 +2761,12 @@ export default function AdminWorkoutEditor() {
 
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
               {isLoadingArchived ? (
-                <div className="py-10 text-center text-xs font-bold text-neutral-400 flex items-center justify-center gap-2">
+                <div className="py-10 text-center text-xs font-bold text-neutral-500 dark:text-neutral-400 flex items-center justify-center gap-2">
                   <RefreshCw className="w-4 h-4 animate-spin text-[#E53935]" />
                   Loading archived exercises from Cloud Firestore...
                 </div>
               ) : archivedExercises.length === 0 ? (
-                <div className="py-10 text-center text-xs text-neutral-400 bg-[#18181D] rounded-2xl border border-neutral-800">
+                <div className="py-10 text-center text-xs text-neutral-500 dark:text-neutral-400 bg-[#F7F7F7] dark:bg-[#18181D] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
                   No archived or deleted exercises found.
                 </div>
               ) : (
@@ -2776,13 +2776,13 @@ export default function AdminWorkoutEditor() {
                   return (
                     <div
                       key={docId}
-                      className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-black text-white truncate">
+                        <div className="text-sm font-black text-[#171717] dark:text-white truncate">
                           {item.name || item.archivedExercise?.name || docId}
                         </div>
-                        <div className="text-[11px] text-neutral-400 font-mono mt-0.5 truncate">
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono mt-0.5 truncate">
                           ID: {item.id || docId} {item.deletedAt ? `• Archived ${new Date(item.deletedAt).toLocaleDateString()}` : ""}
                         </div>
                       </div>
@@ -2790,7 +2790,7 @@ export default function AdminWorkoutEditor() {
                         type="button"
                         disabled={isRestoring}
                         onClick={() => handleRestoreArchivedExercise(item)}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 shrink-0"
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 shrink-0"
                       >
                         {isRestoring ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
                         <span>{isRestoring ? "Restoring..." : "Restore Exercise"}</span>
@@ -2801,12 +2801,12 @@ export default function AdminWorkoutEditor() {
               )}
             </div>
 
-            <div className="pt-3 border-t border-neutral-800 flex items-center justify-between">
+            <div className="pt-3 border-t border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between">
               <button
                 type="button"
                 onClick={loadArchivedExercises}
                 disabled={isLoadingArchived}
-                className="px-4 py-2 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoadingArchived ? "animate-spin" : ""}`} />
                 <span>Refresh</span>
@@ -2814,7 +2814,7 @@ export default function AdminWorkoutEditor() {
               <button
                 type="button"
                 onClick={() => setIsArchiveModalOpen(false)}
-                className="px-5 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer"
+                className="min-h-[40px] px-5 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl transition cursor-pointer"
               >
                 Close
               </button>

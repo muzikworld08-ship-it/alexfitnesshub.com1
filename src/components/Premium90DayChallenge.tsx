@@ -159,7 +159,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Continuous 7-Day Spinal Alignment & Joint Mobility. Reverses slouching, thoracic kyphosis, and rounded shoulders with clinically verified spinal mechanics.",
     category: "Posture & Joint Longevity",
     goal: "Reverse slouching, anterior shoulder rounding, and lower back tightness with clinical mobility.",
-    image: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1000&q=80",
+    image: "/images/lifestyle-academy-stretch.png",
     badgeId: "badge_posture_master",
     badgeName: "Postural Radiance",
     badgeColor: "from-cyan-500 to-blue-600"
@@ -1154,8 +1154,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   })) || [];
 
   return (
-    <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-16 overflow-x-hidden">
-      <GymPageBackdrop tone="obsidian" />
+    <div id="premium_90_day_root" className="min-h-screen bg-transparent text-[#171717] dark:text-white font-sans pb-16 overflow-x-hidden">
+      <GymPageBackdrop />
 
       {/* 1. Header Banner with Premium Hero Photo */}
       <div className="relative overflow-hidden bg-[#121216] text-white py-20 px-6 sm:px-12 text-center shadow-2xl rounded-3xl mx-4 mt-6 border border-neutral-800">
@@ -1184,30 +1184,30 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       {!isPremiumUser && (
         <div className="max-w-5xl mx-auto px-4 mt-12 space-y-12">
           {/* Promotional Locked Info Card */}
-          <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-8 shadow-2xl text-center relative overflow-hidden">
+          <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-8 shadow-md dark:shadow-2xl text-center relative overflow-hidden">
             <div className="absolute -top-10 -right-10 w-40 h-40 bg-[#E53935]/10 rounded-full blur-2xl" />
             <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-[#D4AF37]/10 rounded-full blur-2xl" />
             <div className="max-w-2xl mx-auto space-y-6 relative z-10">
               <div className="mx-auto h-14 w-14 bg-[#E53935]/15 border border-[#E53935]/30 text-[#E53935] rounded-2xl flex items-center justify-center">
                 <Lock className="w-7 h-7" />
               </div>
-              <h2 className="text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-white">
+              <h2 className="text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-[#171717] dark:text-white">
                 Exclusive Premium Masterclass
               </h2>
-              <p className="text-neutral-300 text-sm leading-relaxed font-medium">
-                The fully personalized 90-Day Challenge requires an active <strong className="text-[#D4AF37]">AlexFitnessHub Premium Elite Subscription</strong>. Upgrade your account to instantly personalize your splits, activate daily locked lessons, unlock visual progress graphing, and earn your verified Champion's PDF Certificate.
+              <p className="text-[#555555] dark:text-neutral-300 text-sm leading-relaxed font-medium">
+                The fully personalized 90-Day Challenge requires an active <strong className="text-[#9A7B1C] dark:text-[#D4AF37]">AlexFitnessHub Premium Elite Subscription</strong>. Upgrade your account to instantly personalize your splits, activate daily locked lessons, unlock visual progress graphing, and earn your verified Champion's PDF Certificate.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center pt-2">
                 <button 
                   onClick={() => setView("pricing")}
-                  className="bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-6 py-3.5 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                  className="min-h-[44px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-6 py-3.5 rounded-xl transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Crown className="w-4 h-4 text-[#D4AF37]" />
                   Upgrade to Premium Elite
                 </button>
                 <a 
                   href="#sample_preview" 
-                  className="bg-[#18181D] hover:bg-neutral-800 text-neutral-200 font-bold uppercase text-xs px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 border border-neutral-800"
+                  className="min-h-[44px] bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 font-bold uppercase text-xs px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 border border-[#E5E5E5] dark:border-neutral-800"
                 >
                   <Eye className="w-4 h-4" />
                   Sample Day 1 Preview
@@ -1218,13 +1218,13 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
           {/* Benefits Grid */}
           <div className="space-y-6 text-center">
-            <h3 className="text-xl font-black uppercase tracking-tight text-white">
+            <h3 className="text-xl font-black uppercase tracking-tight text-[#171717] dark:text-white">
               Premium Flagship Blueprints
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-left">
               {PREMIUM_CHALLENGES.map((challenge) => (
-                <div key={challenge.id} className="bg-[#121216] border border-neutral-800 rounded-2xl overflow-hidden shadow-lg flex flex-col justify-between h-[420px] group hover:border-[#E53935]/50 transition-all">
-                  <div className="relative h-44 overflow-hidden bg-black">
+                <div key={challenge.id} className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-md dark:shadow-lg flex flex-col justify-between min-h-[400px] group hover:border-[#E53935]/50 transition-all">
+                  <div className="relative h-44 overflow-hidden bg-neutral-900">
                     {challenge.image && challenge.image.trim() !== "" ? (
                       <img src={challenge.image} alt={challenge.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" referrerPolicy="no-referrer" />
                     ) : null}
@@ -1234,20 +1234,20 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   </div>
                   <div className="p-5 flex-1 flex flex-col justify-between">
                     <div className="space-y-2">
-                      <h4 className="font-extrabold text-sm sm:text-base text-white group-hover:text-[#E53935] transition-colors leading-tight">
+                      <h4 className="font-extrabold text-sm sm:text-base text-[#171717] dark:text-white group-hover:text-[#E53935] transition-colors leading-tight">
                         {challenge.title}
                       </h4>
-                      <p className="text-xs text-neutral-400 leading-relaxed font-medium">
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed font-medium">
                         {challenge.description}
                       </p>
                     </div>
-                    <div className="bg-[#18181D] p-3 rounded-xl border border-neutral-800 flex items-center gap-3 mt-4">
+                    <div className="bg-[#F7F7F7] dark:bg-[#18181D] p-3 rounded-xl border border-[#E5E5E5] dark:border-neutral-800 flex items-center gap-3 mt-4">
                       <div className={`h-8 w-8 rounded-lg bg-gradient-to-tr ${challenge.badgeColor} flex items-center justify-center text-white`}>
                         <Award className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <span className="block text-[8px] font-black uppercase text-[#D4AF37] tracking-wider">Completer Badge</span>
-                        <span className="block text-xs font-bold text-neutral-200 truncate">{challenge.badgeName}</span>
+                        <span className="block text-[8px] font-black uppercase text-[#9A7B1C] dark:text-[#D4AF37] tracking-wider">Completer Badge</span>
+                        <span className="block text-xs font-bold text-[#171717] dark:text-neutral-200 truncate">{challenge.badgeName}</span>
                       </div>
                     </div>
                   </div>
@@ -1257,31 +1257,31 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
           </div>
 
           {/* Single Active Day Teaser Preview */}
-          <div id="sample_preview" className="bg-[#121216] border border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-lg text-left space-y-4">
-            <div className="border-b border-neutral-800 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div id="sample_preview" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-md dark:shadow-lg text-left space-y-4">
+            <div className="border-b border-[#E5E5E5] dark:border-neutral-800 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <span className="text-[10px] text-[#E53935] font-mono font-black uppercase tracking-widest">
                   Immortal 90-Day Challenge · {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(previewDay - 1) % 7]}
                 </span>
-                <h3 className="text-lg sm:text-2xl font-black text-white uppercase mt-0.5">
+                <h3 className="text-lg sm:text-2xl font-black text-[#171717] dark:text-white uppercase mt-0.5">
                   Day {previewDay}: {previewWorkoutDetail.focus}
                 </h3>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setPreviewDay((d) => (d <= 1 ? 7 : d - 1))}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#18181D] border border-neutral-800 text-xs font-bold text-neutral-300 hover:text-white cursor-pointer"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs font-bold text-[#333333] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white cursor-pointer"
                 >
                   ← Prev Day
                 </button>
-                <span className="bg-[#D4AF37]/15 text-[#F4D06F] font-bold text-xs px-3 py-1.5 rounded-xl border border-[#D4AF37]/30 flex items-center gap-1 tabular-nums">
+                <span className="bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] font-bold text-xs px-3 py-1.5 rounded-xl border border-[#D4AF37]/30 flex items-center gap-1 tabular-nums">
                   <Crown className="w-3.5 h-3.5" /> Day {previewDay}
                 </span>
                 <button
                   type="button"
                   onClick={() => setPreviewDay((d) => (d >= 7 ? 1 : d + 1))}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-xs font-bold text-white cursor-pointer"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-xs font-bold text-white cursor-pointer"
                 >
                   Next Day →
                 </button>
@@ -1290,17 +1290,17 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
             {/* Dynamic Teaser Workout details */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-              <div className="bg-[#18181D] p-4 rounded-xl border border-neutral-800">
-                <span className="text-[10px] text-neutral-400 uppercase font-mono">Splits Focus</span>
-                <p className="text-base font-black text-white mt-1">{previewWorkoutDetail.focus}</p>
+              <div className="bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[10px] text-[#666666] dark:text-neutral-400 uppercase font-mono">Splits Focus</span>
+                <p className="text-base font-black text-[#171717] dark:text-white mt-1">{previewWorkoutDetail.focus}</p>
               </div>
-              <div className="bg-[#18181D] p-4 rounded-xl border border-neutral-800">
-                <span className="text-[10px] text-neutral-400 uppercase font-mono">Calories Expected</span>
-                <p className="text-base font-black text-white mt-1">~{previewWorkoutDetail.estCalories} kcal</p>
+              <div className="bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[10px] text-[#666666] dark:text-neutral-400 uppercase font-mono">Calories Expected</span>
+                <p className="text-base font-black text-[#171717] dark:text-white mt-1">~{previewWorkoutDetail.estCalories} kcal</p>
               </div>
-              <div className="bg-[#18181D] p-4 rounded-xl border border-neutral-800">
-                <span className="text-[10px] text-neutral-400 uppercase font-mono">Time Investment</span>
-                <p className="text-base font-black text-white mt-1">{previewWorkoutDetail.estTime} Minutes</p>
+              <div className="bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
+                <span className="text-[10px] text-[#666666] dark:text-neutral-400 uppercase font-mono">Time Investment</span>
+                <p className="text-base font-black text-[#171717] dark:text-white mt-1">{previewWorkoutDetail.estTime} Minutes</p>
               </div>
             </div>
 
@@ -1328,24 +1328,24 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
               </div>
             ) : (
               <div className="space-y-4">
-                <h4 className="font-extrabold text-sm uppercase text-neutral-400">
+                <h4 className="font-extrabold text-sm uppercase text-[#555555] dark:text-neutral-400">
                   Day {previewDay} Exercises ({previewWorkoutDetail.exercises.length} Prescribed)
                 </h4>
-                <div className="divide-y divide-neutral-800">
+                <div className="divide-y divide-[#E5E5E5] dark:divide-neutral-800">
                   {previewWorkoutDetail.exercises.map((ex, idx) => (
                     <div key={ex.id || idx} className="py-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                       <div>
-                        <h5 className="font-bold text-white text-sm">{ex.name}</h5>
-                        <p className="text-xs text-neutral-400">{ex.instruction}</p>
+                        <h5 className="font-bold text-[#171717] dark:text-white text-sm">{ex.name}</h5>
+                        <p className="text-xs text-[#555555] dark:text-neutral-400">{ex.instruction}</p>
                       </div>
                       <div className="flex flex-wrap gap-2 text-[10px] font-bold font-mono shrink-0">
-                        <span className="bg-[#E53935]/15 text-[#FF8A80] px-2 py-0.5 rounded border border-[#E53935]/30">
+                        <span className="bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] px-2 py-0.5 rounded border border-[#E53935]/30">
                           {typeof ex.sets === "number" ? `${ex.sets} Sets` : ex.sets}
                         </span>
-                        <span className="bg-[#D4AF37]/15 text-[#F4D06F] px-2 py-0.5 rounded border border-[#D4AF37]/30">
+                        <span className="bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] px-2 py-0.5 rounded border border-[#D4AF37]/30">
                           {ex.reps}
                         </span>
-                        <span className="bg-[#18181D] text-neutral-300 px-2 py-0.5 rounded border border-neutral-800">
+                        <span className="bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 px-2 py-0.5 rounded border border-[#E5E5E5] dark:border-neutral-800">
                           {ex.rest}
                         </span>
                       </div>
@@ -1364,18 +1364,18 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
           
           {/* A. LOADING OR NOT YET ENROLLED */}
           {loadingDb ? (
-            <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-12 shadow-xl flex flex-col items-center justify-center text-center space-y-3">
-              <div className="w-12 h-12 rounded-full border-4 border-neutral-800 border-t-[#E53935] animate-spin" />
-              <p className="text-sm font-bold text-neutral-300">Loading your training plan...</p>
+            <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-12 shadow-md dark:shadow-xl flex flex-col items-center justify-center text-center space-y-3">
+              <div className="w-12 h-12 rounded-full border-4 border-[#E5E5E5] dark:border-neutral-800 border-t-[#E53935] animate-spin" />
+              <p className="text-sm font-bold text-[#444444] dark:text-neutral-300">Loading your training plan...</p>
             </div>
           ) : !dbState || !dbState.onboarding ? (
-            <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-xl text-left space-y-8">
+            <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-md dark:shadow-xl text-left space-y-8">
               <div>
-                <span className="text-[10px] text-[#D4AF37] font-mono font-black uppercase tracking-widest">Enrollment Protocol</span>
-                <h2 className="text-xl sm:text-2xl font-black text-white uppercase mt-1">
+                <span className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono font-black uppercase tracking-widest">Enrollment Protocol</span>
+                <h2 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white uppercase mt-1">
                   Activate Premium 90-Day Blueprint
                 </h2>
-                <p className="text-xs text-neutral-400 mt-1 leading-relaxed max-w-xl">
+                <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 leading-relaxed max-w-xl">
                   Provide your baseline physiological metrics and preferences. Our personal training engine will adapt and progressive-overload all 90 daily workouts specifically for your bio-profile.
                 </p>
               </div>
@@ -1383,20 +1383,20 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
               {/* Questionnaire Form */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Age</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Age</label>
                   <input 
                     type="number"
                     value={onboardingForm.age}
                     onChange={(e) => setOnboardingForm({...onboardingForm, age: parseInt(e.target.value) || 28})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Gender</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Gender</label>
                   <select 
                     value={onboardingForm.gender}
                     onChange={(e) => setOnboardingForm({...onboardingForm, gender: e.target.value})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option>Male</option>
                     <option>Female</option>
@@ -1404,38 +1404,38 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Height (cm)</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Height (cm)</label>
                   <input 
                     type="number"
                     value={onboardingForm.height}
                     onChange={(e) => setOnboardingForm({...onboardingForm, height: parseInt(e.target.value) || 175})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Current Weight (kg)</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Current Weight (kg)</label>
                   <input 
                     type="number"
                     value={onboardingForm.currentWeight}
                     onChange={(e) => setOnboardingForm({...onboardingForm, currentWeight: parseInt(e.target.value) || 80})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Goal Weight (kg)</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Goal Weight (kg)</label>
                   <input 
                     type="number"
                     value={onboardingForm.goalWeight}
                     onChange={(e) => setOnboardingForm({...onboardingForm, goalWeight: parseInt(e.target.value) || 75})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Experience level</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Experience level</label>
                   <select 
                     value={onboardingForm.fitnessLevel}
                     onChange={(e) => setOnboardingForm({...onboardingForm, fitnessLevel: e.target.value as any})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option>Beginner</option>
                     <option>Intermediate</option>
@@ -1443,32 +1443,32 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Workout Environment</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Workout Environment</label>
                   <select 
                     value={onboardingForm.gymOrHome}
                     onChange={(e) => setOnboardingForm({...onboardingForm, gymOrHome: e.target.value as any})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="Gym">Commercial Gym Setup</option>
                     <option value="Home">Home Workout Setup</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Available Equipment</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Available Equipment</label>
                   <input 
                     type="text"
                     value={onboardingForm.availableEquipment}
                     placeholder="e.g., Dumbbells, Barbell, None"
                     onChange={(e) => setOnboardingForm({...onboardingForm, availableEquipment: e.target.value})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Weekly Frequency</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Weekly Frequency</label>
                   <select 
                     value={onboardingForm.trainingDays}
                     onChange={(e) => setOnboardingForm({...onboardingForm, trainingDays: parseInt(e.target.value) || 5})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="3">3 Days per week</option>
                     <option value="4">4 Days per week</option>
@@ -1477,33 +1477,33 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   </select>
                 </div>
                 <div className="lg:col-span-3">
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">Active Injuries / Structural Precautions</label>
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">Active Injuries / Structural Precautions</label>
                   <input 
                     type="text"
                     placeholder="e.g., Left knee patellar tendonitis, Lower back herniation (Leave empty if none)"
                     value={onboardingForm.injuries}
                     onChange={(e) => setOnboardingForm({...onboardingForm, injuries: e.target.value})}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
               </div>
 
               {/* Challenge Selector */}
-              <div className="space-y-6 pt-6 border-t border-neutral-800">
-                <h3 className="text-xl font-black uppercase tracking-tight text-white">
+              <div className="space-y-6 pt-6 border-t border-[#E5E5E5] dark:border-neutral-800">
+                <h3 className="text-xl font-black uppercase tracking-tight text-[#171717] dark:text-white">
                   Step 2: Choose Your 90-Day Blueprint
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {PREMIUM_CHALLENGES.map((challenge) => (
-                    <div key={challenge.id} className="bg-[#18181D] border border-neutral-800 rounded-2xl p-5 flex flex-col justify-between h-[300px] hover:border-[#E53935] hover:shadow-lg transition-all text-left">
+                    <div key={challenge.id} className="bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 flex flex-col justify-between min-h-[280px] hover:border-[#E53935] hover:shadow-lg transition-all text-left">
                       <div className="space-y-2">
-                        <span className="bg-[#E53935]/15 text-[#FF8A80] border border-[#E53935]/30 text-[9px] font-mono font-black uppercase px-2.5 py-1 rounded-full">{challenge.category}</span>
-                        <h4 className="font-extrabold text-sm sm:text-base text-white leading-tight">{challenge.title}</h4>
-                        <p className="text-xs text-neutral-400 leading-relaxed font-medium line-clamp-3">{challenge.description}</p>
+                        <span className="bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] border border-[#E53935]/30 text-[9px] font-mono font-black uppercase px-2.5 py-1 rounded-full">{challenge.category}</span>
+                        <h4 className="font-extrabold text-sm sm:text-base text-[#171717] dark:text-white leading-tight">{challenge.title}</h4>
+                        <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed font-medium line-clamp-3">{challenge.description}</p>
                       </div>
                       <button 
                         onClick={() => handleEnroll(challenge.id)}
-                        className="w-full mt-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full min-h-[44px] mt-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         Select &amp; Begin Day 1
                         <ArrowRight className="w-4 h-4" />
@@ -1518,71 +1518,71 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
             <div className="space-y-8">
               {/* Stats Overview */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left">
-                <div className="bg-[#121216] border border-neutral-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-700"><Target className="w-8 h-8" /></div>
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Target className="w-8 h-8" /></div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-neutral-400 font-mono uppercase font-bold">Enrolled Challenge</span>
+                    <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Enrolled Challenge</span>
                     <button
                       type="button"
                       onClick={() => setShowSwitchChallengeModal(true)}
-                      className="text-[10px] font-bold text-[#D4AF37] hover:text-[#F4D06F] underline cursor-pointer z-10"
+                      className="text-[10px] font-bold text-[#9A7B1C] dark:text-[#D4AF37] hover:text-[#7B6012] dark:hover:text-[#F4D06F] underline cursor-pointer z-10"
                     >
                       Change
                     </button>
                   </div>
-                  <p className="text-sm font-black text-white mt-2 uppercase truncate leading-tight">{activeChallengeName}</p>
+                  <p className="text-sm font-black text-[#171717] dark:text-white mt-2 uppercase truncate leading-tight">{activeChallengeName}</p>
                   <p className="text-xs text-[#E53935] font-bold mt-1">Day {dbState.currentDay} of 90</p>
                 </div>
-                <div className="bg-[#121216] border border-neutral-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-700"><Flame className="w-8 h-8" /></div>
-                  <span className="text-[10px] text-neutral-400 font-mono uppercase font-bold">Overall Progress</span>
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Flame className="w-8 h-8" /></div>
+                  <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Overall Progress</span>
                   <p className="text-2xl font-black text-[#E53935] mt-1">{overallProgressPercentage}%</p>
-                  <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden mt-2">
+                  <div className="w-full bg-[#EFEFEF] dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden mt-2">
                     <div className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] h-full transition-all" style={{ width: `${overallProgressPercentage}%` }} />
                   </div>
                 </div>
-                <div className="bg-[#121216] border border-neutral-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-700"><Zap className="w-8 h-8" /></div>
-                  <span className="text-[10px] text-neutral-400 font-mono uppercase font-bold">Total Workouts Done</span>
-                  <p className="text-2xl font-black text-white mt-1">{totalCompletedCount} <span className="text-xs text-neutral-400 font-medium">Completed</span></p>
-                  <p className="text-xs text-emerald-400 font-bold mt-1">~{totalCaloriesBurned} kcal burned</p>
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Zap className="w-8 h-8" /></div>
+                  <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Total Workouts Done</span>
+                  <p className="text-2xl font-black text-[#171717] dark:text-white mt-1">{totalCompletedCount} <span className="text-xs text-[#666666] dark:text-neutral-400 font-medium">Completed</span></p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-1">~{totalCaloriesBurned} kcal burned</p>
                 </div>
-                <div className="bg-[#121216] border border-neutral-800 rounded-2xl p-5 shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-700"><Award className="w-8 h-8" /></div>
-                  <span className="text-[10px] text-neutral-400 font-mono uppercase font-bold">Current Streak</span>
-                  <p className="text-2xl font-black text-[#D4AF37] mt-1">{dbState.streaks.currentStreak} Days</p>
-                  <p className="text-xs text-neutral-400 font-medium mt-1">Longest: {dbState.streaks.longestStreak} Days</p>
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Award className="w-8 h-8" /></div>
+                  <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Current Streak</span>
+                  <p className="text-2xl font-black text-[#9A7B1C] dark:text-[#D4AF37] mt-1">{dbState.streaks.currentStreak} Days</p>
+                  <p className="text-xs text-[#666666] dark:text-neutral-400 font-medium mt-1">Longest: {dbState.streaks.longestStreak} Days</p>
                 </div>
               </div>
 
               {/* Assigned Personal Coach Banner */}
-              <div className="bg-[#121216] border border-[#D4AF37]/30 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+              <div className="bg-white dark:bg-[#121216] border border-[#D4AF37]/40 dark:border-[#D4AF37]/30 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-left shadow-sm dark:shadow-none">
                 <div className="flex items-center gap-4">
                   <div className="h-12 w-12 bg-gradient-to-br from-[#D4AF37] to-amber-600 rounded-2xl flex items-center justify-center text-black shadow-md shrink-0">
                     <Crown className="w-6 h-6 text-black shrink-0" />
                   </div>
                   <div>
-                    <span className="text-[9px] font-mono font-black text-[#D4AF37] uppercase tracking-widest bg-[#D4AF37]/10 px-2 py-0.5 rounded border border-[#D4AF37]/25">
+                    <span className="text-[9px] font-mono font-black text-[#8A6D12] dark:text-[#D4AF37] uppercase tracking-widest bg-[#D4AF37]/15 px-2 py-0.5 rounded border border-[#D4AF37]/25">
                       Assigned Personal Head Coach
                     </span>
-                    <h4 className="text-base font-black text-white mt-1 uppercase tracking-tight">
+                    <h4 className="text-base font-black text-[#171717] dark:text-white mt-1 uppercase tracking-tight">
                       {dbState.assignedCoach || "Coach Marcus (Default Head Coach)"}
                     </h4>
-                    <p className="text-xs text-neutral-400 font-medium mt-0.5">
+                    <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium mt-0.5">
                       Your progressive overloads, bio-mechanics, and daily progress metric reports are directly supervised.
                     </p>
                   </div>
                 </div>
                 <div className="shrink-0 flex flex-wrap items-center gap-2">
                   {isMultiTrackChallenge && (
-                    <div className="flex items-center gap-1 p-1 bg-black rounded-xl border border-neutral-800">
+                    <div className="flex items-center gap-1 p-1 bg-[#F7F7F7] dark:bg-black rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
                       <button
                         type="button"
                         onClick={() => setSelectedTrack("Men")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                        className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
                           selectedTrack === "Men"
                             ? "bg-[#E53935] text-white shadow-xs"
-                            : "text-neutral-400 hover:text-white"
+                            : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         Men Track
@@ -1590,10 +1590,10 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       <button
                         type="button"
                         onClick={() => setSelectedTrack("Women")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                        className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
                           selectedTrack === "Women"
                             ? "bg-rose-600 text-white shadow-xs"
-                            : "text-neutral-400 hover:text-white"
+                            : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                         }`}
                       >
                         Women Track
@@ -1606,7 +1606,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       setActiveSubTab("workout");
                       scrollToGifPlayer("p90-gif-player-stage");
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-[#E53935]/25 cursor-pointer transition active:scale-[0.98]"
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-[#E53935]/25 cursor-pointer transition active:scale-[0.98]"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Start Day {activeDisplayDay} Workout</span>
@@ -1617,20 +1617,20 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
               {/* Optional Flagship Switch Banner */}
               {dbState.challengeId !== "immortal_90" && (
-                <div className="bg-[#121216] border border-[#E53935]/35 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left">
+                <div className="bg-white dark:bg-[#121216] border border-[#E53935]/35 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left shadow-xs dark:shadow-none">
                   <div>
                     <div className="text-xs font-black uppercase text-[#E53935] flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4" />
                       Immortal 90 Day Flagship Challenge
                     </div>
-                    <p className="text-xs text-neutral-400 mt-0.5">
-                      You are currently on <span className="font-bold text-white">{activeChallengeName}</span>. Switch to the Flagship Immortal 90 Day protocol targeting Chest, Triceps, Back, Biceps, Legs, Shoulders, Abs, Forearms, Neck &amp; 5-10 KM Cardio.
+                    <p className="text-xs text-[#555555] dark:text-neutral-400 mt-0.5">
+                      You are currently on <span className="font-bold text-[#171717] dark:text-white">{activeChallengeName}</span>. Switch to the Flagship Immortal 90 Day protocol targeting Chest, Triceps, Back, Biceps, Legs, Shoulders, Abs, Forearms, Neck &amp; 5-10 KM Cardio.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleSwitchChallenge("immortal_90")}
-                    className="bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase px-4 py-2 rounded-xl transition-all shadow-sm shrink-0 cursor-pointer"
+                    className="min-h-[44px] bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase px-4 py-2 rounded-xl transition-all shadow-sm shrink-0 cursor-pointer"
                   >
                     Switch to Immortal 90
                   </button>
@@ -1638,7 +1638,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
               )}
 
               {/* Sub tabs Bar */}
-              <div className="bg-[#121216] border border-neutral-800 rounded-xl p-1.5 flex flex-wrap gap-2 shadow-lg">
+              <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl p-1.5 flex flex-wrap gap-2 shadow-sm dark:shadow-lg">
                 {[
                   { id: "workout", label: "Today's Workout", icon: Dumbbell },
                   { id: "analytics", label: "Analytics & History", icon: TrendingUp },
@@ -1660,12 +1660,12 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           scrollToGifPlayer("p90-gif-player-stage");
                         }
                       }}
-                      className={`flex-1 py-3 px-4 text-xs font-black uppercase tracking-wider rounded-lg transition-all flex items-center justify-center gap-2 ${
+                      className={`flex-1 min-h-[44px] py-2.5 px-4 text-xs font-black uppercase tracking-wider rounded-lg transition-all flex items-center justify-center gap-2 ${
                         isCertLocked ? "opacity-40 cursor-not-allowed" : "cursor-pointer"
                       } ${
                         isActive 
                           ? "bg-[#E53935] text-white shadow-sm" 
-                          : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
+                          : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-[#18181D]"
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
@@ -1715,16 +1715,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                     })()}
 
                     {/* Single Active Day Navigator */}
-                    <div className="bg-[#121216] border border-neutral-800 rounded-2xl p-3.5 sm:p-5 shadow-lg space-y-3">
+                    <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-3.5 sm:p-5 shadow-sm dark:shadow-lg space-y-3">
                       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2.5">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <Calendar className="w-3.5 h-3.5 text-[#E53935] shrink-0" />
-                            <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#D4AF37]">
+                            <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#9A7B1C] dark:text-[#D4AF37]">
                               {resolvedSchedule.weekdayLabel} · Day {activeDisplayDay} of 90 · {resolvedSchedule.dateKey}
                             </span>
                           </div>
-                          <h4 className="text-base sm:text-lg font-black text-white mt-0.5 truncate">
+                          <h4 className="text-base sm:text-lg font-black text-[#171717] dark:text-white mt-0.5 truncate">
                             {resolvedSchedule.weekdayLabel}: {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}
                           </h4>
                         </div>
@@ -1738,11 +1738,11 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               setBrowsingDay(newDay);
                             }}
                             disabled={activeDisplayDay <= 1}
-                            className="px-2.5 py-1 text-xs font-bold rounded-lg border border-neutral-700 bg-[#18181D] text-neutral-200 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
+                            className="min-h-[40px] px-3 py-1 text-xs font-bold rounded-lg border border-[#E5E5E5] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
                           >
                             ← Prev Day
                           </button>
-                          <span className="text-xs font-mono font-bold text-[#D4AF37] bg-black border border-neutral-800 px-2.5 py-1 rounded-lg tabular-nums">
+                          <span className="text-xs font-mono font-bold text-[#9A7B1C] dark:text-[#D4AF37] bg-[#F7F7F7] dark:bg-black border border-[#E5E5E5] dark:border-neutral-800 px-2.5 py-1.5 rounded-lg tabular-nums">
                             Day {activeDisplayDay} / 90
                           </span>
                           <button
@@ -1752,7 +1752,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               setBrowsingDay(newDay);
                             }}
                             disabled={activeDisplayDay >= 90}
-                            className="px-2.5 py-1 text-xs font-bold rounded-lg border border-[#E53935] bg-[#E53935] text-white hover:bg-[#C62828] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 shadow-sm"
+                            className="min-h-[40px] px-3 py-1 text-xs font-bold rounded-lg border border-[#E53935] bg-[#E53935] text-white hover:bg-[#C62828] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 shadow-sm"
                           >
                             Next Day →
                           </button>
@@ -1799,9 +1799,9 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
                       {/* Not viewing today notice + Action to switch active training day */}
                       {!isViewingToday && (
-                        <div className="p-3 bg-[#18181D] border border-[#D4AF37]/30 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs text-neutral-200">
+                        <div className="p-3 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4AF37]/30 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs text-[#333333] dark:text-neutral-200">
                           <div className="flex items-center gap-2">
-                            <Calendar className="w-4 h-4 text-[#D4AF37] shrink-0" />
+                            <Calendar className="w-4 h-4 text-[#9A7B1C] dark:text-[#D4AF37] shrink-0" />
                             <span>
                               Viewing <strong>Day {activeDisplayDay}</strong> ({todayWorkoutDetail.focus}). Active tracked day: <strong>Day {dbState.currentDay}</strong>.
                             </span>
@@ -1810,14 +1810,14 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             <button
                               type="button"
                               onClick={() => handleSetCurrentDay(activeDisplayDay)}
-                              className="px-3 py-1.5 bg-[#E53935] hover:bg-[#C62828] text-white font-bold rounded-xl text-xs transition-all shadow-xs cursor-pointer"
+                              className="min-h-[40px] px-3 py-1.5 bg-[#E53935] hover:bg-[#C62828] text-white font-bold rounded-xl text-xs transition-all shadow-xs cursor-pointer"
                             >
                               Train Day {activeDisplayDay} Today
                             </button>
                             <button
                               type="button"
                               onClick={() => setBrowsingDay(null)}
-                              className="px-3 py-1.5 bg-black hover:bg-neutral-900 text-neutral-300 font-bold rounded-xl text-xs border border-neutral-800 transition-all cursor-pointer"
+                              className="min-h-[40px] px-3 py-1.5 bg-white dark:bg-black hover:bg-[#EFEFEF] dark:hover:bg-neutral-900 text-[#171717] dark:text-neutral-300 font-bold rounded-xl text-xs border border-[#E5E5E5] dark:border-neutral-800 transition-all cursor-pointer"
                             >
                               Back to Day {dbState.currentDay}
                             </button>
@@ -1831,22 +1831,22 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       <div className="lg:col-span-2 space-y-5">
                         
                         {/* Active Workout Goal block */}
-                        <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-lg space-y-4">
+                        <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-sm dark:shadow-lg space-y-4">
 
-                          <div className="flex flex-wrap justify-between items-start gap-4 border-b border-neutral-800 pb-5">
+                          <div className="flex flex-wrap justify-between items-start gap-4 border-b border-[#E5E5E5] dark:border-neutral-800 pb-5">
                             <div>
-                              <span className="text-[10px] text-[#D4AF37] font-mono font-black uppercase tracking-widest">
+                              <span className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono font-black uppercase tracking-widest">
                                 {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : todayWorkoutDetail.phase}
                               </span>
-                              <h3 className="text-xl sm:text-2xl font-black text-white uppercase mt-0.5">
+                              <h3 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white uppercase mt-0.5">
                                 Day {activeDisplayDay} Focus: {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}
                               </h3>
-                              <p className="text-xs text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
+                              <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
                             </div>
                             <div className="flex flex-wrap gap-2 text-[10px] font-mono font-bold">
-                              <span className="bg-[#E53935]/15 text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
-                              <span className="bg-[#18181D] text-neutral-300 px-3 py-1.5 rounded-full border border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
-                              <span className="bg-[#D4AF37]/15 text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
+                              <span className="bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
+                              <span className="bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 px-3 py-1.5 rounded-full border border-[#E5E5E5] dark:border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
+                              <span className="bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
                             </div>
                           </div>
 
@@ -1897,11 +1897,11 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             <>
                               {/* Injury warnings if onboarding filled */}
                               {dbState.onboarding.injuries && (
-                                <div className="p-4 bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#F4D06F] text-xs font-medium rounded-2xl flex items-start gap-3">
-                                  <AlertTriangle className="w-5 h-5 shrink-0 text-[#D4AF37] mt-0.5" />
+                                <div className="p-4 bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#8A6D12] dark:text-[#F4D06F] text-xs font-medium rounded-2xl flex items-start gap-3">
+                                  <AlertTriangle className="w-5 h-5 shrink-0 text-[#9A7B1C] dark:text-[#D4AF37] mt-0.5" />
                                   <div>
                                     <p className="font-bold">Athlete Injury Precaution Flagged:</p>
-                                    <p className="text-neutral-300">Personal Trainer advice: Be careful with: "{dbState.onboarding.injuries}". Keep reps slow, respect mechanical structural alignments, and modify load levels instantly if pain occurs.</p>
+                                    <p className="text-[#444444] dark:text-neutral-300">Personal Trainer advice: Be careful with: "{dbState.onboarding.injuries}". Keep reps slow, respect mechanical structural alignments, and modify load levels instantly if pain occurs.</p>
                                   </div>
                                 </div>
                               )}
@@ -1909,16 +1909,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               {/* Warm Up List */}
                               {todayWorkoutDetail.warmUp.length > 0 && (
                               <div className="space-y-4">
-                                <h4 className="font-black text-xs uppercase tracking-wider text-neutral-400 flex items-center gap-2">
-                                  <Droplet className="w-4 h-4 text-cyan-400" />
+                                <h4 className="font-black text-xs uppercase tracking-wider text-[#555555] dark:text-neutral-400 flex items-center gap-2">
+                                  <Droplet className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
                                   Warm-up Routine (10-15 Minutes)
                                 </h4>
                                 <div className="flex flex-col space-y-3 w-full">
                                   {todayWorkoutDetail.warmUp.map((wu, idx) => (
-                                    <div key={idx} className="bg-[#18181D] border border-neutral-800 p-4 rounded-2xl text-left space-y-1">
-                                      <span className="text-[9px] text-cyan-400 font-mono font-bold uppercase">{wu.duration}</span>
-                                      <h5 className="font-extrabold text-xs text-white">{wu.name}</h5>
-                                      <p className="text-[11px] text-neutral-400 font-medium leading-tight">{wu.desc}</p>
+                                    <div key={idx} className="bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 p-4 rounded-2xl text-left space-y-1">
+                                      <span className="text-[9px] text-cyan-600 dark:text-cyan-400 font-mono font-bold uppercase">{wu.duration}</span>
+                                      <h5 className="font-extrabold text-xs text-[#171717] dark:text-white">{wu.name}</h5>
+                                      <p className="text-[11px] text-[#555555] dark:text-neutral-400 font-medium leading-tight">{wu.desc}</p>
                                     </div>
                                   ))}
                                 </div>
@@ -1926,9 +1926,9 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               )}
 
                               {/* Main Exercises — Single-Exercise Workout Player */}
-                              <div className="space-y-4 pt-4 border-t border-neutral-800">
+                              <div className="space-y-4 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                                  <h4 className="font-black text-xs uppercase tracking-wider text-neutral-400 flex items-center gap-2">
+                                  <h4 className="font-black text-xs uppercase tracking-wider text-[#555555] dark:text-neutral-400 flex items-center gap-2">
                                     <Dumbbell className="w-4 h-4 text-[#E53935]" />
                                     Guided Workout Player ({(resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0 ? resolvedSchedule.workoutExercises : todayWorkoutDetail.exercises).length} Exercises)
                                   </h4>
@@ -1998,298 +1998,298 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                           const exId = String(item.rawExercise?.id || item.name || `ex_${idx}`);
                                           const isExDone = completedExerciseIdSet.has(exId);
                                           return (
-                                            <>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  setSwappingExerciseItem({
-                                                    exercise: item.rawExercise,
-                                                    index: idx
-                                                  })
-                                                }
-                                                className="min-h-[44px] px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition touch-manipulation"
-                                                title="Swap workout: get another drill in the same category"
-                                              >
-                                                <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
-                                                <span>Swap Drill</span>
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  recordCompletedExercise({
-                                                    id: exId,
-                                                    name: item.name,
-                                                    dayNumber: activeDisplayDay
-                                                  })
-                                                }
-                                                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition touch-manipulation border ${
-                                                  isExDone
-                                                    ? "bg-emerald-600 border-emerald-500 text-white"
-                                                    : "bg-neutral-900 border-neutral-700 text-neutral-200 hover:border-neutral-500"
-                                                }`}
-                                              >
-                                                <CheckCircle2 className="w-4 h-4" />
-                                                <span>{isExDone ? "Done" : "Mark Done"}</span>
-                                              </button>
-                                            </>
-                                          );
-                                        }}
-                                        renderExtraDetails={(item) => {
-                                          const ex = item.rawExercise;
-                                          const hasWeight = Boolean(ex.weight);
-                                          const hasMistake = Boolean(ex.mistake);
-                                          if (!hasWeight && !hasMistake) return null;
-                                          return (
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                                              {hasWeight && (
-                                                <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
-                                                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 block">
-                                                    Recommended Load
-                                                  </span>
-                                                  <span className="text-xs sm:text-sm font-bold text-white mt-0.5 block">
-                                                    {ex.weight}
-                                                  </span>
-                                                </div>
-                                              )}
-                                              {hasMistake && (
-                                                <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800">
-                                                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#D4AF37] block">
-                                                    Common Mistakes to Avoid
-                                                  </span>
-                                                  <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
-                                                    {ex.mistake}
-                                                  </p>
-                                                </div>
-                                              )}
-                                            </div>
-                                          );
-                                        }}
-                                      />
-                                    </div>
-                                  );
-                                })()}
-                              </div>
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setSwappingExerciseItem({
+                                                      exercise: item.rawExercise,
+                                                      index: idx
+                                                    })
+                                                  }
+                                                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-neutral-900 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition touch-manipulation"
+                                                  title="Swap workout: get another drill in the same category"
+                                                >
+                                                  <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
+                                                  <span>Swap Drill</span>
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    recordCompletedExercise({
+                                                      id: exId,
+                                                      name: item.name,
+                                                      dayNumber: activeDisplayDay
+                                                    })
+                                                  }
+                                                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition touch-manipulation border ${
+                                                    isExDone
+                                                      ? "bg-emerald-600 border-emerald-500 text-white"
+                                                      : "bg-[#F7F7F7] dark:bg-neutral-900 border-[#E5E5E5] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 hover:border-neutral-400 dark:hover:border-neutral-500"
+                                                  }`}
+                                                >
+                                                  <CheckCircle2 className="w-4 h-4" />
+                                                  <span>{isExDone ? "Done" : "Mark Done"}</span>
+                                                </button>
+                                              </>
+                                            );
+                                          }}
+                                          renderExtraDetails={(item) => {
+                                            const ex = item.rawExercise;
+                                            const hasWeight = Boolean(ex.weight);
+                                            const hasMistake = Boolean(ex.mistake);
+                                            if (!hasWeight && !hasMistake) return null;
+                                            return (
+                                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                                {hasWeight && (
+                                                  <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800">
+                                                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#666666] dark:text-neutral-400 block">
+                                                      Recommended Load
+                                                    </span>
+                                                    <span className="text-xs sm:text-sm font-bold text-[#171717] dark:text-white mt-0.5 block">
+                                                      {ex.weight}
+                                                    </span>
+                                                  </div>
+                                                )}
+                                                {hasMistake && (
+                                                  <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800">
+                                                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#9A7B1C] dark:text-[#D4AF37] block">
+                                                      Common Mistakes to Avoid
+                                                    </span>
+                                                    <p className="text-xs text-[#444444] dark:text-neutral-300 mt-0.5 leading-relaxed">
+                                                      {ex.mistake}
+                                                    </p>
+                                                  </div>
+                                                )}
+                                              </div>
+                                            );
+                                          }}
+                                        />
+                                      </div>
+                                    );
+                                  })()}
+                                </div>
 
-                              {/* Dedicated Combined Cardio Finisher Block */}
-                              {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                                <div className="bg-[#18181D] border border-[#D4AF37]/35 rounded-2xl p-5 space-y-2">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-[11px] font-mono font-black uppercase tracking-wider text-[#D4AF37]">
-                                      Combined Cardio Protocol
-                                    </span>
-                                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-black border border-neutral-800 text-neutral-200">
-                                      {resolvedSchedule.cardioPlan.durationMinutes} Mins • {resolvedSchedule.cardioPlan.targetZone}
-                                    </span>
+                                {/* Dedicated Combined Cardio Finisher Block */}
+                                {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
+                                  <div className="bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4AF37]/35 rounded-2xl p-5 space-y-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="text-[11px] font-mono font-black uppercase tracking-wider text-[#9A7B1C] dark:text-[#D4AF37]">
+                                        Combined Cardio Protocol
+                                      </span>
+                                      <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white dark:bg-black border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-neutral-200">
+                                        {resolvedSchedule.cardioPlan.durationMinutes} Mins • {resolvedSchedule.cardioPlan.targetZone}
+                                      </span>
+                                    </div>
+                                    <h5 className="text-sm font-black text-[#171717] dark:text-white uppercase">{resolvedSchedule.cardioPlan.title}</h5>
+                                    <p className="text-xs text-[#555555] dark:text-neutral-400">{resolvedSchedule.cardioPlan.notes}</p>
                                   </div>
-                                  <h5 className="text-sm font-black text-white uppercase">{resolvedSchedule.cardioPlan.title}</h5>
-                                  <p className="text-xs text-neutral-400">{resolvedSchedule.cardioPlan.notes}</p>
+                                )}
+
+                                {/* Cool down */}
+                                {todayWorkoutDetail.coolDown.length > 0 && (
+                                <div className="space-y-4 pt-6 border-t border-[#E5E5E5] dark:border-neutral-800">
+                                  <h4 className="font-black text-xs uppercase tracking-wider text-[#555555] dark:text-neutral-400 flex items-center gap-2">
+                                    <Clock className="w-4 h-4 text-[#9A7B1C] dark:text-[#D4AF37]" />
+                                    Cool Down &amp; Stretching (5-10 Minutes)
+                                  </h4>
+                                  <div className="flex flex-col space-y-3 w-full">
+                                    {todayWorkoutDetail.coolDown.map((cd, idx) => (
+                                      <div key={idx} className="bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 p-4 rounded-2xl text-left space-y-1">
+                                        <span className="text-[9px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono font-bold uppercase">{cd.duration}</span>
+                                        <h5 className="font-extrabold text-xs text-[#171717] dark:text-white">{cd.name}</h5>
+                                        <p className="text-[11px] text-[#555555] dark:text-neutral-400 font-medium leading-tight">{cd.desc}</p>
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
-                              )}
+                                )}
 
-                              {/* Cool down */}
-                              {todayWorkoutDetail.coolDown.length > 0 && (
-                              <div className="space-y-4 pt-6 border-t border-neutral-800">
-                                <h4 className="font-black text-xs uppercase tracking-wider text-neutral-400 flex items-center gap-2">
-                                  <Clock className="w-4 h-4 text-[#D4AF37]" />
-                                  Cool Down &amp; Stretching (5-10 Minutes)
-                                </h4>
-                                <div className="flex flex-col space-y-3 w-full">
-                                  {todayWorkoutDetail.coolDown.map((cd, idx) => (
-                                    <div key={idx} className="bg-[#18181D] border border-neutral-800 p-4 rounded-2xl text-left space-y-1">
-                                      <span className="text-[9px] text-[#D4AF37] font-mono font-bold uppercase">{cd.duration}</span>
-                                      <h5 className="font-extrabold text-xs text-white">{cd.name}</h5>
-                                      <p className="text-[11px] text-neutral-400 font-medium leading-tight">{cd.desc}</p>
-                                    </div>
-                                  ))}
+                                {/* Actions block */}
+                                <div className="pt-6 border-t border-[#E5E5E5] dark:border-neutral-800 flex justify-end">
+                                  <button
+                                    onClick={handleCompleteWorkout}
+                                    className="w-full sm:w-auto min-h-[48px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-8 py-4 rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all active:scale-95"
+                                  >
+                                    <CheckCircle2 className="w-5 h-5 text-white" />
+                                    Finish Day {dbState.currentDay} Workout
+                                  </button>
                                 </div>
-                              </div>
-                              )}
-
-                              {/* Actions block */}
-                              <div className="pt-6 border-t border-neutral-800 flex justify-end">
-                                <button
-                                  onClick={handleCompleteWorkout}
-                                  className="w-full sm:w-auto bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-8 py-4 rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all active:scale-95"
-                                >
-                                  <CheckCircle2 className="w-5 h-5 text-white" />
-                                  Finish Day {dbState.currentDay} Workout
-                                </button>
-                              </div>
-                            </>
-                          )}
-                      </div>
-                    </div>
-
-                    {/* Right: Personal Trainer Notification Settings & AI coaching */}
-                    <div className="space-y-6">
-                      
-                      {/* Personal AI Coach Assist */}
-                      <div className="bg-[#121216] text-white border border-neutral-800 rounded-3xl p-6 shadow-lg relative overflow-hidden">
-                        <div className="space-y-4 relative">
-                          <div className="h-10 w-10 bg-[#D4AF37]/15 text-[#D4AF37] rounded-xl flex items-center justify-center border border-[#D4AF37]/30">
-                            <Sparkles className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h4 className="font-extrabold text-base uppercase tracking-tight text-white">AI Personal Trainer Assist</h4>
-                            <p className="text-xs text-neutral-400 leading-relaxed font-medium mt-1">
-                              Need a modification, macro advice, or custom advice for today's focus? Launch our live neural AI coach configured with your 90-day progress metrics.
-                            </p>
-                          </div>
-                          <button
-                            onClick={() => setView?.("coach")}
-                            className="w-full bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase text-xs py-3 rounded-xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <MessageSquare className="w-4 h-4" />
-                            Chat with AI Coach
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Daily Reminders / Automated Notifications */}
-                      <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 shadow-lg space-y-4">
-                        <h4 className="font-black text-sm uppercase text-white border-b border-neutral-800 pb-3">Automated Reminders</h4>
-                        <p className="text-[11px] text-neutral-400 leading-relaxed font-medium">Activate real-time browser triggers to notify your physical tracking routines.</p>
-                        
-                        <div className="space-y-3 pt-2">
-                          {[
-                            { key: "workoutTime", label: "Workout Time Reminder" },
-                            { key: "hydration", label: "Water & Hydration Alarm" },
-                            { key: "recovery", label: "Recovery Windows advice" },
-                            { key: "stretching", label: "Static stretching triggers" },
-                            { key: "restDay", label: "Active Rest-day guidelines" }
-                          ].map((item) => (
-                            <label key={item.key} className="flex items-center justify-between cursor-pointer group text-xs text-neutral-300 font-extrabold">
-                              <span>{item.label}</span>
-                              <input 
-                                type="checkbox"
-                                checked={(dbState.notificationsSettings as any)[item.key]}
-                                onChange={async () => {
-                                  const updatedSettings = {
-                                    ...dbState.notificationsSettings,
-                                    [item.key]: !(dbState.notificationsSettings as any)[item.key]
-                                  };
-                                  const updatedState = { ...dbState, notificationsSettings: updatedSettings };
-                                  setDbState(updatedState);
-                                  await saveChallengeData(user.uid, updatedState);
-                                }}
-                                className="w-4 h-4 accent-[#E53935] bg-black border-neutral-700 rounded focus:ring-[#E53935]"
-                              />
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* 2. Analytics & History */}
-              {activeSubTab === "analytics" && (
-                  <div className="space-y-8 text-left">
-                    {/* Charts block */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                      {/* Weight progress chart */}
-                      <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 shadow-lg space-y-4">
-                        <div>
-                          <h4 className="font-extrabold text-sm uppercase text-white">Weight Progress Trajectory</h4>
-                          <p className="text-xs text-neutral-400 font-medium">Tracks logged changes across the 90-day cycle.</p>
-                        </div>
-                        <div className="h-[280px] w-full pt-4">
-                          {chartData.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%">
-                              <LineChart data={chartData}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#26262e" />
-                                <XAxis dataKey="date" stroke="#a3a3a3" fontSize={10} />
-                                <YAxis stroke="#a3a3a3" fontSize={10} domain={['auto', 'auto']} />
-                                <Tooltip contentStyle={{ backgroundColor: '#121216', borderColor: '#26262e', color: '#fff', fontSize: 11, fontWeight: 'bold' }} />
-                                <Legend />
-                                <Line type="monotone" dataKey="weight" name="Weight (kg)" stroke="#E53935" strokeWidth={3} activeDot={{ r: 8 }} />
-                              </LineChart>
-                            </ResponsiveContainer>
-                          ) : (
-                            <div className="flex items-center justify-center h-full text-neutral-500 font-mono text-xs">No logs recorded yet.</div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Bodyfat progress chart */}
-                      <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 shadow-lg space-y-4">
-                        <div>
-                          <h4 className="font-extrabold text-sm uppercase text-white">Waist &amp; Composition Measurements</h4>
-                          <p className="text-xs text-neutral-400 font-medium font-sans">Visual metrics reflecting progressive narrowing.</p>
-                        </div>
-                        <div className="h-[280px] w-full pt-4">
-                          {chartData.length > 0 ? (
-                            <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={chartData}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#26262e" />
-                                <XAxis dataKey="date" stroke="#a3a3a3" fontSize={10} />
-                                <YAxis stroke="#a3a3a3" fontSize={10} />
-                                <Tooltip contentStyle={{ backgroundColor: '#121216', borderColor: '#26262e', color: '#fff', fontSize: 11, fontWeight: 'bold' }} />
-                                <Legend />
-                                <Bar dataKey="waist" name="Waist Circumference (cm)" fill="#D4AF37" radius={[4, 4, 0, 0]} />
-                              </BarChart>
-                            </ResponsiveContainer>
-                          ) : (
-                            <div className="flex items-center justify-center h-full text-neutral-500 font-mono text-xs">No measurements logged yet.</div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Workout logs listing */}
-                    <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 shadow-lg space-y-4">
-                      <div>
-                        <h4 className="font-extrabold text-base uppercase text-white">Active Logs History</h4>
-                        <p className="text-xs text-neutral-400 font-medium">Historical audit trails for completed workout sessions.</p>
-                      </div>
-
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs font-medium">
-                          <thead>
-                            <tr className="border-b border-neutral-800 text-neutral-400 font-black uppercase text-[10px]">
-                              <th className="pb-3">Completed Day</th>
-                              <th className="pb-3">Completed Date</th>
-                              <th className="pb-3">Invested Time</th>
-                              <th className="pb-3">Calories Expended</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-neutral-800/60">
-                            {dbState.workoutHistory.length > 0 ? (
-                              dbState.workoutHistory.map((item, idx) => (
-                                <tr key={idx} className="text-neutral-200 font-bold">
-                                  <td className="py-3 text-[#E53935]">Day {item.dayNum}</td>
-                                  <td className="py-3">{item.date}</td>
-                                  <td className="py-3">{item.durationMinutes} Minutes</td>
-                                  <td className="py-3 text-emerald-400">~{item.caloriesBurned} kcal</td>
-                                </tr>
-                              ))
-                            ) : (
-                              <tr>
-                                <td colSpan={4} className="py-8 text-center text-neutral-500 font-mono">No logged active days recorded yet. Completed days automatically register here.</td>
-                              </tr>
+                              </>
                             )}
-                          </tbody>
-                        </table>
+                        </div>
+                      </div>
+
+                      {/* Right: Personal Trainer Notification Settings & AI coaching */}
+                      <div className="space-y-6">
+                        
+                        {/* Personal AI Coach Assist */}
+                        <div className="bg-white dark:bg-[#121216] text-[#171717] dark:text-white border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 shadow-sm dark:shadow-lg relative overflow-hidden">
+                          <div className="space-y-4 relative">
+                            <div className="h-10 w-10 bg-[#D4AF37]/15 text-[#9A7B1C] dark:text-[#D4AF37] rounded-xl flex items-center justify-center border border-[#D4AF37]/30">
+                              <Sparkles className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <h4 className="font-extrabold text-base uppercase tracking-tight text-[#171717] dark:text-white">AI Personal Trainer Assist</h4>
+                              <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed font-medium mt-1">
+                                Need a modification, macro advice, or custom advice for today's focus? Launch our live neural AI coach configured with your 90-day progress metrics.
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => setView?.("coach")}
+                              className="w-full min-h-[44px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase text-xs py-3 rounded-xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <MessageSquare className="w-4 h-4" />
+                              Chat with AI Coach
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Daily Reminders / Automated Notifications */}
+                        <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 shadow-sm dark:shadow-lg space-y-4">
+                          <h4 className="font-black text-sm uppercase text-[#171717] dark:text-white border-b border-[#E5E5E5] dark:border-neutral-800 pb-3">Automated Reminders</h4>
+                          <p className="text-[11px] text-[#555555] dark:text-neutral-400 leading-relaxed font-medium">Activate real-time browser triggers to notify your physical tracking routines.</p>
+                          
+                          <div className="space-y-3 pt-2">
+                            {[
+                              { key: "workoutTime", label: "Workout Time Reminder" },
+                              { key: "hydration", label: "Water & Hydration Alarm" },
+                              { key: "recovery", label: "Recovery Windows advice" },
+                              { key: "stretching", label: "Static stretching triggers" },
+                              { key: "restDay", label: "Active Rest-day guidelines" }
+                            ].map((item) => (
+                              <label key={item.key} className="flex items-center justify-between cursor-pointer group text-xs text-[#333333] dark:text-neutral-300 font-extrabold">
+                                <span>{item.label}</span>
+                                <input 
+                                  type="checkbox"
+                                  checked={(dbState.notificationsSettings as any)[item.key]}
+                                  onChange={async () => {
+                                    const updatedSettings = {
+                                      ...dbState.notificationsSettings,
+                                      [item.key]: !(dbState.notificationsSettings as any)[item.key]
+                                    };
+                                    const updatedState = { ...dbState, notificationsSettings: updatedSettings };
+                                    setDbState(updatedState);
+                                    await saveChallengeData(user.uid, updatedState);
+                                  }}
+                                  className="w-4 h-4 accent-[#E53935] bg-white dark:bg-black border-[#D4D4D4] dark:border-neutral-700 rounded focus:ring-[#E53935]"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
                 )}
 
+                {/* 2. Analytics & History */}
+                {activeSubTab === "analytics" && (
+                    <div className="space-y-8 text-left">
+                      {/* Charts block */}
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        {/* Weight progress chart */}
+                        <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 shadow-sm dark:shadow-lg space-y-4">
+                          <div>
+                            <h4 className="font-extrabold text-sm uppercase text-[#171717] dark:text-white">Weight Progress Trajectory</h4>
+                            <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium">Tracks logged changes across the 90-day cycle.</p>
+                          </div>
+                          <div className="h-[280px] w-full pt-4">
+                            {chartData.length > 0 ? (
+                              <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={chartData}>
+                                  <CartesianGrid strokeDasharray="3 3" stroke="#525252" opacity={0.25} />
+                                  <XAxis dataKey="date" stroke="#737373" fontSize={10} />
+                                  <YAxis stroke="#737373" fontSize={10} domain={['auto', 'auto']} />
+                                  <Tooltip contentStyle={{ backgroundColor: '#121216', borderColor: '#26262e', color: '#fff', fontSize: 11, fontWeight: 'bold' }} />
+                                  <Legend />
+                                  <Line type="monotone" dataKey="weight" name="Weight (kg)" stroke="#E53935" strokeWidth={3} activeDot={{ r: 8 }} />
+                                </LineChart>
+                              </ResponsiveContainer>
+                            ) : (
+                              <div className="flex items-center justify-center h-full text-[#737373] dark:text-neutral-500 font-mono text-xs">No logs recorded yet.</div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Bodyfat progress chart */}
+                        <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 shadow-sm dark:shadow-lg space-y-4">
+                          <div>
+                            <h4 className="font-extrabold text-sm uppercase text-[#171717] dark:text-white">Waist &amp; Composition Measurements</h4>
+                            <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium font-sans">Visual metrics reflecting progressive narrowing.</p>
+                          </div>
+                          <div className="h-[280px] w-full pt-4">
+                            {chartData.length > 0 ? (
+                              <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={chartData}>
+                                  <CartesianGrid strokeDasharray="3 3" stroke="#525252" opacity={0.25} />
+                                  <XAxis dataKey="date" stroke="#737373" fontSize={10} />
+                                  <YAxis stroke="#737373" fontSize={10} />
+                                  <Tooltip contentStyle={{ backgroundColor: '#121216', borderColor: '#26262e', color: '#fff', fontSize: 11, fontWeight: 'bold' }} />
+                                  <Legend />
+                                  <Bar dataKey="waist" name="Waist Circumference (cm)" fill="#D4AF37" radius={[4, 4, 0, 0]} />
+                                </BarChart>
+                              </ResponsiveContainer>
+                            ) : (
+                              <div className="flex items-center justify-center h-full text-[#737373] dark:text-neutral-500 font-mono text-xs">No measurements logged yet.</div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Workout logs listing */}
+                      <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 shadow-sm dark:shadow-lg space-y-4">
+                        <div>
+                          <h4 className="font-extrabold text-base uppercase text-[#171717] dark:text-white">Active Logs History</h4>
+                          <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium">Historical audit trails for completed workout sessions.</p>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs font-medium">
+                            <thead>
+                              <tr className="border-b border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 font-black uppercase text-[10px]">
+                                <th className="pb-3">Completed Day</th>
+                                <th className="pb-3">Completed Date</th>
+                                <th className="pb-3">Invested Time</th>
+                                <th className="pb-3">Calories Expended</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#E5E5E5] dark:divide-neutral-800/60">
+                              {dbState.workoutHistory.length > 0 ? (
+                                dbState.workoutHistory.map((item, idx) => (
+                                  <tr key={idx} className="text-[#171717] dark:text-neutral-200 font-bold">
+                                    <td className="py-3 text-[#E53935]">Day {item.dayNum}</td>
+                                    <td className="py-3">{item.date}</td>
+                                    <td className="py-3">{item.durationMinutes} Minutes</td>
+                                    <td className="py-3 text-emerald-600 dark:text-emerald-400">~{item.caloriesBurned} kcal</td>
+                                  </tr>
+                                ))
+                              ) : (
+                                <tr>
+                                  <td colSpan={4} className="py-8 text-center text-[#737373] dark:text-neutral-500 font-mono">No logged active days recorded yet. Completed days automatically register here.</td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                 {/* 3. Log measurements and PRs */}
                 {activeSubTab === "measurements" && (
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 text-left">
                     {/* Left: Log Measurements Form */}
-                    <div className="lg:col-span-2 bg-[#121216] border border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-lg space-y-6">
+                    <div className="lg:col-span-2 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-sm dark:shadow-lg space-y-6">
                       <div>
-                        <h4 className="font-black text-lg uppercase text-white">Log Dynamic Body metrics</h4>
-                        <p className="text-xs text-neutral-400 font-medium">Keep your structural progress graphs updated. Measuring weekly is recommended.</p>
+                        <h4 className="font-black text-lg uppercase text-[#171717] dark:text-white">Log Dynamic Body metrics</h4>
+                        <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium">Keep your structural progress graphs updated. Measuring weekly is recommended.</p>
                       </div>
 
                       <form onSubmit={handleAddMeasurement} className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                           <div>
-                            <label className="block text-[10px] font-black uppercase text-neutral-400 mb-1.5">Weight (kg) *</label>
+                            <label className="block text-[10px] font-black uppercase text-[#555555] dark:text-neutral-400 mb-1.5">Weight (kg) *</label>
                             <input 
                               type="number"
                               step="any"
@@ -2297,80 +2297,80 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               value={logWeight}
                               onChange={(e) => setLogWeight(e.target.value)}
                               placeholder="e.g. 78.5"
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-black uppercase text-neutral-400 mb-1.5">Body Fat (%)</label>
+                            <label className="block text-[10px] font-black uppercase text-[#555555] dark:text-neutral-400 mb-1.5">Body Fat (%)</label>
                             <input 
                               type="number"
                               step="any"
                               value={logBodyFat}
                               onChange={(e) => setLogBodyFat(e.target.value)}
                               placeholder="e.g. 14.2"
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-black uppercase text-neutral-400 mb-1.5">Chest Circumference (cm)</label>
+                            <label className="block text-[10px] font-black uppercase text-[#555555] dark:text-neutral-400 mb-1.5">Chest Circumference (cm)</label>
                             <input 
                               type="number"
                               step="any"
                               value={logChest}
                               onChange={(e) => setLogChest(e.target.value)}
                               placeholder="e.g. 102"
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-black uppercase text-neutral-400 mb-1.5">Waist Circumference (cm)</label>
+                            <label className="block text-[10px] font-black uppercase text-[#555555] dark:text-neutral-400 mb-1.5">Waist Circumference (cm)</label>
                             <input 
                               type="number"
                               step="any"
                               value={logWaist}
                               onChange={(e) => setLogWaist(e.target.value)}
                               placeholder="e.g. 84"
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-black uppercase text-neutral-400 mb-1.5">Hips Circumference (cm)</label>
+                            <label className="block text-[10px] font-black uppercase text-[#555555] dark:text-neutral-400 mb-1.5">Hips Circumference (cm)</label>
                             <input 
                               type="number"
                               step="any"
                               value={logHip}
                               onChange={(e) => setLogHip(e.target.value)}
                               placeholder="e.g. 96"
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-black uppercase text-neutral-400 mb-1.5">Arm (cm)</label>
+                            <label className="block text-[10px] font-black uppercase text-[#555555] dark:text-neutral-400 mb-1.5">Arm (cm)</label>
                             <input 
                               type="number"
                               step="any"
                               value={logArm}
                               onChange={(e) => setLogArm(e.target.value)}
                               placeholder="e.g. 38"
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-black uppercase text-neutral-400 mb-1.5">Leg (cm)</label>
+                            <label className="block text-[10px] font-black uppercase text-[#555555] dark:text-neutral-400 mb-1.5">Leg (cm)</label>
                             <input 
                               type="number"
                               step="any"
                               value={logLeg}
                               onChange={(e) => setLogLeg(e.target.value)}
                               placeholder="e.g. 58"
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                         </div>
 
                         <button
                           type="submit"
-                          className="bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase text-xs py-3 px-6 rounded-xl shadow-sm transition-all active:scale-95 cursor-pointer"
+                          className="min-h-[44px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase text-xs py-3 px-6 rounded-xl shadow-sm transition-all active:scale-95 cursor-pointer"
                         >
                           Save Metrics Log
                         </button>
@@ -2379,46 +2379,46 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
                     {/* Right: Personal Records Form & Log */}
                     <div className="space-y-6">
-                      <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 shadow-lg space-y-4">
-                        <h4 className="font-black text-sm uppercase text-white border-b border-neutral-800 pb-3">Record Lifter PRs</h4>
+                      <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 shadow-sm dark:shadow-lg space-y-4">
+                        <h4 className="font-black text-sm uppercase text-[#171717] dark:text-white border-b border-[#E5E5E5] dark:border-neutral-800 pb-3">Record Lifter PRs</h4>
                         
                         <form onSubmit={handleAddPR} className="space-y-3">
                           <div>
-                            <label className="block text-[10px] font-bold uppercase text-neutral-400 mb-1">Exercise Name</label>
+                            <label className="block text-[10px] font-bold uppercase text-[#555555] dark:text-neutral-400 mb-1">Exercise Name</label>
                             <input 
                               type="text"
                               required
                               placeholder="e.g. Barbell Squat"
                               value={prExercise}
                               onChange={(e) => setPrExercise(e.target.value)}
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-lg py-2 px-3 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-lg py-2 px-3 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold uppercase text-neutral-400 mb-1">Max Weight (kg)</label>
+                            <label className="block text-[10px] font-bold uppercase text-[#555555] dark:text-neutral-400 mb-1">Max Weight (kg)</label>
                             <input 
                               type="number"
                               required
                               placeholder="e.g. 140"
                               value={prWeight}
                               onChange={(e) => setPrWeight(e.target.value)}
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-lg py-2 px-3 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-lg py-2 px-3 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold uppercase text-neutral-400 mb-1">Repetitions</label>
+                            <label className="block text-[10px] font-bold uppercase text-[#555555] dark:text-neutral-400 mb-1">Repetitions</label>
                             <input 
                               type="number"
                               required
                               placeholder="e.g. 5"
                               value={prReps}
                               onChange={(e) => setPrReps(e.target.value)}
-                              className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-lg py-2 px-3 text-xs font-bold text-white focus:outline-none focus:border-[#E53935]"
+                              className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-lg py-2 px-3 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
                             />
                           </div>
                           <button
                             type="submit"
-                            className="w-full bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase text-xs py-2.5 rounded-lg transition-all cursor-pointer"
+                            className="w-full min-h-[44px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase text-xs py-2.5 rounded-lg transition-all cursor-pointer"
                           >
                             Add Personal Record
                           </button>
@@ -2426,24 +2426,24 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       </div>
 
                       {/* Display PR list */}
-                      <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-6 shadow-lg space-y-4">
-                        <h4 className="font-black text-sm uppercase text-white border-b border-neutral-800 pb-3">Hall of Personal Records</h4>
+                      <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 shadow-sm dark:shadow-lg space-y-4">
+                        <h4 className="font-black text-sm uppercase text-[#171717] dark:text-white border-b border-[#E5E5E5] dark:border-neutral-800 pb-3">Hall of Personal Records</h4>
                         <div className="space-y-3 max-h-[220px] overflow-y-auto">
                           {dbState.personalRecords.length > 0 ? (
                             dbState.personalRecords.map((pr) => (
-                              <div key={pr.id} className="p-3 bg-[#18181D] border border-neutral-800 rounded-xl flex items-center justify-between text-xs">
+                              <div key={pr.id} className="p-3 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl flex items-center justify-between text-xs">
                                 <div>
-                                  <p className="font-extrabold text-white">{pr.exerciseName}</p>
-                                  <p className="text-[10px] text-neutral-400 mt-0.5">{pr.date}</p>
+                                  <p className="font-extrabold text-[#171717] dark:text-white">{pr.exerciseName}</p>
+                                  <p className="text-[10px] text-[#666666] dark:text-neutral-400 mt-0.5">{pr.date}</p>
                                 </div>
                                 <div className="text-right">
                                   <p className="font-black text-[#E53935]">{pr.weight} kg</p>
-                                  <p className="text-[10px] text-neutral-400 font-bold font-mono">{pr.reps} Reps</p>
+                                  <p className="text-[10px] text-[#666666] dark:text-neutral-400 font-bold font-mono">{pr.reps} Reps</p>
                                 </div>
                               </div>
                             ))
                           ) : (
-                            <p className="text-center text-neutral-500 font-mono text-xs py-4">No PRs recorded yet.</p>
+                            <p className="text-center text-[#737373] dark:text-neutral-500 font-mono text-xs py-4">No PRs recorded yet.</p>
                           )}
                         </div>
                       </div>
@@ -2455,8 +2455,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                 {activeSubTab === "badges" && (
                   <div className="space-y-6 text-left">
                     <div>
-                      <h4 className="font-black text-xl uppercase text-white">Flagship Digital Medals Cabinet</h4>
-                      <p className="text-xs text-neutral-400 font-medium font-sans">Accumulate specific streaks and completion thresholds to unlock elite rewards.</p>
+                      <h4 className="font-black text-xl uppercase text-[#171717] dark:text-white">Flagship Digital Medals Cabinet</h4>
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium font-sans">Accumulate specific streaks and completion thresholds to unlock elite rewards.</p>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
@@ -2477,36 +2477,36 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             key={badge.id}
                             className={`border rounded-2xl p-6 text-center flex flex-col items-center justify-between transition-all ${
                               isUnlocked 
-                                ? "bg-[#121216] border-[#D4AF37]/50 shadow-lg scale-100" 
-                                : "bg-[#0B0B0F] border-neutral-800 opacity-50"
+                                ? "bg-white dark:bg-[#121216] border-[#D4AF37]/50 shadow-md dark:shadow-lg scale-100" 
+                                : "bg-[#F7F7F7] dark:bg-[#0B0B0F] border-[#E5E5E5] dark:border-neutral-800 opacity-60"
                             }`}
                           >
                             <div className="relative mb-3">
                               <div className={`h-16 w-16 rounded-full flex items-center justify-center shadow-md ${
                                 isUnlocked 
                                   ? `bg-gradient-to-tr ${badge.color} text-white` 
-                                  : "bg-neutral-800 text-neutral-500"
+                                  : "bg-[#E5E5E5] dark:bg-neutral-800 text-[#737373] dark:text-neutral-500"
                               }`}>
                                 {isUnlocked ? (
                                   <Award className="w-8 h-8" />
                                 ) : (
-                                  <Lock className="w-6 h-6 text-neutral-500" />
+                                  <Lock className="w-6 h-6 text-[#737373] dark:text-neutral-500" />
                                 )}
                               </div>
                               {isUnlocked && badge.special && (
-                                <div className="absolute -top-1.5 -right-1.5 bg-[#D4AF37] text-black rounded-full p-0.5 border-2 border-[#121216] shadow-xs">
+                                <div className="absolute -top-1.5 -right-1.5 bg-[#D4AF37] text-black rounded-full p-0.5 border-2 border-white dark:border-[#121216] shadow-xs">
                                   <Crown className="w-3 h-3" />
                                 </div>
                               )}
                             </div>
 
                             <div className="space-y-1">
-                              <h5 className="font-extrabold text-xs sm:text-sm text-white leading-tight">{badge.title}</h5>
-                              <p className="text-[10px] text-neutral-400 max-w-[140px] mx-auto leading-relaxed font-medium">{badge.desc}</p>
+                              <h5 className="font-extrabold text-xs sm:text-sm text-[#171717] dark:text-white leading-tight">{badge.title}</h5>
+                              <p className="text-[10px] text-[#555555] dark:text-neutral-400 max-w-[140px] mx-auto leading-relaxed font-medium">{badge.desc}</p>
                             </div>
 
                             <span className={`block mt-3 text-[8px] font-black uppercase px-2 py-0.5 rounded-full ${
-                              isUnlocked ? "bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30" : "bg-neutral-800 text-neutral-400"
+                              isUnlocked ? "bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] border border-[#D4AF37]/30" : "bg-[#E5E5E5] dark:bg-neutral-800 text-[#666666] dark:text-neutral-400"
                             }`}>
                               {isUnlocked ? "Unlocked Medal" : "Locked"}
                             </span>
@@ -2624,27 +2624,27 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
           
           {/* Admin Coach Assignment Console */}
           {user?.role === "admin" && (
-            <div className="mt-12 mb-16 bg-[#121216] border-2 border-[#D4AF37]/30 rounded-3xl p-6 sm:p-8 shadow-xl text-left max-w-7xl mx-auto">
+            <div className="mt-12 mb-16 bg-white dark:bg-[#121216] border-2 border-[#D4AF37]/40 dark:border-[#D4AF37]/30 rounded-3xl p-6 sm:p-8 shadow-md dark:shadow-xl text-left max-w-7xl mx-auto">
               <div className="flex items-center gap-2 mb-4">
-                <Crown className="w-6 h-6 text-[#D4AF37]" />
-                <h3 className="text-xl font-black text-white uppercase tracking-tight">
+                <Crown className="w-6 h-6 text-[#9A7B1C] dark:text-[#D4AF37]" />
+                <h3 className="text-xl font-black text-[#171717] dark:text-white uppercase tracking-tight">
                   Admin 1-on-1 Personal Coach Assignment Console
                 </h3>
               </div>
-              <p className="text-xs text-neutral-400 mb-6 font-semibold max-w-2xl">
+              <p className="text-xs text-[#555555] dark:text-neutral-400 mb-6 font-semibold max-w-2xl">
                 As an Administrator, you can manually assign a specialized coach (kinesiologist / physiotherapist) to any premium member's Immortal 90-Day Challenge program. This will instantly override or initialize their personalized coaching desk.
               </p>
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
                 {/* Select User */}
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">
                     Select Member
                   </label>
                   <select
                     value={selectedAdminUserUid}
                     onChange={(e) => setSelectedAdminUserUid(e.target.value)}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#D4AF37]"
                   >
                     <option value="">-- Choose a Member --</option>
                     {allSystemUsers?.map((u) => (
@@ -2657,13 +2657,13 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
                 {/* Select Coach */}
                 <div>
-                  <label className="block text-xs font-black uppercase text-neutral-300 mb-2">
+                  <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300 mb-2">
                     Coach Name
                   </label>
                   <select
                     value={adminCoachName}
                     onChange={(e) => setAdminCoachName(e.target.value)}
-                    className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#D4AF37]"
+                    className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#D4AF37]"
                   >
                     <option value="Coach Marcus">Coach Marcus (Default)</option>
                     <option value="Coach Stephanie">Coach Stephanie (Physiotherapist)</option>
@@ -2677,7 +2677,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                 <div>
                   {adminCoachName === "Custom" ? (
                     <div className="space-y-2">
-                      <label className="block text-xs font-black uppercase text-neutral-300">
+                      <label className="block text-xs font-black uppercase text-[#333333] dark:text-neutral-300">
                         Enter Custom Coach Name
                       </label>
                       <input
@@ -2685,7 +2685,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                         placeholder="e.g. Coach David"
                         value={adminCustomCoachName}
                         onChange={(e) => setAdminCustomCoachName(e.target.value)}
-                        className="w-full bg-[#0B0B0F] border border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-white focus:outline-none focus:border-[#D4AF37]"
+                        className="w-full min-h-[44px] bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl py-3 px-4 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#D4AF37]"
                       />
                     </div>
                   ) : (
@@ -2698,13 +2698,13 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                 <button
                   onClick={handleAdminAssignCoach}
                   disabled={adminLoading}
-                  className="w-full sm:w-auto px-8 py-3.5 bg-[#D4AF37] hover:bg-[#F4D06F] disabled:bg-neutral-700 text-black font-sans font-black text-xs uppercase rounded-xl shadow-md transition duration-150 cursor-pointer text-center inline-flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto min-h-[44px] px-8 py-3.5 bg-[#D4AF37] hover:bg-[#F4D06F] disabled:bg-neutral-300 dark:disabled:bg-neutral-700 text-black font-sans font-black text-xs uppercase rounded-xl shadow-md transition duration-150 cursor-pointer text-center inline-flex items-center justify-center gap-2"
                 >
                   {adminLoading ? "Assigning..." : "Assign Personal Coach"}
                 </button>
 
                 {adminStatusMessage && (
-                  <p className={`text-xs font-bold ${adminStatusMessage.includes("Error") ? "text-[#FF8A80]" : "text-emerald-400"}`}>
+                  <p className={`text-xs font-bold ${adminStatusMessage.includes("Error") ? "text-[#C62828] dark:text-[#FF8A80]" : "text-emerald-600 dark:text-emerald-400"}`}>
                     {adminStatusMessage}
                   </p>
                 )}
@@ -2717,16 +2717,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       {/* Switch Challenge Modal */}
       {showSwitchChallengeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
-          <div className="bg-[#121216] rounded-3xl p-6 max-w-2xl w-full border border-neutral-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-left">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl p-6 max-w-2xl w-full border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-left">
+            <div className="flex items-center justify-between border-b border-[#E5E5E5] dark:border-neutral-800 pb-3">
               <div>
-                <h3 className="text-lg font-black uppercase text-white">Switch 90-Day Challenge</h3>
-                <p className="text-xs text-neutral-400">Your current day progress, streak, and logged PRs will be preserved.</p>
+                <h3 className="text-lg font-black uppercase text-[#171717] dark:text-white">Switch 90-Day Challenge</h3>
+                <p className="text-xs text-[#555555] dark:text-neutral-400">Your current day progress, streak, and logged PRs will be preserved.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSwitchChallengeModal(false)}
-                className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center p-1.5 rounded-lg text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2742,17 +2742,17 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                     className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                       isCurrent
                         ? "bg-[#E53935]/10 border-[#E53935] ring-2 ring-[#E53935]/20"
-                        : "bg-[#18181D] hover:border-neutral-600 border-neutral-800"
+                        : "bg-[#F7F7F7] dark:bg-[#18181D] hover:border-neutral-400 dark:hover:border-neutral-600 border-[#E5E5E5] dark:border-neutral-800"
                     }`}
                   >
                     <div>
-                      <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded bg-[#E53935]/15 text-[#FF8A80] border border-[#E53935]/30">
+                      <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] border border-[#E53935]/30">
                         {ch.category}
                       </span>
-                      <h4 className="font-extrabold text-sm text-white mt-1.5">{ch.title}</h4>
-                      <p className="text-xs text-neutral-400 line-clamp-2 mt-1">{ch.description}</p>
+                      <h4 className="font-extrabold text-sm text-[#171717] dark:text-white mt-1.5">{ch.title}</h4>
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2 mt-1">{ch.description}</p>
                     </div>
-                    <span className={`text-xs font-black uppercase ${isCurrent ? "text-[#E53935]" : "text-[#D4AF37]"}`}>
+                    <span className={`text-xs font-black uppercase ${isCurrent ? "text-[#E53935]" : "text-[#9A7B1C] dark:text-[#D4AF37]"}`}>
                       {isCurrent ? "Active Challenge" : "Select Challenge →"}
                     </span>
                   </button>

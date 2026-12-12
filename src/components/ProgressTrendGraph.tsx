@@ -27,7 +27,7 @@ export default function ProgressTrendGraph({
   vitalsLogs = [],
   cardioLogs = [],
   userWeight = 75,
-  todayWaterGlasses = 8
+  todayWaterGlasses = 0
 }: ProgressTrendGraphProps) {
   const [timeRange, setTimeRange] = useState<7 | 14 | 30>(7);
   const [showWater, setShowWater] = useState(true);
@@ -68,7 +68,7 @@ export default function ProgressTrendGraph({
     });
 
     const todayStr = new Date().toISOString().split("T")[0];
-    if (!waterByDate[todayStr]) {
+    if (waterByDate[todayStr] === undefined) {
       waterByDate[todayStr] = todayWaterGlasses;
     }
 
@@ -85,16 +85,8 @@ export default function ProgressTrendGraph({
 
       const dayWorkouts = workoutsByDate[dateKey] || 0;
       const totalCals = (workoutCaloriesByDate[dateKey] || 0) + (cardioCaloriesByDate[dateKey] || 0);
-      
-      // Interpolate realistic water if not logged for that historical day
-      const dayGlasses = waterByDate[dateKey] !== undefined 
-        ? waterByDate[dateKey] 
-        : Math.max(5, Math.min(10, Math.round(7 + Math.sin(i * 1.5) * 2)));
+      const dayGlasses = waterByDate[dateKey] !== undefined ? waterByDate[dateKey] : 0;
       const waterLiters = parseFloat(((dayGlasses * 250) / 1000).toFixed(1));
-
-      // Weight gentle progression simulation based on user baseline weight
-      const weightDelta = (timeRange - i) * 0.04;
-      const simulatedWeight = parseFloat((userWeight - (weightDelta * (totalCals > 0 ? 1 : 0.2))).toFixed(1));
 
       data.push({
         dateKey,
@@ -103,7 +95,7 @@ export default function ProgressTrendGraph({
         waterGlasses: dayGlasses,
         workouts: dayWorkouts,
         calories: totalCals > 0 ? totalCals : (dayWorkouts > 0 ? dayWorkouts * 320 : 0),
-        weight: simulatedWeight
+        weight: parseFloat((userWeight || 0).toFixed(1))
       });
     }
 
@@ -116,9 +108,10 @@ export default function ProgressTrendGraph({
   }, [chartData]);
 
   const avgPeriodWater = useMemo(() => {
-    if (chartData.length === 0) return "0.0";
-    const sum = chartData.reduce((acc, curr) => acc + curr.waterLiters, 0);
-    return (sum / chartData.length).toFixed(1);
+    const loggedDays = chartData.filter(d => d.waterLiters > 0);
+    if (loggedDays.length === 0) return "0.0";
+    const sum = loggedDays.reduce((acc, curr) => acc + curr.waterLiters, 0);
+    return (sum / loggedDays.length).toFixed(1);
   }, [chartData]);
 
   const totalPeriodCalories = useMemo(() => {
@@ -128,34 +121,34 @@ export default function ProgressTrendGraph({
   const latestWeight = chartData[chartData.length - 1]?.weight || userWeight;
 
   return (
-    <div className="bg-[#121216] border border-neutral-800 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6 text-white">
+    <div className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-7 shadow-sm space-y-6 text-[#171717] dark:text-white">
       {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-neutral-800">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#E53935]/15 border border-[#E53935]/30 text-[#E53935] flex items-center justify-center shrink-0 shadow-sm">
+          <div className="w-11 h-11 rounded-2xl bg-[#E11D48]/10 border border-[#E11D48]/25 text-[#E11D48] flex items-center justify-center shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-white flex items-center gap-2">
-              Visual Trend & Biometric Progress Graph
+            <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white">
+              Visual Trend & Biometric Graph
             </h3>
-            <p className="text-xs text-neutral-400">
-              Correlating daily hydration, workout frequency, caloric output, and body stats.
+            <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
+              Daily hydration, workout frequency, caloric output, and body weight telemetry.
             </p>
           </div>
         </div>
 
         {/* Time Range Filter */}
-        <div className="flex items-center gap-1.5 p-1 bg-[#18181D] rounded-2xl border border-neutral-800 self-start md:self-auto">
+        <div className="flex items-center gap-1.5 p-1 bg-[#F7F7F7] dark:bg-[#141414] rounded-2xl border border-[#E5E5E5] dark:border-[#303030] self-start md:self-auto">
           {([7, 14, 30] as const).map(days => (
             <button
               key={days}
               type="button"
               onClick={() => setTimeRange(days)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                 timeRange === days
-                  ? "bg-[#E53935] text-white shadow-sm font-black"
-                  : "text-neutral-400 hover:text-white"
+                  ? "bg-[#E11D48] text-white shadow-sm font-black"
+                  : "text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
               }`}
             >
               {days} Days
@@ -166,97 +159,97 @@ export default function ProgressTrendGraph({
 
       {/* 4 Mini Summary Metric Badges */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-blue-500/20 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400 block">Avg Water Intake</span>
-            <span className="text-xl font-black text-white font-mono">{avgPeriodWater} <span className="text-xs font-medium text-neutral-400">L/day</span></span>
+        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-blue-500/20 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400 block">Avg Water</span>
+            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{avgPeriodWater} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">L/d</span></span>
           </div>
-          <Droplets className="w-5 h-5 text-sky-400 shrink-0" />
+          <Droplets className="w-5 h-5 text-blue-600 dark:text-sky-400 shrink-0" />
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-[#E53935]/20 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#E53935] block">Workouts Done</span>
-            <span className="text-xl font-black text-white font-mono">{totalPeriodWorkouts} <span className="text-xs font-medium text-neutral-400">sessions</span></span>
+        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E11D48]/20 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#E11D48] block">Workouts</span>
+            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{totalPeriodWorkouts} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">logged</span></span>
           </div>
-          <Dumbbell className="w-5 h-5 text-[#E53935] shrink-0" />
+          <Dumbbell className="w-5 h-5 text-[#E11D48] shrink-0" />
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-[#D4AF37]/20 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37] block">Burned Calories</span>
-            <span className="text-xl font-black text-white font-mono">{totalPeriodCalories} <span className="text-xs font-medium text-neutral-400">kcal</span></span>
+        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-amber-500/25 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-[#D4AF37] block">Calories Burned</span>
+            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{totalPeriodCalories} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">kcal</span></span>
           </div>
-          <Flame className="w-5 h-5 text-[#D4AF37] shrink-0" />
+          <Flame className="w-5 h-5 text-amber-600 dark:text-[#D4AF37] shrink-0" />
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Current Weight</span>
-            <span className="text-xl font-black text-white font-mono">{latestWeight} <span className="text-xs font-medium text-neutral-400">kg</span></span>
+        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block">Weight</span>
+            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{latestWeight} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">kg</span></span>
           </div>
-          <Scale className="w-5 h-5 text-neutral-300 shrink-0" />
+          <Scale className="w-5 h-5 text-[#666666] dark:text-[#BDBDBD] shrink-0" />
         </div>
       </div>
 
-      {/* Layer Visibility Toggle Pills */}
+      {/* Layer Visibility Toggles */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <span className="text-xs font-semibold text-neutral-400 mr-1">Toggle Series:</span>
+        <span className="text-xs font-semibold text-[#666666] dark:text-[#BDBDBD] mr-1">Series:</span>
         <button
           type="button"
           onClick={() => setShowWater(!showWater)}
-          className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showWater 
-              ? "bg-blue-600 text-white border-blue-500 shadow-sm" 
-              : "bg-[#18181D] text-neutral-400 border-neutral-800"
+          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+            showWater
+              ? "bg-blue-600 text-white border-blue-500 shadow-sm"
+              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
           }`}
         >
           <Droplets className="w-3.5 h-3.5" />
-          <span>Water Intake (L)</span>
+          <span>Water (L)</span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowWorkouts(!showWorkouts)}
-          className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showWorkouts 
-              ? "bg-[#E53935] text-white border-[#E53935] shadow-sm" 
-              : "bg-[#18181D] text-neutral-400 border-neutral-800"
+          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+            showWorkouts
+              ? "bg-[#E11D48] text-white border-[#E11D48] shadow-sm"
+              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
           }`}
         >
           <Dumbbell className="w-3.5 h-3.5" />
-          <span>Workouts (Count)</span>
+          <span>Workouts</span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowCalories(!showCalories)}
-          className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showCalories 
-              ? "bg-amber-600 text-white border-amber-500 shadow-sm" 
-              : "bg-[#18181D] text-neutral-400 border-neutral-800"
+          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+            showCalories
+              ? "bg-amber-600 text-white border-amber-500 shadow-sm"
+              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
           }`}
         >
           <Flame className="w-3.5 h-3.5" />
-          <span>Calories (kcal)</span>
+          <span>Calories</span>
         </button>
 
         <button
           type="button"
           onClick={() => setShowWeight(!showWeight)}
-          className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showWeight 
-              ? "bg-[#D4AF37] text-black border-[#D4AF37] shadow-sm" 
-              : "bg-[#18181D] text-neutral-400 border-neutral-800"
+          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+            showWeight
+              ? "bg-[#D4AF37] text-black border-[#D4AF37] shadow-sm"
+              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
           }`}
         >
           <Scale className="w-3.5 h-3.5" />
-          <span>Body Weight (kg)</span>
+          <span>Weight (kg)</span>
         </button>
       </div>
 
       {/* Main Recharts Graph */}
-      <div className="h-80 sm:h-96 w-full pt-2">
+      <div className="h-72 sm:h-88 w-full pt-2">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>

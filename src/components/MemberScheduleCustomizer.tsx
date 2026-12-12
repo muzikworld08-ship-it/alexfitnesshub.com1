@@ -156,7 +156,7 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
   };
 
   return (
-    <div className="w-full rounded-2xl border border-neutral-800 bg-[#121216] text-white overflow-hidden">
+    <div className="w-full rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 bg-white dark:bg-[#121216] text-[#171717] dark:text-white overflow-hidden shadow-sm">
       <div
         role="button"
         tabIndex={0}
@@ -168,22 +168,22 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
             setIsOpen((v) => !v);
           }
         }}
-        className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-[#18181D] hover:bg-[#1E1E24] transition cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+        className="w-full min-h-[56px] px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-[#1E1E24] transition cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-black border border-neutral-800 flex items-center justify-center shrink-0">
-            <SlidersHorizontal className="w-4 h-4 text-[#D4AF37]" />
+          <div className="w-9 h-9 rounded-xl bg-white dark:bg-black border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-center shrink-0">
+            <SlidersHorizontal className="w-4 h-4 text-[#8A6D12] dark:text-[#D4AF37]" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-white">
+              <span className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white">
                 My Training Week
               </span>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#E53935]/15 text-[#FF8A80] border border-[#E53935]/30">
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] border border-[#E53935]/30">
                 {selectedDays.length} Days/Wk
               </span>
             </div>
-            <p className="text-[11px] text-neutral-400 truncate mt-0.5">
+            <p className="text-[11px] text-[#555555] dark:text-neutral-400 truncate mt-0.5">
               {selectedDays.map((d) => WEEKDAY_SHORT_LABELS[d]).join(" • ")} — {programName}
             </p>
           </div>
@@ -192,19 +192,19 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
         <div className="flex items-center gap-2 shrink-0">
           <CloudSyncStatusBadge compact className="hidden sm:inline-flex" />
           {isOpen ? (
-            <ChevronUp className="w-4 h-4 text-neutral-400" />
+            <ChevronUp className="w-4 h-4 text-[#555555] dark:text-neutral-400" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-neutral-400" />
+            <ChevronDown className="w-4 h-4 text-[#555555] dark:text-neutral-400" />
           )}
         </div>
       </div>
 
       {isOpen && (
-        <div className="p-4 sm:p-5 space-y-5 border-t border-neutral-800">
+        <div className="p-4 sm:p-5 space-y-5 border-t border-[#E5E5E5] dark:border-neutral-800">
           {/* Quick frequency presets */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
+              <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#8A6D12] dark:text-[#D4AF37]">
                 Weekly Frequency Presets
               </span>
               <CloudSyncStatusBadge className="sm:hidden" />
@@ -219,10 +219,10 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
                     key={preset.count}
                     type="button"
                     onClick={() => applyPreset(preset.days)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold uppercase transition cursor-pointer ${
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold uppercase transition cursor-pointer ${
                       isActive
                         ? "bg-[#E53935] text-white border border-[#E53935]"
-                        : "bg-black text-neutral-300 border border-neutral-800 hover:border-neutral-600"
+                        : "bg-[#F7F7F7] dark:bg-black text-[#333333] dark:text-neutral-300 border border-[#D4D4D4] dark:border-neutral-800 hover:border-[#171717] dark:hover:border-neutral-600"
                     }`}
                   >
                     {preset.label}
@@ -234,7 +234,7 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
 
           {/* Individual Mon-Sun toggles + activity selector */}
           <div className="space-y-2">
-            <span className="text-[10px] font-mono font-black uppercase tracking-widest text-neutral-400 block">
+            <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#555555] dark:text-neutral-400 block">
               Pick Your Active Days &amp; Sunday Workout Option
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
@@ -252,23 +252,23 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
                     key={dayKey}
                     className={`p-2.5 rounded-xl border transition space-y-2 ${
                       isActive && currentActivity !== "REST" && currentActivity !== "UNASSIGNED"
-                        ? "bg-[#18181D] border-[#D4AF37]/50"
-                        : "bg-black border-neutral-800"
+                        ? "bg-amber-50/50 dark:bg-[#18181D] border-[#D4AF37]/60 dark:border-[#D4AF37]/50"
+                        : "bg-[#F7F7F7] dark:bg-black border-[#E5E5E5] dark:border-neutral-800"
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => toggleDay(dayKey)}
-                      className="w-full flex items-center justify-between text-left cursor-pointer"
+                      className="w-full min-h-[28px] flex items-center justify-between text-left cursor-pointer"
                     >
-                      <span className="text-xs font-black uppercase text-white">
+                      <span className="text-xs font-black uppercase text-[#171717] dark:text-white">
                         {WEEKDAY_SHORT_LABELS[dayKey]}
                       </span>
                       <span
                         className={`w-2.5 h-2.5 rounded-full ${
                           isActive && currentActivity !== "REST" && currentActivity !== "UNASSIGNED"
-                            ? "bg-emerald-400"
-                            : "bg-neutral-700"
+                            ? "bg-emerald-500 dark:bg-emerald-400"
+                            : "bg-neutral-300 dark:bg-neutral-700"
                         }`}
                       />
                     </button>
@@ -277,7 +277,7 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
                       value={currentActivity}
                       onChange={(e) => handleWeekdayActivityChange(dayKey, e.target.value as ActivityType)}
                       aria-label={`${WEEKDAY_LABELS[dayKey]} activity type`}
-                      className="w-full rounded-lg bg-[#0B0B0F] border border-neutral-800 text-[10px] font-mono font-bold text-neutral-200 px-1.5 py-1 focus:outline-none focus:border-[#E53935]"
+                      className="w-full min-h-[34px] rounded-lg bg-white dark:bg-[#0B0B0F] border border-[#D4D4D4] dark:border-neutral-800 text-[10px] font-mono font-bold text-[#171717] dark:text-neutral-200 px-1.5 py-1 focus:outline-none focus:border-[#E53935]"
                     >
                       {ACTIVITY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -292,17 +292,17 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
           </div>
 
           {/* Enrollment start date & save action */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-3 border-t border-neutral-800">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-3 border-t border-[#E5E5E5] dark:border-neutral-800">
             <div className="space-y-1">
-              <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" />
                 <span>Program Start Date (Anchors Week 1 Day 1)</span>
               </label>
               <input
                 type="date"
                 value={startDateKey}
                 onChange={(e) => setStartDateKey(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-[#0B0B0F] border border-neutral-800 text-xs font-mono text-white focus:outline-none focus:border-[#E53935]"
+                className="min-h-[42px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#D4D4D4] dark:border-neutral-800 text-xs font-mono text-[#171717] dark:text-white focus:outline-none focus:border-[#E53935]"
               />
             </div>
 
@@ -310,7 +310,7 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-lg"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-lg"
             >
               {saving ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -325,8 +325,8 @@ export const MemberScheduleCustomizer: React.FC<MemberScheduleCustomizerProps> =
             <div
               className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-2 ${
                 statusMessage.type === "success"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                  : "bg-[#E53935]/10 border-[#E53935]/30 text-[#FF8A80]"
+                  ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                  : "bg-red-50 dark:bg-[#E53935]/10 border-[#E53935]/30 text-red-700 dark:text-[#FF8A80]"
               }`}
             >
               {statusMessage.type === "success" && <CheckCircle2 className="w-4 h-4 shrink-0" />}

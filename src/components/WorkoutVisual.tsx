@@ -290,29 +290,29 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
       {/* 3-Part Movement Biomechanics Details */}
       {exercise && (
         <div className="grid sm:grid-cols-3 gap-3">
-          <div className="p-3.5 bg-[#121216] border border-neutral-800 rounded-xl space-y-1 shadow-xs">
-            <span className="text-[8px] font-mono font-black text-sky-400 uppercase tracking-widest block">
+          <div className="p-3.5 bg-[#F7F7F7] dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl space-y-1 shadow-xs">
+            <span className="text-[9px] font-mono font-black text-sky-600 dark:text-sky-400 uppercase tracking-widest block">
               Phase 1: Starting Position
             </span>
-            <p className="text-xs text-neutral-300 leading-relaxed font-sans">
+            <p className="text-xs text-[#333333] dark:text-neutral-300 leading-relaxed font-sans">
               {exercise.startingPosition || "Establish standard athletic grip, lock core alignment, and load stabilization frames."}
             </p>
           </div>
 
-          <div className="p-3.5 bg-[#121216] border border-neutral-800 rounded-xl space-y-1 shadow-xs">
-            <span className="text-[8px] font-mono font-black text-[#E53935] uppercase tracking-widest block">
+          <div className="p-3.5 bg-[#F7F7F7] dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl space-y-1 shadow-xs">
+            <span className="text-[9px] font-mono font-black text-[#E53935] uppercase tracking-widest block">
               Phase 2: Execution Drive
             </span>
-            <p className="text-xs text-neutral-300 leading-relaxed font-sans">
+            <p className="text-xs text-[#333333] dark:text-neutral-300 leading-relaxed font-sans">
               {exercise.movementExecution || "Concentric contraction through target muscular fibers with complete control."}
             </p>
           </div>
 
-          <div className="p-3.5 bg-[#121216] border border-neutral-800 rounded-xl space-y-1 shadow-xs">
-            <span className="text-[8px] font-mono font-black text-[#F4D06F] uppercase tracking-widest block">
+          <div className="p-3.5 bg-[#F7F7F7] dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl space-y-1 shadow-xs">
+            <span className="text-[9px] font-mono font-black text-[#8A6D12] dark:text-[#F4D06F] uppercase tracking-widest block">
               Phase 3: Finish Contraction
             </span>
-            <p className="text-xs text-neutral-300 leading-relaxed font-sans">
+            <p className="text-xs text-[#333333] dark:text-neutral-300 leading-relaxed font-sans">
               {exercise.finishingPosition || "Isometric lock at peak squeeze point, then execute high-tempo eccentric release."}
             </p>
           </div>
@@ -321,7 +321,7 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
 
       {/* Movement Instructions / Discrimination Steps */}
       <div className="space-y-3">
-        <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5 font-sans border-b border-neutral-800 pb-2">
+        <h4 className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5 font-sans border-b border-[#E5E5E5] dark:border-neutral-800 pb-2">
           <ListTodo className="w-4 h-4 text-[#E53935]" />
           <span>Step-by-Step Training Instructions</span>
         </h4>
@@ -329,8 +329,8 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
         {exercise && Array.isArray(exercise.instructions) && exercise.instructions.length > 0 ? (
           <div className="space-y-2.5">
             {exercise.instructions.map((step, idx) => (
-              <div key={idx} className="flex gap-3 items-start text-xs text-neutral-300 leading-relaxed">
-                <span className="h-5 w-5 rounded-full bg-[#18181D] border border-neutral-800 text-[#E53935] font-bold text-[10px] font-mono flex items-center justify-center shrink-0">
+              <div key={idx} className="flex gap-3 items-start text-xs text-[#333333] dark:text-neutral-300 leading-relaxed">
+                <span className="h-5 w-5 rounded-full bg-[#F0F0F2] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#E53935] font-bold text-[10px] font-mono flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
                 <p className="pt-0.5">{step}</p>
@@ -338,24 +338,24 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
             ))}
           </div>
         ) : exercise && typeof exercise.instructions === "string" && (exercise.instructions as string).trim() ? (
-          <p className="text-xs text-neutral-300 leading-relaxed">{exercise.instructions}</p>
+          <p className="text-xs text-[#333333] dark:text-neutral-300 leading-relaxed">{exercise.instructions}</p>
         ) : (
-          <p className="text-xs text-neutral-400 italic">
+          <p className="text-xs text-[#555555] dark:text-neutral-400 italic">
             Standard performance: Retract scapula, establish neutral head position, maintain active core brace, and execute targeted concentric load with tempo control.
           </p>
         )}
       </div>
 
       {/* Target Muscles & Equipment tags */}
-      <div className="grid sm:grid-cols-2 gap-4 border-t border-neutral-800 pt-4">
+      <div className="grid sm:grid-cols-2 gap-4 border-t border-[#E5E5E5] dark:border-neutral-800 pt-4">
         {displayMuscles.length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-[9px] font-mono uppercase font-extrabold text-neutral-400 tracking-wider block">
+            <span className="text-[9px] font-mono uppercase font-extrabold text-[#555555] dark:text-neutral-400 tracking-wider block">
               Anatomical Muscle Targets
             </span>
             <div className="flex flex-wrap gap-1">
               {displayMuscles.map((muscle) => (
-                <span key={muscle} className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-md bg-[#18181D] text-neutral-300 border border-neutral-800">
+                <span key={muscle} className="text-[10px] font-sans font-medium px-2 py-0.5 rounded-md bg-[#F0F0F2] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border border-[#E5E5E5] dark:border-neutral-800">
                   {muscle}
                 </span>
               ))}
@@ -365,12 +365,12 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
 
         {displayEquipment.length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-[9px] font-mono uppercase font-extrabold text-neutral-400 tracking-wider block">
+            <span className="text-[9px] font-mono uppercase font-extrabold text-[#555555] dark:text-neutral-400 tracking-wider block">
               Required Equipment Setup
             </span>
             <div className="flex flex-wrap gap-1">
               {displayEquipment.map((eq) => (
-                <span key={eq} className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#18181D] text-neutral-300 border border-neutral-800">
+                <span key={eq} className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#F0F0F2] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border border-[#E5E5E5] dark:border-neutral-800">
                   {eq}
                 </span>
               ))}
@@ -381,12 +381,12 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
 
       {/* Safety Compliance Tips */}
       {exercise && Array.isArray(exercise.safetyTips) && exercise.safetyTips.length > 0 && (
-        <div className="p-3.5 bg-[#E53935]/10 border border-[#E53935]/30 rounded-xl space-y-1.5">
+        <div className="p-3.5 bg-red-50 dark:bg-[#E53935]/10 border border-red-200 dark:border-[#E53935]/30 rounded-xl space-y-1.5">
           <span className="text-[9px] font-mono font-black text-[#E53935] uppercase tracking-widest flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4" />
             Injury Prevention & Safety Guidelines
           </span>
-          <ul className="list-disc pl-4 space-y-1 text-xs text-neutral-300 leading-relaxed font-sans">
+          <ul className="list-disc pl-4 space-y-1 text-xs text-[#333333] dark:text-neutral-300 leading-relaxed font-sans">
             {exercise.safetyTips.slice(0, 2).map((tip, idx) => (
               <li key={idx}>{tip}</li>
             ))}

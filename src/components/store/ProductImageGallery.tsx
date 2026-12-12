@@ -98,7 +98,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
     <div className={`flex flex-col gap-3 w-full select-none ${className}`}>
       {/* MAIN HERO IMAGE CONTAINER */}
       <div 
-        className="relative w-full aspect-4/5 sm:aspect-square bg-[#121216] rounded-2xl sm:rounded-3xl overflow-hidden border border-neutral-800 shadow-xs group"
+        className="relative w-full aspect-4/5 sm:aspect-square bg-[#F5F5F7] dark:bg-[#121216] rounded-2xl sm:rounded-3xl overflow-hidden border border-[#E5E5E5] dark:border-neutral-800 shadow-xs group"
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
@@ -187,7 +187,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
               className={`h-1.5 rounded-full transition-all cursor-pointer ${
                 activeIndex === idx 
                   ? "w-6 bg-[#E53935]" 
-                  : "w-1.5 bg-neutral-700 hover:bg-neutral-500"
+                  : "w-1.5 bg-[#D4D4D4] dark:bg-neutral-700 hover:bg-[#999999] dark:hover:bg-neutral-500"
               }`}
               aria-label={`Go to slide ${idx + 1}`}
             />
@@ -197,7 +197,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
 
       {/* DESKTOP & TABLET THUMBNAIL STRIP (Up to 7 slots) */}
       {rawImages.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-neutral-700">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-neutral-400 dark:scrollbar-thumb-neutral-700">
           {rawImages.map((imgUrl, idx) => {
             const isActive = activeIndex === idx;
             const isPrimary = idx === 0;
@@ -207,10 +207,10 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                 key={`thumb-${idx}-${imgUrl.slice(-15)}`}
                 type="button"
                 onClick={() => setActiveIndex(idx)}
-                className={`relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 transition-all cursor-pointer bg-[#18181D] ${
+                className={`relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 transition-all cursor-pointer bg-[#F5F5F7] dark:bg-[#18181D] ${
                   isActive
                     ? "border-[#E53935] ring-2 ring-red-500/25 scale-102"
-                    : "border-neutral-800 hover:border-neutral-600 opacity-75 hover:opacity-100"
+                    : "border-[#E5E5E5] dark:border-neutral-800 hover:border-[#999999] dark:hover:border-neutral-600 opacity-75 hover:opacity-100"
                 }`}
               >
                 <img

@@ -92,23 +92,23 @@ export class ErrorBoundary extends React.Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#000000] text-white p-6 sm:p-12 font-sans selection:bg-[#E53935]/30">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(229,57,53,0.16),rgba(0,0,0,0))]" />
+        <div className="min-h-screen flex items-center justify-center bg-[#F7F7F7] dark:bg-[#000000] text-[#171717] dark:text-white p-6 sm:p-12 font-sans selection:bg-[#E53935]/30 relative">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(229,57,53,0.12),rgba(0,0,0,0))]" />
           
-          <div className="relative w-full max-w-2xl bg-[#121216]/95 backdrop-blur-xl border border-neutral-800 rounded-3xl p-8 sm:p-12 shadow-[0_0_50px_rgba(0,0,0,0.75)] space-y-8 overflow-hidden">
+          <div className="relative w-full max-w-2xl bg-white dark:bg-[#121216]/95 backdrop-blur-xl border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 sm:p-12 shadow-2xl space-y-8 overflow-hidden">
             <div className="flex flex-col items-center text-center space-y-4">
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-[#E53935]/15 border border-[#E53935]/30 flex items-center justify-center shadow-lg shadow-red-950/30 text-[#E53935]">
+              <div className="mx-auto w-16 h-16 rounded-2xl bg-[#E53935]/10 dark:bg-[#E53935]/15 border border-[#E53935]/30 flex items-center justify-center shadow-lg shadow-red-500/10 dark:shadow-red-950/30 text-[#E53935]">
                 <InlineAlertIcon className="w-8 h-8" />
               </div>
               
               <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#18181D] border border-neutral-800 text-neutral-300">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300">
                   <InlineActivityIcon className="w-3 h-3 text-[#E53935]" /> Routine Recovery
                 </span>
-                <h1 className="text-2xl sm:text-3xl font-sans font-black uppercase tracking-tight text-white mt-1">
+                <h1 className="text-2xl sm:text-3xl font-sans font-black uppercase tracking-tight text-[#171717] dark:text-white mt-1">
                   Workout Temporarily Unavailable
                 </h1>
-                <p className="text-sm text-neutral-400 max-w-md mx-auto leading-relaxed">
+                <p className="text-sm text-[#555555] dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
                   Workout temporarily unavailable. Your progress is safe. Please try again.
                 </p>
               </div>
@@ -118,28 +118,28 @@ export class ErrorBoundary extends React.Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleSoftRetry}
-                className="w-full flex items-center justify-center gap-2 py-4 bg-[#18181D] hover:bg-neutral-800 text-white rounded-2xl font-bold transition-all duration-200 border border-neutral-800 font-sans tracking-wide text-sm cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 py-4 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-2xl font-bold transition-all duration-200 border border-[#D4D4D4] dark:border-neutral-800 font-sans tracking-wide text-sm cursor-pointer"
               >
                 Try Again
               </button>
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="w-full flex items-center justify-center gap-2.5 py-4 bg-[#E53935] hover:bg-[#C62828] text-white rounded-2xl font-bold transition-all duration-200 active:scale-[0.98] shadow-lg shadow-red-950/30 font-sans tracking-wide text-sm cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2.5 py-4 bg-[#E53935] hover:bg-[#C62828] text-white rounded-2xl font-bold transition-all duration-200 active:scale-[0.98] shadow-lg shadow-red-950/20 font-sans tracking-wide text-sm cursor-pointer"
               >
                 <InlineRotateIcon className="w-4 h-4" />
                 Reload App
               </button>
               <a
                 href="mailto:alexfitnesshub@gmail.com"
-                className="w-full flex items-center justify-center gap-2.5 py-4 bg-[#18181D] hover:bg-neutral-800 text-neutral-200 rounded-2xl font-bold transition-all duration-200 active:scale-[0.98] border border-neutral-800 font-sans tracking-wide text-sm"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2.5 py-4 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 rounded-2xl font-bold transition-all duration-200 active:scale-[0.98] border border-[#D4D4D4] dark:border-neutral-800 font-sans tracking-wide text-sm"
               >
-                <InlineLifeBuoyIcon className="w-4 h-4 text-neutral-400" />
+                <InlineLifeBuoyIcon className="w-4 h-4 text-[#555555] dark:text-neutral-400" />
                 Support Desk
               </a>
             </div>
 
-            <p className="text-[10px] font-mono text-neutral-500 text-center select-none uppercase tracking-wider">
+            <p className="text-[10px] font-mono text-[#737373] dark:text-neutral-500 text-center select-none uppercase tracking-wider">
               Secure Athlete Recovery Protocol Enabled
             </p>
           </div>
@@ -222,15 +222,15 @@ export class SectionErrorBoundary extends React.Component<SectionErrorBoundaryPr
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="max-w-4xl mx-auto my-8 p-6 sm:p-8 bg-[#121216] border border-neutral-800 rounded-3xl shadow-xl text-center space-y-5 font-sans">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-950/40 border border-amber-500/30 flex items-center justify-center text-amber-400">
+        <div className="max-w-4xl mx-auto my-8 p-6 sm:p-8 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl shadow-xl text-center space-y-5 font-sans">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
             <InlineAlertIcon className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-base sm:text-lg font-black text-white tracking-tight">
+            <h3 className="text-base sm:text-lg font-black text-[#171717] dark:text-white tracking-tight">
               {this.props.fallbackTitle || "Workout Temporarily Unavailable"}
             </h3>
-            <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#555555] dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
               Workout temporarily unavailable. Your progress is safe. Please try again.
             </p>
           </div>
@@ -239,7 +239,7 @@ export class SectionErrorBoundary extends React.Component<SectionErrorBoundaryPr
             <button
               type="button"
               onClick={this.handleRetry}
-              className="px-4 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="min-h-[44px] px-4 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <InlineRotateIcon className="w-3.5 h-3.5" />
               <span>Reload Routine</span>
@@ -247,14 +247,14 @@ export class SectionErrorBoundary extends React.Component<SectionErrorBoundaryPr
             <button
               type="button"
               onClick={this.handleGoHome}
-              className="px-4 py-2.5 bg-[#18181D] hover:bg-neutral-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border border-neutral-700 shadow-sm"
+              className="min-h-[44px] px-4 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border border-[#D4D4D4] dark:border-neutral-700 shadow-sm"
             >
               Return to Home
             </button>
             <button
               type="button"
               onClick={this.handleClearCacheAndReload}
-              className="px-4 py-2.5 bg-[#18181D] hover:bg-neutral-800 text-neutral-300 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border border-neutral-800"
+              className="min-h-[44px] px-4 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#333333] dark:text-neutral-300 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border border-[#E5E5E5] dark:border-neutral-800"
             >
               Clear Cache & Refresh
             </button>

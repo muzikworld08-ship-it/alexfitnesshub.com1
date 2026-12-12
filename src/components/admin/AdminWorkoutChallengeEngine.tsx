@@ -2177,41 +2177,41 @@ export default function AdminWorkoutChallengeEngine() {
   const totalWeeks = Math.ceil((currentProgramMeta.totalDays || 90) / 7);
 
   return (
-    <div className="space-y-6 animate-fade-in text-neutral-100">
+    <div className="space-y-6 animate-fade-in text-[#171717] dark:text-neutral-100">
       {/* Top Banner & Header */}
-      <div className="bg-gradient-to-r from-neutral-900 via-neutral-950 to-neutral-900 border border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+      <div className="bg-white dark:bg-gradient-to-r dark:from-neutral-900 dark:via-neutral-950 dark:to-neutral-900 border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-5 sm:p-8 shadow-sm dark:shadow-xl">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-red-500">
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#E53935] dark:text-red-500">
               <Repeat className="w-4 h-4" />
               <span>Program Schedule Architect & 7-Day Split Manager</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white tracking-tight">
               Manage Workouts, Drag & Drop Reorder & 7-Day Cadence
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-400 max-w-3xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 max-w-3xl leading-relaxed">
               Customize exercises across all challenges and programs. Delete or replace any workout, drag to reorder drills, edit the canonical 7-day repeat splits, and enforce dedicated cardio and evening walk rules. All changes manifest instantly for athletes.
             </p>
 
             {/* Live Deployment & Persistence Sync Indicator */}
             <div className="flex items-center gap-3 pt-2 flex-wrap">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-700/70 text-xs font-mono text-neutral-300">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700/70 text-xs font-mono text-neutral-700 dark:text-neutral-300">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="text-neutral-400">Build:</span>
-                <span className="text-white font-bold">{deploymentInfo?.buildId || "live"}</span>
-                <span className="text-neutral-600">|</span>
-                <span className="text-neutral-400">Database:</span>
-                <span className="text-emerald-400 font-semibold">Firestore Cloud Live</span>
+                <span className="text-neutral-500 dark:text-neutral-400">Build:</span>
+                <span className="text-[#171717] dark:text-white font-bold">{deploymentInfo?.buildId || "live"}</span>
+                <span className="text-neutral-400 dark:text-neutral-600">|</span>
+                <span className="text-neutral-500 dark:text-neutral-400">Database:</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Firestore Cloud Live</span>
               </div>
 
               <button
                 type="button"
                 onClick={checkDeploymentSync}
                 disabled={isVerifyingSync}
-                className="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-xs text-neutral-300 hover:text-white transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 border border-[#D4D4D4] dark:border-neutral-700 text-xs text-neutral-700 dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 title="Verify sync between browser, backend, and Cloud Firestore"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-neutral-400 ${isVerifyingSync ? "animate-spin text-red-500" : ""}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400 ${isVerifyingSync ? "animate-spin text-red-500" : ""}`} />
                 <span>{isVerifyingSync ? "Verifying..." : "Verify Live Sync"}</span>
               </button>
 
@@ -2230,10 +2230,10 @@ export default function AdminWorkoutChallengeEngine() {
               type="button"
               onClick={handleNormalizeCycles}
               disabled={isNormalizingCycles || isResettingAllPrograms || isPurging}
-              className="px-4 py-2.5 rounded-2xl bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-500/50 text-xs font-bold text-indigo-200 hover:text-white transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] px-4 py-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-500/50 text-xs font-bold text-indigo-700 dark:text-indigo-200 hover:text-indigo-900 dark:hover:text-white transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
               title="Delete stale numeric per-day copies so canonical 7-day cycle splits control all repeating days"
             >
-              <Repeat className={`w-4 h-4 text-indigo-400 ${isNormalizingCycles ? "animate-spin" : ""}`} />
+              <Repeat className={`w-4 h-4 text-indigo-600 dark:text-indigo-400 ${isNormalizingCycles ? "animate-spin" : ""}`} />
               <span>{isNormalizingCycles ? "Normalizing..." : "Normalize cycles (remove stale per-day copies)"}</span>
             </button>
 
@@ -2242,26 +2242,26 @@ export default function AdminWorkoutChallengeEngine() {
                 type="button"
                 onClick={handleResetAndCleanAllPrograms}
                 disabled={isResettingAllPrograms || isPurging}
-                className="px-4 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-500 border border-amber-400 text-xs font-black text-white transition flex items-center gap-2 cursor-pointer shadow-lg shadow-amber-600/30 disabled:opacity-50"
+                className="min-h-[40px] px-4 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-500 border border-amber-500 dark:border-amber-400 text-xs font-black text-white transition flex items-center gap-2 cursor-pointer shadow-lg shadow-amber-600/30 disabled:opacity-50"
                 title="One-Click: resets and cleans every day across all programs, removing mismatched exercises (like chest/legs on back & biceps day) and capping at 10 workouts"
               >
                 <RotateCcw className={`w-4 h-4 text-white ${isResettingAllPrograms ? "animate-spin" : ""}`} />
                 <span>{isResettingAllPrograms ? "Resetting All Programs..." : "Reset & Clean All Programs"}</span>
               </button>
             ) : (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-amber-950/90 border border-amber-500/50 text-xs">
-                <span className="font-bold text-amber-200">Reset & clean all programs?</span>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-amber-50 dark:bg-amber-950/90 border border-amber-300 dark:border-amber-500/50 text-xs">
+                <span className="font-bold text-amber-900 dark:text-amber-200">Reset & clean all programs?</span>
                 <button
                   type="button"
                   onClick={handleResetAndCleanAllPrograms}
-                  className="px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black cursor-pointer"
                 >
                   Confirm
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmResetAll(false)}
-                  className="px-2.5 py-1 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-700 border border-[#D4D4D4] dark:border-transparent text-neutral-700 dark:text-neutral-300 font-bold cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -2272,10 +2272,10 @@ export default function AdminWorkoutChallengeEngine() {
               type="button"
               onClick={handlePurgeAllProgramSplits}
               disabled={isPurging || isResettingAllPrograms}
-              className="px-4 py-2.5 rounded-2xl bg-amber-950/60 border border-amber-500/50 hover:border-amber-400 text-xs font-bold text-amber-300 hover:text-white transition flex items-center gap-2 cursor-pointer shadow-lg shadow-amber-950/50 disabled:opacity-50"
+              className="min-h-[40px] px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-500/50 hover:border-amber-500 dark:hover:border-amber-400 text-xs font-bold text-amber-800 dark:text-amber-300 hover:text-amber-950 dark:hover:text-white transition flex items-center gap-2 cursor-pointer shadow-sm dark:shadow-lg dark:shadow-amber-950/50 disabled:opacity-50"
               title="Audit and purge mismatched exercises across all 7 days of this program cadence"
             >
-              <Trash2 className="w-4 h-4 text-amber-400" />
+              <Trash2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>{isPurging ? "Purging..." : "Purge Entire Program Cadence"}</span>
             </button>
 
@@ -2283,9 +2283,9 @@ export default function AdminWorkoutChallengeEngine() {
               type="button"
               onClick={handleRunAudit}
               disabled={isValidating}
-              className="px-4 py-2.5 rounded-2xl bg-neutral-900 border border-neutral-700/80 hover:border-neutral-500 text-xs font-bold text-neutral-300 hover:text-white transition flex items-center gap-2 cursor-pointer"
+              className="min-h-[40px] px-4 py-2.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700/80 hover:border-neutral-400 dark:hover:border-neutral-500 text-xs font-bold text-neutral-700 dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white transition flex items-center gap-2 cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>{isValidating ? "Validating..." : "Run Engine Audit"}</span>
             </button>
 
@@ -2293,7 +2293,7 @@ export default function AdminWorkoutChallengeEngine() {
               type="button"
               onClick={handleSaveDayConfiguration}
               disabled={isSaving}
-              className="px-5 py-2.5 rounded-2xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-2 shadow-lg shadow-red-600/30 cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-5 py-2.5 rounded-2xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-2 shadow-lg shadow-red-600/30 cursor-pointer disabled:opacity-50"
             >
               {isSaving ? (
                 <>
@@ -2311,47 +2311,47 @@ export default function AdminWorkoutChallengeEngine() {
         </div>
 
         {/* Global Evening Walk Rule Banner */}
-        <div className="mt-5 p-3.5 rounded-2xl bg-blue-950/30 border border-blue-500/20 flex items-center justify-between gap-4 flex-wrap">
+        <div className="mt-5 p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-500/20 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-2.5">
-            <Footprints className="w-4 h-4 text-blue-400 shrink-0" />
-            <span className="text-xs text-blue-200">
+            <Footprints className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="text-xs text-blue-900 dark:text-blue-200">
               <strong>Fixed Rule:</strong> Every day of the 90-day challenge includes a mandatory <strong>30-Minute Evening Walk</strong> before sleep.
             </span>
           </div>
-          <span className="text-[11px] font-mono font-bold text-blue-400 px-2 py-0.5 rounded-md bg-blue-950/70 border border-blue-500/30">
+          <span className="text-[11px] font-mono font-bold text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded-md bg-white dark:bg-blue-950/70 border border-blue-200 dark:border-blue-500/30">
             Active on all 90 Days
           </span>
         </div>
 
         {/* Save Toast / Cloud Persistence Error Toast */}
         {saveErrorMsg && (
-          <div className="mt-4 p-3.5 rounded-2xl bg-red-950/80 border border-red-500/60 text-red-200 text-xs font-bold flex items-center justify-between gap-2.5 animate-in fade-in">
+          <div className="mt-4 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/80 border border-red-300 dark:border-red-500/60 text-red-800 dark:text-red-200 text-xs font-bold flex items-center justify-between gap-2.5 animate-in fade-in">
             <div className="flex items-center gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
               <span>{saveErrorMsg}</span>
             </div>
             <button
               type="button"
               onClick={() => setSaveErrorMsg(null)}
-              className="text-red-300 hover:text-white text-[11px] px-2 py-0.5 rounded bg-red-900/60 cursor-pointer"
+              className="text-red-700 dark:text-red-300 hover:text-red-950 dark:hover:text-white text-[11px] px-2.5 py-1 rounded bg-red-100 dark:bg-red-900/60 cursor-pointer"
             >
               Dismiss
             </button>
           </div>
         )}
         {saveSuccessMsg && (
-          <div className="mt-4 p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs font-bold flex items-center gap-2.5 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="mt-4 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center gap-2.5 animate-in fade-in">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{saveSuccessMsg}</span>
           </div>
         )}
       </div>
 
       {/* Program Selector & Mode Tabs */}
-      <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-5 space-y-4">
+      <div className="bg-white dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-4 sm:p-5 space-y-4 shadow-sm dark:shadow-none">
         {/* Core 6 Programs Quick Switcher */}
-        <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-neutral-800">
-          <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] mr-1">
+        <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[#E5E5E5] dark:border-neutral-800">
+          <span className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-[#D4AF37] mr-1">
             6 Core Programs:
           </span>
           {CORE_PROGRAM_CATALOG.map((prog) => {
@@ -2361,10 +2361,10 @@ export default function AdminWorkoutChallengeEngine() {
                 key={prog.id}
                 type="button"
                 onClick={() => setSelectedProgramId(prog.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                   active
                     ? "bg-[#E53935] border-[#E53935] text-white"
-                    : "bg-neutral-950 border-neutral-800 text-neutral-300 hover:border-[#D4AF37]/50 hover:text-white"
+                    : "bg-[#F7F7F7] dark:bg-neutral-950 border-[#D4D4D4] dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-[#D4AF37]/50 hover:text-[#171717] dark:hover:text-white"
                 }`}
               >
                 {prog.shortName}
@@ -2376,16 +2376,16 @@ export default function AdminWorkoutChallengeEngine() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
           {/* Program Select */}
           <div className="md:col-span-2 space-y-1.5">
-            <label className="text-xs font-bold text-neutral-400 uppercase tracking-wider block">
+            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 uppercase tracking-wider block">
               Select Program / Challenge to Edit
             </label>
             <select
               value={selectedProgramId}
               onChange={(e) => setSelectedProgramId(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-red-500 transition cursor-pointer"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-red-500 transition cursor-pointer"
             >
               {programOptions.map(prog => (
-                <option key={prog.id} value={prog.id}>
+                <option key={prog.id} value={prog.id} className="bg-white dark:bg-neutral-950 text-[#171717] dark:text-white">
                   {prog.label}
                 </option>
               ))}
@@ -2394,17 +2394,17 @@ export default function AdminWorkoutChallengeEngine() {
 
           {/* View Mode Switcher */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-neutral-400 uppercase tracking-wider block">
+            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 uppercase tracking-wider block">
               Editing Scope
             </label>
-            <div className="flex items-center gap-2 bg-neutral-950 p-1 rounded-xl border border-neutral-800">
+            <div className="flex items-center gap-2 bg-[#F7F7F7] dark:bg-neutral-950 p-1 rounded-xl border border-[#D4D4D4] dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setViewMode("cycle")}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 min-h-[38px] py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                   viewMode === "cycle"
                     ? "bg-red-600 text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-neutral-600 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                 }`}
               >
                 <Repeat className="w-3.5 h-3.5" />
@@ -2414,10 +2414,10 @@ export default function AdminWorkoutChallengeEngine() {
               <button
                 type="button"
                 onClick={() => setViewMode("day")}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 min-h-[38px] py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                   viewMode === "day"
                     ? "bg-red-600 text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-neutral-600 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                 }`}
               >
                 <Calendar className="w-3.5 h-3.5" />
@@ -2429,19 +2429,19 @@ export default function AdminWorkoutChallengeEngine() {
 
         {/* Track Switcher for Multi-Gender Programs & Challenges */}
         {isMultiTrackProgram && (
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-neutral-950 rounded-2xl border border-neutral-800">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-neutral-300">Workout Track:</span>
-              <span className="text-xs text-neutral-400">Separate gender-tailored workouts for Men and Women</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-[#F7F7F7] dark:bg-neutral-950 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-neutral-800 dark:text-neutral-300">Workout Track:</span>
+              <span className="text-xs text-neutral-600 dark:text-neutral-400">Separate gender-tailored workouts for Men and Women</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setAdminTrack("men")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
                   adminTrack === "men"
                     ? "bg-blue-600 text-white shadow-md shadow-blue-600/30 font-black"
-                    : "bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800"
+                    : "bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white border border-[#D4D4D4] dark:border-neutral-800"
                 }`}
               >
                 <span>👨 Men Track (Push/Pull, Calisthenics & Power)</span>
@@ -2449,10 +2449,10 @@ export default function AdminWorkoutChallengeEngine() {
               <button
                 type="button"
                 onClick={() => setAdminTrack("women")}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
                   adminTrack === "women"
                     ? "bg-rose-600 text-white shadow-md shadow-rose-600/30 font-black"
-                    : "bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800"
+                    : "bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white border border-[#D4D4D4] dark:border-neutral-800"
                 }`}
               >
                 <span>👩 Women Track (Glutes, Tone, Core & Conditioning)</span>
@@ -2463,13 +2463,13 @@ export default function AdminWorkoutChallengeEngine() {
 
         {/* 7-Day Cycle Cadence Bar */}
         {viewMode === "cycle" ? (
-          <div className="space-y-3 pt-2 border-t border-neutral-800">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
+          <div className="space-y-3 pt-2 border-t border-[#E5E5E5] dark:border-neutral-800">
+            <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+              <span className="font-bold text-neutral-700 dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Repeat className="w-3.5 h-3.5 text-red-500" />
                 7-Day Repeating Schedule (Repeats over {totalWeeks} weeks)
               </span>
-              <span className="text-neutral-400">
+              <span className="text-neutral-500 dark:text-neutral-400">
                 Click a day to customize its split & workouts
               </span>
             </div>
@@ -2501,31 +2501,31 @@ export default function AdminWorkoutChallengeEngine() {
                     onClick={() => setSelectedCycleDay(cycleDay)}
                     className={`p-3 rounded-2xl border text-left transition relative cursor-pointer flex flex-col justify-between min-h-[96px] ${
                       isSelected
-                        ? "bg-red-950/40 border-red-500 shadow-lg shadow-red-950/50"
-                        : "bg-neutral-950/60 border-neutral-800 hover:border-neutral-700"
+                        ? "bg-red-50 dark:bg-red-950/40 border-red-500 shadow-sm dark:shadow-lg dark:shadow-red-950/50"
+                        : "bg-[#F7F7F7] dark:bg-neutral-950/60 border-[#E5E5E5] dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-700"
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between">
                         <span className={`text-[10px] font-black uppercase tracking-wider ${
-                          isSelected ? "text-red-400" : "text-neutral-500"
+                          isSelected ? "text-red-600 dark:text-red-400" : "text-neutral-500"
                         }`}>
                           Day {cycleDay}
                         </span>
                         {isCardio && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-500/30">
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
                             Cardio
                           </span>
                         )}
                       </div>
-                      <h4 className="text-xs font-bold text-white mt-1 line-clamp-2 leading-tight">
+                      <h4 className="text-xs font-bold text-[#171717] dark:text-white mt-1 line-clamp-2 leading-tight">
                         {title}
                       </h4>
                     </div>
 
-                    <div className="mt-2 text-[10px] text-neutral-400 font-medium">
+                    <div className="mt-2 text-[10px] text-neutral-500 dark:text-neutral-400 font-medium">
                       {isCardio ? (
-                        <span className="text-blue-300 font-bold">{cardioKm || "5-10 KM"}</span>
+                        <span className="text-blue-700 dark:text-blue-300 font-bold">{cardioKm || "5-10 KM"}</span>
                       ) : (
                         <span>Weights Routine</span>
                       )}
@@ -2536,8 +2536,8 @@ export default function AdminWorkoutChallengeEngine() {
             </div>
 
             {/* Cadence Propagation Toggle */}
-            <div className="p-3 bg-neutral-950/80 rounded-2xl border border-neutral-800 flex items-center justify-between gap-3 flex-wrap">
-              <label className="flex items-center gap-2.5 text-xs text-neutral-300 cursor-pointer font-semibold">
+            <div className="p-3 bg-[#F7F7F7] dark:bg-neutral-950/80 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-3 flex-wrap">
+              <label className="flex items-center gap-2.5 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer font-semibold">
                 <input
                   type="checkbox"
                   checked={applyToAllCycleWeeks}
@@ -2556,12 +2556,12 @@ export default function AdminWorkoutChallengeEngine() {
           </div>
         ) : (
           /* Specific Day Inspector */
-          <div className="space-y-3 pt-2 border-t border-neutral-800">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-neutral-300 uppercase tracking-wider">
+          <div className="space-y-3 pt-2 border-t border-[#E5E5E5] dark:border-neutral-800">
+            <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+              <span className="font-bold text-neutral-700 dark:text-neutral-300 uppercase tracking-wider">
                 Specific Scheduled Day Inspector
               </span>
-              <span className="text-neutral-400">
+              <span className="text-neutral-600 dark:text-neutral-400">
                 Week {Math.ceil(selectedDayNumber / 7)} of {totalWeeks} • Cycle Day {((selectedDayNumber - 1) % 7) + 1}
               </span>
             </div>
@@ -2576,14 +2576,14 @@ export default function AdminWorkoutChallengeEngine() {
                 className="flex-1 accent-red-600 cursor-pointer"
               />
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-neutral-400">Day:</span>
+                <span className="text-xs font-bold text-neutral-600 dark:text-neutral-400">Day:</span>
                 <input
                   type="number"
                   min="1"
                   max={currentProgramMeta.totalDays || 90}
                   value={selectedDayNumber}
                   onChange={(e) => setSelectedDayNumber(Math.max(1, Math.min(currentProgramMeta.totalDays || 90, Number(e.target.value))))}
-                  className="w-16 px-2.5 py-1.5 rounded-xl bg-neutral-950 border border-neutral-800 text-xs font-bold text-center text-white focus:outline-none focus:border-red-500"
+                  className="w-16 min-h-[40px] px-2.5 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-xs font-bold text-center text-[#171717] dark:text-white focus:outline-none focus:border-red-500"
                 />
               </div>
             </div>
@@ -2592,24 +2592,24 @@ export default function AdminWorkoutChallengeEngine() {
       </div>
 
       {/* Day Split Configuration Card */}
-      <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-5 sm:p-7 space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-neutral-800">
+      <div className="bg-white dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-5 sm:p-7 space-y-6 shadow-sm dark:shadow-none">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[#E5E5E5] dark:border-neutral-800">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-red-500">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-[#E53935] dark:text-red-500">
                 {viewMode === "cycle" ? `Cycle Day ${selectedCycleDay} of 7` : `Day ${selectedDayNumber} of ${currentProgramMeta.totalDays}`}
               </span>
               {cardioState.isCardio ? (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30">
                   Dedicated Cardio Day ({cardioState.distance})
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30">
                   Resistance & Weight Training ({activeExercises.length} Drills)
                 </span>
               )}
             </div>
-            <h3 className="text-xl sm:text-2xl font-black text-white mt-1">
+            <h3 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white mt-1">
               {splitTitle}
             </h3>
           </div>
@@ -2619,7 +2619,7 @@ export default function AdminWorkoutChallengeEngine() {
               type="button"
               onClick={() => handlePurgeMismatchedWorkouts()}
               disabled={isPurging}
-              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-lg shadow-amber-600/25 disabled:opacity-50"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-lg shadow-amber-600/25 disabled:opacity-50"
               title="Purge exercises that do not belong to this split (e.g. remove Flat Bench Press from Back & Biceps day) and reset strictly with authentic category drills"
             >
               <Sparkles className="w-4 h-4 text-white" />
@@ -2629,7 +2629,7 @@ export default function AdminWorkoutChallengeEngine() {
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-lg shadow-red-600/20"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-lg shadow-red-600/20"
             >
               <Plus className="w-4 h-4" />
               <span>Add Workout Drill</span>
@@ -2640,47 +2640,47 @@ export default function AdminWorkoutChallengeEngine() {
         {/* Split Header Meta Inputs */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="text-xs font-bold text-neutral-400 mb-1.5 block">Workout Split Title</label>
+            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1.5 block">Workout Split Title</label>
             <input
               type="text"
               value={splitTitle}
               onChange={(e) => setSplitTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-red-500"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-red-500"
               placeholder="e.g. Chest and Triceps Hypertrophy"
             />
           </div>
 
           <div>
-            <label className="text-xs font-bold text-neutral-400 mb-1.5 block">Focus Category</label>
+            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1.5 block">Focus Category</label>
             <input
               type="text"
               value={splitCategory}
               onChange={(e) => setSplitCategory(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-red-500"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-red-500"
               placeholder="e.g. Chest and Triceps"
             />
           </div>
 
           <div>
-            <label className="text-xs font-bold text-neutral-400 mb-1.5 block">Target Muscles (comma separated)</label>
+            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1.5 block">Target Muscles (comma separated)</label>
             <input
               type="text"
               value={splitMuscles}
               onChange={(e) => setSplitMuscles(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm font-bold text-white focus:outline-none focus:border-red-500"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-red-500"
               placeholder="e.g. Pectorals, Triceps, Deltoids"
             />
           </div>
         </div>
 
         {/* Day Activity Type Selector (WORKOUT / CARDIO / REST / COMBINED / UNASSIGNED) */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950/70 border border-neutral-800 space-y-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-950/70 border border-[#E5E5E5] dark:border-neutral-800 space-y-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-white">
+              <span className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white">
                 Day Activity Type Classification
               </span>
-              <span className="text-[11px] font-mono text-[#D4AF37]">
+              <span className="text-[11px] font-mono text-amber-700 dark:text-[#D4AF37]">
                 Active: {dayActivityType}
               </span>
             </div>
@@ -2701,7 +2701,7 @@ export default function AdminWorkoutChallengeEngine() {
                     className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-black uppercase tracking-wider transition cursor-pointer ${
                       isSelected
                         ? "bg-[#E53935] border-[#E53935] text-white shadow-md"
-                        : "bg-neutral-900 border-neutral-800 text-neutral-300 hover:border-white/30"
+                        : "bg-white dark:bg-neutral-900 border-[#D4D4D4] dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-neutral-400 dark:hover:border-white/30"
                     }`}
                   >
                     {act}
@@ -2711,16 +2711,16 @@ export default function AdminWorkoutChallengeEngine() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 flex-wrap pt-2 border-t border-neutral-800/80">
+          <div className="flex items-center justify-between gap-4 flex-wrap pt-2 border-t border-[#E5E5E5] dark:border-neutral-800/80">
             <div className="flex items-center gap-3">
               <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                cardioState.isCardio ? "bg-blue-950 border border-blue-500/40 text-blue-400" : "bg-neutral-800 text-neutral-400"
+                cardioState.isCardio ? "bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-500/40 text-blue-600 dark:text-blue-400" : "bg-neutral-200 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400"
               }`}>
                 <Activity className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-white">Cardio Protocol Settings</h4>
-                <p className="text-xs text-neutral-400">
+                <h4 className="text-sm font-bold text-[#171717] dark:text-white">Cardio Protocol Settings</h4>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400">
                   Use CARDIO for dedicated running/conditioning or COMBINED for lifting + cardio.
                 </p>
               </div>
@@ -2737,57 +2737,57 @@ export default function AdminWorkoutChallengeEngine() {
                 }}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+              <div className="w-11 h-6 bg-neutral-300 dark:bg-neutral-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
             </label>
           </div>
 
           {cardioState.isCardio && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-neutral-800 animate-in fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[#E5E5E5] dark:border-neutral-800 animate-in fade-in">
               <div>
-                <label className="text-xs font-bold text-neutral-300 mb-1 block">Cardio Target Distance</label>
+                <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Cardio Target Distance</label>
                 <select
                   value={cardioState.distance}
                   onChange={(e) => setCardioState(prev => ({ ...prev, distance: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-blue-500 cursor-pointer"
                 >
-                  <option value="5.0 - 10.0 KM">5.0 to 10.0 KM (Standard Target)</option>
-                  <option value="5.0 KM">5.0 KM (Minimum Distance)</option>
-                  <option value="7.5 KM">7.5 KM (Intermediate Pace)</option>
-                  <option value="10.0 KM">10.0 KM (Advanced Endurance)</option>
-                  <option value="3.0 - 5.0 KM">3.0 - 5.0 KM (Beginner Aerobic)</option>
+                  <option value="5.0 - 10.0 KM" className="bg-white dark:bg-neutral-900 text-[#171717] dark:text-white">5.0 to 10.0 KM (Standard Target)</option>
+                  <option value="5.0 KM" className="bg-white dark:bg-neutral-900 text-[#171717] dark:text-white">5.0 KM (Minimum Distance)</option>
+                  <option value="7.5 KM" className="bg-white dark:bg-neutral-900 text-[#171717] dark:text-white">7.5 KM (Intermediate Pace)</option>
+                  <option value="10.0 KM" className="bg-white dark:bg-neutral-900 text-[#171717] dark:text-white">10.0 KM (Advanced Endurance)</option>
+                  <option value="3.0 - 5.0 KM" className="bg-white dark:bg-neutral-900 text-[#171717] dark:text-white">3.0 - 5.0 KM (Beginner Aerobic)</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-neutral-300 mb-1 block">Cardio Modality</label>
+                <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Cardio Modality</label>
                 <input
                   type="text"
                   value={cardioState.type}
                   onChange={(e) => setCardioState(prev => ({ ...prev, type: e.target.value }))}
                   placeholder="e.g. Zone 2 Outdoor Running / Treadmill"
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-neutral-300 mb-1 block">Duration</label>
+                <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Duration</label>
                 <input
                   type="number"
                   min="20"
                   max="120"
                   value={cardioState.durationMinutes}
                   onChange={(e) => setCardioState(prev => ({ ...prev, durationMinutes: Number(e.target.value) }))}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-700 text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div className="sm:col-span-3">
-                <label className="text-xs font-bold text-neutral-300 mb-1 block">Cardio Coaching Protocol</label>
+                <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Cardio Coaching Protocol</label>
                 <input
                   type="text"
                   value={cardioState.guidelines}
                   onChange={(e) => setCardioState(prev => ({ ...prev, guidelines: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-neutral-700 text-xs text-white focus:outline-none focus:border-blue-500"
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs text-[#171717] dark:text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
             </div>
@@ -2795,35 +2795,35 @@ export default function AdminWorkoutChallengeEngine() {
         </div>
 
         {/* Difficulty Level & Tier Category Selector - Beginner / Intermediate / Advanced */}
-        <div className="bg-neutral-950 p-4 sm:p-5 rounded-2xl border border-neutral-800 space-y-3.5">
+        <div className="bg-[#F7F7F7] dark:bg-neutral-950 p-4 sm:p-5 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
-                  <Sliders className="w-4 h-4 text-amber-400" />
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5">
+                  <Sliders className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                   Fitness Level & Difficulty Tier Prescriptions
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-900 border border-neutral-700 text-neutral-300 font-bold">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold">
                   Separate Drills per Tier
                 </span>
               </div>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
                 Choose a category (Beginner, Intermediate, Advanced) to add, drag-and-drop reorder, and configure separate workout routines tailored for that athlete tier.
               </p>
             </div>
 
             {/* Quick stats badges */}
             <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
-              <span className="px-2.5 py-1 rounded-xl bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                 <span>Beginner: <strong>{tierCounts.beginner}</strong></span>
               </span>
-              <span className="px-2.5 py-1 rounded-xl bg-amber-950/80 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
+              <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400" />
                 <span>Intermediate: <strong>{tierCounts.intermediate}</strong></span>
               </span>
-              <span className="px-2.5 py-1 rounded-xl bg-rose-950/80 text-rose-300 border border-rose-500/30 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-rose-400" />
+              <span className="px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-rose-500 dark:bg-rose-400" />
                 <span>Advanced: <strong>{tierCounts.advanced}</strong></span>
               </span>
             </div>
@@ -2836,18 +2836,18 @@ export default function AdminWorkoutChallengeEngine() {
               onClick={() => setSelectedDifficultyLevel("beginner")}
               className={`p-3.5 rounded-xl border text-left transition relative cursor-pointer flex items-center justify-between gap-2 ${
                 selectedDifficultyLevel === "beginner"
-                  ? "bg-emerald-950/80 border-emerald-500 text-emerald-200 shadow-md shadow-emerald-950/50 ring-1 ring-emerald-400"
-                  : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-emerald-300 hover:border-neutral-700"
+                  ? "bg-emerald-50 dark:bg-emerald-950/80 border-emerald-500 text-emerald-900 dark:text-emerald-200 shadow-sm dark:shadow-md dark:shadow-emerald-950/50 ring-1 ring-emerald-500 dark:ring-emerald-400"
+                  : "bg-white dark:bg-neutral-900/80 border-[#D4D4D4] dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-neutral-400 dark:hover:border-neutral-700"
               }`}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />
-                  <span className="text-xs font-black uppercase tracking-wider text-emerald-300">Beginner</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0" />
+                  <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Beginner</span>
                 </div>
-                <div className="text-[10px] text-neutral-400 truncate mt-0.5">Form, Joint Prep & Toning</div>
+                <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">Form, Joint Prep & Toning</div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-neutral-950 border border-emerald-500/30 text-emerald-300 shrink-0">
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shrink-0">
                 {tierCounts.beginner} drills
               </span>
             </button>
@@ -2857,18 +2857,18 @@ export default function AdminWorkoutChallengeEngine() {
               onClick={() => setSelectedDifficultyLevel("intermediate")}
               className={`p-3.5 rounded-xl border text-left transition relative cursor-pointer flex items-center justify-between gap-2 ${
                 selectedDifficultyLevel === "intermediate"
-                  ? "bg-amber-950/80 border-amber-500 text-amber-200 shadow-md shadow-amber-950/50 ring-1 ring-amber-400"
-                  : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-amber-300 hover:border-neutral-700"
+                  ? "bg-amber-50 dark:bg-amber-950/80 border-amber-500 text-amber-900 dark:text-amber-200 shadow-sm dark:shadow-md dark:shadow-amber-950/50 ring-1 ring-amber-500 dark:ring-amber-400"
+                  : "bg-white dark:bg-neutral-900/80 border-[#D4D4D4] dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-amber-700 dark:hover:text-amber-300 hover:border-neutral-400 dark:hover:border-neutral-700"
               }`}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" />
-                  <span className="text-xs font-black uppercase tracking-wider text-amber-300">Intermediate</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0" />
+                  <span className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">Intermediate</span>
                 </div>
-                <div className="text-[10px] text-neutral-400 truncate mt-0.5">Progressive Hypertrophy</div>
+                <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">Progressive Hypertrophy</div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-neutral-950 border border-amber-500/30 text-amber-300 shrink-0">
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 shrink-0">
                 {tierCounts.intermediate} drills
               </span>
             </button>
@@ -2878,18 +2878,18 @@ export default function AdminWorkoutChallengeEngine() {
               onClick={() => setSelectedDifficultyLevel("advanced")}
               className={`p-3.5 rounded-xl border text-left transition relative cursor-pointer flex items-center justify-between gap-2 ${
                 selectedDifficultyLevel === "advanced"
-                  ? "bg-rose-950/80 border-rose-500 text-rose-200 shadow-md shadow-rose-950/50 ring-1 ring-rose-400"
-                  : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:text-rose-300 hover:border-neutral-700"
+                  ? "bg-rose-50 dark:bg-rose-950/80 border-rose-500 text-rose-900 dark:text-rose-200 shadow-sm dark:shadow-md dark:shadow-rose-950/50 ring-1 ring-rose-500 dark:ring-rose-400"
+                  : "bg-white dark:bg-neutral-900/80 border-[#D4D4D4] dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-rose-700 dark:hover:text-rose-300 hover:border-neutral-400 dark:hover:border-neutral-700"
               }`}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0" />
-                  <span className="text-xs font-black uppercase tracking-wider text-rose-300">Advanced</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 dark:bg-rose-400 shrink-0" />
+                  <span className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">Advanced</span>
                 </div>
-                <div className="text-[10px] text-neutral-400 truncate mt-0.5">High Volume & Compounds</div>
+                <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">High Volume & Compounds</div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-neutral-950 border border-rose-500/30 text-rose-300 shrink-0">
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 shrink-0">
                 {tierCounts.advanced} drills
               </span>
             </button>
@@ -2897,21 +2897,21 @@ export default function AdminWorkoutChallengeEngine() {
 
           {/* Tier Assistance Notice & Quick Copy Action */}
           {!isTierCustomized && (
-            <div className="p-3 bg-neutral-900 rounded-xl border border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 text-xs text-neutral-300">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-[#E5E5E5] dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300">
+                <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
                   No distinct <strong>{selectedDifficultyLevel.toUpperCase()}</strong> routine saved yet. Currently displaying {activeExercises.length} default drills.
                 </span>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 {selectedDifficultyLevel !== "beginner" && (
                   <button
                     type="button"
                     onClick={() => handleCopyTier("beginner")}
-                    className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-neutral-700"
+                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-[#171717] dark:text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-[#D4D4D4] dark:border-neutral-700"
                   >
-                    <Copy className="w-3.5 h-3.5 text-emerald-400" />
+                    <Copy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Copy Beginner Drills</span>
                   </button>
                 )}
@@ -2919,18 +2919,18 @@ export default function AdminWorkoutChallengeEngine() {
                   <button
                     type="button"
                     onClick={() => handleCopyTier("intermediate")}
-                    className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-neutral-700"
+                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-[#171717] dark:text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-[#D4D4D4] dark:border-neutral-700"
                   >
-                    <Copy className="w-3.5 h-3.5 text-amber-400" />
+                    <Copy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                     <span>Copy Intermediate Drills</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={handleStartBlankActiveTier}
-                  className="px-3 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/50 text-red-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-red-800/40"
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-red-200 dark:border-red-800/40"
                 >
-                  <Plus className="w-3.5 h-3.5 text-red-400" />
+                  <Plus className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
                   <span>Start Blank</span>
                 </button>
               </div>
@@ -2940,31 +2940,31 @@ export default function AdminWorkoutChallengeEngine() {
 
         {/* Workouts Routine List (Drag & Drop Reorder) */}
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-neutral-800">
-            <h4 className="text-sm font-black uppercase tracking-wider text-neutral-300 flex items-center gap-2 flex-wrap">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#E5E5E5] dark:border-neutral-800">
+            <h4 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-neutral-300 flex items-center gap-2 flex-wrap">
               <Dumbbell className="w-4 h-4 text-red-500" />
               <span>
                 Prescribed {selectedDifficultyLevel.toUpperCase()} Routine ({activeExercises.length} Drills)
               </span>
               <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold ${
                 selectedDifficultyLevel === "beginner"
-                  ? "bg-emerald-950 text-emerald-300 border-emerald-500/40"
+                  ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/40"
                   : selectedDifficultyLevel === "advanced"
-                  ? "bg-rose-950 text-rose-300 border-rose-500/40"
-                  : "bg-amber-950 text-amber-300 border-amber-500/40"
+                  ? "bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/40"
+                  : "bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/40"
               }`}>
                 {selectedDifficultyLevel.toUpperCase()} TIER
               </span>
             </h4>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs text-neutral-500 hidden md:inline">
-                Grab the handle <GripVertical className="w-3 h-3 inline text-neutral-400" /> to drag & reorder, or use the arrow buttons.
+                Grab the handle <GripVertical className="w-3 h-3 inline text-neutral-500 dark:text-neutral-400" /> to drag & reorder, or use the arrow buttons.
               </span>
               {activeExercises.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearTierRoutine}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-red-400 border border-neutral-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:text-red-600 dark:hover:text-red-400 border border-[#D4D4D4] dark:border-neutral-800 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
                   title={`Clear all workouts from ${selectedDifficultyLevel} routine`}
                 >
                   <Trash2 className="w-3.5 h-3.5 text-red-500" />
@@ -2974,7 +2974,7 @@ export default function AdminWorkoutChallengeEngine() {
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-md shadow-red-600/20 shrink-0"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer shadow-md shadow-red-600/20 shrink-0"
                 title={`Add a new ${selectedDifficultyLevel} workout drill to this routine`}
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -2985,22 +2985,22 @@ export default function AdminWorkoutChallengeEngine() {
 
           {activeExercises.length === 0 ? (
             <div className="space-y-3">
-              <div className="p-3.5 rounded-2xl bg-amber-950/70 border border-amber-500/50 text-amber-200 text-xs font-bold flex items-center gap-2.5 text-left">
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-500/50 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center gap-2.5 text-left">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>No drills assigned for this tier. Athletes at this level will see an empty workout.</span>
               </div>
-              <div className="text-center py-12 rounded-2xl bg-neutral-950/60 border border-dashed border-neutral-800 space-y-3">
-                <Dumbbell className="w-10 h-10 mx-auto text-neutral-600" />
-                <p className="text-sm text-neutral-400">
+              <div className="text-center py-12 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-950/60 border border-dashed border-[#D4D4D4] dark:border-neutral-800 space-y-3">
+                <Dumbbell className="w-10 h-10 mx-auto text-neutral-400 dark:text-neutral-600" />
+                <p className="text-sm text-neutral-600 dark:text-neutral-400">
                   {cardioState.isCardio 
                     ? "This is a dedicated Cardio day. No heavy weight drills required." 
                     : `No workouts currently assigned to this ${selectedDifficultyLevel} day routine.`}
                 </p>
-              <div className="flex items-center justify-center gap-2">
+              <div className="flex items-center justify-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition cursor-pointer"
                 >
                   + Add {selectedDifficultyLevel.charAt(0).toUpperCase() + selectedDifficultyLevel.slice(1)} Drill
                 </button>
@@ -3008,7 +3008,7 @@ export default function AdminWorkoutChallengeEngine() {
                   <button
                     type="button"
                     onClick={() => handleCopyTier("beginner")}
-                    className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold transition cursor-pointer border border-neutral-700"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-white dark:bg-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-700 text-[#171717] dark:text-white text-xs font-bold transition cursor-pointer border border-[#D4D4D4] dark:border-neutral-700"
                   >
                     Copy Beginner Drills
                   </button>
@@ -3030,31 +3030,31 @@ export default function AdminWorkoutChallengeEngine() {
                     onDragOver={(e) => handleDragOver(e, index)}
                     onDrop={(e) => handleDrop(e, index)}
                     onDragEnd={handleDragEnd}
-                    className={`bg-neutral-950/90 border rounded-2xl p-3 sm:p-4 transition flex items-center justify-between gap-3 group ${
+                    className={`bg-[#F7F7F7] dark:bg-neutral-950/90 border rounded-2xl p-3 sm:p-4 transition flex items-center justify-between gap-3 group ${
                       isDragging 
                         ? "opacity-40 border-dashed border-red-500" 
                         : isDragOver
-                        ? "border-red-500 bg-red-950/20"
-                        : "border-neutral-800 hover:border-neutral-700"
+                        ? "border-red-500 bg-red-50 dark:bg-red-950/20"
+                        : "border-[#E5E5E5] dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-700"
                     }`}
                   >
                     {/* Left: Drag Handle, Number, Media Preview & Details */}
                     <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                       {/* Drag Handle */}
                       <div 
-                        className="text-neutral-500 group-hover:text-white transition cursor-grab active:cursor-grabbing p-1 shrink-0"
+                        className="text-neutral-400 dark:text-neutral-500 group-hover:text-[#171717] dark:group-hover:text-white transition cursor-grab active:cursor-grabbing p-1 shrink-0"
                         title="Drag to reorder"
                       >
                         <GripVertical className="w-5 h-5" />
                       </div>
 
                       {/* Index Badge */}
-                      <span className="w-6 h-6 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px] font-mono font-bold text-neutral-400 flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-800 text-[11px] font-mono font-bold text-neutral-600 dark:text-neutral-400 flex items-center justify-center shrink-0">
                         {index + 1}
                       </span>
 
                       {/* GIF / Video Media Thumbnail */}
-                      <div className="w-12 h-12 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0 hidden sm:block">
+                      <div className="w-12 h-12 rounded-xl bg-[#111] border border-neutral-300 dark:border-neutral-800 overflow-hidden shrink-0 hidden sm:block">
                         <UnifiedExerciseMedia
                           exerciseId={exercise.id}
                           exerciseName={exercise.exerciseName}
@@ -3067,22 +3067,22 @@ export default function AdminWorkoutChallengeEngine() {
 
                       {/* Exercise Name & Specs */}
                       <div className="min-w-0 flex-1">
-                        <h5 className="text-xs sm:text-sm font-black text-white truncate">
+                        <h5 className="text-xs sm:text-sm font-black text-[#171717] dark:text-white truncate">
                           {exercise.exerciseName}
                         </h5>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-400 mt-0.5">
-                          <span className="text-red-400 font-bold">{exercise.sets} sets × {exercise.reps}</span>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">
+                          <span className="text-[#E53935] dark:text-red-400 font-bold">{exercise.sets} sets × {exercise.reps}</span>
                           <span>•</span>
-                          <span className="text-neutral-300 truncate">{exercise.category}</span>
+                          <span className="text-neutral-700 dark:text-neutral-300 truncate">{exercise.category}</span>
                           {exercise.equipment && (
                             <>
                               <span>•</span>
-                              <span className="text-neutral-400 truncate">{exercise.equipment}</span>
+                              <span className="text-neutral-500 dark:text-neutral-400 truncate">{exercise.equipment}</span>
                             </>
                           )}
                         </div>
                         {sanitizeFormInstructions(exercise.formInstructions) && (
-                          <p className="text-[11px] text-neutral-300 mt-1 line-clamp-1 border-l-2 border-red-600 pl-2">
+                          <p className="text-[11px] text-neutral-700 dark:text-neutral-300 mt-1 line-clamp-1 border-l-2 border-red-600 pl-2">
                             {sanitizeFormInstructions(exercise.formInstructions)}
                           </p>
                         )}
@@ -3108,7 +3108,7 @@ export default function AdminWorkoutChallengeEngine() {
                             handleMoveUp(index);
                           }}
                           title="Move drill up"
-                          className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
                         >
                           <ChevronUp className="w-4 h-4" />
                         </button>
@@ -3122,7 +3122,7 @@ export default function AdminWorkoutChallengeEngine() {
                             handleMoveDown(index);
                           }}
                           title="Move drill down"
-                          className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
+                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:pointer-events-none transition cursor-pointer"
                         >
                           <ChevronDown className="w-4 h-4" />
                         </button>
@@ -3137,7 +3137,7 @@ export default function AdminWorkoutChallengeEngine() {
                           e.stopPropagation();
                           setEditingExercise(exercise);
                         }}
-                        className="px-2.5 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                        className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
                         title="Edit drill sets, reps, cues & parameters"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -3153,7 +3153,7 @@ export default function AdminWorkoutChallengeEngine() {
                           e.stopPropagation();
                           setTargetToReplace(exercise);
                         }}
-                        className="px-2.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                        className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
                         title="Replace with another exercise"
                       >
                         <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -3170,7 +3170,7 @@ export default function AdminWorkoutChallengeEngine() {
                           e.stopPropagation();
                           handleDeleteOnly(exercise);
                         }}
-                        className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-red-950/40 hover:bg-red-950/70 text-red-400 border border-red-900/50 text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        className="min-h-[36px] p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/70 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/50 text-xs font-bold transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         title="Remove workout once from this drill"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -3187,7 +3187,7 @@ export default function AdminWorkoutChallengeEngine() {
                           e.stopPropagation();
                           setTargetToDelete(exercise);
                         }}
-                        className="p-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-red-300 border border-neutral-800 text-xs font-bold transition flex items-center justify-center cursor-pointer disabled:opacity-50"
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl bg-white dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-red-600 dark:hover:text-red-300 border border-[#D4D4D4] dark:border-neutral-800 text-xs font-bold transition flex items-center justify-center cursor-pointer disabled:opacity-50"
                         title="Archive or replace workout options"
                       >
                         <Sliders className="w-3.5 h-3.5" />
@@ -3219,13 +3219,13 @@ export default function AdminWorkoutChallengeEngine() {
 
       {/* Engine Audit & Validation Output (if available) */}
       {validationReports.length > 0 && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+        <div className="bg-white dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 space-y-4 shadow-sm dark:shadow-none">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h4 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>Program Integrity Audit Report ({auditTimestamp})</span>
             </h4>
-            <span className="text-xs text-neutral-400 font-mono">
+            <span className="text-xs text-neutral-600 dark:text-neutral-400 font-mono">
               Issues Detected: {validationReports.length}
             </span>
           </div>
@@ -3234,12 +3234,12 @@ export default function AdminWorkoutChallengeEngine() {
             {validationReports.map((report, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 flex items-start gap-2.5 text-xs"
+                className="p-3 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#E5E5E5] dark:border-neutral-800 flex items-start gap-2.5 text-xs"
               >
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-white">Day {report.dayNumber || "All"} ({report.type}):</span>{" "}
-                  <span className="text-neutral-300">{report.message}</span>
+                  <span className="font-bold text-[#171717] dark:text-white">Day {report.dayNumber || "All"} ({report.type}):</span>{" "}
+                  <span className="text-neutral-700 dark:text-neutral-300">{report.message}</span>
                 </div>
               </div>
             ))}

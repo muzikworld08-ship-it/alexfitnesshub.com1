@@ -15,6 +15,13 @@ export interface SequentialWorkoutExercise {
   tip?: string;
   difficulty?: string;
   equipment?: string | string[];
+  alternativeExercises?: string[];
+  progressionVariations?: string[];
+  regressionVariations?: string[];
+  commonMistakes?: string[];
+  safetyTips?: string[];
+  breathingInstructions?: string;
+  notes?: string;
   sectionLabel?: string;
   isCompleted?: boolean;
 }

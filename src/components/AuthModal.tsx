@@ -266,17 +266,17 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto backdrop-blur-sm animate-fade-in bg-black/80"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto backdrop-blur-sm animate-fade-in bg-black/75 dark:bg-black/80"
     >
-      <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-[#121216] border border-neutral-800 shadow-2xl flex flex-col min-h-[500px] max-h-[90vh]">
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl flex flex-col min-h-[500px] max-h-[90vh]">
         
         {/* ATHLETE PORTAL SIGN-IN/REGISTRATION */}
-        <div className="w-full p-6 sm:p-8 bg-[#121216] text-white flex flex-col justify-between overflow-y-auto max-h-[90vh] relative">
+        <div className="w-full p-6 sm:p-8 bg-white dark:bg-[#121216] text-[#171717] dark:text-white flex flex-col justify-between overflow-y-auto max-h-[90vh] relative">
           
           {/* Close Button top-right */}
           <button 
             onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full text-neutral-400 hover:text-white hover:bg-neutral-800 transition z-10 cursor-pointer border-0 bg-transparent"
+            className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F2F2F2] dark:hover:bg-neutral-800 transition z-10 cursor-pointer border-0 bg-transparent"
             aria-label="Close portal"
           >
             <X className="w-5 h-5" />
@@ -284,14 +284,14 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
           <div className="space-y-5">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[10px] font-mono uppercase tracking-wider text-[#D4AF37] font-bold mb-2">
-                <Sparkles className="w-3 h-3 text-[#D4AF37]" />
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 dark:bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[10px] font-mono uppercase tracking-wider text-[#8A6D12] dark:text-[#D4AF37] font-bold mb-2">
+                <Sparkles className="w-3 h-3 text-[#8A6D12] dark:text-[#D4AF37]" />
                 AlexFitnessHub
               </div>
-              <h3 className="text-xl font-bold font-sans text-white mt-1 uppercase tracking-tight">
+              <h3 className="text-xl font-bold font-sans text-[#171717] dark:text-white mt-1 uppercase tracking-tight">
                 {isForgot ? "Reset Password" : isSignUp ? "Create Account" : "Sign In"}
               </h3>
-              <p className="text-xs text-neutral-400 font-medium">
+              <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium">
                 {isForgot 
                   ? "Enter your email to receive recovery instructions" 
                   : isSignUp ? "Build your personalized athlete profile" : "Enter your credentials to access your workouts"}
@@ -305,13 +305,13 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="p-3.5 rounded-xl bg-red-950/50 border border-[#E53935]/50 text-xs text-red-200 space-y-2.5 font-bold shadow-xs"
+                  className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-[#E53935]/50 text-xs text-red-800 dark:text-red-200 space-y-2.5 font-bold shadow-xs"
                 >
                   <div className="flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-extrabold text-red-300 uppercase text-[11px] tracking-wide">Authentication Error</p>
-                      <p className="leading-relaxed text-red-200 font-semibold text-xs mt-0.5">{error}</p>
+                      <p className="font-extrabold text-red-700 dark:text-red-300 uppercase text-[11px] tracking-wide">Authentication Error</p>
+                      <p className="leading-relaxed text-red-700 dark:text-red-200 font-semibold text-xs mt-0.5">{error}</p>
                     </div>
                   </div>
 
@@ -343,7 +343,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                           setErrorCode(null);
                           setValidation({});
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#18181D] border border-neutral-700 text-neutral-200 hover:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 hover:bg-[#F5F5F5] dark:hover:bg-neutral-800 text-[10px] font-bold uppercase tracking-wider transition cursor-pointer"
                       >
                         <KeyRound className="w-3 h-3 text-[#E53935]" />
                         <span>Forgot Password?</span>
@@ -371,9 +371,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="p-3 rounded-lg bg-emerald-950/50 border border-emerald-500/40 text-xs text-emerald-200 font-semibold flex items-center gap-2"
+                  className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/40 text-xs text-emerald-800 dark:text-emerald-200 font-semibold flex items-center gap-2"
                 >
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>{message}</span>
                 </motion.div>
               )}
@@ -383,11 +383,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {isSignUp && !isForgot && (
                 <div>
-                  <label htmlFor="auth-name-input" className="block text-[10px] font-mono font-black text-neutral-400 mb-1 uppercase">
+                  <label htmlFor="auth-name-input" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 mb-1 uppercase">
                     YOUR ATHLETE NAME <span className="text-[#E53935]">*</span>
                   </label>
                   <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                       <User className="w-4 h-4" />
                     </span>
                     <input
@@ -401,12 +401,12 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                         setTouched(prev => ({ ...prev, name: true }));
                         setValidation(prev => ({ ...prev, name: validateName(name) }));
                       }}
-                      className={`w-full pl-10 pr-10 py-2 text-sm rounded-lg bg-[#0B0B0F] border text-white placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
+                      className={`w-full min-h-[44px] pl-10 pr-10 py-2 text-sm rounded-lg bg-[#F7F7F7] dark:bg-[#0B0B0F] border text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
                         touched.name && !validation.name && name.trim().length >= 2
                           ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                           : touched.name && validation.name
                           ? "border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
-                          : "border-neutral-800 focus:ring-2 focus:ring-[#E53935]/20 focus:border-[#E53935]"
+                          : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-2 focus:ring-[#E53935]/20 focus:border-[#E53935]"
                       }`}
                     />
                     <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -419,25 +419,25 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     </div>
                   </div>
                   {touched.name && validation.name && (
-                    <p id="name-error" className="mt-1 text-xs text-red-400 font-bold flex items-center gap-1 animate-fade-in" aria-live="polite">
+                    <p id="name-error" className="mt-1 text-xs text-red-600 dark:text-red-400 font-bold flex items-center gap-1 animate-fade-in" aria-live="polite">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#E53935]" />
                       {validation.name}
                     </p>
                   )}
 
                   <div className="mt-3">
-                    <label htmlFor="auth-modal-fitness-level" className="block text-[10px] font-mono font-black text-neutral-400 mb-1 uppercase">
+                    <label htmlFor="auth-modal-fitness-level" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 mb-1 uppercase">
                       STARTING FITNESS LEVEL <span className="text-[#E53935]">*</span>
                     </label>
                     <div className="relative">
-                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                         <Dumbbell className="w-4 h-4" />
                       </span>
                       <select
                         id="auth-modal-fitness-level"
                         value={fitnessExperienceLevel}
                         onChange={(e) => setFitnessExperienceLevel(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2 text-sm rounded-lg bg-[#0B0B0F] border border-neutral-800 text-white font-semibold focus:outline-none focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
+                        className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm rounded-lg bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-semibold focus:outline-none focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
                       >
                         <option value="Beginner">Beginner (Starting Fresh / Tailored Routine)</option>
                         <option value="Intermediate">Intermediate (Consistent Experience)</option>
@@ -449,11 +449,11 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               )}
 
               <div>
-                <label htmlFor="auth-email-input" className="block text-[10px] font-mono font-black text-neutral-400 mb-1 uppercase">
+                <label htmlFor="auth-email-input" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 mb-1 uppercase">
                   EMAIL ADDRESS <span className="text-[#E53935]">*</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                  <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                     <Mail className="w-4 h-4" />
                   </span>
                   <input
@@ -467,12 +467,12 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                       setTouched(prev => ({ ...prev, email: true }));
                       setValidation(prev => ({ ...prev, email: validateEmail(email) }));
                     }}
-                    className={`w-full pl-10 pr-10 py-2 text-sm rounded-lg bg-[#0B0B0F] border text-white placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
+                    className={`w-full min-h-[44px] pl-10 pr-10 py-2 text-sm rounded-lg bg-[#F7F7F7] dark:bg-[#0B0B0F] border text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
                       touched.email && !validation.email && email.trim()
                         ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                         : (touched.email && validation.email) || (errorCode === "auth/invalid-email" || errorCode === "auth/user-not-found")
                         ? "border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
-                        : "border-neutral-800 focus:ring-2 focus:ring-[#E53935]/20 focus:border-[#E53935]"
+                        : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-2 focus:ring-[#E53935]/20 focus:border-[#E53935]"
                     }`}
                   />
                   <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
@@ -485,7 +485,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   </div>
                 </div>
                 {touched.email && validation.email && (
-                  <p id="email-error" className="mt-1 text-xs text-red-400 font-bold flex items-center gap-1 animate-fade-in" aria-live="polite">
+                  <p id="email-error" className="mt-1 text-xs text-red-600 dark:text-red-400 font-bold flex items-center gap-1 animate-fade-in" aria-live="polite">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#E53935]" />
                     {validation.email}
                   </p>
@@ -495,7 +495,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               {!isForgot && (
                 <div>
                   <div className="flex justify-between mb-1">
-                    <label htmlFor="auth-password-input" className="block text-[10px] font-mono font-black text-neutral-400 uppercase">
+                    <label htmlFor="auth-password-input" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 uppercase">
                       PASSWORD <span className="text-[#E53935]">*</span>
                     </label>
                     <button
@@ -507,7 +507,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     </button>
                   </div>
                   <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-500">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#737373] dark:text-neutral-500">
                       <Lock className="w-4 h-4" />
                     </span>
                     <input
@@ -521,18 +521,18 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                         setTouched(prev => ({ ...prev, password: true }));
                         setValidation(prev => ({ ...prev, password: validatePassword(password) }));
                       }}
-                      className={`w-full pl-10 pr-10 py-2 text-sm rounded-lg bg-[#0B0B0F] border text-white placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
+                      className={`w-full min-h-[44px] pl-10 pr-10 py-2 text-sm rounded-lg bg-[#F7F7F7] dark:bg-[#0B0B0F] border text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
                         touched.password && !validation.password && password.length >= 6
                           ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                           : (touched.password && validation.password) || (errorCode === "auth/wrong-password" || errorCode === "auth/invalid-credential")
                           ? "border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
-                          : "border-neutral-800 focus:ring-2 focus:ring-[#E53935]/20 focus:border-[#E53935]"
+                          : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-2 focus:ring-[#E53935]/20 focus:border-[#E53935]"
                       }`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-500 hover:text-white focus:outline-none cursor-pointer bg-transparent border-0"
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-[#737373] dark:text-neutral-500 hover:text-[#171717] dark:hover:text-white focus:outline-none cursor-pointer bg-transparent border-0"
                       aria-label={showPassword ? "Hide password" : "Show password"}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -540,7 +540,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   </div>
 
                   {touched.password && validation.password && (
-                    <p id="password-error" className="mt-1 text-xs text-red-400 font-bold flex items-center gap-1 animate-fade-in" aria-live="polite">
+                    <p id="password-error" className="mt-1 text-xs text-red-600 dark:text-red-400 font-bold flex items-center gap-1 animate-fade-in" aria-live="polite">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#E53935]" />
                       {validation.password}
                     </p>
@@ -548,24 +548,24 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
                   {/* Real-time Checklist for Sign Up */}
                   {isSignUp && password.length > 0 && (
-                    <div className="mt-2 p-2.5 bg-[#18181D] border border-neutral-800 rounded-lg space-y-1.5">
-                      <div className="flex items-center justify-between text-[9px] font-mono font-bold text-neutral-300">
+                    <div className="mt-2 p-2.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-lg space-y-1.5">
+                      <div className="flex items-center justify-between text-[9px] font-mono font-bold text-[#333333] dark:text-neutral-300">
                         <span>STRENGTH</span>
                         <span className={strength.textColor}>{strength.label}</span>
                       </div>
-                      <div className="w-full bg-neutral-800 h-1 rounded-full overflow-hidden">
+                      <div className="w-full bg-[#E5E5E5] dark:bg-neutral-800 h-1 rounded-full overflow-hidden">
                         <div 
                           className={`h-full transition-all duration-300 ${strength.color}`} 
                           style={{ width: `${strength.percent}%` }}
                         />
                       </div>
                       <div className="pt-0.5 space-y-0.5 text-[10px]">
-                        <div className={`flex items-center gap-1 ${passHasMinLength ? "text-emerald-400 font-bold" : "text-neutral-400"}`}>
-                          <Check className={`w-3 h-3 ${passHasMinLength ? "text-emerald-400" : "text-neutral-600"}`} />
+                        <div className={`flex items-center gap-1 ${passHasMinLength ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-[#555555] dark:text-neutral-400"}`}>
+                          <Check className={`w-3 h-3 ${passHasMinLength ? "text-emerald-600 dark:text-emerald-400" : "text-[#999999] dark:text-neutral-600"}`} />
                           <span>6+ characters ({password.length}/6)</span>
                         </div>
-                        <div className={`flex items-center gap-1 ${passHasLetter ? "text-emerald-400 font-bold" : "text-neutral-400"}`}>
-                          <Check className={`w-3 h-3 ${passHasLetter ? "text-emerald-400" : "text-neutral-600"}`} />
+                        <div className={`flex items-center gap-1 ${passHasLetter ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-[#555555] dark:text-neutral-400"}`}>
+                          <Check className={`w-3 h-3 ${passHasLetter ? "text-emerald-600 dark:text-emerald-400" : "text-[#999999] dark:text-neutral-600"}`} />
                           <span>Contains letter</span>
                         </div>
                       </div>
@@ -573,8 +573,8 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   )}
 
                   {!isSignUp && password.length > 0 && password.length < 6 && (
-                    <p className="mt-1 text-[10px] text-amber-400 font-medium flex items-center gap-1">
-                      <HelpCircle className="w-3 h-3 text-amber-400 shrink-0" />
+                    <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1">
+                      <HelpCircle className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>Passwords are at least 6 characters</span>
                     </p>
                   )}
@@ -588,9 +588,9 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 text-[#E53935] border-neutral-700 bg-[#0B0B0F] rounded focus:ring-[#E53935] accent-[#E53935] cursor-pointer"
+                    className="w-4 h-4 text-[#E53935] border-[#D4D4D4] dark:border-neutral-700 bg-white dark:bg-[#0B0B0F] rounded focus:ring-[#E53935] accent-[#E53935] cursor-pointer"
                   />
-                  <label htmlFor="remember-me" className="ml-2 text-[10px] font-mono font-bold text-neutral-300 cursor-pointer uppercase select-none">
+                  <label htmlFor="remember-me" className="ml-2 text-[10px] font-mono font-bold text-[#333333] dark:text-neutral-300 cursor-pointer uppercase select-none">
                     Remember Me
                   </label>
                 </div>
@@ -599,7 +599,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-lg text-xs font-black text-white uppercase tracking-wider bg-[#E53935] hover:bg-[#D32F2F] transition-colors duration-200 shadow-md flex items-center justify-center gap-2 cursor-pointer border-0 disabled:opacity-60"
+                className="w-full min-h-[44px] py-2.5 rounded-lg text-xs font-black text-white uppercase tracking-wider bg-[#E53935] hover:bg-[#D32F2F] transition-colors duration-200 shadow-md flex items-center justify-center gap-2 cursor-pointer border-0 disabled:opacity-60"
               >
                 {submitting ? (
                   <span className="flex items-center gap-2">
@@ -614,8 +614,8 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
             {!isForgot && (
               <div className="space-y-2.5">
                 <div className="relative flex items-center justify-center">
-                  <div className="absolute w-full border-t border-neutral-800" />
-                  <span className="relative px-3 bg-[#121216] text-[9px] text-neutral-500 font-mono tracking-wider uppercase font-bold">OR ACCELERATE WITH</span>
+                  <div className="absolute w-full border-t border-[#E5E5E5] dark:border-neutral-800" />
+                  <span className="relative px-3 bg-white dark:bg-[#121216] text-[9px] text-[#737373] dark:text-neutral-500 font-mono tracking-wider uppercase font-bold">OR ACCELERATE WITH</span>
                 </div>
 
                 <button
@@ -623,7 +623,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   onClick={() => handleOAuth("google")}
                   type="button"
                   disabled={submitting}
-                  className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 border border-neutral-700 bg-[#18181D] hover:bg-neutral-800 text-white rounded-lg text-xs font-bold transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="w-full min-h-[44px] flex items-center justify-center gap-2.5 px-4 py-2.5 border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-lg text-xs font-bold transition cursor-pointer shadow-xs disabled:opacity-50"
                   aria-label="Continue with Google"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -652,7 +652,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                   onClick={() => handleOAuth("apple")}
                   type="button"
                   disabled={submitting}
-                  className="w-full flex items-center justify-center gap-2.5 px-4 py-2.5 border border-neutral-700 bg-black hover:bg-[#18181D] rounded-lg text-xs font-bold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="w-full min-h-[44px] flex items-center justify-center gap-2.5 px-4 py-2.5 border border-neutral-700 bg-black hover:bg-[#18181D] rounded-lg text-xs font-bold text-white transition cursor-pointer shadow-xs disabled:opacity-50"
                   aria-label="Continue with Apple"
                 >
                   <svg className="w-4 h-4 shrink-0 fill-current text-white mb-0.5" viewBox="0 0 24 24">
@@ -665,7 +665,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
           </div>
 
           {/* Toggle button */}
-          <div className="mt-6 text-center border-t border-neutral-800 pt-4">
+          <div className="mt-6 text-center border-t border-[#E5E5E5] dark:border-neutral-800 pt-4">
             {isForgot ? (
               <button
                 type="button"
@@ -675,7 +675,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
                 Back to Sign In
               </button>
             ) : (
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-[#555555] dark:text-neutral-400">
                 {isSignUp ? "Already have a profile?" : "New to AlexFitnessHub?"}{" "}
                 <button
                   type="button"

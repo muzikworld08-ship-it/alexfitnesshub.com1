@@ -186,30 +186,30 @@ export const AdminStoreManager: React.FC = () => {
     <div className="space-y-6 animate-fade-in">
       
       {/* 1. Header & Overview KPIs */}
-      <div className="p-6 bg-[#121216] rounded-3xl border border-neutral-800 space-y-6">
+      <div className="p-5 sm:p-6 bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 space-y-6 shadow-2xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="p-2 rounded-xl bg-[#E53935]/15 border border-[#E53935]/30 text-[#E53935]">
                 <ShoppingBag className="w-5 h-5" />
               </span>
-              <h2 className="text-xl font-black text-white uppercase tracking-tight">
+              <h2 className="text-xl font-black text-[#171717] dark:text-white uppercase tracking-tight">
                 ALEXFITNESSHUB Store & Merch Desk
               </h2>
             </div>
-            <p className="text-xs text-neutral-400 font-medium">
+            <p className="text-xs text-[#737373] dark:text-neutral-400 font-medium">
               Manage athletic clothing catalog, stock levels, sizes, colors, front/back imagery, and customer delivery orders.
             </p>
           </div>
 
           {/* Sub Tabs */}
-          <div className="flex items-center gap-2 p-1.5 bg-[#18181D] border border-neutral-800 rounded-2xl">
+          <div className="flex items-center gap-2 p-1.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl w-full sm:w-auto">
             <button
               onClick={() => setActiveSubTab("products")}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+              className={`flex-1 sm:flex-initial min-h-[40px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
                 activeSubTab === "products"
                   ? "bg-[#E53935] text-white"
-                  : "text-neutral-400 hover:text-white"
+                  : "text-[#525252] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
               }`}
             >
               <Package className="w-4 h-4" />
@@ -217,10 +217,10 @@ export const AdminStoreManager: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveSubTab("orders")}
-              className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+              className={`flex-1 sm:flex-initial min-h-[40px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
                 activeSubTab === "orders"
                   ? "bg-[#E53935] text-white"
-                  : "text-neutral-400 hover:text-white"
+                  : "text-[#525252] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
               }`}
             >
               <Truck className="w-4 h-4" />
@@ -231,30 +231,30 @@ export const AdminStoreManager: React.FC = () => {
 
         {/* 4 Metric Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-          <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Catalog Items</span>
-            <div className="text-2xl font-black text-white font-mono tabular-nums">{products.length}</div>
-            <span className="text-[10px] text-neutral-500">Active apparel items</span>
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#737373] dark:text-neutral-400">Catalog Items</span>
+            <div className="text-2xl font-black text-[#171717] dark:text-white font-mono tabular-nums">{products.length}</div>
+            <span className="text-[10px] text-[#737373] dark:text-neutral-500">Active apparel items</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Total Orders</span>
-            <div className="text-2xl font-black text-indigo-400 font-mono tabular-nums">{orders.length}</div>
-            <span className="text-[10px] text-neutral-500">Placed store orders</span>
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#737373] dark:text-neutral-400">Total Orders</span>
+            <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono tabular-nums">{orders.length}</div>
+            <span className="text-[10px] text-[#737373] dark:text-neutral-500">Placed store orders</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Paid Store Revenue</span>
-            <div className="text-2xl font-black text-emerald-400 font-mono tabular-nums">₦{totalRevenue.toLocaleString()}</div>
-            <span className="text-[10px] text-neutral-500">Secured via Paystack</span>
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#737373] dark:text-neutral-400">Paid Store Revenue</span>
+            <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">₦{totalRevenue.toLocaleString()}</div>
+            <span className="text-[10px] text-[#737373] dark:text-neutral-500">Secured via Paystack</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Low Stock Items</span>
-            <div className={`text-2xl font-black font-mono tabular-nums ${lowStockItems.length > 0 ? "text-amber-400" : "text-neutral-400"}`}>
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#737373] dark:text-neutral-400">Low Stock Items</span>
+            <div className={`text-2xl font-black font-mono tabular-nums ${lowStockItems.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-[#737373] dark:text-neutral-400"}`}>
               {lowStockItems.length}
             </div>
-            <span className="text-[10px] text-neutral-500">&le; 5 units available</span>
+            <span className="text-[10px] text-[#737373] dark:text-neutral-500">&le; 5 units available</span>
           </div>
         </div>
       </div>
@@ -266,16 +266,16 @@ export const AdminStoreManager: React.FC = () => {
           {/* Action Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-neutral-300">
+              <span className="text-xs font-black uppercase tracking-wider text-[#525252] dark:text-neutral-300">
                 Products List ({products.length})
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={resetToDefaultProducts}
-                className="px-3 py-2 bg-[#18181D] hover:bg-neutral-800 border border-neutral-800 text-neutral-300 hover:text-white rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                className="min-h-[40px] px-3 py-2 bg-white dark:bg-[#18181D] hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-800 text-[#525252] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
                 title="Reload default starter products into Firestore"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -285,7 +285,7 @@ export const AdminStoreManager: React.FC = () => {
               <button
                 type="button"
                 onClick={openAddModal}
-                className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
+                className="min-h-[40px] px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add New Product</span>
@@ -294,14 +294,14 @@ export const AdminStoreManager: React.FC = () => {
           </div>
 
           {/* Products Table */}
-          <div className="bg-[#121216] rounded-3xl border border-neutral-800 overflow-hidden">
-            <div className="sm:hidden px-4 py-2 bg-[#18181D] border-b border-neutral-800 text-[11px] font-mono text-neutral-400 flex items-center justify-between">
+          <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden shadow-2xs">
+            <div className="sm:hidden px-4 py-2 bg-[#F7F7F7] dark:bg-[#18181D] border-b border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-mono text-[#737373] dark:text-neutral-400 flex items-center justify-between">
               <span>← Scroll horizontally to see all columns</span>
               <span>Edit / Delete at right →</span>
             </div>
             <div className="overflow-x-auto scrollbar-thin">
               <table className="w-full min-w-[680px] text-left text-xs">
-                <thead className="bg-[#18181D] text-neutral-400 font-bold uppercase tracking-wider border-b border-neutral-800">
+                <thead className="bg-[#F7F7F7] dark:bg-[#18181D] text-[#737373] dark:text-neutral-400 font-bold uppercase tracking-wider border-b border-[#E5E5E5] dark:border-neutral-800">
                   <tr>
                     <th className="py-3.5 px-4">Views</th>
                     <th className="py-3.5 px-4">Product Name</th>
@@ -312,21 +312,21 @@ export const AdminStoreManager: React.FC = () => {
                     <th className="py-3.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-800/80">
+                <tbody className="divide-y divide-[#E5E5E5] dark:divide-neutral-800/80">
                   {products.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#18181D] transition-colors">
+                    <tr key={p.id} className="hover:bg-[#FAFAFA] dark:hover:bg-[#18181D] transition-colors">
                       {/* Front & Gallery Thumbnails */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-1.5">
-                          <div className="w-10 h-12 rounded-lg overflow-hidden bg-[#111] border border-neutral-800 shrink-0" title="Primary View">
+                          <div className="w-10 h-12 rounded-lg overflow-hidden bg-[#111] border border-[#E5E5E5] dark:border-neutral-800 shrink-0" title="Primary View">
                             <img src={p.frontImage} alt="Primary" className="w-full h-full object-cover" />
                           </div>
                           {p.images && p.images.length > 1 ? (
-                            <span className="text-[10px] font-mono font-bold bg-[#18181D] text-neutral-300 px-1.5 py-0.5 rounded border border-neutral-700 shrink-0" title={`${p.images.length} photos in gallery`}>
+                            <span className="text-[10px] font-mono font-bold bg-[#F7F7F7] dark:bg-[#18181D] text-[#525252] dark:text-neutral-300 px-1.5 py-0.5 rounded border border-[#D4D4D4] dark:border-neutral-700 shrink-0" title={`${p.images.length} photos in gallery`}>
                               +{p.images.length - 1}
                             </span>
                           ) : p.backImage ? (
-                            <div className="w-10 h-12 rounded-lg overflow-hidden bg-[#111] border border-neutral-800 shrink-0" title="Back View">
+                            <div className="w-10 h-12 rounded-lg overflow-hidden bg-[#111] border border-[#E5E5E5] dark:border-neutral-800 shrink-0" title="Back View">
                               <img src={p.backImage} alt="Back" className="w-full h-full object-cover" />
                             </div>
                           ) : null}
@@ -335,29 +335,29 @@ export const AdminStoreManager: React.FC = () => {
 
                       {/* Name & Badge */}
                       <td className="py-3 px-4 max-w-xs">
-                        <div className="font-bold text-white line-clamp-1">{p.name}</div>
+                        <div className="font-bold text-[#171717] dark:text-white line-clamp-1">{p.name}</div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           {p.badge && (
                             <span className="text-[10px] font-black uppercase px-1.5 py-0.5 bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 rounded">
                               {p.badge}
                             </span>
                           )}
-                          <span className="text-[10px] text-neutral-500">ID: {p.id}</span>
+                          <span className="text-[10px] text-[#737373] dark:text-neutral-500">ID: {p.id}</span>
                         </div>
                       </td>
 
                       {/* Category */}
                       <td className="py-3 px-4">
-                        <span className="font-bold text-neutral-200 bg-[#18181D] border border-neutral-800 px-2 py-1 rounded-md">
+                        <span className="font-bold text-[#525252] dark:text-neutral-200 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 px-2 py-1 rounded-md">
                           {p.category}
                         </span>
                       </td>
 
                       {/* Price */}
-                      <td className="py-3 px-4 font-mono font-bold text-[#F4D06F] tabular-nums">
+                      <td className="py-3 px-4 font-mono font-bold text-amber-600 dark:text-[#F4D06F] tabular-nums">
                         ₦{p.price.toLocaleString()}
                         {p.originalPrice && (
-                          <div className="text-[10px] text-neutral-500 line-through">
+                          <div className="text-[10px] text-[#737373] dark:text-neutral-500 line-through">
                             ₦{p.originalPrice.toLocaleString()}
                           </div>
                         )}
@@ -367,7 +367,7 @@ export const AdminStoreManager: React.FC = () => {
                       <td className="py-3 px-4">
                         <div className="flex flex-wrap gap-1">
                           {p.sizes.map((s) => (
-                            <span key={s} className="px-1.5 py-0.5 text-[10px] font-bold bg-[#18181D] text-neutral-300 border border-neutral-800 rounded">
+                            <span key={s} className="px-1.5 py-0.5 text-[10px] font-bold bg-[#F7F7F7] dark:bg-[#18181D] text-[#525252] dark:text-neutral-300 border border-[#E5E5E5] dark:border-neutral-800 rounded">
                               {s}
                             </span>
                           ))}
@@ -376,7 +376,7 @@ export const AdminStoreManager: React.FC = () => {
 
                       {/* Stock */}
                       <td className="py-3 px-4">
-                        <span className={`font-mono font-bold tabular-nums ${p.stock <= 5 ? "text-rose-400" : "text-neutral-200"}`}>
+                        <span className={`font-mono font-bold tabular-nums ${p.stock <= 5 ? "text-rose-600 dark:text-rose-400" : "text-[#171717] dark:text-neutral-200"}`}>
                           {p.stock} units
                         </span>
                       </td>
@@ -387,7 +387,7 @@ export const AdminStoreManager: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditModal(p)}
-                            className="p-1.5 text-neutral-400 hover:text-white hover:bg-[#18181D] rounded-lg transition-colors cursor-pointer"
+                            className="min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-[#18181D] rounded-lg transition-colors cursor-pointer"
                             title="Edit Product"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -396,7 +396,7 @@ export const AdminStoreManager: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setProductToDelete(p)}
-                            className="p-1.5 text-neutral-400 hover:text-rose-400 hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer group"
+                            className="min-w-[36px] min-h-[36px] flex items-center justify-center p-1.5 text-[#737373] dark:text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer group"
                             title="Permanently Delete Product"
                           >
                             <Trash2 className="w-4 h-4 group-hover:scale-110 transition-transform" />
@@ -419,27 +419,27 @@ export const AdminStoreManager: React.FC = () => {
           {/* Controls */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-neutral-300">
+              <span className="text-xs font-black uppercase tracking-wider text-[#525252] dark:text-neutral-300">
                 Customer Orders ({filteredOrders.length})
               </span>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative flex-1 sm:flex-initial">
+                <Search className="w-3.5 h-3.5 text-[#737373] dark:text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   placeholder="Search order #, customer, phone..."
-                  className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-neutral-800 bg-[#18181D] text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
+                  className="w-full min-h-[40px] pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-white dark:bg-[#18181D] text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               <select
                 value={orderFilterStatus}
                 onChange={(e) => setOrderFilterStatus(e.target.value)}
-                className="text-xs font-bold text-neutral-200 bg-[#18181D] px-3 py-1.5 rounded-xl border border-neutral-800 focus:outline-none focus:border-[#E53935] cursor-pointer"
+                className="min-h-[40px] text-xs font-bold text-[#171717] dark:text-neutral-200 bg-white dark:bg-[#18181D] px-3 py-1.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 focus:outline-none focus:border-[#E53935] cursor-pointer"
               >
                 <option value="all">All Orders</option>
                 <option value="processing">Processing</option>
@@ -452,44 +452,44 @@ export const AdminStoreManager: React.FC = () => {
 
           {/* Orders List */}
           {filteredOrders.length === 0 ? (
-            <div className="p-12 bg-[#121216] rounded-3xl border border-neutral-800 text-center space-y-3">
-              <Package className="w-10 h-10 text-neutral-600 mx-auto" />
-              <h3 className="text-sm font-bold text-white">No Orders Found</h3>
-              <p className="text-xs text-neutral-400">Customer orders placed through the store checkout will appear here.</p>
+            <div className="p-12 bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 text-center space-y-3 shadow-2xs">
+              <Package className="w-10 h-10 text-[#A3A3A3] dark:text-neutral-600 mx-auto" />
+              <h3 className="text-sm font-bold text-[#171717] dark:text-white">No Orders Found</h3>
+              <p className="text-xs text-[#737373] dark:text-neutral-400">Customer orders placed through the store checkout will appear here.</p>
             </div>
           ) : (
             <div className="space-y-4">
               {filteredOrders.map((ord) => (
-                <div key={ord.id} className="p-5 bg-[#121216] rounded-2xl border border-neutral-800 space-y-4">
+                <div key={ord.id} className="p-5 bg-white dark:bg-[#121216] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 space-y-4 shadow-2xs">
                   
                   {/* Order Card Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5E5E5] dark:border-neutral-800">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-sm text-white">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-black text-sm text-[#171717] dark:text-white">
                           #{ord.orderNumber}
                         </span>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                          ord.orderStatus === "delivered" ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30" :
-                          ord.orderStatus === "shipped" ? "bg-blue-950/60 text-blue-300 border border-blue-500/30" :
-                          ord.orderStatus === "processing" ? "bg-amber-950/60 text-amber-300 border border-amber-500/30" :
-                          "bg-[#18181D] text-neutral-400 border border-neutral-700"
+                          ord.orderStatus === "delivered" ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30" :
+                          ord.orderStatus === "shipped" ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30" :
+                          ord.orderStatus === "processing" ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30" :
+                          "bg-[#F7F7F7] dark:bg-[#18181D] text-[#737373] dark:text-neutral-400 border border-[#D4D4D4] dark:border-neutral-700"
                         }`}>
                           {ord.orderStatus}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-950/60 text-emerald-300 border border-emerald-500/30">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
                           PAID
                         </span>
                       </div>
-                      <span className="text-[11px] text-neutral-400">
+                      <span className="text-[11px] text-[#737373] dark:text-neutral-400">
                         Placed on {new Date(ord.createdAt).toLocaleDateString()} at {new Date(ord.createdAt).toLocaleTimeString()}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-3">
                       <div className="text-right">
-                        <span className="text-[11px] text-neutral-400 block font-medium">Order Total</span>
-                        <span className="font-mono font-black text-[#F4D06F] text-sm tabular-nums">₦{ord.totalAmount.toLocaleString()}</span>
+                        <span className="text-[11px] text-[#737373] dark:text-neutral-400 block font-medium">Order Total</span>
+                        <span className="font-mono font-black text-amber-600 dark:text-[#F4D06F] text-sm tabular-nums">₦{ord.totalAmount.toLocaleString()}</span>
                       </div>
 
                       {/* WhatsApp Link to Customer */}
@@ -497,7 +497,7 @@ export const AdminStoreManager: React.FC = () => {
                         href={`https://wa.me/${ord.customerPhone.replace(/[^0-9]/g, "")}?text=Hello%20${encodeURIComponent(ord.customerName)},%20this%20is%20Coach%20Alex%20from%20ALEXFITNESSHUB%20regarding%20your%20Order%20%23${ord.orderNumber}.`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+                        className="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
                         title="Chat with customer on WhatsApp"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
@@ -507,21 +507,21 @@ export const AdminStoreManager: React.FC = () => {
                   </div>
 
                   {/* Customer Info & Destination */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-neutral-300 bg-[#18181D] border border-neutral-800 p-3.5 rounded-xl">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-[#525252] dark:text-neutral-300 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 p-3.5 rounded-xl">
                     <div>
-                      <span className="font-bold text-white block mb-0.5">Customer</span>
-                      <p className="font-medium text-neutral-200">{ord.customerName}</p>
-                      <p className="text-[11px] text-neutral-400">{ord.customerEmail}</p>
-                      <p className="text-[11px] text-neutral-400 font-mono">{ord.customerPhone}</p>
+                      <span className="font-bold text-[#171717] dark:text-white block mb-0.5">Customer</span>
+                      <p className="font-medium text-[#171717] dark:text-neutral-200">{ord.customerName}</p>
+                      <p className="text-[11px] text-[#737373] dark:text-neutral-400">{ord.customerEmail}</p>
+                      <p className="text-[11px] text-[#737373] dark:text-neutral-400 font-mono">{ord.customerPhone}</p>
                     </div>
 
                     <div className="sm:col-span-2">
-                      <span className="font-bold text-white block mb-0.5">Delivery Destination</span>
-                      <p className="text-neutral-200 leading-normal">
+                      <span className="font-bold text-[#171717] dark:text-white block mb-0.5">Delivery Destination</span>
+                      <p className="text-[#171717] dark:text-neutral-200 leading-normal">
                         {ord.shippingAddress?.address}, {ord.shippingAddress?.city}, {ord.shippingAddress?.state} ({ord.shippingAddress?.country})
                       </p>
                       {ord.shippingAddress?.deliveryNotes && (
-                        <p className="text-[11px] text-amber-300 italic mt-0.5">
+                        <p className="text-[11px] text-amber-700 dark:text-amber-300 italic mt-0.5">
                           Notes: {ord.shippingAddress.deliveryNotes}
                         </p>
                       )}
@@ -529,19 +529,19 @@ export const AdminStoreManager: React.FC = () => {
                   </div>
 
                   {/* Items Ordered List */}
-                  <div className="divide-y divide-neutral-800/80">
+                  <div className="divide-y divide-[#E5E5E5] dark:divide-neutral-800/80">
                     {ord.items.map((item, idx) => (
                       <div key={idx} className="py-2 first:pt-0 flex items-center justify-between gap-3 text-xs">
                         <div className="flex items-center gap-2.5">
-                          <img src={item.image} alt={item.name} className="w-9 h-11 object-cover rounded-lg bg-[#111] border border-neutral-800" />
+                          <img src={item.image} alt={item.name} className="w-9 h-11 object-cover rounded-lg bg-[#111] border border-[#E5E5E5] dark:border-neutral-800" />
                           <div>
-                            <span className="font-bold text-white">{item.name}</span>
-                            <span className="text-neutral-400 block text-[11px]">
+                            <span className="font-bold text-[#171717] dark:text-white">{item.name}</span>
+                            <span className="text-[#737373] dark:text-neutral-400 block text-[11px]">
                               Size: {item.size} • Color: {item.color} • Qty: {item.quantity}
                             </span>
                           </div>
                         </div>
-                        <span className="font-mono font-bold text-neutral-200 tabular-nums">
+                        <span className="font-mono font-bold text-[#171717] dark:text-neutral-200 tabular-nums">
                           ₦{(item.price * item.quantity).toLocaleString()}
                         </span>
                       </div>
@@ -549,13 +549,13 @@ export const AdminStoreManager: React.FC = () => {
                   </div>
 
                   {/* Status Management Bar */}
-                  <div className="pt-3 border-t border-neutral-800 flex flex-wrap items-center justify-between gap-3">
+                  <div className="pt-3 border-t border-[#E5E5E5] dark:border-neutral-800 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-neutral-300">Update Status:</span>
+                      <span className="text-xs font-bold text-[#525252] dark:text-neutral-300">Update Status:</span>
                       <select
                         value={ord.orderStatus}
                         onChange={(e) => updateOrderStatus(ord.id, e.target.value as any)}
-                        className="text-xs font-bold text-white bg-[#18181D] px-2.5 py-1.5 rounded-lg border border-neutral-700 cursor-pointer"
+                        className="min-h-[36px] text-xs font-bold text-[#171717] dark:text-white bg-[#F7F7F7] dark:bg-[#18181D] px-2.5 py-1.5 rounded-lg border border-[#D4D4D4] dark:border-neutral-700 cursor-pointer"
                       >
                         <option value="pending">Pending</option>
                         <option value="processing">Processing</option>
@@ -566,8 +566,8 @@ export const AdminStoreManager: React.FC = () => {
                     </div>
 
                     {ord.trackingNumber && (
-                      <span className="text-xs text-neutral-400 font-mono">
-                        Tracking: <strong className="text-white">{ord.trackingNumber}</strong>
+                      <span className="text-xs text-[#737373] dark:text-neutral-400 font-mono">
+                        Tracking: <strong className="text-[#171717] dark:text-white">{ord.trackingNumber}</strong>
                       </span>
                     )}
                   </div>
@@ -582,14 +582,14 @@ export const AdminStoreManager: React.FC = () => {
 
       {/* 4. MODAL: ADD / EDIT PRODUCT */}
       {(isAddModalOpen || editingProduct) && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in overflow-y-auto">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/75 dark:bg-black/80 backdrop-blur-md animate-fade-in overflow-y-auto">
           <div 
-            className="relative w-full max-w-2xl bg-[#121216] rounded-3xl shadow-2xl border border-neutral-800 overflow-hidden my-auto"
+            className="relative w-full max-w-2xl bg-white dark:bg-[#121216] rounded-3xl shadow-2xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-5 border-b border-neutral-800 bg-[#18181D]">
-              <h3 className="text-base font-black text-white uppercase tracking-tight">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D]">
+              <h3 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight">
                 {editingProduct ? "Edit Store Apparel" : "Add New Apparel Product"}
               </h3>
               <button
@@ -598,7 +598,8 @@ export const AdminStoreManager: React.FC = () => {
                   setIsAddModalOpen(false);
                   setEditingProduct(null);
                 }}
-                className="p-2 text-neutral-400 hover:text-white rounded-full cursor-pointer"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded-full cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -607,32 +608,32 @@ export const AdminStoreManager: React.FC = () => {
             {/* Form */}
             <form onSubmit={handleSaveProduct} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
               {formStatusMsg && (
-                <div className={`p-3 rounded-xl text-xs ${formStatusMsg.isError ? "bg-rose-950/60 text-rose-300 border border-rose-500/30" : "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30"}`}>
+                <div className={`p-3 rounded-xl text-xs ${formStatusMsg.isError ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30" : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"}`}>
                   {formStatusMsg.text}
                 </div>
               )}
 
               {/* Name */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Product Name *</label>
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Product Name *</label>
                 <input
                   type="text"
                   required
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. ALEXFITNESSHUB Pro-Mesh Performance Tee"
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] bg-[#18181D]"
+                  className="w-full min-h-[42px] text-xs font-medium px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935] bg-[#F7F7F7] dark:bg-[#18181D]"
                 />
               </div>
 
               {/* Category & Badge */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Category *</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Category *</label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as any)}
-                    className="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-neutral-800 text-white bg-[#18181D] focus:outline-none focus:border-[#E53935] cursor-pointer"
+                    className="w-full min-h-[42px] text-xs font-bold px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white bg-[#F7F7F7] dark:bg-[#18181D] focus:outline-none focus:border-[#E53935] cursor-pointer"
                   >
                     <option value="Men">Men</option>
                     <option value="Women">Women</option>
@@ -641,13 +642,13 @@ export const AdminStoreManager: React.FC = () => {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Badge (e.g. Best Seller, New)</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Badge (e.g. Best Seller, New)</label>
                   <input
                     type="text"
                     value={formBadge}
                     onChange={(e) => setFormBadge(e.target.value)}
                     placeholder="Signature Series / Best Seller"
-                    className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-neutral-800 text-white placeholder-neutral-500 bg-[#18181D] focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[42px] text-xs font-medium px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 bg-[#F7F7F7] dark:bg-[#18181D] focus:outline-none focus:border-[#E53935]"
                   />
                 </div>
               </div>
@@ -655,34 +656,34 @@ export const AdminStoreManager: React.FC = () => {
               {/* Price & Original Price */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Price (₦) *</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Price (₦) *</label>
                   <input
                     type="number"
                     required
                     value={formPrice}
                     onChange={(e) => setFormPrice(Number(e.target.value))}
-                    className="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-neutral-800 text-white bg-[#18181D] focus:outline-none focus:border-[#E53935] font-mono"
+                    className="w-full min-h-[42px] text-xs font-bold px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white bg-[#F7F7F7] dark:bg-[#18181D] focus:outline-none focus:border-[#E53935] font-mono"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Strike Price (₦)</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Strike Price (₦)</label>
                   <input
                     type="number"
                     value={formOriginalPrice || ""}
                     onChange={(e) => setFormOriginalPrice(e.target.value ? Number(e.target.value) : undefined)}
-                    className="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-neutral-800 text-white bg-[#18181D] focus:outline-none focus:border-[#E53935] font-mono"
+                    className="w-full min-h-[42px] text-xs font-bold px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white bg-[#F7F7F7] dark:bg-[#18181D] focus:outline-none focus:border-[#E53935] font-mono"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Stock Units *</label>
+                  <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Stock Units *</label>
                   <input
                     type="number"
                     required
                     value={formStock}
                     onChange={(e) => setFormStock(Number(e.target.value))}
-                    className="w-full text-xs font-bold px-3.5 py-2.5 rounded-xl border border-neutral-800 text-white bg-[#18181D] focus:outline-none focus:border-[#E53935] font-mono"
+                    className="w-full min-h-[42px] text-xs font-bold px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white bg-[#F7F7F7] dark:bg-[#18181D] focus:outline-none focus:border-[#E53935] font-mono"
                   />
                 </div>
               </div>
@@ -701,31 +702,31 @@ export const AdminStoreManager: React.FC = () => {
 
               {/* Description */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Description</label>
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Description</label>
                 <textarea
                   rows={3}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="Engineered for high volume lifting..."
-                  className="w-full text-xs font-medium p-3 rounded-xl border border-neutral-800 text-white placeholder-neutral-500 bg-[#18181D] focus:outline-none focus:border-[#E53935]"
+                  className="w-full text-xs font-medium p-3 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 bg-[#F7F7F7] dark:bg-[#18181D] focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               {/* Fabric */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Fabric Composition</label>
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Fabric Composition</label>
                 <input
                   type="text"
                   value={formFabric}
                   onChange={(e) => setFormFabric(e.target.value)}
                   placeholder="88% Nylon, 12% Spandex (4-Way Stretch)"
-                  className="w-full text-xs font-medium px-3.5 py-2 rounded-xl border border-neutral-800 text-white placeholder-neutral-500 bg-[#18181D] focus:outline-none focus:border-[#E53935]"
+                  className="w-full min-h-[42px] text-xs font-medium px-3.5 py-2 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 bg-[#F7F7F7] dark:bg-[#18181D] focus:outline-none focus:border-[#E53935]"
                 />
               </div>
 
               {/* Sizes Selector */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Available Sizes</label>
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase tracking-wider">Available Sizes</label>
                 <div className="flex flex-wrap gap-2">
                   {["XS", "S", "M", "L", "XL", "XXL", "3XL", "One Size"].map((sz) => {
                     const isChecked = formSizes.includes(sz);
@@ -740,8 +741,8 @@ export const AdminStoreManager: React.FC = () => {
                             setFormSizes([...formSizes, sz]);
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                          isChecked ? "bg-[#E53935] text-white border-[#E53935]" : "bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-neutral-600"
+                        className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                          isChecked ? "bg-[#E53935] text-white border-[#E53935]" : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#525252] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:border-[#A3A3A3] dark:hover:border-neutral-600"
                         }`}
                       >
                         {sz}
@@ -752,13 +753,13 @@ export const AdminStoreManager: React.FC = () => {
               </div>
 
               {/* Submit Buttons */}
-              <div className="pt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-neutral-800">
+              <div className="pt-4 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E5E5E5] dark:border-neutral-800">
                 <div>
                   {editingProduct && (
                     <button
                       type="button"
                       onClick={() => setProductToDelete(editingProduct)}
-                      className="px-3.5 py-2.5 bg-rose-950/40 hover:bg-rose-950/70 text-rose-300 rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5 border border-rose-500/30"
+                      className="min-h-[42px] px-3.5 py-2.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5 border border-rose-200 dark:border-rose-500/30"
                       title="Permanently remove from catalog"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -774,13 +775,13 @@ export const AdminStoreManager: React.FC = () => {
                       setIsAddModalOpen(false);
                       setEditingProduct(null);
                     }}
-                    className="px-4 py-2.5 text-xs font-bold text-neutral-400 hover:text-white cursor-pointer"
+                    className="min-h-[42px] px-4 py-2.5 text-xs font-bold text-[#737373] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                    className="min-h-[42px] px-6 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <Save className="w-4 h-4" />
                     <span>{editingProduct ? "Update Product" : "Save Product"}</span>

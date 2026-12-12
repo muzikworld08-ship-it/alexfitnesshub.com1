@@ -180,32 +180,32 @@ export default function OnboardingWizard() {
   const progressPercent = (step / totalSteps) * 100;
 
   return (
-    <div className="min-h-screen bg-[#000000] flex flex-col justify-center items-center px-4 py-8">
+    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white flex flex-col justify-center items-center px-4 py-8">
       
       {/* Container Card */}
-      <div id="onboarding_wizard_container" className="max-w-xl w-full bg-[#121216] border border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden transition-all duration-300">
+      <div id="onboarding_wizard_container" className="max-w-xl w-full bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-5 sm:p-8 shadow-xl dark:shadow-2xl relative overflow-hidden transition-all duration-300">
         
         {/* Background Ambient Glow */}
-        <div id="glow_effects" className="absolute -top-32 -left-32 w-64 h-64 bg-[#E53935]/15 rounded-full blur-3xl pointer-events-none" />
+        <div id="glow_effects" className="absolute -top-32 -left-32 w-64 h-64 bg-[#E53935]/10 dark:bg-[#E53935]/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -right-32 w-64 h-64 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* Progress Header */}
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
           <div className="flex items-center gap-2">
             <Dumbbell className="w-5 h-5 text-[#E53935]" />
-            <span className="text-sm font-black text-white uppercase font-mono tracking-wider">
+            <span className="text-sm font-black text-[#171717] dark:text-white uppercase font-mono tracking-wider">
               ALEXFITNESSHUB ONBOARDING
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-mono font-bold text-[#F4D06F]">
+            <span className="text-xs font-mono font-bold text-[#8A6D12] dark:text-[#F4D06F]">
               STEP {step} OF {totalSteps}
             </span>
             <button
               type="button"
               onClick={handleSkipOnboarding}
               disabled={saving}
-              className="text-[11px] font-mono font-bold text-neutral-400 hover:text-white transition-colors uppercase tracking-wider underline cursor-pointer disabled:opacity-50"
+              className="text-[11px] font-mono font-bold text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white transition-colors uppercase tracking-wider underline cursor-pointer disabled:opacity-50 py-1"
             >
               Skip to Dashboard
             </button>
@@ -213,7 +213,7 @@ export default function OnboardingWizard() {
         </div>
 
         {/* Progress bar */}
-        <div className="w-full h-1.5 bg-[#18181D] rounded-full mb-8 overflow-hidden">
+        <div className="w-full h-1.5 bg-[#EAEAEA] dark:bg-[#18181D] rounded-full mb-8 overflow-hidden">
           <div 
             className="h-full bg-gradient-to-r from-[#E53935] to-[#D4AF37] rounded-full transition-all duration-300" 
             style={{ width: `${progressPercent}%` }}
@@ -227,10 +227,10 @@ export default function OnboardingWizard() {
           {step === 1 && (
             <div id="onboarding_step_1" className="space-y-5 animate-fade-in text-left">
               <div className="space-y-2">
-                <h2 className="text-lg font-black text-white uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <User className="w-5 h-5 text-[#E53935]" /> Tell Us About Yourself
                 </h2>
-                <p className="text-xs text-neutral-400 leading-relaxed">
+                <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed">
                   We collect this basic biochemical info to customize your baseline resting energy budgets and regional food plans.
                 </p>
               </div>
@@ -238,11 +238,11 @@ export default function OnboardingWizard() {
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-2">Gender</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Gender</label>
                     <select
                       value={gender}
                       onChange={(e) => setGender(e.target.value)}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white focus:ring-1 focus:ring-[#E53935] focus:outline-none font-bold"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white focus:ring-1 focus:ring-[#E53935] focus:outline-none font-bold"
                     >
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
@@ -251,7 +251,7 @@ export default function OnboardingWizard() {
                   </div>
 
                   <div>
-                    <label htmlFor="onboarding-age-input" className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-2">Age (years)</label>
+                    <label htmlFor="onboarding-age-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Age (years)</label>
                     <div className="relative">
                       <input
                         id="onboarding-age-input"
@@ -274,28 +274,28 @@ export default function OnboardingWizard() {
                         }}
                         aria-invalid={!!errors.age}
                         aria-describedby={errors.age ? "onboarding-age-error" : undefined}
-                        className={`w-full p-2.5 pr-8 rounded-xl text-xs bg-[#18181D] border text-white font-mono focus:outline-none transition ${
+                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
                           errors.age
                             ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
                             : age && parseInt(age) >= 12 && parseInt(age) <= 100
                             ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
                         }`}
                         placeholder="25"
                       />
                       {age && parseInt(age) >= 12 && parseInt(age) <= 100 && !errors.age && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-400 font-bold">✓</span>
+                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
                       )}
                     </div>
                     {errors.age && (
-                      <p id="onboarding-age-error" className="mt-1 text-[10px] text-rose-400 font-bold" aria-live="polite">{errors.age}</p>
+                      <p id="onboarding-age-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.age}</p>
                     )}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
                   <div>
-                    <label htmlFor="onboarding-country-input" className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-2">Country / Region</label>
+                    <label htmlFor="onboarding-country-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Country / Region</label>
                     <div className="relative">
                       <input
                         id="onboarding-country-input"
@@ -315,30 +315,30 @@ export default function OnboardingWizard() {
                         }}
                         aria-invalid={!!errors.countryRegion}
                         aria-describedby={errors.countryRegion ? "onboarding-country-error" : undefined}
-                        className={`w-full p-2.5 pr-8 rounded-xl text-xs bg-[#18181D] border text-white font-bold focus:outline-none transition ${
+                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-bold focus:outline-none transition ${
                           errors.countryRegion
                             ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
                             : countryRegion.trim()
                             ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
                         }`}
                         placeholder="Nigeria"
                       />
                       {countryRegion.trim() && !errors.countryRegion && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-400 font-bold">✓</span>
+                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
                       )}
                     </div>
                     {errors.countryRegion && (
-                      <p id="onboarding-country-error" className="mt-1 text-[10px] text-rose-400 font-bold" aria-live="polite">{errors.countryRegion}</p>
+                      <p id="onboarding-country-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.countryRegion}</p>
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-2">Daily Work Schedule</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Daily Work Schedule</label>
                     <select
                       value={dailySchedule}
                       onChange={(e) => setDailySchedule(e.target.value)}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white font-bold focus:ring-1 focus:ring-[#E53935] focus:outline-none"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:ring-1 focus:ring-[#E53935] focus:outline-none"
                     >
                       <option value="Desk Job">Desk Job (Sedentary)</option>
                       <option value="Active Job">Active Job (On Feet)</option>
@@ -355,10 +355,10 @@ export default function OnboardingWizard() {
           {step === 2 && (
             <div id="onboarding_step_2" className="space-y-4 animate-fade-in text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-white uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <Target className="w-5 h-5 text-[#E53935]" /> Select Your Core Objective
                 </h2>
-                <p className="text-xs text-neutral-400">
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
                   Choose from our list of supported goal models. Weekly routines are engineered around this target.
                 </p>
               </div>
@@ -379,14 +379,14 @@ export default function OnboardingWizard() {
                     key={item.tag}
                     type="button"
                     onClick={() => setFitnessGoals(item.tag)}
-                    className={`p-2.5 text-left rounded-xl border transition-all text-xs cursor-pointer ${
+                    className={`min-h-[48px] p-2.5 text-left rounded-xl border transition-all text-xs cursor-pointer ${
                       fitnessGoals === item.tag
-                        ? "border-[#E53935] bg-[#E53935]/15 text-white font-extrabold"
-                        : "border-neutral-800 bg-[#18181D] text-neutral-300 hover:border-neutral-700"
+                        ? "border-[#E53935] bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#171717] dark:text-white font-extrabold"
+                        : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 hover:border-[#D4D4D4] dark:hover:border-neutral-700"
                     }`}
                   >
                     <div className="font-bold">{item.label}</div>
-                    <div className="text-[10px] text-neutral-400 mt-0.5 leading-snug">{item.desc}</div>
+                    <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5 leading-snug">{item.desc}</div>
                   </button>
                 ))}
               </div>
@@ -397,19 +397,19 @@ export default function OnboardingWizard() {
           {step === 3 && (
             <div id="onboarding_step_3" className="space-y-5 animate-fade-in text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-white uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <Scale className="w-5 h-5 text-[#E53935]" /> Body Metrics Definition
                 </h2>
-                <p className="text-xs text-neutral-400">
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
                   We use weight and heights to establish metabolic coefficients and targets.
                 </p>
               </div>
 
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="onboarding-weight-input" className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                      <Scale className="w-3.5 h-3.5 text-[#D4AF37]" /> Weight (KG)
+                    <label htmlFor="onboarding-weight-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
+                      <Scale className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Weight (KG)
                     </label>
                     <div className="relative">
                       <input
@@ -432,25 +432,25 @@ export default function OnboardingWizard() {
                         }}
                         aria-invalid={!!errors.weight}
                         aria-describedby={errors.weight ? "onboarding-weight-error" : undefined}
-                        className={`w-full p-2.5 pr-8 rounded-xl text-xs bg-[#18181D] border text-white font-mono focus:outline-none transition ${
+                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
                           errors.weight
                             ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
                             : weight && parseFloat(weight) >= 30 && parseFloat(weight) <= 250
                             ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
                         }`}
                       />
                       {weight && parseFloat(weight) >= 30 && parseFloat(weight) <= 250 && !errors.weight && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-400 font-bold">✓</span>
+                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
                       )}
                     </div>
                     {errors.weight && (
-                      <p id="onboarding-weight-error" className="mt-1 text-[10px] text-rose-400 font-bold" aria-live="polite">{errors.weight}</p>
+                      <p id="onboarding-weight-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.weight}</p>
                     )}
                   </div>
 
                   <div>
-                    <label htmlFor="onboarding-target-weight-input" className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
+                    <label htmlFor="onboarding-target-weight-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
                       <Target className="w-3.5 h-3.5 text-[#E53935]" /> Target Weight (KG)
                     </label>
                     <div className="relative">
@@ -474,27 +474,27 @@ export default function OnboardingWizard() {
                         }}
                         aria-invalid={!!errors.targetWeight}
                         aria-describedby={errors.targetWeight ? "onboarding-target-weight-error" : undefined}
-                        className={`w-full p-2.5 pr-8 rounded-xl text-xs bg-[#18181D] border text-white font-mono focus:outline-none transition ${
+                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
                           errors.targetWeight
                             ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
                             : targetWeight && parseFloat(targetWeight) >= 30 && parseFloat(targetWeight) <= 250
                             ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
                         }`}
                       />
                       {targetWeight && parseFloat(targetWeight) >= 30 && parseFloat(targetWeight) <= 250 && !errors.targetWeight && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-400 font-bold">✓</span>
+                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
                       )}
                     </div>
                     {errors.targetWeight && (
-                      <p id="onboarding-target-weight-error" className="mt-1 text-[10px] text-rose-400 font-bold" aria-live="polite">{errors.targetWeight}</p>
+                      <p id="onboarding-target-weight-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.targetWeight}</p>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="onboarding-height-input" className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                    <Ruler className="w-3.5 h-3.5 text-[#D4AF37]" /> Standing Height (CM)
+                  <label htmlFor="onboarding-height-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
+                    <Ruler className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Standing Height (CM)
                   </label>
                   <div className="relative">
                     <input
@@ -516,20 +516,20 @@ export default function OnboardingWizard() {
                       }}
                       aria-invalid={!!errors.height}
                       aria-describedby={errors.height ? "onboarding-height-error" : undefined}
-                      className={`w-full p-2.5 pr-8 rounded-xl text-xs bg-[#18181D] border text-white font-mono focus:outline-none transition ${
+                      className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
                         errors.height
                           ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
                           : height && parseFloat(height) >= 100 && parseFloat(height) <= 250
                           ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                          : "border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                          : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
                       }`}
                     />
                     {height && parseFloat(height) >= 100 && parseFloat(height) <= 250 && !errors.height && (
-                      <span className="absolute inset-y-0 right-3 flex items-center text-emerald-400 font-bold">✓</span>
+                      <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
                     )}
                   </div>
                   {errors.height && (
-                    <p id="onboarding-height-error" className="mt-1 text-[10px] text-rose-400 font-bold" aria-live="polite">{errors.height}</p>
+                    <p id="onboarding-height-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.height}</p>
                   )}
                 </div>
               </div>
@@ -540,22 +540,22 @@ export default function OnboardingWizard() {
           {step === 4 && (
             <div id="onboarding_step_4" className="space-y-4 animate-fade-in text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-white uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <Compass className="w-5 h-5 text-[#E53935]" /> Training & Restrictions Setup
                 </h2>
-                <p className="text-xs text-neutral-400">
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
                   Tailors physical lift mechanics block according to available equipment and health triggers.
                 </p>
               </div>
 
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5">Experience Level</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Experience Level</label>
                     <select
                       value={workoutExperience}
                       onChange={(e) => setWorkoutExperience(e.target.value)}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white font-bold focus:outline-none focus:border-[#E53935]"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
                     >
                       <option value="Beginner">Beginner (&lt; 1 Year)</option>
                       <option value="Intermediate">Intermediate (1-3 Years)</option>
@@ -564,11 +564,11 @@ export default function OnboardingWizard() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5">Available Equipment</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Available Equipment</label>
                     <select
                       value={availableEquipment}
                       onChange={(e) => setAvailableEquipment(e.target.value)}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white font-bold focus:outline-none focus:border-[#E53935]"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
                     >
                       <option value="Full Gym">Full Loaded Gym (Barbell, Cables, Lats)</option>
                       <option value="Dumbbells Only">Dumbbells & Bench Only</option>
@@ -578,14 +578,14 @@ export default function OnboardingWizard() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5">Training Location</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Training Location</label>
                     <select
                       value={trainingLocation}
                       // @ts-ignore
                       onChange={(e) => setTrainingLocation(e.target.value)}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white font-bold focus:outline-none focus:border-[#E53935]"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
                     >
                       <option value="Gym">Gym</option>
                       <option value="Home">Home Space</option>
@@ -593,11 +593,11 @@ export default function OnboardingWizard() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5">Available Sessions</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Available Sessions</label>
                     <select
                       value={availableDays}
                       onChange={(e) => setAvailableDays(Number(e.target.value))}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white font-bold focus:outline-none focus:border-[#E53935]"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
                     >
                       <option value="2">2 Days per Week</option>
                       <option value="3">3 Days per Week</option>
@@ -609,26 +609,26 @@ export default function OnboardingWizard() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black hover:text-rose-400 transition text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                  <label className="block text-[10px] font-black hover:text-rose-500 transition text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
                     <ShieldAlert className="w-3.5 h-3.5 text-[#E53935]" /> Health Restrictions & Injuries
                   </label>
                   <input
                     type="text"
                     value={healthRestrictions}
                     onChange={(e) => setHealthRestrictions(e.target.value)}
-                    className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] focus:outline-none"
+                    className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] focus:outline-none"
                     placeholder="None, Knee pain, Shoulder injury, Asthma, lower back pain..."
                   />
                 </div>
 
                 {/* Abdominal & Core Training Strategy */}
-                <div className="pt-2 border-t border-neutral-800">
+                <div className="pt-2 border-t border-[#E5E5E5] dark:border-neutral-800">
                   <div className="flex items-center justify-between mb-2">
-                    <label className="block text-[10px] font-black text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <Target className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <label className="block text-[10px] font-black text-[#333333] dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <Target className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" />
                       Abdominal & Core Workout Strategy
                     </label>
-                    <span className="text-[9px] font-mono text-[#F4D06F] font-bold bg-[#D4AF37]/15 px-2 py-0.5 rounded-md border border-[#D4AF37]/30">
+                    <span className="text-[9px] font-mono text-[#8A6D12] dark:text-[#F4D06F] font-bold bg-[#D4AF37]/15 px-2 py-0.5 rounded-md border border-[#D4AF37]/30">
                       Personalized Schedule
                     </span>
                   </div>
@@ -666,21 +666,21 @@ export default function OnboardingWizard() {
                           key={opt.id}
                           type="button"
                           onClick={() => setAbsWorkoutPreference(opt.id as any)}
-                          className={`p-2.5 text-left rounded-xl border transition-all text-xs cursor-pointer flex flex-col justify-between ${
+                          className={`min-h-[48px] p-2.5 text-left rounded-xl border transition-all text-xs cursor-pointer flex flex-col justify-between ${
                             isSelected
-                              ? "border-[#E53935] bg-[#E53935]/15 text-white shadow-2xs font-extrabold ring-1 ring-[#E53935]"
-                              : "border-neutral-800 bg-[#18181D] text-neutral-300 hover:border-neutral-700"
+                              ? "border-[#E53935] bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#171717] dark:text-white shadow-2xs font-extrabold ring-1 ring-[#E53935]"
+                              : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 hover:border-[#D4D4D4] dark:hover:border-neutral-700"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1 mb-1">
                             <span className="font-bold text-[11px]">{opt.label}</span>
                             <span className={`text-[8px] font-mono px-1.5 py-0.5 rounded-md ${
-                              isSelected ? "bg-[#E53935] text-white font-bold" : "bg-[#121216] text-neutral-400 border border-neutral-800 font-semibold"
+                              isSelected ? "bg-[#E53935] text-white font-bold" : "bg-white dark:bg-[#121216] text-[#555555] dark:text-neutral-400 border border-[#E5E5E5] dark:border-neutral-800 font-semibold"
                             }`}>
                               {opt.tag}
                             </span>
                           </div>
-                          <p className="text-[10px] text-neutral-400 leading-snug">{opt.desc}</p>
+                          <p className="text-[10px] text-[#555555] dark:text-neutral-400 leading-snug">{opt.desc}</p>
                         </button>
                       );
                     })}
@@ -694,22 +694,22 @@ export default function OnboardingWizard() {
           {step === 5 && (
             <div id="onboarding_step_5" className="space-y-4 animate-fade-in text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-white uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <Heart className="w-5 h-5 text-[#E53935]" /> Nutrition & Circadian Schedule
                 </h2>
-                <p className="text-xs text-neutral-400">
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
                   Defines food schedules, sleep targets, and allergen blocks.
                 </p>
               </div>
 
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5">Dietary Preference</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Dietary Preference</label>
                     <select
                       value={dietaryPreference}
                       onChange={(e) => setDietaryPreference(e.target.value)}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white font-bold focus:outline-none focus:border-[#E53935]"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
                     >
                       <option value="Nigerian/African">Nigerian & African</option>
                       <option value="Standard Mixed">International / Standard</option>
@@ -721,21 +721,21 @@ export default function OnboardingWizard() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5">Food Allergies</label>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Food Allergies</label>
                     <input
                       type="text"
                       value={foodAllergies}
                       onChange={(e) => setFoodAllergies(e.target.value)}
-                      className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] focus:outline-none"
+                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] focus:outline-none"
                       placeholder="None, Nuts, Lactose, Gluten..."
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="onboarding-wakeup-input" className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#D4AF37]" /> Average Wake Up Time
+                    <label htmlFor="onboarding-wakeup-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Average Wake Up Time
                     </label>
                     <div className="relative">
                       <input
@@ -756,27 +756,27 @@ export default function OnboardingWizard() {
                         }}
                         aria-invalid={!!errors.wakeUpTime}
                         aria-describedby={errors.wakeUpTime ? "onboarding-wakeup-error" : undefined}
-                        className={`w-full p-2.5 pr-8 rounded-xl text-xs bg-[#18181D] border text-white font-mono focus:outline-none transition ${
+                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
                           errors.wakeUpTime
                             ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
                             : wakeUpTime.trim()
                             ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
                         }`}
                         placeholder="06:00 AM"
                       />
                       {wakeUpTime.trim() && !errors.wakeUpTime && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-400 font-bold">✓</span>
+                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
                       )}
                     </div>
                     {errors.wakeUpTime && (
-                      <p id="onboarding-wakeup-error" className="mt-1 text-[10px] text-rose-400 font-bold" aria-live="polite">{errors.wakeUpTime}</p>
+                      <p id="onboarding-wakeup-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.wakeUpTime}</p>
                     )}
                   </div>
 
                   <div>
-                    <label htmlFor="onboarding-bedtime-input" className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#D4AF37]" /> Average Bed Time
+                    <label htmlFor="onboarding-bedtime-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Average Bed Time
                     </label>
                     <div className="relative">
                       <input
@@ -797,31 +797,31 @@ export default function OnboardingWizard() {
                         }}
                         aria-invalid={!!errors.bedTime}
                         aria-describedby={errors.bedTime ? "onboarding-bedtime-error" : undefined}
-                        className={`w-full p-2.5 pr-8 rounded-xl text-xs bg-[#18181D] border text-white font-mono focus:outline-none transition ${
+                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
                           errors.bedTime
                             ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
                             : bedTime.trim()
                             ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
                         }`}
                         placeholder="10:00 PM"
                       />
                       {bedTime.trim() && !errors.bedTime && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-400 font-bold">✓</span>
+                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
                       )}
                     </div>
                     {errors.bedTime && (
-                      <p id="onboarding-bedtime-error" className="mt-1 text-[10px] text-rose-400 font-bold" aria-live="polite">{errors.bedTime}</p>
+                      <p id="onboarding-bedtime-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.bedTime}</p>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black text-neutral-400 uppercase tracking-wider mb-1">Consistency Activity Target Level</label>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">Consistency Activity Target Level</label>
                   <select
                     value={activityLevel}
                     onChange={(e) => setActivityLevel(e.target.value)}
-                    className="w-full p-2.5 rounded-xl text-xs bg-[#18181D] border border-neutral-800 text-white font-bold focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
                   >
                     <option value="Sedentary">Sedentary (desk job, minimal walk)</option>
                     <option value="Lightly Active">Lightly Active (active errands, 5k steps)</option>
@@ -838,20 +838,20 @@ export default function OnboardingWizard() {
           {step === 6 && (
             <div id="onboarding_step_6" className="space-y-5 animate-fade-in text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-white uppercase tracking-tight flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-[#D4AF37]" /> Assemble Smart Coach Model
+                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-[#8A6D12] dark:text-[#D4AF37]" /> Assemble Smart Coach Model
                 </h2>
-                <p className="text-xs text-neutral-400">
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
                   Ready to trigger our server-side engine to construct your customized daily plans, water scheduler and athletic routines!
                 </p>
               </div>
 
-              <div id="summary_metrics_box" className="p-4 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-2.5 text-xs">
-                <div className="flex justify-between border-b border-neutral-800 pb-1.5"><span className="text-neutral-400 font-mono">FITNESS TARGET:</span><strong className="text-[#F4D06F] uppercase font-black">{fitnessGoals}</strong></div>
-                <div className="flex justify-between border-b border-neutral-800 pb-1.5"><span className="text-neutral-400 font-mono">BIOMETRICS:</span><strong className="text-white">{weight} KG &bull; {height} CM (Target: {targetWeight} KG)</strong></div>
-                <div className="flex justify-between border-b border-neutral-800 pb-1.5"><span className="text-neutral-400 font-mono">EQUIPMENT & SPACE:</span><strong className="text-white">{availableEquipment} ({trainingLocation})</strong></div>
-                <div className="flex justify-between border-b border-neutral-800 pb-1.5"><span className="text-neutral-400 font-mono">DIET & ALLERGIES:</span><strong className="text-white">{dietaryPreference} (Allergies: {foodAllergies})</strong></div>
-                <div className="flex justify-between"><span className="text-neutral-400 font-mono">DAILY REST FRAME:</span><strong className="text-[#E53935] font-mono">{wakeUpTime} - {bedTime}</strong></div>
+              <div id="summary_metrics_box" className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-2.5 text-xs">
+                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">FITNESS TARGET:</span><strong className="text-[#8A6D12] dark:text-[#F4D06F] uppercase font-black text-right">{fitnessGoals}</strong></div>
+                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">BIOMETRICS:</span><strong className="text-[#171717] dark:text-white text-right">{weight} KG &bull; {height} CM (Target: {targetWeight} KG)</strong></div>
+                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">EQUIPMENT & SPACE:</span><strong className="text-[#171717] dark:text-white text-right">{availableEquipment} ({trainingLocation})</strong></div>
+                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">DIET & ALLERGIES:</span><strong className="text-[#171717] dark:text-white text-right">{dietaryPreference} (Allergies: {foodAllergies})</strong></div>
+                <div className="flex justify-between gap-2"><span className="text-[#555555] dark:text-neutral-400 font-mono">DAILY REST FRAME:</span><strong className="text-[#E53935] font-mono text-right">{wakeUpTime} - {bedTime}</strong></div>
               </div>
             </div>
           )}
@@ -859,13 +859,13 @@ export default function OnboardingWizard() {
         </div>
 
         {/* Buttons Nav Footer */}
-        <div className="flex gap-4 mt-8 pt-6 border-t border-neutral-800">
+        <div className="flex gap-3 sm:gap-4 mt-8 pt-6 border-t border-[#E5E5E5] dark:border-neutral-800">
           {step > 1 && (
             <button
               id="onboarding_btn_back"
               onClick={handleBack}
               disabled={saving}
-              className="py-3 px-5 border border-neutral-700 bg-[#18181D] text-neutral-200 rounded-xl hover:bg-neutral-800 text-xs font-bold font-mono uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+              className="min-h-[44px] py-3 px-5 border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 rounded-xl hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-xs font-bold font-mono uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
               BACK
@@ -876,7 +876,7 @@ export default function OnboardingWizard() {
             <button
               id="onboarding_btn_next"
               onClick={handleNext}
-              className="flex-1 py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all shadow cursor-pointer"
+              className="flex-1 min-h-[44px] py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all shadow cursor-pointer"
             >
               CONTINUE
               <ChevronRight className="w-4 h-4" />
@@ -886,7 +886,7 @@ export default function OnboardingWizard() {
               id="onboarding_btn_submit"
               onClick={handleSubmit}
               disabled={saving}
-              className="flex-1 py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all shadow-md shadow-red-950/30 cursor-pointer"
+              className="flex-1 min-h-[44px] py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all shadow-md shadow-red-950/20 cursor-pointer"
             >
               {saving ? "GENERATING COACH BLUEPRINT..." : "LAUNCH PERSONAL FITNESS COACH"}
               <CheckCircle2 className="w-4 h-4 text-[#F4D06F]" />

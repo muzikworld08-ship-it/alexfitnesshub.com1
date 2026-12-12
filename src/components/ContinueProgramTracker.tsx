@@ -156,41 +156,41 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
       {/* Other Enrolled Programs Grid (if more than 1) */}
       {otherPrograms.length > 0 && !compact && (
         <div className="space-y-2">
-          <h4 className="text-xs font-black uppercase tracking-wider text-[#D4AF37] px-1 font-sans">
+          <h4 className="text-xs font-black uppercase tracking-wider text-[#8A6D12] dark:text-[#D4AF37] px-1 font-sans">
             Other Active Programs
           </h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {otherPrograms.map((prog) => (
               <div 
                 key={prog.programId}
-                className="bg-[#121216] border border-neutral-800 hover:border-[#D4AF37]/40 rounded-2xl p-4 flex items-center justify-between gap-4 transition shadow-xs"
+                className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#D4AF37]/50 rounded-2xl p-4 flex items-center justify-between gap-4 transition shadow-xs"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {prog.imageUrl && (
                     <img 
                       src={prog.imageUrl} 
                       alt={prog.programTitle} 
-                      className="w-12 h-12 rounded-xl object-cover shrink-0 border border-neutral-700"
+                      className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#E5E5E5] dark:border-neutral-700"
                     />
                   )}
                   <div className="min-w-0">
-                    <h5 className="text-xs font-bold text-white uppercase truncate">
+                    <h5 className="text-xs font-bold text-[#171717] dark:text-white uppercase truncate">
                       {prog.programTitle}
                     </h5>
-                    <p className="text-[10px] text-neutral-400 font-semibold truncate mt-0.5">
+                    <p className="text-[10px] text-[#555555] dark:text-neutral-400 font-semibold truncate mt-0.5">
                       Stopped at: <span className="text-[#E53935] font-bold">{prog.lastStoppedWorkoutName}</span>
                     </p>
-                    <div className="flex items-center gap-2 text-[9px] font-mono text-neutral-400 mt-1">
+                    <div className="flex items-center gap-2 text-[9px] font-mono text-[#555555] dark:text-neutral-400 mt-1">
                       <span>Day {prog.currentDay || 1}</span>
                       <span>•</span>
-                      <span className="text-[#D4AF37]">{prog.progressPercent || 0}% Done</span>
+                      <span className="text-[#8A6D12] dark:text-[#D4AF37]">{prog.progressPercent || 0}% Done</span>
                     </div>
                   </div>
                 </div>
 
                 <button
                   onClick={() => handleResume(prog)}
-                  className="px-3.5 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition shrink-0 cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
+                  className="min-h-[40px] px-3.5 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition shrink-0 cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
                 >
                   <span>Continue</span>
                   <ArrowRight className="w-3.5 h-3.5" />

@@ -142,24 +142,24 @@ export default function ExerciseReplacementModal({
   if (!isOpen || !targetExercise) return null;
 
   return (
-    <div className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[80] bg-black/70 dark:bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150">
       <div 
-        className="bg-neutral-900 border border-neutral-800 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl text-neutral-100 overflow-hidden"
+        className="bg-white dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl text-[#171717] dark:text-neutral-100 overflow-hidden"
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
-        <div className="p-5 sm:p-6 border-b border-neutral-800 bg-neutral-950/60 shrink-0">
+        <div className="p-5 sm:p-6 border-b border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-neutral-950/60 shrink-0">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                 <ArrowRightLeft className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-black text-white tracking-tight">
+                <h3 className="text-lg font-black text-[#171717] dark:text-white tracking-tight">
                   Replace Workout Exercise
                 </h3>
-                <p className="text-xs text-neutral-400 mt-0.5">
+                <p className="text-xs text-[#555555] dark:text-neutral-400 mt-0.5">
                   Select a replacement exercise from the library to swap into this workout routine.
                 </p>
               </div>
@@ -167,28 +167,28 @@ export default function ExerciseReplacementModal({
             <button
               type="button"
               onClick={onClose}
-              className="text-neutral-400 hover:text-white p-1.5 rounded-xl hover:bg-neutral-800 transition cursor-pointer"
+              className="min-w-[40px] min-h-[40px] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white p-1.5 rounded-xl hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 transition cursor-pointer flex items-center justify-center"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Current Target Card */}
-          <div className="mt-4 p-3.5 rounded-2xl bg-neutral-900/90 border border-neutral-800 flex items-center justify-between gap-3 flex-wrap">
+          <div className="mt-4 p-3.5 rounded-2xl bg-white dark:bg-neutral-900/90 border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-red-950/50 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-500/30 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
                 <Dumbbell className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">Current Exercise to Replace:</span>
-                <h4 className="text-sm font-black text-white">{targetExercise.exerciseName}</h4>
-                <p className="text-xs text-neutral-400">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">Current Exercise to Replace:</span>
+                <h4 className="text-sm font-black text-[#171717] dark:text-white">{targetExercise.exerciseName}</h4>
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
                   {targetExercise.category} • {Array.isArray(targetExercise.muscleGroup) ? targetExercise.muscleGroup.join(", ") : targetExercise.muscleGroup} • {targetExercise.sets} sets x {targetExercise.reps}
                 </p>
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-neutral-300 cursor-pointer bg-neutral-800/80 px-3 py-1.5 rounded-xl border border-neutral-700/60 hover:border-neutral-600">
+            <label className="flex items-center gap-2 text-xs font-semibold text-[#333333] dark:text-neutral-300 cursor-pointer bg-[#F7F7F7] dark:bg-neutral-800/80 px-3 py-1.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700/60 hover:border-[#B0B0B0] dark:hover:border-neutral-600 min-h-[38px]">
               <input
                 type="checkbox"
                 checked={keepSetsReps}
@@ -201,21 +201,21 @@ export default function ExerciseReplacementModal({
         </div>
 
         {/* Search & Category Filter Bar */}
-        <div className="p-4 sm:px-6 border-b border-neutral-800 bg-neutral-900/50 space-y-3 shrink-0">
+        <div className="p-4 sm:px-6 border-b border-[#E5E5E5] dark:border-neutral-800 bg-white dark:bg-neutral-900/50 space-y-3 shrink-0">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#777777] dark:text-neutral-400" />
             <input
               type="text"
               placeholder="Search exercise by name, muscle (e.g. chest, biceps, triceps), or equipment..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-red-500 transition"
+              className="w-full min-h-[42px] pl-10 pr-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 focus:outline-none focus:border-red-500 transition"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white p-1"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -229,10 +229,10 @@ export default function ExerciseReplacementModal({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
+                className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
                   selectedCategory === cat
                     ? isWomenProgram ? "bg-rose-600 text-white shadow-xs" : "bg-red-600 text-white shadow-xs"
-                    : "bg-neutral-800/80 text-neutral-400 hover:text-white hover:bg-neutral-800"
+                    : "bg-[#F5F5F5] dark:bg-neutral-800/80 text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 border border-[#E5E5E5] dark:border-transparent"
                 }`}
               >
                 {cat}
@@ -243,7 +243,7 @@ export default function ExerciseReplacementModal({
           {/* Smart Counterparts recommendations */}
           {smartMatches.length > 0 && !searchQuery && (
             <div className="pt-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-400 uppercase tracking-wider mb-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Smart Biomechanical Counterparts for {targetExercise.exerciseName}</span>
               </div>
@@ -253,7 +253,7 @@ export default function ExerciseReplacementModal({
                     key={sm.id}
                     type="button"
                     onClick={() => onSelectReplacement(sm, keepSetsReps)}
-                    className="p-2 rounded-xl bg-neutral-950/80 border border-amber-500/20 hover:border-amber-500/60 hover:bg-neutral-800/80 text-left transition flex items-center gap-2 group cursor-pointer"
+                    className="p-2 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950/80 border border-amber-300 dark:border-amber-500/20 hover:border-amber-500 dark:hover:border-amber-500/60 hover:bg-[#EAEAEA] dark:hover:bg-neutral-800/80 text-left transition flex items-center gap-2 group cursor-pointer"
                   >
                     <div className="w-8 h-8 rounded-lg overflow-hidden bg-[#111] shrink-0">
                       <UnifiedExerciseMedia
@@ -266,8 +266,8 @@ export default function ExerciseReplacementModal({
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate group-hover:text-amber-300">{sm.name}</p>
-                      <p className="text-[10px] text-neutral-400 truncate">{sm.muscleGroups?.[0] || sm.category}</p>
+                      <p className="text-xs font-bold text-[#171717] dark:text-white truncate group-hover:text-amber-700 dark:group-hover:text-amber-300">{sm.name}</p>
+                      <p className="text-[10px] text-[#555555] dark:text-neutral-400 truncate">{sm.muscleGroups?.[0] || sm.category}</p>
                     </div>
                   </button>
                 ))}
@@ -278,21 +278,21 @@ export default function ExerciseReplacementModal({
 
         {/* Exercises Grid List */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-2.5">
-          <div className="flex items-center justify-between text-xs text-neutral-400 mb-2">
+          <div className="flex items-center justify-between text-xs text-[#555555] dark:text-neutral-400 mb-2">
             <span>Showing {filteredExercises.length} available exercises</span>
             {selectedCategory !== "All" && (
-              <span className="font-medium text-red-400">Filter: {selectedCategory}</span>
+              <span className="font-medium text-red-600 dark:text-red-400">Filter: {selectedCategory}</span>
             )}
           </div>
 
           {filteredExercises.length === 0 ? (
-            <div className="text-center py-12 text-neutral-500 space-y-3">
+            <div className="text-center py-12 text-[#666666] dark:text-neutral-500 space-y-3">
               <Dumbbell className="w-10 h-10 mx-auto opacity-30" />
               <p className="text-sm font-medium">No exercises match "{searchQuery || selectedCategory}"</p>
               <button
                 type="button"
                 onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}
-                className="text-xs text-red-400 hover:underline cursor-pointer"
+                className="text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
               >
                 Clear search and filters
               </button>
@@ -302,10 +302,10 @@ export default function ExerciseReplacementModal({
               {filteredExercises.map(ex => (
                 <div
                   key={ex.id}
-                  className="bg-neutral-950/70 border border-neutral-800 hover:border-neutral-700 rounded-2xl p-3 flex flex-col justify-between gap-3 group transition"
+                  className="bg-[#F7F7F7] dark:bg-neutral-950/70 border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#C0C0C0] dark:hover:border-neutral-700 rounded-2xl p-3 flex flex-col justify-between gap-3 group transition"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-14 h-14 rounded-xl bg-[#111] border border-neutral-800 overflow-hidden shrink-0">
+                    <div className="w-14 h-14 rounded-xl bg-[#111] border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden shrink-0">
                       <UnifiedExerciseMedia
                         exerciseId={ex.id}
                         exerciseName={ex.name}
@@ -316,20 +316,20 @@ export default function ExerciseReplacementModal({
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-xs sm:text-sm font-black text-white truncate group-hover:text-red-400 transition">
+                      <h4 className="text-xs sm:text-sm font-black text-[#171717] dark:text-white truncate group-hover:text-red-600 dark:group-hover:text-red-400 transition">
                         {ex.name}
                       </h4>
-                      <p className="text-[11px] text-neutral-400 mt-0.5 truncate">
+                      <p className="text-[11px] text-[#555555] dark:text-neutral-400 mt-0.5 truncate">
                         {ex.category}
                       </p>
                       <div className="flex flex-wrap gap-1 mt-1.5">
                         {(ex.muscleGroups || []).slice(0, 2).map(m => (
-                          <span key={m} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-neutral-900 text-neutral-300 border border-neutral-800">
+                          <span key={m} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white dark:bg-neutral-900 text-[#333333] dark:text-neutral-300 border border-[#E5E5E5] dark:border-neutral-800">
                             {m}
                           </span>
                         ))}
                         {((Array.isArray(ex.equipment) && ex.equipment[0]) || (typeof ex.equipment === "string" && ex.equipment)) && (
-                          <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-neutral-900 text-neutral-400">
+                          <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-white dark:bg-neutral-900 text-[#555555] dark:text-neutral-400 border border-[#E5E5E5] dark:border-transparent">
                             {Array.isArray(ex.equipment) ? ex.equipment[0] : ex.equipment}
                           </span>
                         )}
@@ -337,15 +337,15 @@ export default function ExerciseReplacementModal({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-neutral-800/80 flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-neutral-500 font-mono">
+                  <div className="pt-2 border-t border-[#E5E5E5] dark:border-neutral-800/80 flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-[#666666] dark:text-neutral-500 font-mono">
                       {ex.difficulty || "Intermediate"}
                     </span>
                     <button
                       type="button"
                       disabled={isLoading}
                       onClick={() => onSelectReplacement(ex, keepSetsReps)}
-                      className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="min-h-[36px] px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Select Replacement</span>
@@ -358,12 +358,12 @@ export default function ExerciseReplacementModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-neutral-800 bg-neutral-950/80 flex items-center justify-between text-xs text-neutral-400 shrink-0">
-          <span>Click any exercise to swap with <strong>{targetExercise.exerciseName}</strong></span>
+        <div className="p-4 border-t border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-neutral-950/80 flex items-center justify-between gap-3 text-xs text-[#555555] dark:text-neutral-400 shrink-0">
+          <span className="truncate">Click any exercise to swap with <strong className="text-[#171717] dark:text-white">{targetExercise.exerciseName}</strong></span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold transition cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EAEAEA] dark:bg-neutral-800 hover:bg-[#DEDEDE] dark:hover:bg-neutral-700 text-[#171717] dark:text-white text-xs font-bold transition cursor-pointer shrink-0"
           >
             Cancel
           </button>

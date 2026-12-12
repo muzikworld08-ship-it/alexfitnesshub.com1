@@ -24,6 +24,7 @@ import { scheduleNextDayMorningNotification } from "../utils/notificationSchedul
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { getProgramWaitState } from "../utils/programWaitManager";
 import ResendEmailWidget from "./ResendEmailWidget";
+import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
 
 interface WorkoutCelebrationModalProps {
   isOpen: boolean;
@@ -116,17 +117,20 @@ export default function WorkoutCelebrationModal({
     return () => clearInterval(interval);
   }, [isOpen, programId]);
 
-  // Auto-schedule next day morning notification when modal opens
+  // Auto-schedule next day morning notification and hide floating widgets when modal opens
   useEffect(() => {
-    if (isOpen) {
-      scheduleNextDayMorningNotification({
-        programId,
-        programName,
-        completedDay,
-        totalDays
-      });
-      setTestNotificationSent(false);
-    }
+    if (!isOpen) return;
+    setWorkoutFocusActive(true);
+    scheduleNextDayMorningNotification({
+      programId,
+      programName,
+      completedDay,
+      totalDays
+    });
+    setTestNotificationSent(false);
+    return () => {
+      setWorkoutFocusActive(false);
+    };
   }, [isOpen, programId, programName, completedDay, totalDays]);
 
   const handleTestMorningAlert = async () => {
@@ -165,7 +169,7 @@ export default function WorkoutCelebrationModal({
     <AnimatePresence>
       <div
         id="workout-celebration-modal-backdrop"
-        className="fixed inset-0 z-[120] overflow-y-auto bg-black/95 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center"
+        className="fixed inset-0 z-[140] overflow-y-auto bg-black/90 backdrop-blur-sm p-3 pt-6 pb-24 sm:p-6 flex items-center justify-center"
       >
         {/* Modal Window */}
         <motion.div
@@ -174,7 +178,7 @@ export default function WorkoutCelebrationModal({
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.95, opacity: 0, y: 10 }}
           transition={{ type: "spring", damping: 26, stiffness: 320 }}
-          className="relative w-full max-w-md sm:max-w-lg max-h-[90dvh] overflow-y-auto bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl sm:rounded-3xl p-4 sm:p-6 text-[#171717] dark:text-white shadow-2xl"
+          className="relative w-full max-w-md sm:max-w-lg max-h-[85dvh] overflow-y-auto bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl sm:rounded-3xl p-4 sm:p-6 text-[#171717] dark:text-white shadow-2xl"
         >
           {/* Top Radial Glow Accent */}
           <div className="absolute top-0 inset-x-0 h-28 bg-gradient-to-b from-[#E10600]/15 via-amber-500/10 to-transparent pointer-events-none" />

@@ -1,24 +1,16 @@
 import React, { useEffect, useState } from "react";
 import {
   Activity,
-  Apple,
-  ChevronRight,
-  Dumbbell,
-  Flame,
   Home,
-  LayoutList,
   PlayCircle,
-  Plus,
-  Sparkles,
   Trophy,
-  User as UserIcon,
-  X
+  User as UserIcon
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import { useApp } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
 import { safeScrollToTop } from "../utils/iosCompat";
 import { syncTawkMobileLauncherPosition } from "../utils/tawkMobilePosition";
+import { WORKOUT_FOCUS_EVENT, isWorkoutFocusActive } from "../utils/workoutFocusSignal";
 
 interface MobileBottomNavProps {
   currentView: string;
@@ -42,7 +34,18 @@ const WORKOUT_VIEWS = new Set([
   "workout-videos",
   "daily-plan",
   "saved-exercises",
-  "workout-generator"
+  "workout-generator",
+  "cardio"
+]);
+
+const PROGRESS_VIEWS = new Set([
+  "progress-tracker",
+  "tracker",
+  "activity-tracker",
+  "weight-trajectory",
+  "weekly-reports",
+  "daily-habit-tracker",
+  "daily-calibration-desk"
 ]);
 
 const CHALLENGE_VIEWS = new Set([
@@ -71,44 +74,40 @@ const CHALLENGE_VIEWS = new Set([
 ]);
 
 const PROFILE_VIEWS = new Set([
+  "profile",
+  "account",
   "dashboard",
-  "progress-tracker",
-  "tracker",
-  "activity-tracker",
-  "weekly-reports",
-  "daily-habit-tracker",
-  "daily-calibration-desk",
+  "settings",
+  "preferences",
   "handbook",
-  "weight-trajectory",
   "nutrition",
   "coach",
   "bmiCalculator",
   "my-digital-products",
   "pricing",
-  "settings"
+  "community",
+  "success-stories"
 ]);
 
 export default function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
   const { user } = useApp();
-  const [isQuickSheetOpen, setIsQuickSheetOpen] = useState(false);
+  const [isWorkoutActive, setIsWorkoutActive] = useState<boolean>(() => isWorkoutFocusActive());
 
   useEffect(() => {
-    setIsQuickSheetOpen(false);
-  }, [currentView]);
-
-  useEffect(() => {
-    if (!isQuickSheetOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsQuickSheetOpen(false);
-      }
+    const syncFocus = () => {
+      setIsWorkoutActive(isWorkoutFocusActive());
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isQuickSheetOpen]);
+    syncFocus();
+    window.addEventListener(WORKOUT_FOCUS_EVENT, syncFocus as EventListener);
+    return () => {
+      window.removeEventListener(WORKOUT_FOCUS_EVENT, syncFocus as EventListener);
+    };
+  }, []);
+
+  const isHidden = HIDDEN_VIEWS.has(currentView) || isWorkoutActive;
 
   useEffect(() => {
-    const isMobileNavVisible = !HIDDEN_VIEWS.has(currentView);
+    const isMobileNavVisible = !isHidden;
     let isChatMaximized = false;
     let isSyncing = false;
 
@@ -119,7 +118,8 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
         syncTawkMobileLauncherPosition({
           isMobileNavVisible,
           isChatMaximized,
-          isQuickSheetOpen
+          isQuickSheetOpen: false,
+          isWorkoutActive
         });
       } finally {
         isSyncing = false;
@@ -204,18 +204,18 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
       syncTawkMobileLauncherPosition({
         isMobileNavVisible: false,
         isChatMaximized: false,
-        isQuickSheetOpen: false
+        isQuickSheetOpen: false,
+        isWorkoutActive: false
       });
     };
-  }, [currentView, isQuickSheetOpen]);
+  }, [isHidden, isWorkoutActive]);
 
-  if (HIDDEN_VIEWS.has(currentView)) {
+  if (isHidden) {
     return null;
   }
 
   const navigateTo = (targetView: string) => {
     void triggerHaptic("light");
-    setIsQuickSheetOpen(false);
     setView(targetView);
     safeScrollToTop();
   };
@@ -223,323 +223,171 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
   const activeTabId =
     currentView === "home"
       ? "home"
-      : currentView === "community"
-        ? "feed"
-        : WORKOUT_VIEWS.has(currentView)
-          ? "workouts"
+      : WORKOUT_VIEWS.has(currentView)
+        ? "workouts"
+        : PROGRESS_VIEWS.has(currentView)
+          ? "progress"
           : CHALLENGE_VIEWS.has(currentView)
             ? "challenges"
             : PROFILE_VIEWS.has(currentView)
               ? "profile"
               : "home";
 
-  const quickActions = [
-    {
-      id: "quick-daily-plan",
-      title: "Start Today's Workout",
-      subtitle: "Open your active daily schedule and drills",
-      icon: Dumbbell,
-      target: "daily-plan",
-      accentClass: "bg-[#E10600] text-white"
-    },
-    {
-      id: "quick-progress",
-      title: "Log Weight & Activity",
-      subtitle: "Record sessions, weigh-ins, and Apple Health sync",
-      icon: Activity,
-      target: "progress-tracker",
-      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#D4AF37]"
-    },
-    {
-      id: "quick-nutrition",
-      title: "Snap Meal & Macros",
-      subtitle: "Analyze food photos and daily protein targets",
-      icon: Apple,
-      target: "nutrition",
-      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white"
-    },
-    {
-      id: "quick-coach",
-      title: "Ask AI Fitness Coach",
-      subtitle: "Get form, recovery, and macro adjustments",
-      icon: Sparkles,
-      target: "coach",
-      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#E10600]"
-    },
-    {
-      id: "quick-challenges",
-      title: "90-Day & 180-Day Challenges",
-      subtitle: "Browse structured strength and shred programs",
-      icon: Flame,
-      target: "challenges",
-      accentClass: "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-[#303030] text-[#D4AF37]"
-    }
-  ];
-
   return (
-    <>
-      {/* Mobile-Only Floating Bottom Dock + Red Quick-Action FAB */}
-      <nav
-        aria-label="Mobile Bottom Navigation"
-        className="md:hidden fixed inset-x-0 z-30 px-3 pointer-events-none"
-        style={{
-          bottom: "max(10px, env(safe-area-inset-bottom, 10px))"
-        }}
-      >
-        <div className="relative max-w-md mx-auto">
-          {/* Floating Circular Red Quick-Action Button */}
-          <button
-            type="button"
-            onClick={() => {
-              void triggerHaptic("medium");
-              setIsQuickSheetOpen((prev) => !prev);
-            }}
-            aria-label={isQuickSheetOpen ? "Close quick actions" : "Open quick workout actions"}
-            aria-expanded={isQuickSheetOpen}
-            className={`pointer-events-auto absolute -top-14 right-1 w-12 h-12 rounded-full flex items-center justify-center shadow-[0_8px_22px_rgba(225,6,0,0.4)] border border-white/25 transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E10600] cursor-pointer ${
-              isQuickSheetOpen
-                ? "bg-[#171717] dark:bg-[#1C1C1C] text-[#D4AF37] rotate-45"
-                : "bg-[#E10600] hover:bg-[#B80500] text-white"
+    <nav
+      aria-label="Mobile Bottom Navigation"
+      className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 dark:bg-[#111114]/95 backdrop-blur-md border-t border-[#E5E5E5] dark:border-[#2A2A30] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.45)] transition-colors"
+      style={{
+        paddingBottom: "env(safe-area-inset-bottom, 0px)"
+      }}
+    >
+      <div className="max-w-lg mx-auto h-[60px] px-1.5 grid grid-cols-5 items-center">
+        {/* 1. Home */}
+        <button
+          type="button"
+          onClick={() => navigateTo("home")}
+          aria-current={activeTabId === "home" ? "page" : undefined}
+          className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
+        >
+          <Home
+            className={`w-[20px] h-[20px] transition-colors ${
+              activeTabId === "home"
+                ? "text-[#E10600]"
+                : "text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          />
+          <span
+            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
+              activeTabId === "home"
+                ? "font-bold text-[#E10600]"
+                : "font-medium text-[#666666] dark:text-[#BDBDBD]"
             }`}
           >
-            <Plus className="w-5 h-5 stroke-[2.5]" />
-          </button>
+            Home
+          </span>
+        </button>
 
-          {/* Adaptive Light/Dark Floating Navigation Bar */}
-          <div className="pointer-events-auto bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md border border-[#E5E5E5] dark:border-[#303030] rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.65)] px-1.5 h-[56px] grid grid-cols-5 items-center transition-colors">
-            {/* 1. Home */}
-            <button
-              type="button"
-              onClick={() => navigateTo("home")}
-              aria-current={activeTabId === "home" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
-            >
-              <Home
-                className={`w-[19px] h-[19px] transition-colors ${
-                  activeTabId === "home"
-                    ? "text-[#E10600] fill-[#E10600]/15"
-                    : "text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              />
-              <span
-                className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-                  activeTabId === "home"
-                    ? "font-bold text-[#E10600]"
-                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              >
-                Home
-              </span>
-            </button>
+        {/* 2. Workouts */}
+        <button
+          type="button"
+          onClick={() => navigateTo("library")}
+          aria-current={activeTabId === "workouts" ? "page" : undefined}
+          className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
+        >
+          <PlayCircle
+            className={`w-[20px] h-[20px] transition-colors ${
+              activeTabId === "workouts"
+                ? "text-[#E10600]"
+                : "text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          />
+          <span
+            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
+              activeTabId === "workouts"
+                ? "font-bold text-[#E10600]"
+                : "font-medium text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          >
+            Workouts
+          </span>
+        </button>
 
-            {/* 2. Feed */}
-            <button
-              type="button"
-              onClick={() => navigateTo("community")}
-              aria-current={activeTabId === "feed" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
-            >
-              <LayoutList
-                className={`w-[19px] h-[19px] transition-colors ${
-                  activeTabId === "feed" ? "text-[#E10600]" : "text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              />
-              <span
-                className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-                  activeTabId === "feed"
-                    ? "font-bold text-[#E10600]"
-                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              >
-                Feed
-              </span>
-            </button>
+        {/* 3. Progress */}
+        <button
+          type="button"
+          onClick={() => navigateTo("progress-tracker")}
+          aria-current={activeTabId === "progress" ? "page" : undefined}
+          className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
+        >
+          <Activity
+            className={`w-[20px] h-[20px] transition-colors ${
+              activeTabId === "progress"
+                ? "text-[#E10600]"
+                : "text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          />
+          <span
+            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
+              activeTabId === "progress"
+                ? "font-bold text-[#E10600]"
+                : "font-medium text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          >
+            Progress
+          </span>
+        </button>
 
-            {/* 3. Workouts */}
-            <button
-              type="button"
-              onClick={() => navigateTo("library")}
-              aria-current={activeTabId === "workouts" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
-            >
-              <PlayCircle
-                className={`w-[19px] h-[19px] transition-colors ${
-                  activeTabId === "workouts"
-                    ? "text-[#E10600] fill-[#E10600]/15"
-                    : "text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              />
-              <span
-                className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-                  activeTabId === "workouts"
-                    ? "font-bold text-[#E10600]"
-                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              >
-                Workouts
-              </span>
-            </button>
+        {/* 4. Challenges */}
+        <button
+          type="button"
+          onClick={() => navigateTo("challenges")}
+          aria-current={activeTabId === "challenges" ? "page" : undefined}
+          className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
+        >
+          <Trophy
+            className={`w-[20px] h-[20px] transition-colors ${
+              activeTabId === "challenges"
+                ? "text-[#B58F1D] dark:text-[#D4AF37]"
+                : "text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          />
+          <span
+            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
+              activeTabId === "challenges"
+                ? "font-bold text-[#B58F1D] dark:text-[#D4AF37]"
+                : "font-medium text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          >
+            Challenges
+          </span>
+        </button>
 
-            {/* 4. Challenges */}
-            <button
-              type="button"
-              onClick={() => navigateTo("challenges")}
-              aria-current={activeTabId === "challenges" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
-            >
-              <Trophy
-                className={`w-[19px] h-[19px] transition-colors ${
-                  activeTabId === "challenges"
-                    ? "text-[#B58F1D] dark:text-[#D4AF37] fill-[#D4AF37]/15"
-                    : "text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              />
-              <span
-                className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-                  activeTabId === "challenges"
-                    ? "font-bold text-[#B58F1D] dark:text-[#D4AF37]"
-                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              >
-                Challenges
-              </span>
-            </button>
-
-            {/* 5. Profile */}
-            <button
-              type="button"
-              onClick={() => navigateTo(user ? "dashboard" : "login")}
-              aria-current={activeTabId === "profile" ? "page" : undefined}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
-            >
-              {user?.photoURL && user.photoURL.trim() !== "" ? (
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName || "Profile"}
-                  referrerPolicy="no-referrer"
-                  className={`w-5 h-5 rounded-full object-cover border ${
-                    activeTabId === "profile"
-                      ? "border-[#E10600] ring-2 ring-[#E10600]/30"
-                      : "border-[#E5E5E5] dark:border-neutral-600"
-                  }`}
-                />
-              ) : user ? (
-                <span
-                  className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${
-                    activeTabId === "profile"
-                      ? "bg-[#E10600] text-white"
-                      : "bg-[#F7F7F7] dark:bg-neutral-800 text-[#171717] dark:text-white border border-[#E5E5E5] dark:border-neutral-700"
-                  }`}
-                >
-                  {(user.displayName || user.email || "A").charAt(0).toUpperCase()}
-                </span>
-              ) : (
-                <UserIcon
-                  className={`w-[19px] h-[19px] transition-colors ${
-                    activeTabId === "profile" ? "text-[#E10600]" : "text-[#666666] dark:text-[#BDBDBD]"
-                  }`}
-                />
-              )}
-              <span
-                className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-                  activeTabId === "profile"
-                    ? "font-bold text-[#E10600]"
-                    : "font-medium text-[#666666] dark:text-[#BDBDBD]"
-                }`}
-              >
-                {user ? "Profile" : "Sign In"}
-              </span>
-            </button>
-          </div>
-        </div>
-      </nav>
-
-      {/* Mobile Quick-Action Bottom Sheet */}
-      <AnimatePresence>
-        {isQuickSheetOpen && (
-          <div className="md:hidden fixed inset-0 z-[120] flex flex-col justify-end">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              onClick={() => setIsQuickSheetOpen(false)}
-              className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+        {/* 5. Profile */}
+        <button
+          type="button"
+          onClick={() => navigateTo(user ? "profile" : "login")}
+          aria-current={activeTabId === "profile" ? "page" : undefined}
+          className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
+        >
+          {user?.photoURL && user.photoURL.trim() !== "" ? (
+            <img
+              src={user.photoURL}
+              alt={user.displayName || "Profile"}
+              referrerPolicy="no-referrer"
+              className={`w-5 h-5 rounded-full object-cover border ${
+                activeTabId === "profile"
+                  ? "border-[#E10600] ring-2 ring-[#E10600]/30"
+                  : "border-[#E5E5E5] dark:border-neutral-600"
+              }`}
             />
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Quick Workout Actions"
-              className="relative w-full bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-white rounded-t-3xl border-t border-[#E5E5E5] dark:border-[#303030] shadow-2xl px-4 pt-2"
-              style={{
-                paddingBottom: "max(1.5rem, env(safe-area-inset-bottom, 1.5rem))"
-              }}
+          ) : user ? (
+            <span
+              className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                activeTabId === "profile"
+                  ? "bg-[#E10600] text-white"
+                  : "bg-[#F7F7F7] dark:bg-neutral-800 text-[#171717] dark:text-white border border-[#E5E5E5] dark:border-neutral-700"
+              }`}
             >
-              {/* Centered Drag Handle */}
-              <div className="w-10 h-1.5 bg-neutral-300 dark:bg-neutral-700 rounded-full mx-auto my-2.5" />
-
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] dark:border-[#303030]">
-                <div>
-                  <h3 className="text-base font-bold text-[#171717] dark:text-white tracking-tight">
-                    Quick Training Actions
-                  </h3>
-                  <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-                    Jump straight into a workout, nutrition check, or metric log
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsQuickSheetOpen(false)}
-                  aria-label="Close quick actions"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="py-2 divide-y divide-[#E5E5E5] dark:divide-[#303030]">
-                {quickActions.map((action) => {
-                  const Icon = action.icon;
-                  return (
-                    <button
-                      key={action.id}
-                      type="button"
-                      onClick={() => {
-                        if (action.id === "quick-daily-plan") {
-                          try {
-                            window.sessionStorage.setItem("afh_focus_gif_player", "1");
-                          } catch {}
-                        }
-                        navigateTo(action.target);
-                      }}
-                      className="w-full min-h-[58px] py-2.5 px-2 flex items-center gap-3.5 text-left rounded-xl hover:bg-[#F7F7F7] dark:hover:bg-[#242424] active:scale-[0.99] transition cursor-pointer"
-                    >
-                      <span
-                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${action.accentClass}`}
-                      >
-                        <Icon className="w-5 h-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-[#171717] dark:text-white truncate">
-                          {action.title}
-                        </span>
-                        <span className="block text-xs text-[#666666] dark:text-[#BDBDBD] truncate">
-                          {action.subtitle}
-                        </span>
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-[#666666] dark:text-neutral-500 shrink-0" />
-                    </button>
-                  );
-                })}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-    </>
+              {(user.displayName || user.email || "A").charAt(0).toUpperCase()}
+            </span>
+          ) : (
+            <UserIcon
+              className={`w-[20px] h-[20px] transition-colors ${
+                activeTabId === "profile" ? "text-[#E10600]" : "text-[#666666] dark:text-[#BDBDBD]"
+              }`}
+            />
+          )}
+          <span
+            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
+              activeTabId === "profile"
+                ? "font-bold text-[#E10600]"
+                : "font-medium text-[#666666] dark:text-[#BDBDBD]"
+            }`}
+          >
+            {user ? "Profile" : "Sign In"}
+          </span>
+        </button>
+      </div>
+    </nav>
   );
 }
