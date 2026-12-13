@@ -23,7 +23,6 @@ interface NavbarProps {
 }
 
 type DrawerCategoryId =
-  | "training-programs"
   | "workout-library"
   | "performance-progress"
   | "cardio-daily"
@@ -43,7 +42,6 @@ interface DrawerMenuItem {
 }
 
 const DRAWER_CATEGORIES: { id: DrawerCategoryId; title: string }[] = [
-  { id: "training-programs", title: "Training Programs" },
   { id: "workout-library", title: "Workout Library" },
   { id: "performance-progress", title: "Performance and Progress" },
   { id: "cardio-daily", title: "Cardio and Daily Planning" },
@@ -58,8 +56,7 @@ export default function Navbar({ currentView, setView }: NavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
   const [expandedCategories, setExpandedCategories] = useState<Record<DrawerCategoryId, boolean>>({
-    "training-programs": true,
-    "workout-library": false,
+    "workout-library": true,
     "performance-progress": true,
     "cardio-daily": false,
     "community-stories": false,
@@ -121,16 +118,9 @@ export default function Navbar({ currentView, setView }: NavbarProps) {
     }));
   };
 
-  // Canonical grouped menu items preserving every feature across the platform
+  // Canonical grouped menu items preserving non-challenge features (Challenges accessed via Bottom Navigation Bar)
   const drawerMenuItems: DrawerMenuItem[] = useMemo(() => [
-    // 1. Training Programs
-    { id: "challenges", label: "Immortal 90-Day Challenge", desc: "Flagship 90-day hypertrophy, strength & 7-day split protocol", icon: Award, category: "training-programs", isHighlight: true },
-    { id: "home-workout-challenge", label: "180 Day Home Workout Challenge", desc: "Zero equipment bodyweight transformation & 5KM cardio", icon: Dumbbell, category: "training-programs" },
-    { id: "women-confidence", label: "Women Confidence Program", desc: "Full 180-Day progressive transformation", icon: Heart, category: "training-programs" },
-    { id: "belly-fat-shred", label: "Belly Fat Shred System", desc: "5-Month core & metabolic shredding protocol", icon: Flame, category: "training-programs" },
-    { id: "lifestyle-academy", label: "Programs & Academy", desc: "12-Week structured physique splits", icon: BookOpen, category: "training-programs" },
-
-    // 2. Workout Library
+    // 1. Workout Library
     { id: "library", label: "Workout Library & Drills", desc: "Full exercise directory with kinetic specs", icon: Activity, category: "workout-library" },
     { id: "workout-videos", label: "Exercise Video Vault", desc: "HD form demonstrations & workouts", icon: Video, category: "workout-library" },
     { id: "saved-exercises", label: "Saved Exercises", desc: "Your bookmarked drills and movements", icon: Bookmark, category: "workout-library" },
@@ -143,7 +133,7 @@ export default function Navbar({ currentView, setView }: NavbarProps) {
     { id: "bmiCalculator", label: "Body Stats & Macro Calculator", desc: "Calculate BMI, daily calories & lean mass targets", icon: Calculator, category: "performance-progress" },
 
     // 4. Cardio and Daily Planning
-    { id: "cardio", label: "Dedicated Cardio Center", desc: "Track running, walking, cycling & HIIT intervals", icon: Footprints, category: "cardio-daily" },
+    { id: "cardio", label: "Cardio & GPS Tracker", desc: "Live GPS routes, pace zones, personal records & sharing", icon: Footprints, category: "cardio-daily" },
     { id: "daily-plan", label: "My Daily Plan", desc: "Personalized daily schedule & drills", icon: Calendar, category: "cardio-daily" },
     { id: "nutrition", label: "Nutrition & Meal Matrix", desc: "Macro calibrator & localized diet plans", icon: Heart, category: "cardio-daily" },
     { id: "coach", label: "AI Fitness Coach", desc: "Personalized Gemini AI consultations", icon: Sparkles, category: "cardio-daily" },

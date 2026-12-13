@@ -481,6 +481,34 @@
       },
       "required": ["id", "title"]
     },
+    "Program": {
+      "title": "Fitness Program or Challenge",
+      "description": "Canonical program and challenge catalog item with thumbnail, hero banner, difficulty, duration, premium status, and custom workouts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "programId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "shortDescription": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "heroImageUrl": { "type": "string" },
+        "duration": { "type": "string" },
+        "totalDays": { "type": "number" },
+        "difficulty": { "type": "string" },
+        "category": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "routeView": { "type": "string" },
+        "customWorkouts": { "type": "array" },
+        "lastScheduleUpdatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string" }
+      },
+      "required": ["id", "title"]
+    },
     "GenericStateDocument": {
       "title": "Structured State Record",
       "description": "Flexible user or system state document persisted in Firestore.",
@@ -489,6 +517,170 @@
         "userId": { "type": "string" },
         "updatedAt": { "type": "string", "format": "date-time" }
       }
+    },
+    "CardioActivity": {
+      "title": "Cardio Activity Summary",
+      "description": "Summary record for a GPS or indoor cardio session, kept compact separately from full route coordinate chunks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "userPhotoUrl": { "type": "string", "maxLength": 1000 },
+        "activityType": {
+          "type": "string",
+          "enum": ["running", "walking", "cycling", "hiking", "trail_running", "indoor_running", "indoor_cycling", "other_cardio"]
+        },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "date": { "type": "string", "format": "date-time" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "distanceKm": { "type": "number" },
+        "movingTimeSec": { "type": "number" },
+        "elapsedTimeSec": { "type": "number" },
+        "avgPaceSecPerKm": { "type": "number" },
+        "avgSpeedKmh": { "type": "number" },
+        "maxSpeedKmh": { "type": "number" },
+        "caloriesBurned": { "type": "number" },
+        "elevationGainM": { "type": "number" },
+        "splits": { "type": "array" },
+        "paceZones": { "type": "object" },
+        "heartRateAvg": { "type": "number" },
+        "heartRateMax": { "type": "number" },
+        "heartRateZones": { "type": "object" },
+        "hasHeartRate": { "type": "boolean" },
+        "routePreview": { "type": "array" },
+        "routePointCount": { "type": "number" },
+        "photos": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["private", "public"] },
+        "kudosCount": { "type": "number" },
+        "commentCount": { "type": "number" },
+        "moderationStatus": { "type": "string", "enum": ["active", "moderated", "reported"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "activityType", "title", "date", "startTime", "endTime", "distanceKm", "movingTimeSec", "elapsedTimeSec", "visibility"]
+    },
+    "CardioRouteChunk": {
+      "title": "Cardio GPS Route Chunk",
+      "description": "Chunked GPS route coordinates and elevation/speed samples stored separately from activity summary documents.",
+      "type": "object",
+      "properties": {
+        "activityId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "chunkIndex": { "type": "number" },
+        "points": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activityId", "userId", "chunkIndex", "points"]
+    },
+    "CardioGoal": {
+      "title": "Personal Cardio Goal",
+      "description": "User-defined weekly or monthly distance or session count targets.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "activityType": { "type": "string" },
+        "metric": { "type": "string", "enum": ["distance_km", "sessions", "duration_min"] },
+        "period": { "type": "string", "enum": ["weekly", "monthly"] },
+        "targetValue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "metric", "period", "targetValue"]
+    },
+    "CardioPaceProfile": {
+      "title": "Cardio Pace & HR Zone Profile",
+      "description": "Authenticated user's calibrated pace zones (Z1-Z6) and max heart rate profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "benchmarkType": { "type": "string", "enum": ["5k", "10k", "manual"] },
+        "benchmarkTimeSec": { "type": "number" },
+        "thresholdPaceSecPerKm": { "type": "number" },
+        "zones": { "type": "array" },
+        "maxHrBpm": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "benchmarkType", "thresholdPaceSecPerKm", "zones"]
+    },
+    "CardioKudo": {
+      "title": "Cardio Activity Kudo",
+      "description": "Deterministic kudo record on a public cardio activity.",
+      "type": "object",
+      "properties": {
+        "activityId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activityId", "userId"]
+    },
+    "CardioComment": {
+      "title": "Cardio Activity Comment",
+      "description": "Athlete comment on a public cardio activity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "activityId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "userPhotoUrl": { "type": "string", "maxLength": 1000 },
+        "text": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "activityId", "userId", "text"]
+    },
+    "AthleteFollow": {
+      "title": "Athlete Follow Relationship",
+      "description": "Public athlete follow link between athletes.",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string", "maxLength": 128 },
+        "targetUserId": { "type": "string", "maxLength": 128 },
+        "followerDisplayName": { "type": "string", "maxLength": 120 },
+        "targetDisplayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "targetUserId"]
+    },
+    "CardioChallenge": {
+      "title": "Cardio Platform Challenge",
+      "description": "Admin-managed cardio distance or frequency challenge.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "activityType": { "type": "string" },
+        "targetDistanceKm": { "type": "number" },
+        "targetSessions": { "type": "number" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "participantCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "status"]
+    },
+    "CardioPublicProfile": {
+      "title": "Public Athlete Cardio Profile",
+      "description": "Strictly non-PII public athletic summary for community profile viewing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "totalPublicDistanceKm": { "type": "number" },
+        "totalPublicSessions": { "type": "number" },
+        "followerCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName"]
     }
   },
   "firestore": {
@@ -661,8 +853,8 @@
       "description": "Administrative audit log entries."
     },
     "programs/{programId}": {
-      "schema": "GenericStateDocument",
-      "description": "Canonical program metadata document across all 6 core programs."
+      "schema": "Program",
+      "description": "Canonical program and challenge catalog metadata document (thumbnails, hero images, difficulty, duration, publish state)."
     },
     "programs/{programId}/schedules/{scheduleId}": {
       "schema": "GenericStateDocument",
@@ -683,6 +875,46 @@
     "users/{userId}/completedExercises/{completionId}": {
       "schema": "GenericStateDocument",
       "description": "Idempotent deterministic exercise completion records keyed by {programId}_{dateKey}_{exerciseId}."
+    },
+    "cardio_activities/{activityId}": {
+      "schema": "CardioActivity",
+      "description": "Compact summary record for each tracked cardio session (private by default, optional public visibility)."
+    },
+    "cardio_activities/{activityId}/route_chunks/{chunkId}": {
+      "schema": "CardioRouteChunk",
+      "description": "Detailed GPS route coordinate chunks separated from dashboard summary queries."
+    },
+    "cardio_goals/{goalId}": {
+      "schema": "CardioGoal",
+      "description": "User-defined weekly and monthly cardio goals."
+    },
+    "cardio_pace_profiles/{userId}": {
+      "schema": "CardioPaceProfile",
+      "description": "Authenticated user pace zones (Z1-Z6) calibrated from recent race benchmarks or manual thresholds."
+    },
+    "cardio_kudos/{kudoId}": {
+      "schema": "CardioKudo",
+      "description": "Idempotent kudos on public cardio activities."
+    },
+    "cardio_comments/{commentId}": {
+      "schema": "CardioComment",
+      "description": "Comments on public cardio activities."
+    },
+    "athlete_follows/{followId}": {
+      "schema": "AthleteFollow",
+      "description": "Athlete follow relationships."
+    },
+    "cardio_challenges/{challengeId}": {
+      "schema": "CardioChallenge",
+      "description": "Admin-managed cardio challenges."
+    },
+    "cardio_challenges/{challengeId}/participants/{participantId}": {
+      "schema": "GenericStateDocument",
+      "description": "Challenge participant join status and progress."
+    },
+    "cardio_public_profiles/{userId}": {
+      "schema": "CardioPublicProfile",
+      "description": "Non-PII public athlete summary for community browsing."
     }
   }
 }

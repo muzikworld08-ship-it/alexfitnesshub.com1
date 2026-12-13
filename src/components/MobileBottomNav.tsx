@@ -70,7 +70,8 @@ const CHALLENGE_VIEWS = new Set([
   "home-challenge",
   "women-confidence",
   "belly-fat-shred",
-  "lifestyle-academy"
+  "lifestyle-academy",
+  "custom-program"
 ]);
 
 const PROFILE_VIEWS = new Set([
@@ -235,8 +236,8 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
 
   return (
     <nav
-      aria-label="Mobile Bottom Navigation"
-      className="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 dark:bg-[#111114]/95 backdrop-blur-md border-t border-[#E5E5E5] dark:border-[#2A2A30] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.45)] transition-colors"
+      aria-label="Primary Bottom Navigation"
+      className="fixed inset-x-0 bottom-0 z-30 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-t border-[#E5E5E5] dark:border-[#242424] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.55)] transition-colors"
       style={{
         paddingBottom: "env(safe-area-inset-bottom, 0px)"
       }}
@@ -327,14 +328,14 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
           <Trophy
             className={`w-[20px] h-[20px] transition-colors ${
               activeTabId === "challenges"
-                ? "text-[#B58F1D] dark:text-[#D4AF37]"
+                ? "text-[#E10600]"
                 : "text-[#666666] dark:text-[#BDBDBD]"
             }`}
           />
           <span
             className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
               activeTabId === "challenges"
-                ? "font-bold text-[#B58F1D] dark:text-[#D4AF37]"
+                ? "font-bold text-[#E10600]"
                 : "font-medium text-[#666666] dark:text-[#BDBDBD]"
             }`}
           >

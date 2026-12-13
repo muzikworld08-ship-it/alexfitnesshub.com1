@@ -1,0 +1,372 @@
+import React, { useMemo, useState } from "react";
+import { ArrowLeft, CheckCircle2, Dumbbell, Lock, Play, Sparkles, AlertCircle, RefreshCw } from "lucide-react";
+import { useApp, checkIsUserPremium } from "../context/AppContext";
+import { useProgramCatalog } from "../hooks/useProgramCatalog";
+import { ProgramHeroBanner } from "./ProgramHeroBanner";
+import { ProgramHeroSkeleton } from "./SkeletonLoader";
+import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
+
+const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
+
+export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v: string) => void } = {}) {
+  const {
+    user,
+    setView: ctxSetView,
+    programProgress,
+    enrollProgram,
+    markProgramWorkoutComplete,
+  } = useApp();
+  const setView = propSetView || ctxSetView;
+
+  const { programs, loading, error, retry } = useProgramCatalog(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [completingDayId, setCompletingDayId] = useState<string | null>(null);
+
+  const selectedProgramId = useMemo(() => {
+    try {
+      const fromUrl = new URLSearchParams(window.location.search).get("id");
+      if (fromUrl && fromUrl.trim()) return fromUrl.trim();
+      return (
+        window.sessionStorage.getItem(SELECTED_CUSTOM_PROGRAM_KEY) ||
+        window.localStorage.getItem(SELECTED_CUSTOM_PROGRAM_KEY) ||
+        ""
+      );
+    } catch {
+      return "";
+    }
+  }, []);
+
+  const entry = useMemo(() => {
+    if (!selectedProgramId) {
+      return programs.find((p) => !p.isCoreFlagship) || programs[0] || null;
+    }
+    return (
+      programs.find((p) => p.id === selectedProgramId || p.programId === selectedProgramId) ||
+      null
+    );
+  }, [programs, selectedProgramId]);
+
+  const progress = entry
+    ? programProgress?.[entry.progressKey] || programProgress?.[entry.id]
+    : undefined;
+
+  const isPremiumUser = checkIsUserPremium(user);
+  const isLocked = Boolean(entry?.isPremium && !isPremiumUser);
+  const completedIds = progress?.completedWorkoutIds || [];
+
+  const workoutItems = useMemo(() => {
+    if (!entry) return [];
+    if (Array.isArray(entry.customWorkouts) && entry.customWorkouts.length > 0) {
+      return entry.customWorkouts.map((w: any, idx: number) => ({
+        id: String(w.id || `${entry.id}_day_${idx + 1}`),
+        dayNumber: Number(w.dayNumber || idx + 1),
+        title: String(w.title || w.name || `Day ${idx + 1} Training Session`),
+        focus: String(w.focus || w.category || entry.category || "Full Body"),
+        duration: String(w.duration || "35 min"),
+        exercises: Array.isArray(w.exercises) ? w.exercises : [],
+        notes: String(w.notes || w.description || ""),
+      }));
+    }
+
+    const totalPreviewDays = Math.min(Math.max(Number(entry.totalDays) || 14, 1), 14);
+    return Array.from({ length: totalPreviewDays }, (_, idx) => ({
+      id: `${entry.id}_day_${idx + 1}`,
+      dayNumber: idx + 1,
+      title: `Day ${idx + 1}: ${entry.title} Session`,
+      focus: entry.category || "Structured Progression",
+      duration: "35 min",
+      exercises: [],
+      notes: entry.shortDescription || entry.description,
+    }));
+  }, [entry]);
+
+  const handlePrimaryCta = async () => {
+    if (!entry) return;
+    setActionError(null);
+
+    if (!user) {
+      setView("login");
+      return;
+    }
+    if (entry.isPremium && !isPremiumUser) {
+      setView("pricing");
+      return;
+    }
+
+    if (!progress?.enrolled) {
+      setEnrolling(true);
+      try {
+        await enrollProgram(entry.progressKey || entry.id, {
+          programId: entry.progressKey || entry.id,
+          programTitle: entry.title,
+          category: entry.category,
+          imageUrl: entry.thumbnailUrl || entry.heroImageUrl,
+          viewName: "custom-program",
+          totalWorkouts: Math.max(workoutItems.length, entry.totalDays || 10),
+          currentDay: 1,
+        });
+      } catch (err: any) {
+        setActionError(err?.message || "Could not enroll in this program right now. Please try again.");
+      } finally {
+        setEnrolling(false);
+      }
+      return;
+    }
+
+    const listEl = document.getElementById("custom-program-schedule");
+    if (listEl) {
+      listEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const handleToggleDayComplete = async (workoutId: string, dayNumber: number, title: string) => {
+    if (!entry) return;
+    if (!user) {
+      setView("login");
+      return;
+    }
+    if (isLocked) {
+      setView("pricing");
+      return;
+    }
+
+    setCompletingDayId(workoutId);
+    setActionError(null);
+    try {
+      await markProgramWorkoutComplete(
+        entry.progressKey || entry.id,
+        workoutId,
+        title,
+        Math.min(entry.totalDays || 30, dayNumber + 1),
+        Math.ceil(dayNumber / 7)
+      );
+    } catch (err: any) {
+      setActionError(err?.message || "Unable to save completion to your profile. Please retry.");
+    } finally {
+      setCompletingDayId(null);
+    }
+  };
+
+  if (loading && !entry) {
+    return (
+      <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] px-3 sm:px-6 lg:px-8 py-6 max-w-5xl mx-auto">
+        <ProgramHeroSkeleton />
+      </div>
+    );
+  }
+
+  if (error && !entry) {
+    return (
+      <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] px-4 py-10 max-w-3xl mx-auto">
+        <div className="rounded-3xl border border-red-500/30 bg-white dark:bg-[#141414] p-6 sm:p-8 text-center space-y-4">
+          <AlertCircle className="w-10 h-10 text-[#E10600] mx-auto" />
+          <h2 className="text-xl font-black uppercase text-[#171717] dark:text-white">
+            Could Not Load Program
+          </h2>
+          <p className="text-sm text-[#555555] dark:text-neutral-400">{error}</p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={retry}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("challenges")}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-neutral-200 dark:bg-[#222222] text-[#171717] dark:text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to Challenges
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!entry) {
+    return (
+      <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] px-4 py-12 max-w-3xl mx-auto">
+        <div className="rounded-3xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-8 text-center space-y-4">
+          <Sparkles className="w-10 h-10 text-[#E10600] mx-auto" />
+          <h2 className="text-xl font-black uppercase text-[#171717] dark:text-white">
+            Program Not Found
+          </h2>
+          <p className="text-sm text-[#555555] dark:text-neutral-400">
+            This challenge may have been unpublished or moved. Browse all active challenges below.
+          </p>
+          <button
+            type="button"
+            onClick={() => setView("challenges")}
+            className="min-h-[44px] px-5 py-3 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Challenges
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white px-3 sm:px-6 lg:px-8 py-5 sm:py-8 max-w-5xl mx-auto space-y-6">
+      <ProgramHeroBanner
+        title={entry.title}
+        shortDescription={entry.shortDescription || entry.description}
+        heroImageUrl={entry.heroImageUrl || entry.thumbnailUrl}
+        fallbackImageUrl={entry.thumbnailUrl || "/assets/programs/programs-academy.jpg"}
+        duration={entry.duration}
+        difficulty={entry.difficulty}
+        isPremium={entry.isPremium}
+        enrolled={Boolean(progress?.enrolled)}
+        currentDay={progress?.currentDay || 1}
+        progressPercent={progress?.progressPercent || 0}
+        onBackToChallenges={() => setView("challenges")}
+        onPrimaryCta={handlePrimaryCta}
+        ctaLoading={enrolling}
+        ctaError={actionError}
+      />
+
+      {/* Overview Card */}
+      <section className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-5 sm:p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white">
+            Program Overview
+          </h2>
+          <span className="text-xs font-semibold text-[#555555] dark:text-neutral-400">
+            {entry.category}
+          </span>
+        </div>
+        <p className="text-sm text-[#444444] dark:text-neutral-300 leading-relaxed">
+          {entry.description}
+        </p>
+
+        {isLocked && (
+          <div className="mt-3 rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+              <p className="text-xs text-[#222222] dark:text-neutral-200 font-medium">
+                {user
+                  ? "This is a Premium challenge. Upgrade your membership to unlock all daily workouts."
+                  : "Sign in or upgrade to Premium to unlock and track this challenge."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setView(user ? "pricing" : "login")}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider shrink-0"
+            >
+              {user ? "Unlock Premium" : "Sign In"}
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Isolated Program Schedule */}
+      <section id="custom-program-schedule" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
+            <Dumbbell className="w-4 h-4 text-[#E10600]" />
+            <span>Training Schedule ({workoutItems.length} Sessions)</span>
+          </h2>
+          <span className="text-xs font-semibold text-[#555555] dark:text-neutral-400">
+            {completedIds.length} Completed
+          </span>
+        </div>
+
+        <div className="space-y-2.5">
+          {workoutItems.map((session) => {
+            const isDone = completedIds.includes(session.id);
+            const isSaving = completingDayId === session.id;
+            return (
+              <div
+                key={session.id}
+                className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 flex flex-col gap-3"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#E10600]">
+                      Day {session.dayNumber} · {session.focus} · {session.duration}
+                    </div>
+                    <h3 className="text-sm sm:text-base font-bold text-[#171717] dark:text-white">
+                      {session.title}
+                    </h3>
+                    {session.notes && (
+                      <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2">
+                        {session.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => handleToggleDayComplete(session.id, session.dayNumber, session.title)}
+                    className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors ${
+                      isDone
+                        ? "bg-emerald-600/15 text-emerald-500 border border-emerald-500/35"
+                        : isLocked
+                        ? "bg-neutral-200 dark:bg-[#222222] text-[#333333] dark:text-neutral-300"
+                        : "bg-[#E10600] hover:bg-[#c50500] text-white"
+                    }`}
+                  >
+                    {isDone ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Completed</span>
+                      </>
+                    ) : isLocked ? (
+                      <>
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Unlock</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>{isSaving ? "Saving..." : "Mark Complete"}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {Array.isArray(session.exercises) && session.exercises.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/5 dark:border-white/5">
+                    {session.exercises.map((ex: any, exIdx: number) => (
+                      <div
+                        key={`${session.id}_ex_${exIdx}`}
+                        className="flex items-center gap-3 p-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#1C1C1C]"
+                      >
+                        <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-black/20">
+                          <UnifiedExerciseMedia
+                            exerciseName={String(ex.name || ex.exerciseName || "Exercise")}
+                            mediaUrl={ex.gifUrl || ex.mediaUrl}
+                            fitContainer
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#171717] dark:text-white truncate">
+                            {ex.name || ex.exerciseName || "Exercise"}
+                          </p>
+                          <p className="text-[11px] text-[#555555] dark:text-neutral-400">
+                            {ex.sets ? `${ex.sets} sets` : "3 sets"} · {ex.reps || "12 reps"}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default CustomProgramDetailView;

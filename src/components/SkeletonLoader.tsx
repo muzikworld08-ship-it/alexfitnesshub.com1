@@ -166,3 +166,40 @@ export default function GlobalSkeletonLoader() {
     </div>
   );
 }
+
+// 6. CHALLENGES HUB HORIZONTAL LIST SKELETON
+export function ChallengeListSkeleton({ count = 5 }: { count?: number }) {
+  return (
+    <div className="space-y-3" aria-label="Loading challenges and programs">
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className="flex flex-row items-center gap-3.5 sm:gap-4 rounded-2xl border border-[#E5E5E5] dark:border-[#242424] bg-white dark:bg-[#141414] p-3.5 sm:p-4"
+        >
+          <Skeleton className="w-[76px] h-[76px] sm:w-[88px] sm:h-[88px] rounded-xl shrink-0" />
+          <div className="flex-1 min-w-0 space-y-2">
+            <Skeleton className="h-4.5 w-3/4 rounded" />
+            <Skeleton className="h-3.5 w-full rounded" />
+            <Skeleton className="h-3 w-2/5 rounded" />
+          </div>
+          <Skeleton className="w-8 h-8 rounded-full shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// 7. PROGRAM DETAIL HERO BANNER SKELETON
+export function ProgramHeroSkeleton() {
+  return (
+    <div className="rounded-3xl overflow-hidden border border-[#E5E5E5] dark:border-[#242424] bg-white dark:bg-[#141414]">
+      <Skeleton className="h-52 sm:h-64 w-full rounded-none" />
+      <div className="p-5 sm:p-6 space-y-3">
+        <Skeleton className="h-7 w-2/3 rounded" />
+        <Skeleton className="h-4 w-full rounded" />
+        <Skeleton className="h-11 w-44 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+

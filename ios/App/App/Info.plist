@@ -87,5 +87,17 @@
 	<string>ALEXFITNESSHUB reads your daily steps, active calories burned, and distance from Apple Health to personalize your fitness tracking.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>ALEXFITNESSHUB writes completed workout metrics to Apple Health when authorized by you.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>ALEXFITNESSHUB uses your GPS location to map routes, measure distance, pace, speed, and elevation during cardio activities.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>ALEXFITNESSHUB uses background location access so GPS cardio tracking continues accurately while your screen is locked or when switching apps.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>ALEXFITNESSHUB uses background location access to keep tracking your run, walk, ride, or hike while the screen is locked.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>ALEXFITNESSHUB uses motion sensors to assist auto-pause detection and cadence stability during cardio sessions.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 </dict>
 </plist>

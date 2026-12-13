@@ -42,7 +42,9 @@ import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
-import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
+import { GymPageBackdrop } from "./GymBackgroundStage";
+import { ProgramHeroBanner } from "./ProgramHeroBanner";
+import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
@@ -754,31 +756,36 @@ export default function HomeWorkoutChallengeView() {
     sleep8Hours: false
   };
 
+  const { programs: catalogPrograms } = useProgramCatalog(false);
+  const homeCatalogEntry = catalogPrograms.find((p) => p.id === "home_180");
+
   // ----------------------------------------------------
   // GUEST / FREE PREVIEW (NON-PREMIUM)
   // ----------------------------------------------------
   if (!isPremium) {
     return (
-      <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full overflow-x-hidden">
+      <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-6 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full overflow-x-hidden space-y-6">
         <GymPageBackdrop />
-        <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-lg dark:shadow-2xl p-6 sm:p-10 space-y-10">
-          
-          {/* Header Banner */}
-          <div className="text-center space-y-4 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] text-[#8A6D12] dark:text-[#D4AF37] font-mono text-xs font-black uppercase tracking-wider border border-[#D4AF37]/30">
-              <Sparkles className="w-4 h-4 text-[#D4AF37]" />
-              <span>Premium Home Transformation System</span>
-            </div>
-            
-            <h1 className="text-3xl sm:text-5xl font-black text-[#171717] dark:text-white tracking-tight leading-tight uppercase font-sans">
-              180 Day Home Workout Challenge
-            </h1>
-            
-            <p className="text-base sm:text-lg text-[#444444] dark:text-neutral-300 font-medium leading-relaxed">
-              Build strength, improve your fitness, and transform your lifestyle from home with zero equipment.
-            </p>
 
-            <div className="flex flex-wrap justify-center gap-2 pt-2">
+        <ProgramHeroBanner
+          title={homeCatalogEntry?.title || "180 Day Home Workout Challenge"}
+          shortDescription={
+            homeCatalogEntry?.shortDescription ||
+            "Structured bodyweight training and home fitness progression."
+          }
+          heroImageUrl={homeCatalogEntry?.heroImageUrl || "/assets/programs/home-workout-180-day.jpg"}
+          fallbackImageUrl="/assets/programs/home-workout-180-day.jpg"
+          duration={homeCatalogEntry?.duration || "180 Days"}
+          difficulty={homeCatalogEntry?.difficulty || "Beginner–Advanced"}
+          isPremium={Boolean(homeCatalogEntry?.isPremium)}
+          enrolled={false}
+          onBackToChallenges={() => setView("challenges")}
+          onPrimaryCta={() => setView(user ? "pricing" : "login")}
+          primaryCtaLabel={user ? "Start Program" : "Sign In to Start"}
+        />
+
+        <div className="bg-white dark:bg-[#141414] rounded-3xl border border-black/10 dark:border-[#242424] shadow-sm p-5 sm:p-8 space-y-8">
+          <div className="flex flex-wrap justify-center gap-2">
               <span className="px-3 py-1 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 text-xs font-bold font-mono">
                 Men &amp; Women
               </span>
@@ -792,7 +799,6 @@ export default function HomeWorkoutChallengeView() {
                 7:30 PM Lifestyle Protocol
               </span>
             </div>
-          </div>
 
           {/* 4 Phases Overview Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -931,9 +937,25 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   if (!state.onboarding) {
     return (
-      <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-10 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto w-full">
+      <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-6 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-6">
         <GymPageBackdrop />
-        <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-lg dark:shadow-2xl p-6 sm:p-10 space-y-8">
+        <ProgramHeroBanner
+          title={homeCatalogEntry?.title || "180 Day Home Workout Challenge"}
+          shortDescription={
+            homeCatalogEntry?.shortDescription ||
+            "Structured bodyweight training and home fitness progression."
+          }
+          heroImageUrl={homeCatalogEntry?.heroImageUrl || "/assets/programs/home-workout-180-day.jpg"}
+          fallbackImageUrl="/assets/programs/home-workout-180-day.jpg"
+          duration={homeCatalogEntry?.duration || "180 Days"}
+          difficulty={homeCatalogEntry?.difficulty || "Beginner–Advanced"}
+          isPremium={Boolean(homeCatalogEntry?.isPremium)}
+          enrolled={false}
+          onBackToChallenges={() => setView("challenges")}
+          onPrimaryCta={() => document.getElementById("home-onboarding-wizard")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          primaryCtaLabel="Complete Quick Setup"
+        />
+        <div id="home-onboarding-wizard" className="bg-white dark:bg-[#141414] rounded-3xl border border-black/10 dark:border-[#242424] shadow-sm p-6 sm:p-10 space-y-8">
           
           {/* Header */}
           <div className="space-y-2 text-center">
@@ -1278,41 +1300,54 @@ export default function HomeWorkoutChallengeView() {
   // MAIN ACTIVE 180-DAY CHALLENGE DASHBOARD
   // ----------------------------------------------------
   return (
-    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-8 overflow-x-hidden">
+    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-6 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-6 overflow-x-hidden">
       <GymPageBackdrop />
-      
-      {/* Top Banner & Header Summary */}
-      <div className="relative overflow-hidden bg-[#121216] text-white rounded-3xl border border-neutral-800 shadow-2xl p-6 sm:p-8 space-y-6">
-        <GymHeroBackdrop opacityClassName="opacity-30" overlayClassName="bg-gradient-to-r from-[#121216]/95 via-[#121216]/85 to-[#121216]/75" />
-        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-1 bg-[#E53935]/15 text-[#FF8A80] font-mono text-[10px] font-black uppercase rounded-full border border-[#E53935]/30">
-                Phase {currentWorkout.phaseNumber} • {currentWorkout.phaseName.split(":")[1] || currentWorkout.phaseName}
-              </span>
-              <span className="text-[10px] font-mono text-[#D4AF37] font-bold">
-                100% Zero Equipment
-              </span>
-              <CloudSyncStatusBadge compact />
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white uppercase font-sans tracking-tight">
-              180 Day Home Workout Challenge
-            </h1>
-            <p className="text-xs text-neutral-400 max-w-2xl font-medium leading-relaxed">
-              Build strength, improve your fitness, and transform your lifestyle from home with zero equipment.
-            </p>
+
+      <ProgramHeroBanner
+        title={homeCatalogEntry?.title || "180 Day Home Workout Challenge"}
+        shortDescription={
+          homeCatalogEntry?.shortDescription ||
+          "Structured bodyweight training and home fitness progression."
+        }
+        heroImageUrl={homeCatalogEntry?.heroImageUrl || "/assets/programs/home-workout-180-day.jpg"}
+        fallbackImageUrl="/assets/programs/home-workout-180-day.jpg"
+        duration={homeCatalogEntry?.duration || "180 Days"}
+        difficulty={homeCatalogEntry?.difficulty || "Beginner–Advanced"}
+        isPremium={Boolean(homeCatalogEntry?.isPremium)}
+        enrolled={true}
+        currentDay={selectedDayNumber}
+        progressPercent={progressPercent}
+        onBackToChallenges={() => setView("challenges")}
+        onPrimaryCta={() => {
+          setActiveTab("workout");
+          scrollToGifPlayer("home-workout-player-section");
+        }}
+        primaryCtaLabel={`Continue Day ${selectedDayNumber}`}
+      />
+
+      {/* Compact Controls, Track Switcher & Phase Summary */}
+      <div className="bg-white dark:bg-[#141414] rounded-3xl border border-black/10 dark:border-[#242424] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-xs font-mono font-black uppercase text-[#E10600]">
+              Phase {currentWorkout.phaseNumber} · {currentWorkout.phaseName.split(":")[1] || currentWorkout.phaseName}
+            </span>
+            <span className="text-xs font-mono text-[#8A6D12] dark:text-[#D4AF37] font-bold">
+              · Zero Equipment
+            </span>
+            <CloudSyncStatusBadge compact />
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
             {/* Track Switcher: Men vs Women */}
-            <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
+            <div className="flex items-center gap-1 p-1 bg-[#F7F7F7] dark:bg-black rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setSelectedTrack("Men")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Men"
-                    ? "bg-[#E53935] text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    ? "bg-[#E10600] text-white shadow-xs"
+                    : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                 }`}
               >
                 Men Track
@@ -1320,10 +1355,10 @@ export default function HomeWorkoutChallengeView() {
               <button
                 type="button"
                 onClick={() => setSelectedTrack("Women")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Women"
                     ? "bg-rose-600 text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                 }`}
               >
                 Women Track
@@ -1333,60 +1368,45 @@ export default function HomeWorkoutChallengeView() {
             {isAdmin && (
               <button
                 onClick={() => setActiveTab("admin")}
-                className="px-3.5 py-2 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-[#E5E5E5] dark:border-neutral-700 text-[#171717] dark:text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5 text-[#D4AF37]" />
                 <span>Admin GIF Manager</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("workout");
-                scrollToGifPlayer("home-workout-player-section");
-              }}
-              className="px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 shadow-md shadow-[#E53935]/25 cursor-pointer transition active:scale-[0.98]"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Start Day {selectedDayNumber} Workout</span>
-            </button>
-            <div className="text-right">
-              <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 block">Progress</span>
-              <span className="text-lg font-black text-[#E53935] font-mono">{progressPercent}% Conquered</span>
-            </div>
           </div>
         </div>
 
         {/* Motivational Dynamic Quote */}
-        <div className="bg-[#18181D] border border-neutral-800 rounded-2xl p-4 flex items-center gap-3">
-          <div className="h-8 w-8 rounded-xl bg-[#E53935]/15 text-[#E53935] border border-[#E53935]/30 flex items-center justify-center shrink-0">
+        <div className="bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-4 flex items-center gap-3">
+          <div className="h-8 w-8 rounded-xl bg-[#E10600]/15 text-[#E10600] border border-[#E10600]/30 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <p className="text-xs text-neutral-300 font-bold leading-relaxed">
-            <strong className="text-[#D4AF37] font-mono">Day {selectedDayNumber} of 180:</strong> {currentWorkout.motivationalQuote}
+          <p className="text-xs text-[#333333] dark:text-neutral-300 font-bold leading-relaxed">
+            <strong className="text-[#9A7B1C] dark:text-[#D4AF37] font-mono">Day {selectedDayNumber} of 180:</strong> {currentWorkout.motivationalQuote}
           </p>
         </div>
 
         {/* Core Stats 5-Column Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">Current Challenge Day</span>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+            <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 uppercase font-bold block">Current Challenge Day</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-xl font-black text-white font-mono">Day {selectedDayNumber}</span>
+              <span className="text-xl font-black text-[#171717] dark:text-white font-mono">Day {selectedDayNumber}</span>
               <span className="text-[10px] font-mono text-neutral-500">/ 180</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">Completed Workouts</span>
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+            <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 uppercase font-bold block">Completed Workouts</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-xl font-black text-emerald-400 font-mono">{totalCompletedWorkouts}</span>
+              <span className="text-xl font-black text-emerald-500 font-mono">{totalCompletedWorkouts}</span>
               <span className="text-[10px] font-mono text-neutral-500">days</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">5 KM Cardio Logs</span>
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+            <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 uppercase font-bold block">5 KM Cardio Logs</span>
             <div className="flex items-baseline gap-1 mt-1">
               <span className="text-xl font-black text-sky-400 font-mono">{totalCompletedCardio}</span>
               <span className="text-[10px] font-mono text-neutral-500">sessions</span>

@@ -42,7 +42,7 @@ service cloud.firestore {
     // Canonical Program Catalog & Incremental Per-Day/Cycle Schedules (Public read, Admin-only write)
     match /programs/{programId} {
       allow read: if true;
-      allow create, update: if isAdmin() && request.resource.data.keys().size() <= 40;
+      allow create, update: if isAdmin() && request.resource.data.keys().size() <= 60;
       allow delete: if isAdmin();
 
       match /schedules/{scheduleId} {
@@ -370,6 +370,215 @@ service cloud.firestore {
         && request.resource.data.email.size() > 3
         && request.resource.data.email.size() <= 160
         && request.resource.data.keys().size() <= 10;
+    }
+
+    // =====================================================================
+    // ALEXFITNESSHUB PROFESSIONAL CARDIO & GPS SYSTEM RULES
+    // =====================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCardioModality(val) {
+      return val in ['running', 'walking', 'cycling', 'hiking', 'trail_running', 'indoor_running', 'indoor_cycling', 'other_cardio'];
+    }
+
+    function isValidCardioActivity(data) {
+      return data.keys().hasAll(['id', 'userId', 'activityType', 'title', 'date', 'startTime', 'endTime', 'distanceKm', 'movingTimeSec', 'elapsedTimeSec', 'visibility'])
+        && data.keys().size() <= 42
+        && data.id is string && isValidId(data.id)
+        && data.userId is string && data.userId.size() <= 128
+        && isValidCardioModality(data.activityType)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('userDisplayName' in data) || (data.userDisplayName is string && data.userDisplayName.size() <= 120))
+        && (!('userPhotoUrl' in data) || (data.userPhotoUrl is string && data.userPhotoUrl.size() <= 1000))
+        && data.date is string && data.date.size() <= 64
+        && data.startTime is string && data.startTime.size() <= 64
+        && data.endTime is string && data.endTime.size() <= 64
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 2000
+        && data.movingTimeSec is number && data.movingTimeSec >= 0 && data.movingTimeSec <= 864000
+        && data.elapsedTimeSec is number && data.elapsedTimeSec >= 0 && data.elapsedTimeSec <= 864000
+        && data.visibility in ['private', 'public']
+        && (!('moderationStatus' in data) || data.moderationStatus in ['active', 'moderated', 'reported'])
+        && (!('splits' in data) || (data.splits is list && data.splits.size() <= 500))
+        && (!('routePreview' in data) || (data.routePreview is list && data.routePreview.size() <= 80))
+        && (!('photos' in data) || (data.photos is list && data.photos.size() <= 10));
+    }
+
+    match /cardio_activities/{activityId} {
+      allow get: if isAdmin() || (
+        isSignedIn() && isValidId(activityId) && (
+          resource.data.userId == request.auth.uid ||
+          (resource.data.visibility == 'public' && (!('moderationStatus' in resource.data) || resource.data.moderationStatus == 'active'))
+        )
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.userId == request.auth.uid ||
+          (resource.data.visibility == 'public' && (!('moderationStatus' in resource.data) || resource.data.moderationStatus == 'active'))
+        )
+      );
+      allow create: if isSignedIn()
+        && isValidId(activityId)
+        && request.resource.data.id == activityId
+        && request.resource.data.userId == request.auth.uid
+        && (!('moderationStatus' in request.resource.data) || request.resource.data.moderationStatus == 'active')
+        && (!('kudosCount' in request.resource.data) || request.resource.data.kudosCount == 0)
+        && (!('commentCount' in request.resource.data) || request.resource.data.commentCount == 0)
+        && isValidCardioActivity(request.resource.data);
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && isValidId(activityId)
+        && (
+          (
+            resource.data.userId == request.auth.uid
+            && request.resource.data.userId == resource.data.userId
+            && request.resource.data.id == resource.data.id
+            && (!('moderationStatus' in request.resource.data) || !('moderationStatus' in resource.data) || request.resource.data.moderationStatus == resource.data.moderationStatus)
+            && isValidCardioActivity(request.resource.data)
+          ) || (
+            resource.data.visibility == 'public'
+            && (!('moderationStatus' in resource.data) || resource.data.moderationStatus == 'active')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kudosCount', 'updatedAt'])
+            && request.resource.data.kudosCount is number
+            && request.resource.data.kudosCount >= 0
+          ) || (
+            resource.data.visibility == 'public'
+            && (!('moderationStatus' in resource.data) || resource.data.moderationStatus == 'active')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'updatedAt'])
+            && request.resource.data.commentCount is number
+            && request.resource.data.commentCount >= 0
+          ) || (
+            resource.data.visibility == 'public'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['moderationStatus', 'updatedAt'])
+            && request.resource.data.moderationStatus == 'reported'
+          )
+        )
+      );
+      allow delete: if isAdmin() || (isSignedIn() && isValidId(activityId) && resource.data.userId == request.auth.uid);
+
+      match /route_chunks/{chunkId} {
+        allow read: if isAdmin() || (
+          isSignedIn() && isValidId(activityId) && (
+            get(/databases/$(database)/documents/cardio_activities/$(activityId)).data.userId == request.auth.uid ||
+            (
+              get(/databases/$(database)/documents/cardio_activities/$(activityId)).data.visibility == 'public' &&
+              (!('moderationStatus' in get(/databases/$(database)/documents/cardio_activities/$(activityId)).data) ||
+               get(/databases/$(database)/documents/cardio_activities/$(activityId)).data.moderationStatus == 'active')
+            )
+          )
+        );
+        allow create, update: if isSignedIn()
+          && isValidId(activityId)
+          && isValidId(chunkId)
+          && request.resource.data.activityId == activityId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.chunkIndex is number
+          && request.resource.data.chunkIndex >= 0
+          && request.resource.data.points is list
+          && request.resource.data.points.size() <= 550
+          && request.resource.data.keys().size() <= 10;
+        allow delete: if isAdmin() || (
+          isSignedIn() && isValidId(activityId) &&
+          (!exists(/databases/$(database)/documents/cardio_activities/$(activityId)) ||
+           get(/databases/$(database)/documents/cardio_activities/$(activityId)).data.userId == request.auth.uid)
+        );
+      }
+    }
+
+    match /cardio_goals/{goalId} {
+      allow read, delete: if isAdmin() || (isSignedIn() && isValidId(goalId) && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(goalId)
+        && request.resource.data.id == goalId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 140
+        && request.resource.data.metric in ['distance_km', 'sessions', 'duration_min']
+        && request.resource.data.period in ['weekly', 'monthly']
+        && request.resource.data.targetValue is number && request.resource.data.targetValue > 0 && request.resource.data.targetValue <= 100000
+        && request.resource.data.keys().size() <= 15;
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && isValidId(goalId)
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 140
+        && request.resource.data.metric in ['distance_km', 'sessions', 'duration_min']
+        && request.resource.data.period in ['weekly', 'monthly']
+        && request.resource.data.targetValue is number && request.resource.data.targetValue > 0 && request.resource.data.targetValue <= 100000
+        && request.resource.data.keys().size() <= 15
+      );
+    }
+
+    match /cardio_pace_profiles/{userId} {
+      allow read, write: if isOwner(userId) || isAdmin();
+    }
+
+    match /cardio_kudos/{kudoId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(kudoId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.activityId is string
+        && isValidId(request.resource.data.activityId)
+        && request.resource.data.keys().size() <= 8;
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /cardio_comments/{commentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(commentId)
+        && request.resource.data.id == commentId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.activityId is string
+        && isValidId(request.resource.data.activityId)
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 800
+        && request.resource.data.keys().size() <= 12;
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /athlete_follows/{followId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && isValidId(followId)
+        && request.resource.data.followerId == request.auth.uid
+        && request.resource.data.targetUserId is string
+        && request.resource.data.targetUserId != request.auth.uid
+        && request.resource.data.keys().size() <= 8;
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.followerId == request.auth.uid);
+    }
+
+    match /cardio_challenges/{challengeId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      match /participants/{participantId} {
+        allow read: if isSignedIn();
+        allow create, update: if isAdmin() || (
+          isSignedIn()
+          && participantId == request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.keys().size() <= 12
+        );
+        allow delete: if isAdmin() || (isSignedIn() && participantId == request.auth.uid);
+      }
+    }
+
+    match /cardio_public_profiles/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (
+        isOwner(userId)
+        && request.resource.data.userId == userId
+        && !('email' in request.resource.data)
+        && !('phone' in request.resource.data)
+        && request.resource.data.keys().size() <= 15
+      );
+      allow delete: if isAdmin();
     }
   }
 }

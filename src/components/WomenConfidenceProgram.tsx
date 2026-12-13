@@ -39,7 +39,9 @@ import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
-import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
+import { GymPageBackdrop } from "./GymBackgroundStage";
+import { ProgramHeroBanner } from "./ProgramHeroBanner";
+import { useProgramCatalog } from "../hooks/useProgramCatalog";
 
 interface WomenConfidenceProgressState {
   userId: string;
@@ -124,7 +126,9 @@ const DEFAULT_CONFIDENCE_STATE: WomenConfidenceProgressState = {
 };
 
 export default function WomenConfidenceProgram() {
-  const { user, programProgress, updateProgramProgress, recordProgramStopPoint, markProgramWorkoutComplete, exercises } = useApp();
+  const { user, setView, programProgress, updateProgramProgress, recordProgramStopPoint, markProgramWorkoutComplete, exercises } = useApp();
+  const { programs: catalogPrograms } = useProgramCatalog(false);
+  const womenCatalogEntry = catalogPrograms.find((p) => p.id === "women_confidence");
   
   // Program tabs
   const [activeTab, setActiveTab] = useState<
@@ -782,37 +786,41 @@ export default function WomenConfidenceProgram() {
 
   if (!progState.onboarding) {
     return (
-      <div className="min-h-screen bg-[#F7F7F7] dark:bg-black text-[#171717] dark:text-white py-10 px-4 sm:px-6">
-        <div className="max-w-3xl mx-auto">
-          {/* Header Banner */}
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#8A6D12] dark:text-[#F4D06F] text-xs font-bold uppercase tracking-wider mb-3">
-              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" /> 180 Days to Become Stronger, Fitter & More Confident
+      <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white py-6 sm:py-8 px-3 sm:px-6">
+        <div className="max-w-4xl mx-auto space-y-6">
+          <ProgramHeroBanner
+            title={womenCatalogEntry?.title || "Women Confidence Program"}
+            shortDescription={
+              womenCatalogEntry?.shortDescription ||
+              "Progressive strength and fitness training for women."
+            }
+            heroImageUrl={womenCatalogEntry?.heroImageUrl || "/assets/programs/women-confidence.jpg"}
+            fallbackImageUrl="/assets/programs/women-confidence.jpg"
+            duration={womenCatalogEntry?.duration || "180 Days"}
+            difficulty={womenCatalogEntry?.difficulty || "All Levels"}
+            isPremium={Boolean(womenCatalogEntry?.isPremium)}
+            enrolled={false}
+            onBackToChallenges={() => setView("challenges")}
+            onPrimaryCta={() => document.getElementById("women-onboarding-card")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            primaryCtaLabel="Start Setup"
+          />
+
+          {/* Step Progress Indicator */}
+          <div className="max-w-md mx-auto">
+            <div className="flex items-center justify-between text-xs font-bold text-[#8A6D12] dark:text-[#F4D06F] mb-2">
+              <span>STEP {onboardingStep} OF 8</span>
+              <span>{Math.round((onboardingStep / 8) * 100)}% COMPLETE</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-[#171717] dark:text-white tracking-tight">
-              WOMEN CONFIDENCE PROGRAM
-            </h1>
-            <p className="text-[#555555] dark:text-neutral-400 mt-2 text-sm sm:text-base max-w-xl mx-auto">
-              Welcome to your dedicated 6-month transformative journey. Let's personalize your daily workouts, nutrition targets, and lifestyle habits.
-            </p>
-            
-            {/* Step Progress Indicator */}
-            <div className="mt-6 max-w-md mx-auto">
-              <div className="flex items-center justify-between text-xs font-bold text-[#8A6D12] dark:text-[#F4D06F] mb-2">
-                <span>STEP {onboardingStep} OF 8</span>
-                <span>{Math.round((onboardingStep / 8) * 100)}% COMPLETE</span>
-              </div>
-              <div className="w-full h-2.5 bg-[#E5E5E5] dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-800 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-gradient-to-r from-[#E53935] to-[#D4AF37] transition-all duration-300 rounded-full"
-                  style={{ width: `${(onboardingStep / 8) * 100}%` }}
-                />
-              </div>
+            <div className="w-full h-2.5 bg-[#E5E5E5] dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-[#E10600] to-[#D4AF37] transition-all duration-300 rounded-full"
+                style={{ width: `${(onboardingStep / 8) * 100}%` }}
+              />
             </div>
           </div>
 
           {/* Onboarding Card */}
-          <div className="bg-white dark:bg-[#121216] rounded-3xl shadow-xl dark:shadow-2xl border border-[#E5E5E5] dark:border-neutral-800 p-6 sm:p-8">
+          <div id="women-onboarding-card" className="bg-white dark:bg-[#141414] rounded-3xl shadow-sm border border-black/10 dark:border-[#242424] p-6 sm:p-8">
             <AnimatePresence mode="wait">
               {/* STEP 1: Biometrics & Target */}
               {onboardingStep === 1 && (
@@ -1345,59 +1353,55 @@ export default function WomenConfidenceProgram() {
   const currentDaySteps = progState.dailySteps[todayStr] || (progState.dailyChecklist[todayStr]?.steps ? currentLifestyle.stepTarget : 0);
 
   return (
-    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden">
+    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden space-y-6">
       <GymPageBackdrop />
-      {/* Top Hero Banner */}
-      <div className="relative rounded-3xl overflow-hidden shadow-xl dark:shadow-2xl border border-[#262626] bg-gradient-to-br from-[#121216] via-[#0B0B0F] to-black text-white p-5 sm:p-8 md:p-10 mb-6 sm:mb-8 w-full">
-        <GymHeroBackdrop opacityClassName="opacity-30" overlayClassName="bg-gradient-to-br from-[#121216]/90 via-black/80 to-black/90" />
-        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#D4AF37_1px,transparent_1px)] [background-size:18px_18px]" />
-        
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 w-full">
-          <div className="space-y-2 max-w-2xl min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#F4D06F] text-xs font-bold uppercase tracking-wider">
-                <Crown className="w-3.5 h-3.5 text-[#D4AF37] flex-shrink-0" /> Women Confidence Program • Phase {activePhase.phaseNumber} of 6
-              </div>
-              <CloudSyncStatusBadge compact />
-            </div>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight break-words">
-              180 Days to Become Stronger, Fitter & More Confident
-            </h1>
-            <p className="text-neutral-300 text-xs sm:text-sm md:text-base leading-relaxed break-words">
-              Welcome back, <span className="font-bold text-white">{user?.displayName || "Athlete"}</span>. You are on <span className="font-extrabold text-[#F4D06F]">Day {progState.currentDay}</span> ({activePhase.title}).
-            </p>
-          </div>
 
-          {/* Quick Stats Widget */}
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-3 bg-[#18181D] p-3 sm:p-3.5 rounded-2xl border border-neutral-800 w-full md:w-auto">
-            <div className="text-center px-1 sm:px-3 border-r border-neutral-800">
-              <div className="text-[11px] sm:text-xs text-neutral-400 font-medium">Progress</div>
-              <div className="text-lg sm:text-xl font-black text-white">{completedPercent}%</div>
-            </div>
-            <div className="text-center px-1 sm:px-3 border-r border-neutral-800">
-              <div className="text-[11px] sm:text-xs text-neutral-400 font-medium">Streak</div>
-              <div className="text-lg sm:text-xl font-black text-[#D4AF37] flex items-center justify-center gap-1">
-                <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#D4AF37] flex-shrink-0" /> {progState.streaks.currentStreak}d
-              </div>
-            </div>
-            <div className="text-center px-1 sm:px-3">
-              <div className="text-[11px] sm:text-xs text-neutral-400 font-medium">Days Done</div>
-              <div className="text-lg sm:text-xl font-black text-white">{progState.completedDays.length}/180</div>
-            </div>
-          </div>
+      {/* Unobstructed Program Hero Banner */}
+      <ProgramHeroBanner
+        title={womenCatalogEntry?.title || "Women Confidence Program"}
+        shortDescription={
+          womenCatalogEntry?.shortDescription ||
+          "Progressive strength and fitness training for women."
+        }
+        heroImageUrl={womenCatalogEntry?.heroImageUrl || "/assets/programs/women-confidence.jpg"}
+        fallbackImageUrl="/assets/programs/women-confidence.jpg"
+        duration={womenCatalogEntry?.duration || "180 Days"}
+        difficulty={womenCatalogEntry?.difficulty || "All Levels"}
+        isPremium={Boolean(womenCatalogEntry?.isPremium)}
+        enrolled={true}
+        currentDay={progState.currentDay}
+        progressPercent={completedPercent}
+        onBackToChallenges={() => setView("challenges")}
+        onPrimaryCta={() => {
+          setActiveTab("workout");
+          scrollToGifPlayer("women-gif-player-stage");
+        }}
+        primaryCtaLabel={`Continue Day ${selectedDayNumber}`}
+      />
+
+      {/* Compact Stats & Phase Strip */}
+      <div className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-black uppercase tracking-wider text-[#E10600]">
+            Phase {activePhase.phaseNumber} of 6 · {activePhase.title}
+          </span>
+          <CloudSyncStatusBadge compact />
         </div>
 
-        {/* Global Progress Bar */}
-        <div className="mt-6 relative z-10 w-full">
-          <div className="flex items-center justify-between text-xs font-semibold text-neutral-400 mb-1.5">
-            <span>Overall Transformation Progress</span>
-            <span className="text-[#F4D06F]">Day {progState.currentDay} of 180</span>
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-4 w-full md:w-auto">
+          <div className="text-center px-2 sm:px-3 border-r border-black/10 dark:border-neutral-800">
+            <div className="text-[11px] text-[#666666] dark:text-neutral-400 font-medium">Progress</div>
+            <div className="text-base sm:text-lg font-black text-[#171717] dark:text-white">{completedPercent}%</div>
           </div>
-          <div className="w-full h-2.5 bg-black border border-neutral-800 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-gradient-to-r from-[#D4AF37] via-[#E53935] to-[#FF5252] rounded-full transition-all duration-500"
-              style={{ width: `${Math.max(2, completedPercent)}%` }}
-            />
+          <div className="text-center px-2 sm:px-3 border-r border-black/10 dark:border-neutral-800">
+            <div className="text-[11px] text-[#666666] dark:text-neutral-400 font-medium">Streak</div>
+            <div className="text-base sm:text-lg font-black text-[#D4AF37] flex items-center justify-center gap-1">
+              <Flame className="w-3.5 h-3.5 fill-[#D4AF37] shrink-0" /> {progState.streaks.currentStreak}d
+            </div>
+          </div>
+          <div className="text-center px-2 sm:px-3">
+            <div className="text-[11px] text-[#666666] dark:text-neutral-400 font-medium">Days Done</div>
+            <div className="text-base sm:text-lg font-black text-[#171717] dark:text-white">{progState.completedDays.length}/180</div>
           </div>
         </div>
       </div>

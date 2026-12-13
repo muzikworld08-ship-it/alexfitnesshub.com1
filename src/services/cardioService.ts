@@ -1,0 +1,1042 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  setDoc,
+  startAfter,
+  updateDoc,
+  where,
+  type QueryDocumentSnapshot
+} from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import {
+  cleanFirestoreData,
+  db,
+  getVerifiedFirebaseUid,
+  handleFirestoreError,
+  OperationType,
+  safeFirestoreBatchCommit,
+  safeFirestoreDeleteDoc,
+  safeFirestoreSetDocWithResult,
+  storage,
+  waitForVerifiedFirebaseUid
+} from "../lib/firebase";
+import {
+  CardioActivityRecord,
+  CardioActivityType,
+  CardioChallengeItem,
+  CardioComment,
+  CardioGoal,
+  CardioPaceProfile,
+  CardioPublicProfile,
+  GpsRoutePoint
+} from "../types/cardio";
+import { buildDefaultPaceProfile } from "../utils/cardioAnalytics";
+
+const ROUTE_CHUNK_SIZE = 500;
+const LOCAL_HISTORY_LIMIT = 80;
+
+export function getCardioActivitiesCacheKey(uid?: string | null): string {
+  return `alexfit_cardio_activities_${uid || "guest"}`;
+}
+
+export function getCardioSyncQueueKey(uid?: string | null): string {
+  return `alexfit_cardio_sync_queue_${uid || "guest"}`;
+}
+
+export function getLegacyCardioLogsKey(uid?: string | null): string {
+  return `alexfit_cardio_logs_${uid || "guest"}`;
+}
+
+export function getCardioGoalsCacheKey(uid?: string | null): string {
+  return `alexfit_cardio_goals_${uid || "guest"}`;
+}
+
+export function getCardioPaceProfileCacheKey(uid?: string | null): string {
+  return `alexfit_cardio_pace_profile_${uid || "guest"}`;
+}
+
+interface PendingSyncItem {
+  activity: CardioActivityRecord;
+  routePoints: GpsRoutePoint[];
+  queuedAt: string;
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota
+  }
+}
+
+export function getCachedCardioActivities(uid?: string | null): CardioActivityRecord[] {
+  return readJson<CardioActivityRecord[]>(getCardioActivitiesCacheKey(uid), []);
+}
+
+export function saveCachedCardioActivities(
+  uid: string | null | undefined,
+  list: CardioActivityRecord[]
+): void {
+  const sorted = [...list]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, LOCAL_HISTORY_LIMIT);
+  writeJson(getCardioActivitiesCacheKey(uid), sorted);
+  syncLegacyProgressTrackerLogs(uid, sorted);
+}
+
+/**
+ * Keeps existing ProgressTrackerView & HomeView `alexfit_cardio_logs_${uid}` synchronized.
+ */
+export function syncLegacyProgressTrackerLogs(
+  uid: string | null | undefined,
+  activities: CardioActivityRecord[]
+): void {
+  const legacyKey = getLegacyCardioLogsKey(uid);
+  const existing = readJson<
+    Array<{
+      id: string;
+      type: string;
+      durationMinutes: number;
+      distanceKm?: number;
+      caloriesBurned: number;
+      date: string;
+      notes?: string;
+    }>
+  >(legacyKey, []);
+
+  const mappedIds = new Set(activities.map((a) => a.id));
+  const legacyOnly = existing.filter((e) => !mappedIds.has(e.id));
+
+  const converted = activities.map((a) => ({
+    id: a.id,
+    type: `${a.title} (${a.distanceKm.toFixed(2)} KM)`,
+    durationMinutes: Math.max(1, Math.round(a.movingTimeSec / 60)),
+    distanceKm: Number(a.distanceKm.toFixed(2)),
+    caloriesBurned: Math.round(a.caloriesBurned),
+    date: a.date,
+    notes: a.description
+  }));
+
+  const merged = [...converted, ...legacyOnly]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 100);
+
+  writeJson(legacyKey, merged);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("afh:cardio-updated"));
+  }
+}
+
+export function getPendingSyncQueue(uid?: string | null): PendingSyncItem[] {
+  return readJson<PendingSyncItem[]>(getCardioSyncQueueKey(uid), []);
+}
+
+function setPendingSyncQueue(uid: string | null | undefined, queue: PendingSyncItem[]): void {
+  writeJson(getCardioSyncQueueKey(uid), queue);
+}
+
+export function enqueuePendingCardioSync(
+  uid: string | null | undefined,
+  activity: CardioActivityRecord,
+  routePoints: GpsRoutePoint[]
+): void {
+  const existing = getPendingSyncQueue(uid).filter((q) => q.activity.id !== activity.id);
+  existing.unshift({
+    activity: { ...activity, syncState: "pending" },
+    routePoints,
+    queuedAt: new Date().toISOString()
+  });
+  setPendingSyncQueue(uid, existing.slice(0, 20));
+}
+
+export function removeFromPendingSyncQueue(
+  uid: string | null | undefined,
+  activityId: string
+): void {
+  const next = getPendingSyncQueue(uid).filter((q) => q.activity.id !== activityId);
+  setPendingSyncQueue(uid, next);
+}
+
+/**
+ * Uploads cardio workout photos directly to Firebase Storage under
+ * `users/${uid}/cardio/${activityId}/...` (private) or `community/${uid}/cardio/${activityId}/...` (public).
+ */
+export async function uploadCardioPhoto(
+  file: File,
+  uid: string,
+  activityId: string,
+  visibility: "private" | "public"
+): Promise<string> {
+  if (!storage) {
+    throw new Error("Cloud storage is currently unavailable.");
+  }
+  const verifiedUid = (await waitForVerifiedFirebaseUid(uid, 2000)) || getVerifiedFirebaseUid();
+  if (!verifiedUid) {
+    throw new Error("Sign in to upload workout photos to cloud storage.");
+  }
+  const safeName = (file.name || `photo_${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const baseFolder = visibility === "public" ? "community" : "users";
+  const path = `${baseFolder}/${verifiedUid}/cardio/${activityId}/${Date.now()}_${safeName}`;
+  const storageRef = ref(storage, path);
+  const uploadTask = uploadBytesResumable(storageRef, file);
+
+  return await new Promise<string>((resolve, reject) => {
+    uploadTask.on(
+      "state_changed",
+      undefined,
+      (error) => reject(error),
+      async () => {
+        try {
+          const url = await getDownloadURL(uploadTask.snapshot.ref);
+          resolve(url);
+        } catch (err) {
+          reject(err);
+        }
+      }
+    );
+  });
+}
+
+async function persistActivityAndChunksToFirestore(
+  activity: CardioActivityRecord,
+  routePoints: GpsRoutePoint[]
+): Promise<{ ok: boolean; error?: string }> {
+  const verifiedUid =
+    getVerifiedFirebaseUid(activity.userId) ||
+    (await waitForVerifiedFirebaseUid(activity.userId, 2000));
+  if (!verifiedUid || !db) {
+    return { ok: false, error: "User authentication offline or Firestore not ready." };
+  }
+
+  const nowIso = new Date().toISOString();
+  const payload: Record<string, any> = cleanFirestoreData({
+    ...activity,
+    userId: verifiedUid,
+    syncState: "synced",
+    updatedAt: nowIso
+  });
+  // Keep summary doc lean — never store full GPS array directly inside summary
+  delete (payload as any).routePoints;
+
+  const summaryRef = doc(db, "cardio_activities", activity.id);
+  const summaryResult = await safeFirestoreSetDocWithResult(summaryRef, payload, { merge: true });
+  if (!summaryResult.ok) {
+    return { ok: false, error: summaryResult.error || "Failed writing activity summary." };
+  }
+
+  // Write GPS route coordinates into subcollection chunks (<= 500 points per doc)
+  if (routePoints && routePoints.length > 0) {
+    const ops: Array<{ docRef: any; data: Record<string, any>; merge?: boolean }> = [];
+    for (let i = 0; i < routePoints.length; i += ROUTE_CHUNK_SIZE) {
+      const chunkIndex = Math.floor(i / ROUTE_CHUNK_SIZE);
+      const slice = routePoints.slice(i, i + ROUTE_CHUNK_SIZE).map((p) => ({
+        lat: Number(p.lat.toFixed(6)),
+        lng: Number(p.lng.toFixed(6)),
+        alt: typeof p.alt === "number" ? Number(p.alt.toFixed(1)) : null,
+        speed: typeof p.speed === "number" ? Number(p.speed.toFixed(2)) : null,
+        heading: typeof p.heading === "number" ? Math.round(p.heading) : null,
+        timestamp: Math.round(p.timestamp),
+        ...(typeof p.hr === "number" ? { hr: Math.round(p.hr) } : {})
+      }));
+      const chunkRef = doc(db, "cardio_activities", activity.id, "route_chunks", `chunk_${chunkIndex}`);
+      ops.push({
+        docRef: chunkRef,
+        data: {
+          activityId: activity.id,
+          userId: verifiedUid,
+          chunkIndex,
+          points: slice
+        },
+        merge: true
+      });
+    }
+    const chunkRes = await safeFirestoreBatchCommit(ops);
+    if (!chunkRes.ok) {
+      return { ok: false, error: chunkRes.error || "Saved summary, pending GPS route chunks." };
+    }
+  }
+
+  // Sync strictly non-PII public profile stats when user shares public workouts
+  if (activity.visibility === "public") {
+    void updatePublicAthleteProfileSummary(verifiedUid, activity.userDisplayName, activity.userPhotoUrl);
+  }
+
+  return { ok: true };
+}
+
+export async function saveCardioActivityIdempotent(
+  activity: CardioActivityRecord,
+  routePoints: GpsRoutePoint[]
+): Promise<{ synced: boolean; record: CardioActivityRecord; error?: string }> {
+  const uid = activity.userId;
+  // 1. Always save immediately locally + legacy tracker cache first so nothing is lost
+  const currentLocal = getCachedCardioActivities(uid).filter((a) => a.id !== activity.id);
+  const localRecord: CardioActivityRecord = { ...activity, syncState: "pending" };
+  saveCachedCardioActivities(uid, [localRecord, ...currentLocal]);
+
+  // Cache local full route points for offline inspection
+  if (routePoints.length > 0) {
+    writeJson(`alexfit_cardio_route_${activity.id}`, routePoints.slice(0, 6000));
+  }
+
+  enqueuePendingCardioSync(uid, localRecord, routePoints);
+
+  // 2. Attempt Firestore idempotent write
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return {
+      synced: false,
+      record: localRecord,
+      error: "Offline — saved locally and queued for automatic cloud sync."
+    };
+  }
+
+  const res = await persistActivityAndChunksToFirestore(activity, routePoints);
+  if (res.ok) {
+    removeFromPendingSyncQueue(uid, activity.id);
+    const syncedRecord: CardioActivityRecord = { ...activity, syncState: "synced" };
+    const refreshed = [
+      syncedRecord,
+      ...getCachedCardioActivities(uid).filter((a) => a.id !== activity.id)
+    ];
+    saveCachedCardioActivities(uid, refreshed);
+    return { synced: true, record: syncedRecord };
+  }
+
+  return { synced: false, record: localRecord, error: res.error };
+}
+
+export async function flushPendingCardioSyncQueue(
+  uid?: string | null
+): Promise<{ flushedCount: number; remainingCount: number }> {
+  if (!uid || !db) return { flushedCount: 0, remainingCount: 0 };
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return { flushedCount: 0, remainingCount: getPendingSyncQueue(uid).length };
+  }
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) {
+    return { flushedCount: 0, remainingCount: getPendingSyncQueue(uid).length };
+  }
+
+  const queue = getPendingSyncQueue(uid);
+  if (queue.length === 0) return { flushedCount: 0, remainingCount: 0 };
+
+  let flushed = 0;
+  for (const item of queue) {
+    const res = await persistActivityAndChunksToFirestore(
+      { ...item.activity, userId: verifiedUid },
+      item.routePoints
+    );
+    if (res.ok) {
+      removeFromPendingSyncQueue(uid, item.activity.id);
+      flushed += 1;
+    }
+  }
+
+  if (flushed > 0) {
+    const cached = getCachedCardioActivities(uid);
+    const pendingIds = new Set(getPendingSyncQueue(uid).map((q) => q.activity.id));
+    saveCachedCardioActivities(
+      uid,
+      cached.map((c) => ({ ...c, syncState: pendingIds.has(c.id) ? "pending" : "synced" }))
+    );
+  }
+
+  return { flushedCount: flushed, remainingCount: getPendingSyncQueue(uid).length };
+}
+
+export async function loadUserCardioActivitiesPage(
+  uid: string,
+  pageSize: number = 25,
+  cursor?: QueryDocumentSnapshot | null
+): Promise<{
+  items: CardioActivityRecord[];
+  lastDoc: QueryDocumentSnapshot | null;
+  hasMore: boolean;
+}> {
+  const verifiedUid = getVerifiedFirebaseUid(uid) || (await waitForVerifiedFirebaseUid(uid, 1800));
+  if (!verifiedUid || !db) {
+    const cached = getCachedCardioActivities(uid);
+    return { items: cached, lastDoc: null, hasMore: false };
+  }
+
+  try {
+    const baseRef = collection(db, "cardio_activities");
+    const q = cursor
+      ? query(
+          baseRef,
+          where("userId", "==", verifiedUid),
+          orderBy("date", "desc"),
+          startAfter(cursor),
+          limit(pageSize)
+        )
+      : query(
+          baseRef,
+          where("userId", "==", verifiedUid),
+          orderBy("date", "desc"),
+          limit(pageSize)
+        );
+
+    const snap = await getDocs(q);
+    const remoteItems: CardioActivityRecord[] = snap.docs.map((d) => ({
+      ...(d.data() as CardioActivityRecord),
+      id: d.id,
+      syncState: "synced"
+    }));
+
+    if (!cursor) {
+      const queueItems = getPendingSyncQueue(uid).map((qItem) => qItem.activity);
+      const remoteIds = new Set(remoteItems.map((r) => r.id));
+      const merged = [
+        ...queueItems.filter((qItem) => !remoteIds.has(qItem.id)),
+        ...remoteItems
+      ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+      saveCachedCardioActivities(uid, merged);
+      return {
+        items: merged,
+        lastDoc: snap.docs[snap.docs.length - 1] || null,
+        hasMore: snap.docs.length === pageSize
+      };
+    }
+
+    return {
+      items: remoteItems,
+      lastDoc: snap.docs[snap.docs.length - 1] || null,
+      hasMore: snap.docs.length === pageSize
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, "cardio_activities");
+    const cached = getCachedCardioActivities(uid);
+    return { items: cached, lastDoc: null, hasMore: false };
+  }
+}
+
+export async function loadActivityRoutePoints(activityId: string): Promise<GpsRoutePoint[]> {
+  const local = readJson<GpsRoutePoint[]>(`alexfit_cardio_route_${activityId}`, []);
+  if (!db) return local;
+
+  try {
+    const chunksSnap = await getDocs(
+      query(
+        collection(db, "cardio_activities", activityId, "route_chunks"),
+        orderBy("chunkIndex", "asc"),
+        limit(30)
+      )
+    );
+    if (chunksSnap.empty) return local;
+    const combined: GpsRoutePoint[] = [];
+    chunksSnap.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (Array.isArray(data?.points)) {
+        combined.push(...data.points);
+      }
+    });
+    if (combined.length > 0) {
+      writeJson(`alexfit_cardio_route_${activityId}`, combined);
+      return combined;
+    }
+    return local;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.LIST,
+      `cardio_activities/${activityId}/route_chunks`
+    );
+    return local;
+  }
+}
+
+export async function updateCardioActivityMetadata(
+  uid: string,
+  activityId: string,
+  updates: Partial<Pick<CardioActivityRecord, "title" | "description" | "visibility" | "photos">>
+): Promise<boolean> {
+  const cached = getCachedCardioActivities(uid);
+  const next = cached.map((item) =>
+    item.id === activityId
+      ? { ...item, ...updates, updatedAt: new Date().toISOString() }
+      : item
+  );
+  saveCachedCardioActivities(uid, next);
+
+  if (!db) return false;
+  const target = next.find((a) => a.id === activityId);
+  if (!target) return false;
+
+  const res = await safeFirestoreSetDocWithResult(
+    doc(db, "cardio_activities", activityId),
+    cleanFirestoreData({
+      ...target,
+      updatedAt: new Date().toISOString()
+    }),
+    { merge: true }
+  );
+  return res.ok;
+}
+
+export async function deleteCardioActivityById(
+  uid: string | null | undefined,
+  activityId: string
+): Promise<boolean> {
+  const cached = getCachedCardioActivities(uid).filter((a) => a.id !== activityId);
+  saveCachedCardioActivities(uid, cached);
+  removeFromPendingSyncQueue(uid, activityId);
+  try {
+    localStorage.removeItem(`alexfit_cardio_route_${activityId}`);
+  } catch {}
+
+  if (!uid || !db) return true;
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return true;
+
+  try {
+    // Delete route chunks first so rules checking parent still pass cleanly
+    const chunksSnap = await getDocs(
+      collection(db, "cardio_activities", activityId, "route_chunks")
+    );
+    for (const chunkDoc of chunksSnap.docs) {
+      await safeFirestoreDeleteDoc(chunkDoc.ref);
+    }
+    await deleteDoc(doc(db, "cardio_activities", activityId));
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `cardio_activities/${activityId}`);
+    return false;
+  }
+}
+
+// =========================================================================
+// GOALS & PACE ZONES
+// =========================================================================
+
+export async function loadCardioGoals(uid?: string | null): Promise<CardioGoal[]> {
+  const cached = readJson<CardioGoal[]>(getCardioGoalsCacheKey(uid), []);
+  if (!uid || !db) return cached;
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return cached;
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, "cardio_goals"), where("userId", "==", verifiedUid), limit(30))
+    );
+    const items = snap.docs.map((d) => d.data() as CardioGoal);
+    writeJson(getCardioGoalsCacheKey(uid), items);
+    return items;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, "cardio_goals");
+    return cached;
+  }
+}
+
+export async function saveCardioGoal(goal: CardioGoal): Promise<boolean> {
+  const cached = readJson<CardioGoal[]>(getCardioGoalsCacheKey(goal.userId), []).filter(
+    (g) => g.id !== goal.id
+  );
+  const next = [goal, ...cached];
+  writeJson(getCardioGoalsCacheKey(goal.userId), next);
+
+  const verifiedUid = getVerifiedFirebaseUid(goal.userId);
+  if (!verifiedUid || !db) return true;
+
+  const res = await safeFirestoreSetDocWithResult(
+    doc(db, "cardio_goals", goal.id),
+    cleanFirestoreData({ ...goal, userId: verifiedUid }),
+    { merge: true }
+  );
+  return res.ok;
+}
+
+export async function deleteCardioGoal(uid: string, goalId: string): Promise<boolean> {
+  const next = readJson<CardioGoal[]>(getCardioGoalsCacheKey(uid), []).filter(
+    (g) => g.id !== goalId
+  );
+  writeJson(getCardioGoalsCacheKey(uid), next);
+
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid || !db) return true;
+  return await safeFirestoreDeleteDoc(doc(db, "cardio_goals", goalId));
+}
+
+export async function loadCardioPaceProfile(uid?: string | null): Promise<CardioPaceProfile> {
+  const fallback = buildDefaultPaceProfile(uid || "guest");
+  const cached = readJson<CardioPaceProfile | null>(getCardioPaceProfileCacheKey(uid), null);
+  if (!uid || !db) return cached || fallback;
+
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return cached || fallback;
+
+  try {
+    const snap = await getDoc(doc(db, "cardio_pace_profiles", verifiedUid));
+    if (snap.exists()) {
+      const profile = snap.data() as CardioPaceProfile;
+      writeJson(getCardioPaceProfileCacheKey(uid), profile);
+      return profile;
+    }
+    return cached || fallback;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `cardio_pace_profiles/${verifiedUid}`);
+    return cached || fallback;
+  }
+}
+
+export async function saveCardioPaceProfile(profile: CardioPaceProfile): Promise<boolean> {
+  writeJson(getCardioPaceProfileCacheKey(profile.userId), profile);
+  const verifiedUid = getVerifiedFirebaseUid(profile.userId);
+  if (!verifiedUid || !db) return true;
+
+  const res = await safeFirestoreSetDocWithResult(
+    doc(db, "cardio_pace_profiles", verifiedUid),
+    cleanFirestoreData({ ...profile, userId: verifiedUid }),
+    { merge: true }
+  );
+  return res.ok;
+}
+
+// =========================================================================
+// COMMUNITY FEED, KUDOS, COMMENTS, FOLLOWS & CHALLENGES
+// =========================================================================
+
+export async function loadPublicCardioFeed(limitCount: number = 30): Promise<CardioActivityRecord[]> {
+  if (!db) return [];
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, "cardio_activities"),
+        where("visibility", "==", "public"),
+        where("moderationStatus", "==", "active"),
+        orderBy("date", "desc"),
+        limit(limitCount)
+      )
+    );
+    return snap.docs.map((d) => ({ ...(d.data() as CardioActivityRecord), id: d.id }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, "cardio_activities_public");
+    return [];
+  }
+}
+
+export async function toggleCardioKudo(
+  activity: CardioActivityRecord,
+  uid: string,
+  displayName: string
+): Promise<{ hasKudo: boolean; newCount: number }> {
+  if (!db) return { hasKudo: false, newCount: activity.kudosCount || 0 };
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return { hasKudo: false, newCount: activity.kudosCount || 0 };
+
+  const kudoId = `${activity.id}_${verifiedUid}`;
+  const kudoRef = doc(db, "cardio_kudos", kudoId);
+  const actRef = doc(db, "cardio_activities", activity.id);
+
+  try {
+    const existing = await getDoc(kudoRef);
+    const nowIso = new Date().toISOString();
+    if (existing.exists()) {
+      await deleteDoc(kudoRef);
+      const nextCount = Math.max(0, (activity.kudosCount || 1) - 1);
+      await updateDoc(actRef, { kudosCount: nextCount, updatedAt: nowIso });
+      return { hasKudo: false, newCount: nextCount };
+    } else {
+      await setDoc(kudoRef, {
+        activityId: activity.id,
+        userId: verifiedUid,
+        userDisplayName: displayName.slice(0, 120),
+        createdAt: nowIso
+      });
+      const nextCount = (activity.kudosCount || 0) + 1;
+      await updateDoc(actRef, { kudosCount: nextCount, updatedAt: nowIso });
+      return { hasKudo: true, newCount: nextCount };
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `cardio_kudos/${kudoId}`);
+    return { hasKudo: false, newCount: activity.kudosCount || 0 };
+  }
+}
+
+export async function loadUserKudoedActivityIds(uid: string): Promise<Set<string>> {
+  if (!db || !uid) return new Set();
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return new Set();
+  try {
+    const snap = await getDocs(
+      query(collection(db, "cardio_kudos"), where("userId", "==", verifiedUid), limit(100))
+    );
+    return new Set(snap.docs.map((d) => String(d.data().activityId || "")));
+  } catch {
+    return new Set();
+  }
+}
+
+export async function loadCardioComments(activityId: string): Promise<CardioComment[]> {
+  if (!db) return [];
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, "cardio_comments"),
+        where("activityId", "==", activityId),
+        orderBy("createdAt", "asc"),
+        limit(50)
+      )
+    );
+    return snap.docs.map((d) => d.data() as CardioComment);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, "cardio_comments");
+    return [];
+  }
+}
+
+export async function addCardioComment(
+  activity: CardioActivityRecord,
+  uid: string,
+  displayName: string,
+  photoUrl: string | undefined,
+  text: string
+): Promise<CardioComment | null> {
+  if (!db || !text.trim()) return null;
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return null;
+
+  const commentId = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const nowIso = new Date().toISOString();
+  const comment: CardioComment = {
+    id: commentId,
+    activityId: activity.id,
+    userId: verifiedUid,
+    userDisplayName: displayName.slice(0, 120),
+    ...(photoUrl ? { userPhotoUrl: photoUrl.slice(0, 900) } : {}),
+    text: text.trim().slice(0, 800),
+    createdAt: nowIso
+  };
+
+  try {
+    await setDoc(doc(db, "cardio_comments", commentId), cleanFirestoreData(comment));
+    await updateDoc(doc(db, "cardio_activities", activity.id), {
+      commentCount: (activity.commentCount || 0) + 1,
+      updatedAt: nowIso
+    });
+    return comment;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `cardio_comments/${commentId}`);
+    return null;
+  }
+}
+
+export async function loadFollowedAthleteIds(uid: string): Promise<Set<string>> {
+  if (!db || !uid) return new Set();
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return new Set();
+  try {
+    const snap = await getDocs(
+      query(collection(db, "athlete_follows"), where("followerId", "==", verifiedUid), limit(200))
+    );
+    return new Set(snap.docs.map((d) => String(d.data().targetUserId || "")));
+  } catch {
+    return new Set();
+  }
+}
+
+export async function toggleFollowAthlete(
+  followerUid: string,
+  followerName: string,
+  targetUserId: string,
+  targetName: string
+): Promise<boolean> {
+  if (!db || followerUid === targetUserId) return false;
+  const verifiedUid = getVerifiedFirebaseUid(followerUid);
+  if (!verifiedUid) return false;
+
+  const followId = `${verifiedUid}_${targetUserId}`;
+  const followRef = doc(db, "athlete_follows", followId);
+  try {
+    const snap = await getDoc(followRef);
+    if (snap.exists()) {
+      await deleteDoc(followRef);
+      return false;
+    }
+    await setDoc(followRef, {
+      followerId: verifiedUid,
+      targetUserId,
+      followerDisplayName: followerName.slice(0, 120),
+      targetDisplayName: targetName.slice(0, 120),
+      createdAt: new Date().toISOString()
+    });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `athlete_follows/${followId}`);
+    return false;
+  }
+}
+
+export async function updatePublicAthleteProfileSummary(
+  uid: string,
+  displayName: string,
+  photoURL?: string
+): Promise<void> {
+  if (!db || !uid) return;
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return;
+  try {
+    const pubSnap = await getDocs(
+      query(
+        collection(db, "cardio_activities"),
+        where("userId", "==", verifiedUid),
+        where("visibility", "==", "public"),
+        limit(100)
+      )
+    );
+    let totalKm = 0;
+    pubSnap.forEach((d) => {
+      totalKm += Number(d.data()?.distanceKm || 0);
+    });
+    const profile: CardioPublicProfile = {
+      userId: verifiedUid,
+      displayName: (displayName || "ALEXFITNESSHUB Athlete").slice(0, 120),
+      ...(photoURL ? { photoURL: photoURL.slice(0, 900) } : {}),
+      totalPublicDistanceKm: Number(totalKm.toFixed(2)),
+      totalPublicSessions: pubSnap.size,
+      followerCount: 0,
+      updatedAt: new Date().toISOString()
+    };
+    await setDoc(
+      doc(db, "cardio_public_profiles", verifiedUid),
+      cleanFirestoreData(profile),
+      { merge: true }
+    );
+  } catch {
+    // non-blocking public profile sync
+  }
+}
+
+export async function loadPublicAthleteProfileAndActivities(
+  targetUserId: string
+): Promise<{ profile: CardioPublicProfile | null; publicActivities: CardioActivityRecord[] }> {
+  if (!db) return { profile: null, publicActivities: [] };
+  try {
+    const [profSnap, actsSnap] = await Promise.all([
+      getDoc(doc(db, "cardio_public_profiles", targetUserId)),
+      getDocs(
+        query(
+          collection(db, "cardio_activities"),
+          where("userId", "==", targetUserId),
+          where("visibility", "==", "public"),
+          where("moderationStatus", "==", "active"),
+          orderBy("date", "desc"),
+          limit(20)
+        )
+      )
+    ]);
+    const publicActivities = actsSnap.docs.map((d) => ({
+      ...(d.data() as CardioActivityRecord),
+      id: d.id
+    }));
+    const profile = profSnap.exists()
+      ? (profSnap.data() as CardioPublicProfile)
+      : publicActivities[0]
+      ? {
+          userId: targetUserId,
+          displayName: publicActivities[0].userDisplayName,
+          photoURL: publicActivities[0].userPhotoUrl,
+          totalPublicDistanceKm: Number(
+            publicActivities.reduce((s, a) => s + a.distanceKm, 0).toFixed(2)
+          ),
+          totalPublicSessions: publicActivities.length,
+          followerCount: 0,
+          updatedAt: new Date().toISOString()
+        }
+      : null;
+    return { profile, publicActivities };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `cardio_public_profiles/${targetUserId}`);
+    return { profile: null, publicActivities: [] };
+  }
+}
+
+export async function loadCardioChallenges(): Promise<CardioChallengeItem[]> {
+  if (!db) return [];
+  try {
+    const snap = await getDocs(
+      query(collection(db, "cardio_challenges"), where("status", "==", "active"), limit(20))
+    );
+    return snap.docs.map((d) => ({ ...(d.data() as CardioChallengeItem), id: d.id }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, "cardio_challenges");
+    return [];
+  }
+}
+
+export async function joinCardioChallenge(
+  challengeId: string,
+  uid: string,
+  displayName: string
+): Promise<boolean> {
+  if (!db || !uid) return false;
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return false;
+  try {
+    await setDoc(
+      doc(db, "cardio_challenges", challengeId, "participants", verifiedUid),
+      {
+        userId: verifiedUid,
+        displayName: displayName.slice(0, 120),
+        joinedAt: new Date().toISOString()
+      },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `cardio_challenges/${challengeId}/participants/${verifiedUid}`
+    );
+    return false;
+  }
+}
+
+// =========================================================================
+// ADMIN PLATFORM ANALYTICS & MODERATION
+// =========================================================================
+
+export interface AdminCardioPlatformSummary {
+  totalSessions: number;
+  totalDistanceKm: number;
+  activeAthletesCount: number;
+  weeklySessions: number;
+  weeklyDistanceKm: number;
+  monthlySessions: number;
+  monthlyDistanceKm: number;
+  byCategory: Array<{ category: CardioActivityType; sessions: number; distanceKm: number }>;
+  publicActivities: CardioActivityRecord[];
+}
+
+export async function loadAdminCardioPlatformSummary(): Promise<AdminCardioPlatformSummary> {
+  if (!db) {
+    return {
+      totalSessions: 0,
+      totalDistanceKm: 0,
+      activeAthletesCount: 0,
+      weeklySessions: 0,
+      weeklyDistanceKm: 0,
+      monthlySessions: 0,
+      monthlyDistanceKm: 0,
+      byCategory: [],
+      publicActivities: []
+    };
+  }
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, "cardio_activities"), orderBy("date", "desc"), limit(500))
+    );
+    const now = Date.now();
+    const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+    const monthAgo = now - 30 * 24 * 60 * 60 * 1000;
+
+    let totalDistanceKm = 0;
+    let weeklySessions = 0;
+    let weeklyDistanceKm = 0;
+    let monthlySessions = 0;
+    let monthlyDistanceKm = 0;
+    const uniqueUsers = new Set<string>();
+    const catMap = new Map<CardioActivityType, { sessions: number; distanceKm: number }>();
+    const publicActivities: CardioActivityRecord[] = [];
+
+    snap.docs.forEach((docSnap) => {
+      const a = { ...(docSnap.data() as CardioActivityRecord), id: docSnap.id };
+      const dist = Number(a.distanceKm || 0);
+      totalDistanceKm += dist;
+      if (a.userId) uniqueUsers.add(a.userId);
+
+      const t = new Date(a.date).getTime();
+      if (t >= weekAgo) {
+        weeklySessions += 1;
+        weeklyDistanceKm += dist;
+      }
+      if (t >= monthAgo) {
+        monthlySessions += 1;
+        monthlyDistanceKm += dist;
+      }
+
+      const prev = catMap.get(a.activityType) || { sessions: 0, distanceKm: 0 };
+      catMap.set(a.activityType, {
+        sessions: prev.sessions + 1,
+        distanceKm: Number((prev.distanceKm + dist).toFixed(2))
+      });
+
+      // Strictly only inspect public posts for community moderation (private activities remain summary-only)
+      if (a.visibility === "public") {
+        publicActivities.push(a);
+      }
+    });
+
+    return {
+      totalSessions: snap.size,
+      totalDistanceKm: Number(totalDistanceKm.toFixed(1)),
+      activeAthletesCount: uniqueUsers.size,
+      weeklySessions,
+      weeklyDistanceKm: Number(weeklyDistanceKm.toFixed(1)),
+      monthlySessions,
+      monthlyDistanceKm: Number(monthlyDistanceKm.toFixed(1)),
+      byCategory: Array.from(catMap.entries()).map(([category, vals]) => ({
+        category,
+        ...vals
+      })),
+      publicActivities: publicActivities.slice(0, 60)
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, "admin_cardio_activities");
+    return {
+      totalSessions: 0,
+      totalDistanceKm: 0,
+      activeAthletesCount: 0,
+      weeklySessions: 0,
+      weeklyDistanceKm: 0,
+      monthlySessions: 0,
+      monthlyDistanceKm: 0,
+      byCategory: [],
+      publicActivities: []
+    };
+  }
+}
+
+export async function adminSaveCardioChallenge(challenge: CardioChallengeItem): Promise<boolean> {
+  if (!db) return false;
+  const res = await safeFirestoreSetDocWithResult(
+    doc(db, "cardio_challenges", challenge.id),
+    cleanFirestoreData(challenge),
+    { merge: true }
+  );
+  return res.ok;
+}
+
+export async function adminModeratePublicCardioActivity(
+  activityId: string,
+  status: "active" | "moderated"
+): Promise<boolean> {
+  if (!db) return false;
+  try {
+    await updateDoc(doc(db, "cardio_activities", activityId), {
+      moderationStatus: status,
+      updatedAt: new Date().toISOString()
+    });
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `cardio_activities/${activityId}`);
+    return false;
+  }
+}

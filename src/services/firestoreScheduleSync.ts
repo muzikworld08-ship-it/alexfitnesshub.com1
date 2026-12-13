@@ -14,6 +14,7 @@ import {
   cleanFirestoreData,
   db,
   getVerifiedFirebaseUid,
+  waitForVerifiedFirebaseUid,
   isQuotaErrorObject,
   makeDailyRoutineDocId,
   makeExerciseCompletionDocId,
@@ -287,7 +288,8 @@ export async function saveMemberEnrollment(
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
   }
-  if (!getVerifiedFirebaseUid()) {
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
+  if (!verifiedUid) {
     return { ok: false, pendingSync: false, error: "Please sign in with your account to sync to Cloud Firestore." };
   }
 
@@ -316,7 +318,8 @@ export async function saveMemberWeeklySchedule(
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
   }
-  if (!getVerifiedFirebaseUid()) {
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
+  if (!verifiedUid) {
     return { ok: false, pendingSync: false, error: "Please sign in with your account to sync to Cloud Firestore." };
   }
 
@@ -387,7 +390,8 @@ export async function recordMemberDailyRoutine(
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
   }
-  if (!getVerifiedFirebaseUid()) {
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
+  if (!verifiedUid) {
     return { ok: false, pendingSync: false, error: "Sign in required for Cloud Firestore sync." };
   }
 
@@ -463,7 +467,8 @@ export async function recordMemberExerciseCompletion(
   if (!db) {
     return { ok: false, pendingSync: false, error: "Firestore is not initialized." };
   }
-  if (!getVerifiedFirebaseUid()) {
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
+  if (!verifiedUid) {
     return { ok: false, pendingSync: false, error: "Sign in required for Cloud Firestore sync." };
   }
 

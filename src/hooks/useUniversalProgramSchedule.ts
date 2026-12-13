@@ -284,13 +284,13 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
         // Optimistically update local member state while Firestore write commits
         setMemberState((prev) => ({
           ...prev,
-          weeklySchedule: { userId: user.uid, ...weeklyPayload },
-          enrollment: { userId: user.uid, ...enrollmentPayload }
+          weeklySchedule: { userId: authUid, ...weeklyPayload },
+          enrollment: { userId: authUid, ...enrollmentPayload }
         }));
 
         const [weeklyRes, enrRes] = await Promise.all([
-          saveMemberWeeklySchedule(user.uid, weeklyPayload),
-          saveMemberEnrollment(user.uid, enrollmentPayload)
+          saveMemberWeeklySchedule(authUid, weeklyPayload),
+          saveMemberEnrollment(authUid, enrollmentPayload)
         ]);
 
         // Mirror via authenticated server route as redundancy

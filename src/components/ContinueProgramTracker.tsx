@@ -49,8 +49,12 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
   }
   const handleResume = (item: ProgramProgressItem) => {
     if (onNavigate) {
-      const targetView = item.viewName || (
-        item.programId === "90_day_immortal" || item.programId === "immortal_90" ? "challenges" :
+      const resolvedView =
+        item.viewName === "challenges" && (item.programId === "90_day_immortal" || item.programId === "immortal_90")
+          ? "immortal-90"
+          : item.viewName;
+      const targetView = resolvedView || (
+        item.programId === "90_day_immortal" || item.programId === "immortal_90" ? "immortal-90" :
         item.programId === "women_confidence" ? "women-confidence" :
         item.programId === "belly_fat_shred" ? "belly-fat-shred" :
         item.programId.includes("home_180") ? "home-workout-challenge" :

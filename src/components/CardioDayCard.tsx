@@ -267,6 +267,16 @@ export default function CardioDayCard({
 
             <button
               type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("fit-navigate-view", { detail: "cardio" }));
+              }}
+              className="flex-1 sm:flex-initial px-4 py-2.5 min-h-[44px] rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600] text-[#171717] dark:text-white font-bold text-xs uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+            >
+              <Compass className="w-3.5 h-3.5 text-[#E10600]" /> GPS Tracker
+            </button>
+
+            <button
+              type="button"
               onClick={handleMarkComplete}
               disabled={completed}
               className={`flex-1 sm:flex-initial px-6 py-2.5 min-h-[44px] rounded-xl font-bold font-sans text-xs uppercase tracking-wider shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all ${

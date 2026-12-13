@@ -65,7 +65,7 @@
 @media (min-width: 768px) {
   :root {
     --afh-header-h: 5rem;
-    --afh-bottom-clearance: 4rem;
+    --afh-bottom-clearance: 5.5rem;
   }
 }
 

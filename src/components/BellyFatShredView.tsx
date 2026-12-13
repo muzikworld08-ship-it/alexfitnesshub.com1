@@ -43,7 +43,9 @@ import { Exercise } from "../data/exercises";
 import { ChallengeExerciseItem } from "../types/challengeEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
 import { getWorkoutForProgramAndDay, resolveProgramOverridesObject } from "../data/challengeEngineDatabase";
-import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
+import { GymPageBackdrop } from "./GymBackgroundStage";
+import { ProgramHeroBanner } from "./ProgramHeroBanner";
+import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import { getScheduleOverrides, setScheduleOverridesFromAdmin, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
@@ -1223,15 +1225,45 @@ export default function BellyFatShredView() {
   const isRunScheduled = resolvedSchedule.isCardioOnly || (!resolvedSchedule.isMemberCustomized && workoutInfo.isCardioDay);
   const isLemonScheduled = resolvedDay % 2 !== 0 && resolvedDay <= 5;
 
+  const { programs: catalogPrograms } = useProgramCatalog(false);
+  const shredCatalogEntry = catalogPrograms.find((p) => p.id === "belly_fat_shred");
+  const isPremiumUser = user?.subscriptionStatus === "premium" || user?.role === "admin";
+
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#F7F7F7] dark:bg-black flex items-center justify-center p-6 text-[#171717] dark:text-white text-center">
-        <div className="space-y-4 max-w-md bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-8 shadow-sm dark:shadow-xl">
-          <AlertCircle className="w-12 h-12 text-[#E53935] mx-auto animate-bounce" />
-          <h2 className="text-xl font-bold font-sans uppercase">Please Sign In</h2>
-          <p className="text-xs text-[#555555] dark:text-neutral-400">
-            You must be logged in to view the Belly Fat Shred program.
-          </p>
+      <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] px-3 sm:px-6 lg:px-8 py-6 text-[#171717] dark:text-white">
+        <div className="max-w-5xl mx-auto space-y-6">
+          <ProgramHeroBanner
+            title={shredCatalogEntry?.title || "Belly Fat Shred System"}
+            shortDescription={
+              shredCatalogEntry?.shortDescription ||
+              "Structured core training and cardiovascular fitness program."
+            }
+            heroImageUrl={shredCatalogEntry?.heroImageUrl || "/assets/programs/belly-fat-shred.jpg"}
+            fallbackImageUrl="/assets/programs/belly-fat-shred.jpg"
+            duration={shredCatalogEntry?.duration || "150 Days"}
+            difficulty={shredCatalogEntry?.difficulty || "Intermediate"}
+            isPremium={shredCatalogEntry?.isPremium ?? true}
+            enrolled={false}
+            onBackToChallenges={() => setView("challenges")}
+            onPrimaryCta={() => setView("login")}
+            primaryCtaLabel="Sign In to Enroll"
+          />
+
+          <div className="max-w-md mx-auto bg-white dark:bg-[#141414] border border-black/10 dark:border-[#242424] rounded-3xl p-7 text-center space-y-4">
+            <AlertCircle className="w-10 h-10 text-[#E10600] mx-auto" />
+            <h2 className="text-lg font-black font-sans uppercase">Member Account Required</h2>
+            <p className="text-xs text-[#555555] dark:text-neutral-400">
+              Sign in to unlock your daily core conditioning workouts, hydration tracker, and progress matrix.
+            </p>
+            <button
+              type="button"
+              onClick={() => setView("login")}
+              className="min-h-[44px] w-full px-5 py-3 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider"
+            >
+              Sign In to Continue
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -1803,82 +1835,75 @@ export default function BellyFatShredView() {
   }
 
   return (
-    <div className="min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white">
+    <div className="min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-6">
       <GymPageBackdrop />
-      
-      {/* Luxury Header Card with Unobstructed Official Hero Showcase */}
-      <div className="max-w-7xl mx-auto mb-8 border rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl relative overflow-hidden w-full max-w-full min-w-0 bg-[#121216] border-neutral-800">
-        <GymHeroBackdrop opacityClassName="opacity-28" overlayClassName="bg-gradient-to-r from-[#121216]/95 via-[#121216]/85 to-[#121216]/75" />
-        {/* Subtle Ambient Glow */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#E53935]/10 rounded-full filter blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-80 h-80 bg-[#D4AF37]/10 rounded-full filter blur-[100px] pointer-events-none" />
 
-        <div className="flex flex-col lg:flex-row items-center justify-between gap-8 relative z-10">
-          {/* Left: Program Branding and Controls */}
-          <div className="space-y-4 max-w-xl text-left">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-mono font-black text-[#E53935] tracking-widest uppercase bg-[#E53935]/15 border border-[#E53935]/30 px-3 py-1 rounded-full">
-                ★ PREMIUM COACHING MODULE
-              </span>
-              <span className="text-[10px] font-mono font-black text-[#F4D06F] tracking-widest uppercase bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-3 py-1 rounded-full">
-                👑 ACTIVE
-              </span>
-              <CloudSyncStatusBadge compact />
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight uppercase font-display leading-tight text-white">
-              5 Month <span className="text-[#E53935]">Belly Fat Shred</span>
-            </h1>
-            <p className="text-xs sm:text-sm leading-relaxed font-semibold text-neutral-300">
-              An elite, scientifically-validated program combining progressive whole-body metabolic conditioning, 
-              HIIT intervals, targeted core compression, post-meal thermal walks, and high-fidelity hydration tracking.
-            </p>
-            
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTrack("Men")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                    selectedTrack === "Men"
-                      ? "bg-[#E53935] text-white shadow-xs"
-                      : "text-neutral-400 hover:text-white"
-                  }`}
-                >
-                  Men Track
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedTrack("Women")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                    selectedTrack === "Women"
-                      ? "bg-rose-600 text-white shadow-xs"
-                      : "text-neutral-400 hover:text-white"
-                  }`}
-                >
-                  Women Track
-                </button>
-              </div>
+      {/* Clean Unobstructed Program Hero Banner */}
+      <div className="max-w-7xl mx-auto space-y-5">
+        <ProgramHeroBanner
+          title={shredCatalogEntry?.title || "Belly Fat Shred System"}
+          shortDescription={
+            shredCatalogEntry?.shortDescription ||
+            "Structured core training and cardiovascular fitness program."
+          }
+          heroImageUrl={shredCatalogEntry?.heroImageUrl || "/assets/programs/belly-fat-shred.jpg"}
+          fallbackImageUrl="/assets/programs/belly-fat-shred.jpg"
+          duration={shredCatalogEntry?.duration || "150 Days"}
+          difficulty={shredCatalogEntry?.difficulty || "Intermediate"}
+          isPremium={shredCatalogEntry?.isPremium ?? true}
+          enrolled={Boolean(progress)}
+          currentDay={(progress.currentWeek - 1) * 7 + progress.currentDay}
+          progressPercent={completionPercentage}
+          onBackToChallenges={() => setView("challenges")}
+          onPrimaryCta={() => {
+            if (shredCatalogEntry?.isPremium && !isPremiumUser) {
+              setView("pricing");
+              return;
+            }
+            setActiveTab("workouts");
+            scrollToGifPlayer("belly-gif-player-stage");
+          }}
+          primaryCtaLabel={
+            shredCatalogEntry?.isPremium && !isPremiumUser
+              ? "Upgrade to Unlock"
+              : `Continue Day ${(progress.currentWeek - 1) * 7 + progress.currentDay}`
+          }
+        />
+
+        {/* Controls & Compact Stats Bar */}
+        <div className="rounded-3xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1 p-1 bg-[#F7F7F7] dark:bg-black rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab("workouts");
-                  scrollToGifPlayer("belly-gif-player-stage");
-                }}
-                className="px-5 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs transition font-black uppercase tracking-wider cursor-pointer shadow-md shadow-[#E53935]/25 flex items-center gap-1.5"
+                onClick={() => setSelectedTrack("Men")}
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                  selectedTrack === "Men"
+                    ? "bg-[#E10600] text-white shadow-xs"
+                    : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                }`}
               >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Start Day {(progress.currentWeek - 1) * 7 + progress.currentDay} Workout</span>
+                Men Track
               </button>
-              <button 
-                onClick={() => setView("dashboard")} 
-                className="px-5 py-2.5 border border-[#E53935] text-[#E53935] hover:bg-[#E53935] hover:text-white rounded-xl text-xs transition font-black uppercase tracking-wider cursor-pointer shadow-sm bg-[#18181D]"
+              <button
+                type="button"
+                onClick={() => setSelectedTrack("Women")}
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                  selectedTrack === "Women"
+                    ? "bg-rose-600 text-white shadow-xs"
+                    : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                }`}
               >
-                Main Dashboard
+                Women Track
               </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <CloudSyncStatusBadge compact />
               {!confirmRestartProgram ? (
-                <button 
-                  onClick={handleRestartProgram} 
-                  className="px-5 py-2.5 border rounded-xl text-xs transition font-mono uppercase font-bold cursor-pointer bg-[#18181D] text-neutral-300 border-neutral-800 hover:border-[#E53935] hover:text-[#E53935]"
+                <button
+                  onClick={handleRestartProgram}
+                  className="min-h-[44px] px-4 py-2 border rounded-xl text-xs transition font-mono uppercase font-bold cursor-pointer bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E10600] hover:text-[#E10600]"
                 >
                   Restart Program
                 </button>
@@ -1902,61 +1927,41 @@ export default function BellyFatShredView() {
             </div>
           </div>
 
-          {/* Right: Unblocked, High-Definition Authentic Hero Image from Website File */}
-          <div className="w-full sm:w-auto lg:w-96 xl:w-[28rem] h-64 sm:h-72 lg:h-80 rounded-3xl overflow-hidden relative shadow-2xl border border-neutral-800 shrink-0 group">
-            <img
-              src="/images/belly-fat-shred-hero.png"
-              alt="5 Month Belly Fat Shred Official Hero"
-              loading="eager"
-              decoding="async"
-              className="w-full h-full object-cover object-center scale-100 group-hover:scale-105 transition-transform duration-500 filter brightness-105 contrast-105"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = "https://raw.githubusercontent.com/muzikmail2-arch/Git/main/ChatGPT%20Image%20Jul%2018%2C%202026%2C%2007_23_31%20PM.png";
-              }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
-            <div className="absolute bottom-3 left-3 bg-black/85 backdrop-blur-md px-3 py-1 rounded-full text-[9px] font-mono font-black text-[#F4D06F] border border-[#D4AF37]/30 uppercase tracking-widest">
-              OFFICIAL BELLY FAT SHRED MASTER BLUEPRINT
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-2xl border bg-[#F7F7F7] dark:bg-[#18181D] border-[#E5E5E5] dark:border-neutral-800">
+              <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase">Current Training Day</span>
+              <div className="text-lg sm:text-xl font-black uppercase mt-1 text-[#171717] dark:text-white">
+                Day {(progress.currentWeek - 1) * 7 + progress.currentDay} <span className="text-neutral-500 text-xs font-normal">/ 140</span>
+              </div>
+              <p className="text-[10px] text-[#E10600] font-semibold uppercase mt-1">{resolvedSchedule.weekdayLabel}</p>
             </div>
-          </div>
-        </div>
 
-        {/* Horizontal Quick Progress Bar */}
-        <div className="mt-8 pt-6 border-t border-neutral-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10 w-full">
-          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
-            <span className="text-[10px] text-neutral-400 font-mono uppercase">Current Training Day</span>
-            <div className="text-xl font-black uppercase mt-1 text-white">
-              Day {(progress.currentWeek - 1) * 7 + progress.currentDay} <span className="text-neutral-500 text-xs font-normal">/ 140</span>
+            <div className="p-3.5 rounded-2xl border bg-[#F7F7F7] dark:bg-[#18181D] border-[#E5E5E5] dark:border-neutral-800">
+              <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase">Program Completion</span>
+              <div className="text-lg sm:text-xl font-black mt-1 text-[#171717] dark:text-white">
+                {completionPercentage}%
+              </div>
+              <div className="w-full h-1.5 rounded-full mt-2 overflow-hidden bg-neutral-300 dark:bg-neutral-800">
+                <div className="bg-[#E10600] h-full" style={{ width: `${completionPercentage}%` }}></div>
+              </div>
             </div>
-            <p className="text-[10px] text-[#E53935] font-semibold uppercase mt-1">{resolvedSchedule.weekdayLabel}</p>
-          </div>
 
-          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
-            <span className="text-[10px] text-neutral-400 font-mono uppercase">Program Completion</span>
-            <div className="text-xl font-black mt-1 text-white">
-              {completionPercentage}%
+            <div className="p-3.5 rounded-2xl border bg-[#F7F7F7] dark:bg-[#18181D] border-[#E5E5E5] dark:border-neutral-800">
+              <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase">Days Remaining</span>
+              <div className="text-lg sm:text-xl font-black mt-1 text-[#171717] dark:text-white">
+                {daysRemaining} <span className="text-xs text-neutral-500 font-normal">/ 140</span>
+              </div>
+              <p className="text-[10px] text-emerald-500 font-semibold uppercase mt-1">{elapsedDays} days completed</p>
             </div>
-            {/* Miniature progress bar */}
-            <div className="w-full h-1.5 rounded-full mt-2 overflow-hidden bg-neutral-800">
-              <div className="bg-[#E53935] h-full" style={{ width: `${completionPercentage}%` }}></div>
-            </div>
-          </div>
 
-          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
-            <span className="text-[10px] text-neutral-400 font-mono uppercase">Days Remaining</span>
-            <div className="text-xl font-black mt-1 text-white">
-              {daysRemaining} <span className="text-xs text-neutral-500 font-normal">/ 140</span>
-            </div>
-            <p className="text-[10px] text-emerald-400 font-semibold uppercase mt-1">{elapsedDays} days completed</p>
-          </div>
-
-          <div className="p-4 rounded-2xl border bg-[#18181D] border-neutral-800">
-            <span className="text-[10px] text-neutral-400 font-mono uppercase">Daily Integrity</span>
-            <div className="text-xl font-black mt-1 text-white">
-              {dailyScore} <span className="text-neutral-500 text-xs font-normal">/ 100</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full mt-2 overflow-hidden bg-neutral-800">
-              <div className="bg-emerald-500 h-full" style={{ width: `${dailyScore}%` }}></div>
+            <div className="p-3.5 rounded-2xl border bg-[#F7F7F7] dark:bg-[#18181D] border-[#E5E5E5] dark:border-neutral-800">
+              <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase">Daily Integrity</span>
+              <div className="text-lg sm:text-xl font-black mt-1 text-[#171717] dark:text-white">
+                {dailyScore} <span className="text-neutral-500 text-xs font-normal">/ 100</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full mt-2 overflow-hidden bg-neutral-300 dark:bg-neutral-800">
+                <div className="bg-emerald-500 h-full" style={{ width: `${dailyScore}%` }}></div>
+              </div>
             </div>
           </div>
         </div>

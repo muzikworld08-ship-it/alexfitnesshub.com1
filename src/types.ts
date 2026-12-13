@@ -419,4 +419,4 @@ export interface AdminStoreNotification {
   createdAt: string;
 }
 
-
+export * from "./types/cardio";

@@ -146,9 +146,9 @@ test("GymBackgroundStage uses -z-10 behind App isolate root and never paints ove
   const playerSrc = fs.readFileSync(path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"), "utf8");
   const themeSrc = fs.readFileSync(path.join(process.cwd(), "src/utils/themeManager.ts"), "utf8");
 
-  assert.match(brandingSrc, /ALEXFITNESSHUB__No_Excuses__Just_Results_955eadd3\.png/);
+  assert.match(brandingSrc, /OFFICIAL_LOGO_URL\s*=\s*"\/icon-192\.png"/);
   assert.match(brandingSrc, /IMG_20261209_125521_871_f7e3ffd0\.jpg/);
-  assert.match(brandingSrc, /5825710837803454834__1__02d764fd\.jpg/);
+  assert.match(brandingSrc, /OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL/);
 
   assert.match(stageSrc, /OFFICIAL_GYM_BG_URL/);
   assert.match(stageSrc, /OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL/);
@@ -328,4 +328,72 @@ test("ProgressTrackerView implements 8 real-data sections with zero hardcoded ca
   assert.doesNotMatch(trackerSrc, /cardio_1/);
   assert.doesNotMatch(trackerSrc, /meal_1/);
 });
+
+test("Challenges Hub enforces 5 official square assets, horizontal matte-black/crimson rows, single bottom-nav Trophy entry, and isolated hero banners", () => {
+  const catalogSrc = fs.readFileSync(path.join(process.cwd(), "src/constants/programCatalog.ts"), "utf8");
+  const hubSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ChallengesHubView.tsx"), "utf8");
+  const thumbSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ProgramThumbnailImage.tsx"), "utf8");
+  const heroSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ProgramHeroBanner.tsx"), "utf8");
+  const bottomNavSrc = fs.readFileSync(path.join(process.cwd(), "src/components/MobileBottomNav.tsx"), "utf8");
+  const navbarSrc = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf8");
+  const homeSrc = fs.readFileSync(path.join(process.cwd(), "src/components/HomeView.tsx"), "utf8");
+  const adminSrc = fs.readFileSync(path.join(process.cwd(), "src/components/AdminDashboard.tsx"), "utf8");
+  const adminProgSrc = fs.readFileSync(path.join(process.cwd(), "src/components/admin/AdminProgramManager.tsx"), "utf8");
+  const storageRules = fs.readFileSync(path.join(process.cwd(), "storage.rules"), "utf8");
+  const firestoreRules = fs.readFileSync(path.join(process.cwd(), "firestore.rules"), "utf8");
+
+  const expectedAssetFiles = [
+    "immortal-90-day.jpg",
+    "home-workout-180-day.jpg",
+    "women-confidence.jpg",
+    "belly-fat-shred.jpg",
+    "programs-academy.jpg"
+  ];
+  for (const filename of expectedAssetFiles) {
+    assert.ok(
+      fs.existsSync(path.join(process.cwd(), "public/assets/programs", filename)),
+      `Program asset ${filename} exists in public/assets/programs/`
+    );
+    assert.match(catalogSrc, new RegExp(`/assets/programs/${filename.replace(".", "\\.")}`));
+  }
+
+  assert.match(thumbSrc, /aspect-square/);
+  assert.match(hubSrc, /flex-row/);
+  assert.match(hubSrc, /#0A0A0A/);
+  assert.match(hubSrc, /#E10600/);
+  assert.match(hubSrc, /ChallengeListSkeleton/);
+
+  assert.match(heroSrc, /Back to Challenges/);
+  assert.match(heroSrc, /onPrimaryCta/);
+  assert.match(heroSrc, /bg-gradient-to-t/);
+
+  assert.match(bottomNavSrc, /#E10600/);
+  assert.match(bottomNavSrc, /env\(safe-area-inset-bottom/);
+  assert.match(bottomNavSrc, /Trophy/);
+
+  assert.doesNotMatch(navbarSrc, /id:\s*"training-programs"/);
+  assert.doesNotMatch(homeSrc, /academy-promo-advert|immortal-challenge-promo-advert/);
+
+  assert.match(adminSrc, /AdminProgramManager/);
+  assert.match(adminProgSrc, /cropSquareImageBlob/);
+  assert.match(adminProgSrc, /uploadBytesResumable/);
+
+  assert.match(storageRules, /match \/programs\/\{allPaths=\*\*\}/);
+  assert.match(firestoreRules, /match \/programs\/\{programId\}/);
+
+  const programViews = [
+    "src/components/Premium90DayChallenge.tsx",
+    "src/components/HomeWorkoutChallengeView.tsx",
+    "src/components/WomenConfidenceProgram.tsx",
+    "src/components/BellyFatShredView.tsx",
+    "src/components/LifestyleFitnessAcademy.tsx",
+    "src/components/CustomProgramDetailView.tsx"
+  ];
+  for (const file of programViews) {
+    const content = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+    assert.match(content, /ProgramHeroBanner/, `${file} integrates ProgramHeroBanner`);
+    assert.match(content, /setView\("challenges"\)/, `${file} wires Back to Challenges`);
+  }
+});
+
 

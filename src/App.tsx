@@ -65,6 +65,8 @@ const MyDigitalProductsView = lazyWithRetry(() => import("./components/pdf/MyDig
 const SettingsView = lazyWithRetry(() => import("./components/SettingsView"), "SettingsView");
 const ProfileView = lazyWithRetry(() => import("./components/ProfileView"), "ProfileView");
 const CardioView = lazyWithRetry(() => import("./components/CardioView"), "CardioView");
+const ChallengesHubView = lazyWithRetry(() => import("./components/ChallengesHubView"), "ChallengesHubView");
+const CustomProgramDetailView = lazyWithRetry(() => import("./components/CustomProgramDetailView"), "CustomProgramDetailView");
 
 
 
@@ -310,20 +312,7 @@ function FitnessAppContent() {
   React.useEffect(() => {
     if (!loading) {
       const PREMIUM_PROGRAMS: Record<string, string> = {
-        "home-workout-challenge": "180 Day Home Workout Challenge",
-        "180-day-challenge": "180 Day Home Workout Challenge",
-        "home-challenge": "180 Day Home Workout Challenge",
-        "women-confidence": "Women Confidence Program",
-        "belly-fat-shred": "Belly Fat Shred System",
-        "challenges": "Immortal 90-Day Challenge",
-        "immortal_90": "Immortal 90-Day Challenge",
-        "immortal-90": "Immortal 90-Day Challenge",
         "challenge-engine": "Challenge Engine Hub",
-        "90-day-immortal": "Immortal 90-Day Challenge",
-        "posture-vitality": "Posture Correction Challenge",
-        "posture_vitality": "Posture Correction Challenge",
-        "posture-challenge": "Posture Correction Challenge",
-        "posture-correction": "Posture Correction Challenge",
         "daily-plan": "My Daily Plan",
         "coach": "AI Fitness Coach",
         "dashboard": "Athlete Performance Desk",
@@ -496,21 +485,7 @@ function FitnessAppContent() {
     }
 
     const PREMIUM_PROGRAMS_MAP: Record<string, string> = {
-      "home-workout-challenge": "180 Day Home Workout Challenge",
-      "180-day-challenge": "180 Day Home Workout Challenge",
-      "home-challenge": "180 Day Home Workout Challenge",
-      "women-confidence": "Women Confidence Program (180 Days)",
-      "belly-fat-shred": "Belly Fat Shred System",
-      "challenges": "Immortal 90-Day Challenge",
-      "immortal_90": "Immortal 90-Day Challenge",
-      "immortal-90": "Immortal 90-Day Challenge",
       "challenge-engine": "Challenge Engine Hub",
-      "90-day-immortal": "Immortal 90-Day Challenge",
-      "90_day_immortal": "Immortal 90-Day Challenge",
-      "posture-vitality": "Posture Correction Challenge",
-      "posture_vitality": "Posture Correction Challenge",
-      "posture-challenge": "Posture Correction Challenge",
-      "posture-correction": "Posture Correction Challenge",
       "daily-plan": "My Daily Plan",
       "coach": "AI Fitness Coach",
       "dashboard": "Athlete Performance Desk",
@@ -791,7 +766,13 @@ function FitnessAppContent() {
               {currentView === "women-confidence" && (
                 <WomenConfidenceProgram />
               )}
-              {["challenges", "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90", "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture"].includes(currentView) && (
+              {currentView === "challenges" && (
+                <ChallengesHubView setView={handleSetView} />
+              )}
+              {currentView === "custom-program" && (
+                <CustomProgramDetailView setView={handleSetView} />
+              )}
+              {["immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90", "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture"].includes(currentView) && (
                 <FitnessChallenges initialChallengeId={currentView.includes("posture") ? "posture_vitality" : "immortal_90"} />
               )}
               {["challenge-engine", "workout-engine", "admin-challenge-engine"].includes(currentView) && (

@@ -13,6 +13,8 @@ export type AppView =
   | "nutrition"
   | "daily-plan"
   | "challenges"
+  | "immortal-90"
+  | "custom-program"
   | "community"
   | "weekly-reports"
   | "daily-habit-tracker"
@@ -60,6 +62,8 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   nutrition: "/nutrition",
   "daily-plan": "/daily-plan",
   challenges: "/challenges",
+  "immortal-90": "/immortal-90",
+  "custom-program": "/program-detail",
   community: "/community",
   "weekly-reports": "/weekly-reports",
   "daily-habit-tracker": "/daily-habit-tracker",
@@ -118,15 +122,16 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/premium/daily-plan": "daily-plan",
   "/challenges": "challenges",
   "/premium/challenges": "challenges",
-  "/immortal": "challenges",
-  "/immortal-90": "challenges",
-  "/immortal_90": "challenges",
-  "/90-day-immortal": "challenges",
-  "/premium/immortal": "challenges",
-  "/premium/immortal-90": "challenges",
-  "/challenge-engine": "challenges",
-  "/premium/challenge-engine": "challenges",
-  "/workout-engine": "challenges",
+  "/immortal": "immortal-90",
+  "/immortal-90": "immortal-90",
+  "/immortal_90": "immortal-90",
+  "/90-day-immortal": "immortal-90",
+  "/premium/immortal": "immortal-90",
+  "/premium/immortal-90": "immortal-90",
+  "/program-detail": "custom-program",
+  "/challenge-engine": "immortal-90",
+  "/premium/challenge-engine": "immortal-90",
+  "/workout-engine": "immortal-90",
   "/community": "community",
   "/premium/community": "community",
   "/weekly-reports": "weekly-reports",

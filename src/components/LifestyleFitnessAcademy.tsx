@@ -28,7 +28,9 @@ import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import UnassignedDayCard from "./UnassignedDayCard";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
-import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
+import { GymPageBackdrop } from "./GymBackgroundStage";
+import { ProgramHeroBanner } from "./ProgramHeroBanner";
+import { useProgramCatalog } from "../hooks/useProgramCatalog";
 
 // Define TypeScript structures for Lifestyle Academy
 interface ChallengeData {
@@ -720,57 +722,63 @@ export default function LifestyleFitnessAcademy() {
   const totalTasksCompleted = Object.values(progress).filter(Boolean).length;
   const calculatedProgressPercentage = Math.min(100, Math.round((totalTasksCompleted / (totalCoursesUnlocked * 8)) * 100)) || 0;
 
+  const { programs: catalogPrograms } = useProgramCatalog(false);
+  const academyCatalogEntry = catalogPrograms.find((p) => p.id === "lifestyle_academy");
+  const academyTitle = academyCatalogEntry?.title || "Programs & Academy";
+  const academyShortDesc =
+    academyCatalogEntry?.shortDescription ||
+    "Structured workout programs, training plans and fitness education.";
+  const academyHeroImage =
+    academyCatalogEntry?.heroImageUrl ||
+    academyCatalogEntry?.thumbnailUrl ||
+    "/assets/programs/programs-academy.jpg";
+
   return (
-    <div id="academy-root-container" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white">
+    <div id="academy-root-container" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-6 sm:space-y-8">
       <GymPageBackdrop />
-      
-      {/* 1. ACADEMY HERO HEADER */}
-      <div className="relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-br from-[#121216] via-black to-[#18181D] border border-neutral-800 text-white p-5 sm:p-8 lg:p-12 shadow-2xl mb-8 sm:mb-12 w-full max-w-full">
-        <GymHeroBackdrop
-          imageUrl="/images/lifestyle-academy-stretch.png"
-          alt="Lifestyle Fitness Academy Hero"
-          opacityClassName="opacity-35 mix-blend-luminosity"
-          overlayClassName="bg-[radial-gradient(ellipse_at_top_right,_rgba(229,57,53,0.22),_rgba(0,0,0,0.72)_70%)]"
-        />
-        <div className="relative z-10 max-w-2xl text-left space-y-3 sm:space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#E53935]/15 border border-[#E53935]/35 rounded-full text-[11px] sm:text-xs font-black uppercase tracking-wider text-[#FF8A80]">
-            <Sparkle className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#E53935] text-[#E53935]" />
-            LIFESTYLE FITNESS ACADEMY
+
+      {/* 1. CLEAN UNOBSTRUCTED PROGRAM HERO BANNER */}
+      <ProgramHeroBanner
+        title={academyTitle}
+        shortDescription={academyShortDesc}
+        heroImageUrl={academyHeroImage}
+        fallbackImageUrl="/assets/programs/programs-academy.jpg"
+        duration={academyCatalogEntry?.duration || "12 Weeks"}
+        difficulty={academyCatalogEntry?.difficulty || "All Levels"}
+        isPremium={Boolean(academyCatalogEntry?.isPremium)}
+        enrolled={Boolean(programProgress?.lifestyle_academy?.enrolled || totalTasksCompleted > 0)}
+        currentDay={programProgress?.lifestyle_academy?.currentDay || 1}
+        progressPercent={calculatedProgressPercentage}
+        onBackToChallenges={() => setView("challenges")}
+        onPrimaryCta={() => {
+          if (activeChallenge) {
+            scrollToGifPlayer("academy-workout-stage");
+          } else {
+            handleChallengeClick(LIFESTYLE_CHALLENGES[0]);
+          }
+        }}
+        primaryCtaLabel={activeChallenge ? "Resume Active Course" : "Start Academy Track"}
+      />
+
+      {/* Compact Academy Score & Cloud Sync Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-white dark:bg-[#141414] border border-black/10 dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
+          <Trophy className="w-5 h-5 text-[#D4AF37] shrink-0" />
+          <div>
+            <span className="block text-[10px] text-[#666666] dark:text-neutral-400 font-bold uppercase tracking-wider">Academy Score</span>
+            <span className="text-sm sm:text-base font-black text-[#171717] dark:text-white">{totalTasksCompleted} Completed Actions</span>
           </div>
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight sm:leading-none uppercase">
-            RECLAIM YOUR <br className="hidden sm:inline" />
-            <span className="text-[#D4AF37]"> POSTURE & VITALITY</span>
-          </h1>
-          <p className="text-xs sm:text-base text-neutral-300 font-medium leading-relaxed">
-            Modern lifestyles build posture problems, slow down metabolic fires, and deteriorate strength. Explore our premium science-backed courses designed by Coach Alex to solve real-world problems.
-          </p>
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2">
-            <div className="bg-[#18181D] border border-neutral-800 rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3 flex items-center gap-3 w-full sm:w-auto">
-              <Trophy className="w-5 h-5 text-[#D4AF37] shrink-0" />
-              <div>
-                <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">ACADEMY SCORE</span>
-                <span className="text-sm sm:text-base font-black text-white">{totalTasksCompleted} Completed Actions</span>
-              </div>
-            </div>
-            <div className="bg-[#18181D] border border-neutral-800 rounded-2xl px-4 sm:px-5 py-2.5 sm:py-3 flex items-center gap-3 w-full sm:w-auto">
-              <Flame className="w-5 h-5 text-[#E53935] animate-pulse shrink-0" />
-              <div>
-                <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">CONSISTENCY STREAK</span>
-                <span className="text-sm sm:text-base font-black text-white">{streak} Habits Kept</span>
-              </div>
-            </div>
-            <CloudSyncStatusBadge compact />
-            {!activeChallenge && (
-              <button
-                type="button"
-                onClick={() => handleChallengeClick(LIFESTYLE_CHALLENGES[0])}
-                className="px-5 py-3 bg-[#E53935] hover:bg-[#C62828] text-white rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#E53935]/25 cursor-pointer transition"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>Start Workout</span>
-              </button>
-            )}
+        </div>
+        <div className="bg-white dark:bg-[#141414] border border-black/10 dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
+          <Flame className="w-5 h-5 text-[#E10600] shrink-0" />
+          <div>
+            <span className="block text-[10px] text-[#666666] dark:text-neutral-400 font-bold uppercase tracking-wider">Consistency Streak</span>
+            <span className="text-sm sm:text-base font-black text-[#171717] dark:text-white">{streak} Habits Kept</span>
           </div>
+        </div>
+        <div className="bg-white dark:bg-[#141414] border border-black/10 dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400">Sync Status</span>
+          <CloudSyncStatusBadge compact />
         </div>
       </div>
 

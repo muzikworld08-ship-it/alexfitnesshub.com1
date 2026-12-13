@@ -42,7 +42,9 @@ import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
 import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
-import { GymPageBackdrop, GymHeroBackdrop } from "./GymBackgroundStage";
+import { GymPageBackdrop } from "./GymBackgroundStage";
+import { ProgramHeroBanner } from "./ProgramHeroBanner";
+import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
@@ -305,6 +307,10 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   } = useApp();
   const isPremiumUser = user?.subscriptionStatus === "premium" || user?.role === "admin";
   const effectiveChallenges = allChallenges && allChallenges.length > 0 ? allChallenges : PREMIUM_CHALLENGES;
+  const { programs: catalogPrograms } = useProgramCatalog(false);
+  const heroCatalogEntry = catalogPrograms.find(
+    (p) => p.id === (initialChallengeId === "posture_vitality" ? "lifestyle_academy" : "immortal_90")
+  );
 
   const [activeSubTab, setActiveSubTab] = useState<"workout" | "analytics" | "badges" | "measurements" | "certificate">("workout");
   const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(() => {
@@ -1157,27 +1163,40 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     <div id="premium_90_day_root" className="min-h-screen bg-transparent text-[#171717] dark:text-white font-sans pb-16 overflow-x-hidden">
       <GymPageBackdrop />
 
-      {/* 1. Header Banner with Premium Hero Photo */}
-      <div className="relative overflow-hidden bg-[#121216] text-white py-20 px-6 sm:px-12 text-center shadow-2xl rounded-3xl mx-4 mt-6 border border-neutral-800">
-        <GymHeroBackdrop
-          imageUrl="/images/hero-athlete-shred.png"
-          alt="Immortal 90-Day Challenge Hero"
-          opacityClassName="opacity-55"
-          overlayClassName="bg-gradient-to-b from-black/55 via-black/45 to-black/75"
+      {/* 1. Unobstructed Program Hero Banner */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-5 sm:pt-6">
+        <ProgramHeroBanner
+          title={heroCatalogEntry?.title || "Immortal 90-Day Challenge"}
+          shortDescription={
+            heroCatalogEntry?.shortDescription ||
+            "Flagship 90-day hypertrophy, strength and performance challenge."
+          }
+          heroImageUrl={heroCatalogEntry?.heroImageUrl || "/assets/programs/immortal-90-day.jpg"}
+          fallbackImageUrl="/assets/programs/immortal-90-day.jpg"
+          duration={heroCatalogEntry?.duration || "90 Days"}
+          difficulty={heroCatalogEntry?.difficulty || "All Levels"}
+          isPremium={heroCatalogEntry?.isPremium ?? true}
+          enrolled={Boolean(dbState?.onboarding)}
+          currentDay={dbState?.currentDay || 1}
+          progressPercent={overallProgressPercentage}
+          onBackToChallenges={() => setView("challenges")}
+          onPrimaryCta={() => {
+            if (!user) {
+              setView("login");
+              return;
+            }
+            if (!isPremiumUser) {
+              setView("pricing");
+              return;
+            }
+            if (!dbState || !dbState.onboarding) {
+              document.getElementById("p90-onboarding-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              return;
+            }
+            setActiveSubTab("workout");
+            scrollToGifPlayer("p90-gif-player-stage");
+          }}
         />
-        
-        <div className="max-w-4xl mx-auto space-y-4 relative z-10 bg-black/80 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-neutral-800 shadow-2xl">
-          <div className="inline-flex items-center gap-2 bg-[#18181D] px-3.5 py-1.5 rounded-full border border-[#D4AF37]/30 text-xs font-black uppercase tracking-widest text-[#D4AF37] shadow-md">
-            <Crown className="w-4 h-4 text-[#D4AF37] shrink-0" />
-            <span>AlexFitnessHub Premium Flagship</span>
-          </div>
-          <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight leading-tight text-white">
-            Immortal 90-Day Challenge Hub
-          </h1>
-          <p className="text-neutral-300 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed font-semibold">
-            Unlock your physical limits with a fully automated, personalized Personal Trainer engine. Dynamically generated progressive overloads updated every day for 90 days.
-          </p>
-        </div>
       </div>
 
       {/* FREE USER EXPERIENCE */}
@@ -1369,7 +1388,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
               <p className="text-sm font-bold text-[#444444] dark:text-neutral-300">Loading your training plan...</p>
             </div>
           ) : !dbState || !dbState.onboarding ? (
-            <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-md dark:shadow-xl text-left space-y-8">
+            <div id="p90-onboarding-section" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-md dark:shadow-xl text-left space-y-8">
               <div>
                 <span className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono font-black uppercase tracking-widest">Enrollment Protocol</span>
                 <h2 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white uppercase mt-1">
@@ -1522,13 +1541,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Target className="w-8 h-8" /></div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Enrolled Challenge</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowSwitchChallengeModal(true)}
-                      className="text-[10px] font-bold text-[#9A7B1C] dark:text-[#D4AF37] hover:text-[#7B6012] dark:hover:text-[#F4D06F] underline cursor-pointer z-10"
-                    >
-                      Change
-                    </button>
                   </div>
                   <p className="text-sm font-black text-[#171717] dark:text-white mt-2 uppercase truncate leading-tight">{activeChallengeName}</p>
                   <p className="text-xs text-[#E53935] font-bold mt-1">Day {dbState.currentDay} of 90</p>
@@ -1614,28 +1626,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   <CloudSyncStatusBadge compact />
                 </div>
               </div>
-
-              {/* Optional Flagship Switch Banner */}
-              {dbState.challengeId !== "immortal_90" && (
-                <div className="bg-white dark:bg-[#121216] border border-[#E53935]/35 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-left shadow-xs dark:shadow-none">
-                  <div>
-                    <div className="text-xs font-black uppercase text-[#E53935] flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4" />
-                      Immortal 90 Day Flagship Challenge
-                    </div>
-                    <p className="text-xs text-[#555555] dark:text-neutral-400 mt-0.5">
-                      You are currently on <span className="font-bold text-[#171717] dark:text-white">{activeChallengeName}</span>. Switch to the Flagship Immortal 90 Day protocol targeting Chest, Triceps, Back, Biceps, Legs, Shoulders, Abs, Forearms, Neck &amp; 5-10 KM Cardio.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchChallenge("immortal_90")}
-                    className="min-h-[44px] bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase px-4 py-2 rounded-xl transition-all shadow-sm shrink-0 cursor-pointer"
-                  >
-                    Switch to Immortal 90
-                  </button>
-                </div>
-              )}
 
               {/* Sub tabs Bar */}
               <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-xl p-1.5 flex flex-wrap gap-2 shadow-sm dark:shadow-lg">
@@ -2714,54 +2704,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
         </div>
       )}
 
-      {/* Switch Challenge Modal */}
-      {showSwitchChallengeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
-          <div className="bg-white dark:bg-[#121216] rounded-3xl p-6 max-w-2xl w-full border border-[#E5E5E5] dark:border-neutral-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-left">
-            <div className="flex items-center justify-between border-b border-[#E5E5E5] dark:border-neutral-800 pb-3">
-              <div>
-                <h3 className="text-lg font-black uppercase text-[#171717] dark:text-white">Switch 90-Day Challenge</h3>
-                <p className="text-xs text-[#555555] dark:text-neutral-400">Your current day progress, streak, and logged PRs will be preserved.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSwitchChallengeModal(false)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center p-1.5 rounded-lg text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              {PREMIUM_CHALLENGES.map((ch) => {
-                const isCurrent = dbState?.challengeId === ch.id;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => handleSwitchChallenge(ch.id)}
-                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                      isCurrent
-                        ? "bg-[#E53935]/10 border-[#E53935] ring-2 ring-[#E53935]/20"
-                        : "bg-[#F7F7F7] dark:bg-[#18181D] hover:border-neutral-400 dark:hover:border-neutral-600 border-[#E5E5E5] dark:border-neutral-800"
-                    }`}
-                  >
-                    <div>
-                      <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] border border-[#E53935]/30">
-                        {ch.category}
-                      </span>
-                      <h4 className="font-extrabold text-sm text-[#171717] dark:text-white mt-1.5">{ch.title}</h4>
-                      <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2 mt-1">{ch.description}</p>
-                    </div>
-                    <span className={`text-xs font-black uppercase ${isCurrent ? "text-[#E53935]" : "text-[#9A7B1C] dark:text-[#D4AF37]"}`}>
-                      {isCurrent ? "Active Challenge" : "Select Challenge →"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Isolated Program View — Cross-program switchers removed cleanly */}
 
       {/* Celebratory Completion Modal */}
       {celebrationModalData && (

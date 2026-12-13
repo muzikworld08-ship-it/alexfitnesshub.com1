@@ -20,6 +20,7 @@ export default function Logo({
   variant = "auto",
   showFullEmblemOnly = false,
 }: LogoProps) {
+  const [imgError, setImgError] = React.useState(false);
   const sizeClasses = {
     sm: {
       badge: "w-9 h-9 sm:w-10 sm:h-10 p-0.5 rounded-xl",
@@ -58,18 +59,35 @@ export default function Logo({
         ? "text-[#171717]"
         : "text-[#171717] dark:text-white";
 
+  const FallbackEmblem = ({ className: iconCls }: { className?: string }) => (
+    <svg
+      viewBox="0 0 64 64"
+      className={iconCls || "w-full h-full"}
+      aria-label="ALEXFITNESSHUB Emblem"
+    >
+      <rect width="64" height="64" rx="14" fill="#0A0A0A" />
+      <path d="M14 48L26 16H33L45 48H38.5L35.8 40.5H23.2L20.5 48H14ZM25.2 35H33.8L29.5 22.8L25.2 35Z" fill="#FFFFFF" />
+      <path d="M40 16H51V21.5H45.5V29.5H50.5V35H45.5V48H40V16Z" fill="#E10600" />
+    </svg>
+  );
+
   if (showFullEmblemOnly) {
     return (
       <div
         className={`inline-flex items-center justify-center rounded-2xl bg-[#0A0A0A] border border-[#E10600]/35 p-1.5 shadow-sm select-none shrink-0 ${className}`}
       >
-        <img
-          src={OFFICIAL_LOGO_URL}
-          alt="ALEXFITNESSHUB Official Logo"
-          loading="eager"
-          decoding="async"
-          className={`${sizeClasses.fullImg} max-w-[120px] object-contain block rounded-xl`}
-        />
+        {imgError ? (
+          <FallbackEmblem className={`${sizeClasses.fullImg} max-w-[120px] rounded-xl`} />
+        ) : (
+          <img
+            src={OFFICIAL_LOGO_URL}
+            alt="ALEXFITNESSHUB Official Logo"
+            loading="eager"
+            decoding="async"
+            onError={() => setImgError(true)}
+            className={`${sizeClasses.fullImg} max-w-[120px] object-contain block rounded-xl`}
+          />
+        )}
       </div>
     );
   }
@@ -79,13 +97,18 @@ export default function Logo({
       <div
         className={`${sizeClasses.badge} bg-[#0A0A0A] border border-[#E10600]/45 shadow-sm flex items-center justify-center overflow-hidden shrink-0`}
       >
-        <img
-          src={OFFICIAL_LOGO_URL}
-          alt="ALEXFITNESSHUB Logo"
-          loading="eager"
-          decoding="async"
-          className="w-full h-full object-contain block"
-        />
+        {imgError ? (
+          <FallbackEmblem className="w-full h-full rounded-lg" />
+        ) : (
+          <img
+            src={OFFICIAL_LOGO_URL}
+            alt="ALEXFITNESSHUB Logo"
+            loading="eager"
+            decoding="async"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-contain block"
+          />
+        )}
       </div>
 
       {showText && (

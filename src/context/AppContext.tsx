@@ -82,10 +82,10 @@ import { sanitizeFormInstructions } from "../utils/formInstructions";
 export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
   "90_day_immortal": {
     programId: "90_day_immortal",
-    programTitle: "90 Days Immortal Challenge",
+    programTitle: "Immortal 90-Day Challenge",
     category: "Elite Transformation",
-    imageUrl: "https://raw.githubusercontent.com/muzikworld08-ship-it/image/refs/heads/main/Gemini_Generated_Image_mufztbmufztbmufz%20(1).jfif",
-    viewName: "challenges",
+    imageUrl: "/assets/programs/immortal-90-day.jpg",
+    viewName: "immortal-90",
     enrolled: false,
     hasJoined: false,
     enrolledByUser: false,
@@ -102,9 +102,9 @@ export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
   },
   "belly_fat_shred": {
     programId: "belly_fat_shred",
-    programTitle: "Belly Fat Shred Transformation",
-    category: "Fat Loss & Midsection",
-    imageUrl: "https://raw.githubusercontent.com/muzikworld08-ship-it/image/refs/heads/main/Gemini_Generated_Image_7ipmfi7ipmfi7ipm.jfif",
+    programTitle: "Belly Fat Shred System",
+    category: "Core & Conditioning",
+    imageUrl: "/assets/programs/belly-fat-shred.jpg",
     viewName: "belly-fat-shred",
     enrolled: false,
     hasJoined: false,
@@ -117,14 +117,14 @@ export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
     lastStoppedWorkoutId: "bf-w1-d1-ex1",
     lastStoppedAt: new Date().toISOString(),
     completedWorkoutIds: [],
-    totalWorkouts: 20,
+    totalWorkouts: 150,
     progressPercent: 0
   },
   "lifestyle_academy": {
     programId: "lifestyle_academy",
-    programTitle: "Lifestyle Fitness Academy",
-    category: "Athletic Longevity & Posture",
-    imageUrl: "https://raw.githubusercontent.com/muzikworld08-ship-it/image/refs/heads/main/Gemini_Generated_Image_i9962i9962i9962i.jfif",
+    programTitle: "Programs & Academy",
+    category: "Education & Technique",
+    imageUrl: "/assets/programs/programs-academy.jpg",
     viewName: "lifestyle-academy",
     enrolled: false,
     hasJoined: false,
@@ -137,14 +137,14 @@ export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
     lastStoppedWorkoutId: "lfa-d1-ex1",
     lastStoppedAt: new Date().toISOString(),
     completedWorkoutIds: [],
-    totalWorkouts: 12,
+    totalWorkouts: 84,
     progressPercent: 0
   },
   "women_confidence": {
     programId: "women_confidence",
     programTitle: "Women Confidence Program",
-    category: "180-Day Transformation & Strength",
-    imageUrl: "https://raw.githubusercontent.com/muzikworld08-ship-it/image/refs/heads/main/Gemini_Generated_Image_asozeoasozeoasoz.jfif",
+    category: "Strength & Tone",
+    imageUrl: "/assets/programs/women-confidence.jpg",
     viewName: "women-confidence",
     enrolled: false,
     hasJoined: false,
@@ -162,9 +162,9 @@ export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
   },
   "home_180": {
     programId: "home_180",
-    programTitle: "180 Days Home Workout Challenge",
-    category: "No-Equipment Calisthenics",
-    imageUrl: "https://raw.githubusercontent.com/muzikworld08-ship-it/image/refs/heads/main/Gemini_Generated_Image_mufztbmufztbmufz%20(1).jfif",
+    programTitle: "180 Day Home Workout Challenge",
+    category: "Home Bodyweight",
+    imageUrl: "/assets/programs/home-workout-180-day.jpg",
     viewName: "home-workout-challenge",
     enrolled: false,
     hasJoined: false,
@@ -184,7 +184,7 @@ export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
     programId: "posture_vitality",
     programTitle: "Posture Correction Challenge",
     category: "Biomechanics & Decompression",
-    imageUrl: "https://raw.githubusercontent.com/muzikworld08-ship-it/image/refs/heads/main/Gemini_Generated_Image_i9962i9962i9962i.jfif",
+    imageUrl: "/assets/programs/programs-academy.jpg",
     viewName: "posture-vitality",
     enrolled: false,
     hasJoined: false,
@@ -2643,7 +2643,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         programId,
         programTitle: details?.programTitle || programId.replace(/_/g, " ").toUpperCase(),
         category: details?.category || "Fitness Program",
-        imageUrl: details?.imageUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80",
+        imageUrl: details?.imageUrl || "/assets/programs/immortal-90-day.jpg",
         viewName: details?.viewName || "challenges",
         enrolled: true,
         hasJoined: true,
@@ -2735,7 +2735,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         programId,
         programTitle: extra?.programTitle || programId.replace(/_/g, " ").toUpperCase(),
         category: extra?.category || "Fitness Program",
-        imageUrl: extra?.imageUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80",
+        imageUrl: extra?.imageUrl || "/assets/programs/immortal-90-day.jpg",
         viewName: extra?.viewName || "challenges",
         enrolled: true,
         hasJoined: true,
@@ -2834,9 +2834,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (item.viewName) {
-      setView(item.viewName);
+      setView(item.viewName === "challenges" && (programId === "90_day_immortal" || programId === "immortal_90") ? "immortal-90" : item.viewName);
     } else if (programId === "90_day_immortal" || programId === "immortal_90") {
-      setView("challenges");
+      setView("immortal-90");
     } else if (programId === "women_confidence") {
       setView("women-confidence");
     } else if (programId === "belly_fat_shred") {

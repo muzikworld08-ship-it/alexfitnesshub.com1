@@ -69,6 +69,12 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // Canonical Challenge & Program Thumbnails / Hero Banners (Admin-managed)
+    match /programs/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && (request.resource == null || isValidImageOrVideoPayload());
+    }
+
     // Store product photography & downloadable PDF assets (Admin-managed)
     match /products/{allPaths=**} {
       allow read: if true;

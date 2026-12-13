@@ -26,6 +26,7 @@ export const AppLoader: React.FC<AppLoaderProps> = ({
 }) => {
   const [shouldRender, setShouldRender] = useState(visible);
   const [isFadingOut, setIsFadingOut] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const shownAtRef = useRef<number>(visible ? Date.now() : 0);
 
   useEffect(() => {
@@ -132,13 +133,22 @@ export const AppLoader: React.FC<AppLoaderProps> = ({
 
         {/* Official ALEXFITNESSHUB Logo (max-width 120px, aspect preserved, subtle 0.92 -> 1 bounce) */}
         <div className="afh-loader-logo-bounce relative z-10 w-[120px] max-w-[120px] h-[120px] rounded-full bg-[#0A0A0A] border border-[#303030]/80 flex items-center justify-center p-1.5 overflow-hidden shadow-[0_0_32px_rgba(225,6,0,0.28)]">
-          <img
-            src={OFFICIAL_LOGO_URL}
-            alt="ALEXFITNESSHUB"
-            loading="eager"
-            decoding="async"
-            className="w-full h-full max-w-[120px] object-contain block rounded-full"
-          />
+          {imgError ? (
+            <svg viewBox="0 0 64 64" className="w-20 h-20 rounded-full" aria-label="ALEXFITNESSHUB">
+              <rect width="64" height="64" rx="32" fill="#0A0A0A" />
+              <path d="M14 48L26 16H33L45 48H38.5L35.8 40.5H23.2L20.5 48H14ZM25.2 35H33.8L29.5 22.8L25.2 35Z" fill="#FFFFFF" />
+              <path d="M40 16H51V21.5H45.5V29.5H50.5V35H45.5V48H40V16Z" fill="#E10600" />
+            </svg>
+          ) : (
+            <img
+              src={OFFICIAL_LOGO_URL}
+              alt="ALEXFITNESSHUB"
+              loading="eager"
+              decoding="async"
+              onError={() => setImgError(true)}
+              className="w-full h-full max-w-[120px] object-contain block rounded-full"
+            />
+          )}
         </div>
       </div>
 

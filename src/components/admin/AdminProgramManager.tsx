@@ -1,0 +1,1187 @@
+import React, { useMemo, useState } from "react";
+import { doc, deleteDoc } from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import {
+  AlertCircle,
+  ArrowUpDown,
+  Calendar,
+  CheckCircle2,
+  Crown,
+  Dumbbell,
+  Edit3,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  Plus,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Upload,
+  X,
+} from "lucide-react";
+import { db, safeFirestoreSetDocWithResult, storage } from "../../lib/firebase";
+import { useProgramCatalog } from "../../hooks/useProgramCatalog";
+import { ProgramCatalogEntry } from "../../constants/programCatalog";
+import { ProgramThumbnailImage } from "../ProgramThumbnailImage";
+
+interface AdminProgramManagerProps {
+  onEditSchedule?: (programId: string) => void;
+}
+
+interface CustomWorkoutDraft {
+  id: string;
+  dayNumber: number;
+  title: string;
+  focus: string;
+  duration: string;
+  notes: string;
+}
+
+interface ProgramFormDraft {
+  id: string;
+  title: string;
+  shortDescription: string;
+  description: string;
+  duration: string;
+  totalDays: number;
+  difficulty: string;
+  category: string;
+  isPremium: boolean;
+  published: boolean;
+  sortOrder: number;
+  thumbnailUrl: string;
+  heroImageUrl: string;
+  routeView: string;
+  isCoreFlagship: boolean;
+  customWorkouts: CustomWorkoutDraft[];
+}
+
+function slugifyProgramId(value: string): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+}
+
+async function cropSquareImageBlob(file: File, targetSize = 640): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const minSide = Math.min(img.width, img.height);
+        const sx = Math.max(0, Math.floor((img.width - minSide) / 2));
+        const sy = Math.max(0, Math.floor((img.height - minSide) / 2));
+        const canvas = document.createElement("canvas");
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("Canvas context unavailable"));
+          return;
+        }
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (blob) {
+              resolve(blob);
+            } else {
+              reject(new Error("Failed to encode cropped square image"));
+            }
+          },
+          "image/jpeg",
+          0.9
+        );
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not decode selected image"));
+    };
+    img.src = objectUrl;
+  });
+}
+
+function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
+  return {
+    id: entry.id,
+    title: entry.title,
+    shortDescription: entry.shortDescription,
+    description: entry.description,
+    duration: entry.duration,
+    totalDays: entry.totalDays || 30,
+    difficulty: entry.difficulty || "All Levels",
+    category: entry.category || "Fitness Program",
+    isPremium: Boolean(entry.isPremium),
+    published: entry.published !== false,
+    sortOrder: typeof entry.sortOrder === "number" ? entry.sortOrder : 10,
+    thumbnailUrl: entry.thumbnailUrl || "/assets/programs/programs-academy.jpg",
+    heroImageUrl: entry.heroImageUrl || entry.thumbnailUrl || "/assets/programs/programs-academy.jpg",
+    routeView: entry.routeView || `custom-program:${entry.id}`,
+    isCoreFlagship: Boolean(entry.isCoreFlagship),
+    customWorkouts: Array.isArray(entry.customWorkouts)
+      ? entry.customWorkouts.map((w: any, idx: number) => ({
+          id: String(w.id || `${entry.id}_day_${idx + 1}`),
+          dayNumber: Number(w.dayNumber || idx + 1),
+          title: String(w.title || w.name || `Day ${idx + 1} Session`),
+          focus: String(w.focus || entry.category || "Full Body"),
+          duration: String(w.duration || "35 min"),
+          notes: String(w.notes || w.description || ""),
+        }))
+      : [],
+  };
+}
+
+export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEditSchedule }) => {
+  const { allProgramsIncludingHidden, loading, error, retry } = useProgramCatalog(true);
+
+  const [editingDraft, setEditingDraft] = useState<ProgramFormDraft | null>(null);
+  const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [autoSquareCrop, setAutoSquareCrop] = useState(true);
+  const [uploadingSlot, setUploadingSlot] = useState<"thumbnail" | "hero" | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const nextDefaultOrder = useMemo(
+    () => allProgramsIncludingHidden.reduce((max, p) => Math.max(max, p.sortOrder || 0), 0) + 1,
+    [allProgramsIncludingHidden]
+  );
+
+  const openNewProgramForm = () => {
+    setFeedback(null);
+    setIsCreatingNew(true);
+    setEditingDraft({
+      id: "",
+      title: "",
+      shortDescription: "",
+      description: "",
+      duration: "30 Days",
+      totalDays: 30,
+      difficulty: "All Levels",
+      category: "Custom Challenge",
+      isPremium: false,
+      published: true,
+      sortOrder: nextDefaultOrder,
+      thumbnailUrl: "/assets/programs/programs-academy.jpg",
+      heroImageUrl: "/assets/programs/programs-academy.jpg",
+      routeView: "",
+      isCoreFlagship: false,
+      customWorkouts: [
+        {
+          id: `day_1_${Date.now()}`,
+          dayNumber: 1,
+          title: "Day 1: Foundation Conditioning",
+          focus: "Full Body",
+          duration: "35 min",
+          notes: "Focus on clean form and steady pacing.",
+        },
+      ],
+    });
+  };
+
+  const openEditProgramForm = (entry: ProgramCatalogEntry) => {
+    setFeedback(null);
+    setIsCreatingNew(false);
+    setEditingDraft(toDraft(entry));
+  };
+
+  const handleImageUpload = async (
+    slot: "thumbnail" | "hero",
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !editingDraft) return;
+
+    if (!storage) {
+      setFeedback({
+        type: "error",
+        text: "Firebase Storage is not initialized. Check Firebase configuration or paste an asset URL.",
+      });
+      return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      setFeedback({ type: "error", text: "Image exceeds 15 MB limit. Please pick a compressed image." });
+      return;
+    }
+
+    const effectiveId =
+      editingDraft.id.trim() || slugifyProgramId(editingDraft.title) || `program_${Date.now()}`;
+
+    setFeedback(null);
+    setUploadingSlot(slot);
+    setUploadProgress(5);
+
+    try {
+      let uploadPayload: Blob | File = file;
+      let extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      let contentType = file.type || "image/jpeg";
+
+      if (slot === "thumbnail" && autoSquareCrop && file.type.startsWith("image/") && file.type !== "image/gif") {
+        try {
+          uploadPayload = await cropSquareImageBlob(file, 640);
+          extension = "jpg";
+          contentType = "image/jpeg";
+        } catch (cropErr) {
+          console.warn("[AdminProgramManager] Square crop fallback to original image:", cropErr);
+        }
+      }
+
+      const storagePath = `programs/${effectiveId}/${slot}_${Date.now()}.${extension}`;
+      const storageRef = ref(storage, storagePath);
+      const task = uploadBytesResumable(storageRef, uploadPayload, { contentType });
+
+      const downloadUrl = await new Promise<string>((resolve, reject) => {
+        task.on(
+          "state_changed",
+          (snap) => {
+            const pct = Math.round((snap.bytesTransferred / Math.max(snap.totalBytes, 1)) * 100);
+            setUploadProgress(pct);
+          },
+          (err) => reject(err),
+          async () => {
+            try {
+              const url = await getDownloadURL(task.snapshot.ref);
+              resolve(url);
+            } catch (urlErr) {
+              reject(urlErr);
+            }
+          }
+        );
+      });
+
+      setEditingDraft((prev) => {
+        if (!prev) return prev;
+        const resolvedId = prev.id.trim() || effectiveId;
+        if (slot === "thumbnail") {
+          return {
+            ...prev,
+            id: resolvedId,
+            thumbnailUrl: downloadUrl,
+            heroImageUrl:
+              prev.heroImageUrl === "/assets/programs/programs-academy.jpg"
+                ? downloadUrl
+                : prev.heroImageUrl,
+          };
+        }
+        return {
+          ...prev,
+          id: resolvedId,
+          heroImageUrl: downloadUrl,
+        };
+      });
+
+      setFeedback({
+        type: "success",
+        text: `${slot === "thumbnail" ? "1:1 Thumbnail" : "Hero Banner"} uploaded to Firebase Storage.`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        text: err?.message || "Failed to upload image to Firebase Storage. Verify Storage rules and try again.",
+      });
+    } finally {
+      setUploadingSlot(null);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleSaveProgram = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDraft) return;
+    if (!db) {
+      setFeedback({ type: "error", text: "Cloud Firestore is unavailable." });
+      return;
+    }
+
+    const cleanTitle = editingDraft.title.trim();
+    if (!cleanTitle) {
+      setFeedback({ type: "error", text: "Program title is required." });
+      return;
+    }
+
+    const cleanId = editingDraft.id.trim() || slugifyProgramId(cleanTitle);
+    if (!cleanId) {
+      setFeedback({ type: "error", text: "Program ID could not be derived from title." });
+      return;
+    }
+
+    setSaving(true);
+    setFeedback(null);
+
+    try {
+      const nowIso = new Date().toISOString();
+      const routeView = editingDraft.isCoreFlagship
+        ? editingDraft.routeView
+        : `custom-program:${cleanId}`;
+
+      const payload: Record<string, any> = {
+        id: cleanId,
+        programId: cleanId,
+        title: cleanTitle,
+        shortDescription:
+          editingDraft.shortDescription.trim() ||
+          editingDraft.description.trim() ||
+          "Structured fitness training challenge.",
+        description:
+          editingDraft.description.trim() ||
+          editingDraft.shortDescription.trim() ||
+          "Structured fitness training challenge.",
+        duration: editingDraft.duration.trim() || `${Math.max(1, editingDraft.totalDays || 30)} Days`,
+        totalDays: Math.max(1, Number(editingDraft.totalDays) || 30),
+        difficulty: editingDraft.difficulty.trim() || "All Levels",
+        category: editingDraft.category.trim() || "Custom Challenge",
+        isPremium: Boolean(editingDraft.isPremium),
+        published: Boolean(editingDraft.published),
+        sortOrder: Number(editingDraft.sortOrder) || 10,
+        thumbnailUrl: editingDraft.thumbnailUrl.trim() || "/assets/programs/programs-academy.jpg",
+        heroImageUrl:
+          editingDraft.heroImageUrl.trim() ||
+          editingDraft.thumbnailUrl.trim() ||
+          "/assets/programs/programs-academy.jpg",
+        routeView,
+        isCoreFlagship: Boolean(editingDraft.isCoreFlagship),
+        updatedAt: nowIso,
+      };
+
+      if (!editingDraft.isCoreFlagship) {
+        payload.customWorkouts = editingDraft.customWorkouts.map((w, idx) => ({
+          id: w.id || `${cleanId}_day_${idx + 1}`,
+          dayNumber: Number(w.dayNumber || idx + 1),
+          title: w.title.trim() || `Day ${idx + 1} Session`,
+          focus: w.focus.trim() || editingDraft.category || "Full Body",
+          duration: w.duration.trim() || "35 min",
+          notes: w.notes.trim(),
+        }));
+      }
+
+      const programResult = await safeFirestoreSetDocWithResult(
+        doc(db, "programs", cleanId),
+        payload,
+        { merge: true },
+        true
+      );
+
+      if (!programResult.ok) {
+        throw new Error(programResult.error || "Could not save program to Cloud Firestore.");
+      }
+
+      // Keep secondary challenges mirror aligned for legacy listeners
+      await safeFirestoreSetDocWithResult(
+        doc(db, "challenges", cleanId),
+        {
+          id: cleanId,
+          title: payload.title,
+          shortDescription: payload.shortDescription,
+          description: payload.description,
+          duration: payload.duration,
+          totalDays: payload.totalDays,
+          difficulty: payload.difficulty,
+          category: payload.category,
+          isPremium: payload.isPremium,
+          published: payload.published,
+          sortOrder: payload.sortOrder,
+          thumbnailUrl: payload.thumbnailUrl,
+          heroImageUrl: payload.heroImageUrl,
+          updatedAt: nowIso,
+        },
+        { merge: true },
+        true
+      );
+
+      setFeedback({
+        type: "success",
+        text: `Saved "${cleanTitle}" cleanly to Cloud Firestore.`,
+      });
+      setEditingDraft(null);
+      setIsCreatingNew(false);
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        text: err?.message || "Failed to persist program changes. Check admin permissions and retry.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTogglePublished = async (entry: ProgramCatalogEntry) => {
+    if (!db) return;
+    setTogglingId(entry.id);
+    setFeedback(null);
+    try {
+      const nextPublished = entry.published === false;
+      const res = await safeFirestoreSetDocWithResult(
+        doc(db, "programs", entry.id),
+        {
+          id: entry.id,
+          programId: entry.programId,
+          title: entry.title,
+          published: nextPublished,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true },
+        true
+      );
+      if (!res.ok) {
+        throw new Error(res.error || "Failed to update visibility status.");
+      }
+      setFeedback({
+        type: "success",
+        text: `"${entry.title}" is now ${nextPublished ? "Published" : "Hidden"} in Challenges Hub.`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        text: err?.message || "Could not update publish status.",
+      });
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleDeleteCustomProgram = async (entry: ProgramCatalogEntry) => {
+    if (!db || entry.isCoreFlagship) return;
+    setDeletingId(entry.id);
+    setFeedback(null);
+    try {
+      await deleteDoc(doc(db, "programs", entry.id));
+      await deleteDoc(doc(db, "challenges", entry.id)).catch(() => {});
+      setConfirmDeleteId(null);
+      setFeedback({
+        type: "success",
+        text: `Deleted custom challenge "${entry.title}".`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        text: err?.message || "Could not delete program document.",
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Toolbar */}
+      <div className="p-5 sm:p-6 bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-[#E10600]">
+            <Trophy className="w-3.5 h-3.5" />
+            <span>Challenges Hub Catalog & Artworks</span>
+          </div>
+          <h2 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white tracking-tight mt-0.5">
+            Programs &amp; Challenges Manager
+          </h2>
+          <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 max-w-2xl">
+            Manage all 5 core challenges and custom Admin challenges, upload 1:1 square thumbnails or unobstructed hero banners to Firebase Storage, and control publish visibility.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {onEditSchedule && (
+            <button
+              type="button"
+              onClick={() => onEditSchedule("immortal_90")}
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white hover:border-[#E10600] inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Calendar className="w-4 h-4 text-[#D4AF37]" />
+              <span>Edit Schedules &amp; GIFs</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openNewProgramForm}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-sm cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Challenge</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Inline Feedback Alert */}
+      {feedback && (
+        <div
+          className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-xs font-bold ${
+            feedback.type === "error"
+              ? "bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-500/40 text-red-700 dark:text-red-300"
+              : "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {feedback.type === "error" ? (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-4 rounded-2xl border border-red-500/35 bg-red-950/30 flex items-center justify-between gap-3">
+          <p className="text-xs text-red-300 font-medium">{error}</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#E10600] text-white text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Editor Panel */}
+      {editingDraft && (
+        <form
+          onSubmit={handleSaveProgram}
+          className="p-5 sm:p-7 bg-white dark:bg-[#121216] rounded-3xl border border-[#E10600]/40 space-y-6 shadow-md"
+        >
+          <div className="flex items-center justify-between border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-5 h-5 text-[#E10600]" />
+              <h3 className="text-base sm:text-lg font-black uppercase text-[#171717] dark:text-white">
+                {isCreatingNew ? "Create New Challenge / Program" : `Edit "${editingDraft.title}"`}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingDraft(null);
+                setIsCreatingNew(false);
+              }}
+              className="min-h-[40px] min-w-[40px] rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] flex items-center justify-center text-[#555555] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Program Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={editingDraft.title}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEditingDraft((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          title: val,
+                          id: isCreatingNew ? slugifyProgramId(val) : prev.id,
+                        }
+                      : prev
+                  );
+                }}
+                placeholder="e.g. 60 Day Athletic Shred"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-bold text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Program ID
+              </label>
+              <input
+                type="text"
+                readOnly={!isCreatingNew}
+                value={editingDraft.id}
+                onChange={(e) =>
+                  setEditingDraft((prev) =>
+                    prev ? { ...prev, id: slugifyProgramId(e.target.value) } : prev
+                  )
+                }
+                placeholder="auto_generated_id"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#EFEFEF] dark:bg-black/60 border border-[#D4D4D4] dark:border-neutral-800 text-xs font-mono font-bold text-[#555555] dark:text-neutral-300"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Short Hub Description (2 lines max on Challenges Hub)
+              </label>
+              <input
+                type="text"
+                value={editingDraft.shortDescription}
+                onChange={(e) =>
+                  setEditingDraft((prev) =>
+                    prev ? { ...prev, shortDescription: e.target.value } : prev
+                  )
+                }
+                placeholder="Crisp 1-sentence value proposition for the Challenges Hub row"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Full Overview Description
+              </label>
+              <textarea
+                rows={3}
+                value={editingDraft.description}
+                onChange={(e) =>
+                  setEditingDraft((prev) =>
+                    prev ? { ...prev, description: e.target.value } : prev
+                  )
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Duration Label
+              </label>
+              <input
+                type="text"
+                value={editingDraft.duration}
+                onChange={(e) =>
+                  setEditingDraft((prev) => (prev ? { ...prev, duration: e.target.value } : prev))
+                }
+                placeholder="e.g. 90 Days or 12 Weeks"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                  Total Days
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={editingDraft.totalDays}
+                  onChange={(e) =>
+                    setEditingDraft((prev) =>
+                      prev ? { ...prev, totalDays: Math.max(1, Number(e.target.value) || 30) } : prev
+                    )
+                  }
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                  <span className="inline-flex items-center gap-1">
+                    <ArrowUpDown className="w-3 h-3" /> Sort Order
+                  </span>
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={editingDraft.sortOrder}
+                  onChange={(e) =>
+                    setEditingDraft((prev) =>
+                      prev ? { ...prev, sortOrder: Number(e.target.value) || 1 } : prev
+                    )
+                  }
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Difficulty
+              </label>
+              <select
+                value={editingDraft.difficulty}
+                onChange={(e) =>
+                  setEditingDraft((prev) => (prev ? { ...prev, difficulty: e.target.value } : prev))
+                }
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+              >
+                <option value="All Levels">All Levels</option>
+                <option value="Beginner">Beginner</option>
+                <option value="Beginner–Advanced">Beginner–Advanced</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Category
+              </label>
+              <input
+                type="text"
+                value={editingDraft.category}
+                onChange={(e) =>
+                  setEditingDraft((prev) => (prev ? { ...prev, category: e.target.value } : prev))
+                }
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+              />
+            </div>
+
+            {/* Access & Publish Flags */}
+            <div className="md:col-span-2 flex flex-wrap items-center gap-5 pt-1">
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none min-h-[44px]">
+                <input
+                  type="checkbox"
+                  checked={editingDraft.isPremium}
+                  onChange={(e) =>
+                    setEditingDraft((prev) =>
+                      prev ? { ...prev, isPremium: e.target.checked } : prev
+                    )
+                  }
+                  className="w-4 h-4 accent-[#E10600]"
+                />
+                <span className="text-xs font-bold text-[#171717] dark:text-white inline-flex items-center gap-1">
+                  <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  Premium Membership Required
+                </span>
+              </label>
+
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none min-h-[44px]">
+                <input
+                  type="checkbox"
+                  checked={editingDraft.published}
+                  onChange={(e) =>
+                    setEditingDraft((prev) =>
+                      prev ? { ...prev, published: e.target.checked } : prev
+                    )
+                  }
+                  className="w-4 h-4 accent-[#E10600]"
+                />
+                <span className="text-xs font-bold text-[#171717] dark:text-white">
+                  Published in Challenges Hub
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* Thumbnail (1:1) & Hero Artwork Uploads */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-3 border-t border-[#E5E5E5] dark:border-neutral-800">
+            {/* 1:1 Thumbnail Uploader */}
+            <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-[#E10600]" />
+                  1:1 Hub Thumbnail Image
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#555555] dark:text-neutral-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoSquareCrop}
+                    onChange={(e) => setAutoSquareCrop(e.target.checked)}
+                    className="accent-[#E10600]"
+                  />
+                  Auto Square-Crop
+                </label>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <ProgramThumbnailImage
+                  src={editingDraft.thumbnailUrl}
+                  alt={editingDraft.title || "Thumbnail preview"}
+                  className="w-20 h-20"
+                />
+                <div className="flex-1 min-w-0 space-y-2">
+                  <label className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingSlot === "thumbnail"
+                        ? `Uploading ${uploadProgress}%...`
+                        : "Upload 1:1 Thumbnail"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingSlot !== null}
+                      onChange={(e) => handleImageUpload("thumbnail", e)}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={editingDraft.thumbnailUrl}
+                    onChange={(e) =>
+                      setEditingDraft((prev) =>
+                        prev ? { ...prev, thumbnailUrl: e.target.value } : prev
+                      )
+                    }
+                    placeholder="/assets/programs/... or https://..."
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white dark:bg-black border border-[#D4D4D4] dark:border-neutral-800 text-[11px] font-mono text-[#171717] dark:text-neutral-200"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Hero Banner Uploader */}
+            <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-[#D4AF37]" />
+                  Program Hero Artwork
+                </span>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="w-28 h-20 rounded-xl overflow-hidden bg-black/20 border border-black/10 dark:border-white/10 shrink-0">
+                  <img
+                    src={editingDraft.heroImageUrl || editingDraft.thumbnailUrl}
+                    alt="Hero preview"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 min-w-0 space-y-2">
+                  <label className="min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer border border-white/10">
+                    <Upload className="w-3.5 h-3.5 text-[#E10600]" />
+                    <span>
+                      {uploadingSlot === "hero"
+                        ? `Uploading ${uploadProgress}%...`
+                        : "Upload Hero Banner"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingSlot !== null}
+                      onChange={(e) => handleImageUpload("hero", e)}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={editingDraft.heroImageUrl}
+                    onChange={(e) =>
+                      setEditingDraft((prev) =>
+                        prev ? { ...prev, heroImageUrl: e.target.value } : prev
+                      )
+                    }
+                    placeholder="/assets/programs/... or https://..."
+                    className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white dark:bg-black border border-[#D4D4D4] dark:border-neutral-800 text-[11px] font-mono text-[#171717] dark:text-neutral-200"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Custom Program Daily Sessions Builder */}
+          {!editingDraft.isCoreFlagship && (
+            <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5">
+                  <Dumbbell className="w-4 h-4 text-[#E10600]" />
+                  Custom Challenge Daily Sessions ({editingDraft.customWorkouts.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditingDraft((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            customWorkouts: [
+                              ...prev.customWorkouts,
+                              {
+                                id: `day_${prev.customWorkouts.length + 1}_${Date.now()}`,
+                                dayNumber: prev.customWorkouts.length + 1,
+                                title: `Day ${prev.customWorkouts.length + 1}: Progressive Session`,
+                                focus: prev.category || "Full Body",
+                                duration: "35 min",
+                                notes: "",
+                              },
+                            ],
+                          }
+                        : prev
+                    )
+                  }
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#E10600] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Day
+                </button>
+              </div>
+
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {editingDraft.customWorkouts.map((session, idx) => (
+                  <div
+                    key={session.id}
+                    className="p-3 rounded-xl bg-white dark:bg-black/60 border border-[#E5E5E5] dark:border-neutral-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
+                  >
+                    <div className="sm:col-span-2">
+                      <input
+                        type="number"
+                        min={1}
+                        value={session.dayNumber}
+                        onChange={(e) => {
+                          const dayVal = Math.max(1, Number(e.target.value) || 1);
+                          setEditingDraft((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  customWorkouts: prev.customWorkouts.map((item, i) =>
+                                    i === idx ? { ...item, dayNumber: dayVal } : item
+                                  ),
+                                }
+                              : prev
+                          );
+                        }}
+                        className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs font-bold"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <input
+                        type="text"
+                        value={session.title}
+                        placeholder="Session Title"
+                        onChange={(e) => {
+                          const titleVal = e.target.value;
+                          setEditingDraft((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  customWorkouts: prev.customWorkouts.map((item, i) =>
+                                    i === idx ? { ...item, title: titleVal } : item
+                                  ),
+                                }
+                              : prev
+                          );
+                        }}
+                        className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs font-semibold"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <input
+                        type="text"
+                        value={session.focus}
+                        placeholder="Focus"
+                        onChange={(e) => {
+                          const focusVal = e.target.value;
+                          setEditingDraft((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  customWorkouts: prev.customWorkouts.map((item, i) =>
+                                    i === idx ? { ...item, focus: focusVal } : item
+                                  ),
+                                }
+                              : prev
+                          );
+                        }}
+                        className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <input
+                        type="text"
+                        value={session.duration}
+                        placeholder="35 min"
+                        onChange={(e) => {
+                          const durVal = e.target.value;
+                          setEditingDraft((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  customWorkouts: prev.customWorkouts.map((item, i) =>
+                                    i === idx ? { ...item, duration: durVal } : item
+                                  ),
+                                }
+                              : prev
+                          );
+                        }}
+                        className="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingDraft((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  customWorkouts: prev.customWorkouts.filter((_, i) => i !== idx),
+                                }
+                              : prev
+                          )
+                        }
+                        className="p-2 rounded-lg text-red-500 hover:bg-red-500/10"
+                        title="Remove day"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingDraft(null);
+                setIsCreatingNew(false);
+              }}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#333333] dark:text-neutral-300"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploadingSlot !== null}
+              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? "Saving to Firestore..." : "Save Program"}</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Program Rows List */}
+      <div className="space-y-3">
+        {loading && allProgramsIncludingHidden.length === 0 ? (
+          <div className="p-8 rounded-3xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-center text-xs text-[#555555] dark:text-neutral-400">
+            Loading Challenges Hub catalog...
+          </div>
+        ) : (
+          allProgramsIncludingHidden.map((entry) => {
+            const isPublished = entry.published !== false;
+            return (
+              <div
+                key={entry.id}
+                className="p-4 rounded-2xl bg-white dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#242424] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <ProgramThumbnailImage
+                    src={entry.thumbnailUrl}
+                    alt={entry.title}
+                    className="w-[76px] h-[76px] sm:w-[84px] sm:h-[84px]"
+                  />
+
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider">
+                      <span className="text-[#E10600]">#{entry.sortOrder}</span>
+                      <span className="text-[#555555] dark:text-neutral-400">{entry.duration}</span>
+                      <span className="text-[#555555] dark:text-neutral-400">· {entry.difficulty}</span>
+                      <span className={entry.isPremium ? "text-[#D4AF37]" : "text-emerald-500"}>
+                        · {entry.isPremium ? "Premium" : "Free"}
+                      </span>
+                      <span className={isPublished ? "text-emerald-500" : "text-amber-500"}>
+                        · {isPublished ? "Published" : "Hidden"}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-black text-[#171717] dark:text-white truncate">
+                      {entry.title}
+                    </h3>
+                    <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-1">
+                      {entry.shortDescription}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditProgramForm(entry)}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit &amp; Images</span>
+                  </button>
+
+                  {onEditSchedule && (
+                    <button
+                      type="button"
+                      onClick={() => onEditSchedule(entry.id)}
+                      className="min-h-[42px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#1C1C1C] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Dumbbell className="w-3.5 h-3.5 text-[#D4AF37]" />
+                      <span>Schedule</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={togglingId === entry.id}
+                    onClick={() => handleTogglePublished(entry)}
+                    className="min-h-[42px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#1C1C1C] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-neutral-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {isPublished ? (
+                      <>
+                        <EyeOff className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Unpublish</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>Publish</span>
+                      </>
+                    )}
+                  </button>
+
+                  {!entry.isCoreFlagship &&
+                    (confirmDeleteId === entry.id ? (
+                      <div className="flex items-center gap-1.5 bg-red-950/70 border border-red-500/40 px-2.5 py-1.5 rounded-xl">
+                        <button
+                          type="button"
+                          disabled={deletingId === entry.id}
+                          onClick={() => handleDeleteCustomProgram(entry)}
+                          className="px-2.5 py-1 rounded-lg bg-[#E10600] text-white text-[11px] font-black uppercase"
+                        >
+                          {deletingId === entry.id ? "Deleting..." : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 rounded-lg bg-neutral-800 text-neutral-300 text-[11px] font-bold"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(entry.id)}
+                        className="min-h-[42px] min-w-[42px] px-2.5 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 hover:bg-red-500/20 inline-flex items-center justify-center cursor-pointer"
+                        title="Delete custom challenge"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    ))}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default AdminProgramManager;
