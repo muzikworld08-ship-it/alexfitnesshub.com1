@@ -4,13 +4,13 @@ export const OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL = "/assets/aistudio/IMG_2026120
 
 export const AFH_THEME_PALETTE = {
   dark: {
-    bgPrimary: "#0A0A0A",
-    bgSecondary: "#141414",
-    card: "#1C1C1C",
+    bgPrimary: "#080808",
+    bgSecondary: "#151515",
+    card: "#191919",
     headerAccent: "#E10600",
     textPrimary: "#FFFFFF",
     textSecondary: "#BDBDBD",
-    border: "#303030",
+    border: "#2A2A2A",
     buttonBg: "#E10600",
     buttonText: "#FFFFFF",
     goldAccent: "#D4AF37",

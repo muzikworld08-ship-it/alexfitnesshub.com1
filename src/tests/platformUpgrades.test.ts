@@ -4,7 +4,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { BRAND_CONTACTS } from "../constants/socialLinks";
 import { resolveProgramOverridesObject } from "../data/challengeEngineDatabase";
-import { CORE_PROGRAM_CATALOG } from "../services/universalSchedulingEngine";
+import { CORE_PROGRAM_CATALOG, resolveDailySchedule } from "../services/universalSchedulingEngine";
+import {
+  getDefaultGlobalTimerSettings,
+  parseRestDurationSeconds,
+  resolveExerciseRestSeconds
+} from "../services/timerSettingsService";
+import { CARDIO_ACTIVITY_LIST } from "../utils/cardioAnalytics";
 
 test("BRAND_CONTACTS includes exact verified official social handles", () => {
   const byId = Object.fromEntries(BRAND_CONTACTS.socials.map((s) => [s.id, s]));
@@ -255,16 +261,18 @@ test("Firestore routine saves sanitize values, compact schedules, await verified
   assert.match(engineSrc, /safeFirestoreSetDocWithResult/);
 });
 
-test("MobileBottomNav and Navbar enforce 5-tab dock without center FAB and categorized searchable drawer with admin gate", () => {
+test("MobileBottomNav and Navbar enforce 5-tab dock with Cardio Center, single Trophy Challenges tab, and searchable drawer", () => {
   const bottomNavSrc = fs.readFileSync(path.join(process.cwd(), "src/components/MobileBottomNav.tsx"), "utf8");
   const navbarSrc = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf8");
 
   assert.match(bottomNavSrc, /grid-cols-5/);
   assert.match(bottomNavSrc, /Home/);
-  assert.match(bottomNavSrc, /Workouts/);
+  assert.match(bottomNavSrc, /Cardio Center/);
   assert.match(bottomNavSrc, /Progress/);
   assert.match(bottomNavSrc, /Challenges/);
   assert.match(bottomNavSrc, /Profile/);
+  assert.match(bottomNavSrc, /Footprints/);
+  assert.match(bottomNavSrc, /Trophy/);
   assert.match(bottomNavSrc, /isQuickSheetOpen:\s*false/);
   assert.doesNotMatch(bottomNavSrc, /QuickActionModal|floatingAction|\brounded-full[^\n]*-top-/);
 
@@ -329,7 +337,7 @@ test("ProgressTrackerView implements 8 real-data sections with zero hardcoded ca
   assert.doesNotMatch(trackerSrc, /meal_1/);
 });
 
-test("Challenges Hub enforces 5 official square assets, horizontal matte-black/crimson rows, single bottom-nav Trophy entry, and isolated hero banners", () => {
+test("Challenges Hub enforces official square assets, 6 challenge slots including Hybrid Warrior 180, and isolated hero banners", () => {
   const catalogSrc = fs.readFileSync(path.join(process.cwd(), "src/constants/programCatalog.ts"), "utf8");
   const hubSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ChallengesHubView.tsx"), "utf8");
   const thumbSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ProgramThumbnailImage.tsx"), "utf8");
@@ -347,7 +355,8 @@ test("Challenges Hub enforces 5 official square assets, horizontal matte-black/c
     "home-workout-180-day.jpg",
     "women-confidence.jpg",
     "belly-fat-shred.jpg",
-    "programs-academy.jpg"
+    "programs-academy.jpg",
+    "hybrid-warrior-180.jpg"
   ];
   for (const filename of expectedAssetFiles) {
     assert.ok(
@@ -357,6 +366,9 @@ test("Challenges Hub enforces 5 official square assets, horizontal matte-black/c
     assert.match(catalogSrc, new RegExp(`/assets/programs/${filename.replace(".", "\\.")}`));
   }
 
+  assert.match(catalogSrc, /hybrid_warrior_180/);
+  assert.match(catalogSrc, /challenge_slot_6/);
+  assert.match(hubSrc, /catalogGroup !== "academy"/);
   assert.match(thumbSrc, /aspect-square/);
   assert.match(hubSrc, /flex-row/);
   assert.match(hubSrc, /#0A0A0A/);
@@ -375,25 +387,119 @@ test("Challenges Hub enforces 5 official square assets, horizontal matte-black/c
   assert.doesNotMatch(homeSrc, /academy-promo-advert|immortal-challenge-promo-advert/);
 
   assert.match(adminSrc, /AdminProgramManager/);
+  assert.match(adminSrc, /AdminTimerSettingsPanel/);
   assert.match(adminProgSrc, /cropSquareImageBlob/);
   assert.match(adminProgSrc, /uploadBytesResumable/);
 
   assert.match(storageRules, /match \/programs\/\{allPaths=\*\*\}/);
   assert.match(firestoreRules, /match \/programs\/\{programId\}/);
 
-  const programViews = [
+  const challengeProgramViews = [
     "src/components/Premium90DayChallenge.tsx",
     "src/components/HomeWorkoutChallengeView.tsx",
     "src/components/WomenConfidenceProgram.tsx",
     "src/components/BellyFatShredView.tsx",
-    "src/components/LifestyleFitnessAcademy.tsx",
+    "src/components/HybridWarrior180View.tsx",
     "src/components/CustomProgramDetailView.tsx"
   ];
-  for (const file of programViews) {
+  for (const file of challengeProgramViews) {
     const content = fs.readFileSync(path.join(process.cwd(), file), "utf8");
     assert.match(content, /ProgramHeroBanner/, `${file} integrates ProgramHeroBanner`);
     assert.match(content, /setView\("challenges"\)/, `${file} wires Back to Challenges`);
   }
+
+  const academySrc = fs.readFileSync(path.join(process.cwd(), "src/components/LifestyleFitnessAcademy.tsx"), "utf8");
+  assert.match(academySrc, /ProgramHeroBanner/);
+  assert.match(academySrc, /setView\("home"\)/);
 });
+
+test("Universal workout timer resolves rest precedence accurately and renders persistent guided timer", () => {
+  const defaults = getDefaultGlobalTimerSettings();
+  const customSettings = {
+    ...defaults,
+    categoryRestSeconds: {
+      ...defaults.categoryRestSeconds,
+      boxing: 40,
+      strength: 95
+    }
+  };
+
+  assert.equal(parseRestDurationSeconds("1m 30s"), 90);
+  assert.equal(parseRestDurationSeconds("1:15"), 75);
+  assert.equal(parseRestDurationSeconds("60-90s"), 60);
+
+  // 1) Explicit numeric restSeconds wins over restTime string & category setting
+  assert.equal(
+    resolveExerciseRestSeconds(
+      { restSeconds: 120, restTime: "30s", category: "boxing" },
+      "boxing",
+      customSettings
+    ),
+    120
+  );
+
+  // 2) String restTime wins when numeric restSeconds is absent
+  assert.equal(
+    resolveExerciseRestSeconds({ restTime: "55s" }, "strength", customSettings),
+    55
+  );
+
+  // 3) Admin category setting applies when exercise has no rest override
+  assert.equal(
+    resolveExerciseRestSeconds({}, "strength", customSettings),
+    95
+  );
+
+  // 4) Default category / 45s safety fallback when settings missing
+  assert.equal(
+    resolveExerciseRestSeconds({}, "home_workout", null),
+    45
+  );
+
+  const timerSrc = fs.readFileSync(path.join(process.cwd(), "src/components/UniversalWorkoutTimer.tsx"), "utf8");
+  const ctxSrc = fs.readFileSync(path.join(process.cwd(), "src/context/WorkoutTimerContext.tsx"), "utf8");
+  assert.match(timerSrc, /AUTOMATIC REST|SKIP REST|\+15S/);
+  assert.match(ctxSrc, /startGuidedWorkout/);
+  assert.match(ctxSrc, /recordGuidedWorkoutSession/);
+  assert.match(ctxSrc, /afh_universal_workout_timer_v1/);
+});
+
+test("Strict Empty Initial Policy holds across Hybrid Warrior 180, Slot 6, AdminProgramManager, CustomProgramDetailView, and Cardio Programmes", () => {
+  const adminProgSrc = fs.readFileSync(path.join(process.cwd(), "src/components/admin/AdminProgramManager.tsx"), "utf8");
+  const customProgSrc = fs.readFileSync(path.join(process.cwd(), "src/components/CustomProgramDetailView.tsx"), "utf8");
+  const adminCardioSrc = fs.readFileSync(path.join(process.cwd(), "src/components/admin/AdminCardioManager.tsx"), "utf8");
+
+  assert.doesNotMatch(adminProgSrc, /Day 1: Foundation Conditioning/);
+  assert.doesNotMatch(adminProgSrc, /thumbnailUrl:\s*"\/assets\/programs\/programs-academy\.jpg"/);
+  assert.doesNotMatch(customProgSrc, /Array\.from\(\s*\{\s*length:\s*Math\.min/);
+  assert.match(adminCardioSrc, /useState<CardioProgrammeExercise\[\]>\(\[\]\)/);
+  assert.match(adminCardioSrc, /coverUrl:\s*""/);
+
+  const hybridDay = resolveDailySchedule({ programId: "hybrid_warrior_180", dayNumber: 1, allExercises: [] });
+  const slot6Day = resolveDailySchedule({ programId: "challenge_slot_6", dayNumber: 1, allExercises: [] });
+  assert.deepEqual(hybridDay.exercises, []);
+  assert.deepEqual(slot6Day.exercises, []);
+});
+
+test("Cardio Center supports 10 modalities (jump_rope, cardio_intervals), intervals builder, programmes tab, and hardened Firestore rules", () => {
+  const modalityIds = CARDIO_ACTIVITY_LIST.map((m) => m.id);
+  assert.equal(modalityIds.length, 10);
+  assert.ok(modalityIds.includes("jump_rope"));
+  assert.ok(modalityIds.includes("cardio_intervals"));
+
+  const cardioViewSrc = fs.readFileSync(path.join(process.cwd(), "src/components/CardioView.tsx"), "utf8");
+  assert.match(cardioViewSrc, /subscribePublishedCardioProgrammes/);
+  assert.match(cardioViewSrc, /"intervals"/);
+  assert.match(cardioViewSrc, /"programmes"/);
+
+  const rulesSrc = fs.readFileSync(path.join(process.cwd(), "firestore.rules"), "utf8");
+  assert.match(rulesSrc, /'jump_rope'/);
+  assert.match(rulesSrc, /'cardio_intervals'/);
+  assert.match(rulesSrc, /match \/cardio_programmes\/\{programmeId\}/);
+  assert.match(rulesSrc, /match \/workout_sessions\/\{sessionId\}/);
+  assert.match(rulesSrc, /match \/workout_progress\/\{progressId\}/);
+  assert.match(rulesSrc, /match \/calibrationGoals\/\{goalId\}/);
+});
+
 
 

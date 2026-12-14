@@ -10,6 +10,8 @@ import {
   Plus,
   RefreshCw,
   ShieldAlert,
+  Timer,
+  Trash2,
   Trophy,
   Users
 } from "lucide-react";
@@ -17,10 +19,18 @@ import {
   adminModeratePublicCardioActivity,
   adminSaveCardioChallenge,
   AdminCardioPlatformSummary,
+  deleteCardioProgramme,
+  fetchAllCardioProgrammes,
   loadAdminCardioPlatformSummary,
-  loadCardioChallenges
+  loadCardioChallenges,
+  saveCardioProgramme
 } from "../../services/cardioService";
-import { CardioActivityType, CardioChallengeItem } from "../../types/cardio";
+import {
+  CardioActivityType,
+  CardioChallengeItem,
+  CardioProgramme,
+  CardioProgrammeExercise
+} from "../../types/cardio";
 import {
   CARDIO_ACTIVITY_LIST,
   formatDurationClock,
@@ -31,6 +41,7 @@ import {
 export default function AdminCardioManager() {
   const [summary, setSummary] = useState<AdminCardioPlatformSummary | null>(null);
   const [challenges, setChallenges] = useState<CardioChallengeItem[]>([]);
+  const [programmes, setProgrammes] = useState<CardioProgramme[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -41,15 +52,26 @@ export default function AdminCardioManager() {
   const [targetKm, setTargetKm] = useState<string>("50");
   const [savingChallenge, setSavingChallenge] = useState<boolean>(false);
 
+  // New Cardio Programme Form (Strict Empty Initial Policy: exercises: [], coverUrl: "")
+  const [progTitle, setProgTitle] = useState<string>("");
+  const [progDescription, setProgDescription] = useState<string>("");
+  const [progCategory, setProgCategory] = useState<string>("Cardio Intervals");
+  const [progDifficulty, setProgDifficulty] = useState<"Beginner" | "Intermediate" | "Advanced">("Intermediate");
+  const [progPublished, setProgPublished] = useState<boolean>(true);
+  const [progExercises, setProgExercises] = useState<CardioProgrammeExercise[]>([]);
+  const [savingProgramme, setSavingProgramme] = useState<boolean>(false);
+
   const loadData = async () => {
     setLoading(true);
     try {
-      const [sumRes, chRes] = await Promise.all([
+      const [sumRes, chRes, progRes] = await Promise.all([
         loadAdminCardioPlatformSummary(),
-        loadCardioChallenges()
+        loadCardioChallenges(),
+        fetchAllCardioProgrammes()
       ]);
       setSummary(sumRes);
       setChallenges(chRes);
+      setProgrammes(progRes);
     } finally {
       setLoading(false);
     }
@@ -128,6 +150,78 @@ export default function AdminCardioManager() {
           ? "Public cardio activity hidden from community feed."
           : "Public cardio activity restored to active."
       );
+    }
+  };
+
+  const handleAddProgrammeExercise = () => {
+    setProgExercises((prev) => [
+      ...prev,
+      {
+        id: `drill_${Date.now()}_${prev.length}`,
+        name: "",
+        workSeconds: 40,
+        restSeconds: 20,
+        sets: 3,
+      },
+    ]);
+  };
+
+  const handleSaveNewProgramme = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = progTitle.trim();
+    if (!cleanTitle) return;
+    setSavingProgramme(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const cleanedExercises = progExercises
+        .filter((ex) => ex.name.trim().length > 0)
+        .map((ex) => ({
+          ...ex,
+          name: ex.name.trim(),
+          workSeconds: Math.max(5, Number(ex.workSeconds) || 40),
+          restSeconds: Math.max(5, Number(ex.restSeconds) || 20),
+          sets: Math.max(1, Number(ex.sets) || 1),
+        }));
+      const totalSeconds = cleanedExercises.reduce(
+        (acc, ex) => acc + ((ex.workSeconds || 40) + (ex.restSeconds || 20)) * (ex.sets || 1),
+        0
+      );
+      const newProg: CardioProgramme = {
+        id: `cprog_${cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 32)}_${Date.now()}`,
+        title: cleanTitle,
+        description: progDescription.trim(),
+        category: progCategory.trim() || "Cardio Intervals",
+        activityType: "cardio_intervals",
+        difficulty: progDifficulty,
+        durationMinutes: totalSeconds > 0 ? Math.max(1, Math.ceil(totalSeconds / 60)) : 20,
+        coverUrl: "",
+        exercises: cleanedExercises,
+        published: progPublished,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const res = await saveCardioProgramme(newProg);
+      if (res.ok) {
+        setProgrammes((prev) => [newProg, ...prev]);
+        setProgTitle("");
+        setProgDescription("");
+        setProgExercises([]);
+        flash("Cardio programme saved to Firestore.");
+      } else {
+        flash(res.error || "Unable to save cardio programme.");
+      }
+    } finally {
+      setSavingProgramme(false);
+    }
+  };
+
+  const handleDeleteProgramme = async (id: string) => {
+    const res = await deleteCardioProgramme(id);
+    if (res.ok) {
+      setProgrammes((prev) => prev.filter((p) => p.id !== id));
+      flash("Cardio programme removed.");
+    } else {
+      flash(res.error || "Unable to remove cardio programme.");
     }
   };
 
@@ -406,6 +500,185 @@ export default function AdminCardioManager() {
                     </button>
                   )}
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Guided Cardio Programmes Creator (Strict Empty Initial Policy) */}
+      <div className="p-5 rounded-3xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
+              <Timer className="w-4 h-4 text-[#E10600]" />
+              <span>Cardio Programmes ({programmes.length})</span>
+            </h3>
+            <p className="text-[11px] text-[#666666] dark:text-neutral-400 mt-0.5">
+              Publish structured Cardio Programmes to the athlete Cardio Center. New programmes initialize empty until you add drills.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleAddProgrammeExercise}
+            className="min-h-[38px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#E10600]" />
+            <span>Add Interval Drill</span>
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleSaveNewProgramme(e)} className="space-y-3">
+          <div className="grid sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={progTitle}
+              onChange={(e) => setProgTitle(e.target.value)}
+              placeholder="Programme Title (e.g. Jump Rope HIIT Conditioning)"
+              className="w-full min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs font-bold"
+            />
+            <input
+              type="text"
+              value={progCategory}
+              onChange={(e) => setProgCategory(e.target.value)}
+              placeholder="Category (e.g. Jump Rope / Cardio Intervals)"
+              className="w-full min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs"
+            />
+            <select
+              value={progDifficulty}
+              onChange={(e) => setProgDifficulty(e.target.value as any)}
+              className="w-full min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs font-bold"
+            >
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
+
+          <input
+            type="text"
+            value={progDescription}
+            onChange={(e) => setProgDescription(e.target.value)}
+            placeholder="Optional description or coaching brief..."
+            className="w-full min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs"
+          />
+
+          {progExercises.length > 0 && (
+            <div className="space-y-2">
+              {progExercises.map((ex, idx) => (
+                <div
+                  key={ex.id}
+                  className="p-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 grid grid-cols-2 sm:grid-cols-12 gap-2 items-center"
+                >
+                  <input
+                    type="text"
+                    value={ex.name}
+                    onChange={(e) =>
+                      setProgExercises((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                      )
+                    }
+                    placeholder={`Drill #${idx + 1} name`}
+                    className="col-span-2 sm:col-span-5 min-h-[36px] px-2.5 rounded-lg bg-white dark:bg-[#111] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold"
+                  />
+                  <input
+                    type="number"
+                    min={5}
+                    value={ex.workSeconds}
+                    onChange={(e) =>
+                      setProgExercises((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, workSeconds: Math.max(5, Number(e.target.value) || 30) } : item
+                        )
+                      )
+                    }
+                    title="Work Seconds"
+                    className="sm:col-span-2 min-h-[36px] px-2 rounded-lg bg-white dark:bg-[#111] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-mono text-center"
+                  />
+                  <input
+                    type="number"
+                    min={5}
+                    value={ex.restSeconds}
+                    onChange={(e) =>
+                      setProgExercises((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, restSeconds: Math.max(5, Number(e.target.value) || 20) } : item
+                        )
+                      )
+                    }
+                    title="Rest Seconds"
+                    className="sm:col-span-2 min-h-[36px] px-2 rounded-lg bg-white dark:bg-[#111] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-mono text-center"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={ex.sets}
+                    onChange={(e) =>
+                      setProgExercises((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, sets: Math.max(1, Number(e.target.value) || 1) } : item
+                        )
+                      )
+                    }
+                    title="Sets / Rounds"
+                    className="sm:col-span-2 min-h-[36px] px-2 rounded-lg bg-white dark:bg-[#111] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-mono text-center"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setProgExercises((prev) => prev.filter((_, i) => i !== idx))}
+                    className="sm:col-span-1 min-h-[36px] flex items-center justify-center text-red-500 hover:bg-red-500/10 rounded-lg cursor-pointer"
+                    aria-label="Remove drill"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={progPublished}
+                onChange={(e) => setProgPublished(e.target.checked)}
+                className="w-4 h-4 accent-[#E10600]"
+              />
+              <span>Publish immediately to Cardio Center</span>
+            </label>
+            <button
+              type="submit"
+              disabled={savingProgramme}
+              className="min-h-[40px] px-4 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{savingProgramme ? "Saving..." : "Save Cardio Programme"}</span>
+            </button>
+          </div>
+        </form>
+
+        {programmes.length > 0 && (
+          <div className="grid sm:grid-cols-2 gap-3 pt-2">
+            {programmes.map((prog) => (
+              <div
+                key={prog.id}
+                className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-black truncate">{prog.title}</div>
+                  <div className="text-[11px] font-mono text-[#666666] dark:text-neutral-400">
+                    {prog.category} · {prog.difficulty} · {prog.exercises.length} drills
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteProgramme(prog.id)}
+                  className="min-h-[34px] px-2.5 rounded-lg bg-red-600/10 text-red-500 hover:bg-red-600/20 text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Delete
+                </button>
               </div>
             ))}
           </div>

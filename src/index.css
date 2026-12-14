@@ -91,6 +91,9 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -98,7 +101,15 @@
     background-color: var(--bg-primary);
     color: var(--text-primary);
     overflow-x: clip;
+    overscroll-behavior-x: none;
     -webkit-overflow-scrolling: touch;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 

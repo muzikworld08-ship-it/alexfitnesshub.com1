@@ -16,6 +16,7 @@ export interface ProgramCatalogEntry {
   heroImageUrl: string;
   routeView: string;
   isCoreFlagship: boolean;
+  catalogGroup?: "challenge" | "academy";
   customWorkouts?: any[];
   updatedAt?: string;
 }
@@ -40,6 +41,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     heroImageUrl: "/assets/programs/immortal-90-day.jpg",
     routeView: "immortal-90",
     isCoreFlagship: true,
+    catalogGroup: "challenge",
   },
   {
     id: "home_180",
@@ -60,6 +62,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     heroImageUrl: "/assets/programs/home-workout-180-day.jpg",
     routeView: "home-workout-challenge",
     isCoreFlagship: true,
+    catalogGroup: "challenge",
   },
   {
     id: "women_confidence",
@@ -80,6 +83,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     heroImageUrl: "/assets/programs/women-confidence.jpg",
     routeView: "women-confidence",
     isCoreFlagship: true,
+    catalogGroup: "challenge",
   },
   {
     id: "belly_fat_shred",
@@ -100,6 +104,49 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     heroImageUrl: "/assets/programs/belly-fat-shred.jpg",
     routeView: "belly-fat-shred",
     isCoreFlagship: true,
+    catalogGroup: "challenge",
+  },
+  {
+    id: "hybrid_warrior_180",
+    programId: "hybrid_warrior_180",
+    progressKey: "hybrid_warrior_180",
+    title: "Hybrid Warrior 180",
+    shortDescription: "180-day Boxing, Strength, Calisthenics & Conditioning challenge.",
+    description:
+      "180-day multi-discipline combat & strength challenge combining boxing drills, compound strength, calisthenics progressions, and metabolic conditioning.",
+    duration: "180 Days",
+    totalDays: 180,
+    difficulty: "All Levels",
+    category: "Combat & Hybrid Athlete",
+    isPremium: true,
+    published: true,
+    sortOrder: 5,
+    thumbnailUrl: "/assets/programs/hybrid-warrior-180.jpg",
+    heroImageUrl: "/assets/programs/hybrid-warrior-180.jpg",
+    routeView: "hybrid-warrior-180",
+    isCoreFlagship: true,
+    catalogGroup: "challenge",
+  },
+  {
+    id: "challenge_slot_6",
+    programId: "challenge_slot_6",
+    progressKey: "challenge_slot_6",
+    title: "Challenge Slot 6",
+    shortDescription: "",
+    description: "",
+    duration: "30 Days",
+    totalDays: 30,
+    difficulty: "All Levels",
+    category: "Custom Challenge",
+    isPremium: false,
+    published: false,
+    sortOrder: 6,
+    thumbnailUrl: "",
+    heroImageUrl: "",
+    routeView: "custom-program:challenge_slot_6",
+    isCoreFlagship: false,
+    catalogGroup: "challenge",
+    customWorkouts: [],
   },
   {
     id: "lifestyle_academy",
@@ -115,11 +162,12 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     category: "Education & Technique",
     isPremium: false,
     published: true,
-    sortOrder: 5,
+    sortOrder: 99,
     thumbnailUrl: "/assets/programs/programs-academy.jpg",
     heroImageUrl: "/assets/programs/programs-academy.jpg",
     routeView: "lifestyle-academy",
     isCoreFlagship: true,
+    catalogGroup: "academy",
   },
 ];
 
@@ -136,6 +184,12 @@ const CORE_ALIAS_MAP: Record<string, string> = {
   "women-confidence": "women_confidence",
   "belly_fat_shred": "belly_fat_shred",
   "belly-fat-shred": "belly_fat_shred",
+  "hybrid_warrior_180": "hybrid_warrior_180",
+  "hybrid-warrior-180": "hybrid_warrior_180",
+  "hybrid_warrior": "hybrid_warrior_180",
+  "challenge_slot_6": "challenge_slot_6",
+  "challenge-slot-6": "challenge_slot_6",
+  "slot_6": "challenge_slot_6",
   "lifestyle_academy": "lifestyle_academy",
   "lifestyle-academy": "lifestyle_academy",
   "programs_academy": "lifestyle_academy",

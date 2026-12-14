@@ -5,6 +5,7 @@ import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import { ProgramHeroSkeleton } from "./SkeletonLoader";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
+import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
@@ -19,6 +20,7 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
   const setView = propSetView || ctxSetView;
 
   const { programs, loading, error, retry } = useProgramCatalog(false);
+  const { startGuidedWorkout } = useWorkoutTimer();
   const [enrolling, setEnrolling] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [completingDayId, setCompletingDayId] = useState<string | null>(null);
@@ -68,17 +70,8 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
         notes: String(w.notes || w.description || ""),
       }));
     }
-
-    const totalPreviewDays = Math.min(Math.max(Number(entry.totalDays) || 14, 1), 14);
-    return Array.from({ length: totalPreviewDays }, (_, idx) => ({
-      id: `${entry.id}_day_${idx + 1}`,
-      dayNumber: idx + 1,
-      title: `Day ${idx + 1}: ${entry.title} Session`,
-      focus: entry.category || "Structured Progression",
-      duration: "35 min",
-      exercises: [],
-      notes: entry.shortDescription || entry.description,
-    }));
+    // Strict Empty Initial Policy: never synthesize dummy sessions when admin has not assigned workouts
+    return [];
   }, [entry]);
 
   const handlePrimaryCta = async () => {
@@ -218,7 +211,7 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
         title={entry.title}
         shortDescription={entry.shortDescription || entry.description}
         heroImageUrl={entry.heroImageUrl || entry.thumbnailUrl}
-        fallbackImageUrl={entry.thumbnailUrl || "/assets/programs/programs-academy.jpg"}
+        fallbackImageUrl={entry.thumbnailUrl || ""}
         duration={entry.duration}
         difficulty={entry.difficulty}
         isPremium={entry.isPremium}
@@ -279,90 +272,133 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
         </div>
 
         <div className="space-y-2.5">
-          {workoutItems.map((session) => {
-            const isDone = completedIds.includes(session.id);
-            const isSaving = completingDayId === session.id;
-            return (
-              <div
-                key={session.id}
-                className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 flex flex-col gap-3"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#E10600]">
-                      Day {session.dayNumber} · {session.focus} · {session.duration}
-                    </div>
-                    <h3 className="text-sm sm:text-base font-bold text-[#171717] dark:text-white">
-                      {session.title}
-                    </h3>
-                    {session.notes && (
-                      <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2">
-                        {session.notes}
-                      </p>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => handleToggleDayComplete(session.id, session.dayNumber, session.title)}
-                    className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors ${
-                      isDone
-                        ? "bg-emerald-600/15 text-emerald-500 border border-emerald-500/35"
-                        : isLocked
-                        ? "bg-neutral-200 dark:bg-[#222222] text-[#333333] dark:text-neutral-300"
-                        : "bg-[#E10600] hover:bg-[#c50500] text-white"
-                    }`}
-                  >
-                    {isDone ? (
-                      <>
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Completed</span>
-                      </>
-                    ) : isLocked ? (
-                      <>
-                        <Lock className="w-3.5 h-3.5" />
-                        <span>Unlock</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>{isSaving ? "Saving..." : "Mark Complete"}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {Array.isArray(session.exercises) && session.exercises.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/5 dark:border-white/5">
-                    {session.exercises.map((ex: any, exIdx: number) => (
-                      <div
-                        key={`${session.id}_ex_${exIdx}`}
-                        className="flex items-center gap-3 p-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#1C1C1C]"
-                      >
-                        <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-black/20">
-                          <UnifiedExerciseMedia
-                            exerciseName={String(ex.name || ex.exerciseName || "Exercise")}
-                            mediaUrl={ex.gifUrl || ex.mediaUrl}
-                            fitContainer
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#171717] dark:text-white truncate">
-                            {ex.name || ex.exerciseName || "Exercise"}
-                          </p>
-                          <p className="text-[11px] text-[#555555] dark:text-neutral-400">
-                            {ex.sets ? `${ex.sets} sets` : "3 sets"} · {ex.reps || "12 reps"}
-                          </p>
-                        </div>
+          {workoutItems.length === 0 ? (
+            <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] p-6 sm:p-8 text-center space-y-2">
+              <Dumbbell className="w-8 h-8 text-[#E10600] mx-auto" />
+              <h3 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white">
+                No Workouts Published Yet
+              </h3>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] max-w-md mx-auto">
+                Your coach has not added daily sessions or exercise drills to this challenge slot yet.
+              </p>
+            </div>
+          ) : (
+            workoutItems.map((session) => {
+              const isDone = completedIds.includes(session.id);
+              const isSaving = completingDayId === session.id;
+              return (
+                <div
+                  key={session.id}
+                  className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 flex flex-col gap-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#E10600]">
+                        Day {session.dayNumber} · {session.focus} · {session.duration}
                       </div>
-                    ))}
+                      <h3 className="text-sm sm:text-base font-bold text-[#171717] dark:text-white">
+                        {session.title}
+                      </h3>
+                      {session.notes && (
+                        <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2">
+                          {session.notes}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {!isLocked && Array.isArray(session.exercises) && session.exercises.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startGuidedWorkout({
+                              title: session.title,
+                              category: entry.category || "home_workout",
+                              programId: entry.id,
+                              dayNumber: session.dayNumber,
+                              exercises: session.exercises.map((ex: any, idx: number) => ({
+                                id: ex.id || `${session.id}_ex_${idx}`,
+                                name: String(ex.name || ex.exerciseName || `Exercise ${idx + 1}`),
+                                sets: Number(ex.sets) || 3,
+                                reps: ex.reps,
+                                restSeconds:
+                                  typeof ex.restSeconds === "number" ? ex.restSeconds : undefined,
+                                restTime: ex.restTime || ex.rest,
+                                gifUrl: ex.gifUrl || ex.mediaUrl,
+                                mediaUrl: ex.mediaUrl || ex.gifUrl,
+                              })),
+                            })
+                          }
+                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#151515] dark:bg-[#222222] border border-[#E10600]/50 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Play className="w-3.5 h-3.5 text-[#E10600] fill-current" />
+                          <span>Timer</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => handleToggleDayComplete(session.id, session.dayNumber, session.title)}
+                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                          isDone
+                            ? "bg-emerald-600/15 text-emerald-500 border border-emerald-500/35"
+                            : isLocked
+                            ? "bg-neutral-200 dark:bg-[#222222] text-[#333333] dark:text-neutral-300"
+                            : "bg-[#E10600] hover:bg-[#c50500] text-white"
+                        }`}
+                      >
+                        {isDone ? (
+                          <>
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Completed</span>
+                          </>
+                        ) : isLocked ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Unlock</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <span>{isSaving ? "Saving..." : "Mark Complete"}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
-                )}
-              </div>
-            );
-          })}
+
+                  {Array.isArray(session.exercises) && session.exercises.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/5 dark:border-white/5">
+                      {session.exercises.map((ex: any, exIdx: number) => (
+                        <div
+                          key={`${session.id}_ex_${exIdx}`}
+                          className="flex items-center gap-3 p-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#1C1C1C]"
+                        >
+                          <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-black/20">
+                            <UnifiedExerciseMedia
+                              exerciseName={String(ex.name || ex.exerciseName || "Exercise")}
+                              mediaUrl={ex.gifUrl || ex.mediaUrl}
+                              fitContainer
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#171717] dark:text-white truncate">
+                              {ex.name || ex.exerciseName || "Exercise"}
+                            </p>
+                            <p className="text-[11px] text-[#555555] dark:text-neutral-400">
+                              {ex.sets ? `${ex.sets} sets` : "3 sets"} · {ex.reps || "12 reps"}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </section>
     </div>

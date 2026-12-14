@@ -118,6 +118,7 @@ export default function AddWorkoutModal({
   const [customSets, setCustomSets] = useState("3");
   const [customReps, setCustomReps] = useState("10-12 reps");
   const [customDuration, setCustomDuration] = useState("45s set");
+  const [customRestSeconds, setCustomRestSeconds] = useState("");
   const [customInstructions, setCustomInstructions] = useState("");
   const [customFormInstructions, setCustomFormInstructions] = useState("");
   const [customGifUrl, setCustomGifUrl] = useState("");
@@ -214,7 +215,10 @@ export default function AddWorkoutModal({
         ? ex.instructions 
         : ["Execute controlled biomechanics through full active range of motion."],
       formInstructions: sanitizeFormInstructions(ex.formInstructions),
-      restTime: defaultRest,
+      restTime: ex.restTime || defaultRest,
+      ...(typeof ex.restSeconds === "number" && ex.restSeconds > 0
+        ? { restSeconds: ex.restSeconds }
+        : {}),
       gifUrl: selectedLibGif,
       imageUrl: selectedLibGif,
       customMediaUrl: selectedLibGif,
@@ -288,6 +292,16 @@ export default function AddWorkoutModal({
       .map(m => m.trim())
       .filter(Boolean);
 
+    const parsedCustomRest = Number(customRestSeconds);
+    const defaultCustomRestStr =
+      Number.isFinite(parsedCustomRest) && parsedCustomRest >= 5
+        ? `${Math.round(Math.min(600, parsedCustomRest))}s`
+        : activeTier === "Beginner"
+        ? "60s"
+        : activeTier === "Advanced"
+        ? "90s"
+        : "45s";
+
     const newEx: ChallengeExerciseItem = {
       id: `custom_${programId}_d${dayNumber}_${Date.now()}`,
       programId: programId as any,
@@ -305,7 +319,10 @@ export default function AddWorkoutModal({
         ? [customInstructions.trim()] 
         : ["Execute controlled movement with strict posture and tempo."],
       formInstructions: sanitizeFormInstructions(customFormInstructions),
-      restTime: activeTier === "Beginner" ? "60s" : (activeTier === "Advanced" ? "90s" : "45s"),
+      restTime: defaultCustomRestStr,
+      ...(Number.isFinite(parsedCustomRest) && parsedCustomRest >= 5
+        ? { restSeconds: Math.round(Math.min(600, parsedCustomRest)) }
+        : {}),
       gifUrl: suppliedGif,
       imageUrl: suppliedGif,
       customMediaUrl: suppliedGif,
@@ -891,6 +908,19 @@ export default function AddWorkoutModal({
                   value={customReps}
                   onChange={(e) => setCustomReps(e.target.value)}
                   className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm text-[#171717] dark:text-white focus:outline-none focus:border-rose-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 mb-1 block">Rest Timer Override (sec, optional)</label>
+                <input
+                  type="number"
+                  min={5}
+                  max={600}
+                  placeholder="Auto from category default (e.g. 45)"
+                  value={customRestSeconds}
+                  onChange={(e) => setCustomRestSeconds(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm font-mono text-[#171717] dark:text-white focus:outline-none focus:border-rose-500"
                 />
               </div>
             </div>

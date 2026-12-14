@@ -83,6 +83,26 @@ export const CARDIO_ACTIVITY_CONFIGS: Record<CardioActivityType, CardioActivityC
     defaultTargetKm: 15,
     description: "Stationary bike, spin studio, or trainer effort."
   },
+  jump_rope: {
+    id: "jump_rope",
+    label: "Jump Rope",
+    shortLabel: "Jump Rope",
+    usesGps: false,
+    met: 11.0,
+    accentHex: "#F59E0B",
+    defaultTargetKm: 2,
+    description: "High-cadence footwork, boxer skips, and anaerobic rope intervals."
+  },
+  cardio_intervals: {
+    id: "cardio_intervals",
+    label: "Cardio Intervals",
+    shortLabel: "Intervals",
+    usesGps: false,
+    met: 10.0,
+    accentHex: "#E10600",
+    defaultTargetKm: 4,
+    description: "Guided work-to-rest intervals synced with automatic rest timing."
+  },
   other_cardio: {
     id: "other_cardio",
     label: "Other Cardio",
@@ -91,7 +111,7 @@ export const CARDIO_ACTIVITY_CONFIGS: Record<CardioActivityType, CardioActivityC
     met: 7.5,
     accentHex: "#EC4899",
     defaultTargetKm: 3,
-    description: "Rowing, stairs, jump rope, elliptical, or HIIT conditioning."
+    description: "Rowing, stairs, elliptical, or mixed conditioning."
   }
 };
 
@@ -102,6 +122,10 @@ export function getActivityConfig(type: CardioActivityType | string | undefined)
     return CARDIO_ACTIVITY_CONFIGS[type as CardioActivityType];
   }
   return CARDIO_ACTIVITY_CONFIGS.running;
+}
+
+export function isOutdoorModality(type: CardioActivityType | string | undefined): boolean {
+  return getActivityConfig(type).usesGps;
 }
 
 const EARTH_RADIUS_M = 6371000;

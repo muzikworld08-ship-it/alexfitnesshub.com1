@@ -214,6 +214,15 @@ service cloud.firestore {
       match /programs/{programDocId} {
         allow read, write: if isOwner(userId) || isAdmin();
       }
+
+      // Member hydration & sleep calibration goals subcollection
+      match /calibrationGoals/{goalId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(goalId)
+          && request.resource.data.keys().size() <= 20;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
     }
 
     // User-keyed program progress & preferences (doc ID == uid)
@@ -380,7 +389,7 @@ service cloud.firestore {
     }
 
     function isValidCardioModality(val) {
-      return val in ['running', 'walking', 'cycling', 'hiking', 'trail_running', 'indoor_running', 'indoor_cycling', 'other_cardio'];
+      return val in ['running', 'walking', 'cycling', 'hiking', 'trail_running', 'indoor_running', 'indoor_cycling', 'jump_rope', 'cardio_intervals', 'other_cardio'];
     }
 
     function isValidCardioActivity(data) {
@@ -579,6 +588,102 @@ service cloud.firestore {
         && request.resource.data.keys().size() <= 15
       );
       allow delete: if isAdmin();
+    }
+
+    // Guided Cardio Programmes (Published readable by athletes; Admin-only write)
+    function isValidCardioProgramme(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'difficulty', 'published'])
+        && data.keys().size() <= 25
+        && data.id is string && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced']
+        && data.published is bool
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1200))
+        && (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 1000))
+        && (!('exercises' in data) || (data.exercises is list && data.exercises.size() <= 50));
+    }
+
+    match /cardio_programmes/{programmeId} {
+      allow get: if isAdmin() || (isValidId(programmeId) && resource.data.published == true);
+      allow list: if isAdmin() || resource.data.published == true;
+      allow create, update: if isAdmin()
+        && isValidId(programmeId)
+        && request.resource.data.id == programmeId
+        && isValidCardioProgramme(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Universal Guided Workout Sessions & Daily Progress (Owner uid == request.auth.uid; Admin read/manage)
+    function isValidWorkoutSession(data) {
+      return data.keys().hasAll(['id', 'uid', 'workoutTitle', 'category', 'durationSec', 'setsCompleted', 'completedAt'])
+        && data.keys().size() <= 20
+        && data.id is string && isValidId(data.id)
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.workoutTitle is string && data.workoutTitle.size() >= 1 && data.workoutTitle.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.setsCompleted is number && data.setsCompleted >= 0 && data.setsCompleted <= 1000
+        && (!('exercisesCompleted' in data) || (data.exercisesCompleted is number && data.exercisesCompleted >= 0 && data.exercisesCompleted <= 500))
+        && (!('totalExercises' in data) || (data.totalExercises is number && data.totalExercises >= 0 && data.totalExercises <= 500))
+        && (!('programId' in data) || (data.programId is string && data.programId.size() <= 80))
+        && (!('dayNumber' in data) || (data.dayNumber is number && data.dayNumber >= 1 && data.dayNumber <= 365))
+        && data.completedAt is string && data.completedAt.size() <= 64;
+    }
+
+    match /workout_sessions/{sessionId} {
+      allow get: if isAdmin() || (isSignedIn() && isValidId(sessionId) && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && isValidId(sessionId)
+        && request.resource.data.id == sessionId
+        && request.resource.data.uid == request.auth.uid
+        && isValidWorkoutSession(request.resource.data)
+      );
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && isValidId(sessionId)
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.id == resource.data.id
+        && isValidWorkoutSession(request.resource.data)
+      );
+      allow delete: if isAdmin() || (isSignedIn() && isValidId(sessionId) && resource.data.uid == request.auth.uid);
+    }
+
+    function isValidWorkoutProgress(data) {
+      return data.keys().hasAll(['id', 'uid', 'dateKey', 'durationSec', 'setsCompleted'])
+        && data.keys().size() <= 20
+        && data.id is string && isValidId(data.id)
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 32
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.setsCompleted is number && data.setsCompleted >= 0 && data.setsCompleted <= 1000
+        && (!('exercisesCompleted' in data) || (data.exercisesCompleted is number && data.exercisesCompleted >= 0 && data.exercisesCompleted <= 500))
+        && (!('lastWorkoutTitle' in data) || (data.lastWorkoutTitle is string && data.lastWorkoutTitle.size() <= 140))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 64));
+    }
+
+    match /workout_progress/{progressId} {
+      allow get: if isAdmin() || (isSignedIn() && isValidId(progressId) && resource.data.uid == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && isValidId(progressId)
+        && request.resource.data.id == progressId
+        && request.resource.data.uid == request.auth.uid
+        && isValidWorkoutProgress(request.resource.data)
+      );
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && isValidId(progressId)
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.id == resource.data.id
+        && isValidWorkoutProgress(request.resource.data)
+      );
+      allow delete: if isAdmin() || (isSignedIn() && isValidId(progressId) && resource.data.uid == request.auth.uid);
     }
   }
 }

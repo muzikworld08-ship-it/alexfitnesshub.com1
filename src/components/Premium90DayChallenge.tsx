@@ -1976,6 +1976,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         )}
                                         subtitle={isMultiTrackChallenge ? `Day ${activeDisplayDay} • ${selectedTrack} Track` : `Day ${activeDisplayDay}`}
                                         workoutKey={`p90-${dbState?.challengeId || "immortal_90"}-day-${activeDisplayDay}-${selectedTrack}`}
+                                        programId={dbState?.challengeId || "immortal_90"}
+                                        timerCategory={dbState?.challengeId === "posture_vitality" ? "mobility" : "bodybuilding"}
                                         activeIndex={activeExerciseIndex}
                                         onActiveIndexChange={setActiveExerciseIndex}
                                         onCompleteWorkout={handleCompleteWorkout}

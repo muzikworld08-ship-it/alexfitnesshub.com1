@@ -195,6 +195,24 @@ const PROGRAM_CANONICAL_SPLITS: Record<string, Record<number, { title: string; f
     5: { title: "Friday: Spinal Decompression & Core Stability", focus: "Spinal Decompression & Core Stability", muscles: ["Core", "Spine", "Abs"], isCardio: false },
     6: { title: "Saturday: Glute Activation & Kinetic Chain", focus: "Glute Activation & Kinetic Chain", muscles: ["Glutes", "Legs", "Hamstrings"], isCardio: false },
     7: { title: "Sunday: Restorative Mobility & Rest", focus: "Restorative Mobility & Rest", muscles: ["Recovery", "Mobility"], isCardio: false }
+  },
+  hybrid_warrior_180: {
+    1: { title: "Monday: Boxing Footwork & Upper Push", focus: "Boxing Footwork & Upper Push", muscles: ["Boxing", "Shoulders", "Chest", "Core"], isCardio: false },
+    2: { title: "Tuesday: Pull Strength & Guard Stamina", focus: "Pull Strength & Guard Stamina", muscles: ["Back", "Biceps", "Calisthenics"], isCardio: false },
+    3: { title: "Wednesday: Explosive Legs & Bag Rounds", focus: "Explosive Legs & Bag Rounds", muscles: ["Legs", "Plyometrics", "Conditioning"], isCardio: false },
+    4: { title: "Thursday: Aerobic Engine & Mobility", focus: "Aerobic Engine & Mobility", muscles: ["Cardio", "Running", "Mobility"], isCardio: true, cardioKm: "5.0 - 8.0 KM" },
+    5: { title: "Friday: Hybrid Strength & Rotational Core", focus: "Hybrid Strength & Rotational Core", muscles: ["Full Body", "Core", "Shoulders"], isCardio: false },
+    6: { title: "Saturday: Combat Intervals & Conditioning", focus: "Combat Intervals & Conditioning", muscles: ["HIIT", "Boxing", "Conditioning"], isCardio: false },
+    7: { title: "Sunday: Recovery", focus: "Recovery & System Reset", muscles: ["Recovery", "Rest"], isCardio: false }
+  },
+  challenge_slot_6: {
+    1: { title: "Day 1 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
+    2: { title: "Day 2 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
+    3: { title: "Day 3 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
+    4: { title: "Day 4 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
+    5: { title: "Day 5 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
+    6: { title: "Day 6 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
+    7: { title: "Sunday: Recovery", focus: "Recovery", muscles: ["Recovery"], isCardio: false }
   }
 };
 
@@ -446,6 +464,7 @@ export default function AdminWorkoutChallengeEngine() {
             duration: w.duration || "45s",
             instructions: w.instructions || ["Execute with precision, controlled tempo, and deliberate focus."],
             restTime: w.restTime || "60s",
+            ...(typeof w.restSeconds === "number" && w.restSeconds > 0 ? { restSeconds: w.restSeconds } : {}),
             gifUrl: gif,
             imageUrl: gif,
             coachingCues: w.coachingCues || (w.movementExecution ? [w.movementExecution] : ["Full range of motion and core stability."])
@@ -1239,6 +1258,7 @@ export default function AdminWorkoutChallengeEngine() {
           recommendedSets: String(newEx.sets || 3),
           recommendedReps: String(newEx.reps || "10-12"),
           restTime: newEx.restTime || "60s",
+          ...(typeof newEx.restSeconds === "number" && newEx.restSeconds > 0 ? { restSeconds: newEx.restSeconds } : {}),
           gifUrl: assignedGif,
           imageUrl: assignedGif,
           customMediaUrl: assignedGif,
@@ -1367,6 +1387,11 @@ export default function AdminWorkoutChallengeEngine() {
           : targetToReplace.instructions,
         formInstructions: sanitizeFormInstructions(chosenEx.formInstructions),
         restTime: targetToReplace.restTime || (assignedDiff === "Beginner" ? "60s" : (assignedDiff === "Advanced" ? "90s" : "45s")),
+        ...(typeof targetToReplace.restSeconds === "number" && targetToReplace.restSeconds > 0
+          ? { restSeconds: targetToReplace.restSeconds }
+          : typeof chosenEx.restSeconds === "number" && chosenEx.restSeconds > 0
+          ? { restSeconds: chosenEx.restSeconds }
+          : {}),
         gifUrl: finalGif,
         imageUrl: finalGif,
         coachingCues: chosenEx.movementExecution ? [chosenEx.movementExecution] : targetToReplace.coachingCues
@@ -2150,7 +2175,9 @@ export default function AdminWorkoutChallengeEngine() {
       { id: "women_confidence", label: "2. 180 Women Confidence Challenge (Target: Women • 180 Days)" },
       { id: "belly_fat_shred", label: "3. Belly Fat Shred (Target: Men & Women • 140 Days)" },
       { id: "home_180", label: "4. 180 Days Home Workout (Target: Men & Women • 180 Days)" },
-      { id: "posture_vitality", label: "5. Posture Correction Challenge (Target: Men & Women • 90 Days)" },
+      { id: "hybrid_warrior_180", label: "5. Hybrid Warrior 180 (Boxing & Strength • 180 Days)" },
+      { id: "challenge_slot_6", label: "6. Challenge Slot 6 (Empty Custom Slot • 30 Days)" },
+      { id: "posture_vitality", label: "Posture Correction Challenge (Target: Men & Women • 90 Days)" },
       { id: "lean_muscle", label: "90 Day Lean Muscle Challenge (90 Days)" },
       { id: "fat_burning", label: "90 Day Fat Burning Challenge (90 Days)" },
       { id: "body_transformation", label: "90 Day Body Transformation (90 Days)" },

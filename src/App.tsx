@@ -67,12 +67,13 @@ const ProfileView = lazyWithRetry(() => import("./components/ProfileView"), "Pro
 const CardioView = lazyWithRetry(() => import("./components/CardioView"), "CardioView");
 const ChallengesHubView = lazyWithRetry(() => import("./components/ChallengesHubView"), "ChallengesHubView");
 const CustomProgramDetailView = lazyWithRetry(() => import("./components/CustomProgramDetailView"), "CustomProgramDetailView");
+const HybridWarrior180View = lazyWithRetry(() => import("./components/HybridWarrior180View"), "HybridWarrior180View");
 
 
 
 function WorkoutTimerFloatingMount({ currentView }: { currentView: string }) {
-  const { isActive: isTimerActive } = useWorkoutTimer();
-  if (!isTimerActive || currentView === "admin") return null;
+  const { isActive: isTimerActive, guidedSession } = useWorkoutTimer();
+  if ((!isTimerActive && !guidedSession) || currentView === "admin") return null;
   return (
     <React.Suspense fallback={null}>
       <FloatingWorkoutTimerOverlay />
@@ -161,6 +162,9 @@ function FitnessAppContent() {
         "home-challenge",
         "women-confidence",
         "belly-fat-shred",
+        "hybrid-warrior-180",
+        "hybrid_warrior_180",
+        "hybrid-warrior",
         "lifestyle-academy",
         "daily-plan",
         "admin",
@@ -786,6 +790,9 @@ function FitnessAppContent() {
               )}
               {["home-workout-challenge", "180-day-challenge", "home-challenge"].includes(currentView) && (
                 <HomeWorkoutChallengeView />
+              )}
+              {["hybrid-warrior-180", "hybrid_warrior_180", "hybrid-warrior"].includes(currentView) && (
+                <HybridWarrior180View />
               )}
               {currentView === "lifestyle-academy" && (
                 <LifestyleFitnessAcademy />

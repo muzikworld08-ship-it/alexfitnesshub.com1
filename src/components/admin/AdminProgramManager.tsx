@@ -124,8 +124,8 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
     isPremium: Boolean(entry.isPremium),
     published: entry.published !== false,
     sortOrder: typeof entry.sortOrder === "number" ? entry.sortOrder : 10,
-    thumbnailUrl: entry.thumbnailUrl || "/assets/programs/programs-academy.jpg",
-    heroImageUrl: entry.heroImageUrl || entry.thumbnailUrl || "/assets/programs/programs-academy.jpg",
+    thumbnailUrl: entry.thumbnailUrl || "",
+    heroImageUrl: entry.heroImageUrl || entry.thumbnailUrl || "",
     routeView: entry.routeView || `custom-program:${entry.id}`,
     isCoreFlagship: Boolean(entry.isCoreFlagship),
     customWorkouts: Array.isArray(entry.customWorkouts)
@@ -160,12 +160,12 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     [allProgramsIncludingHidden]
   );
 
-  const openNewProgramForm = () => {
+  const openNewProgramForm = (prefillSlot6 = false) => {
     setFeedback(null);
     setIsCreatingNew(true);
     setEditingDraft({
-      id: "",
-      title: "",
+      id: prefillSlot6 ? "challenge_slot_6" : "",
+      title: prefillSlot6 ? "Challenge Slot 6" : "",
       shortDescription: "",
       description: "",
       duration: "30 Days",
@@ -173,22 +173,13 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       difficulty: "All Levels",
       category: "Custom Challenge",
       isPremium: false,
-      published: true,
-      sortOrder: nextDefaultOrder,
-      thumbnailUrl: "/assets/programs/programs-academy.jpg",
-      heroImageUrl: "/assets/programs/programs-academy.jpg",
+      published: !prefillSlot6,
+      sortOrder: prefillSlot6 ? 6 : nextDefaultOrder,
+      thumbnailUrl: "",
+      heroImageUrl: "",
       routeView: "",
       isCoreFlagship: false,
-      customWorkouts: [
-        {
-          id: `day_1_${Date.now()}`,
-          dayNumber: 1,
-          title: "Day 1: Foundation Conditioning",
-          focus: "Full Body",
-          duration: "35 min",
-          notes: "Focus on clean form and steady pacing.",
-        },
-      ],
+      customWorkouts: [],
     });
   };
 
@@ -273,7 +264,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
             id: resolvedId,
             thumbnailUrl: downloadUrl,
             heroImageUrl:
-              prev.heroImageUrl === "/assets/programs/programs-academy.jpg"
+              !prev.heroImageUrl.trim()
                 ? downloadUrl
                 : prev.heroImageUrl,
           };
@@ -348,11 +339,10 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         isPremium: Boolean(editingDraft.isPremium),
         published: Boolean(editingDraft.published),
         sortOrder: Number(editingDraft.sortOrder) || 10,
-        thumbnailUrl: editingDraft.thumbnailUrl.trim() || "/assets/programs/programs-academy.jpg",
+        thumbnailUrl: editingDraft.thumbnailUrl.trim(),
         heroImageUrl:
           editingDraft.heroImageUrl.trim() ||
-          editingDraft.thumbnailUrl.trim() ||
-          "/assets/programs/programs-academy.jpg",
+          editingDraft.thumbnailUrl.trim(),
         routeView,
         isCoreFlagship: Boolean(editingDraft.isCoreFlagship),
         updatedAt: nowIso,
@@ -489,7 +479,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
             Programs &amp; Challenges Manager
           </h2>
           <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 max-w-2xl">
-            Manage all 5 core challenges and custom Admin challenges, upload 1:1 square thumbnails or unobstructed hero banners to Firebase Storage, and control publish visibility.
+            Manage all 6 Challenge Slots (including Hybrid Warrior 180 and Slot 6) and custom Admin challenges, upload 1:1 square thumbnails or unobstructed hero banners to Firebase Storage, and control publish visibility.
           </p>
         </div>
 
@@ -506,7 +496,15 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           )}
           <button
             type="button"
-            onClick={openNewProgramForm}
+            onClick={() => openNewProgramForm(true)}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white hover:border-[#E10600] inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-[#E10600]" />
+            <span>Init Empty Slot 6</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openNewProgramForm(false)}
             className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -849,12 +847,16 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
               </div>
 
               <div className="flex items-center gap-4">
-                <div className="w-28 h-20 rounded-xl overflow-hidden bg-black/20 border border-black/10 dark:border-white/10 shrink-0">
-                  <img
-                    src={editingDraft.heroImageUrl || editingDraft.thumbnailUrl}
-                    alt="Hero preview"
-                    className="w-full h-full object-cover"
-                  />
+                <div className="w-28 h-20 rounded-xl overflow-hidden bg-black/20 border border-black/10 dark:border-white/10 shrink-0 flex items-center justify-center">
+                  {(editingDraft.heroImageUrl || editingDraft.thumbnailUrl) ? (
+                    <img
+                      src={editingDraft.heroImageUrl || editingDraft.thumbnailUrl}
+                      alt="Hero preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ImageIcon className="w-5 h-5 text-neutral-500" />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0 space-y-2">
                   <label className="min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer border border-white/10">

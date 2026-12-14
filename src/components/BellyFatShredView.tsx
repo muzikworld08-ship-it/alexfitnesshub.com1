@@ -2285,6 +2285,13 @@ export default function BellyFatShredView() {
 
                       <SequentialWorkoutPlayer
                         workoutKey={`belly-guide-${progress.currentWeek}-${progress.currentDay}-${activeGuideStep}-${selectedTrack}`}
+                        programId="belly_fat_shred"
+                        timerCategory={
+                          activeGuideStep === 0 ? "core_abs" :
+                          activeGuideStep === 1 ? "cardio_intervals" :
+                          activeGuideStep === 2 ? "bodybuilding" :
+                          activeGuideStep === 3 ? "cardio_intervals" : "mobility"
+                        }
                         workoutTitle={
                           activeGuideStep === 0 ? "01. Midsection Compression" :
                           activeGuideStep === 1 ? "02. Metabolic HIIT" :
@@ -3236,6 +3243,8 @@ export default function BellyFatShredView() {
                 <div id="belly-gif-player-stage" className="scroll-mt-20">
                 <SequentialWorkoutPlayer
                   workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}-${selectedTrack}`}
+                  programId="belly_fat_shred"
+                  timerCategory="core_abs"
                   workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
                   subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140 • ${selectedTrack} Track${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
                   exercises={shredScheduleData.exercises}
@@ -3614,6 +3623,8 @@ export default function BellyFatShredView() {
                 ) : (
                   <SequentialWorkoutPlayer
                     workoutKey="belly-fat-home-cardio-circuit"
+                    programId="belly_fat_shred"
+                    timerCategory="cardio_intervals"
                     workoutTitle={bellyFatCardioCircuit.title || "Belly Fat Home Cardio Circuit"}
                     subtitle="Zero-Equipment Fat Burn"
                     exercises={bellyFatCardioCircuit.exercises.map(

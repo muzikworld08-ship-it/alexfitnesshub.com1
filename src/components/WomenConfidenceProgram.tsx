@@ -1921,6 +1921,8 @@ export default function WomenConfidenceProgram() {
                     workoutTitle={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
                     subtitle={`Day ${selectedDayNumber} of 180`}
                     workoutKey={`women-${selectedDayNumber}`}
+                    programId="women_confidence"
+                    timerCategory="calisthenics"
                     activeIndex={activeExerciseIndex}
                     onActiveIndexChange={(idx) => {
                       setActiveExerciseIndex(idx);

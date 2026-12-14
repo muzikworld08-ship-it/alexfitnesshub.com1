@@ -529,7 +529,7 @@
         "userPhotoUrl": { "type": "string", "maxLength": 1000 },
         "activityType": {
           "type": "string",
-          "enum": ["running", "walking", "cycling", "hiking", "trail_running", "indoor_running", "indoor_cycling", "other_cardio"]
+          "enum": ["running", "walking", "cycling", "hiking", "trail_running", "indoor_running", "indoor_cycling", "jump_rope", "cardio_intervals", "other_cardio"]
         },
         "title": { "type": "string", "maxLength": 160 },
         "description": { "type": "string", "maxLength": 2000 },
@@ -681,6 +681,76 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "displayName"]
+    },
+    "CardioProgramme": {
+      "title": "Guided Cardio Programme",
+      "description": "Admin-managed cardio interval or endurance programme displayed in Cardio Center.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "coverUrl": { "type": "string", "maxLength": 1000 },
+        "exercises": { "type": "array" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "difficulty", "published"]
+    },
+    "WorkoutSession": {
+      "title": "Guided Workout Session",
+      "description": "Completed workout timer session logged per user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "workoutTitle": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 64 },
+        "programId": { "type": "string", "maxLength": 80 },
+        "dayNumber": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "exercisesCompleted": { "type": "number" },
+        "totalExercises": { "type": "number" },
+        "setsCompleted": { "type": "number" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "workoutTitle", "category", "durationSec", "setsCompleted", "completedAt"]
+    },
+    "WorkoutProgress": {
+      "title": "Daily Workout Progress Summary",
+      "description": "Per-user daily guided workout summary keyed by {uid}_{dateKey}.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "dateKey": { "type": "string", "maxLength": 32 },
+        "lastWorkoutTitle": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 64 },
+        "durationSec": { "type": "number" },
+        "exercisesCompleted": { "type": "number" },
+        "setsCompleted": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "dateKey", "durationSec", "setsCompleted"]
+    },
+    "TimerSettings": {
+      "title": "Global Timer Settings",
+      "description": "Admin-managed per-category automatic rest defaults and audio/haptic cue settings.",
+      "type": "object",
+      "properties": {
+        "categoryRestSeconds": { "type": "object" },
+        "autoStartRestAfterWork": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "voiceEnabled": { "type": "boolean" },
+        "hapticsEnabled": { "type": "boolean" },
+        "countdownWarningSec": { "type": "number" },
+        "defaultWorkDurationSec": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
     }
   },
   "firestore": {
@@ -915,6 +985,22 @@
     "cardio_public_profiles/{userId}": {
       "schema": "CardioPublicProfile",
       "description": "Non-PII public athlete summary for community browsing."
+    },
+    "cardio_programmes/{programmeId}": {
+      "schema": "CardioProgramme",
+      "description": "Admin-managed cardio interval & conditioning programmes."
+    },
+    "workout_sessions/{sessionId}": {
+      "schema": "WorkoutSession",
+      "description": "Per-user completed guided workout sessions logged by the Universal Workout Timer."
+    },
+    "workout_progress/{progressId}": {
+      "schema": "WorkoutProgress",
+      "description": "Per-user daily guided workout progress records."
+    },
+    "users/{userId}/calibrationGoals/{goalId}": {
+      "schema": "CalibrationGoals",
+      "description": "Per-user hydration and sleep calibration goal subcollection."
     }
   }
 }

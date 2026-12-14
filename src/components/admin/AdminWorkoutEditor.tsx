@@ -74,6 +74,8 @@ const PROGRAM_OPTIONS = [
   "Women Confidence Program (180 Days)",
   "5-Month Belly Fat Shred System",
   "180 Day Home Workout Challenge",
+  "Hybrid Warrior 180",
+  "Challenge Slot 6 (Custom)",
   "Posture Correction Challenge",
   "Gym Hypertrophy & Muscle Density",
   "90 Day Lean Muscle Challenge",

@@ -43,6 +43,7 @@ export interface Exercise {
   recommendedSets?: string;
   recommendedReps?: string;
   restTime?: string;
+  restSeconds?: number;
   caloriesBurned?: number;
   trainerTips?: string;
   safetyNotes?: string;

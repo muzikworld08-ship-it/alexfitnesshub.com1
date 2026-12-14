@@ -863,36 +863,20 @@ export default function HomeWorkoutChallengeView() {
             </div>
           </div>
 
-          {/* Sample Day 1 Workout Preview */}
-          <div className="bg-[#F7F7F7] dark:bg-[#0B0B0F] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 p-6 space-y-4">
+          {/* Program Structure Overview (No sample workouts until Admin assigns routines) */}
+          <div className="bg-[#F7F7F7] dark:bg-[#151515] rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-xs font-mono font-bold text-[#E53935] uppercase">Interactive Preview</span>
-                <h3 className="text-lg font-black text-[#171717] dark:text-white">Day 1: Full Body Strength &amp; Kinetic Foundations</h3>
+                <span className="text-xs font-mono font-bold text-[#E10600] uppercase">Admin-Configured Schedule</span>
+                <h3 className="text-lg font-black text-[#171717] dark:text-white">Day 1 to Day 180 Progressive Progression</h3>
               </div>
               <span className="px-3 py-1 bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] border border-[#D4AF37]/30 text-xs font-bold rounded-full font-mono">
-                30 Mins • Zero Equipment
+                Zero Equipment • Home Track
               </span>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {[
-                { name: "Standard Push-Ups (or Incline)", sets: "3 sets • 10-15 reps", cue: "Chest & Triceps" },
-                { name: "Bodyweight Squats", sets: "3 sets • 15-20 reps", cue: "Quads & Glutes" },
-                { name: "Floor Glute Bridges", sets: "3 sets • 15-20 reps", cue: "Posterior Chain" },
-                { name: "Forearm Plank", sets: "3 sets • 30-60 sec", cue: "Deep Core" },
-                { name: "Dynamic Jumping Jacks", sets: "3 sets • 45-60 sec", cue: "Cardio Ignition" }
-              ].map((ex, i) => (
-                <div key={i} className="bg-white dark:bg-[#18181D] p-3.5 rounded-xl border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
-                  <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 font-bold block">Exercise 0{i + 1}</span>
-                  <p className="text-xs font-bold text-[#171717] dark:text-white">{ex.name}</p>
-                  <p className="text-[11px] font-mono text-[#555555] dark:text-neutral-400">{ex.sets}</p>
-                  <span className="inline-block text-[9px] font-bold text-[#C62828] dark:text-[#FF8A80] bg-[#E53935]/10 dark:bg-[#E53935]/15 border border-[#E53935]/25 dark:border-[#E53935]/30 px-2 py-0.5 rounded">
-                    {ex.cue}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="text-xs text-[#555555] dark:text-[#BDBDBD] leading-relaxed">
+              Daily workouts, movement demonstrations, and timed circuits are populated dynamically by the coaching admin for each training day upon enrollment.
+            </p>
           </div>
 
           {/* CTA Banner */}
@@ -1805,6 +1789,8 @@ export default function HomeWorkoutChallengeView() {
                       workoutTitle={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
                       subtitle={`Day ${selectedDayNumber} of 180`}
                       workoutKey={`home-${selectedDayNumber}-${selectedTrack}`}
+                      programId="home_180"
+                      timerCategory="calisthenics"
                       activeIndex={activeExerciseIndex}
                       onActiveIndexChange={setActiveExerciseIndex}
                       onCompleteWorkout={() => handleToggleWorkoutComplete(selectedDayNumber)}

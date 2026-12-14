@@ -6,6 +6,8 @@ export type CardioActivityType =
   | "trail_running"
   | "indoor_running"
   | "indoor_cycling"
+  | "jump_rope"
+  | "cardio_intervals"
   | "other_cardio";
 
 export interface CardioActivityConfig {
@@ -243,3 +245,38 @@ export type GpsSignalStatus =
 
 export type ShareAspectRatio = "9:16" | "1:1" | "16:9";
 export type ShareTemplateId = "crimson_telemetry" | "obsidian_route" | "editorial_minimal";
+
+export interface CardioProgrammeExercise {
+  id: string;
+  name: string;
+  sets?: number;
+  workSeconds?: number;
+  restSeconds?: number;
+  reps?: string;
+  gifUrl?: string;
+  notes?: string;
+}
+
+export interface CardioProgramme {
+  id: string;
+  title: string;
+  description: string;
+  category?: string;
+  activityType: CardioActivityType;
+  difficulty: "Beginner" | "Intermediate" | "Advanced" | "All Levels";
+  durationMinutes: number;
+  coverUrl: string;
+  published: boolean;
+  exercises: CardioProgrammeExercise[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IntervalPreset {
+  id: string;
+  title: string;
+  rounds: number;
+  workSeconds: number;
+  restSeconds: number;
+  activityType: CardioActivityType;
+}

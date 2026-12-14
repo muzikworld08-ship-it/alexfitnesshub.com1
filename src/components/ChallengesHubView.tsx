@@ -14,7 +14,11 @@ export interface ChallengesHubViewProps {
 export default function ChallengesHubView({ setView: propSetView }: ChallengesHubViewProps) {
   const { programProgress, setView: contextSetView } = useApp();
   const navigate = propSetView || contextSetView;
-  const { programs, loading, error, retry } = useProgramCatalog(false);
+  const { programs: allPrograms, loading, error, retry } = useProgramCatalog(false);
+  const programs = React.useMemo(
+    () => allPrograms.filter((p) => p.catalogGroup !== "academy"),
+    [allPrograms]
+  );
 
   const handleOpenProgram = (entry: ProgramCatalogEntry) => {
     if (!entry.isCoreFlagship || entry.routeView.startsWith("custom-program:")) {

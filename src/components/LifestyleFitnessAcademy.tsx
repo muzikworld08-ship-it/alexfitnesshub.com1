@@ -749,7 +749,8 @@ export default function LifestyleFitnessAcademy() {
         enrolled={Boolean(programProgress?.lifestyle_academy?.enrolled || totalTasksCompleted > 0)}
         currentDay={programProgress?.lifestyle_academy?.currentDay || 1}
         progressPercent={calculatedProgressPercentage}
-        onBackToChallenges={() => setView("challenges")}
+        onBackToChallenges={() => setView("home")}
+        backLabel="Back to Home"
         onPrimaryCta={() => {
           if (activeChallenge) {
             scrollToGifPlayer("academy-workout-stage");

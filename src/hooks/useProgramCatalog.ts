@@ -167,15 +167,16 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
               ? data.thumbnailUrl.trim()
-              : "/assets/programs/programs-academy.jpg",
+              : "",
           heroImageUrl:
             typeof data.heroImageUrl === "string" && data.heroImageUrl.trim()
               ? data.heroImageUrl.trim()
               : typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
               ? data.thumbnailUrl.trim()
-              : "/assets/programs/programs-academy.jpg",
+              : "",
           routeView: `custom-program:${docId}`,
           isCoreFlagship: false,
+          catalogGroup: data.catalogGroup === "academy" ? "academy" : "challenge",
           customWorkouts: Array.isArray(data.workouts) ? data.workouts : [],
           updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : undefined,
         });
@@ -250,15 +251,16 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
               ? data.thumbnailUrl.trim()
-              : "/assets/programs/programs-academy.jpg",
+              : "",
           heroImageUrl:
             typeof data.heroImageUrl === "string" && data.heroImageUrl.trim()
               ? data.heroImageUrl.trim()
               : typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
               ? data.thumbnailUrl.trim()
-              : "/assets/programs/programs-academy.jpg",
+              : "",
           routeView: typeof data.routeView === "string" && data.routeView.trim() ? data.routeView.trim() : `custom-program:${docId}`,
           isCoreFlagship: false,
+          catalogGroup: data.catalogGroup === "academy" ? "academy" : "challenge",
           customWorkouts: Array.isArray(data.customWorkouts) ? data.customWorkouts : [],
           updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : undefined,
         });

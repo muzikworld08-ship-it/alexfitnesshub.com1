@@ -518,6 +518,9 @@ export function exerciseToChallengeItem(
     ],
     formInstructions: sanitizeFormInstructions(ex.formInstructions),
     restTime: ex.restTime || "60s",
+    ...(typeof ex.restSeconds === "number" && ex.restSeconds > 0
+      ? { restSeconds: ex.restSeconds }
+      : {}),
     gifUrl: mediaUrl,
     imageUrl: mediaUrl,
     customMediaUrl: mediaUrl,
@@ -872,6 +875,33 @@ export const PROGRAM_SPLIT_DEFINITIONS: Record<string, (cycleDay: number, track?
       default:
         return { categoryTitle: "Sunday: Muscular Recovery", targetMuscles: ["Recovery", "Rest"], isRestDay: true };
     }
+  },
+  hybrid_warrior_180: (cycleDay: number) => {
+    switch (cycleDay) {
+      case 1:
+        return { categoryTitle: "Monday: Boxing Footwork & Upper Push", targetMuscles: ["Boxing", "Shoulders", "Chest", "Core"] };
+      case 2:
+        return { categoryTitle: "Tuesday: Pull Strength & Guard Stamina", targetMuscles: ["Back", "Biceps", "Calisthenics"] };
+      case 3:
+        return { categoryTitle: "Wednesday: Explosive Legs & Bag Rounds", targetMuscles: ["Legs", "Plyometrics", "Conditioning"] };
+      case 4:
+        return { categoryTitle: "Thursday: Aerobic Engine & Mobility", targetMuscles: ["Cardio", "Running", "Mobility"], isCardioOnly: true, cardioDistance: "5.0 - 8.0 KM" };
+      case 5:
+        return { categoryTitle: "Friday: Hybrid Strength & Rotational Core", targetMuscles: ["Full Body", "Core", "Shoulders"] };
+      case 6:
+        return { categoryTitle: "Saturday: Combat Intervals & Conditioning", targetMuscles: ["HIIT", "Boxing", "Conditioning"] };
+      case 7:
+      default:
+        return { categoryTitle: "Sunday: Active Recovery & Mobility", targetMuscles: ["Recovery", "Mobility"], isRestDay: true };
+    }
+  },
+  challenge_slot_6: (cycleDay: number) => {
+    switch (cycleDay) {
+      case 7:
+        return { categoryTitle: "Sunday: Recovery", targetMuscles: ["Recovery", "Rest"], isRestDay: true };
+      default:
+        return { categoryTitle: `Day Cycle ${cycleDay}: Unassigned Slot`, targetMuscles: [] };
+    }
   }
 };
 
@@ -924,8 +954,11 @@ export function buildDynamicDayPlan(
       return bBeg - aBeg;
     });
   }
-  // Enforce strict maximum of 10 workouts daily. Zero weightlifting drills on cardio and rest days.
-  const challengeItems = (splitDef.isCardioOnly || splitDef.isRestDay)
+  const isStrictEmptyProgram =
+    programKey === "hybrid_warrior_180" || programKey === "challenge_slot_6";
+
+  // Enforce strict maximum of 10 workouts daily. Zero weightlifting drills on cardio, rest, or unpopulated strict-empty days.
+  const challengeItems = (splitDef.isCardioOnly || splitDef.isRestDay || isStrictEmptyProgram)
     ? []
     : matchedExercises.slice(0, 10).map((ex, idx) =>
         exerciseToChallengeItem(ex, programId, safeDay, idx)

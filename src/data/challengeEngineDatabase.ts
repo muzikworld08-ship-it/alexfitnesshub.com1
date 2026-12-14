@@ -280,6 +280,30 @@ export const CHALLENGE_PROGRAMS_METADATA: Record<ProgramId, ProgramMetadata> = {
     categories: ["Upper Abs + Obliques", "Lower Abs + Deep Core", "Cardio + Core Burn", "Planks & Isometrics", "Full Core Circuit"],
     equipmentRequired: ["Mat", "Bodyweight"],
     coverImage: ""
+  },
+  hybrid_warrior_180: {
+    id: "hybrid_warrior_180",
+    name: "Hybrid Warrior 180",
+    tagline: "180-Day Boxing, Strength & Hybrid Endurance",
+    totalDays: 180,
+    description: "6-month combat conditioning, barbell power, and calisthenics hybrid training system. Unconfigured days remain empty until scheduled by Admin.",
+    accentColor: "from-red-600 to-neutral-900",
+    badge: "Hybrid Warrior 180",
+    categories: ["Boxing Conditioning", "Strength Compound", "Calisthenics", "Core & Footwork", "Recovery"],
+    equipmentRequired: ["Heavy Bag / Gloves", "Dumbbells", "Pull-up Bar", "Jump Rope"],
+    coverImage: ""
+  },
+  challenge_slot_6: {
+    id: "challenge_slot_6",
+    name: "Challenge Slot 6",
+    tagline: "Admin Configurable Empty Challenge Slot",
+    totalDays: 30,
+    description: "Reserved sixth challenge container initialized strictly empty until configured in Admin.",
+    accentColor: "from-neutral-700 to-neutral-900",
+    badge: "Slot 6",
+    categories: [],
+    equipmentRequired: [],
+    coverImage: ""
   }
 };
 
@@ -626,6 +650,11 @@ export function getWorkoutForProgramAndDay(
           sets: ex.sets || (requestedTier === "beginner" ? 3 : (requestedTier === "advanced" ? 4 : 3)),
           reps: ex.reps || (requestedTier === "beginner" ? "10-12 reps" : (requestedTier === "advanced" ? "6-8 heavy reps" : "8-10 reps")),
           restTime: ex.restTime || (requestedTier === "beginner" ? "60s" : (requestedTier === "advanced" ? "90s" : "45s")),
+          ...(typeof ex.restSeconds === "number" && ex.restSeconds > 0
+            ? { restSeconds: ex.restSeconds }
+            : typeof matchedCatalogEntry?.restSeconds === "number" && matchedCatalogEntry.restSeconds > 0
+            ? { restSeconds: matchedCatalogEntry.restSeconds }
+            : {}),
           formInstructions: resolvedFormInstructions,
           gifUrl: gif,
           imageUrl: gif
@@ -659,15 +688,18 @@ export function getWorkoutForProgramAndDay(
     }
   }
 
-  // 2. Dynamic generation adhering to new split
+  const isStrictEmptyProgram =
+    normId === "hybrid_warrior_180" || normId === "challenge_slot_6";
+
+  // 2. Dynamic generation adhering to new split (strictly empty when unconfigured on new challenge slots)
   const tierCapitalizedDyn = (requestedTier.charAt(0).toUpperCase() + requestedTier.slice(1)) as "Beginner" | "Intermediate" | "Advanced";
-  if (requestedTier === "advanced") {
+  if (requestedTier === "advanced" || isStrictEmptyProgram) {
     const metaPlan = buildDynamicDayPlan(normId, safeDay, [], track);
     return {
       ...metaPlan,
       meta: {
         ...metaPlan.meta,
-        difficulty: "Advanced"
+        difficulty: tierCapitalizedDyn
       },
       exercises: []
     };

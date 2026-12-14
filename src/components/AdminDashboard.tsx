@@ -5,7 +5,7 @@ import {
   Check, Copy, Link, Cpu, Globe, Activity, ChevronRight, AlertTriangle, Terminal, Settings, CreditCard, RefreshCw,
   Upload, Image as ImageIcon, Video, Search, Filter, Play, RotateCcw, CheckCircle2, Trophy, Layers, Edit3,
   SlidersHorizontal, CheckSquare, Eye, ExternalLink, ShoppingBag, Calendar, FileText, MessageSquareQuote,
-  LayoutDashboard, Menu, X, PanelLeftClose, PanelLeftOpen, Footprints
+  LayoutDashboard, Menu, X, PanelLeftClose, PanelLeftOpen, Footprints, Timer
 } from "lucide-react";
 import { TestimonialAdminManager } from "./TestimonialAdminManager";
 import AdminAssetManager from "./AdminAssetManager";
@@ -15,6 +15,7 @@ import { AdminStoreManager } from "./admin/AdminStoreManager";
 import { AdminPdfManager } from "./admin/AdminPdfManager";
 import AdminCardioManager from "./admin/AdminCardioManager";
 import AdminProgramManager from "./admin/AdminProgramManager";
+import AdminTimerSettingsPanel from "./admin/AdminTimerSettingsPanel";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { doc } from "firebase/firestore";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
@@ -53,7 +54,7 @@ export default function AdminDashboard() {
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
-  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials">("overview");
+  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials">("overview");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());
@@ -478,6 +479,7 @@ export default function AdminDashboard() {
     { id: "workouts" as const, label: "Workouts & Catalog", icon: Dumbbell, badge: `${exercises.length}` },
     { id: "media" as const, label: "Media & GIFs Hub", icon: Video, badge: `${mediaCoveragePercent}%` },
     { id: "cardio" as const, label: "Cardio & GPS Hub", icon: Footprints, badge: "GPS" },
+    { id: "timer-settings" as const, label: "Timer & Rest", icon: Timer, badge: "Auto-Rest" },
     { id: "directory" as const, label: "Athletes Directory", icon: Users, badge: `${totalUsers}` },
     { id: "store" as const, label: "Store & Merch", icon: ShoppingBag },
     { id: "printable-pdfs" as const, label: "Printable PDFs", icon: FileText },
@@ -1727,6 +1729,13 @@ export default function AdminDashboard() {
       {activeAdminTab === "cardio" && (
         <div className="max-w-6xl mx-auto animate-fade-in">
           <AdminCardioManager />
+        </div>
+      )}
+
+      {/* VIEW: UNIVERSAL TIMER & AUTOMATIC REST SETTINGS */}
+      {activeAdminTab === "timer-settings" && (
+        <div className="max-w-6xl mx-auto animate-fade-in">
+          <AdminTimerSettingsPanel />
         </div>
       )}
 

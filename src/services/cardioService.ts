@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   setDoc,
@@ -19,6 +20,7 @@ import {
   db,
   getVerifiedFirebaseUid,
   handleFirestoreError,
+  isMockFirebase,
   OperationType,
   safeFirestoreBatchCommit,
   safeFirestoreDeleteDoc,
@@ -33,6 +35,7 @@ import {
   CardioComment,
   CardioGoal,
   CardioPaceProfile,
+  CardioProgramme,
   CardioPublicProfile,
   GpsRoutePoint
 } from "../types/cardio";
@@ -1038,5 +1041,101 @@ export async function adminModeratePublicCardioActivity(
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `cardio_activities/${activityId}`);
     return false;
+  }
+}
+
+// =========================================================================
+// ADMIN-MANAGED CARDIO PROGRAMMES (STRICT EMPTY INITIAL POLICY)
+// =========================================================================
+
+export function subscribePublishedCardioProgrammes(
+  onUpdate: (programmes: CardioProgramme[]) => void,
+  onError?: (err: string) => void
+): () => void {
+  if (!db || isMockFirebase) {
+    onUpdate([]);
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, "cardio_programmes"),
+    where("published", "==", true),
+    limit(50)
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => ({
+          ...(d.data() as CardioProgramme),
+          id: d.id,
+          exercises: Array.isArray(d.data()?.exercises) ? d.data().exercises : [],
+          coverUrl: typeof d.data()?.coverUrl === "string" ? d.data().coverUrl : "",
+        }))
+        .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+      onUpdate(items);
+    },
+    (err) => {
+      onUpdate([]);
+      if (onError) onError(err?.message || "Unable to load cardio programmes.");
+    }
+  );
+}
+
+export async function fetchAllCardioProgrammes(): Promise<CardioProgramme[]> {
+  if (!db || isMockFirebase) return [];
+  try {
+    const snap = await getDocs(query(collection(db, "cardio_programmes"), limit(80)));
+    return snap.docs
+      .map((d) => ({
+        ...(d.data() as CardioProgramme),
+        id: d.id,
+        exercises: Array.isArray(d.data()?.exercises) ? d.data().exercises : [],
+        coverUrl: typeof d.data()?.coverUrl === "string" ? d.data().coverUrl : "",
+      }))
+      .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCardioProgramme(
+  programme: CardioProgramme
+): Promise<{ ok: boolean; error?: string }> {
+  if (!db || isMockFirebase) {
+    return { ok: false, error: "Cloud Firestore is unavailable." };
+  }
+  const nowIso = new Date().toISOString();
+  const safeId = (programme.id || `cprog_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+  const payload: CardioProgramme = {
+    ...programme,
+    id: safeId,
+    coverUrl: (programme.coverUrl || "").trim(),
+    exercises: Array.isArray(programme.exercises) ? programme.exercises : [],
+    createdAt: programme.createdAt || nowIso,
+    updatedAt: nowIso,
+  };
+
+  return await safeFirestoreSetDocWithResult(
+    doc(db, "cardio_programmes", safeId),
+    cleanFirestoreData(payload),
+    { merge: true },
+    true
+  );
+}
+
+export async function deleteCardioProgramme(
+  programmeId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!db || isMockFirebase) {
+    return { ok: false, error: "Cloud Firestore is unavailable." };
+  }
+  try {
+    await deleteDoc(doc(db, "cardio_programmes", programmeId));
+    return { ok: true };
+  } catch (err: any) {
+    handleFirestoreError(err, OperationType.DELETE, `cardio_programmes/${programmeId}`);
+    return { ok: false, error: err?.message || "Unable to delete cardio programme." };
   }
 }

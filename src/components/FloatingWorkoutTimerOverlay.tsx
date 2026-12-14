@@ -21,10 +21,12 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
+import { UniversalWorkoutTimer } from "./UniversalWorkoutTimer";
 
 export default function FloatingWorkoutTimerOverlay() {
   const {
     isActive,
+    guidedSession,
     workoutTitle,
     currentExercise,
     currentSet,
@@ -47,6 +49,10 @@ export default function FloatingWorkoutTimerOverlay() {
     toggleSound,
     toggleVoice,
   } = useWorkoutTimer();
+
+  if (guidedSession) {
+    return <UniversalWorkoutTimer />;
+  }
 
   // If timer is not active, don't render anything
   if (!isActive) return null;

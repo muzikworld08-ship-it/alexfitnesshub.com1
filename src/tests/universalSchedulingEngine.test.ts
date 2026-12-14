@@ -223,16 +223,18 @@ describe("Universal 7-Day Scheduling Engine & Firestore Architecture Verificatio
     assert.strictEqual(newYear.weekNumber, 2);
   });
 
-  it("TEST 11 & 12: Deterministic cloud doc IDs, all 6 programs in shared catalog, and role-isolated Firestore rules", () => {
+  it("TEST 11 & 12: Deterministic cloud doc IDs, all 8 programs in shared catalog, and role-isolated Firestore rules", () => {
     assert.deepStrictEqual(CORE_PROGRAM_IDS, [
       "immortal_90",
       "home_180",
       "women_confidence",
       "belly_fat_shred",
       "posture_vitality",
+      "hybrid_warrior_180",
+      "challenge_slot_6",
       "lifestyle_academy"
     ]);
-    assert.strictEqual(CORE_PROGRAM_CATALOG.length, 6);
+    assert.strictEqual(CORE_PROGRAM_CATALOG.length, 8);
 
     for (const progId of CORE_PROGRAM_IDS) {
       const res = resolveDailySchedule({

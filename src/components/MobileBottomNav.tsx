@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import {
   Activity,
+  Footprints,
   Home,
-  PlayCircle,
   Trophy,
   User as UserIcon
 } from "lucide-react";
@@ -29,12 +29,7 @@ const HIDDEN_VIEWS = new Set([
   "printable-pdf-success"
 ]);
 
-const WORKOUT_VIEWS = new Set([
-  "library",
-  "workout-videos",
-  "daily-plan",
-  "saved-exercises",
-  "workout-generator",
+const CARDIO_VIEWS = new Set([
   "cardio"
 ]);
 
@@ -70,7 +65,9 @@ const CHALLENGE_VIEWS = new Set([
   "home-challenge",
   "women-confidence",
   "belly-fat-shred",
-  "lifestyle-academy",
+  "hybrid-warrior-180",
+  "hybrid_warrior_180",
+  "hybrid-warrior",
   "custom-program"
 ]);
 
@@ -224,8 +221,8 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
   const activeTabId =
     currentView === "home"
       ? "home"
-      : WORKOUT_VIEWS.has(currentView)
-        ? "workouts"
+      : CARDIO_VIEWS.has(currentView)
+        ? "cardio"
         : PROGRESS_VIEWS.has(currentView)
           ? "progress"
           : CHALLENGE_VIEWS.has(currentView)
@@ -268,28 +265,28 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
           </span>
         </button>
 
-        {/* 2. Workouts */}
+        {/* 2. Cardio Center */}
         <button
           type="button"
-          onClick={() => navigateTo("library")}
-          aria-current={activeTabId === "workouts" ? "page" : undefined}
+          onClick={() => navigateTo("cardio")}
+          aria-current={activeTabId === "cardio" ? "page" : undefined}
           className="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E10600] cursor-pointer"
         >
-          <PlayCircle
+          <Footprints
             className={`w-[20px] h-[20px] transition-colors ${
-              activeTabId === "workouts"
+              activeTabId === "cardio"
                 ? "text-[#E10600]"
                 : "text-[#666666] dark:text-[#BDBDBD]"
             }`}
           />
           <span
             className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-              activeTabId === "workouts"
+              activeTabId === "cardio"
                 ? "font-bold text-[#E10600]"
                 : "font-medium text-[#666666] dark:text-[#BDBDBD]"
             }`}
           >
-            Workouts
+            Cardio Center
           </span>
         </button>
 

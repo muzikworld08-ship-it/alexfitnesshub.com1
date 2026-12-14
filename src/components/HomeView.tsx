@@ -7,7 +7,7 @@ import {
   Play, Users, X, HelpCircle, Clipboard, ChevronDown, Star, Lock, MessageCircle, ChevronLeft,
   Mail, Bell, Heart, Sparkles, Activity, Crown,
   Scale, Clock, Plus, TrendingUp, Droplet, ChevronRight, Target, Award, Dumbbell, Compass,
-  ShoppingBag, Eye, RotateCcw, Truck, Check, FileText
+  ShoppingBag, Eye, RotateCcw, Truck, Check, FileText, BookOpen
 } from "lucide-react";
 import { motion } from "motion/react";
 import { NewsletterSubscription } from "./NewsletterSubscription";
@@ -897,10 +897,10 @@ export default function HomeView({ setView, onOpenAuth }: HomeViewProps) {
               target: "cardio"
             },
             {
-              title: "Progress Tracker",
-              subtitle: "Logs & measurements",
-              icon: TrendingUp,
-              target: "progress-tracker"
+              title: "Programs & Academy",
+              subtitle: "Structured training courses",
+              icon: BookOpen,
+              target: "lifestyle-academy"
             },
             {
               title: "Workout Library",

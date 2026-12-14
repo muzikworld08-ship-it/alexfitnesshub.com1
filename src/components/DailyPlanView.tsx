@@ -867,6 +867,8 @@ export default function DailyPlanView() {
                   <div id="daily-plan-gif-player" className="mb-6 scroll-mt-20">
                     <SequentialWorkoutPlayer
                       workoutKey={`daily-plan-${resolvedSchedule.programId}-day-${resolvedSchedule.dayNumber}`}
+                      programId={resolvedSchedule.programId}
+                      timerCategory="bodybuilding"
                       workoutTitle={`Day ${resolvedSchedule.dayNumber}: ${resolvedSchedule.title}`}
                       subtitle={resolvedSchedule.weekdayLabel}
                       exercises={resolvedSchedule.workoutExercises.map((ex, index) => {

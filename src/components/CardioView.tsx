@@ -18,13 +18,17 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Repeat,
   Share2,
   Target,
+  Timer,
   Trash2,
   Trees,
   Trophy,
-  Users
+  Users,
+  Zap
 } from "lucide-react";
+import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useApp } from "../context/AppContext";
 import { GymPageBackdrop } from "./GymBackgroundStage";
@@ -35,6 +39,7 @@ import {
   CardioCompletionDraft,
   CardioGoal,
   CardioPaceProfile,
+  CardioProgramme,
   GpsRoutePoint
 } from "../types/cardio";
 import {
@@ -65,6 +70,7 @@ import {
   saveCardioActivityIdempotent,
   saveCardioGoal,
   saveCardioPaceProfile,
+  subscribePublishedCardioProgrammes,
   updateCardioActivityMetadata
 } from "../services/cardioService";
 import LiveCardioTrackerModal from "./cardio/LiveCardioTrackerModal";
@@ -88,11 +94,21 @@ interface CardioViewProps {
   setView?: (view: string) => void;
 }
 
-type CardioTabId = "home" | "start" | "history" | "analytics" | "goals" | "community";
+type CardioTabId =
+  | "home"
+  | "start"
+  | "intervals"
+  | "programmes"
+  | "history"
+  | "analytics"
+  | "goals"
+  | "community";
 
 const CARDIO_TABS: Array<{ id: CardioTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: "home", label: "Home", icon: Home },
   { id: "start", label: "Start", icon: Play },
+  { id: "intervals", label: "Intervals", icon: Timer },
+  { id: "programmes", label: "Programmes", icon: Zap },
   { id: "history", label: "History", icon: History },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "goals", label: "Goals & PRs", icon: Trophy },
@@ -114,6 +130,10 @@ function getActivityIcon(type: CardioActivityType): React.ComponentType<{ classN
       return Trees;
     case "indoor_running":
       return Gauge;
+    case "jump_rope":
+      return Repeat;
+    case "cardio_intervals":
+      return Timer;
     default:
       return Flame;
   }
@@ -121,11 +141,24 @@ function getActivityIcon(type: CardioActivityType): React.ComponentType<{ classN
 
 export default function CardioView({ setView }: CardioViewProps) {
   const { user } = useApp();
+  const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const uid = user?.uid || "guest";
   const displayName = user?.displayName || user?.email?.split("@")[0] || "ALEXFITNESSHUB Athlete";
 
   const [activeTab, setActiveTab] = useState<CardioTabId>("home");
   const [selectedActivityType, setSelectedActivityType] = useState<CardioActivityType>("running");
+  const [modalityFilter, setModalityFilter] = useState<"all" | "outdoor" | "indoor">("all");
+  const [programmes, setProgrammes] = useState<CardioProgramme[]>([]);
+  const [programmesLoading, setProgrammesLoading] = useState<boolean>(true);
+
+  // Guided Intervals Builder state
+  const [intervalName, setIntervalName] = useState<string>("Jump Rope / Conditioning Intervals");
+  const [intervalModality, setIntervalModality] = useState<CardioActivityType>("jump_rope");
+  const [intervalRounds, setIntervalRounds] = useState<number>(6);
+  const [intervalWorkSec, setIntervalWorkSec] = useState<number>(40);
+  const [intervalRestSec, setIntervalRestSec] = useState<number>(
+    () => globalTimerSettings.categoryRestSeconds.cardio_intervals || 30
+  );
 
   // Data state
   const [activities, setActivities] = useState<CardioActivityRecord[]>(() =>
@@ -206,6 +239,47 @@ export default function CardioView({ setView }: CardioViewProps) {
     setCompletionDraft(loadCompletionCardioDraft(uid));
     void refreshAllCardioData();
   }, [uid, refreshAllCardioData]);
+
+  useEffect(() => {
+    setProgrammesLoading(true);
+    const unsub = subscribePublishedCardioProgrammes(
+      (list) => {
+        setProgrammes(list);
+        setProgrammesLoading(false);
+      },
+      () => setProgrammesLoading(false)
+    );
+    return () => unsub();
+  }, []);
+
+  const filteredModalities = useMemo(() => {
+    if (modalityFilter === "outdoor") return CARDIO_ACTIVITY_LIST.filter((c) => c.usesGps);
+    if (modalityFilter === "indoor") return CARDIO_ACTIVITY_LIST.filter((c) => !c.usesGps);
+    return CARDIO_ACTIVITY_LIST;
+  }, [modalityFilter]);
+
+  const handleLaunchGuidedIntervals = () => {
+    const safeRounds = Math.max(1, Math.min(30, Number(intervalRounds) || 6));
+    const safeWork = Math.max(10, Math.min(300, Number(intervalWorkSec) || 40));
+    const safeRest = Math.max(5, Math.min(300, Number(intervalRestSec) || 30));
+    const cfg = getActivityConfig(intervalModality);
+    startGuidedWorkout({
+      title: intervalName.trim() || `${cfg.label} Intervals`,
+      category: "cardio_intervals",
+      workMode: "countdown",
+      exercises: [
+        {
+          id: `cardio_int_${Date.now()}`,
+          name: `${cfg.label} Interval`,
+          sets: safeRounds,
+          reps: `${safeWork}s work`,
+          workSeconds: safeWork,
+          restSeconds: safeRest,
+          category: "cardio_intervals",
+        },
+      ],
+    });
+  };
 
   // Automatic background queue flush when back online
   useEffect(() => {
@@ -607,29 +681,50 @@ export default function CardioView({ setView }: CardioViewProps) {
             </div>
           </div>
 
-          {/* Quick-Start Activity Launcher Strip (All 8 Modalities) */}
-          <section className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
+          {/* Quick-Start Activity Launcher Strip (All 10 Modalities + Indoor/Outdoor filter) */}
+          <section className="bg-white dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] rounded-3xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-black uppercase tracking-tight">
                 Quick-Launch Activity Modality
               </h2>
-              <button
-                type="button"
-                onClick={() => setActiveTab("start")}
-                className="text-xs font-bold text-[#E10600] hover:underline cursor-pointer"
-              >
-                All Configurations →
-              </button>
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "All (10)" },
+                    { id: "outdoor", label: "Outdoor GPS" },
+                    { id: "indoor", label: "Indoor" },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setModalityFilter(pill.id)}
+                    className={`min-h-[34px] px-3 rounded-xl text-[11px] font-bold uppercase tracking-wider border transition cursor-pointer ${
+                      modalityFilter === pill.id
+                        ? "bg-[#E10600] text-white border-[#E10600]"
+                        : "bg-[#F7F7F7] dark:bg-[#151515] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#2A2A2A]"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {CARDIO_ACTIVITY_LIST.map((cfg) => {
+              {filteredModalities.map((cfg) => {
                 const Icon = getActivityIcon(cfg.id);
                 return (
                   <button
                     key={cfg.id}
                     type="button"
-                    onClick={() => handleStartNewSession(cfg.id)}
-                    className="min-h-[64px] p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] hover:border-[#E10600] border border-[#E5E5E5] dark:border-[#303030] flex items-center gap-3 text-left transition cursor-pointer group"
+                    onClick={() => {
+                      if (cfg.id === "cardio_intervals") {
+                        setActiveTab("intervals");
+                      } else {
+                        handleStartNewSession(cfg.id);
+                      }
+                    }}
+                    className="min-h-[64px] p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#151515] hover:border-[#E10600] border border-[#E5E5E5] dark:border-[#2A2A2A] flex items-center gap-3 text-left transition cursor-pointer group"
                   >
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
@@ -641,8 +736,12 @@ export default function CardioView({ setView }: CardioViewProps) {
                       <div className="text-xs font-black truncate group-hover:text-[#E10600]">
                         {cfg.label}
                       </div>
-                      <div className="text-[10px] font-mono text-[#666666] dark:text-neutral-400">
-                        {cfg.usesGps ? "Live GPS" : "Indoor Timer"}
+                      <div className="text-[10px] font-mono text-[#666666] dark:text-[#BDBDBD]">
+                        {cfg.id === "cardio_intervals"
+                          ? "Guided Timer"
+                          : cfg.usesGps
+                          ? "Live GPS"
+                          : "Indoor Timer"}
                       </div>
                     </div>
                   </button>
@@ -896,6 +995,209 @@ export default function CardioView({ setView }: CardioViewProps) {
               </span>
             </button>
           </div>
+        </section>
+      )}
+
+      {/* =================================================================
+          TAB 2B: GUIDED CARDIO INTERVALS BUILDER
+         ================================================================= */}
+      {activeTab === "intervals" && (
+        <section className="bg-white dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] rounded-3xl p-5 sm:p-6 space-y-5">
+          <div className="space-y-1">
+            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#E10600] flex items-center gap-1.5">
+              <Timer className="w-4 h-4" />
+              <span>Synced With Universal Workout Timer</span>
+            </div>
+            <h2 className="text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white">
+              Guided Cardio Intervals Builder
+            </h2>
+            <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
+              Configure work intervals and automatic rest recovery synced cleanly across rounds with audio cues.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="sm:col-span-2">
+              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
+                Session Name
+              </label>
+              <input
+                type="text"
+                value={intervalName}
+                onChange={(e) => setIntervalName(e.target.value)}
+                placeholder="e.g. Boxer Jump Rope Intervals"
+                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] text-xs font-bold text-[#171717] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
+                Modality
+              </label>
+              <select
+                value={intervalModality}
+                onChange={(e) => setIntervalModality(e.target.value as CardioActivityType)}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] text-xs font-bold text-[#171717] dark:text-white"
+              >
+                <option value="jump_rope">Jump Rope</option>
+                <option value="cardio_intervals">Cardio Intervals</option>
+                <option value="indoor_running">Indoor Running Sprints</option>
+                <option value="indoor_cycling">Indoor Cycling Sprints</option>
+                <option value="other_cardio">Other Conditioning</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
+                Rounds
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={intervalRounds}
+                onChange={(e) => setIntervalRounds(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] text-xs font-mono font-black text-[#171717] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
+                Work Seconds
+              </label>
+              <input
+                type="number"
+                min={10}
+                max={300}
+                value={intervalWorkSec}
+                onChange={(e) => setIntervalWorkSec(Math.max(10, Number(e.target.value) || 30))}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] text-xs font-mono font-black text-[#171717] dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
+                Rest Seconds
+              </label>
+              <input
+                type="number"
+                min={5}
+                max={300}
+                value={intervalRestSec}
+                onChange={(e) => setIntervalRestSec(Math.max(5, Number(e.target.value) || 20))}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] text-xs font-mono font-black text-[#171717] dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5E5E5] dark:border-[#2A2A2A]">
+            <div className="text-xs font-mono text-[#666666] dark:text-[#BDBDBD]">
+              Total Session: ~{Math.ceil((intervalRounds * (intervalWorkSec + intervalRestSec)) / 60)} min ({intervalRounds} × {intervalWorkSec}s work / {intervalRestSec}s rest)
+            </div>
+            <button
+              type="button"
+              onClick={handleLaunchGuidedIntervals}
+              className="min-h-[48px] px-6 rounded-2xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-md cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Start Guided Intervals</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* =================================================================
+          TAB 2C: ADMIN-PUBLISHED CARDIO PROGRAMMES
+         ================================================================= */}
+      {activeTab === "programmes" && (
+        <section className="bg-white dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white">
+              Structured Cardio Programmes
+            </h2>
+            <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
+              Coach-curated cardio blocks published directly to the Cardio Center with guided timers.
+            </p>
+          </div>
+
+          {programmesLoading ? (
+            <div className="py-10 flex justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
+            </div>
+          ) : programmes.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl bg-[#F7F7F7] dark:bg-[#151515] border border-dashed border-[#E5E5E5] dark:border-[#2A2A2A] space-y-2">
+              <Zap className="w-8 h-8 text-[#E10600] mx-auto" />
+              <p className="text-sm font-black uppercase text-[#171717] dark:text-white">
+                No Cardio Programmes Published Yet
+              </p>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] max-w-md mx-auto">
+                Use the Intervals Builder or Start Activity GPS tracker while your coach prepares structured programmes.
+              </p>
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-3.5">
+              {programmes.map((prog) => {
+                const cfg = getActivityConfig(prog.activityType);
+                const hasExercises = Array.isArray(prog.exercises) && prog.exercises.length > 0;
+                return (
+                  <div
+                    key={prog.id}
+                    className="rounded-2xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-bold uppercase text-[#E10600]">
+                        <span>{cfg.label}</span>
+                        <span>
+                          {prog.durationMinutes} min · {prog.difficulty}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-black text-[#171717] dark:text-white">
+                        {prog.title}
+                      </h3>
+                      {prog.description && (
+                        <p className="text-xs text-[#666666] dark:text-[#BDBDBD] line-clamp-2">
+                          {prog.description}
+                        </p>
+                      )}
+                      <div className="text-[11px] font-mono text-[#666666] dark:text-[#BDBDBD]">
+                        {hasExercises
+                          ? `${prog.exercises.length} Guided Drill${prog.exercises.length === 1 ? "" : "s"}`
+                          : "No drills assigned yet"}
+                      </div>
+                    </div>
+
+                    {hasExercises && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startGuidedWorkout({
+                            title: prog.title,
+                            category: "cardio_intervals",
+                            programId: prog.id,
+                            workMode: "countdown",
+                            exercises: prog.exercises.map((ex, idx) => ({
+                              id: ex.id || `${prog.id}_ex_${idx}`,
+                              name: ex.name,
+                              sets: Number(ex.sets) || 3,
+                              reps: ex.reps,
+                              workSeconds: ex.workSeconds,
+                              restSeconds: ex.restSeconds,
+                              gifUrl: ex.gifUrl,
+                              mediaUrl: ex.gifUrl,
+                            })),
+                          })
+                        }
+                        className="min-h-[44px] w-full rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Launch Programme Timer</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 

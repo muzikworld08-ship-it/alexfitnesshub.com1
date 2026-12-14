@@ -28,6 +28,7 @@ export type AppView =
   | "home-workout-challenge"
   | "posture-vitality"
   | "lifestyle-academy"
+  | "hybrid-warrior-180"
   | "pricing"
   | "store"
   | "product-detail"
@@ -77,6 +78,7 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   "home-workout-challenge": "/home-workout-challenge",
   "posture-vitality": "/posture-vitality",
   "lifestyle-academy": "/lifestyle-academy",
+  "hybrid-warrior-180": "/hybrid-warrior-180",
   pricing: "/pricing",
   store: "/store",
   "product-detail": "/product-detail",
@@ -159,6 +161,9 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/home-challenge": "home-workout-challenge",
   "/premium/home-workout-challenge": "home-workout-challenge",
   "/lifestyle-academy": "lifestyle-academy",
+  "/hybrid-warrior-180": "hybrid-warrior-180",
+  "/hybrid_warrior_180": "hybrid-warrior-180",
+  "/hybrid-warrior": "hybrid-warrior-180",
   "/posture-vitality": "posture-vitality",
   "/posture_vitality": "posture-vitality",
   "/posture-challenge": "posture-vitality",

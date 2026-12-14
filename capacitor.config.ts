@@ -4,34 +4,34 @@ const config: CapacitorConfig = {
   appId: "com.alexfitnesshub.app",
   appName: "ALEXFITNESSHUB",
   webDir: "dist",
-  backgroundColor: "#ffffff",
+  backgroundColor: "#080808",
   ios: {
     contentInset: "automatic",
     scrollEnabled: true,
     allowsLinkPreview: false,
-    backgroundColor: "#ffffff"
+    backgroundColor: "#080808"
   },
   android: {
     allowMixedContent: false,
-    backgroundColor: "#ffffff",
+    backgroundColor: "#080808",
     captureInput: true
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 1200,
       launchAutoHide: true,
-      backgroundColor: "#090d16",
+      backgroundColor: "#080808",
       showSpinner: false,
       splashFullScreen: true,
       splashImmersive: true
     },
     StatusBar: {
-      style: "LIGHT",
-      backgroundColor: "#ffffff",
+      style: "DARK",
+      backgroundColor: "#080808",
       overlaysWebView: false
     },
     LocalNotifications: {
-      iconColor: "#E53935"
+      iconColor: "#E10600"
     },
     FirebaseAuthentication: {
       skipNativeAuth: false,

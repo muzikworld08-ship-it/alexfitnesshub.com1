@@ -31,6 +31,11 @@ export default function EditWorkoutDrillModal({
   const [sets, setSets] = useState<number>(Number(exercise?.sets) || 3);
   const [reps, setReps] = useState<string>(String(exercise?.reps || "10-12 reps"));
   const [restTime, setRestTime] = useState<string>(exercise?.restTime || "60s");
+  const [restSeconds, setRestSeconds] = useState<string>(
+    typeof exercise?.restSeconds === "number" && exercise.restSeconds > 0
+      ? String(exercise.restSeconds)
+      : ""
+  );
   const [difficulty, setDifficulty] = useState<"Beginner" | "Intermediate" | "Advanced">(
     (exercise?.difficulty as any) || (currentTier.charAt(0).toUpperCase() + currentTier.slice(1)) as any
   );
@@ -58,6 +63,11 @@ export default function EditWorkoutDrillModal({
       setSets(Number(exercise.sets) || 3);
       setReps(String(exercise.reps || "10-12 reps"));
       setRestTime(exercise.restTime || "60s");
+      setRestSeconds(
+        typeof exercise.restSeconds === "number" && exercise.restSeconds > 0
+          ? String(exercise.restSeconds)
+          : ""
+      );
       setDifficulty(
         (exercise.difficulty as any) || (currentTier.charAt(0).toUpperCase() + currentTier.slice(1)) as any
       );
@@ -132,6 +142,7 @@ export default function EditWorkoutDrillModal({
     const finalGif = isCleared ? "" : trimmed;
     const nowIso = new Date().toISOString();
 
+    const parsedNumericRest = Number(restSeconds);
     const updated: ChallengeExerciseItem = {
       ...exercise,
       gifUrl: finalGif,
@@ -142,6 +153,9 @@ export default function EditWorkoutDrillModal({
       sets: Math.max(1, Math.min(10, Number(sets) || 3)),
       reps: reps.trim() || "10-12 reps",
       restTime: restTime.trim() || "60s",
+      ...(Number.isFinite(parsedNumericRest) && parsedNumericRest > 0
+        ? { restSeconds: Math.round(Math.min(600, Math.max(5, parsedNumericRest))) }
+        : { restSeconds: undefined }),
       difficulty: difficulty as any,
       equipment: equipment.split(",").map(e => e.trim()).filter(Boolean),
       muscleGroup: muscleGroup.split(",").map(m => m.trim()).filter(Boolean),
@@ -333,9 +347,33 @@ export default function EditWorkoutDrillModal({
                 <input
                   type="text"
                   value={restTime}
-                  onChange={(e) => setRestTime(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setRestTime(nextVal);
+                    const num = parseInt(nextVal.replace(/[^0-9]/g, ""), 10);
+                    if (Number.isFinite(num) && num >= 5 && num <= 600) {
+                      setRestSeconds(String(num));
+                    }
+                  }}
                   placeholder="e.g. 60s"
                   className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white text-sm font-bold focus:outline-none focus:border-blue-500"
+                />
+                <input
+                  type="number"
+                  min={5}
+                  max={600}
+                  value={restSeconds}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRestSeconds(val);
+                    const num = Number(val);
+                    if (Number.isFinite(num) && num >= 5 && num <= 600) {
+                      setRestTime(`${Math.round(num)}s`);
+                    }
+                  }}
+                  placeholder="sec"
+                  title="Optional explicit timer rest seconds"
+                  className="w-20 min-h-[40px] px-2.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white text-xs font-mono font-bold text-center focus:outline-none focus:border-blue-500"
                 />
                 <Clock className="w-4 h-4 text-[#777777] dark:text-neutral-500 shrink-0" />
               </div>
@@ -349,7 +387,11 @@ export default function EditWorkoutDrillModal({
               <button
                 key={preset}
                 type="button"
-                onClick={() => setRestTime(preset)}
+                onClick={() => {
+                  setRestTime(preset);
+                  const num = parseInt(preset.replace(/[^0-9]/g, ""), 10);
+                  if (Number.isFinite(num)) setRestSeconds(String(num));
+                }}
                 className={`text-[10px] font-mono px-2.5 py-1 rounded-lg border transition cursor-pointer ${
                   restTime === preset
                     ? "bg-blue-50 dark:bg-blue-950 border-blue-500 text-blue-700 dark:text-blue-300"

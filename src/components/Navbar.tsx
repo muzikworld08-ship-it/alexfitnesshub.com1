@@ -120,8 +120,9 @@ export default function Navbar({ currentView, setView }: NavbarProps) {
 
   // Canonical grouped menu items preserving non-challenge features (Challenges accessed via Bottom Navigation Bar)
   const drawerMenuItems: DrawerMenuItem[] = useMemo(() => [
-    // 1. Workout Library
+    // 1. Workout Library & Programs
     { id: "library", label: "Workout Library & Drills", desc: "Full exercise directory with kinetic specs", icon: Activity, category: "workout-library" },
+    { id: "lifestyle-academy", label: "Programs & Academy", desc: "Structured fitness courses, posture & daily habits", icon: BookOpen, category: "workout-library" },
     { id: "workout-videos", label: "Exercise Video Vault", desc: "HD form demonstrations & workouts", icon: Video, category: "workout-library" },
     { id: "saved-exercises", label: "Saved Exercises", desc: "Your bookmarked drills and movements", icon: Bookmark, category: "workout-library" },
 

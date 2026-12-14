@@ -13,6 +13,7 @@ export interface ProgramHeroBannerProps {
   currentDay?: number;
   progressPercent?: number;
   onBackToChallenges: () => void;
+  backLabel?: string;
   onPrimaryCta: () => void;
   primaryCtaLabel?: string;
   ctaLoading?: boolean;
@@ -37,6 +38,7 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
   currentDay = 1,
   progressPercent = 0,
   onBackToChallenges,
+  backLabel = "Back to Challenges",
   onPrimaryCta,
   primaryCtaLabel,
   ctaLoading = false,
@@ -69,7 +71,7 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
           className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-black/65 hover:bg-black/85 backdrop-blur-md text-white text-xs sm:text-sm font-bold border border-white/15 transition-colors"
         >
           <ArrowLeft className="w-4 h-4 text-[#E10600]" />
-          <span>Back to Challenges</span>
+          <span>{backLabel}</span>
         </button>
 
         {enrolled && (
@@ -82,18 +84,31 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
 
       {/* Unobstructed Hero Artwork */}
       <div className="relative h-64 sm:h-80 md:h-96 w-full bg-[#111111]">
-        <img
-          src={imgSrc}
-          alt={title}
-          loading="eager"
-          decoding="async"
-          onError={() => {
-            if (imgSrc !== fallbackImageUrl) {
-              setImgSrc(fallbackImageUrl);
-            }
-          }}
-          className="w-full h-full object-cover object-center"
-        />
+        {imgSrc ? (
+          <img
+            src={imgSrc}
+            alt={title}
+            loading="eager"
+            decoding="async"
+            onError={() => {
+              if (fallbackImageUrl && imgSrc !== fallbackImageUrl) {
+                setImgSrc(fallbackImageUrl);
+              } else {
+                setImgSrc("");
+              }
+            }}
+            className="w-full h-full object-cover object-center"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="w-full h-full bg-gradient-to-br from-[#191919] via-[#0A0A0A] to-[#260403] flex items-center justify-center"
+          >
+            <span className="text-4xl sm:text-5xl font-black uppercase tracking-[0.28em] text-white/10 select-none">
+              AFH
+            </span>
+          </div>
+        )}
         {/* Subtle bottom gradient scrim ONLY for crisp overlay legibility */}
         <div
           aria-hidden="true"

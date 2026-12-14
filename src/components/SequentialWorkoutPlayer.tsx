@@ -12,6 +12,7 @@ import {
   Lightbulb,
   Maximize2,
   Minimize2,
+  Play,
   Repeat,
   RotateCcw,
   Sliders,
@@ -19,6 +20,9 @@ import {
   Trophy,
   Wrench
 } from "lucide-react";
+import { useWorkoutTimer } from "../context/WorkoutTimerContext";
+import { normalizeCategoryId, resolveExerciseRestSeconds } from "../services/timerSettingsService";
+import type { TrainingCategoryId } from "../types/timer";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
 import Logo from "./Logo";
 import {
@@ -51,6 +55,9 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   renderHeaderActions?: (exercise: T, index: number) => React.ReactNode;
   renderExtraDetails?: (exercise: T, index: number) => React.ReactNode;
   defaultFocusMode?: boolean;
+  programCategory?: TrainingCategoryId | string;
+  programId?: string;
+  dayNumber?: number;
 }
 
 export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
@@ -68,8 +75,12 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   emptyMessage = "Exercises for this workout will appear here once configured.",
   renderHeaderActions,
   renderExtraDetails,
-  defaultFocusMode = false
+  defaultFocusMode = false,
+  programCategory,
+  programId,
+  dayNumber
 }: SequentialWorkoutPlayerProps<T>) {
+  const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const safeExercises = Array.isArray(exercises) ? exercises : [];
   const totalExercises = safeExercises.length;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -359,9 +370,53 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     currentExercise.reps !== null &&
     String(currentExercise.reps).trim() !== "";
   const hasRest =
-    currentExercise.rest !== undefined &&
-    currentExercise.rest !== null &&
-    String(currentExercise.rest).trim() !== "";
+    (typeof currentExercise.restSeconds === "number" && currentExercise.restSeconds > 0) ||
+    (currentExercise.restTime !== undefined && String(currentExercise.restTime).trim() !== "") ||
+    (currentExercise.rest !== undefined &&
+      currentExercise.rest !== null &&
+      String(currentExercise.rest).trim() !== "");
+
+  const resolvedRestLabel = (() => {
+    const resolvedCat = normalizeCategoryId(programCategory || subtitle || workoutTitle);
+    const secs = resolveExerciseRestSeconds(
+      {
+        restSeconds: currentExercise.restSeconds,
+        restTime: currentExercise.restTime,
+        rest: currentExercise.rest,
+      },
+      resolvedCat,
+      globalTimerSettings
+    );
+    return currentExercise.restTime || currentExercise.rest || `${secs}s`;
+  })();
+
+  const handleLaunchGuidedTimer = () => {
+    if (safeExercises.length === 0) return;
+    const resolvedCat = normalizeCategoryId(programCategory || subtitle || workoutTitle);
+    startGuidedWorkout({
+      title: workoutTitle,
+      category: resolvedCat,
+      programId,
+      dayNumber,
+      startIndex: currentIndex,
+      exercises: safeExercises.map((ex, idx) => ({
+        id: ex.id,
+        name: ex.name || ex.exerciseName || `Exercise ${idx + 1}`,
+        sets:
+          typeof ex.sets === "number"
+            ? ex.sets
+            : parseInt(String(ex.sets || "3"), 10) || 3,
+        reps: ex.reps,
+        restSeconds: ex.restSeconds,
+        restTime: ex.restTime,
+        rest: ex.rest,
+        gifUrl: ex.gifUrl,
+        mediaUrl: ex.mediaUrl,
+        mediaType: ex.mediaType,
+        muscleGroups: ex.muscleGroups,
+      })),
+    });
+  };
 
   const equipmentText = Array.isArray(currentExercise.equipment)
     ? currentExercise.equipment.filter(Boolean).join(", ")
@@ -523,7 +578,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               <div className="flex items-center justify-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-[#666666] dark:text-[#BDBDBD] shrink-0" />
                 <span className="text-sm sm:text-base font-black text-[#E53935] font-mono tabular-nums leading-tight truncate">
-                  {hasRest ? currentExercise.rest : "—"}
+                  {resolvedRestLabel}
                 </span>
               </div>
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] mt-0.5">
@@ -532,6 +587,18 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
           </div>
         )}
+
+        {/* Guided Timer & Automatic Rest Bar */}
+        <div className="px-3 pt-2.5 sm:px-5">
+          <button
+            type="button"
+            onClick={handleLaunchGuidedTimer}
+            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#151515] dark:bg-[#191919] hover:bg-black dark:hover:bg-[#242424] border border-[#E10600]/55 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
+          >
+            <Play className="w-4 h-4 text-[#E10600] fill-current shrink-0" />
+            <span>Start Guided Timer &amp; Auto-Rest</span>
+          </button>
+        </div>
 
         {/* Section D, E, G: Collapsible Guidance, Navigation, and Secondary Details */}
         <div className="px-3 py-3 sm:px-5 sm:py-4 space-y-2.5">
@@ -651,7 +718,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               onClick={handleNext}
               className="min-h-[44px] px-3 sm:px-6 py-2 rounded-full bg-[#E10600] hover:bg-[#C40500] active:scale-[0.99] text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-red-600/25 flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation"
             >
-              <span>Next Workout</span>
+              <span>NEXT WORKOUT</span>
               <ChevronRight className="w-4 h-4" />
             </button>
 

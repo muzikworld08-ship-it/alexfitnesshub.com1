@@ -10,6 +10,8 @@ export interface SequentialWorkoutExercise {
   sets?: string | number;
   reps?: string;
   rest?: string;
+  restSeconds?: number;
+  restTime?: string;
   instructions?: string | string[];
   formInstructions?: string;
   tip?: string;

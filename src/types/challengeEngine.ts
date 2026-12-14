@@ -4,6 +4,8 @@ export type ProgramId =
   | "belly_fat_shred" 
   | "posture_vitality" 
   | "women_confidence"
+  | "hybrid_warrior_180"
+  | "challenge_slot_6"
   | string;
 
 export interface ProgramMetadata {

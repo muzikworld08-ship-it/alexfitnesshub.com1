@@ -74,6 +74,24 @@ export const CORE_PROGRAM_CATALOG: CoreProgramCatalogEntry[] = [
     supportsTracks: ["men", "women"]
   },
   {
+    id: "hybrid_warrior_180",
+    aliases: ["hybrid-warrior-180", "hybrid_warrior", "hybrid_180"],
+    name: "Hybrid Warrior 180",
+    shortName: "Hybrid Warrior 180",
+    totalDays: 180,
+    audience: "Men & Women",
+    defaultDaysPerWeek: 6
+  },
+  {
+    id: "challenge_slot_6",
+    aliases: ["slot_6", "custom_slot_6"],
+    name: "Challenge Slot 6",
+    shortName: "Challenge Slot 6",
+    totalDays: 30,
+    audience: "All Levels",
+    defaultDaysPerWeek: 5
+  },
+  {
     id: "lifestyle_academy",
     aliases: ["programs_academy", "academy", "alexfitnesshub_academy"],
     name: "AlexFitnessHub Academy",
@@ -327,6 +345,9 @@ function normalizeExercisesList(
         sets: item.sets ?? 3,
         reps: String(item.reps || "10-12 reps"),
         restTime: String(item.restTime || "60s"),
+        ...(typeof item.restSeconds === "number" && item.restSeconds > 0
+          ? { restSeconds: item.restSeconds }
+          : {}),
         gifUrl: mediaUrl,
         imageUrl: mediaUrl,
         customMediaUrl: mediaUrl,
@@ -736,9 +757,12 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
     explicitEmptyTier = extracted.hasExplicitEmptyTier;
   }
 
+  const isStrictEmptyProgram =
+    canonicalProgramId === "hybrid_warrior_180" || canonicalProgramId === "challenge_slot_6";
+
   // If member selected a custom workout day on what was a default rest day (e.g. Sunday) and slot had 0 drills,
-  // pick from that program's Monday (cycleDay 1) or canonical split if fallback is enabled
-  if (rawExercises.length === 0 && !explicitEmptyTier) {
+  // pick from that program's Monday (cycleDay 1) or canonical split if fallback is enabled (skip for strict-empty slots)
+  if (rawExercises.length === 0 && !explicitEmptyTier && !isStrictEmptyProgram) {
     const effectiveDayForPool = fallbackSplit.isRestDay ? 1 : cycleDay;
     const canonicalDay = getWorkoutForProgramAndDay(
       splitKey === "home_180_women" ? "home_180_women" : canonicalProgramId,
