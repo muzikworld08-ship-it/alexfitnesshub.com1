@@ -313,6 +313,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   );
 
   const [activeSubTab, setActiveSubTab] = useState<"workout" | "analytics" | "badges" | "measurements" | "certificate">("workout");
+  const [isWorkoutExecutionMode, setIsWorkoutExecutionMode] = useState(false);
   const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(`fit_p90_ex_idx_${user?.uid || "guest"}`);
@@ -1164,7 +1165,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       <GymPageBackdrop />
 
       {/* 1. Unobstructed Program Hero Banner */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-5 sm:pt-6">
+      {!(isWorkoutExecutionMode && isPremiumUser && dbState?.onboarding) && (
+      <div className="max-w-7xl mx-auto px-2 sm:px-6 pt-3 sm:pt-6">
         <ProgramHeroBanner
           title={heroCatalogEntry?.title || "Immortal 90-Day Challenge"}
           shortDescription={
@@ -1180,6 +1182,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
           currentDay={dbState?.currentDay || 1}
           progressPercent={overallProgressPercentage}
           onBackToChallenges={() => setView("challenges")}
+          primaryCtaLabel={dbState?.onboarding ? "Start Workout" : undefined}
           onPrimaryCta={() => {
             if (!user) {
               setView("login");
@@ -1194,10 +1197,12 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
               return;
             }
             setActiveSubTab("workout");
-            scrollToGifPlayer("p90-gif-player-stage");
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />
       </div>
+      )}
 
       {/* FREE USER EXPERIENCE */}
       {!isPremiumUser && (
@@ -1379,7 +1384,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
       {/* PREMIUM LOGGED USER EXPERIENCE */}
       {isPremiumUser && (
-        <div className="max-w-7xl mx-auto px-4 mt-8">
+        <div className={`mx-auto ${isWorkoutExecutionMode && dbState?.onboarding ? "max-w-6xl px-2 sm:px-6 mt-3 sm:mt-5" : "max-w-7xl px-2 sm:px-6 mt-6 sm:mt-8"}`}>
           
           {/* A. LOADING OR NOT YET ENROLLED */}
           {loadingDb ? (
@@ -1534,41 +1539,43 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
             </div>
           ) : (
             // B. ACTIVE ENROLLED USER DASHBOARD
-            <div className="space-y-8">
+            <div className="space-y-6">
+              {!isWorkoutExecutionMode && (
+                <>
               {/* Stats Overview */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left">
-                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Target className="w-8 h-8" /></div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-left">
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-3 right-3 text-neutral-300 dark:text-neutral-700"><Target className="w-6 h-6 sm:w-8 sm:h-8" /></div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Enrolled Challenge</span>
                   </div>
-                  <p className="text-sm font-black text-[#171717] dark:text-white mt-2 uppercase truncate leading-tight">{activeChallengeName}</p>
+                  <p className="text-xs sm:text-sm font-black text-[#171717] dark:text-white mt-2 uppercase truncate leading-tight">{activeChallengeName}</p>
                   <p className="text-xs text-[#E53935] font-bold mt-1">Day {dbState.currentDay} of 90</p>
                 </div>
-                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Flame className="w-8 h-8" /></div>
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-3 right-3 text-neutral-300 dark:text-neutral-700"><Flame className="w-6 h-6 sm:w-8 sm:h-8" /></div>
                   <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Overall Progress</span>
-                  <p className="text-2xl font-black text-[#E53935] mt-1">{overallProgressPercentage}%</p>
+                  <p className="text-xl sm:text-2xl font-black text-[#E53935] mt-1">{overallProgressPercentage}%</p>
                   <div className="w-full bg-[#EFEFEF] dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden mt-2">
                     <div className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] h-full transition-all" style={{ width: `${overallProgressPercentage}%` }} />
                   </div>
                 </div>
-                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Zap className="w-8 h-8" /></div>
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-3 right-3 text-neutral-300 dark:text-neutral-700"><Zap className="w-6 h-6 sm:w-8 sm:h-8" /></div>
                   <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Total Workouts Done</span>
-                  <p className="text-2xl font-black text-[#171717] dark:text-white mt-1">{totalCompletedCount} <span className="text-xs text-[#666666] dark:text-neutral-400 font-medium">Completed</span></p>
+                  <p className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white mt-1">{totalCompletedCount} <span className="text-xs text-[#666666] dark:text-neutral-400 font-medium">Completed</span></p>
                   <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-1">~{totalCaloriesBurned} kcal burned</p>
                 </div>
-                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
-                  <div className="absolute top-4 right-4 text-neutral-300 dark:text-neutral-700"><Award className="w-8 h-8" /></div>
+                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
+                  <div className="absolute top-3 right-3 text-neutral-300 dark:text-neutral-700"><Award className="w-6 h-6 sm:w-8 sm:h-8" /></div>
                   <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Current Streak</span>
-                  <p className="text-2xl font-black text-[#9A7B1C] dark:text-[#D4AF37] mt-1">{dbState.streaks.currentStreak} Days</p>
+                  <p className="text-xl sm:text-2xl font-black text-[#9A7B1C] dark:text-[#D4AF37] mt-1">{dbState.streaks.currentStreak} Days</p>
                   <p className="text-xs text-[#666666] dark:text-neutral-400 font-medium mt-1">Longest: {dbState.streaks.longestStreak} Days</p>
                 </div>
               </div>
 
               {/* Assigned Personal Coach Banner */}
-              <div className="bg-white dark:bg-[#121216] border border-[#D4AF37]/40 dark:border-[#D4AF37]/30 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-left shadow-sm dark:shadow-none">
+              <div className="bg-white dark:bg-[#121216] border border-[#D4AF37]/40 dark:border-[#D4AF37]/30 rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-left shadow-sm dark:shadow-none">
                 <div className="flex items-center gap-4">
                   <div className="h-12 w-12 bg-gradient-to-br from-[#D4AF37] to-amber-600 rounded-2xl flex items-center justify-center text-black shadow-md shrink-0">
                     <Crown className="w-6 h-6 text-black shrink-0" />
@@ -1616,12 +1623,13 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                     type="button"
                     onClick={() => {
                       setActiveSubTab("workout");
-                      scrollToGifPlayer("p90-gif-player-stage");
+                      setIsWorkoutExecutionMode(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-[#E53935]/25 cursor-pointer transition active:scale-[0.98]"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Start Day {activeDisplayDay} Workout</span>
+                    <span>Start Workout</span>
                   </button>
                   <CloudSyncStatusBadge compact />
                 </div>
@@ -1665,13 +1673,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   );
                 })}
               </div>
+                </>
+              )}
 
               {/* TAB CONTENTS */}
               <div className="transition-all duration-300">
                 {/* 1. Workout Day Tab */}
                 {activeSubTab === "workout" && (
-                  <div className="space-y-6">
+                  <div className="space-y-5">
                     {/* Member Weekly Schedule Customizer */}
+                    {!isWorkoutExecutionMode && (
                     <MemberScheduleCustomizer
                       programName={activeChallengeName}
                       weeklySchedule={memberState.weeklySchedule}
@@ -1680,6 +1691,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       externalOpenTrigger={customizerOpenTrigger}
                       onSavePreferences={saveWeeklySchedulePreferences}
                     />
+                    )}
 
                     {/* 5-Hour Cooldown Recovery Guard */}
                     {(() => {
@@ -1705,6 +1717,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                     })()}
 
                     {/* Single Active Day Navigator */}
+                    {!isWorkoutExecutionMode && (
                     <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-3.5 sm:p-5 shadow-sm dark:shadow-lg space-y-3">
                       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2.5">
                         <div className="min-w-0">
@@ -1815,14 +1828,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                         </div>
                       )}
                     </div>
+                    )}
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-left">
+                    <div className={isWorkoutExecutionMode ? "text-left" : "grid grid-cols-1 lg:grid-cols-3 gap-6 text-left"}>
                       {/* Left: Active Workout Info */}
-                      <div className="lg:col-span-2 space-y-5">
+                      <div className={isWorkoutExecutionMode ? "space-y-4" : "lg:col-span-2 space-y-5"}>
                         
                         {/* Active Workout Goal block */}
-                        <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-4 sm:p-6 shadow-sm dark:shadow-lg space-y-4">
+                        <div className={isWorkoutExecutionMode ? "space-y-4" : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-sm dark:shadow-lg space-y-4"}>
 
+                          {!isWorkoutExecutionMode && (
                           <div className="flex flex-wrap justify-between items-start gap-4 border-b border-[#E5E5E5] dark:border-neutral-800 pb-5">
                             <div>
                               <span className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono font-black uppercase tracking-widest">
@@ -1833,12 +1848,24 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               </h3>
                               <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
                             </div>
-                            <div className="flex flex-wrap gap-2 text-[10px] font-mono font-bold">
+                            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold">
                               <span className="bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
                               <span className="bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 px-3 py-1.5 rounded-full border border-[#E5E5E5] dark:border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
                               <span className="bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsWorkoutExecutionMode(true);
+                                  window.scrollTo({ top: 0, behavior: "smooth" });
+                                }}
+                                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                              >
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                                <span>Start Workout</span>
+                              </button>
                             </div>
                           </div>
+                          )}
 
                           {/* Check resolved weekly schedule activity type first */}
                           {resolvedSchedule.isUnassigned ? (
@@ -1886,7 +1913,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           ) : (
                             <>
                               {/* Injury warnings if onboarding filled */}
-                              {dbState.onboarding.injuries && (
+                              {!isWorkoutExecutionMode && dbState.onboarding.injuries && (
                                 <div className="p-4 bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#8A6D12] dark:text-[#F4D06F] text-xs font-medium rounded-2xl flex items-start gap-3">
                                   <AlertTriangle className="w-5 h-5 shrink-0 text-[#9A7B1C] dark:text-[#D4AF37] mt-0.5" />
                                   <div>
@@ -1897,7 +1924,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               )}
 
                               {/* Warm Up List */}
-                              {todayWorkoutDetail.warmUp.length > 0 && (
+                              {!isWorkoutExecutionMode && todayWorkoutDetail.warmUp.length > 0 && (
                               <div className="space-y-4">
                                 <h4 className="font-black text-xs uppercase tracking-wider text-[#555555] dark:text-neutral-400 flex items-center gap-2">
                                   <Droplet className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
@@ -1916,13 +1943,15 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               )}
 
                               {/* Main Exercises — Single-Exercise Workout Player */}
-                              <div className="space-y-4 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
+                              <div className={isWorkoutExecutionMode ? "space-y-3" : "space-y-4 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800"}>
+                                {!isWorkoutExecutionMode && (
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                   <h4 className="font-black text-xs uppercase tracking-wider text-[#555555] dark:text-neutral-400 flex items-center gap-2">
                                     <Dumbbell className="w-4 h-4 text-[#E53935]" />
                                     Guided Workout Player ({(resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0 ? resolvedSchedule.workoutExercises : todayWorkoutDetail.exercises).length} Exercises)
                                   </h4>
                                 </div>
+                                )}
 
                                 {(() => {
                                   const sourceList =
@@ -1960,6 +1989,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                       instructions: ex.instruction,
                                       formInstructions: resolveExerciseFormInstructions(ex as any, exercises),
                                       tip: ex.safety || undefined,
+                                      recommendedLoad: ex.weight || undefined,
+                                      commonMistakes: ex.mistake ? [ex.mistake] : undefined,
                                       sectionLabel: (ex as any).difficulty || "Intermediate"
                                     };
                                   });
@@ -1978,12 +2009,25 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         workoutKey={`p90-${dbState?.challengeId || "immortal_90"}-day-${activeDisplayDay}-${selectedTrack}`}
                                         programId={dbState?.challengeId || "immortal_90"}
                                         timerCategory={dbState?.challengeId === "posture_vitality" ? "mobility" : "bodybuilding"}
+                                        dayNumber={activeDisplayDay}
+                                        onBackToChallenge={isWorkoutExecutionMode ? () => setIsWorkoutExecutionMode(false) : undefined}
+                                        backToChallengeLabel="Back to Challenge"
+                                        phaseLabel={resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : todayWorkoutDetail.phase}
+                                        dayLabel={`Day ${activeDisplayDay} of 90`}
+                                        workoutFocus={`Day ${activeDisplayDay} Focus: ${resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}`}
+                                        workoutDescription={todayWorkoutDetail.phaseDesc}
+                                        estimatedDuration={`${todayWorkoutDetail.estTime} min`}
+                                        estimatedCalories={`~${todayWorkoutDetail.estCalories} kcal`}
                                         activeIndex={activeExerciseIndex}
                                         onActiveIndexChange={setActiveExerciseIndex}
-                                        onCompleteWorkout={handleCompleteWorkout}
+                                        onCompleteWorkout={() => {
+                                          setIsWorkoutExecutionMode(false);
+                                          handleCompleteWorkout();
+                                        }}
                                         completeWorkoutLabel={`Finish Day ${dbState.currentDay} Workout`}
                                         isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
                                         onReturnToSummary={() => {
+                                          setIsWorkoutExecutionMode(false);
                                           window.scrollTo({ top: 0, behavior: "smooth" });
                                         }}
                                         renderHeaderActions={(item, idx) => {
@@ -1999,7 +2043,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                                       index: idx
                                                     })
                                                   }
-                                                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-neutral-900 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition touch-manipulation"
+                                                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-900 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition touch-manipulation"
                                                   title="Swap workout: get another drill in the same category"
                                                 >
                                                   <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
@@ -2014,7 +2058,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                                       dayNumber: activeDisplayDay
                                                     })
                                                   }
-                                                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition touch-manipulation border ${
+                                                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition touch-manipulation border ${
                                                     isExDone
                                                       ? "bg-emerald-600 border-emerald-500 text-white"
                                                       : "bg-[#F7F7F7] dark:bg-neutral-900 border-[#E5E5E5] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 hover:border-neutral-400 dark:hover:border-neutral-500"
@@ -2024,36 +2068,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                                   <span>{isExDone ? "Done" : "Mark Done"}</span>
                                                 </button>
                                               </>
-                                            );
-                                          }}
-                                          renderExtraDetails={(item) => {
-                                            const ex = item.rawExercise;
-                                            const hasWeight = Boolean(ex.weight);
-                                            const hasMistake = Boolean(ex.mistake);
-                                            if (!hasWeight && !hasMistake) return null;
-                                            return (
-                                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                                                {hasWeight && (
-                                                  <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800">
-                                                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#666666] dark:text-neutral-400 block">
-                                                      Recommended Load
-                                                    </span>
-                                                    <span className="text-xs sm:text-sm font-bold text-[#171717] dark:text-white mt-0.5 block">
-                                                      {ex.weight}
-                                                    </span>
-                                                  </div>
-                                                )}
-                                                {hasMistake && (
-                                                  <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800">
-                                                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#9A7B1C] dark:text-[#D4AF37] block">
-                                                      Common Mistakes to Avoid
-                                                    </span>
-                                                    <p className="text-xs text-[#444444] dark:text-neutral-300 mt-0.5 leading-relaxed">
-                                                      {ex.mistake}
-                                                    </p>
-                                                  </div>
-                                                )}
-                                              </div>
                                             );
                                           }}
                                         />
@@ -2079,7 +2093,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                 )}
 
                                 {/* Cool down */}
-                                {todayWorkoutDetail.coolDown.length > 0 && (
+                                {!isWorkoutExecutionMode && todayWorkoutDetail.coolDown.length > 0 && (
                                 <div className="space-y-4 pt-6 border-t border-[#E5E5E5] dark:border-neutral-800">
                                   <h4 className="font-black text-xs uppercase tracking-wider text-[#555555] dark:text-neutral-400 flex items-center gap-2">
                                     <Clock className="w-4 h-4 text-[#9A7B1C] dark:text-[#D4AF37]" />
@@ -2098,10 +2112,13 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                 )}
 
                                 {/* Actions block */}
-                                <div className="pt-6 border-t border-[#E5E5E5] dark:border-neutral-800 flex justify-end">
+                                <div className={isWorkoutExecutionMode ? "pt-2 flex justify-end" : "pt-6 border-t border-[#E5E5E5] dark:border-neutral-800 flex justify-end"}>
                                   <button
-                                    onClick={handleCompleteWorkout}
-                                    className="w-full sm:w-auto min-h-[48px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-8 py-4 rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all active:scale-95"
+                                    onClick={() => {
+                                      setIsWorkoutExecutionMode(false);
+                                      handleCompleteWorkout();
+                                    }}
+                                    className="w-full sm:w-auto min-h-[48px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-8 py-3.5 rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all active:scale-95"
                                   >
                                     <CheckCircle2 className="w-5 h-5 text-white" />
                                     Finish Day {dbState.currentDay} Workout
@@ -2113,6 +2130,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       </div>
 
                       {/* Right: Personal Trainer Notification Settings & AI coaching */}
+                      {!isWorkoutExecutionMode && (
                       <div className="space-y-6">
                         
                         {/* Personal AI Coach Assist */}
@@ -2171,6 +2189,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           </div>
                         </div>
                       </div>
+                      )}
                     </div>
                   </div>
                 )}

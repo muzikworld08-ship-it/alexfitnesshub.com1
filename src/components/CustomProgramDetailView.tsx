@@ -6,6 +6,8 @@ import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import { ProgramHeroSkeleton } from "./SkeletonLoader";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
+import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
+import type { SequentialWorkoutExercise } from "../utils/sequentialWorkoutPlayer";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
@@ -24,6 +26,7 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
   const [enrolling, setEnrolling] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [completingDayId, setCompletingDayId] = useState<string | null>(null);
+  const [activeWorkoutSessionId, setActiveWorkoutSessionId] = useState<string | null>(null);
 
   const selectedProgramId = useMemo(() => {
     try {
@@ -104,6 +107,15 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
       } finally {
         setEnrolling(false);
       }
+      return;
+    }
+
+    const nextSession =
+      workoutItems.find((s) => !completedIds.includes(s.id) && s.exercises.length > 0) ||
+      workoutItems.find((s) => s.exercises.length > 0);
+    if (nextSession) {
+      setActiveWorkoutSessionId(nextSession.id);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
@@ -205,8 +217,65 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
     );
   }
 
+  const activeSession = activeWorkoutSessionId
+    ? workoutItems.find((w) => w.id === activeWorkoutSessionId) || null
+    : null;
+
+  if (activeSession && activeSession.exercises.length > 0) {
+    const playerExercises: SequentialWorkoutExercise[] = activeSession.exercises.map((ex: any, idx: number) => ({
+      id: String(ex.id || `${activeSession.id}_ex_${idx}`),
+      name: String(ex.name || ex.exerciseName || `Exercise ${idx + 1}`),
+      mediaUrl: ex.gifUrl || ex.mediaUrl || "",
+      muscleGroups: Array.isArray(ex.muscleGroups)
+        ? ex.muscleGroups
+        : Array.isArray(ex.muscleGroup)
+        ? ex.muscleGroup
+        : ex.targetMuscle
+        ? [String(ex.targetMuscle)]
+        : undefined,
+      sets: ex.sets ? (typeof ex.sets === "number" ? `${ex.sets} Sets` : ex.sets) : "3 Sets",
+      reps: ex.reps || "12 reps",
+      rest: ex.restTime || ex.rest || (ex.restSeconds ? `${ex.restSeconds}s` : "60s"),
+      instructions: ex.instructions,
+      formInstructions: ex.formInstructions,
+      equipment: ex.equipment,
+      difficulty: entry.difficulty,
+      tip: ex.tip || ex.coachingCue,
+    }));
+
+    return (
+      <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-6xl mx-auto">
+        <SequentialWorkoutPlayer
+          workoutKey={`custom-${entry.id}-${activeSession.id}`}
+          programId={entry.progressKey || entry.id}
+          workoutTitle={activeSession.title}
+          subtitle={`Day ${activeSession.dayNumber} · ${activeSession.focus}`}
+          dayNumber={activeSession.dayNumber}
+          onBackToChallenge={() => setActiveWorkoutSessionId(null)}
+          backToChallengeLabel="Back to Program"
+          phaseLabel={entry.category}
+          dayLabel={`Day ${activeSession.dayNumber} of ${workoutItems.length}`}
+          workoutFocus={activeSession.focus}
+          workoutDescription={activeSession.notes}
+          estimatedDuration={activeSession.duration}
+          exercises={playerExercises}
+          isWorkoutCompleted={completedIds.includes(activeSession.id)}
+          completeWorkoutLabel={`Finish Day ${activeSession.dayNumber}`}
+          onCompleteWorkout={async () => {
+            await handleToggleDayComplete(activeSession.id, activeSession.dayNumber, activeSession.title);
+            setActiveWorkoutSessionId(null);
+          }}
+          onReturnToSummary={() => {
+            setActiveWorkoutSessionId(null);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white px-3 sm:px-6 lg:px-8 py-5 sm:py-8 max-w-5xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white px-2 sm:px-6 lg:px-8 py-4 sm:py-8 max-w-5xl mx-auto space-y-5 sm:space-y-6">
       <ProgramHeroBanner
         title={entry.title}
         shortDescription={entry.shortDescription || entry.description}
@@ -220,6 +289,7 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
         progressPercent={progress?.progressPercent || 0}
         onBackToChallenges={() => setView("challenges")}
         onPrimaryCta={handlePrimaryCta}
+        primaryCtaLabel={progress?.enrolled && workoutItems.some((s) => s.exercises.length > 0) ? "Start Workout" : undefined}
         ctaLoading={enrolling}
         ctaError={actionError}
       />
@@ -308,6 +378,18 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {!isLocked && Array.isArray(session.exercises) && session.exercises.length > 0 && (
+                        <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveWorkoutSessionId(session.id);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Start Workout</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
@@ -334,6 +416,7 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
                           <Play className="w-3.5 h-3.5 text-[#E10600] fill-current" />
                           <span>Timer</span>
                         </button>
+                        </>
                       )}
 
                       <button

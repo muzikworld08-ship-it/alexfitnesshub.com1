@@ -24,6 +24,8 @@ export interface SequentialWorkoutExercise {
   safetyTips?: string[];
   breathingInstructions?: string;
   notes?: string;
+  recommendedLoad?: string;
+  loadGuidance?: string;
   sectionLabel?: string;
   isCompleted?: boolean;
 }

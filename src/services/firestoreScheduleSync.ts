@@ -294,12 +294,12 @@ export async function saveMemberEnrollment(
   }
 
   const progKey = sanitizeFirestoreIdSegment(enrollment.programId);
-  const retryKey = `enrollment:${uid}:${progKey}`;
+  const retryKey = `enrollment:${verifiedUid}:${progKey}`;
   return trackedWrite(retryKey, async () => {
-    const docRef = doc(db, "users", uid, "enrollments", progKey);
+    const docRef = doc(db, "users", verifiedUid, "enrollments", progKey);
     return await safeFirestoreWriteWithResult(docRef, {
       ...enrollment,
-      userId: uid,
+      userId: verifiedUid,
       programId: progKey
     }, { merge: true, addUpdatedAt: true });
   });
@@ -359,11 +359,11 @@ export async function saveMemberWeeklySchedule(
     }
   }
 
-  const retryKey = `weeklySchedule:${uid}:${progKey}`;
+  const retryKey = `weeklySchedule:${verifiedUid}:${progKey}`;
   return trackedWrite(retryKey, async () => {
-    const docRef = doc(db, "users", uid, "weeklySchedules", progKey);
+    const docRef = doc(db, "users", verifiedUid, "weeklySchedules", progKey);
     return await safeFirestoreWriteWithResult(docRef, {
-      userId: uid,
+      userId: verifiedUid,
       programId: progKey,
       trainingDaysPerWeek,
       selectedTrainingDays: selectedDays,
@@ -397,11 +397,11 @@ export async function recordMemberDailyRoutine(
 
   const progKey = sanitizeFirestoreIdSegment(routine.programId);
   const routineId = makeDailyRoutineDocId(progKey, routine.dateKey, routine.dayNumber || 1);
-  const retryKey = `dailyRoutine:${uid}:${routineId}`;
+  const retryKey = `dailyRoutine:${verifiedUid}:${routineId}`;
 
   return trackedWrite(retryKey, async () => {
     try {
-      const docRef = doc(db, "users", uid, "dailyRoutines", routineId);
+      const docRef = doc(db, "users", verifiedUid, "dailyRoutines", routineId);
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(docRef);
         const prev = snap.exists() ? snap.data() : null;
@@ -415,7 +415,7 @@ export async function recordMemberDailyRoutine(
         );
 
         const payload = cleanFirestoreData({
-          userId: uid,
+          userId: verifiedUid,
           programId: progKey,
           dateKey: routine.dateKey,
           dayNumber: Math.max(1, Math.floor(routine.dayNumber || 1)),
@@ -474,13 +474,13 @@ export async function recordMemberExerciseCompletion(
 
   const progKey = sanitizeFirestoreIdSegment(record.programId);
   const completionId = makeExerciseCompletionDocId(progKey, record.dateKey, record.exerciseId);
-  const retryKey = `completedEx:${uid}:${completionId}`;
+  const retryKey = `completedEx:${verifiedUid}:${completionId}`;
 
   return trackedWrite(retryKey, async () => {
-    const docRef = doc(db, "users", uid, "completedExercises", completionId);
+    const docRef = doc(db, "users", verifiedUid, "completedExercises", completionId);
     return await safeFirestoreWriteWithResult(docRef, {
       ...record,
-      userId: uid,
+      userId: verifiedUid,
       programId: progKey,
       exerciseId: String(record.exerciseId),
       exerciseName: String(record.exerciseName || "Exercise").slice(0, 120),

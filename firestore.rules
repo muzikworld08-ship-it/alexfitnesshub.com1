@@ -278,9 +278,11 @@ service cloud.firestore {
     }
 
     match /saved_workouts/{workoutId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (workoutId == request.auth.uid || (resource != null && resource.data.userId == request.auth.uid)));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && (workoutId == request.auth.uid || (resource != null && resource.data.userId == request.auth.uid)) && request.resource.data.userId == request.auth.uid);
     }
 
     match /ai_coach_chats/{chatId} {
@@ -308,9 +310,11 @@ service cloud.firestore {
     }
 
     match /user_inspirations/{docId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && (docId == request.auth.uid || resource.data.userId == request.auth.uid));
+      allow get: if isAdmin() || (isSignedIn() && (docId == request.auth.uid || (resource != null && resource.data.userId == request.auth.uid)));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && (docId == request.auth.uid || (resource != null && resource.data.userId == request.auth.uid)));
       allow create: if isAdmin() || (isSignedIn() && (docId == request.auth.uid || request.resource.data.userId == request.auth.uid));
-      allow update: if isAdmin() || (isSignedIn() && (docId == request.auth.uid || resource.data.userId == request.auth.uid));
+      allow update: if isAdmin() || (isSignedIn() && (docId == request.auth.uid || (resource != null && resource.data.userId == request.auth.uid)));
     }
 
     match /weekly_reports/{reportId} {
@@ -597,7 +601,7 @@ service cloud.firestore {
         && data.id is string && isValidId(data.id)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
-        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced']
+        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced', 'All Levels']
         && data.published is bool
         && (!('description' in data) || (data.description is string && data.description.size() <= 1200))
         && (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 1000))

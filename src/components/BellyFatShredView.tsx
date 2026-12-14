@@ -1109,6 +1109,7 @@ export default function BellyFatShredView() {
   }, [resolvedWeek, resolvedDay, centralizedExercises, bellyOverrides, athleteLevel, selectedTrack]);
 
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState(0);
+  const [isWorkoutExecutionMode, setIsWorkoutExecutionMode] = useState(false);
   const {
     resolvedSchedule,
     memberState,
@@ -1834,10 +1835,14 @@ export default function BellyFatShredView() {
     );
   }
 
+  const showFocusedShredPlayer = isWorkoutExecutionMode && activeTab === "workouts";
+
   return (
-    <div className="min-h-screen py-6 sm:py-8 px-3 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-6">
+    <div className="min-h-screen py-4 sm:py-8 px-2 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-5 sm:space-y-6">
       <GymPageBackdrop />
 
+      {!showFocusedShredPlayer && (
+        <>
       {/* Clean Unobstructed Program Hero Banner */}
       <div className="max-w-7xl mx-auto space-y-5">
         <ProgramHeroBanner
@@ -1861,17 +1866,18 @@ export default function BellyFatShredView() {
               return;
             }
             setActiveTab("workouts");
-            scrollToGifPlayer("belly-gif-player-stage");
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
           }}
           primaryCtaLabel={
             shredCatalogEntry?.isPremium && !isPremiumUser
               ? "Upgrade to Unlock"
-              : `Continue Day ${(progress.currentWeek - 1) * 7 + progress.currentDay}`
+              : `Start Workout • Day ${(progress.currentWeek - 1) * 7 + progress.currentDay}`
           }
         />
 
         {/* Controls & Compact Stats Bar */}
-        <div className="rounded-3xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 sm:p-5 space-y-4">
+        <div className="rounded-3xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-3.5 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1 p-1 bg-[#F7F7F7] dark:bg-black rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
               <button
@@ -2031,6 +2037,8 @@ export default function BellyFatShredView() {
           );
         })}
       </div>
+        </>
+      )}
 
       {/* Switchboard Content Container */}
       <div className="max-w-7xl mx-auto min-h-[500px]">
@@ -2941,7 +2949,8 @@ export default function BellyFatShredView() {
 
         {/* TAB 2: DETAILED WORKOUT SCHEDULE */}
         {activeTab === "workouts" && (
-          <div className="space-y-8">
+          <div className="space-y-6">
+            {!showFocusedShredPlayer && (
             <MemberScheduleCustomizer
               programName="5-Month Belly Fat Shred"
               weeklySchedule={memberState.weeklySchedule}
@@ -2950,6 +2959,7 @@ export default function BellyFatShredView() {
               externalOpenTrigger={customizerOpenTrigger}
               onSavePreferences={saveWeeklySchedulePreferences}
             />
+            )}
 
             {/* 5-Hour Cooldown Recovery Guard */}
             {(() => {
@@ -2957,30 +2967,43 @@ export default function BellyFatShredView() {
               const waitState = getProgramWaitState("belly_fat_shred");
               if (waitState.isWaiting && currentDaySeq > waitState.completedDay) {
                 return (
-                  <ProgramCooldownWaitingScreen
-                    programId="belly_fat_shred"
-                    programName="5-Month Belly Fat Shred Program"
-                    completedDay={waitState.completedDay}
-                    nextDay={waitState.nextDay}
-                    nextUnlockAt={waitState.nextUnlockAt}
-                    onReviewTodayWorkout={() => {
-                      const prevWeek = Math.floor((waitState.completedDay - 1) / 7) + 1;
-                      const prevDay = ((waitState.completedDay - 1) % 7) + 1;
-                      setProgress(prev => (prev ? { ...prev, currentWeek: prevWeek, currentDay: prevDay } : null));
-                    }}
-                    onUnlocked={() => {
-                      const nextWeek = Math.floor((waitState.nextDay - 1) / 7) + 1;
-                      const nextDay = ((waitState.nextDay - 1) % 7) + 1;
-                      setProgress(prev => (prev ? { ...prev, currentWeek: nextWeek, currentDay: nextDay } : null));
-                    }}
-                  />
+                  <div className="space-y-3">
+                    {showFocusedShredPlayer && (
+                      <button
+                        type="button"
+                        onClick={() => setIsWorkoutExecutionMode(false)}
+                        className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-xs font-bold text-[#171717] dark:text-neutral-200 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Back to Challenge</span>
+                      </button>
+                    )}
+                    <ProgramCooldownWaitingScreen
+                      programId="belly_fat_shred"
+                      programName="5-Month Belly Fat Shred Program"
+                      completedDay={waitState.completedDay}
+                      nextDay={waitState.nextDay}
+                      nextUnlockAt={waitState.nextUnlockAt}
+                      onReviewTodayWorkout={() => {
+                        const prevWeek = Math.floor((waitState.completedDay - 1) / 7) + 1;
+                        const prevDay = ((waitState.completedDay - 1) % 7) + 1;
+                        setProgress(prev => (prev ? { ...prev, currentWeek: prevWeek, currentDay: prevDay } : null));
+                      }}
+                      onUnlocked={() => {
+                        const nextWeek = Math.floor((waitState.nextDay - 1) / 7) + 1;
+                        const nextDay = ((waitState.nextDay - 1) % 7) + 1;
+                        setProgress(prev => (prev ? { ...prev, currentWeek: nextWeek, currentDay: nextDay } : null));
+                      }}
+                    />
+                  </div>
                 );
               }
               return null;
             })()}
 
             {/* 5-Month Phase & Week/Day Architecture Switcher */}
-            <div className={`border rounded-3xl p-6 sm:p-8 space-y-6 ${cardBg}`}>
+            {!showFocusedShredPlayer && (
+            <div className={`border rounded-3xl p-4 sm:p-8 space-y-6 ${cardBg}`}>
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -3037,16 +3060,27 @@ export default function BellyFatShredView() {
                     </button>
                   )}
                   <button
+                    type="button"
+                    onClick={() => {
+                      setIsWorkoutExecutionMode(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="min-h-[44px] px-5 py-3 rounded-2xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#E10600]/20 transition cursor-pointer touch-manipulation"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Start Workout</span>
+                  </button>
+                  <button
                     onClick={() => {
                       setActiveTab("dashboard");
                       setActiveGuideStep(0);
                       setGuideTimerSeconds(0);
                       setGuideTimerRunning(true);
                     }}
-                    className="min-h-[44px] px-5 py-3 rounded-2xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-[#E53935]/20 transition cursor-pointer touch-manipulation"
+                    className="min-h-[44px] px-4 py-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-neutral-200 hover:border-[#E53935] text-xs font-black uppercase tracking-wider flex items-center gap-2 transition cursor-pointer touch-manipulation"
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Launch Guided Companion</span>
+                    <Play className="w-3.5 h-3.5 fill-current text-[#E53935]" />
+                    <span>Guided Companion</span>
                   </button>
                 </div>
               </div>
@@ -3167,6 +3201,7 @@ export default function BellyFatShredView() {
                 </div>
               </div>
             </div>
+            )}
 
             {/* Universal Scheduling Switchboard: Unassigned -> Rest -> Cardio -> Workout/Combined */}
             {resolvedSchedule.isUnassigned ? (
@@ -3217,7 +3252,7 @@ export default function BellyFatShredView() {
               </div>
             ) : (
               <div className="space-y-4">
-                {shredScheduleData.sections.length > 0 && (
+                {!showFocusedShredPlayer && shredScheduleData.sections.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
                     {shredScheduleData.sections.map((sec) => {
                       const activeEx = shredScheduleData.exercises[workoutPlayerIndex];
@@ -3240,23 +3275,39 @@ export default function BellyFatShredView() {
                   </div>
                 )}
 
-                <div id="belly-gif-player-stage" className="scroll-mt-20">
+                <div id="belly-gif-player-stage" className="max-w-6xl mx-auto w-full scroll-mt-20">
                 <SequentialWorkoutPlayer
                   workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}-${selectedTrack}`}
                   programId="belly_fat_shred"
                   timerCategory="core_abs"
                   workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
                   subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140 • ${selectedTrack} Track${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
+                  dayNumber={currentSeqDay}
+                  onBackToChallenge={showFocusedShredPlayer ? () => setIsWorkoutExecutionMode(false) : undefined}
+                  backToChallengeLabel="Back to Challenge"
+                  phaseLabel={workoutInfo.phase.split(":")[0]}
+                  dayLabel={`Day ${currentSeqDay} of 140`}
+                  workoutFocus={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
+                  estimatedDuration={workoutInfo.duration}
+                  estimatedCalories={workoutInfo.calBurn}
                   exercises={shredScheduleData.exercises}
                   activeIndex={workoutPlayerIndex}
                   onActiveIndexChange={setWorkoutPlayerIndex}
-                  onCompleteWorkout={handleToggleWorkout}
+                  onCompleteWorkout={() => {
+                    setIsWorkoutExecutionMode(false);
+                    handleToggleWorkout();
+                  }}
                   completeWorkoutLabel={`Finish Day ${(progress.currentWeek - 1) * 7 + progress.currentDay}`}
                   isWorkoutCompleted={
                     progress.completedWorkouts.includes(
                       `week_${progress.currentWeek}_day_${progress.currentDay}`
                     ) || isDayCompleted
                   }
+                  onReturnToSummary={() => {
+                    setWorkoutPlayerIndex(0);
+                    setIsWorkoutExecutionMode(false);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                   renderHeaderActions={(ex) => {
                     const isChecked = !!completedGuideDrills[ex.drillId];
                     return (
@@ -3274,27 +3325,11 @@ export default function BellyFatShredView() {
                       </button>
                     );
                   }}
-                  renderExtraDetails={(ex) => (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400">
-                          Intensity
-                        </span>
-                        <span className="font-bold text-[#8A6D12] dark:text-amber-400 uppercase">{ex.intensity}</span>
-                      </div>
-                      <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400">
-                          Est. Burn
-                        </span>
-                        <span className="font-bold text-emerald-700 dark:text-emerald-400">{ex.caloriesEst}</span>
-                      </div>
-                    </div>
-                  )}
                 />
                 </div>
 
                 {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                  <div className="rounded-2xl border border-[#D4AF37]/30 bg-white dark:bg-[#18181D] p-5 space-y-2 shadow-sm dark:shadow-none">
+                  <div className="rounded-2xl border border-[#D4AF37]/30 bg-white dark:bg-[#18181D] p-5 space-y-2 shadow-sm dark:shadow-none max-w-6xl mx-auto w-full">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#8A6D12] dark:text-[#D4AF37]">
                         Combined Cardio Finisher • {resolvedSchedule.weekdayLabel}
@@ -3312,9 +3347,11 @@ export default function BellyFatShredView() {
             )}
 
             {/* Modifications & Intensity Scaling panel */}
+            {!showFocusedShredPlayer && (
+            <>
             <div className="grid lg:grid-cols-3 gap-6 pt-4">
               {/* Target modifications */}
-              <div className={`lg:col-span-2 border rounded-3xl p-6 sm:p-8 space-y-4 ${cardBg}`}>
+              <div className={`lg:col-span-2 border rounded-3xl p-4 sm:p-8 space-y-4 ${cardBg}`}>
                 <div className="flex items-center gap-2.5 border-b pb-3 border-[#E5E5E5] dark:border-neutral-800">
                   <Flame className="w-5 h-5 text-[#D32F2F]" />
                   <h3 className={`text-base font-black uppercase font-display ${textPrimary}`}>
@@ -3484,6 +3521,8 @@ export default function BellyFatShredView() {
                 </span>
               </div>
             ) : null}
+            </>
+            )}
 
           </div>
         )}

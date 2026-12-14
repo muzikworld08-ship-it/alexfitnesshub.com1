@@ -14,7 +14,6 @@ import {
 import { useApp, checkIsUserPremium } from "../context/AppContext";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
-import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import RestDayCard from "./RestDayCard";
@@ -49,7 +48,6 @@ export default function HybridWarrior180View() {
     markProgramWorkoutComplete,
   } = useApp();
   const { programs } = useProgramCatalog(false);
-  const { startGuidedWorkout } = useWorkoutTimer();
 
   const programMeta = useMemo(
     () =>
@@ -71,6 +69,7 @@ export default function HybridWarrior180View() {
   const [enrolling, setEnrolling] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [isWorkoutExecutionMode, setIsWorkoutExecutionMode] = useState(false);
 
   const activePhase = useMemo(
     () =>
@@ -155,26 +154,8 @@ export default function HybridWarrior180View() {
     }
 
     if (scheduleExercises.length > 0) {
-      startGuidedWorkout({
-        title: `Hybrid Warrior · Day ${selectedDay}`,
-        category: "boxing",
-        programId: "hybrid_warrior_180",
-        dayNumber: selectedDay,
-        exercises: scheduleExercises.map((ex) => ({
-          id: ex.id,
-          name: ex.name,
-          sets:
-            typeof ex.sets === "number"
-              ? ex.sets
-              : parseInt(String(ex.sets || "3"), 10) || 3,
-          reps: ex.reps,
-          restSeconds: ex.restSeconds,
-          restTime: ex.restTime,
-          rest: ex.rest,
-          gifUrl: ex.gifUrl,
-          mediaUrl: ex.mediaUrl,
-        })),
-      });
+      setIsWorkoutExecutionMode(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
       const el = document.getElementById("hybrid-warrior-day-content");
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -217,12 +198,21 @@ export default function HybridWarrior180View() {
   };
 
   const dayType = resolvedSchedule?.activityType || "WORKOUT";
+  const showFocusedHybridPlayer =
+    isWorkoutExecutionMode &&
+    !isLocked &&
+    !scheduleLoading &&
+    dayType !== "REST" &&
+    dayType !== "CARDIO" &&
+    scheduleExercises.length > 0;
 
   return (
     <div className="relative min-h-screen w-full bg-[#F7F7F7] dark:bg-[#080808] text-[#171717] dark:text-white transition-colors">
       <GymPageBackdrop />
 
-      <div className="relative z-10 max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-6">
+      <div className={`relative z-10 mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-6 ${showFocusedHybridPlayer ? "max-w-6xl" : "max-w-5xl"}`}>
+        {!showFocusedHybridPlayer && (
+          <>
         <ProgramHeroBanner
           title={programMeta?.title || "Hybrid Warrior 180"}
           shortDescription={
@@ -242,6 +232,7 @@ export default function HybridWarrior180View() {
           progressPercent={progress?.progressPercent || 0}
           onBackToChallenges={() => setView("challenges")}
           onPrimaryCta={handlePrimaryCta}
+          primaryCtaLabel={progress?.enrolled ? `Start Workout • Day ${selectedDay}` : undefined}
           ctaLoading={enrolling}
           ctaError={actionError}
         />
@@ -267,7 +258,7 @@ export default function HybridWarrior180View() {
         )}
 
         {/* 6-Phase Selector */}
-        <section className="rounded-3xl bg-white dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] p-4 sm:p-5 space-y-3">
+        <section className="rounded-3xl bg-white dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] p-3.5 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-[#E10600]" />
@@ -352,9 +343,25 @@ export default function HybridWarrior180View() {
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
+
+              {!isLocked && scheduleExercises.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsWorkoutExecutionMode(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Start Workout</span>
+                </button>
+              )}
             </div>
           </div>
         </section>
+          </>
+        )}
 
         {/* Active Day Content */}
         <section id="hybrid-warrior-day-content" className="space-y-4">
@@ -394,11 +401,24 @@ export default function HybridWarrior180View() {
                 programCategory="boxing"
                 programId="hybrid_warrior_180"
                 dayNumber={selectedDay}
+                onBackToChallenge={showFocusedHybridPlayer ? () => setIsWorkoutExecutionMode(false) : undefined}
+                backToChallengeLabel="Back to Challenge"
+                phaseLabel={activePhase.title}
+                dayLabel={`Day ${selectedDay} of 180`}
+                workoutFocus={resolvedSchedule?.title || activePhase.focus}
                 isWorkoutCompleted={isDayCompleted}
                 completeWorkoutLabel={completing ? "Saving..." : "Complete Day"}
-                onCompleteWorkout={handleCompleteDay}
+                onCompleteWorkout={() => {
+                  setIsWorkoutExecutionMode(false);
+                  handleCompleteDay();
+                }}
+                onReturnToSummary={() => {
+                  setIsWorkoutExecutionMode(false);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
               />
 
+              {!showFocusedHybridPlayer && (
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -420,6 +440,7 @@ export default function HybridWarrior180View() {
                   </span>
                 </button>
               </div>
+              )}
             </div>
           )}
         </section>

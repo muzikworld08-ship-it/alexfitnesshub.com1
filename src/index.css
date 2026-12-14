@@ -316,10 +316,26 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   }
 }
 
+.exercise-media--player {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  max-height: 480px;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--bg-secondary);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .exercise-media img,
 .exercise-media video,
 .exercise-media--showcase img,
-.exercise-media--showcase video {
+.exercise-media--showcase video,
+.exercise-media--player img,
+.exercise-media--player video {
   width: 100%;
   height: 100%;
   object-fit: contain;

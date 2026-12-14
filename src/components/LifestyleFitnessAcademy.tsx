@@ -466,6 +466,7 @@ export default function LifestyleFitnessAcademy() {
     }
   });
   const [scheduleOverridesTick, setScheduleOverridesTick] = useState<number>(0);
+  const [isWorkoutExecutionMode, setIsWorkoutExecutionMode] = useState<boolean>(false);
   const hasAutoLedRef = useRef<boolean>(false);
 
   useEffect(() => {
@@ -733,10 +734,14 @@ export default function LifestyleFitnessAcademy() {
     academyCatalogEntry?.thumbnailUrl ||
     "/assets/programs/programs-academy.jpg";
 
+  const showAcademyExecutionMode = isWorkoutExecutionMode && Boolean(activeChallenge) && activeTab === "workout";
+
   return (
-    <div id="academy-root-container" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-6 sm:space-y-8">
+    <div id="academy-root-container" className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-5 sm:space-y-8">
       <GymPageBackdrop />
 
+      {!showAcademyExecutionMode && (
+        <>
       {/* 1. CLEAN UNOBSTRUCTED PROGRAM HERO BANNER */}
       <ProgramHeroBanner
         title={academyTitle}
@@ -753,12 +758,14 @@ export default function LifestyleFitnessAcademy() {
         backLabel="Back to Home"
         onPrimaryCta={() => {
           if (activeChallenge) {
-            scrollToGifPlayer("academy-workout-stage");
+            setActiveTab("workout");
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
           } else {
             handleChallengeClick(LIFESTYLE_CHALLENGES[0]);
           }
         }}
-        primaryCtaLabel={activeChallenge ? "Resume Active Course" : "Start Academy Track"}
+        primaryCtaLabel={activeChallenge ? "Start Workout" : "Start Academy Track"}
       />
 
       {/* Compact Academy Score & Cloud Sync Strip */}
@@ -782,6 +789,8 @@ export default function LifestyleFitnessAcademy() {
           <CloudSyncStatusBadge compact />
         </div>
       </div>
+        </>
+      )}
 
       {/* Subscription Limit Warning Modal */}
       <AnimatePresence>
@@ -930,8 +939,9 @@ export default function LifestyleFitnessAcademy() {
         </div>
       ) : (
         // 3. COURSE DETAIL PAGE
-        <div className="space-y-8 animate-fade-in text-left">
-          
+        <div className="space-y-6 animate-fade-in text-left">
+          {!showAcademyExecutionMode && (
+            <>
           {/* Back button */}
           <button 
             onClick={() => {
@@ -947,7 +957,7 @@ export default function LifestyleFitnessAcademy() {
           </button>
 
           {/* Detail Hero banner */}
-          <div className={`relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-r ${activeChallenge.themeColor} text-white p-5 sm:p-8 lg:p-10 shadow-xl w-full max-w-full border border-white/10`}>
+          <div className={`relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-r ${activeChallenge.themeColor} text-white p-4 sm:p-8 lg:p-10 shadow-xl w-full max-w-full border border-white/10`}>
             <div className="absolute inset-0 bg-black/35 z-0" />
             <div className="relative z-10 space-y-3 sm:space-y-4">
               <span className="inline-flex items-center gap-1 px-3 py-1 bg-black/40 border border-white/15 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-widest">
@@ -999,9 +1009,10 @@ export default function LifestyleFitnessAcademy() {
                     if (!isScienceCompleted) toggleCheck(`c${activeChallenge.id}_science_complete`);
                     if (!isStretchingCompleted) toggleCheck(`c${activeChallenge.id}_stretching_complete`);
                     setActiveTab("workout");
-                    scrollToGifPlayer("academy-gif-player-stage");
+                    setIsWorkoutExecutionMode(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg cursor-pointer transition"
+                  className="px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg cursor-pointer transition"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
                   <span>Start Workout</span>
@@ -1062,12 +1073,14 @@ export default function LifestyleFitnessAcademy() {
               </button>
             )}
           </div>
+            </>
+          )}
 
           {/* Subview Contents */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 w-full max-w-full">
+          <div className={showAcademyExecutionMode ? "max-w-6xl mx-auto w-full" : "grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 w-full max-w-full"}>
             
             {/* LEFT / CENTER 2 COLS FOR TAB CONTENT */}
-            <div className="lg:col-span-2 space-y-6 w-full min-w-0">
+            <div className={showAcademyExecutionMode ? "space-y-4 w-full min-w-0" : "lg:col-span-2 space-y-6 w-full min-w-0"}>
               
               {/* Tab 1: Educational Core */}
               {activeTab === "education" && (
@@ -1221,26 +1234,40 @@ export default function LifestyleFitnessAcademy() {
 
               {/* Tab 3: Weekly Workout Program */}
               {activeTab === "workout" && (
-                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6 shadow-xs dark:shadow-none">
+                <div className={showAcademyExecutionMode ? "space-y-4" : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-[2rem] p-3.5 sm:p-8 space-y-6 shadow-xs dark:shadow-none"}>
                   {/* 5-Hour Cooldown Recovery Guard */}
                   {(() => {
                     const waitState = getProgramWaitState("programs_academy");
                     if (waitState.isWaiting && activeChallenge.id > waitState.completedDay) {
                       return (
-                        <ProgramCooldownWaitingScreen
-                          programId="programs_academy"
-                          programName="Programs & Academy (Daily Physique Splits)"
-                          completedDay={waitState.completedDay}
-                          nextDay={waitState.nextDay}
-                          nextUnlockAt={waitState.nextUnlockAt}
-                          onReviewTodayWorkout={() => setActiveChallengeId(waitState.completedDay)}
-                          onUnlocked={() => setActiveChallengeId(waitState.nextDay)}
-                        />
+                        <div className="space-y-3">
+                          {showAcademyExecutionMode && (
+                            <button
+                              type="button"
+                              onClick={() => setIsWorkoutExecutionMode(false)}
+                              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-xs font-bold text-[#171717] dark:text-neutral-200 inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <ChevronLeft className="w-4 h-4" />
+                              <span>Back to Academy Course</span>
+                            </button>
+                          )}
+                          <ProgramCooldownWaitingScreen
+                            programId="programs_academy"
+                            programName="Programs & Academy (Daily Physique Splits)"
+                            completedDay={waitState.completedDay}
+                            nextDay={waitState.nextDay}
+                            nextUnlockAt={waitState.nextUnlockAt}
+                            onReviewTodayWorkout={() => setActiveChallengeId(waitState.completedDay)}
+                            onUnlocked={() => setActiveChallengeId(waitState.nextDay)}
+                          />
+                        </div>
                       );
                     }
                     return null;
                   })()}
                   
+                  {!showAcademyExecutionMode && (
+                    <>
                   <div className="border-b border-[#E5E5E5] dark:border-neutral-800 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <h3 className="text-xl font-black uppercase text-[#171717] dark:text-white flex items-center gap-2">
@@ -1277,6 +1304,17 @@ export default function LifestyleFitnessAcademy() {
                           Women Track
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsWorkoutExecutionMode(true);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Start Workout</span>
+                      </button>
                       <button 
                         onClick={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
                         className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
@@ -1299,6 +1337,8 @@ export default function LifestyleFitnessAcademy() {
                     externalOpenTrigger={customizerOpenTrigger}
                     onSavePreferences={saveWeeklySchedulePreferences}
                   />
+                    </>
+                  )}
 
                   {(() => {
                     const academyDays = getDynamicWorkoutProgram(activeChallenge.title, userLevel, userLocation, selectedTrack.toLowerCase());
@@ -1342,6 +1382,7 @@ export default function LifestyleFitnessAcademy() {
                     return (
                       <div className="space-y-5">
                         {/* Training Day Selector */}
+                        {!showAcademyExecutionMode && (
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
                           <span className="text-xs font-mono font-bold text-[#9A7B1C] dark:text-[#D4AF37] uppercase">
                             {resolvedSchedule.weekdayLabel} · Day {safeDayIdx + 1} of {academyDays.length}
@@ -1365,6 +1406,7 @@ export default function LifestyleFitnessAcademy() {
                             </button>
                           </div>
                         </div>
+                        )}
 
                         {resolvedSchedule.isUnassigned ? (
                           <UnassignedDayCard
@@ -1403,7 +1445,9 @@ export default function LifestyleFitnessAcademy() {
                             onComplete={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
                           />
                         ) : (
-                          <div className="p-5 sm:p-6 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-left space-y-4">
+                          <div className={showAcademyExecutionMode ? "space-y-4" : "p-3.5 sm:p-6 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-left space-y-4"}>
+                            {!showAcademyExecutionMode && (
+                              <>
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               <div className="flex items-center gap-2">
                                 <Calendar className="w-4 h-4 text-[#E53935]" />
@@ -1422,9 +1466,13 @@ export default function LifestyleFitnessAcademy() {
                             </div>
 
                             <div className="h-px bg-[#E5E5E5] dark:bg-neutral-800" />
+                              </>
+                            )}
 
                             <div className="space-y-3">
-                              <span className="block text-[9px] uppercase font-bold text-[#666666] dark:text-neutral-400">MAIN EXERCISES</span>
+                              {!showAcademyExecutionMode && (
+                                <span className="block text-[9px] uppercase font-bold text-[#666666] dark:text-neutral-400">MAIN EXERCISES</span>
+                              )}
                               {playerExercises.length === 0 ? (
                                 <div className="p-5 rounded-xl bg-white dark:bg-black border border-dashed border-[#D4D4D4] dark:border-neutral-700 text-center text-xs text-[#555555] dark:text-neutral-400 font-medium">
                                   No workouts currently assigned to this routine. Drills added by the admin in the dashboard will appear here.
@@ -1435,10 +1483,23 @@ export default function LifestyleFitnessAcademy() {
                                     workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}-${selectedTrack}`}
                                     workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
                                     subtitle={`${selectedTrack} Track • ${userLevel} • ${userLocation}`}
+                                    dayNumber={resolvedSchedule.dayNumber}
+                                    onBackToChallenge={showAcademyExecutionMode ? () => setIsWorkoutExecutionMode(false) : undefined}
+                                    backToChallengeLabel="Back to Academy Course"
+                                    phaseLabel={`Module ${activeChallenge.id} · ${activeChallenge.title}`}
+                                    dayLabel={`Day ${safeDayIdx + 1} of ${academyDays.length}`}
+                                    workoutFocus={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
                                     exercises={playerExercises}
-                                    onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_workout_complete`)}
+                                    onCompleteWorkout={() => {
+                                      setIsWorkoutExecutionMode(false);
+                                      toggleCheck(`c${activeChallenge.id}_workout_complete`);
+                                    }}
                                     completeWorkoutLabel="Mark Workout Done"
                                     isWorkoutCompleted={Boolean(progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted)}
+                                    onReturnToSummary={() => {
+                                      setIsWorkoutExecutionMode(false);
+                                      window.scrollTo({ top: 0, behavior: "smooth" });
+                                    }}
                                   />
                                 </div>
                               )}
@@ -1457,18 +1518,23 @@ export default function LifestyleFitnessAcademy() {
                               </div>
                             )}
 
+                            {!showAcademyExecutionMode && (
+                              <>
                             <div className="h-px bg-[#E5E5E5] dark:bg-neutral-800" />
 
                             <div className="text-xs text-[#444444] dark:text-neutral-300 font-semibold">
                               <span className="block text-[9px] uppercase font-bold text-[#666666] dark:text-neutral-400">ACTIVE COOL-DOWN</span>
                               <p>{dayProg.coolDown}</p>
                             </div>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
                     );
                   })()}
 
+                  {!showAcademyExecutionMode && (
                   <div className="pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
                     <button
                       onClick={() => {
@@ -1479,10 +1545,11 @@ export default function LifestyleFitnessAcademy() {
                       }}
                       className="w-full min-h-[48px] py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      <span>Mark Workout Completed & Go to Daily Action Plan</span>
+                      <span>Mark Workout Completed &amp; Go to Daily Action Plan</span>
                       <ChevronRight className="w-5 h-5" />
                     </button>
                   </div>
+                  )}
 
                 </div>
               )}
@@ -1613,6 +1680,7 @@ export default function LifestyleFitnessAcademy() {
             </div>
 
             {/* RIGHT SIDEBAR 1 COL: PROGRESS AND COACH REVIEWS */}
+            {!showAcademyExecutionMode && (
             <div className="space-y-6 w-full min-w-0">
               
               {/* BRANDED EMAIL DISPATCHER CONSOLE */}
@@ -1806,6 +1874,7 @@ export default function LifestyleFitnessAcademy() {
               </div>
 
             </div>
+            )}
 
           </div>
 

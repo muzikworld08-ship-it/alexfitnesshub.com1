@@ -203,4 +203,55 @@ describe("Sequential Workout Player State & Presentation", () => {
       );
     }
   });
+
+  it("8. Verifies horizontal 16:9 player media, single-row navigation, 5 collapsible panels, and Hybrid/Custom/DailyPlan integrations", () => {
+    const playerSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"),
+      "utf8"
+    );
+    const indexCssSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/index.css"),
+      "utf8"
+    );
+
+    assert.ok(
+      playerSrc.includes('aspectRatio="player16x9"'),
+      "Player must pass aspectRatio=\"player16x9\" to UnifiedExerciseMedia"
+    );
+    assert.ok(
+      indexCssSrc.includes(".exercise-media--player") && indexCssSrc.includes("aspect-ratio: 16 / 9"),
+      "index.css must define .exercise-media--player with 16 / 9 aspect ratio"
+    );
+    assert.ok(
+      playerSrc.includes("grid-cols-[auto_minmax(0,1fr)_auto]"),
+      "Player navigation must use single-row grid-cols-[auto_minmax(0,1fr)_auto]"
+    );
+
+    const requiredSections = [
+      "HOW TO PERFORM",
+      "COACHING TIP",
+      "EQUIPMENT",
+      "EXERCISE MODIFICATIONS",
+      "ADDITIONAL COACHING INFORMATION",
+      "Recommended Load",
+      "Common Mistakes to Avoid"
+    ];
+    for (const label of requiredSections) {
+      assert.ok(playerSrc.includes(label), `Player must include section: ${label}`);
+    }
+
+    const additionalIntegratedFiles = [
+      "src/components/HybridWarrior180View.tsx",
+      "src/components/CustomProgramDetailView.tsx",
+      "src/components/DailyPlanView.tsx"
+    ];
+    for (const relPath of additionalIntegratedFiles) {
+      const content = fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
+      assert.ok(
+        content.includes("<SequentialWorkoutPlayer"),
+        `${relPath} must render <SequentialWorkoutPlayer`
+      );
+    }
+  });
 });
+

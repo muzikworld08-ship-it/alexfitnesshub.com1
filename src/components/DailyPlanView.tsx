@@ -776,7 +776,7 @@ export default function DailyPlanView() {
           </div>
 
           {/* WORKOUT / REST / CARDIO / UNASSIGNED SESSION SECTION */}
-          <div id="exercise_list_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-6 transition-all shadow-xl">
+          <div id="exercise_list_card" className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-3 sm:p-6 transition-all shadow-xl">
             <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
               <div className="flex items-center gap-2">
                 <Dumbbell className="w-5 h-5 text-[#E53935]" />
@@ -869,6 +869,11 @@ export default function DailyPlanView() {
                       workoutKey={`daily-plan-${resolvedSchedule.programId}-day-${resolvedSchedule.dayNumber}`}
                       programId={resolvedSchedule.programId}
                       timerCategory="bodybuilding"
+                      dayNumber={resolvedSchedule.dayNumber}
+                      phaseLabel={activeProgramMeta.name}
+                      dayLabel={`Day ${resolvedSchedule.dayNumber} · ${resolvedSchedule.weekdayLabel}`}
+                      workoutFocus={resolvedSchedule.title}
+                      estimatedDuration={plan?.workoutDurationMinutes ? `${plan.workoutDurationMinutes} min` : "45 min"}
                       workoutTitle={`Day ${resolvedSchedule.dayNumber}: ${resolvedSchedule.title}`}
                       subtitle={resolvedSchedule.weekdayLabel}
                       exercises={resolvedSchedule.workoutExercises.map((ex, index) => {

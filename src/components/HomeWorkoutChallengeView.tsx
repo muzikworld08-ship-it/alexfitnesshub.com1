@@ -147,6 +147,7 @@ export default function HomeWorkoutChallengeView() {
 
   // Universal 7-day scheduling engine & Firestore sync (always before early returns)
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState(0);
+  const [isWorkoutExecutionMode, setIsWorkoutExecutionMode] = useState<boolean>(false);
   const {
     resolvedSchedule,
     memberState,
@@ -1283,10 +1284,20 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   // MAIN ACTIVE 180-DAY CHALLENGE DASHBOARD
   // ----------------------------------------------------
+  const hasRunnableHomeWorkout =
+    !resolvedSchedule.isUnassigned &&
+    !resolvedSchedule.isRestDay &&
+    !resolvedSchedule.isCardioOnly &&
+    (resolvedSchedule.isMemberCustomized || (!currentWorkout.isRestDay && !currentWorkout.is5KmCardioDay)) &&
+    effectiveHomeExercises.length > 0;
+  const showFocusedPlayer = isWorkoutExecutionMode && activeTab === "workout" && hasRunnableHomeWorkout;
+
   return (
-    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-6 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-6 overflow-x-hidden">
+    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-4 sm:py-8 px-2 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-5 sm:space-y-6 overflow-x-hidden">
       <GymPageBackdrop />
 
+      {!showFocusedPlayer && (
+        <>
       <ProgramHeroBanner
         title={homeCatalogEntry?.title || "180 Day Home Workout Challenge"}
         shortDescription={
@@ -1304,9 +1315,14 @@ export default function HomeWorkoutChallengeView() {
         onBackToChallenges={() => setView("challenges")}
         onPrimaryCta={() => {
           setActiveTab("workout");
-          scrollToGifPlayer("home-workout-player-section");
+          if (hasRunnableHomeWorkout) {
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          } else {
+            scrollToGifPlayer("home-workout-player-section");
+          }
         }}
-        primaryCtaLabel={`Continue Day ${selectedDayNumber}`}
+        primaryCtaLabel={`Start Workout • Day ${selectedDayNumber}`}
       />
 
       {/* Compact Controls, Track Switcher & Phase Summary */}
@@ -1397,21 +1413,21 @@ export default function HomeWorkoutChallengeView() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">Current Active Streak</span>
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+            <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 uppercase font-bold block">Current Active Streak</span>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-xl font-black text-[#D4AF37] font-mono">{state.streaks.currentStreak}</span>
+              <span className="text-xl font-black text-[#8A6D12] dark:text-[#D4AF37] font-mono">{state.streaks.currentStreak}</span>
               <span className="text-[10px] font-mono text-neutral-500">streak days</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 col-span-2 sm:col-span-1">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase font-bold block">7:30 PM Cut-Off Today</span>
+          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 col-span-2 sm:col-span-1">
+            <span className="text-[10px] font-mono text-[#666666] dark:text-neutral-400 uppercase font-bold block">7:30 PM Cut-Off Today</span>
             <div className="flex items-center gap-2 mt-1">
               <span className={`text-xs font-bold px-2 py-0.5 rounded-md font-mono ${
                 todayLifestyle.noEatingAfter730PM 
-                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" 
-                  : "bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30" 
+                  : "bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] border border-[#D4AF37]/30"
               }`}>
                 {todayLifestyle.noEatingAfter730PM ? "Completed" : "Pending Target"}
               </span>
@@ -1421,11 +1437,11 @@ export default function HomeWorkoutChallengeView() {
 
         {/* Global Progress Bar */}
         <div className="space-y-1.5">
-          <div className="flex justify-between text-[11px] font-mono font-bold text-neutral-400">
+          <div className="flex justify-between text-[11px] font-mono font-bold text-[#666666] dark:text-neutral-400">
             <span>Overall 180 Day Progression</span>
             <span>{totalCompletedWorkouts} of 180 Days ({progressPercent}%)</span>
           </div>
-          <div className="w-full bg-neutral-800 h-2.5 rounded-full overflow-hidden">
+          <div className="w-full bg-[#E5E5E5] dark:bg-neutral-800 h-2.5 rounded-full overflow-hidden">
             <div 
               className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] h-full rounded-full transition-all duration-500"
               style={{ width: `${progressPercent}%` }}
@@ -1434,7 +1450,7 @@ export default function HomeWorkoutChallengeView() {
         </div>
 
         {/* Interactive Navigation Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-neutral-800 pt-4">
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-[#E5E5E5] dark:border-neutral-800 pt-4">
           {[
             { id: "workout", label: "Today's Workout", icon: Dumbbell },
             { id: "cardio", label: "5 KM Run / Walk", icon: Footprints },
@@ -1458,7 +1474,7 @@ export default function HomeWorkoutChallengeView() {
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
                   isActive
                     ? "bg-[#E53935] text-white shadow-xs"
-                    : "bg-[#18181D] border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-600"
+                    : "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 hover:text-[#171717] dark:hover:text-white hover:border-neutral-400 dark:hover:border-neutral-600"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -1469,6 +1485,8 @@ export default function HomeWorkoutChallengeView() {
         </div>
 
       </div>
+        </>
+      )}
 
       {/* ---------------------------------------------------- */}
       {/* TAB 1: TODAY'S WORKOUT */}
@@ -1477,7 +1495,9 @@ export default function HomeWorkoutChallengeView() {
         <div className="space-y-6">
           
           {/* Day Selector Ribbon */}
-          <div className="bg-white dark:bg-[#121216] p-4 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex items-center justify-between gap-3">
+          {!showFocusedPlayer && (
+          <>
+          <div className="bg-white dark:bg-[#121216] p-3.5 sm:p-4 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex items-center justify-between gap-3">
             <button
               onClick={() => setSelectedDayNumber((p) => Math.max(1, p - 1))}
               disabled={selectedDayNumber <= 1}
@@ -1520,6 +1540,8 @@ export default function HomeWorkoutChallengeView() {
             externalOpenTrigger={customizerOpenTrigger}
             onSavePreferences={saveWeeklySchedulePreferences}
           />
+          </>
+          )}
 
           {/* 5-Hour Cooldown Recovery Guard */}
           {(() => {
@@ -1541,7 +1563,8 @@ export default function HomeWorkoutChallengeView() {
           })()}
 
           {/* Workout Header Info */}
-          <div className="bg-white dark:bg-[#121216] p-6 sm:p-8 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg space-y-4">
+          {!showFocusedPlayer && (
+          <div className="bg-white dark:bg-[#121216] p-4 sm:p-8 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <span className="text-xs font-mono font-bold text-[#8A6D12] dark:text-[#D4AF37] uppercase">
@@ -1558,12 +1581,25 @@ export default function HomeWorkoutChallengeView() {
                 <span className="px-3 py-1 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 font-mono text-xs font-bold rounded-full">
                   ~{currentWorkout.estimatedMinutes} Minutes
                 </span>
+                {hasRunnableHomeWorkout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsWorkoutExecutionMode(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm cursor-pointer transition"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Start Workout</span>
+                  </button>
+                )}
                 <button
                   onClick={() => handleToggleWorkoutComplete(selectedDayNumber)}
                   className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                     state.completedDays.includes(selectedDayNumber) || isDayCompleted
                       ? "bg-emerald-600 text-white shadow-xs"
-                      : "bg-[#E53935] hover:bg-[#C62828] text-white shadow-sm"
+                      : "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white hover:border-[#E53935]"
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
@@ -1620,6 +1656,7 @@ export default function HomeWorkoutChallengeView() {
               </div>
             ) : null}
           </div>
+          )}
 
           {/* Interactive Workout Timer & Single-Exercise Feed */}
           {!resolvedSchedule.isUnassigned &&
@@ -1627,11 +1664,11 @@ export default function HomeWorkoutChallengeView() {
             !resolvedSchedule.isCardioOnly &&
             (resolvedSchedule.isMemberCustomized || (!currentWorkout.isRestDay && !currentWorkout.is5KmCardioDay)) &&
             effectiveHomeExercises.length > 0 && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               
               {/* Section Navigation Ribbon with Active Jump & Progress */}
-              {currentWorkout.sections && currentWorkout.sections.length > 0 && !resolvedSchedule.isMemberCustomized && (
-                <div className="bg-white dark:bg-[#121216] p-4 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg space-y-3">
+              {!showFocusedPlayer && currentWorkout.sections && currentWorkout.sections.length > 0 && !resolvedSchedule.isMemberCustomized && (
+                <div className="bg-white dark:bg-[#121216] p-3.5 sm:p-4 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#333333] dark:text-neutral-300 flex items-center gap-1.5">
                       <Layers className="w-4 h-4 text-[#E53935]" />
@@ -1693,7 +1730,8 @@ export default function HomeWorkoutChallengeView() {
               )}
 
               {/* Built-in Interval Rest & Work Timer Bar */}
-              <div className="bg-white dark:bg-[#0B0B0F] text-[#171717] dark:text-white p-5 sm:p-6 rounded-3xl shadow-md dark:shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 sticky top-2 z-20 backdrop-blur-md border border-[#E5E5E5] dark:border-neutral-800">
+              {!showFocusedPlayer && (
+              <div className="bg-white dark:bg-[#0B0B0F] text-[#171717] dark:text-white p-4 sm:p-6 rounded-3xl shadow-md dark:shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 sticky top-2 z-20 backdrop-blur-md border border-[#E5E5E5] dark:border-neutral-800">
                 <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-start">
                   <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase text-[#333333] dark:text-neutral-300">
                     <Clock className="w-4 h-4 text-[#E53935]" />
@@ -1758,9 +1796,10 @@ export default function HomeWorkoutChallengeView() {
                   </button>
                 </div>
               </div>
+              )}
 
               {/* Single-Exercise Workout Player */}
-              <div id="home-workout-player-section" className="max-w-4xl mx-auto w-full pt-2 scroll-mt-20">
+              <div id="home-workout-player-section" className="max-w-6xl mx-auto w-full pt-1 scroll-mt-20">
                 {(() => {
                   const playerExercises = effectiveHomeExercises.map((rawEx: any, exIdx: number) => {
                     const ex = userSwappedDrills[`${selectedDayNumber}_${exIdx}`] || rawEx;
@@ -1791,13 +1830,25 @@ export default function HomeWorkoutChallengeView() {
                       workoutKey={`home-${selectedDayNumber}-${selectedTrack}`}
                       programId="home_180"
                       timerCategory="calisthenics"
+                      dayNumber={selectedDayNumber}
+                      onBackToChallenge={showFocusedPlayer ? () => setIsWorkoutExecutionMode(false) : undefined}
+                      backToChallengeLabel="Back to Challenge"
+                      phaseLabel={`Phase ${currentWorkout.phaseNumber} · ${currentWorkout.phaseName.split(":")[1]?.trim() || currentWorkout.phaseName}`}
+                      dayLabel={`Day ${selectedDayNumber} of 180`}
+                      workoutFocus={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.focus}
+                      workoutDescription={currentWorkout.motivationalQuote}
+                      estimatedDuration={`~${currentWorkout.estimatedMinutes} min`}
                       activeIndex={activeExerciseIndex}
                       onActiveIndexChange={setActiveExerciseIndex}
-                      onCompleteWorkout={() => handleToggleWorkoutComplete(selectedDayNumber)}
+                      onCompleteWorkout={() => {
+                        setIsWorkoutExecutionMode(false);
+                        handleToggleWorkoutComplete(selectedDayNumber);
+                      }}
                       completeWorkoutLabel={`Finish Day ${selectedDayNumber} Workout`}
                       isWorkoutCompleted={state.completedDays.includes(selectedDayNumber) || isDayCompleted}
                       onReturnToSummary={() => {
                         setActiveExerciseIndex(0);
+                        setIsWorkoutExecutionMode(false);
                         window.scrollTo({ top: 0, behavior: "smooth" });
                       }}
                       renderHeaderActions={(item, exIdx) => {
@@ -1870,11 +1921,13 @@ export default function HomeWorkoutChallengeView() {
           )}
 
           {/* Daily Lifestyle Checklist Section */}
+          {!showFocusedPlayer && (
           <DailyLifestyleChecklist
             dateStr={todayDateStr}
             data={todayLifestyle}
             onToggle={handleToggleLifestyle}
           />
+          )}
 
         </div>
       )}

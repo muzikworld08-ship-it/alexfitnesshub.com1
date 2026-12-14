@@ -1008,7 +1008,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       console.warn("Could not fetch users from Admin API:", apiErr);
     }
 
-    if (!isMockFirebase) {
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user?.uid) : null;
+    if (!isMockFirebase && authUid) {
       try {
         const snap = await getDocs(collection(db, "users"));
         if (!snap.empty) {
@@ -3226,7 +3227,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .catch((err) => console.warn("Failed to fetch vitals_logs from firestore:", err));
 
       // Fetch calibration goals for user
-      getDoc(doc(db, "calibration_goals", uid))
+      getDoc(doc(db, "calibration_goals", verifiedAuthUid))
         .then((docSnap) => {
           if (docSnap.exists()) {
             const data = docSnap.data();
@@ -3267,7 +3268,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Load community posts
-    if (!isMockFirebase) {
+    if (!isMockFirebase && verifiedAuthUid) {
       getDocs(collection(db, "community_posts"))
         .then((snapshot) => {
           const list: CommunityPost[] = [];

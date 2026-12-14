@@ -143,6 +143,7 @@ export default function WomenConfidenceProgram() {
   const [activeExerciseIndex, setActiveExerciseIndex] = useState<number>(0);
   const hasAutoLedRef = useRef<boolean>(false);
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState<number>(0);
+  const [isWorkoutExecutionMode, setIsWorkoutExecutionMode] = useState<boolean>(false);
 
   const {
     resolvedSchedule,
@@ -1352,10 +1353,14 @@ export default function WomenConfidenceProgram() {
   const currentDayWaterMl = progState.dailyWaterIntake[todayStr] || 0;
   const currentDaySteps = progState.dailySteps[todayStr] || (progState.dailyChecklist[todayStr]?.steps ? currentLifestyle.stepTarget : 0);
 
+  const showExecutionMode = isWorkoutExecutionMode && activeTab === "workout";
+
   return (
-    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white pb-20 pt-4 sm:pt-6 px-3 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden space-y-6">
+    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white pb-20 pt-3 sm:pt-6 px-2 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden space-y-5 sm:space-y-6">
       <GymPageBackdrop />
 
+      {!showExecutionMode && (
+        <>
       {/* Unobstructed Program Hero Banner */}
       <ProgramHeroBanner
         title={womenCatalogEntry?.title || "Women Confidence Program"}
@@ -1374,13 +1379,14 @@ export default function WomenConfidenceProgram() {
         onBackToChallenges={() => setView("challenges")}
         onPrimaryCta={() => {
           setActiveTab("workout");
-          scrollToGifPlayer("women-gif-player-stage");
+          setIsWorkoutExecutionMode(true);
+          window.scrollTo({ top: 0, behavior: "smooth" });
         }}
-        primaryCtaLabel={`Continue Day ${selectedDayNumber}`}
+        primaryCtaLabel={`Start Workout • Day ${selectedDayNumber}`}
       />
 
       {/* Compact Stats & Phase Strip */}
-      <div className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-3.5 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-xs font-black uppercase tracking-wider text-[#E10600]">
             Phase {activePhase.phaseNumber} of 6 · {activePhase.title}
@@ -1395,7 +1401,7 @@ export default function WomenConfidenceProgram() {
           </div>
           <div className="text-center px-2 sm:px-3 border-r border-black/10 dark:border-neutral-800">
             <div className="text-[11px] text-[#666666] dark:text-neutral-400 font-medium">Streak</div>
-            <div className="text-base sm:text-lg font-black text-[#D4AF37] flex items-center justify-center gap-1">
+            <div className="text-base sm:text-lg font-black text-[#8A6D12] dark:text-[#D4AF37] flex items-center justify-center gap-1">
               <Flame className="w-3.5 h-3.5 fill-[#D4AF37] shrink-0" /> {progState.streaks.currentStreak}d
             </div>
           </div>
@@ -1407,7 +1413,7 @@ export default function WomenConfidenceProgram() {
       </div>
 
       {/* Program Navigation Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none border-b border-[#E5E5E5] dark:border-neutral-800 w-full max-w-full touch-pan-x">
+      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4 sm:mb-6 scrollbar-none border-b border-[#E5E5E5] dark:border-neutral-800 w-full max-w-full touch-pan-x">
         {[
           { id: "dashboard", label: "Daily Dashboard", icon: Sparkles },
           { id: "workout", label: `Day ${selectedDayNumber} Workout`, icon: Dumbbell },
@@ -1443,6 +1449,8 @@ export default function WomenConfidenceProgram() {
           );
         })}
       </div>
+        </>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* TAB 1: DAILY DASHBOARD */}
@@ -1450,7 +1458,7 @@ export default function WomenConfidenceProgram() {
       {activeTab === "dashboard" && (
         <div className="space-y-6 w-full min-w-0">
           {/* Continue Journey Hero Action */}
-          <div className="bg-white dark:bg-[#121216] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm dark:shadow-lg w-full">
+          <div className="bg-white dark:bg-[#121216] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 p-4 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm dark:shadow-lg w-full">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="text-xs font-extrabold uppercase tracking-wider text-[#8A6D12] dark:text-[#D4AF37] flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 flex-shrink-0" /> Resume Where You Stopped
@@ -1468,7 +1476,8 @@ export default function WomenConfidenceProgram() {
                 type="button"
                 onClick={() => {
                   setActiveTab("workout");
-                  scrollToGifPlayer("women-gif-player-stage");
+                  setIsWorkoutExecutionMode(true);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 className="w-full md:w-auto min-h-[44px] px-6 py-3 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform cursor-pointer"
               >
@@ -1637,7 +1646,9 @@ export default function WomenConfidenceProgram() {
       {/* TAB 2: TODAY'S WORKOUT */}
       {/* ------------------------------------------------------------------ */}
       {activeTab === "workout" && (
-        <div className="space-y-6 w-full min-w-0">
+        <div className="space-y-5 w-full min-w-0">
+          {!showExecutionMode && (
+          <>
           {/* Member Weekly Schedule Customizer */}
           <MemberScheduleCustomizer
             programName="Women Confidence Program (180 Days)"
@@ -1647,28 +1658,43 @@ export default function WomenConfidenceProgram() {
             externalOpenTrigger={customizerOpenTrigger}
             onSavePreferences={saveWeeklySchedulePreferences}
           />
+          </>
+          )}
 
           {/* 5-Hour Cooldown Recovery Guard */}
           {(() => {
             const waitState = getProgramWaitState("women_confidence");
             if (waitState.isWaiting && selectedDayNumber > waitState.completedDay) {
               return (
-                <ProgramCooldownWaitingScreen
-                  programId="women_confidence"
-                  programName="Women 180-Day Confidence & Glute Sculpt"
-                  completedDay={waitState.completedDay}
-                  nextDay={waitState.nextDay}
-                  nextUnlockAt={waitState.nextUnlockAt}
-                  onReviewTodayWorkout={() => setSelectedDayNumber(waitState.completedDay)}
-                  onUnlocked={() => setSelectedDayNumber(waitState.nextDay)}
-                />
+                <div className="space-y-3">
+                  {showExecutionMode && (
+                    <button
+                      type="button"
+                      onClick={() => setIsWorkoutExecutionMode(false)}
+                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-xs font-bold text-[#171717] dark:text-neutral-200 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Back to Program</span>
+                    </button>
+                  )}
+                  <ProgramCooldownWaitingScreen
+                    programId="women_confidence"
+                    programName="Women 180-Day Confidence & Glute Sculpt"
+                    completedDay={waitState.completedDay}
+                    nextDay={waitState.nextDay}
+                    nextUnlockAt={waitState.nextUnlockAt}
+                    onReviewTodayWorkout={() => setSelectedDayNumber(waitState.completedDay)}
+                    onUnlocked={() => setSelectedDayNumber(waitState.nextDay)}
+                  />
+                </div>
               );
             }
             return null;
           })()}
 
           {/* Workout Header Bar */}
-          <div className="bg-white dark:bg-[#121216] rounded-2xl p-5 sm:p-6 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
+          {!showExecutionMode && (
+          <div className="bg-white dark:bg-[#121216] rounded-2xl p-4 sm:p-6 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-full px-1.5 py-0.5">
@@ -1710,8 +1736,20 @@ export default function WomenConfidenceProgram() {
               <p className="text-xs sm:text-sm text-[#555555] dark:text-neutral-400 break-words">{currentWorkout.subtitle}</p>
             </div>
 
-            {/* Quick Rest Timer Bar */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 bg-[#F7F7F7] dark:bg-[#18181D] p-3 rounded-xl border border-[#E5E5E5] dark:border-neutral-800 w-full sm:w-auto flex-shrink-0">
+            {/* Quick Rest Timer Bar + Start Workout */}
+            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsWorkoutExecutionMode(true);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm cursor-pointer transition"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Start Workout</span>
+              </button>
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 bg-[#F7F7F7] dark:bg-[#18181D] p-3 rounded-xl border border-[#E5E5E5] dark:border-neutral-800 w-full sm:w-auto flex-shrink-0">
               <div className="text-center pr-3 border-r border-[#E5E5E5] dark:border-neutral-800">
                 <div className="text-[10px] uppercase font-bold text-[#555555] dark:text-neutral-400">Rest Timer</div>
                 <div className={`text-lg font-black ${isTimerRunning ? "text-[#E53935] animate-pulse" : "text-[#171717] dark:text-white"}`}>
@@ -1752,7 +1790,9 @@ export default function WomenConfidenceProgram() {
                 )}
               </div>
             </div>
+            </div>
           </div>
+          )}
 
           {/* 24-HOUR PROGRESSIVE UNLOCK NOTICE IF LOCKED */}
           {!selectedDayStatus.unlocked && !progState.completedDays.includes(selectedDayNumber) && (
@@ -1905,17 +1945,19 @@ export default function WomenConfidenceProgram() {
             return (
               <>
                 <div className="space-y-4 w-full">
+                  {!showExecutionMode && (
                   <div className="flex items-center justify-between pt-2">
                     <h3 className="text-base sm:text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                       <Dumbbell className="w-4 h-4 text-[#E53935]" />
-                      <span>Today's Sculpt & Confidence Player</span>
+                      <span>Today's Sculpt &amp; Confidence Player</span>
                       <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#C62828] dark:text-[#FF8A80] font-bold">
                         {playerExercises.length} Drills
                       </span>
                     </h3>
                   </div>
+                  )}
 
-                  <div id="women-gif-player-stage" className="scroll-mt-20">
+                  <div id="women-gif-player-stage" className="max-w-6xl mx-auto w-full scroll-mt-20">
                   <SequentialWorkoutPlayer
                     exercises={playerExercises}
                     workoutTitle={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
@@ -1923,6 +1965,14 @@ export default function WomenConfidenceProgram() {
                     workoutKey={`women-${selectedDayNumber}`}
                     programId="women_confidence"
                     timerCategory="calisthenics"
+                    dayNumber={selectedDayNumber}
+                    onBackToChallenge={showExecutionMode ? () => setIsWorkoutExecutionMode(false) : undefined}
+                    backToChallengeLabel="Back to Program"
+                    phaseLabel={`Phase ${activePhase.phaseNumber} · ${activePhase.title}`}
+                    dayLabel={`Day ${selectedDayNumber} of 180`}
+                    workoutFocus={currentWorkout.focus}
+                    workoutDescription={currentWorkout.subtitle}
+                    estimatedDuration={`${currentWorkout.estimatedMinutes} min`}
                     activeIndex={activeExerciseIndex}
                     onActiveIndexChange={(idx) => {
                       setActiveExerciseIndex(idx);
@@ -1937,11 +1987,15 @@ export default function WomenConfidenceProgram() {
                         );
                       }
                     }}
-                    onCompleteWorkout={() => handleCompleteFullDay(selectedDayNumber)}
+                    onCompleteWorkout={() => {
+                      setIsWorkoutExecutionMode(false);
+                      handleCompleteFullDay(selectedDayNumber);
+                    }}
                     completeWorkoutLabel={`Mark Day ${selectedDayNumber} Complete`}
                     isWorkoutCompleted={isSelectedDayCompleted || isUniversalDayCompleted}
                     onReturnToSummary={() => {
                       setActiveExerciseIndex(0);
+                      setIsWorkoutExecutionMode(false);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     renderHeaderActions={(item) => {
@@ -1964,40 +2018,12 @@ export default function WomenConfidenceProgram() {
                         </button>
                       );
                     }}
-                    renderExtraDetails={(item) => {
-                      const raw = item.rawExercise;
-                      if (!raw.equipment && !raw.beginnerModification) return null;
-                      return (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                          {raw.equipment && (
-                            <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
-                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 block">
-                                Equipment
-                              </span>
-                              <span className="text-xs sm:text-sm font-bold text-[#171717] dark:text-white mt-0.5 block">
-                                {raw.equipment}
-                              </span>
-                            </div>
-                          )}
-                          {raw.beginnerModification && (
-                            <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
-                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#E53935] block">
-                                Modification
-                              </span>
-                              <p className="text-xs text-[#333333] dark:text-neutral-300 mt-0.5 leading-relaxed">
-                                {raw.beginnerModification}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }}
                   />
                   </div>
                 </div>
 
                 {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                  <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#121216] border border-[#D4AF37]/40 dark:border-[#D4AF37]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm dark:shadow-lg">
+                  <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#121216] border border-[#D4AF37]/40 dark:border-[#D4AF37]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm dark:shadow-lg max-w-6xl mx-auto w-full">
                     <div className="space-y-1">
                       <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#8A6D12] dark:text-[#D4AF37]">
                         Combined Cardio Finisher
@@ -2016,7 +2042,8 @@ export default function WomenConfidenceProgram() {
                 )}
 
                 {/* Complete Day Workout Button */}
-                <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 w-full">
+                {!showExecutionMode && (
+                <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 w-full">
                   <div className="space-y-0.5 min-w-0 flex-1">
                     <div className="font-bold text-[#171717] dark:text-white text-sm sm:text-base">Finished all exercises for Day {selectedDayNumber}?</div>
                     <p className="text-xs text-[#555555] dark:text-neutral-400">Completing this day will record your progress, log your streak, and start the 24-hour countdown for Day {selectedDayNumber + 1}.</p>
@@ -2030,6 +2057,7 @@ export default function WomenConfidenceProgram() {
                     <CheckCircle2 className="w-5 h-5 flex-shrink-0" /> Mark Day {selectedDayNumber} Complete
                   </button>
                 </div>
+                )}
               </>
             );
           })()}

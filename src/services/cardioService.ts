@@ -530,7 +530,7 @@ export async function deleteCardioActivityById(
 export async function loadCardioGoals(uid?: string | null): Promise<CardioGoal[]> {
   const cached = readJson<CardioGoal[]>(getCardioGoalsCacheKey(uid), []);
   if (!uid || !db) return cached;
-  const verifiedUid = getVerifiedFirebaseUid(uid);
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
   if (!verifiedUid) return cached;
 
   try {
@@ -580,7 +580,7 @@ export async function loadCardioPaceProfile(uid?: string | null): Promise<Cardio
   const cached = readJson<CardioPaceProfile | null>(getCardioPaceProfileCacheKey(uid), null);
   if (!uid || !db) return cached || fallback;
 
-  const verifiedUid = getVerifiedFirebaseUid(uid);
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
   if (!verifiedUid) return cached || fallback;
 
   try {
@@ -616,6 +616,8 @@ export async function saveCardioPaceProfile(profile: CardioPaceProfile): Promise
 
 export async function loadPublicCardioFeed(limitCount: number = 30): Promise<CardioActivityRecord[]> {
   if (!db) return [];
+  const verifiedUid = await waitForVerifiedFirebaseUid();
+  if (!verifiedUid) return [];
   try {
     const snap = await getDocs(
       query(
@@ -687,6 +689,8 @@ export async function loadUserKudoedActivityIds(uid: string): Promise<Set<string
 
 export async function loadCardioComments(activityId: string): Promise<CardioComment[]> {
   if (!db) return [];
+  const verifiedUid = await waitForVerifiedFirebaseUid();
+  if (!verifiedUid) return [];
   try {
     const snap = await getDocs(
       query(
@@ -829,6 +833,8 @@ export async function loadPublicAthleteProfileAndActivities(
   targetUserId: string
 ): Promise<{ profile: CardioPublicProfile | null; publicActivities: CardioActivityRecord[] }> {
   if (!db) return { profile: null, publicActivities: [] };
+  const verifiedUid = await waitForVerifiedFirebaseUid();
+  if (!verifiedUid) return { profile: null, publicActivities: [] };
   try {
     const [profSnap, actsSnap] = await Promise.all([
       getDoc(doc(db, "cardio_public_profiles", targetUserId)),
@@ -871,6 +877,8 @@ export async function loadPublicAthleteProfileAndActivities(
 
 export async function loadCardioChallenges(): Promise<CardioChallengeItem[]> {
   if (!db) return [];
+  const verifiedUid = await waitForVerifiedFirebaseUid();
+  if (!verifiedUid) return [];
   try {
     const snap = await getDocs(
       query(collection(db, "cardio_challenges"), where("status", "==", "active"), limit(20))

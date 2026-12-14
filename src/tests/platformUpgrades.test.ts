@@ -309,9 +309,9 @@ test("SequentialWorkoutPlayer collapses secondary accordions on drill change and
   assert.match(playerSrc, /setShowEquipmentPanel\(false\)/);
   assert.match(playerSrc, /setShowModificationsPanel\(false\)/);
   assert.match(playerSrc, /setShowExtraInfoPanel\(false\)/);
-  assert.match(playerSrc, /Equipment/);
-  assert.match(playerSrc, /Exercise Modifications/);
-  assert.match(playerSrc, /Additional Coaching Information/);
+  assert.match(playerSrc, /Equipment/i);
+  assert.match(playerSrc, /Exercise Modifications/i);
+  assert.match(playerSrc, /Additional Coaching Information/i);
   assert.match(playerSrc, /isFullscreenFocus/);
   assert.match(playerSrc, /setIsFullscreenFocus/);
 });

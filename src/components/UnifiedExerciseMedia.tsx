@@ -79,9 +79,11 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   );
   const mediaContainerClass = useFitContainer
     ? "exercise-media--fit"
-    : aspectRatio === "showcase"
-      ? "exercise-media--showcase"
-      : "exercise-media";
+    : aspectRatio === "player16x9"
+      ? "exercise-media--player"
+      : aspectRatio === "showcase"
+        ? "exercise-media--showcase"
+        : "exercise-media";
   const { exercises, loading: hookLoading } = useCentralizedExercises();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
