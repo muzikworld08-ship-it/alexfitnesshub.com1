@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { useApp } from "../context/AppContext";
-import { 
-  Mail, Lock, User, CheckCircle, AlertCircle, Eye, EyeOff, 
-  ArrowRight, ShieldCheck, Dumbbell, Sparkles, KeyRound, HelpCircle, Check, X
+import {
+  Mail, Lock, User, CheckCircle, AlertCircle, Eye, EyeOff,
+  ArrowRight, ChevronLeft, ShieldCheck, Dumbbell, Sparkles, KeyRound, HelpCircle, Check, X
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import Logo from "./Logo";
+import LoginVideoBackground from "./auth/LoginVideoBackground";
+import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
+import { sanitizeUsernameInput, validateUsername } from "../utils/username";
 
 interface AuthViewProps {
   initialMode?: "signin" | "signup" | "forgot";
@@ -20,6 +24,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
     loginWithApple, 
     sendPasswordReset, 
     setView,
+    replaceView,
     currentView,
     authError,
     clearAuthError
@@ -29,7 +34,14 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
     initialMode === "signup" || currentView === "signup" || currentView === "register"
   );
   const [isForgot, setIsForgot] = useState<boolean>(initialMode === "forgot");
-  
+  const [isSheetOpen, setIsSheetOpen] = useState<boolean>(
+    initialMode === "signup" ||
+      initialMode === "forgot" ||
+      currentView === "signup" ||
+      currentView === "register"
+  );
+  const [sheetMaxHeight, setSheetMaxHeight] = useState<string>("90dvh");
+
   const [email, setEmail] = useState<string>(() => {
     try {
       return localStorage.getItem("fit_saved_email") || "";
@@ -39,6 +51,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
   });
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -52,13 +65,53 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
     email?: boolean;
     password?: boolean;
     name?: boolean;
+    username?: boolean;
   }>({});
+
+  // Adjust slide-up sheet max-height dynamically when mobile soft keyboard resizes visualViewport
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const updateHeight = () => {
+      const maxPx = Math.max(320, Math.floor(vv.height * 0.9));
+      setSheetMaxHeight(`${maxPx}px`);
+    };
+    updateHeight();
+    vv.addEventListener("resize", updateHeight);
+    vv.addEventListener("scroll", updateHeight);
+    return () => {
+      vv.removeEventListener("resize", updateHeight);
+      vv.removeEventListener("scroll", updateHeight);
+    };
+  }, []);
+
+  // Close sheet on Escape or Back button when not submitting
+  useEffect(() => {
+    if (!isSheetOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) {
+        setIsSheetOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const unregisterBack = registerOverlayBackHandler("auth-sheet", () => {
+      if (!submitting) {
+        setIsSheetOpen(false);
+      }
+      return true;
+    });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unregisterBack();
+    };
+  }, [isSheetOpen, submitting]);
 
   // Sync mode if currentView changes externally
   useEffect(() => {
     if (currentView === "signup" || currentView === "register") {
       setIsSignUp(true);
       setIsForgot(false);
+      setIsSheetOpen(true);
     } else if (currentView === "login" || currentView === "signin") {
       setIsSignUp(false);
       setIsForgot(false);
@@ -76,31 +129,33 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
         setIsSignUp(false);
         setIsForgot(false);
       }
+      setIsSheetOpen(true);
       clearAuthError();
     }
   }, [authError, clearAuthError]);
 
-  // If user is already authenticated, redirect to dashboard or attempted destination
+  // If user is already authenticated, replace-redirect so Back never returns to login
   useEffect(() => {
     if (user) {
-      if (user.onboarded === false) {
-        setView("onboarding");
+      if (user.onboarded === false && user.role !== "admin") {
+        replaceView("onboarding");
         return;
       }
       const attempted = localStorage.getItem("fit_attempted_view");
       if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
         localStorage.removeItem("fit_attempted_view");
-        setView(attempted);
+        replaceView(attempted);
       } else {
-        setView("dashboard");
+        replaceView("progress-tracker");
       }
     }
-  }, [user, setView]);
+  }, [user, replaceView]);
 
   const [validation, setValidation] = useState<{
     email?: string;
     password?: string;
     name?: string;
+    username?: string;
   }>({});
 
   const validateEmail = (val: string): string => {
@@ -193,20 +248,30 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
     }
   };
 
+  const handleUsernameChange = (val: string) => {
+    const clean = sanitizeUsernameInput(val);
+    setUsername(clean);
+    setError("");
+    setErrorCode(null);
+    if (touched.username || clean.length > 0) {
+      setValidation(prev => ({ ...prev, username: validateUsername(clean) }));
+    }
+  };
+
   const handleSuccessfulAuth = (isNewUser: boolean = false) => {
     if (onSuccess) {
       onSuccess();
     }
     if (isNewUser) {
-      setView("onboarding");
+      replaceView("onboarding");
       return;
     }
     const attempted = localStorage.getItem("fit_attempted_view");
     if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
       localStorage.removeItem("fit_attempted_view");
-      setView(attempted);
+      replaceView(attempted);
     } else {
-      setView("dashboard");
+      replaceView("progress-tracker");
     }
   };
 
@@ -216,24 +281,27 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
     setErrorCode(null);
     setMessage("");
 
-    setTouched({ email: true, password: true, name: true });
+    setTouched({ email: true, password: true, name: true, username: true });
 
     const cleanEmail = email.trim();
     const cleanPass = password;
     const cleanName = name.trim();
+    const cleanUsername = sanitizeUsernameInput(username).trim();
 
     const emailErr = validateEmail(cleanEmail);
     const passwordErr = !isForgot ? validatePassword(cleanPass) : "";
     const nameErr = (isSignUp && !isForgot) ? validateName(cleanName) : "";
+    const usernameErr = (isSignUp && !isForgot) ? validateUsername(cleanUsername) : "";
 
     setValidation({
       email: emailErr,
       password: passwordErr,
-      name: nameErr
+      name: nameErr,
+      username: usernameErr
     });
 
-    if (emailErr || passwordErr || nameErr) {
-      setError(emailErr || passwordErr || nameErr || "Please verify your input before submitting.");
+    if (emailErr || passwordErr || nameErr || usernameErr) {
+      setError(emailErr || passwordErr || nameErr || usernameErr || "Please verify your input before submitting.");
       return;
     }
 
@@ -248,7 +316,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
           localStorage.setItem("fit_athlete_fitness_level", fitnessExperienceLevel.toLowerCase());
           localStorage.setItem("fit_user_fitness_level", fitnessExperienceLevel.toLowerCase());
         } catch (e) {}
-        await signUpEmail(cleanEmail, cleanPass, cleanName, rememberMe);
+        await signUpEmail(cleanEmail, cleanPass, cleanName, rememberMe, cleanUsername);
         handleSuccessfulAuth(true);
       } else {
         await loginEmail(cleanEmail, cleanPass, rememberMe);
@@ -293,18 +361,117 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
     }
   };
 
+  const openSheetInMode = (mode: "signin" | "signup") => {
+    setIsSignUp(mode === "signup");
+    setIsForgot(false);
+    setError("");
+    setErrorCode(null);
+    setMessage("");
+    setValidation({});
+    setIsSheetOpen(true);
+  };
+
   return (
-    <div className="w-full min-h-[calc(100vh-5rem)] flex items-center justify-center py-8 sm:py-10 px-4 sm:px-6 lg:px-8 bg-transparent text-[#171717] dark:text-white">
-      <div className="w-full max-w-md">
-        
-        {/* Card Container */}
-        <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-xl dark:shadow-2xl overflow-hidden">
-          
-          {/* Top Brand Banner (Intentional Dark Showcase Header) */}
-          <div className="bg-gradient-to-b from-[#18181D] via-[#121216] to-[#121216] p-6 sm:p-8 text-white text-center relative overflow-hidden border-b border-neutral-800">
-            <div className="absolute -right-6 -bottom-6 opacity-10 pointer-events-none">
-              <Dumbbell className="w-36 h-36 text-[#D4AF37]" />
-            </div>
+    <div className="relative min-h-[100dvh] w-full flex flex-col justify-between px-4 sm:px-6 pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] text-white overflow-x-hidden">
+      <LoginVideoBackground />
+
+      {/* Top Header: Round 40px Back Button + Gold Logo */}
+      <header className="relative z-10 w-full max-w-md mx-auto flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => triggerAppBack()}
+          aria-label="Go back"
+          className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-black/55 hover:bg-black/80 border border-white/15 backdrop-blur-md flex items-center justify-center text-white transition active:scale-95 cursor-pointer shrink-0"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <Logo variant="gold" size="sm" showText={true} showSubtext={false} />
+        <div className="w-10 shrink-0" aria-hidden="true" />
+      </header>
+
+      {/* Center breathing space so the looping video athlete remains the focal point */}
+      <div className="flex-1 min-h-[120px]" />
+
+      {/* Bottom Glass Welcome Card */}
+      <section className="relative z-10 w-full max-w-md mx-auto">
+        <div className="afh-glass-card rounded-3xl p-5 sm:p-6 bg-black/65 backdrop-blur-xl border border-white/15 shadow-2xl space-y-4">
+          <div className="space-y-1.5 text-left">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
+              Train • Transform • Thrive
+            </span>
+            <h1 className="text-2xl sm:text-[26px] font-black font-sans tracking-tight text-white leading-tight">
+              Welcome to ALEXFITNESSHUB
+            </h1>
+            <p className="text-xs sm:text-sm text-neutral-300 font-medium leading-relaxed">
+              Structured workouts, live GPS cardio, and real daily progress in one athlete hub.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => openSheetInMode("signin")}
+              className="afh-btn-red-glow w-full min-h-[48px] py-3.5 px-5 rounded-full text-xs font-black uppercase tracking-widest text-white flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>LOG IN</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openSheetInMode("signup")}
+              className="w-full min-h-[48px] py-3.5 px-5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/25 text-white text-xs font-black uppercase tracking-widest transition flex items-center justify-center cursor-pointer"
+            >
+              CREATE ACCOUNT
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Slide-up Auth Form Sheet */}
+      <AnimatePresence>
+        {isSheetOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => {
+              if (!submitting) setIsSheetOpen(false);
+            }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+          >
+            <motion.div
+              initial={{ y: 48, opacity: 0.9 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 48, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxHeight: sheetMaxHeight }}
+              className="w-full max-w-md bg-white dark:bg-[#121216] text-[#171717] dark:text-white rounded-t-3xl sm:rounded-3xl border border-[#E5E5E5] dark:border-white/12 shadow-2xl overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]"
+            >
+              {/* Drag Handle & Close Row */}
+              <div className="sticky top-0 z-20 flex items-center justify-between px-5 pt-3 pb-2 bg-white/95 dark:bg-[#121216]/95 backdrop-blur-md border-b border-[#E5E5E5] dark:border-white/10">
+                <div className="w-10" aria-hidden="true" />
+                <div className="w-10 h-1.5 rounded-full bg-neutral-300 dark:bg-white/20" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!submitting) setIsSheetOpen(false);
+                  }}
+                  aria-label="Close sign in sheet"
+                  className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#F7F7F7] dark:bg-white/10 hover:bg-[#EFEFEF] dark:hover:bg-white/15 flex items-center justify-center text-[#171717] dark:text-white transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Card Container */}
+              <div className="overflow-hidden">
+                {/* Top Brand Banner (Intentional Dark Showcase Header) */}
+                <div className="bg-gradient-to-b from-[#18181D] via-[#121216] to-[#121216] p-5 sm:p-6 text-white text-center relative overflow-hidden border-b border-neutral-800">
+                  <div className="absolute -right-6 -bottom-6 opacity-10 pointer-events-none">
+                    <Dumbbell className="w-36 h-36 text-[#D4AF37]" />
+                  </div>
             
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#D4AF37] text-xs font-mono font-bold tracking-wider uppercase mb-3">
               <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
@@ -565,6 +732,60 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
                       <span>{validation.name}</span>
                     </p>
                   )}
+
+                  {/* Required Username */}
+                  <div className="mt-4">
+                    <label htmlFor="auth-view-username" className="block text-[10px] font-mono font-black text-[#555555] dark:text-neutral-400 mb-1 uppercase">
+                      ATHLETE USERNAME <span className="text-[#E53935]">*</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#E53935] font-mono font-black text-sm">
+                        @
+                      </span>
+                      <input
+                        id="auth-view-username"
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={20}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder="alex.athlete"
+                        value={username}
+                        onChange={(e) => handleUsernameChange(e.target.value)}
+                        onBlur={() => {
+                          setTouched(prev => ({ ...prev, username: true }));
+                          setValidation(prev => ({ ...prev, username: validateUsername(username) }));
+                        }}
+                        className={`w-full min-h-[44px] pl-8 pr-10 py-2.5 text-sm rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none font-semibold transition ${
+                          touched.username && !validation.username && username.trim().length >= 3
+                            ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                            : touched.username && validation.username
+                            ? "border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
+                            : "border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/20"
+                        }`}
+                      />
+                      <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                        {touched.username && !validation.username && username.trim().length >= 3 && (
+                          <CheckCircle className="w-4 h-4 text-emerald-500" />
+                        )}
+                        {touched.username && validation.username && (
+                          <AlertCircle className="w-4 h-4 text-[#E53935]" />
+                        )}
+                      </div>
+                    </div>
+                    {touched.username && validation.username ? (
+                      <p className="mt-1.5 text-xs text-red-600 dark:text-red-400 font-bold flex items-center gap-1.5 animate-fade-in">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#E53935]" />
+                        <span>{validation.username}</span>
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[10px] text-[#666666] dark:text-neutral-400">
+                        3–20 characters: letters, numbers, underscores (_), or dots (.)
+                      </p>
+                    )}
+                  </div>
 
                   {/* Starting Fitness Level */}
                   <div className="mt-4">
@@ -840,8 +1061,10 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
 
           </div>
         </div>
-
-      </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

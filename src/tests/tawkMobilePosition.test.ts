@@ -75,7 +75,7 @@ test("isTawkLauncherElement distinguishes compact launcher bubbles/badges from 0
   assert.equal(isTawkLauncherElement(staticIframe, { width: 64, height: 64 }, "static"), null);
 });
 
-test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40% visible) on mobile and restores smoothly on maximize/desktop", () => {
+test("syncTawkMobileLauncherPosition docks compact launcher at 12px/84px with scale(0.75), hides on hidden screens/popups, and restores on maximize/desktop", () => {
   const prevWindow = (globalThis as Record<string, unknown>).window;
   const prevHTMLElement = (globalThis as Record<string, unknown>).HTMLElement;
 
@@ -92,6 +92,13 @@ test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40
     position: "fixed",
     bottom: "64px",
     right: "18px"
+  });
+  const greetingPopup = createMockElement({
+    width: 240,
+    height: 76,
+    position: "fixed",
+    bottom: "96px",
+    right: "20px"
   });
   const openModal = createMockElement({
     width: 390,
@@ -111,11 +118,7 @@ test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40
       const rightVal = el.style.getPropertyValue("right") || "20px";
       return {
         position: el._computedPosition || "fixed",
-        bottom: bottomVal.startsWith("max(140px")
-          ? "140px"
-          : bottomVal.startsWith("max(184px")
-            ? "184px"
-            : bottomVal,
+        bottom: bottomVal,
         right: rightVal
       };
     }
@@ -126,34 +129,38 @@ test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40
     querySelectorAll(selector: string) {
       if (selector === 'iframe[title="chat widget"]') return [bubble, openModal];
       if (selector === ".widget-visible iframe") return [badge];
+      if (selector === 'iframe[title*="bubble" i]') return [greetingPopup];
       return [];
     }
   } as unknown as Document;
 
   try {
-    // 1. Mobile with bottom nav active -> docks at right: 0px, translates 60% off-screen (~40% visible), clears bottom nav & FAB
+    // 1. Mobile with bottom nav active -> docks at right: 12px, bottom +84px, scales to 0.75, and suppresses greeting popup
     const moved = syncTawkMobileLauncherPosition(
       { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: false },
       mockDoc
     );
-    assert.equal(moved, 2);
+    assert.equal(moved, 3);
     assert.equal(bubble.style.getPropertyValue("bottom"), TAWK_MOBILE_BOTTOM_OFFSET_CSS);
     assert.equal(bubble.style.getPropertyValue("right"), TAWK_MOBILE_RIGHT_OFFSET_CSS);
     assert.equal(bubble.style.getPropertyValue("transform"), TAWK_MOBILE_BUBBLE_TRANSFORM);
     assert.equal(bubble.style.getPropertyValue("transition"), TAWK_MOBILE_TRANSITION);
     assert.equal(badge.style.getPropertyValue("bottom"), TAWK_MOBILE_BADGE_BOTTOM_OFFSET_CSS);
     assert.equal(badge.style.getPropertyValue("transform"), TAWK_MOBILE_BADGE_TRANSFORM);
+    assert.equal(greetingPopup.style.getPropertyValue("opacity"), "0");
+    assert.equal(greetingPopup.style.getPropertyValue("visibility"), "hidden");
     assert.equal(openModal.style.getPropertyValue("bottom"), "0px");
 
-    // 2. Chat maximized on mobile -> slides out smoothly to translateX(0px)
+    // 2. Chat maximized on mobile -> restores bubble inline styles so chat modal renders unobstructed
     syncTawkMobileLauncherPosition(
       { isMobileNavVisible: true, isChatMaximized: true, isQuickSheetOpen: false },
       mockDoc
     );
-    assert.equal(bubble.style.getPropertyValue("transform"), "translateX(0px)");
-    assert.equal(bubble.style.getPropertyValue("transition"), TAWK_MOBILE_TRANSITION);
+    assert.equal(bubble.style.getPropertyValue("bottom"), "20px");
+    assert.equal(bubble.style.getPropertyValue("right"), "20px");
+    assert.equal(bubble.style.getPropertyValue("transform"), "");
 
-    // 3. Chat minimized on mobile -> returns smoothly to partially hidden edge dock
+    // 3. Chat minimized on mobile -> returns smoothly to compact corner dock
     syncTawkMobileLauncherPosition(
       { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: false },
       mockDoc
@@ -161,17 +168,18 @@ test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40
     assert.equal(bubble.style.getPropertyValue("transform"), TAWK_MOBILE_BUBBLE_TRANSFORM);
     assert.equal(bubble.style.getPropertyValue("right"), TAWK_MOBILE_RIGHT_OFFSET_CSS);
 
-    // 4. Quick sheet open -> hides bubble so it does not float over modal sheet
+    // 4. Hidden screen (Auth / Live Cardio / Workout Focus) -> hides bubble cleanly
     syncTawkMobileLauncherPosition(
-      { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: true },
+      { isMobileNavVisible: false, isChatMaximized: false, isHiddenScreen: true },
       mockDoc
     );
     assert.equal(bubble.style.getPropertyValue("opacity"), "0");
     assert.equal(bubble.style.getPropertyValue("pointer-events"), "none");
+    assert.equal(bubble.style.getPropertyValue("visibility"), "hidden");
 
-    // 5. Quick sheet closed -> restores visibility while keeping edge-docked offset
+    // 5. Hidden screen cleared -> restores visibility while keeping corner-docked offset
     syncTawkMobileLauncherPosition(
-      { isMobileNavVisible: true, isChatMaximized: false, isQuickSheetOpen: false },
+      { isMobileNavVisible: true, isChatMaximized: false, isHiddenScreen: false },
       mockDoc
     );
     assert.equal(bubble.style.getPropertyValue("opacity"), "");
@@ -179,7 +187,7 @@ test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40
 
     // 6. Desktop viewport (>= 768px) -> restores normal floating launcher position
     syncTawkMobileLauncherPosition(
-      { isMobileNavVisible: true, isChatMaximized: false, viewportWidth: 1024 },
+      { isMobileNavVisible: false, isChatMaximized: false, viewportWidth: 1024 },
       mockDoc
     );
     assert.equal(bubble.style.getPropertyValue("bottom"), "20px");
@@ -191,8 +199,8 @@ test("syncTawkMobileLauncherPosition partially hides ~60% behind right edge (~40
   }
 });
 
-test("index.html sets Tawk_API.customStyle mobile xOffset=0 and yOffset=140 to dock cleanly above bottom nav", () => {
+test("index.html sets Tawk_API.customStyle mobile xOffset=12 and yOffset=84 to dock cleanly above bottom nav", () => {
   const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
   assert.match(html, /Tawk_API\.customStyle/);
-  assert.match(html, /mobile:\s*\{[\s\S]*xOffset:\s*0[\s\S]*yOffset:\s*140/);
+  assert.match(html, /mobile:\s*\{[\s\S]*xOffset:\s*12[\s\S]*yOffset:\s*84/);
 });

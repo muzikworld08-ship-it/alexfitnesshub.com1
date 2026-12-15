@@ -215,8 +215,8 @@ describe("Sequential Workout Player State & Presentation", () => {
     );
 
     assert.ok(
-      playerSrc.includes('aspectRatio="player16x9"'),
-      "Player must pass aspectRatio=\"player16x9\" to UnifiedExerciseMedia"
+      playerSrc.includes('aspectRatio="4/3"') && playerSrc.includes("aspect-[4/3]"),
+      "Player must render 4:3 workout player stage and pass aspectRatio=\"4/3\" to UnifiedExerciseMedia"
     );
     assert.ok(
       indexCssSrc.includes(".exercise-media--player") && indexCssSrc.includes("aspect-ratio: 16 / 9"),

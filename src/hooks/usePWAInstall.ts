@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { isIOSDevice, isStandalonePWA, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
+import { isCapacitorNative } from "../platform/apiClient";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -12,7 +13,7 @@ export function usePWAInstall() {
     if (typeof window === "undefined") return false;
     try {
       const stored = safeStorageGet("pwa_installed") === "true";
-      return isStandalonePWA() || stored;
+      return isCapacitorNative() || isStandalonePWA() || stored;
     } catch {
       return false;
     }
@@ -20,10 +21,10 @@ export function usePWAInstall() {
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
-    // Re-verify standalone mode and local storage
+    // Re-verify Capacitor native shell, standalone mode, and local storage
     const checkIsStandalone = () => {
       const stored = safeStorageGet("pwa_installed") === "true";
-      if (isStandalonePWA() || stored) {
+      if (isCapacitorNative() || isStandalonePWA() || stored) {
         setIsInstalled(true);
       }
     };

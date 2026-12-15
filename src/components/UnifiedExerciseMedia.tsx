@@ -12,6 +12,7 @@ import {
   OFFLINE_MEDIA_UPDATED_EVENT,
   resolveOfflineMediaUri
 } from "../services/offlineMediaCache";
+import { registerOverlayBackHandler } from "../utils/backNavigation";
 
 const isValidMediaUrl = (u?: string | null): u is string => {
   if (!u || typeof u !== "string") return false;
@@ -51,6 +52,8 @@ interface UnifiedExerciseMediaProps {
   showInteractiveControls?: boolean;
   showControls?: boolean;
   showFullscreenButton?: boolean;
+  mediaScaleClassName?: string;
+  stageBackgroundClassName?: string;
 }
 
 export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.memo(({
@@ -66,6 +69,8 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   showInteractiveControls = false,
   showControls,
   showFullscreenButton,
+  mediaScaleClassName = "",
+  stageBackgroundClassName = "",
 }) => {
   const effectiveInteractiveControls = Boolean(
     showInteractiveControls || showControls || showFullscreenButton
@@ -167,7 +172,14 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       if (e.key === "Escape") setIsFullscreenModalOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    const unregisterBack = registerOverlayBackHandler("exercise-media-fullscreen", () => {
+      setIsFullscreenModalOpen(false);
+      return true;
+    });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unregisterBack();
+    };
   }, [isFullscreenModalOpen]);
 
   const isExplicitImage = checkImageExt(resolvedMediaUrl) || checkImageExt(computedResolvedUrl);
@@ -325,11 +337,12 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   }
 
   const stageBgClass =
-    resolvedMediaType === "video"
+    stageBackgroundClassName ||
+    (resolvedMediaType === "video"
       ? "bg-[#111]"
       : isLoaded
         ? "bg-white"
-        : "bg-[#F7F7F7] dark:bg-[#141419]";
+        : "bg-[#F7F7F7] dark:bg-[#141419]");
 
   return (
     <>
@@ -349,7 +362,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
               playsInline
               preload={priority ? "auto" : "metadata"}
               {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
-              className="w-full h-full object-contain workout-gif-display"
+              className={`w-full h-full object-contain workout-gif-display ${mediaScaleClassName}`.trim()}
               onCanPlay={(e) => {
                 setIsLoaded(true);
                 if (!isPaused) {
@@ -375,7 +388,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
             src={resolvedMediaUrl}
             alt={exercise?.name || exerciseName || "Exercise Media"}
             fallbackSrc=""
-            className="w-full h-full object-contain workout-gif-display"
+            className={`w-full h-full object-contain workout-gif-display ${mediaScaleClassName}`.trim()}
             format={resolvedMediaUrl?.toLowerCase()?.includes(".gif") ? "origin" : "webp"}
             fallbackType={fallbackType}
             aspectRatio={aspectRatio}

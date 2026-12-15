@@ -144,7 +144,7 @@
 
     <!-- Web App Manifest & PWA Configuration -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#0A0A0A" />
+    <meta name="theme-color" content="#050505" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -282,7 +282,7 @@
           root.setAttribute("data-theme", resolved);
           root.setAttribute("data-theme-mode", pref);
           root.style.colorScheme = resolved;
-          var themeColorHex = resolved === "dark" ? "#0A0A0A" : "#F7F7F7";
+          var themeColorHex = resolved === "dark" ? "#050505" : "#F7F7F7";
           var metaTheme = document.querySelector('meta[name="theme-color"]');
           if (metaTheme) metaTheme.setAttribute("content", themeColorHex);
           var metaApple = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
@@ -293,8 +293,14 @@
     </script>
     <style>
       html, body { background-color: #F7F7F7; color: #171717; margin: 0; }
-      html.dark, html.dark body { background-color: #0A0A0A; color: #FFFFFF; }
-      #afh-boot-shell { background-color: #0A0A0A; color: #FFFFFF; }
+      html.dark, html.dark body { background-color: #050505; color: #FFFFFF; }
+      #afh-boot-shell { background: radial-gradient(circle at center, rgba(229, 57, 53, 0.14) 0%, #050505 58%); color: #FFFFFF; }
+      .tawk-bubble-container, [id*="tawk-bubble"], iframe[title*="bubble" i] {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
       @keyframes afhBootSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
       @keyframes afhBootPulse { 0%, 100% { opacity: 0.92; transform: scale(0.97); } 50% { opacity: 1; transform: scale(1); } }
       @media (prefers-reduced-motion: reduce) {
@@ -305,21 +311,28 @@
   </head>
   <body style="overflow-x:clip;">
     <div id="root">
-      <div id="afh-boot-shell" role="status" aria-busy="true" aria-label="Loading AlexFitnessHub" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0A0A0A;color:#ffffff;font-family:'Roboto Condensed',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center;">
-        <div style="position:relative;width:116px;height:116px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
-          <svg class="afh-boot-anim" viewBox="0 0 120 120" width="116" height="116" style="position:absolute;inset:0;animation:afhBootSpin 2.4s linear infinite;" aria-hidden="true">
-            <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(225,6,0,0.22)" stroke-width="3" />
-            <circle cx="60" cy="60" r="54" fill="none" stroke="#E10600" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="110 240" />
+      <div id="afh-boot-shell" role="status" aria-busy="true" aria-label="Loading AlexFitnessHub" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050505;background-image:radial-gradient(circle at center, rgba(229,57,53,0.14) 0%, #050505 58%);color:#ffffff;font-family:'Roboto Condensed',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center;">
+        <div style="position:relative;width:108px;height:108px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
+          <svg class="afh-boot-anim" viewBox="0 0 120 120" width="108" height="108" style="position:absolute;inset:0;animation:afhBootSpin 2.4s linear infinite;" aria-hidden="true">
+            <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(229,57,53,0.22)" stroke-width="3" />
+            <circle cx="60" cy="60" r="54" fill="none" stroke="#E53935" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="110 240" />
           </svg>
-          <img
-            src="/assets/aistudio/5825710837803454834__1__02d764fd.jpg"
-            alt="ALEXFITNESSHUB"
-            class="afh-boot-anim"
-            style="width:88px;height:88px;border-radius:9999px;object-fit:contain;background:#0A0A0A;animation:afhBootPulse 2.4s ease-in-out infinite;"
-          />
+          <div class="afh-boot-anim" style="width:72px;height:72px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:#0A0A0A;border:1px solid rgba(212,175,55,0.4);overflow:hidden;animation:afhBootPulse 2.4s ease-in-out infinite;">
+            <img
+              src="/images/logo-gold.png"
+              alt="ALEXFITNESSHUB"
+              style="width:72px;height:72px;object-fit:contain;display:block;"
+              onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';"
+            />
+            <svg viewBox="0 0 64 64" width="56" height="56" style="display:none;" aria-hidden="true">
+              <rect width="64" height="64" rx="14" fill="#0A0A0A" />
+              <path d="M14 48L26 16H33L45 48H38.5L35.8 40.5H23.2L20.5 48H14ZM25.2 35H33.8L29.5 22.8L25.2 35Z" fill="#D4AF37" />
+              <path d="M40 16H51V21.5H45.5V29.5H50.5V35H45.5V48H40V16Z" fill="#E53935" />
+            </svg>
+          </div>
         </div>
-        <div style="font-weight:900;font-size:17px;letter-spacing:0.06em;text-transform:uppercase;color:#ffffff;">ALEX<span style="color:#E10600;">FITNESSHUB</span></div>
-        <div style="font-size:12px;color:#BDBDBD;margin-top:6px;font-weight:600;letter-spacing:0.04em;">Loading your training workspace...</div>
+        <div style="font-weight:900;font-size:17px;letter-spacing:0.06em;text-transform:uppercase;color:#ffffff;">ALEX<span style="color:#E53935;">FITNESSHUB</span></div>
+        <div style="font-size:12px;color:#A3A3A3;margin-top:6px;font-weight:600;letter-spacing:0.04em;">Loading your training workspace...</div>
       </div>
     </div>
     <!-- Isolate unhandled third-party Tawk script errors without corrupting $_Tawk.i18next -->
@@ -349,8 +362,8 @@
             },
             mobile: {
               position: 'br',
-              xOffset: 0,
-              yOffset: 140
+              xOffset: 12,
+              yOffset: 84
             }
           }
         });

@@ -17,6 +17,8 @@ export interface OptimizedImageProps extends React.ImgHTMLAttributes<HTMLImageEl
   aspectRatio?: string; // e.g. "16/9", "4/3", "1/1"
   priority?: boolean;
   fetchPriority?: "high" | "low" | "auto";
+  imgClassName?: string;
+  imgStyle?: React.CSSProperties;
 }
 
 export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
@@ -36,6 +38,8 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
   fetchPriority,
   className = "",
   style,
+  imgClassName = "",
+  imgStyle,
   loading,
   referrerPolicy = "no-referrer",
   onError,
@@ -61,6 +65,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
 
   const [isLoaded, setIsLoaded] = useState<boolean>(initiallyCached);
   const [hasError, setHasError] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState<boolean>(!initialComputedSrc);
   const [currentSrc, setCurrentSrc] = useState<string | undefined>(initialComputedSrc);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
@@ -68,7 +73,9 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
   useEffect(() => {
     if (!src || src.trim() === "") {
       setHasError(true);
-      setCurrentSrc(fallbackSrc && fallbackSrc.trim() !== "" ? fallbackSrc : undefined);
+      const fb = fallbackSrc && fallbackSrc.trim() !== "" ? getMediaCdnUrl(fallbackSrc, { width, height, quality, format }) : undefined;
+      setCurrentSrc(fb);
+      setFallbackFailed(!fb);
       return;
     }
 
@@ -81,10 +88,11 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
     };
 
     const cdnUrl = getMediaCdnUrl(src, options);
-    const resolvedUrl = cdnUrl || (fallbackSrc && fallbackSrc.trim() !== "" ? fallbackSrc : undefined);
+    const resolvedUrl = cdnUrl || (fallbackSrc && fallbackSrc.trim() !== "" ? getMediaCdnUrl(fallbackSrc, { width, height, quality, format }) : undefined);
 
     setCurrentSrc(resolvedUrl);
     setHasError(false);
+    setFallbackFailed(!resolvedUrl);
 
     const isCached = isImageCached(src) || isImageCached(resolvedUrl);
     setIsLoaded(isCached);
@@ -110,12 +118,16 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
   };
 
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-    if (!hasError) {
+    const normalizedFallback = fallbackSrc && fallbackSrc.trim() !== ""
+      ? getMediaCdnUrl(fallbackSrc, { width, height, quality, format: "webp" })
+      : undefined;
+
+    if (!hasError && normalizedFallback && currentSrc !== normalizedFallback) {
       setHasError(true);
-      if (fallbackSrc && fallbackSrc.trim() !== "" && currentSrc !== fallbackSrc) {
-        const fallbackOptions: MediaImageOptions = { width, height, quality, format: "webp" };
-        setCurrentSrc(getMediaCdnUrl(fallbackSrc, fallbackOptions));
-      }
+      setCurrentSrc(normalizedFallback);
+    } else {
+      setHasError(true);
+      setFallbackFailed(true);
     }
     if (onError) {
       onError(e);
@@ -128,6 +140,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
       return;
     }
     setIsLoaded(true);
+    setFallbackFailed(false);
     markImageCached(currentSrc);
     markImageCached(src);
     if (onLoad) {
@@ -158,10 +171,12 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
     ...style,
   };
 
+  const showFallbackTile = fallbackFailed || !currentSrc || currentSrc.trim() === "";
+
   return (
     <div className={`optimized-image-container ${className}`} style={containerStyle}>
       {/* Non-shifting skeleton placeholder while image or GIF is still loading */}
-      {showSkeleton && !isLoaded && !hasError && (
+      {showSkeleton && !isLoaded && !hasError && !showFallbackTile && (
         <div
           className="absolute inset-0 bg-[#141419] rounded-[inherit] z-10 flex items-center justify-center transition-opacity duration-200 pointer-events-none"
           aria-hidden="true"
@@ -170,13 +185,20 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
         </div>
       )}
 
-      {/* Rendered Image */}
-      {currentSrc && currentSrc.trim() !== "" ? (
+      {/* Clean dark gradient fallback tile (Section 5.4) — never shows broken-image icon */}
+      {showFallbackTile ? (
+        <div
+          role={alt ? "img" : undefined}
+          aria-label={alt || undefined}
+          aria-hidden={alt ? undefined : true}
+          className="w-full h-full bg-gradient-to-br from-neutral-900 to-black border border-[#E53935]/25 rounded-[inherit]"
+        />
+      ) : (
         <img
           ref={handleRef}
           src={currentSrc}
           srcSet={computedSrcSet}
-          alt={alt || "AlexFitness Media"}
+          alt={alt}
           width={width}
           height={height}
           loading={effectiveLoading}
@@ -185,12 +207,13 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
           referrerPolicy={referrerPolicy}
           onError={handleImageError}
           onLoad={handleImageLoad}
+          style={imgStyle}
           className={`w-full h-full ${isGifMedia || className?.includes('object-contain') ? 'object-contain' : 'object-cover'} transition-opacity duration-150 ${
             isLoaded || hasError ? "opacity-100" : "opacity-0"
-          }`}
+          } ${imgClassName}`}
           {...restProps}
         />
-      ) : null}
+      )}
     </div>
   );
 });

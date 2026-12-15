@@ -41,14 +41,14 @@ export async function initializeNativeBridge(): Promise<void> {
     // Ignore
   }
 
-  // 3. Hardware Android back button integration with window.history
+  // 3. Hardware Android back button dispatches unified back handler so sheets, viewStack, and double-back exit work identically
   if (platform === "android") {
     try {
       await CapApp.addListener("backButton", ({ canGoBack }) => {
-        if (canGoBack || window.history.length > 1) {
-          window.history.back();
-        } else {
-          CapApp.exitApp().catch(() => {});
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("afh:hardware-back", { detail: { canGoBack } })
+          );
         }
       });
     } catch {}
@@ -123,5 +123,14 @@ export async function openExternalUrl(url: string): Promise<void> {
     window.location.assign(parsed.toString());
   } catch {
     // Ignore invalid URLs
+  }
+}
+
+export async function exitCapacitorApp(): Promise<void> {
+  if (!isCapacitorNative()) return;
+  try {
+    await CapApp.exitApp();
+  } catch {
+    // Ignore on unsupported runtimes
   }
 }

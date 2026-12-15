@@ -737,8 +737,8 @@ export default function LifestyleFitnessAcademy() {
   const showAcademyExecutionMode = isWorkoutExecutionMode && Boolean(activeChallenge) && activeTab === "workout";
 
   return (
-    <div id="academy-root-container" className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-5 sm:space-y-8">
-      <GymPageBackdrop />
+    <div id="academy-root-container" className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white space-y-5 sm:space-y-8">
+      <GymPageBackdrop tone="obsidian" />
 
       {!showAcademyExecutionMode && (
         <>
@@ -770,22 +770,22 @@ export default function LifestyleFitnessAcademy() {
 
       {/* Compact Academy Score & Cloud Sync Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-white dark:bg-[#141414] border border-black/10 dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
+        <div className="bg-[#141414] border border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
           <Trophy className="w-5 h-5 text-[#D4AF37] shrink-0" />
           <div>
-            <span className="block text-[10px] text-[#666666] dark:text-neutral-400 font-bold uppercase tracking-wider">Academy Score</span>
-            <span className="text-sm sm:text-base font-black text-[#171717] dark:text-white">{totalTasksCompleted} Completed Actions</span>
+            <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Academy Score</span>
+            <span className="text-sm sm:text-base font-black text-white">{totalTasksCompleted} Completed Actions</span>
           </div>
         </div>
-        <div className="bg-white dark:bg-[#141414] border border-black/10 dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
+        <div className="bg-[#141414] border border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
           <Flame className="w-5 h-5 text-[#E10600] shrink-0" />
           <div>
-            <span className="block text-[10px] text-[#666666] dark:text-neutral-400 font-bold uppercase tracking-wider">Consistency Streak</span>
-            <span className="text-sm sm:text-base font-black text-[#171717] dark:text-white">{streak} Habits Kept</span>
+            <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Consistency Streak</span>
+            <span className="text-sm sm:text-base font-black text-white">{streak} Habits Kept</span>
           </div>
         </div>
-        <div className="bg-white dark:bg-[#141414] border border-black/10 dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400">Sync Status</span>
+        <div className="bg-[#141414] border border-[#242424] rounded-2xl px-4 py-3 flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">Sync Status</span>
           <CloudSyncStatusBadge compact />
         </div>
       </div>
@@ -1170,11 +1170,11 @@ export default function LifestyleFitnessAcademy() {
 
               {/* Tab 2: Daily Stretching Routine */}
               {activeTab === "stretching" && (
-                <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6 shadow-xs dark:shadow-none">
+                <div className="bg-[#121216] border border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6">
                   
-                  <div className="border-b border-[#E5E5E5] dark:border-neutral-800 pb-3 flex justify-between items-center gap-3 flex-wrap">
-                    <h3 className="text-xl font-black uppercase text-[#171717] dark:text-white flex items-center gap-2">
-                      <Move className="w-5 h-5 text-[#9A7B1C] dark:text-[#D4AF37]" />
+                  <div className="border-b border-neutral-800 pb-3 flex justify-between items-center gap-3 flex-wrap">
+                    <h3 className="text-xl font-black uppercase text-white flex items-center gap-2">
+                      <Move className="w-5 h-5 text-[#D4AF37]" />
                       COACH ALEX'S STRETCHING GUIDE
                     </h3>
                     <button 
@@ -1182,7 +1182,7 @@ export default function LifestyleFitnessAcademy() {
                       className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
                         progress[`c${activeChallenge.id}_stretching_complete`]
                           ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-                          : "bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 border border-[#E5E5E5] dark:border-neutral-700 text-[#171717] dark:text-neutral-200"
+                          : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200"
                       }`}
                     >
                       {progress[`c${activeChallenge.id}_stretching_complete`] ? "Stretching Done ✓" : "Mark as Done"}

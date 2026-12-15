@@ -5,6 +5,7 @@
 
 export type AppView =
   | "home"
+  | "education"
   | "library"
   | "workout-generator"
   | "workout-videos"
@@ -55,6 +56,7 @@ export type AppView =
  */
 export const VIEW_TO_PATH_MAP: Record<string, string> = {
   home: "/",
+  education: "/education",
   library: "/library",
   "workout-generator": "/workout-generator",
   "workout-videos": "/workout-videos",
@@ -106,6 +108,7 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
  */
 export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/": "home",
+  "/education": "education",
   "/payment/success": "payment-success",
   "/payment-success": "payment-success",
   "/library": "library",

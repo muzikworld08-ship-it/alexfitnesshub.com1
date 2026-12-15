@@ -261,24 +261,29 @@ test("Firestore routine saves sanitize values, compact schedules, await verified
   assert.match(engineSrc, /safeFirestoreSetDocWithResult/);
 });
 
-test("MobileBottomNav and Navbar enforce 5-tab dock with Cardio Center, single Trophy Challenges tab, and searchable drawer", () => {
+test("MobileBottomNav and Navbar enforce 5-tab dock (Home, Challenges, Progress, Cardio, Profile) and searchable icon-grid drawer", () => {
   const bottomNavSrc = fs.readFileSync(path.join(process.cwd(), "src/components/MobileBottomNav.tsx"), "utf8");
   const navbarSrc = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf8");
 
   assert.match(bottomNavSrc, /grid-cols-5/);
   assert.match(bottomNavSrc, /Home/);
-  assert.match(bottomNavSrc, /Cardio Center/);
-  assert.match(bottomNavSrc, /Progress/);
   assert.match(bottomNavSrc, /Challenges/);
+  assert.match(bottomNavSrc, /Progress/);
+  assert.match(bottomNavSrc, /Cardio/);
   assert.match(bottomNavSrc, /Profile/);
-  assert.match(bottomNavSrc, /Footprints/);
   assert.match(bottomNavSrc, /Trophy/);
+  assert.match(bottomNavSrc, /Footprints/);
   assert.match(bottomNavSrc, /isQuickSheetOpen:\s*false/);
   assert.doesNotMatch(bottomNavSrc, /QuickActionModal|floatingAction|\brounded-full[^\n]*-top-/);
 
   assert.match(navbarSrc, /DRAWER_CATEGORIES/);
+  assert.match(navbarSrc, /QUICK_DOCK_ITEMS/);
+  assert.match(navbarSrc, /grid-cols-3/);
   assert.match(navbarSrc, /setMenuSearch/);
   assert.match(navbarSrc, /filteredItems/);
+  assert.match(navbarSrc, /Challenges Hub/);
+  assert.match(navbarSrc, /Education & Training Hub/);
+  assert.match(navbarSrc, /Trophy/);
   assert.match(navbarSrc, /\.\.\.\(isAdmin/);
 });
 
@@ -337,7 +342,7 @@ test("ProgressTrackerView implements 8 real-data sections with zero hardcoded ca
   assert.doesNotMatch(trackerSrc, /meal_1/);
 });
 
-test("Challenges Hub enforces official square assets, 6 challenge slots including Hybrid Warrior 180, and isolated hero banners", () => {
+test("Challenges Hub enforces Reference (B) horizontal cards, official assets, secondary academy/custom list, and isolated hero banners", () => {
   const catalogSrc = fs.readFileSync(path.join(process.cwd(), "src/constants/programCatalog.ts"), "utf8");
   const hubSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ChallengesHubView.tsx"), "utf8");
   const thumbSrc = fs.readFileSync(path.join(process.cwd(), "src/components/ProgramThumbnailImage.tsx"), "utf8");
@@ -368,20 +373,24 @@ test("Challenges Hub enforces official square assets, 6 challenge slots includin
 
   assert.match(catalogSrc, /hybrid_warrior_180/);
   assert.match(catalogSrc, /challenge_slot_6/);
-  assert.match(hubSrc, /catalogGroup !== "academy"/);
+  assert.match(hubSrc, /Challenges &amp; Programs/);
+  assert.match(hubSrc, /Choose your program\. Follow your plan\. Track your progress\./);
+  assert.match(hubSrc, /useProgramCatalog/);
+  assert.match(hubSrc, /ProgramThumbnailImage/);
+  assert.match(hubSrc, /line-clamp-2/);
   assert.match(thumbSrc, /aspect-square/);
   assert.match(hubSrc, /flex-row/);
-  assert.match(hubSrc, /#0A0A0A/);
-  assert.match(hubSrc, /#E10600/);
+  assert.match(hubSrc, /tone="obsidian"/);
+  assert.match(hubSrc, /#E53935/);
   assert.match(hubSrc, /ChallengeListSkeleton/);
 
   assert.match(heroSrc, /Back to Challenges/);
   assert.match(heroSrc, /onPrimaryCta/);
   assert.match(heroSrc, /bg-gradient-to-t/);
 
-  assert.match(bottomNavSrc, /#E10600/);
+  assert.match(bottomNavSrc, /#E53935/);
   assert.match(bottomNavSrc, /env\(safe-area-inset-bottom/);
-  assert.match(bottomNavSrc, /Trophy/);
+  assert.match(navbarSrc, /Trophy/);
 
   assert.doesNotMatch(navbarSrc, /id:\s*"training-programs"/);
   assert.doesNotMatch(homeSrc, /academy-promo-advert|immortal-challenge-promo-advert/);
@@ -499,6 +508,45 @@ test("Cardio Center supports 10 modalities (jump_rope, cardio_intervals), interv
   assert.match(rulesSrc, /match \/workout_sessions\/\{sessionId\}/);
   assert.match(rulesSrc, /match \/workout_progress\/\{progressId\}/);
   assert.match(rulesSrc, /match \/calibrationGoals\/\{goalId\}/);
+  assert.match(cardioViewSrc, /START ACTIVITY/);
+  assert.match(cardioViewSrc, /Live GPS/);
+  assert.match(cardioViewSrc, /Your Activities/);
+  assert.match(cardioViewSrc, /setCardioLiveActive/);
+});
+
+test("App redesign preserves /education showcase route, Video Auth loop, and post-login progress-tracker/challenges routing", () => {
+  const routesSrc = fs.readFileSync(path.join(process.cwd(), "src/constants/routes.ts"), "utf8");
+  const appSrc = fs.readFileSync(path.join(process.cwd(), "src/App.tsx"), "utf8");
+  const eduSrc = fs.readFileSync(path.join(process.cwd(), "src/components/EducationView.tsx"), "utf8");
+  const homeSrc = fs.readFileSync(path.join(process.cwd(), "src/components/HomeView.tsx"), "utf8");
+  const videoBgSrc = fs.readFileSync(path.join(process.cwd(), "src/components/auth/LoginVideoBackground.tsx"), "utf8");
+  const authViewSrc = fs.readFileSync(path.join(process.cwd(), "src/components/AuthView.tsx"), "utf8");
+  const onboardingSrc = fs.readFileSync(path.join(process.cwd(), "src/components/OnboardingWizard.tsx"), "utf8");
+
+  assert.match(routesSrc, /education:\s*"\/education"/);
+  assert.match(routesSrc, /"\/education":\s*"education"/);
+  assert.match(appSrc, /EducationView/);
+  assert.match(eduSrc, /export default function EducationView/);
+
+  assert.match(homeSrc, /GET STARTED/);
+  assert.match(homeSrc, /Explore Education/);
+  assert.match(homeSrc, /ALEXFITNESSHUB Store/);
+  assert.match(homeSrc, /ALEXFITNESSHUB Printable PDF Journal/);
+
+  assert.ok(fs.existsSync(path.join(process.cwd(), "public/videos/login-bg.mp4")));
+  assert.ok(fs.existsSync(path.join(process.cwd(), "public/videos/login-bg-poster.jpg")));
+  assert.match(videoBgSrc, /\/videos\/login-bg\.mp4/);
+  assert.match(videoBgSrc, /\/videos\/login-bg-poster\.jpg/);
+  assert.match(videoBgSrc, /playsInline/);
+  assert.match(videoBgSrc, /muted/);
+  assert.match(videoBgSrc, /visibilitychange/);
+  assert.match(videoBgSrc, /prefers-reduced-motion/);
+  assert.match(videoBgSrc, /saveData/);
+
+  assert.match(authViewSrc, /<LoginVideoBackground\s*\/>/);
+  assert.match(authViewSrc, /replaceView\("progress-tracker"\)/);
+  assert.match(appSrc, /setView\("progress-tracker"\)/);
+  assert.match(onboardingSrc, /replaceView\("challenges"\)/);
 });
 
 

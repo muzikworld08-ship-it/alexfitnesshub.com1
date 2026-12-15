@@ -1161,8 +1161,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   })) || [];
 
   return (
-    <div id="premium_90_day_root" className="min-h-screen bg-transparent text-[#171717] dark:text-white font-sans pb-16 overflow-x-hidden">
-      <GymPageBackdrop />
+    <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-16 overflow-x-hidden">
+      <GymPageBackdrop tone="obsidian" />
 
       {/* 1. Unobstructed Program Hero Banner */}
       {!(isWorkoutExecutionMode && isPremiumUser && dbState?.onboarding) && (
@@ -1835,23 +1835,23 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       <div className={isWorkoutExecutionMode ? "space-y-4" : "lg:col-span-2 space-y-5"}>
                         
                         {/* Active Workout Goal block */}
-                        <div className={isWorkoutExecutionMode ? "space-y-4" : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-sm dark:shadow-lg space-y-4"}>
+                        <div className={isWorkoutExecutionMode ? "space-y-4" : "bg-[#121216] border border-neutral-800 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-lg space-y-4"}>
 
                           {!isWorkoutExecutionMode && (
-                          <div className="flex flex-wrap justify-between items-start gap-4 border-b border-[#E5E5E5] dark:border-neutral-800 pb-5">
+                          <div className="flex flex-wrap justify-between items-start gap-4 border-b border-neutral-800 pb-5">
                             <div>
-                              <span className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono font-black uppercase tracking-widest">
+                              <span className="text-[10px] text-[#D4AF37] font-mono font-black uppercase tracking-widest">
                                 {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : todayWorkoutDetail.phase}
                               </span>
-                              <h3 className="text-xl sm:text-2xl font-black text-[#171717] dark:text-white uppercase mt-0.5">
+                              <h3 className="text-xl sm:text-2xl font-black text-white uppercase mt-0.5">
                                 Day {activeDisplayDay} Focus: {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}
                               </h3>
-                              <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
+                              <p className="text-xs text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold">
-                              <span className="bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#C62828] dark:text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
-                              <span className="bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 px-3 py-1.5 rounded-full border border-[#E5E5E5] dark:border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
-                              <span className="bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
+                              <span className="bg-[#E53935]/15 text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
+                              <span className="bg-[#18181D] text-neutral-300 px-3 py-1.5 rounded-full border border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
+                              <span className="bg-[#D4AF37]/15 text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2043,7 +2043,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                                       index: idx
                                                     })
                                                   }
-                                                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-900 hover:bg-[#EFEFEF] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition touch-manipulation"
+                                                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#1A1A20] hover:bg-[#23232C] text-neutral-100 border border-neutral-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition touch-manipulation"
                                                   title="Swap workout: get another drill in the same category"
                                                 >
                                                   <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
@@ -2058,10 +2058,10 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                                       dayNumber: activeDisplayDay
                                                     })
                                                   }
-                                                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition touch-manipulation border ${
+                                                  className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition touch-manipulation border ${
                                                     isExDone
                                                       ? "bg-emerald-600 border-emerald-500 text-white"
-                                                      : "bg-[#F7F7F7] dark:bg-neutral-900 border-[#E5E5E5] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 hover:border-neutral-400 dark:hover:border-neutral-500"
+                                                      : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:border-neutral-500"
                                                   }`}
                                                 >
                                                   <CheckCircle2 className="w-4 h-4" />
@@ -2111,8 +2111,9 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                 </div>
                                 )}
 
-                                {/* Actions block */}
-                                <div className={isWorkoutExecutionMode ? "pt-2 flex justify-end" : "pt-6 border-t border-[#E5E5E5] dark:border-neutral-800 flex justify-end"}>
+                                {/* Actions block (rendered inside player during execution mode) */}
+                                {!isWorkoutExecutionMode && (
+                                <div className="pt-6 border-t border-neutral-800 flex justify-end">
                                   <button
                                     onClick={() => {
                                       setIsWorkoutExecutionMode(false);
@@ -2124,6 +2125,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                     Finish Day {dbState.currentDay} Workout
                                   </button>
                                 </div>
+                                )}
                               </>
                             )}
                         </div>

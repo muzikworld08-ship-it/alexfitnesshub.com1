@@ -27,6 +27,7 @@ import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import ThemeModeSelector from "./ThemeModeSelector";
 import PWAInstallButton from "./PWAInstallButton";
+import { formatAthleteHandle } from "../utils/username";
 
 interface ProfileViewProps {
   setView: (view: string) => void;
@@ -269,9 +270,14 @@ export default function ProfileView({ setView }: ProfileViewProps) {
                   </span>
                 )}
               </div>
-              <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[#171717] dark:text-white truncate">
-                {user.displayName || "AlexFitnessHub Athlete"}
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[#171717] dark:text-white truncate">
+                {formatAthleteHandle(user, "AlexFitnessHub Athlete")}
               </h1>
+              {user.username && user.displayName && (
+                <p className="text-xs font-bold text-[#171717]/80 dark:text-white/80 truncate">
+                  {user.displayName}
+                </p>
+              )}
               <p className="text-xs text-[#666666] dark:text-[#BDBDBD] truncate">
                 {user.email}
               </p>

@@ -16,7 +16,18 @@ import AppLoader from "./components/AppLoader";
 import Logo from "./components/Logo";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { RefreshCw } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { resetWorkoutFocusActive } from "./utils/workoutFocusSignal";
+import { isCapacitorNative, getNativePlatform } from "./platform/apiClient";
+import { exitCapacitorApp } from "./platform/nativeBridge";
+import {
+  consumeNextNavigationReplace,
+  dismissTopOverlay,
+  HARDWARE_BACK_EVENT,
+  markNextNavigationReplace,
+  registerOverlayBackHandler,
+  REQUEST_BACK_EVENT,
+} from "./utils/backNavigation";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
 const TestimonialPopup = lazyWithRetry(() => import("./components/TestimonialPopup").then(m => ({ default: m.TestimonialPopup })), "TestimonialPopup");
@@ -31,6 +42,7 @@ const OfflineIndicator = lazyWithRetry(() => import("./components/OfflineIndicat
 
 // Lazy-load heavy views with automatic retry to drastically reduce initial bundle size and prevent chunk-load errors
 const HomeView = lazyWithRetry(() => import("./components/HomeView"), "HomeView");
+const EducationView = lazyWithRetry(() => import("./components/EducationView"), "EducationView");
 const WorkoutLibrary = lazyWithRetry(() => import("./components/WorkoutLibrary"), "WorkoutLibrary");
 const AdminWorkoutEditor = lazyWithRetry(() => import("./components/admin/AdminWorkoutEditor"), "AdminWorkoutEditor");
 const CoachView = lazyWithRetry(() => import("./components/CoachView"), "CoachView");
@@ -89,16 +101,22 @@ function FitnessAppContent() {
     authDatabaseError, 
     setAuthDatabaseError,
     currentView,
-    setView
+    setView,
+    replaceView
   } = useApp();
 
   const {
     selectedProductForDetail,
     setSelectedProductForDetail,
     isCartOpen,
+    setIsCartOpen,
     isCheckoutOpen,
+    setIsCheckoutOpen,
     lastAddedItem
   } = useStore();
+  const shouldReduceMotion = useReducedMotion();
+  const [navDirection, setNavDirection] = useState<1 | -1>(1);
+  const [showBackExitToast, setShowBackExitToast] = useState(false);
   const [hasOpenedCart, setHasOpenedCart] = useState(false);
   const [hasOpenedCheckout, setHasOpenedCheckout] = useState(false);
   useEffect(() => {
@@ -119,7 +137,7 @@ function FitnessAppContent() {
         </div>
       );
     }
-    if (["library", "saved-exercises", "workout-videos"].includes(view)) {
+    if (["library", "saved-exercises", "workout-videos", "education"].includes(view)) {
       return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6 mt-4">
           <div className="space-y-2 pb-4">
@@ -237,7 +255,7 @@ function FitnessAppContent() {
             safeStorageRemove("fit_attempted_view");
             setView(attempted);
           } else {
-            setView("home");
+            setView("progress-tracker");
           }
         }
       }
@@ -260,8 +278,8 @@ function FitnessAppContent() {
           console.log(`[DevOps Auth Sync] Redirecting to attempted view: ${attempted}`);
           setView(attempted);
         } else {
-          console.log("[DevOps Auth Sync] Successfully authenticated. Navigating to Personalized Home Dashboard.");
-          setView("home");
+          console.log("[DevOps Auth Sync] Successfully authenticated. Navigating to Progress Tracker.");
+          setView("progress-tracker");
         }
       }
     } else if (!currentUid && previousUid) {
@@ -285,7 +303,7 @@ function FitnessAppContent() {
 
     if (currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth") {
       if (user) {
-        // If logged in, route to onboarding only if brand-new/incomplete, otherwise personalized home dashboard
+        // If logged in, route to onboarding only if brand-new/incomplete, otherwise Progress Tracker
         setIsAuthOpen(false);
         if (needsOnboarding) {
           setView("onboarding");
@@ -295,7 +313,7 @@ function FitnessAppContent() {
             safeStorageRemove("fit_attempted_view");
             setView(attempted);
           } else {
-            setView("home");
+            setView("progress-tracker");
           }
         }
       } else {
@@ -307,7 +325,7 @@ function FitnessAppContent() {
         // Route to signup if trying to access onboarding unauthenticated
         setView("signup");
       } else if (!needsOnboarding) {
-        setView("home");
+        setView("challenges");
       }
     }
   }, [currentView, user, loading, setView]);
@@ -353,105 +371,221 @@ function FitnessAppContent() {
     }
   }, [user, currentView, loading, setView]);
 
-  // View history stack to ensure browser back navigation returns to the true previous page
-  const viewHistoryRef = React.useRef<string[]>([]);
+  // View history stack + history index refs for browser & Capacitor back navigation
+  const viewStackRef = React.useRef<string[]>([currentView]);
+  const historyIndexRef = React.useRef<number>(0);
   const isNavigatingHistoryRef = React.useRef<boolean>(false);
+  const didInitHistoryRef = React.useRef<boolean>(false);
+  const lastBackPressTimeRef = React.useRef<number>(0);
+  const exitToastTimerRef = React.useRef<number | null>(null);
 
   // Initialize history state on mount (preserve search/query params for payment verification callbacks)
   React.useEffect(() => {
     if (typeof window !== "undefined" && window.history) {
-      if (!window.history.state || !window.history.state.view) {
-        window.history.replaceState(
-          { view: currentView },
-          "",
-          window.location.pathname + window.location.search
-        );
-      }
-      viewHistoryRef.current = [currentView];
+      window.history.replaceState(
+        { view: currentView, afhIndex: 0 },
+        "",
+        window.location.pathname + window.location.search
+      );
+      viewStackRef.current = [currentView];
+      historyIndexRef.current = 0;
+      didInitHistoryRef.current = true;
     }
   }, []);
 
-  // Keep window.location.pathname & state in sync with currentView without stripping initial callback query params
+  // Keep viewStack, window.history, and window.location.pathname synced with currentView
   React.useEffect(() => {
     resetWorkoutFocusActive();
+    if (!didInitHistoryRef.current) return;
+
     if (isNavigatingHistoryRef.current) {
       isNavigatingHistoryRef.current = false;
       return;
     }
 
-    const historyStack = viewHistoryRef.current;
-    if (historyStack[historyStack.length - 1] !== currentView) {
-      historyStack.push(currentView);
-      if (historyStack.length > 50) historyStack.shift();
+    const targetPath = VIEW_TO_PATH_MAP[currentView] || "/";
+    const replaceMeta = consumeNextNavigationReplace();
+
+    if (replaceMeta?.replace) {
+      setNavDirection(replaceMeta.direction);
+      const transientAuthViews = new Set([
+        "login",
+        "signin",
+        "signup",
+        "register",
+        "auth",
+        "onboarding",
+      ]);
+      if (transientAuthViews.has(currentView)) {
+        const idx = Math.max(0, viewStackRef.current.length - 1);
+        viewStackRef.current[idx] = currentView;
+        historyIndexRef.current = idx;
+      } else {
+        // After login, onboarding, or logout: replace stack root so Back never returns to login or onboarding
+        viewStackRef.current = [currentView];
+        historyIndexRef.current = 0;
+      }
+      window.history.replaceState(
+        { view: currentView, afhIndex: historyIndexRef.current },
+        "",
+        targetPath
+      );
+      return;
     }
 
-    const targetPath = VIEW_TO_PATH_MAP[currentView] || "/";
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({ view: currentView }, "", targetPath);
-    } else if (window.history.state?.view !== currentView) {
+    const stack = viewStackRef.current;
+    if (stack[stack.length - 1] !== currentView) {
+      setNavDirection(1);
+      stack.push(currentView);
+      if (stack.length > 50) stack.shift();
+      const nextIdx = stack.length - 1;
+      historyIndexRef.current = nextIdx;
+      window.history.pushState({ view: currentView, afhIndex: nextIdx }, "", targetPath);
+    } else if (window.location.pathname !== targetPath || window.history.state?.view !== currentView) {
       window.history.replaceState(
-        { view: currentView },
+        { view: currentView, afhIndex: historyIndexRef.current },
         "",
-        window.location.pathname + window.location.search
+        targetPath + (window.location.pathname === targetPath ? window.location.search : "")
       );
     }
   }, [currentView]);
 
-  // Listen to popstate event for browser back/forward buttons: returns to previous page rather than landing on homepage
+  const handleAppBack = React.useCallback(() => {
+    // 1. Close open sheet / menu / cart drawer / lightbox / auth sheet first
+    if (dismissTopOverlay()) {
+      return;
+    }
+
+    const stack = viewStackRef.current;
+    // 2. Pop previous page in viewStack if available
+    if (stack.length > 1) {
+      setNavDirection(-1);
+      const browserIdx =
+        typeof window !== "undefined" ? window.history.state?.afhIndex : undefined;
+      if (typeof browserIdx === "number" && browserIdx > 0) {
+        window.history.back();
+        return;
+      }
+      stack.pop();
+      const previousView = stack[stack.length - 1] || "home";
+      historyIndexRef.current = Math.max(0, stack.length - 1);
+      isNavigatingHistoryRef.current = true;
+      if (typeof window !== "undefined" && window.history) {
+        window.history.replaceState(
+          { view: previousView, afhIndex: historyIndexRef.current },
+          "",
+          VIEW_TO_PATH_MAP[previousView] || "/"
+        );
+      }
+      setView(previousView);
+      return;
+    }
+
+    // 3. No previous page: return to home (logged in) or welcome screen (logged out)
+    if (currentView !== "home") {
+      markNextNavigationReplace(-1);
+      setNavDirection(-1);
+      setView("home");
+      return;
+    }
+
+    // 4. Root page with no history on Android: Press back again to exit
+    if (isCapacitorNative() && getNativePlatform() === "android") {
+      const now = Date.now();
+      if (now - lastBackPressTimeRef.current < 2000) {
+        void exitCapacitorApp();
+      } else {
+        lastBackPressTimeRef.current = now;
+        setShowBackExitToast(true);
+        if (exitToastTimerRef.current) {
+          window.clearTimeout(exitToastTimerRef.current);
+        }
+        exitToastTimerRef.current = window.setTimeout(() => {
+          setShowBackExitToast(false);
+        }, 2000);
+      }
+    }
+  }, [currentView, setView]);
+
+  // Listen to popstate, header/hardware back events, and custom deep-link navigation
   React.useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
+      // If an overlay is open during browser/swipe back, close it first and stay on current view
+      if (dismissTopOverlay()) {
+        const targetPath = VIEW_TO_PATH_MAP[currentView] || "/";
+        window.history.pushState(
+          { view: currentView, afhIndex: historyIndexRef.current },
+          "",
+          targetPath
+        );
+        return;
+      }
+
       isNavigatingHistoryRef.current = true;
+      const incomingIdx =
+        typeof event.state?.afhIndex === "number"
+          ? event.state.afhIndex
+          : Math.max(0, historyIndexRef.current - 1);
+      const isForwardHistory = incomingIdx > historyIndexRef.current;
+      setNavDirection(isForwardHistory ? 1 : -1);
 
-      // 1. First priority: event state view
-      if (event.state && typeof event.state.view === "string" && event.state.view) {
-        const targetView = event.state.view;
-        if (viewHistoryRef.current.length > 1) {
-          viewHistoryRef.current.pop();
+      const resolvedFromPath = resolveViewFromPath(window.location.pathname);
+      let targetView =
+        (event.state && typeof event.state.view === "string" && event.state.view) ||
+        resolvedFromPath ||
+        "";
+
+      const stack = viewStackRef.current;
+      if (!targetView && stack.length > 1) {
+        stack.pop();
+        targetView = stack[stack.length - 1] || "home";
+      } else if (!isForwardHistory && stack.length > 1) {
+        stack.pop();
+        if (!targetView) {
+          targetView = stack[stack.length - 1] || "home";
+        } else if (stack[stack.length - 1] !== targetView) {
+          stack[stack.length - 1] = targetView;
         }
-        setView(targetView);
-        return;
-      }
-
-      // 2. Second priority: match current pathname using canonical resolver
-      const targetView = resolveViewFromPath(window.location.pathname);
-      if (targetView && targetView !== "home") {
-        if (viewHistoryRef.current.length > 1) {
-          viewHistoryRef.current.pop();
-        }
-        setView(targetView);
-        return;
-      }
-
-      // 3. Third priority: return to previous page in history stack rather than landing on homepage!
-      const historyStack = viewHistoryRef.current;
-      if (historyStack.length > 1) {
-        historyStack.pop(); // remove current
-        const previousView = historyStack[historyStack.length - 1];
-        if (previousView) {
-          setView(previousView);
-          return;
+      } else if (isForwardHistory && targetView) {
+        if (stack[stack.length - 1] !== targetView) {
+          stack.push(targetView);
         }
       }
 
-      // 4. Fallback only if no previous history exists
-      setView("home");
+      if (!targetView) {
+        targetView = "home";
+      }
+
+      historyIndexRef.current = Math.max(0, stack.length - 1);
+      setView(targetView);
+    };
+
+    const handleBackRequest = () => {
+      handleAppBack();
+    };
+
+    const handleCustomNav = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) {
+        setNavDirection(1);
+        setView(detail);
+      }
     };
 
     window.addEventListener("popstate", handlePopState);
-    const handleCustomNav = (e: any) => {
-      if (e.detail) setView(e.detail);
-    };
+    window.addEventListener(REQUEST_BACK_EVENT, handleBackRequest);
+    window.addEventListener(HARDWARE_BACK_EVENT, handleBackRequest);
     window.addEventListener("fit-navigate-view", handleCustomNav);
     return () => {
       window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener(REQUEST_BACK_EVENT, handleBackRequest);
+      window.removeEventListener(HARDWARE_BACK_EVENT, handleBackRequest);
       window.removeEventListener("fit-navigate-view", handleCustomNav);
     };
-  }, [setView]);
+  }, [currentView, handleAppBack, setView]);
 
   // Global Scroll Restoration Solution
-  // 1. Force the browser to manual scroll restoration on mount to prevent native jumpy behavior on back/forward
   React.useEffect(() => {
-    // Safe stub to prevent any residual button actions from crashing
     (window as any).openLiveSupportChat = () => {
       console.log("Live Support Chat has been deactivated by customer request.");
     };
@@ -461,7 +595,7 @@ function FitnessAppContent() {
     }
   }, []);
 
-  // 2. Perform instant scroll to top whenever the current view/route changes
+  // Perform instant scroll to top whenever the current view/route changes
   React.useLayoutEffect(() => {
     safeScrollToTop();
   }, [currentView]);
@@ -469,9 +603,51 @@ function FitnessAppContent() {
   const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
   const [premiumModalFeatureName, setPremiumModalFeatureName] = useState("Premium Feature");
 
+  // Register root-managed drawers & modals with overlay back stack so Back closes them first
+  React.useEffect(() => {
+    if (!isCheckoutOpen) return;
+    return registerOverlayBackHandler("checkout-modal", () => {
+      setIsCheckoutOpen(false);
+      return true;
+    });
+  }, [isCheckoutOpen, setIsCheckoutOpen]);
+
+  React.useEffect(() => {
+    if (!isCartOpen) return;
+    return registerOverlayBackHandler("cart-drawer", () => {
+      setIsCartOpen(false);
+      return true;
+    });
+  }, [isCartOpen, setIsCartOpen]);
+
+  React.useEffect(() => {
+    if (!selectedProductForDetail || currentView === "product-detail") return;
+    return registerOverlayBackHandler("product-detail-modal", () => {
+      setSelectedProductForDetail(null);
+      return true;
+    });
+  }, [selectedProductForDetail, currentView, setSelectedProductForDetail]);
+
+  React.useEffect(() => {
+    if (!isAuthOpen) return;
+    return registerOverlayBackHandler("auth-modal", () => {
+      setIsAuthOpen(false);
+      return true;
+    });
+  }, [isAuthOpen]);
+
+  React.useEffect(() => {
+    if (!isPremiumModalOpen) return;
+    return registerOverlayBackHandler("premium-modal", () => {
+      setIsPremiumModalOpen(false);
+      return true;
+    });
+  }, [isPremiumModalOpen]);
+
   // Reliable pricing navigation to dedicated PricingView
   const navigateToPricing = () => {
     setIsPremiumModalOpen(false);
+    setNavDirection(1);
     setView("pricing");
   };
 
@@ -669,8 +845,16 @@ function FitnessAppContent() {
     );
   }
 
+  const isAuthFullView = ["login", "signin", "signup", "register", "auth"].includes(currentView);
+  const isGuestWelcomeView = !user && currentView === "home";
+  const hideBottomClearance =
+    currentView === "admin" ||
+    currentView === "onboarding" ||
+    isAuthFullView ||
+    isGuestWelcomeView;
+
   return (
-    <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white transition-colors duration-200">
+    <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#050505] text-[#171717] dark:text-white transition-colors duration-200">
       <AppLoader
         visible={isInitialBootLoader || loading || isRouteTransitionLoader}
         message={
@@ -685,45 +869,69 @@ function FitnessAppContent() {
       {(pullDistance > 10 || isRefreshing) && (
         <div
           aria-hidden="true"
-          className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] shadow-lg text-xs font-bold text-[#171717] dark:text-white"
+          className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#101014] border border-[#E5E5E5] dark:border-white/10 shadow-lg text-xs font-bold text-[#171717] dark:text-white"
           style={{
-            top: `calc(var(--afh-header-h, 3.5rem) + env(safe-area-inset-top, 0px) + ${Math.round(Math.min(24, pullDistance * 0.35))}px)`,
+            top: `calc(var(--afh-header-h, 3.75rem) + env(safe-area-inset-top, 0px) + ${Math.round(Math.min(24, pullDistance * 0.35))}px)`,
           }}
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-[#E10600] ${isRefreshing ? "animate-spin" : ""}`} />
+          <RefreshCw className={`w-3.5 h-3.5 text-[#E53935] ${isRefreshing ? "animate-spin" : ""}`} />
           <span>{isRefreshing ? "Refreshing..." : "Release to refresh"}</span>
         </div>
       )}
       
-      {/* Dynamic Header Navbar navigation (omitted on admin desk to prevent header collisions and overlapping panels) */}
-      {currentView !== "admin" && (
+      {/* Dynamic Header Navbar navigation (omitted on admin & full-screen video auth views) */}
+      {currentView !== "admin" && !isAuthFullView && (
         <Navbar 
           currentView={currentView} 
           setView={handleSetView} 
-          onOpenAuth={() => handleSetView("login")} 
+          onOpenAuth={() => handleSetView("login")}
+          onBack={handleAppBack}
         />
       )}
 
-      {/* Main Switchboard Route Mounting with instant non-blocking CSS fade transition */}
+      {/* Main Switchboard Route Mounting with directional slide transition (~250ms, reduced-motion safe) */}
       <main
-        className="min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-clip"
+        className="min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-clip relative"
         style={{
-          paddingTop: currentView === "admin"
-            ? "env(safe-area-inset-top, 0px)"
-            : "calc(var(--afh-header-h, 3.5rem) + env(safe-area-inset-top, 0px))",
-          paddingBottom: currentView === "admin"
-            ? "env(safe-area-inset-bottom, 0px)"
-            : "calc(var(--afh-bottom-clearance, 6.5rem) + env(safe-area-inset-bottom, 0px))"
+          paddingTop: currentView === "admin" || isAuthFullView || isGuestWelcomeView
+            ? "0px"
+            : "calc(var(--afh-header-h, 3.75rem) + env(safe-area-inset-top, 0px))",
+          paddingBottom: hideBottomClearance
+            ? "0px"
+            : "calc(var(--afh-bottom-clearance, 5.75rem) + env(safe-area-inset-bottom, 0px))"
         }}
       >
-        <div
-          key={currentView}
-          className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip"
-        >
-          <React.Suspense fallback={renderSkeletonForView(currentView)}>
-            <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Module Temporarily Unavailable">
+        <AnimatePresence custom={navDirection} initial={false} mode="popLayout">
+          <motion.div
+            key={currentView}
+            custom={navDirection}
+            variants={{
+              enter: (dir: number) =>
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { x: dir >= 0 ? "100%" : "-32%", opacity: 0.45 },
+              center: { x: 0, opacity: 1 },
+              exit: (dir: number) =>
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { x: dir >= 0 ? "-32%" : "100%", opacity: 0 },
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{
+              duration: shouldReduceMotion ? 0.01 : 0.25,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip"
+          >
+            <React.Suspense fallback={renderSkeletonForView(currentView)}>
+              <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Module Temporarily Unavailable">
               {currentView === "home" && (
                 <HomeView setView={handleSetView} onOpenAuth={() => handleSetView("login")} />
+              )}
+              {currentView === "education" && (
+                <EducationView setView={handleSetView} onOpenAuth={() => handleSetView("login")} />
               )}
               {currentView === "onboarding" && (
                 <OnboardingWizard />
@@ -870,7 +1078,8 @@ function FitnessAppContent() {
               )}
               </SectionErrorBoundary>
             </React.Suspense>
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Auth State Modal (only fetched/mounted when opened) */}
@@ -942,6 +1151,22 @@ function FitnessAppContent() {
       <React.Suspense fallback={null}>
         <MobileBottomNav currentView={currentView} setView={handleSetView} />
       </React.Suspense>
+
+      {/* Android Root Double-Back Exit Toast */}
+      <AnimatePresence>
+        {showBackExitToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-full bg-[#121216]/95 border border-white/15 text-white text-xs font-semibold shadow-2xl whitespace-nowrap"
+          >
+            Press back again to exit
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Network Connectivity & PWA Offline Status Indicator */}
       <React.Suspense fallback={null}>

@@ -3,6 +3,7 @@ import { useApp } from "../context/AppContext";
 import { Exercise } from "../data/exercises";
 import WorkoutVisual from "./WorkoutVisual";
 import PageHero from "./PageHero";
+import { GymPageBackdrop } from "./GymBackgroundStage";
 import { 
   Sparkles, Lock, ChevronRight, Bookmark, Search, Trash2, 
   Dumbbell, CheckCircle2, Award, Calendar, HelpCircle, X, Check, Clipboard
@@ -141,10 +142,12 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
   const needsUpgrade = (ex: Exercise) => ex.isPremium && !isUserPremium;
 
   return (
-    <div id="saved-exercises-root" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 bg-transparent text-[#171717] dark:text-white min-h-screen w-full max-w-full overflow-x-hidden">
+    <div id="saved-exercises-root" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 bg-transparent text-white min-h-screen w-full max-w-full overflow-x-hidden">
+      <GymPageBackdrop tone="obsidian" />
       
       {/* 1. HERO TITLE BLOCK */}
       <PageHero
+        tone="dark"
         title="Your Saved Workouts"
         subtitle={`Curated Saved Vault (${bookmarkedExercises.length} Exercises)`}
         description="Curate and master your core biomechanical patterns. Pin your favorites here, preview video templates, log performance history, and sync stats automatically to the secure cloud."
@@ -154,7 +157,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
 
       {/* 2. SEARCH & RECOMMENDATION SECTION */}
       {bookmarkedExercises.length > 0 && (
-        <div className="bg-white dark:bg-[#121216] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 p-5 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
+        <div className="bg-[#121216] rounded-2xl border border-neutral-800 p-5 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
           {/* Custom Styled Input bar */}
           <div className="relative w-full md:max-w-md">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-[#E53935] pointer-events-none" />
@@ -163,7 +166,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
               placeholder="Search by exercise name or primary muscle family..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-white placeholder:text-neutral-500 text-xs font-sans focus:outline-hidden focus:border-[#E53935] transition-all outline-hidden font-bold"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl border border-neutral-800 bg-[#18181D] text-white placeholder:text-neutral-500 text-xs font-sans focus:outline-hidden focus:border-[#E53935] transition-all outline-hidden font-bold"
             />
             {searchQuery && (
               <button 
@@ -187,7 +190,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
                 className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-[10px] font-bold uppercase transition-all whitespace-nowrap cursor-pointer ${
                   selectedCategory === cat
                     ? "bg-[#E53935] text-white shadow-xs"
-                    : "bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 hover:border-[#E53935] hover:text-[#171717] dark:hover:text-white"
+                    : "bg-[#18181D] border border-neutral-800 text-neutral-300 hover:border-[#E53935] hover:text-white"
                 }`}
               >
                 {cat}
@@ -199,12 +202,12 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
 
       {/* 3. EXERCISES GRID LISTING */}
       {bookmarkedExercises.length === 0 ? (
-        <div className="py-20 px-8 text-center border-2 border-dashed border-[#D4D4D4] dark:border-neutral-800 rounded-3xl bg-white dark:bg-[#121216] max-w-3xl mx-auto flex flex-col items-center justify-center shadow-xs">
+        <div className="py-20 px-8 text-center border-2 border-dashed border-neutral-800 rounded-3xl bg-[#121216] max-w-3xl mx-auto flex flex-col items-center justify-center shadow-xs">
           <div className="w-16 h-16 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 flex items-center justify-center mb-4">
             <Bookmark className="w-8 h-8 text-[#E53935]" />
           </div>
-          <h3 className="text-lg font-sans font-extrabold text-[#171717] dark:text-white leading-tight">Your Saved Vault is Empty</h3>
-          <p className="text-xs text-[#555555] dark:text-neutral-400 max-w-md mx-auto mt-2 leading-relaxed">
+          <h3 className="text-lg font-sans font-extrabold text-white leading-tight">Your Saved Vault is Empty</h3>
+          <p className="text-xs text-neutral-400 max-w-md mx-auto mt-2 leading-relaxed">
             As you explore the workout library, bookmark technical movements so you can store tips, record practice sets, and customize coaching media.
           </p>
           <button
@@ -215,10 +218,10 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
           </button>
         </div>
       ) : filteredExercises.length === 0 ? (
-        <div className="p-12 text-center border-2 border-dashed border-[#D4D4D4] dark:border-neutral-800 rounded-2xl bg-white dark:bg-[#121216] shadow-xs">
+        <div className="p-12 text-center border-2 border-dashed border-neutral-800 rounded-2xl bg-[#121216] shadow-xs">
           <HelpCircle className="w-10 h-10 text-[#E53935] mx-auto mb-3" />
-          <h4 className="text-sm font-bold text-[#171717] dark:text-white">No saved matches found</h4>
-          <p className="text-xs text-[#555555] dark:text-neutral-400 max-w-sm mx-auto mt-1">Try adapting your search tag or filter query.</p>
+          <h4 className="text-sm font-bold text-white">No saved matches found</h4>
+          <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">Try adapting your search tag or filter query.</p>
           <button 
             onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}
             className="mt-4 min-h-[44px] px-5 py-2 bg-[#E53935] hover:bg-[#D32F2F] text-white text-[10px] font-bold rounded-lg uppercase tracking-widest font-mono transition cursor-pointer"
@@ -233,7 +236,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
             return (
               <div 
                 key={ex.id}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935] hover:shadow-lg transition-all"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#121216] border border-neutral-800 hover:border-[#E53935] hover:shadow-lg transition-all"
               >
                 {/* Visual Media Header Block */}
                 <div className="relative w-full aspect-[16/10] bg-[#111] overflow-hidden flex items-center justify-center">

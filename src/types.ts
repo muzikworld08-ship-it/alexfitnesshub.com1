@@ -2,6 +2,8 @@ export interface UserProfile {
   uid: string;
   email: string;
   displayName: string;
+  username?: string;
+  usernameLower?: string;
   photoURL?: string;
   role: "user" | "admin";
   subscription?: "free" | "premium" | "none";

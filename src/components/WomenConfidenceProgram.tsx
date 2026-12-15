@@ -1356,8 +1356,8 @@ export default function WomenConfidenceProgram() {
   const showExecutionMode = isWorkoutExecutionMode && activeTab === "workout";
 
   return (
-    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white pb-20 pt-3 sm:pt-6 px-2 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden space-y-5 sm:space-y-6">
-      <GymPageBackdrop />
+    <div className="min-h-screen bg-transparent text-white pb-20 pt-3 sm:pt-6 px-2 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden space-y-5 sm:space-y-6">
+      <GymPageBackdrop tone="obsidian" />
 
       {!showExecutionMode && (
         <>
@@ -1386,7 +1386,7 @@ export default function WomenConfidenceProgram() {
       />
 
       {/* Compact Stats & Phase Strip */}
-      <div className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-3.5 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-[#242424] bg-[#141414] p-3.5 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-xs font-black uppercase tracking-wider text-[#E10600]">
             Phase {activePhase.phaseNumber} of 6 · {activePhase.title}
@@ -1395,25 +1395,25 @@ export default function WomenConfidenceProgram() {
         </div>
 
         <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-4 w-full md:w-auto">
-          <div className="text-center px-2 sm:px-3 border-r border-black/10 dark:border-neutral-800">
-            <div className="text-[11px] text-[#666666] dark:text-neutral-400 font-medium">Progress</div>
-            <div className="text-base sm:text-lg font-black text-[#171717] dark:text-white">{completedPercent}%</div>
+          <div className="text-center px-2 sm:px-3 border-r border-neutral-800">
+            <div className="text-[11px] text-neutral-400 font-medium">Progress</div>
+            <div className="text-base sm:text-lg font-black text-white">{completedPercent}%</div>
           </div>
-          <div className="text-center px-2 sm:px-3 border-r border-black/10 dark:border-neutral-800">
-            <div className="text-[11px] text-[#666666] dark:text-neutral-400 font-medium">Streak</div>
-            <div className="text-base sm:text-lg font-black text-[#8A6D12] dark:text-[#D4AF37] flex items-center justify-center gap-1">
+          <div className="text-center px-2 sm:px-3 border-r border-neutral-800">
+            <div className="text-[11px] text-neutral-400 font-medium">Streak</div>
+            <div className="text-base sm:text-lg font-black text-[#D4AF37] flex items-center justify-center gap-1">
               <Flame className="w-3.5 h-3.5 fill-[#D4AF37] shrink-0" /> {progState.streaks.currentStreak}d
             </div>
           </div>
           <div className="text-center px-2 sm:px-3">
-            <div className="text-[11px] text-[#666666] dark:text-neutral-400 font-medium">Days Done</div>
-            <div className="text-base sm:text-lg font-black text-[#171717] dark:text-white">{progState.completedDays.length}/180</div>
+            <div className="text-[11px] text-neutral-400 font-medium">Days Done</div>
+            <div className="text-base sm:text-lg font-black text-white">{progState.completedDays.length}/180</div>
           </div>
         </div>
       </div>
 
       {/* Program Navigation Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4 sm:mb-6 scrollbar-none border-b border-[#E5E5E5] dark:border-neutral-800 w-full max-w-full touch-pan-x">
+      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4 sm:mb-6 scrollbar-none border-b border-neutral-800 w-full max-w-full touch-pan-x">
         {[
           { id: "dashboard", label: "Daily Dashboard", icon: Sparkles },
           { id: "workout", label: `Day ${selectedDayNumber} Workout`, icon: Dumbbell },
@@ -1440,10 +1440,10 @@ export default function WomenConfidenceProgram() {
               className={`min-h-[44px] flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all flex-shrink-0 cursor-pointer ${
                 isActive 
                   ? "bg-[#E53935] text-white shadow-sm" 
-                  : "bg-white dark:bg-[#121216] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white border border-[#E5E5E5] dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-700"
+                  : "bg-[#121216] text-neutral-400 hover:text-white border border-neutral-800 hover:border-neutral-700"
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-[#555555] dark:text-neutral-400"}`} />
+              <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-neutral-400"}`} />
               {tab.label}
             </button>
           );
@@ -2010,7 +2010,7 @@ export default function WomenConfidenceProgram() {
                           className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer touch-manipulation border ${
                             isCompleted
                               ? "bg-emerald-600 border-emerald-500 text-white"
-                              : "bg-[#F7F7F7] dark:bg-neutral-900 border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-neutral-200 hover:border-neutral-500"
+                              : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:border-neutral-500"
                           }`}
                         >
                           <Check className="w-4 h-4" />

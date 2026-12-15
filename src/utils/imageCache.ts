@@ -115,6 +115,9 @@ export function preloadCriticalFitnessAssets(): void {
   if (typeof window === "undefined") return;
 
   const CRITICAL_URLS = [
+    "/images/welcome-hero.jpg",
+    "/images/logo-gold.png",
+    "/videos/login-bg-poster.jpg",
     "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=600&auto=format&fit=crop&q=80",
     "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80"
   ];

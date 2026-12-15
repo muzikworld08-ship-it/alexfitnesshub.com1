@@ -34,6 +34,7 @@ import {
   sanitizeFormInstructions
 } from "../utils/formInstructions";
 import { GymPageBackdrop } from "./GymBackgroundStage";
+import { registerOverlayBackHandler } from "../utils/backNavigation";
 
 // O(min(n,m))-space Levenshtein helper with O(1) length-diff fast reject for <= 1 typo matching
 function isWithinOneEdit(s1: string, s2: string): boolean {
@@ -584,6 +585,38 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       };
     }
   }, [selectedExerciseId, selectedProgram]);
+
+  useEffect(() => {
+    if (!selectedExerciseId) return;
+    return registerOverlayBackHandler("library-selected-exercise", () => {
+      setSelectedExerciseId(null);
+      return true;
+    });
+  }, [selectedExerciseId]);
+
+  useEffect(() => {
+    if (!selectedProgram) return;
+    return registerOverlayBackHandler("library-selected-program", () => {
+      setSelectedProgram(null);
+      return true;
+    });
+  }, [selectedProgram]);
+
+  useEffect(() => {
+    if (!activePlayerSession) return;
+    return registerOverlayBackHandler("library-active-player", () => {
+      setActivePlayerSession(null);
+      return true;
+    });
+  }, [activePlayerSession]);
+
+  useEffect(() => {
+    if (!addingToProgramExercise) return;
+    return registerOverlayBackHandler("library-add-to-program", () => {
+      setAddingToProgramExercise(null);
+      return true;
+    });
+  }, [addingToProgramExercise]);
 
   // Active view tabs for search results
   const [activeSearchTab, setActiveSearchTab] = useState<"all" | "workouts" | "exercises" | "mealplans">("all");
@@ -1870,8 +1903,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   }
 
   return (
-    <div id="workout-library-root" className="w-full max-w-full min-h-screen relative text-[#171717] dark:text-white bg-transparent transition-colors duration-200 overflow-x-hidden">
-      <GymPageBackdrop />
+    <div id="workout-library-root" className="w-full max-w-full min-h-screen relative text-white bg-transparent transition-colors duration-200 overflow-x-hidden">
+      <GymPageBackdrop tone="obsidian" />
       <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8 w-full max-w-full min-w-0">
       
       {/* Real-time Click Loading Overlay Simulation */}
@@ -1890,6 +1923,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       {/* 1. HEADER TITLE SECTION */}
       {!activeWorkout && !activeExercise && (
         <PageHero
+          tone="dark"
           title="Workout Library"
           subtitle="Verified Kinesiology Engine"
           description="Explore hundreds of compound and isolation exercises with step-by-step clinical instructions, kinesiologist tutorials, and proper target technique tracking. Active database is fully calibrated for optimal physique transformation."
@@ -2153,16 +2187,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
            ========================================== */
         <div id="workout-details-page" className="space-y-6 text-left max-w-4xl mx-auto">
           {/* Breadcrumbs / Back button */}
-          <div className="flex items-center justify-between pb-4 border-b border-[#E5E5E5] dark:border-neutral-800">
+          <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
             <button
               type="button"
               onClick={() => setActiveWorkout(null)}
-              className="flex items-center gap-1.5 text-xs font-bold text-[#444444] dark:text-neutral-300 hover:text-[#E53935] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold text-neutral-300 hover:text-[#E53935] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Workouts
             </button>
-            <span className="text-xs font-bold text-[#9A7B1C] dark:text-[#D4AF37]">
+            <span className="text-xs font-bold text-[#D4AF37]">
               Single Workout
             </span>
           </div>
@@ -2173,32 +2207,32 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               <span className="text-[#E53935] font-black uppercase tracking-wider">
                 {activeWorkout.difficulty}
               </span>
-              <span className="text-[#999999] dark:text-neutral-600">•</span>
-              <span className="text-[#444444] dark:text-neutral-300 uppercase font-bold">
+              <span className="text-neutral-600">•</span>
+              <span className="text-neutral-300 uppercase font-bold">
                 {activeWorkout.targetMuscle}
               </span>
-              <span className="text-[#999999] dark:text-neutral-600">•</span>
+              <span className="text-neutral-600">•</span>
               {(() => {
                 const durInfo = calculateWorkoutDuration(activeWorkout);
                 return (
-                  <span className="text-[#171717] dark:text-neutral-200 uppercase font-bold flex items-center gap-1" title={durInfo.calculationSummary}>
+                  <span className="text-neutral-200 uppercase font-bold flex items-center gap-1" title={durInfo.calculationSummary}>
                     <Clock className="w-3.5 h-3.5 text-[#E53935]" />
                     <span>{durInfo.formatted}</span>
                     {durInfo.totalSets > 0 && (
-                      <span className="text-[#666666] dark:text-neutral-400 font-normal">({durInfo.totalSets} Sets)</span>
+                      <span className="text-neutral-400 font-normal">({durInfo.totalSets} Sets)</span>
                     )}
                   </span>
                 );
               })()}
             </div>
 
-            <h1 className="text-3xl sm:text-4xl font-black text-[#171717] dark:text-white uppercase tracking-tight font-sans">
+            <h1 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight font-sans">
               {activeWorkout.name}
             </h1>
 
             {/* Simple Hero Image */}
             {resolveAdminMediaUrl(activeWorkout.imageUrl) ? (
-              <div className="w-full aspect-video sm:aspect-[16/8] rounded-2xl overflow-hidden border border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#121216]">
+              <div className="w-full aspect-video sm:aspect-[16/8] rounded-2xl overflow-hidden border border-neutral-800 bg-[#121216]">
                 <img
                   src={resolveAdminMediaUrl(activeWorkout.imageUrl)}
                   alt={activeWorkout.name}
@@ -2210,16 +2244,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               </div>
             ) : null}
 
-            <p className="text-sm sm:text-base text-[#444444] dark:text-neutral-300 leading-relaxed font-sans pt-2">
+            <p className="text-sm sm:text-base text-neutral-300 leading-relaxed font-sans pt-2">
               {activeWorkout.description}
             </p>
           </div>
 
           {/* Start Live Workout Action Header */}
-          <div className="p-5 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-5 bg-[#121216] border border-neutral-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="space-y-1 text-center sm:text-left">
               <h3 className="text-sm font-bold text-[#E53935] uppercase tracking-wide font-sans">Ready to begin this routine?</h3>
-              <p className="text-xs text-[#666666] dark:text-neutral-400">Track and log your active metrics using the integrated live workout player.</p>
+              <p className="text-xs text-neutral-400">Track and log your active metrics using the integrated live workout player.</p>
             </div>
             <button
               type="button"
@@ -2239,7 +2273,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Exercise List */}
           <div className="pt-4 space-y-6">
-            <h2 className="text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white border-b border-[#E5E5E5] dark:border-neutral-800 pb-3 font-sans">
+            <h2 className="text-lg font-black uppercase tracking-tight text-white border-b border-neutral-800 pb-3 font-sans">
               Exercise List
             </h2>
 
@@ -2296,18 +2330,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     <button
                       type="button"
                       onClick={() => setActiveExercise(ex.exDetail)}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#E5E5E5] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-neutral-900 hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer touch-manipulation"
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl border border-neutral-700 bg-[#1A1A20] hover:bg-[#23232C] text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation"
                     >
                       <span>View Details</span>
                       <ChevronRight className="w-3.5 h-3.5 text-[#E53935]" />
                     </button>
                   )}
                   renderExtraDetails={(ex) => (
-                    <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 text-xs flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#666666] dark:text-neutral-400">
+                    <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
                         Equipment
                       </span>
-                      <span className="text-xs font-bold uppercase text-[#171717] dark:text-neutral-100">
+                      <span className="text-xs font-bold uppercase text-neutral-100">
                         {ex.equipmentText}
                       </span>
                     </div>
@@ -2320,7 +2354,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       ) : (
         <>
           {/* 1.5 PREMIUM TABS SEGMENT SELECTOR */}
-          <div id="premium-tabs-bar" className="flex flex-wrap items-center gap-2 mb-8 p-1.5 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl shadow-xs">
+          <div id="premium-tabs-bar" className="flex flex-wrap items-center gap-2 mb-8 p-1.5 bg-[#121216] border border-neutral-800 rounded-2xl shadow-xs">
         <button
           type="button"
           onClick={() => {
@@ -2330,7 +2364,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           className={`flex-1 min-w-[130px] min-h-[44px] py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
             activeBrowseTab === "bodyparts"
               ? "bg-[#E53935] text-white shadow-md font-extrabold"
-              : "text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white hover:bg-[#F7F7F7] dark:hover:bg-[#18181D]"
+              : "text-neutral-400 hover:text-white hover:bg-[#18181D]"
           }`}
         >
           <Dumbbell className="w-4 h-4" />

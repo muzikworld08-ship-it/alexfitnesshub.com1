@@ -356,11 +356,12 @@ export default function WorkoutVideos() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 min-h-screen w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white">
-      <GymPageBackdrop />
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 min-h-screen w-full max-w-full overflow-x-hidden bg-transparent text-white">
+      <GymPageBackdrop tone="obsidian" />
       
       {/* Visual Header Banner */}
       <PageHero
+        tone="dark"
         title="Workout Videos Library"
         subtitle="VOD Studio"
         description="Search, discover, and play along with premium fitness videos from world-leading coaches directly inside our application. Filters and bookmark lists save instantly to your personal cloud profile."
@@ -369,13 +370,13 @@ export default function WorkoutVideos() {
       />
 
       {/* Tabs navigation */}
-      <div className="flex border-b border-[#E5E5E5] dark:border-neutral-800 mb-8 overflow-x-auto custom-scrollbar">
+      <div className="flex border-b border-neutral-800 mb-8 overflow-x-auto custom-scrollbar">
         <button
           onClick={() => setActiveTab("search")}
           className={`flex items-center gap-2 px-6 py-4 min-h-[44px] font-bold text-sm uppercase tracking-wider relative transition-all cursor-pointer ${
             activeTab === "search"
               ? "text-[#E53935] font-extrabold"
-              : "text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+              : "text-neutral-400 hover:text-white"
           }`}
         >
           <Compass className="w-4 h-4" />
@@ -394,14 +395,14 @@ export default function WorkoutVideos() {
           }}
           className={`flex items-center gap-2 px-6 py-4 min-h-[44px] font-bold text-sm uppercase tracking-wider relative transition-all cursor-pointer ${
             activeTab === "favorites"
-              ? "text-[#9A7B1C] dark:text-[#F4D06F] font-extrabold"
-              : "text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+              ? "text-[#F4D06F] font-extrabold"
+              : "text-neutral-400 hover:text-white"
           }`}
         >
-          <Star className="w-4 h-4 text-[#D4AF37] dark:text-[#F4D06F] fill-[#D4AF37] dark:fill-[#F4D06F]" />
+          <Star className="w-4 h-4 text-[#F4D06F] fill-[#F4D06F]" />
           My Saved Videos ({favoritesList.length})
           {activeTab === "favorites" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#D4AF37] dark:bg-[#F4D06F] rounded-full" />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#F4D06F] rounded-full" />
           )}
         </button>
       </div>

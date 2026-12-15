@@ -22,6 +22,7 @@ import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isI
 import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
 import { signInWithNativeGoogle, signInWithNativeApple, signOutNative } from "../platform/nativeAuth";
 import { purchaseNativePlan, restoreNativeIapPurchases, type NativeBillingPlan } from "../platform/nativeBilling";
+import { markNextNavigationReplace, triggerAppBack } from "../utils/backNavigation";
 import {
   ThemePreference,
   ResolvedTheme,
@@ -239,13 +240,13 @@ interface AppContextType {
   // Auth Functions
   loginWithGoogle: () => Promise<void>;
   loginWithApple: () => Promise<void>;
-  signUpEmail: (email: string, pass: string, name: string, remember?: boolean) => Promise<void>;
+  signUpEmail: (email: string, pass: string, name: string, remember?: boolean, username?: string) => Promise<void>;
   loginEmail: (email: string, pass: string, remember?: boolean) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   
   // Profile Update Functions
-  updateProfileDetails: (details: { weight?: number; height?: number; gender?: string; fitnessGoals?: string }) => Promise<void>;
+  updateProfileDetails: (details: { weight?: number; height?: number; gender?: string; fitnessGoals?: string; username?: string; usernameLower?: string; displayName?: string }) => Promise<void>;
   completeOnboarding: (onboardingData: Partial<UserProfile>) => Promise<void>;
   updateAbsWorkoutPreference: (pref: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive") => Promise<void>;
   
@@ -347,6 +348,7 @@ interface AppContextType {
   // Navigation / Switchboard State
   currentView: string;
   setView: (view: string) => void;
+  replaceView: (view: string) => void;
   goBack: () => void;
 
   // Workout Library Filters & Centralized Search State
@@ -566,15 +568,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const goBack = useCallback(() => {
-    if (typeof window !== "undefined") {
-      if (window.history && window.history.length > 1) {
-        window.history.back();
-      } else {
-        setViewInternal("home");
+  const replaceView = useCallback((nextView: string, direction: 1 | -1 = 1) => {
+    markNextNavigationReplace(direction);
+    setViewInternal((prev) => {
+      if (prev !== nextView) {
+        safeScrollToTop();
       }
-      safeScrollToTop();
-    }
+      return nextView;
+    });
+  }, []);
+
+  const goBack = useCallback(() => {
+    triggerAppBack();
   }, []);
 
   const [userState, setUserState] = useState<UserProfile | null>(() => {
@@ -1824,7 +1829,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
    */
   const processAuthSuccess = async (
     firebaseUser: any,
-    additionalData?: { displayName?: string },
+    additionalData?: { displayName?: string; username?: string; usernameLower?: string },
     remember: boolean = true,
     isNewSignUp: boolean = false
   ): Promise<UserProfile> => {
@@ -1860,10 +1865,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const savedFitnessLvl = (typeof window !== "undefined" ? (localStorage.getItem("fit_athlete_fitness_level") || localStorage.getItem("fit_user_fitness_level")) : null) || "beginner";
     const initialFitnessLevel = (profile?.fitnessLevel || (profile as any)?.workoutExperience || (savedFitnessLvl.includes("adv") ? "Advanced" : savedFitnessLvl.includes("inter") ? "Intermediate" : "Beginner")) as any;
 
+    const cleanUsername = additionalData?.username?.trim().replace(/^@+/, "");
     const baseProfile: UserProfile = {
       uid,
       email,
       displayName: additionalData?.displayName || firebaseUser.displayName || email.split("@")[0] || "Athlete",
+      ...(cleanUsername ? { username: cleanUsername, usernameLower: cleanUsername.toLowerCase() } : {}),
       photoURL: firebaseUser.photoURL || undefined,
       role: isAdmin ? "admin" : "user",
       subscriptionStatus: isAdmin ? "premium" : "free",
@@ -1895,16 +1902,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.getItem(`fit_program_progress_${uid}`)
     );
 
-    // Determine target redirect view immediately (never force onboarding when navigating directly to a program/challenge)
+    // Determine target redirect view immediately using replace so Back never returns to login/onboarding
     if ((isNewUser || baseProfile.onboarded === false) && !isCompletedLocally && !isAdmin && (currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView)) {
-      setView("onboarding");
+      replaceView("onboarding");
     } else {
       const attempted = localStorage.getItem("fit_attempted_view");
       if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
         localStorage.removeItem("fit_attempted_view");
-        setView(attempted);
+        replaceView(attempted);
       } else if (currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView) {
-        setView("dashboard");
+        replaceView("progress-tracker");
       }
     }
 
@@ -2993,14 +3000,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {}
 
       // 7. Reset view to "home" to start new on this website
-      setView("home");
+      replaceView("home", -1);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return true;
     } catch (err) {
       console.error("Error resetting settings:", err);
       return false;
     }
-  }, [setView]);
+  }, [replaceView]);
 
   const loadUserData = (uid: string) => {
     // Load Workout Library Search and Filters from local/cloud
@@ -3513,7 +3520,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signUpEmail = async (email: string, pass: string, name: string, remember: boolean = true) => {
+  const signUpEmail = async (email: string, pass: string, name: string, remember: boolean = true, username?: string) => {
     if (!auth) {
       throw new Error("Authentication service is not configured yet.");
     }
@@ -3522,6 +3529,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const normalizedEmail = (email || "").trim().toLowerCase();
       validateEmailAndPassword(normalizedEmail, pass, name, true);
+      const cleanUsername = (username || "").trim().replace(/^@+/, "");
       const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, pass);
       
       try {
@@ -3530,7 +3538,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         console.warn("Could not update Firebase displayName:", profileErr);
       }
 
-      await processAuthSuccess(cred.user, { displayName: name.trim() }, remember, true);
+      await processAuthSuccess(
+        cred.user,
+        {
+          displayName: name.trim(),
+          ...(cleanUsername ? { username: cleanUsername, usernameLower: cleanUsername.toLowerCase() } : {}),
+        },
+        remember,
+        true
+      );
     } catch (err: any) {
       throw handleAuthError(err);
     } finally {
@@ -3598,7 +3614,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       console.warn("SignOut notice:", e);
     }
     setUser(null);
-    setView("home");
+    replaceView("home", -1);
     setLoading(false);
   };
 
@@ -4143,11 +4159,23 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     await syncUserToStorageAndPlatform(updated);
   };
 
-  const updateProfileDetails = async (details: { weight?: number; height?: number; gender?: string; fitnessGoals?: string }) => {
+  const updateProfileDetails = async (details: {
+    weight?: number;
+    height?: number;
+    gender?: string;
+    fitnessGoals?: string;
+    username?: string;
+    usernameLower?: string;
+    displayName?: string;
+  }) => {
     if (!user) return;
+    const cleanUsername = details.username !== undefined ? details.username.trim().replace(/^@+/, "") : undefined;
     const updated: UserProfile = {
       ...user,
-      ...details
+      ...details,
+      ...(cleanUsername !== undefined
+        ? { username: cleanUsername, usernameLower: (details.usernameLower || cleanUsername).toLowerCase() }
+        : {})
     };
     await syncUserToStorageAndPlatform(updated);
   };
@@ -6238,6 +6266,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     setThemeMode: setThemeModeAction,
     currentView,
     setView,
+    replaceView,
     goBack,
     savedWorkouts,
     activityLogs,
@@ -6347,6 +6376,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     setThemeModeAction,
     currentView,
     setView,
+    replaceView,
+    goBack,
     savedWorkouts,
     activityLogs,
     weightLogs,

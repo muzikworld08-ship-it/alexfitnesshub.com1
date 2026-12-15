@@ -6,7 +6,7 @@ export type ResolvedTheme = "light" | "dark";
 export const THEME_PREFERENCE_STORAGE_KEY = "fit_theme_mode";
 export const LEGACY_THEME_STORAGE_KEY = "fit_theme";
 
-export const DARK_THEME_COLOR = "#0A0A0A";
+export const DARK_THEME_COLOR = "#050505";
 export const LIGHT_THEME_COLOR = "#F7F7F7";
 
 export function isValidThemePreference(val: unknown): val is ThemePreference {

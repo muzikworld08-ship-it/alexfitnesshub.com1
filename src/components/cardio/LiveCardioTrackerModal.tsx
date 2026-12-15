@@ -42,7 +42,7 @@ import {
   saveCompletionCardioDraft,
   startRealtimeGpsTracking
 } from "../../platform/nativeLocation";
-import { setWorkoutFocusActive } from "../../utils/workoutFocusSignal";
+import { setWorkoutFocusActive, setCardioLiveActive } from "../../utils/workoutFocusSignal";
 import CardioRouteMap from "./CardioRouteMap";
 
 interface LiveCardioTrackerModalProps {
@@ -120,11 +120,13 @@ export default function LiveCardioTrackerModal({
   const currentHrRef = useRef<number | null>(currentHr);
   currentHrRef.current = currentHr;
 
-  // Hide mobile bottom nav while fullscreen tracking is mounted
+  // Hide mobile bottom nav and Tawk chat bubble while fullscreen live tracking is mounted
   useEffect(() => {
     setWorkoutFocusActive(true);
+    setCardioLiveActive(true);
     return () => {
       setWorkoutFocusActive(false);
+      setCardioLiveActive(false);
     };
   }, []);
 

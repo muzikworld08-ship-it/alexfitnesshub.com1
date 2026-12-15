@@ -4,9 +4,10 @@ import {
   Dumbbell, CheckCircle2, ChevronRight, ChevronLeft, Target, Scale, Ruler, 
   MapPin, Calendar, Compass, User, Clock, ShieldAlert, Heart, Settings
 } from "lucide-react";
+import { formatAthleteHandle } from "../utils/username";
 
 export default function OnboardingWizard() {
-  const { user, completeOnboarding, setView } = useApp();
+  const { user, completeOnboarding, replaceView } = useApp();
   const [step, setStep] = useState(1);
   const totalSteps = 6;
 
@@ -144,10 +145,10 @@ export default function OnboardingWizard() {
         trainingLocation,
         absWorkoutPreference
       });
-      setView("dashboard");
+      replaceView("challenges");
     } catch (err) {
-      console.warn("Onboarding sync completed with local cache, proceeding to dashboard:", err);
-      setView("dashboard");
+      console.warn("Onboarding sync completed with local cache, proceeding to Challenges Hub:", err);
+      replaceView("challenges");
     } finally {
       setSaving(false);
     }
@@ -173,7 +174,7 @@ export default function OnboardingWizard() {
       console.warn("Skip onboarding soft save:", err);
     } finally {
       setSaving(false);
-      setView("dashboard");
+      replaceView("challenges");
     }
   };
 
@@ -227,6 +228,11 @@ export default function OnboardingWizard() {
           {step === 1 && (
             <div id="onboarding_step_1" className="space-y-5 animate-fade-in text-left">
               <div className="space-y-2">
+                {user && (
+                  <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E53935]">
+                    Welcome, {formatAthleteHandle(user)}
+                  </p>
+                )}
                 <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <User className="w-5 h-5 text-[#E53935]" /> Tell Us About Yourself
                 </h2>

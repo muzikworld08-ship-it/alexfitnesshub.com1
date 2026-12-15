@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  AtSign,
   Bell,
   Check,
   Mail,
@@ -9,7 +10,8 @@ import {
   ShieldCheck,
   Sliders,
   Volume2,
-  VolumeX
+  VolumeX,
+  X
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { GymPageBackdrop } from "./GymBackgroundStage";
@@ -23,6 +25,12 @@ import {
   saveReminderSchedule,
   WorkoutReminderSchedule
 } from "../utils/pushNotificationService";
+import {
+  isUsernamePromptDismissed,
+  markUsernamePromptDismissed,
+  sanitizeUsernameInput,
+  validateUsername
+} from "../utils/username";
 
 interface SettingsViewProps {
   setView: (view: string) => void;
@@ -36,7 +44,7 @@ const LEAD_TIME_OPTIONS = [
 ];
 
 export default function SettingsView({ setView }: SettingsViewProps) {
-  const { user, themeMode, resolvedTheme, resetAllSettings } = useApp();
+  const { user, themeMode, resolvedTheme, resetAllSettings, updateProfileDetails } = useApp();
   const [schedule, setSchedule] = useState<WorkoutReminderSchedule>(() =>
     getSavedReminderSchedule()
   );
@@ -45,6 +53,53 @@ export default function SettingsView({ setView }: SettingsViewProps) {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [resetDoneNotice, setResetDoneNotice] = useState(false);
+
+  // Athlete Username editing & one-time prompt
+  const usernameInputRef = useRef<HTMLInputElement | null>(null);
+  const [usernameDraft, setUsernameDraft] = useState<string>(() => user?.username || "");
+  const [usernameError, setUsernameError] = useState<string>("");
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [usernameToast, setUsernameToast] = useState<string | null>(null);
+  const [promptDismissed, setPromptDismissed] = useState<boolean>(() =>
+    isUsernamePromptDismissed(user?.uid)
+  );
+
+  useEffect(() => {
+    setUsernameDraft(user?.username || "");
+    setPromptDismissed(isUsernamePromptDismissed(user?.uid));
+  }, [user?.uid, user?.username]);
+
+  const handleSaveUsername = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const clean = sanitizeUsernameInput(usernameDraft).trim();
+    const err = validateUsername(clean);
+    if (err) {
+      setUsernameError(err);
+      return;
+    }
+    setUsernameError("");
+    setSavingUsername(true);
+    try {
+      await updateProfileDetails({
+        username: clean,
+        usernameLower: clean.toLowerCase()
+      });
+      markUsernamePromptDismissed(user.uid);
+      setPromptDismissed(true);
+      setUsernameToast(`Username updated to @${clean}`);
+      window.setTimeout(() => setUsernameToast(null), 3000);
+    } catch {
+      setUsernameError("Could not save username right now. Please try again.");
+    } finally {
+      setSavingUsername(false);
+    }
+  };
+
+  const handleDismissUsernamePrompt = () => {
+    markUsernamePromptDismissed(user?.uid);
+    setPromptDismissed(true);
+  };
 
   useEffect(() => {
     const syncSchedule = () => {
@@ -134,6 +189,18 @@ export default function SettingsView({ setView }: SettingsViewProps) {
     <div className="min-h-screen w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-[#171717] dark:text-white transition-colors">
       <GymPageBackdrop tone="adaptive" />
 
+      {/* Toast Notification for Username Save */}
+      {usernameToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#171717] dark:bg-white text-white dark:text-[#171717] border border-[#E10600]/50 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-wider"
+        >
+          <Check className="w-4 h-4 text-[#22C55E] shrink-0" />
+          <span>{usernameToast}</span>
+        </div>
+      )}
+
       {/* Header */}
       <div className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
@@ -151,7 +218,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
             <span>App Settings &amp; Notifications</span>
           </h1>
           <p className="text-xs sm:text-sm text-[#666666] dark:text-[#BDBDBD] max-w-2xl">
-            Manage your visual appearance theme, daily workout push reminders, alert timing, audio chimes, and email dispatches in one dedicated workspace.
+            Manage your visual appearance theme, athlete username, daily workout push reminders, alert timing, and email dispatches in one dedicated workspace.
           </p>
         </div>
 
@@ -164,6 +231,116 @@ export default function SettingsView({ setView }: SettingsViewProps) {
           <span>{user ? "Back to Dashboard" : "Back Home"}</span>
         </button>
       </div>
+
+      {/* One-time Prompt Banner for Existing Users Missing a Username */}
+      {user && !user.username && !promptDismissed && (
+        <div className="bg-gradient-to-r from-[#E10600]/12 via-white to-white dark:from-[#E10600]/18 dark:via-[#1C1C1C] dark:to-[#1C1C1C] border border-[#E10600]/40 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#E10600] text-white flex items-center justify-center shrink-0">
+              <AtSign className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-black uppercase tracking-tight text-[#171717] dark:text-white">
+                Choose your username
+              </h2>
+              <p className="text-xs text-[#555555] dark:text-[#BDBDBD] mt-0.5">
+                Pick a public @username (3–20 characters) for your greeting, athlete profile, and shareable cardio cards.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                usernameInputRef.current?.focus();
+                usernameInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+            >
+              Set Username
+            </button>
+            <button
+              type="button"
+              onClick={handleDismissUsernamePrompt}
+              aria-label="Dismiss username prompt"
+              className="w-10 h-10 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-center text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Athlete Handle / Editable Username */}
+      {user && (
+        <section
+          aria-labelledby="settings-username-heading"
+          className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+        >
+          <div className="flex items-center gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+            <div className="w-10 h-10 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
+              <AtSign className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="settings-username-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+              >
+                Athlete Username
+              </h2>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                {user.username
+                  ? `Active handle: @${user.username}`
+                  : "Set your athlete @username (3–20 letters, numbers, _ or .)."}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveUsername} className="space-y-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-sm font-mono font-black text-[#E10600]">
+                  @
+                </span>
+                <input
+                  ref={usernameInputRef}
+                  type="text"
+                  aria-label="Athlete username"
+                  minLength={3}
+                  maxLength={20}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="alex.athlete"
+                  value={usernameDraft}
+                  onChange={(e) => {
+                    const clean = sanitizeUsernameInput(e.target.value);
+                    setUsernameDraft(clean);
+                    if (usernameError) {
+                      setUsernameError(validateUsername(clean));
+                    }
+                  }}
+                  className="w-full min-h-[44px] pl-9 pr-4 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm font-semibold text-[#171717] dark:text-white placeholder-[#888888] focus:outline-none focus:ring-2 focus:ring-[#E10600]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingUsername}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>{savingUsername ? "Saving..." : "Save Username"}</span>
+              </button>
+            </div>
+            {usernameError ? (
+              <p className="text-xs font-bold text-[#E10600]">{usernameError}</p>
+            ) : (
+              <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD]">
+                3–20 characters. Letters, numbers, underscores (_), and dots (.) only.
+              </p>
+            )}
+          </form>
+        </section>
+      )}
 
       {/* Section 1: App Appearance */}
       <section

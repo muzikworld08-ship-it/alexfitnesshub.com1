@@ -1784,13 +1784,13 @@ export default function BellyFatShredView() {
     return messages[Math.min(messages.length - 1, progress.currentWeek - 1)];
   };
 
-  const isDark = theme === "dark";
-  const cardBg = "bg-white dark:bg-[#121216] border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-white shadow-sm dark:shadow-xl";
-  const secondaryCardBg = "bg-[#F7F7F7] dark:bg-[#18181D] border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-neutral-100";
-  const textPrimary = "text-[#171717] dark:text-white";
-  const textSecondary = "text-[#555555] dark:text-neutral-400";
-  const borderCol = "border-[#E5E5E5] dark:border-neutral-800";
-  const btnSecondary = "bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#ECECEC] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 border border-[#E5E5E5] dark:border-neutral-800";
+  const isDark = true;
+  const cardBg = "bg-[#121216] border-neutral-800 text-white shadow-xl";
+  const secondaryCardBg = "bg-[#18181D] border-neutral-800 text-neutral-100";
+  const textPrimary = "text-white";
+  const textSecondary = "text-neutral-400";
+  const borderCol = "border-neutral-800";
+  const btnSecondary = "bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800";
 
   if (isPlayingHomeWorkout) {
     const allDrillStrings = [
@@ -1838,8 +1838,8 @@ export default function BellyFatShredView() {
   const showFocusedShredPlayer = isWorkoutExecutionMode && activeTab === "workouts";
 
   return (
-    <div className="min-h-screen py-4 sm:py-8 px-2 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-[#171717] dark:text-white space-y-5 sm:space-y-6">
-      <GymPageBackdrop />
+    <div className="min-h-screen py-4 sm:py-8 px-2 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white space-y-5 sm:space-y-6">
+      <GymPageBackdrop tone="obsidian" />
 
       {!showFocusedShredPlayer && (
         <>
@@ -1877,16 +1877,16 @@ export default function BellyFatShredView() {
         />
 
         {/* Controls & Compact Stats Bar */}
-        <div className="rounded-3xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-3.5 sm:p-5 space-y-4">
+        <div className="rounded-3xl border border-[#242424] bg-[#141414] p-3.5 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 bg-[#F7F7F7] dark:bg-black rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
+            <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
               <button
                 type="button"
                 onClick={() => setSelectedTrack("Men")}
                 className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Men"
                     ? "bg-[#E10600] text-white shadow-xs"
-                    : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                    : "text-neutral-400 hover:text-white"
                 }`}
               >
                 Men Track
@@ -1897,7 +1897,7 @@ export default function BellyFatShredView() {
                 className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Women"
                     ? "bg-rose-600 text-white shadow-xs"
-                    : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                    : "text-neutral-400 hover:text-white"
                 }`}
               >
                 Women Track
@@ -1993,18 +1993,18 @@ export default function BellyFatShredView() {
       )}
 
       {/* Daily Motivation Banner */}
-      <div className="max-w-7xl mx-auto mb-8 bg-white dark:bg-[#121216] border border-[#E53935]/30 rounded-2xl p-4 flex items-start gap-3 shadow-sm dark:shadow-none">
+      <div className="max-w-7xl mx-auto mb-8 bg-[#121216] border border-[#E53935]/30 rounded-2xl p-4 flex items-start gap-3">
         <Sparkles className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
         <div>
-          <span className="text-[9px] font-mono font-black text-[#8A6D12] dark:text-[#D4AF37] uppercase tracking-wider block">COACH BRIEFING:</span>
-          <p className="text-xs font-medium italic mt-1 leading-relaxed text-[#333333] dark:text-neutral-300">
+          <span className="text-[9px] font-mono font-black text-[#D4AF37] uppercase tracking-wider block">COACH BRIEFING:</span>
+          <p className="text-xs font-medium italic mt-1 leading-relaxed text-neutral-300">
             "{getMotivationalMessage()}"
           </p>
         </div>
       </div>
 
       {/* Main Switchboard Navigation Tabs */}
-      <div className="max-w-7xl mx-auto mb-8 border-b border-[#E5E5E5] dark:border-neutral-800 overflow-x-auto flex gap-1 scrollbar-none">
+      <div className="max-w-7xl mx-auto mb-8 border-b border-neutral-800 overflow-x-auto flex gap-1 scrollbar-none">
         {[
           { id: "dashboard", label: "My Board", icon: Trophy },
           { id: "workouts", label: "Workouts", icon: Dumbbell },
@@ -2028,7 +2028,7 @@ export default function BellyFatShredView() {
               className={`min-h-[44px] flex items-center gap-2 py-3 px-4 sm:px-5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap cursor-pointer touch-manipulation ${
                 isActive 
                   ? "border-[#E53935] text-[#E53935] bg-[#E53935]/10" 
-                  : "border-transparent text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                  : "border-transparent text-neutral-400 hover:text-white"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -2318,10 +2318,10 @@ export default function BellyFatShredView() {
                             <button
                               type="button"
                               onClick={() => handleToggleGuideDrill(ex.drillId, ex.name, ex.reps)}
-                              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
+                              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation border ${
                                 isChecked
-                                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                                  : "bg-[#F7F7F7] dark:bg-neutral-900 text-[#171717] dark:text-neutral-200 hover:bg-[#E53935] hover:text-white border border-[#D4D4D4] dark:border-neutral-700"
+                                  ? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700"
+                                  : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
                               }`}
                             >
                               {isChecked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Play className="w-3 h-3 fill-current" />}
@@ -2331,17 +2331,17 @@ export default function BellyFatShredView() {
                         }}
                         renderExtraDetails={(ex) => (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                            <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400">
+                            <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
                                 Intensity
                               </span>
-                              <span className="font-bold text-[#8A6D12] dark:text-amber-400 uppercase">{ex.intensity}</span>
+                              <span className="font-bold text-amber-400 uppercase">{ex.intensity}</span>
                             </div>
-                            <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400">
+                            <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
                                 Est. Burn
                               </span>
-                              <span className="font-bold text-emerald-700 dark:text-emerald-400">{ex.caloriesEst}</span>
+                              <span className="font-bold text-emerald-400">{ex.caloriesEst}</span>
                             </div>
                           </div>
                         )}
@@ -3314,10 +3314,10 @@ export default function BellyFatShredView() {
                       <button
                         type="button"
                         onClick={() => handleToggleGuideDrill(ex.drillId, ex.name, ex.reps)}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center gap-1.5 cursor-pointer touch-manipulation ${
+                        className={`min-h-[44px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation border ${
                           isChecked
-                            ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                            : "bg-[#F7F7F7] dark:bg-neutral-900 text-[#171717] dark:text-neutral-200 hover:bg-[#E53935] hover:text-white border border-[#D4D4D4] dark:border-neutral-700"
+                            ? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700"
+                            : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
                         }`}
                       >
                         {isChecked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Play className="w-3 h-3 fill-current" />}
@@ -3720,10 +3720,10 @@ export default function BellyFatShredView() {
                           type="button"
                           onClick={() => toggleFavoriteExercise(ex.id)}
                           aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
-                          className={`min-h-[40px] min-w-[40px] p-2 rounded-xl border transition cursor-pointer touch-manipulation flex items-center justify-center ${
+                          className={`min-h-[44px] min-w-[44px] p-2 rounded-xl border transition cursor-pointer touch-manipulation flex items-center justify-center ${
                             isFav
                               ? "border-red-500/40 bg-red-500/15 text-[#E53935]"
-                              : "border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-neutral-900 text-[#333333] dark:text-neutral-300 hover:text-[#E53935]"
+                              : "border-neutral-700 bg-[#1A1A20] text-neutral-300 hover:text-[#E53935]"
                           }`}
                         >
                           <Heart className={`w-4 h-4 ${isFav ? "fill-current" : ""}`} />
@@ -3733,27 +3733,27 @@ export default function BellyFatShredView() {
                     renderExtraDetails={(ex) => (
                       <div className="space-y-3 text-xs">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
-                            <span className="text-[10px] font-mono font-bold uppercase text-emerald-700 dark:text-emerald-400 block">
+                          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
+                            <span className="text-[10px] font-mono font-bold uppercase text-emerald-400 block">
                               Calorie Burn
                             </span>
-                            <p className="text-[#171717] dark:text-neutral-200 font-semibold">{ex.caloriesEst}</p>
+                            <p className="text-neutral-200 font-semibold">{ex.caloriesEst}</p>
                           </div>
-                          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
-                            <span className="text-[10px] font-mono font-bold uppercase text-[#8A6D12] dark:text-amber-400 block">
+                          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
+                            <span className="text-[10px] font-mono font-bold uppercase text-amber-400 block">
                               Beginner Mod
                             </span>
-                            <p className="text-[#333333] dark:text-neutral-300">{ex.beginnerMod}</p>
+                            <p className="text-neutral-300">{ex.beginnerMod}</p>
                           </div>
-                          <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900/60 border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
-                            <span className="text-[10px] font-mono font-bold uppercase text-blue-700 dark:text-blue-400 block">
+                          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
+                            <span className="text-[10px] font-mono font-bold uppercase text-blue-400 block">
                               Advanced Var
                             </span>
-                            <p className="text-[#333333] dark:text-neutral-300">{ex.advancedVar}</p>
+                            <p className="text-neutral-300">{ex.advancedVar}</p>
                           </div>
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/25 border border-red-500/20 text-xs text-red-700 dark:text-red-300 leading-relaxed flex gap-2 items-start">
+                        <div className="p-3.5 rounded-2xl bg-red-950/25 border border-red-500/20 text-xs text-red-300 leading-relaxed flex gap-2 items-start">
                           <Shield className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
                           <div>
                             <strong className="uppercase font-mono text-[10px] text-[#E53935] block">

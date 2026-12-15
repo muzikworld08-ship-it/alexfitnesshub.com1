@@ -1,4 +1,5 @@
 export const WORKOUT_FOCUS_EVENT = "afh:workout-focus-change";
+export const CARDIO_LIVE_EVENT = "afh:cardio-live-change";
 
 let activeFocusCount = 0;
 
@@ -36,4 +37,21 @@ export function resetWorkoutFocusActive(): void {
 export function isWorkoutFocusActive(): boolean {
   if (typeof window === "undefined") return false;
   return Boolean((window as any).__AFH_WORKOUT_FOCUS_ACTIVE);
+}
+
+export function setCardioLiveActive(active: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    (window as any).__AFH_CARDIO_LIVE_ACTIVE = Boolean(active);
+    window.dispatchEvent(
+      new CustomEvent(CARDIO_LIVE_EVENT, { detail: { active: Boolean(active) } })
+    );
+  } catch {
+    // Ignore dispatch edge cases
+  }
+}
+
+export function isCardioLiveActive(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean((window as any).__AFH_CARDIO_LIVE_ACTIVE);
 }
