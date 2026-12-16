@@ -110,8 +110,67 @@ export function saveCompletionCardioDraft(
   }
 }
 
+export type LocationPermissionState = "granted" | "prompt" | "denied" | "unavailable";
+
+export async function checkLocationPermissionStatus(): Promise<{
+  state: LocationPermissionState;
+  message?: string;
+}> {
+  if (isCapacitorNative()) {
+    try {
+      const current = await Geolocation.checkPermissions();
+      if (current.location === "granted" || current.coarseLocation === "granted") {
+        return { state: "granted" };
+      }
+      if (current.location === "denied" && current.coarseLocation === "denied") {
+        return {
+          state: "denied",
+          message:
+            "Location permission is disabled. Allow location access in your phone settings to map outdoor routes."
+        };
+      }
+      return { state: "prompt" };
+    } catch (err: any) {
+      return {
+        state: "unavailable",
+        message: err?.message || "Unable to verify native location services."
+      };
+    }
+  }
+
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+    return {
+      state: "unavailable",
+      message: "GPS geolocation is unavailable on this browser/device."
+    };
+  }
+
+  try {
+    if (navigator.permissions && typeof navigator.permissions.query === "function") {
+      const permStatus = await navigator.permissions.query({
+        name: "geolocation" as PermissionName
+      });
+      if (permStatus.state === "granted") return { state: "granted" };
+      if (permStatus.state === "denied") {
+        return {
+          state: "denied",
+          message:
+            "Location permission is blocked in your browser. Enable Location for this site and tap Try again."
+        };
+      }
+      return { state: "prompt" };
+    }
+  } catch {
+    // Safari / older WebViews may reject navigator.permissions.query("geolocation")
+  }
+
+  return { state: "prompt" };
+}
+
 export async function requestLocationPermission(): Promise<{
   granted: boolean;
+  state: LocationPermissionState;
+  unavailable?: boolean;
   message?: string;
 }> {
   if (isCapacitorNative()) {
@@ -121,7 +180,7 @@ export async function requestLocationPermission(): Promise<{
         current.location === "granted" ||
         current.coarseLocation === "granted"
       ) {
-        return { granted: true };
+        return { granted: true, state: "granted" };
       }
       const req = await Geolocation.requestPermissions({
         permissions: ["location", "coarseLocation"]
@@ -129,15 +188,18 @@ export async function requestLocationPermission(): Promise<{
       const ok =
         req.location === "granted" || req.coarseLocation === "granted";
       return ok
-        ? { granted: true }
+        ? { granted: true, state: "granted" }
         : {
             granted: false,
+            state: "denied",
             message:
               "Location access was denied. Enable Always / While Using Location in device settings to map your route."
           };
     } catch (err: any) {
       return {
         granted: false,
+        state: "unavailable",
+        unavailable: true,
         message: err?.message || "Unable to verify native location permissions."
       };
     }
@@ -146,26 +208,37 @@ export async function requestLocationPermission(): Promise<{
   if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
     return {
       granted: false,
+      state: "unavailable",
+      unavailable: true,
       message: "GPS geolocation is unavailable on this browser/device."
     };
   }
 
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
-      () => resolve({ granted: true }),
+      () => resolve({ granted: true, state: "granted" }),
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
           resolve({
             granted: false,
+            state: "denied",
             message:
-              "Location permission blocked. Allow location access in your browser address bar or continue in indoor timer mode."
+              "Location permission blocked. Allow location access in your browser settings or log an indoor workout."
+          });
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          resolve({
+            granted: false,
+            state: "unavailable",
+            unavailable: true,
+            message:
+              "Device location (GPS) appears turned off or unavailable. Turn on device location and tap I turned it on."
           });
         } else {
-          // Timeout or transient position unavailable still means permission wasn't denied
-          resolve({ granted: true });
+          // Timeout while permission was granted means prompt was accepted; tracker will continue waiting for GPS lock
+          resolve({ granted: true, state: "granted" });
         }
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   });
 }
@@ -217,7 +290,7 @@ export async function startRealtimeGpsTracking(callbacks: {
     document.addEventListener("visibilitychange", onVisibilityChange);
   }
 
-  callbacks.onStatus("acquiring", "Searching for GPS satellites...");
+  callbacks.onStatus("acquiring", "Acquiring GPS lock...");
 
   if (isCapacitorNative()) {
     try {
@@ -227,7 +300,7 @@ export async function startRealtimeGpsTracking(callbacks: {
           backgroundMessage: "Tracking your cardio route & pace in the background.",
           requestPermissions: true,
           stale: false,
-          distanceFilter: 4
+          distanceFilter: 3
         },
         (location, error) => {
           if (stopped) return;
@@ -246,7 +319,7 @@ export async function startRealtimeGpsTracking(callbacks: {
           const acc = typeof location.accuracy === "number" ? location.accuracy : 99;
           callbacks.onStatus(
             acc <= 25 ? "background_active" : "weak",
-            `GPS ±${Math.round(acc)}m (Background Active)`
+            `GPS ±${Math.round(acc)}m`
           );
           callbacks.onPoint({
             lat: location.latitude,
@@ -289,15 +362,18 @@ export async function startRealtimeGpsTracking(callbacks: {
             "Location permission denied. Enable GPS permissions or log indoor workout."
           );
         } else if (err.code === err.POSITION_UNAVAILABLE) {
-          callbacks.onStatus("weak", "Weak GPS signal — move into open sky view.");
+          callbacks.onStatus(
+            "unavailable",
+            "Device location (GPS) is turned off or unavailable."
+          );
         } else {
-          callbacks.onStatus("weak", "Waiting for GPS lock...");
+          callbacks.onStatus("weak", "Waiting for stronger GPS signal...");
         }
       },
       {
         enableHighAccuracy: true,
-        maximumAge: 2000,
-        timeout: 12000
+        maximumAge: 0,
+        timeout: 15000
       }
     );
   } else {

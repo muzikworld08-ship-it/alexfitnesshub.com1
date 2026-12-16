@@ -1905,17 +1905,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   return (
     <div id="workout-library-root" className="w-full max-w-full min-h-screen relative text-white bg-transparent transition-colors duration-200 overflow-x-hidden">
       <GymPageBackdrop tone="obsidian" />
-      <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8 w-full max-w-full min-w-0">
+      <div className="max-w-7xl mx-auto px-4 py-4 w-full max-w-full min-w-0">
       
       {/* Real-time Click Loading Overlay Simulation */}
       {isLiveLoading && (
         <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-black/85 backdrop-blur-[2px]">
           <div className="flex flex-col items-center gap-4">
             <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#E53935] border-t-transparent" />
-            <span className="font-sans font-black text-xs uppercase tracking-widest text-[#E53935] animate-pulse">
+            <span className="font-sans font-black text-xs uppercase tracking-widest text-[#E53935]">
               {liveLoadingText}
             </span>
-            <span className="text-[10px] text-neutral-300 font-mono tracking-wider">LIVE ALEXFITNESSHUB SYNC</span>
           </div>
         </div>
       )}
@@ -1925,10 +1924,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         <PageHero
           tone="dark"
           title="Workout Library"
-          subtitle="Verified Kinesiology Engine"
-          description="Explore hundreds of compound and isolation exercises with step-by-step clinical instructions, kinesiologist tutorials, and proper target technique tracking. Active database is fully calibrated for optimal physique transformation."
-          imageUrl="https://cdn.muscleandstrength.com/sites/all/themes/mnsnew/images/taxonomy/exercises/mechanics/compound.jpg"
-          category="PHYSIQUE TRANSFORMATION"
+          description="Compound and isolation exercises with step-by-step form guides."
         />
       )}
 
@@ -1936,36 +1932,31 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         /* ==========================================
            1. DEDICATED EXERCISE DETAILS PAGE
            ========================================== */
-        <div id="exercise-details-page" className="space-y-8 text-left">
-          {/* Breadcrumb / Navigation bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E5E5E5] dark:border-neutral-800">
+        <div id="exercise-details-page" className="space-y-4 text-left">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
             <button
               type="button"
               onClick={() => setActiveExercise(null)}
-              className="flex items-center gap-2 min-h-[42px] px-4 py-2 text-xs font-bold font-mono uppercase text-[#171717] dark:text-neutral-300 hover:text-[#E53935] dark:hover:text-white bg-white dark:bg-[#18181D] hover:bg-[#F7F7F7] dark:hover:bg-neutral-800 border border-[#E5E5E5] dark:border-neutral-800 rounded-xl transition-all cursor-pointer"
+              className="flex items-center gap-2 min-h-[40px] px-3 py-2 text-xs font-bold uppercase text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 rounded-xl transition-all cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 text-[#E53935]" />
-              Back to Workout
+              Back
             </button>
             <button
               type="button"
               onClick={() => setActivePlayerSession({ exercises: [activeExercise], title: activeExercise.name })}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-white" />
               <span>Start Guided Player</span>
             </button>
           </div>
 
-          {/* Title & Category Hero Banner */}
-          <div className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-widest text-[#9A7B1C] dark:text-[#D4AF37] bg-white dark:bg-[#18181D] py-1 px-3 border border-[#E5E5E5] dark:border-neutral-800 rounded-full font-mono inline-block">
-              {activeExercise.category}
-            </span>
-            <h1 className="text-3xl sm:text-4xl font-black text-[#171717] dark:text-white uppercase tracking-tight font-mono">
+          <div className="space-y-1">
+            <h1 className="text-[20px] font-bold text-white tracking-tight">
               {activeExercise.name}
             </h1>
-            <p className="text-sm text-[#666666] dark:text-neutral-400 max-w-3xl leading-relaxed">
+            <p className="text-xs text-[#A3A3A3] max-w-3xl leading-relaxed">
               {activeExercise.description}
             </p>
           </div>
@@ -2185,20 +2176,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         /* ==========================================
            2. DEDICATED WORKOUT DETAILS PAGE
            ========================================== */
-        <div id="workout-details-page" className="space-y-6 text-left max-w-4xl mx-auto">
-          {/* Breadcrumbs / Back button */}
-          <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
+        <div id="workout-details-page" className="space-y-4 text-left max-w-4xl mx-auto">
+          <div className="flex items-center justify-between pb-3 border-b border-white/10">
             <button
               type="button"
               onClick={() => setActiveWorkout(null)}
-              className="flex items-center gap-1.5 text-xs font-bold text-neutral-300 hover:text-[#E53935] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/12 text-xs font-bold text-white hover:text-[#E53935] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Workouts
             </button>
-            <span className="text-xs font-bold text-[#D4AF37]">
-              Single Workout
-            </span>
           </div>
 
           {/* Simple Header */}

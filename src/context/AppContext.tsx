@@ -48,9 +48,11 @@ import {
   WorkoutLibraryFilters,
   ChallengeWorkout,
   ChallengeItem,
-  ProgramProgressItem
+  ProgramProgressItem,
+  NutritionProfile
 } from "../types";
 import { calculateReadinessScore } from "../utils/readiness";
+import { calculateNutritionProfile, recalculateNutritionProfileForUser } from "../utils/nutritionCalculator";
 import { EXERCISES, Exercise, getExerciseGifUrl, AUTHENTIC_STRETCH_EXERCISES } from "../data/exercises";
 import { PremiumChallenge, FLAGSHIP_CHALLENGES, getChallengeWorkouts } from "../data/challenges";
 import { 
@@ -246,7 +248,7 @@ interface AppContextType {
   logout: () => Promise<void>;
   
   // Profile Update Functions
-  updateProfileDetails: (details: { weight?: number; height?: number; gender?: string; fitnessGoals?: string; username?: string; usernameLower?: string; displayName?: string }) => Promise<void>;
+  updateProfileDetails: (details: { weight?: number; height?: number; gender?: string; fitnessGoals?: string; username?: string; usernameLower?: string; displayName?: string; nutritionProfile?: NutritionProfile }) => Promise<void>;
   completeOnboarding: (onboardingData: Partial<UserProfile>) => Promise<void>;
   updateAbsWorkoutPreference: (pref: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive") => Promise<void>;
   
@@ -854,9 +856,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const code = err?.code || "unknown";
     let message = "An authentication error occurred. Please try again.";
     switch (code) {
-      case "auth/unauthorized-domain":
-        message = "This website's domain isn't authorized for Google/Apple sign-in yet. Please use Email/Password, or contact support.";
+      case "auth/unauthorized-domain": {
+        const host = typeof window !== "undefined" ? window.location.hostname : "this domain";
+        message = `Preview domain "${host}" isn't authorized for Google/Apple sign-in yet. Add "${host}" in Firebase Authentication → Settings → Authorized domains, or sign in with Email/Password.`;
         break;
+      }
       case "auth/operation-not-allowed":
         message = `${provider === "google" ? "Google" : provider === "apple" ? "Apple" : "This"} sign-in isn't enabled for this app yet. Please contact support.`;
         break;
@@ -1779,9 +1783,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         case "auth/iframe-directory-not-supported":
           message = "Google Sign-In is blocked inside this preview iframe. Please click 'Open in New Tab' at the top right of the application preview or use Email/Password login.";
           break;
-        case "auth/unauthorized-domain":
-          message = "This domain is not listed in Firebase Authentication Authorized Domains. Please sign in using Email/Password or add this domain in Firebase Console.";
+        case "auth/unauthorized-domain": {
+          const host = typeof window !== "undefined" ? window.location.hostname : "this domain";
+          message = `Preview domain "${host}" is not listed in Firebase Authentication → Settings → Authorized domains. Add it in Firebase Console or use Email/Password sign-in.`;
           break;
+        }
         default:
           message = err.message || message;
       }
@@ -3530,6 +3536,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const normalizedEmail = (email || "").trim().toLowerCase();
       validateEmailAndPassword(normalizedEmail, pass, name, true);
       const cleanUsername = (username || "").trim().replace(/^@+/, "");
+      const cleanUsernameLower = cleanUsername.toLowerCase();
+
+      if (cleanUsernameLower && db) {
+        try {
+          const existingUname = await getDoc(doc(db, "usernames", cleanUsernameLower));
+          if (existingUname.exists()) {
+            throw new Error(`Username @${cleanUsername} is already taken. Please choose another.`);
+          }
+        } catch (uErr: any) {
+          if (String(uErr?.message || "").includes("already taken")) throw uErr;
+        }
+      }
+
       const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, pass);
       
       try {
@@ -3538,11 +3557,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         console.warn("Could not update Firebase displayName:", profileErr);
       }
 
+      if (cleanUsernameLower && db) {
+        await setDoc(doc(db, "usernames", cleanUsernameLower), {
+          uid: cred.user.uid,
+          username: cleanUsernameLower,
+          createdAt: new Date().toISOString()
+        }).catch((e) => console.warn("[Usernames] Failed to reserve username:", e));
+      }
+
       await processAuthSuccess(
         cred.user,
         {
           displayName: name.trim(),
-          ...(cleanUsername ? { username: cleanUsername, usernameLower: cleanUsername.toLowerCase() } : {}),
+          ...(cleanUsername ? { username: cleanUsername, usernameLower: cleanUsernameLower } : {}),
         },
         remember,
         true
@@ -3710,6 +3737,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         date: newLog.date,
         notes: ""
       }).catch(err => handleFirestoreError(err, OperationType.WRITE, `progress_logs/${newLog.id}`));
+    }
+
+    // Recalculate personalized nutrition & hydration targets when logged weight changes
+    if (Number.isFinite(weight) && weight >= 30 && weight <= 250) {
+      const nextNutrition = recalculateNutritionProfileForUser(user, weight);
+      const updatedUser: UserProfile = {
+        ...user,
+        weight,
+        waterGoal: nextNutrition.waterTargetMl,
+        nutritionProfile: nextNutrition
+      };
+      await syncUserToStorageAndPlatform(updatedUser).catch(() => {});
     }
   };
 
@@ -4167,14 +4206,59 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     username?: string;
     usernameLower?: string;
     displayName?: string;
+    nutritionProfile?: NutritionProfile;
   }) => {
     if (!user) return;
     const cleanUsername = details.username !== undefined ? details.username.trim().replace(/^@+/, "") : undefined;
+    const nextLower = cleanUsername !== undefined ? (details.usernameLower || cleanUsername).toLowerCase() : undefined;
+    const prevLower = user.usernameLower || (user.username ? user.username.trim().replace(/^@+/, "").toLowerCase() : undefined);
+
+    if (nextLower && nextLower !== prevLower && db && getVerifiedFirebaseUid(user.uid)) {
+      const targetRef = doc(db, "usernames", nextLower);
+      const existingSnap = await getDoc(targetRef);
+      if (existingSnap.exists() && existingSnap.data()?.uid !== user.uid) {
+        throw new Error(`Username @${cleanUsername} is already taken.`);
+      }
+      await setDoc(targetRef, {
+        uid: user.uid,
+        username: nextLower,
+        createdAt: new Date().toISOString()
+      });
+      if (prevLower) {
+        const oldRef = doc(db, "usernames", prevLower);
+        const oldSnap = await getDoc(oldRef).catch(() => null);
+        if (oldSnap?.exists() && oldSnap.data()?.uid === user.uid) {
+          await deleteDoc(oldRef).catch(() => {});
+        }
+      }
+    }
+
+    const biometricsChanged =
+      details.weight !== undefined ||
+      details.height !== undefined ||
+      details.gender !== undefined ||
+      details.fitnessGoals !== undefined;
+    const computedNutrition =
+      details.nutritionProfile ||
+      (biometricsChanged
+        ? recalculateNutritionProfileForUser(user, details.weight ?? user.weight, {
+            heightCm: details.height,
+            gender: details.gender,
+            fitnessGoals: details.fitnessGoals
+          })
+        : user.nutritionProfile);
+
     const updated: UserProfile = {
       ...user,
       ...details,
+      ...(computedNutrition
+        ? {
+            nutritionProfile: computedNutrition,
+            waterGoal: computedNutrition.waterTargetMl
+          }
+        : {}),
       ...(cleanUsername !== undefined
-        ? { username: cleanUsername, usernameLower: (details.usernameLower || cleanUsername).toLowerCase() }
+        ? { username: cleanUsername, usernameLower: nextLower }
         : {})
     };
     await syncUserToStorageAndPlatform(updated);
@@ -5026,7 +5110,17 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       if (onboardingData.activityLevel?.includes("Very") || onboardingData.activityLevel?.includes("Super")) {
         baseGoal += 500;
       }
-      const finalWaterGoal = Math.round(baseGoal);
+      const resolvedNutritionProfile =
+        onboardingData.nutritionProfile ||
+        calculateNutritionProfile({
+          weightKg: userWeight,
+          heightCm: onboardingData.height ?? safeUser.height ?? 175,
+          age: onboardingData.age ?? safeUser.age ?? 25,
+          gender: onboardingData.gender ?? safeUser.gender ?? "Male",
+          activityLevel: onboardingData.activityLevel ?? safeUser.activityLevel,
+          fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals
+        });
+      const finalWaterGoal = resolvedNutritionProfile.waterTargetMl || Math.round(baseGoal);
 
       const resolvedLevel = onboardingData.workoutExperience || (onboardingData as any).fitnessLevel || safeUser.fitnessLevel || "Beginner";
       persistAthleteTier(resolveAthleteTier({ fitnessLevel: resolvedLevel }));
@@ -5034,6 +5128,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       const updated: UserProfile = {
         ...safeUser,
         ...onboardingData,
+        nutritionProfile: resolvedNutritionProfile,
         fitnessLevel: resolvedLevel,
         workoutExperience: resolvedLevel,
         onboarded: true,

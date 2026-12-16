@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Compass, LocateFixed, Minus, Plus } from "lucide-react";
-import { GpsRoutePoint } from "../../types/cardio";
+import { Compass, Layers, LocateFixed, Minus, Plus } from "lucide-react";
 import { haversineDistanceMeters } from "../../utils/cardioAnalytics";
 
 interface CardioRouteMapProps {
@@ -10,6 +9,24 @@ interface CardioRouteMapProps {
   showSplitsPins?: boolean;
   darkTileStyle?: boolean;
   className?: string;
+  showControls?: boolean;
+  showAttribution?: boolean;
+  recenterSignal?: number;
+  headingUp?: boolean;
+  onToggleHeadingUp?: () => void;
+  onToggleDarkTileStyle?: () => void;
+}
+
+const DEFAULT_OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+function resolveTileUrl(zoom: number, x: number, y: number): string {
+  const rawTemplate =
+    (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_MAP_TILE_URL) ||
+    DEFAULT_OSM_TILE_URL;
+  return String(rawTemplate)
+    .replace("{z}", String(zoom))
+    .replace("{x}", String(x))
+    .replace("{y}", String(y));
 }
 
 function latLngToWorld(lat: number, lng: number, zoom: number) {
@@ -28,16 +45,43 @@ export default function CardioRouteMap({
   heightClassName = "h-72 sm:h-96",
   showSplitsPins = true,
   darkTileStyle = true,
-  className = ""
+  className = "",
+  showControls = true,
+  showAttribution = true,
+  recenterSignal,
+  headingUp: controlledHeadingUp,
+  onToggleHeadingUp,
+  onToggleDarkTileStyle
 }: CardioRouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 640, height: 320 });
   const [zoomOffset, setZoomOffset] = useState(0);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
-  const [headingUp, setHeadingUp] = useState(false);
+  const [internalHeadingUp, setInternalHeadingUp] = useState(false);
+  const [internalDarkStyle, setInternalDarkStyle] = useState(darkTileStyle);
+  const [deviceCompassDeg, setDeviceCompassDeg] = useState<number | null>(null);
   const [tilesDisabled, setTilesDisabled] = useState(false);
 
-  const dragRef = useRef<{ active: boolean; startX: number; startY: number; baseX: number; baseY: number }>({
+  const headingUp = controlledHeadingUp ?? internalHeadingUp;
+  const useDarkTiles = onToggleDarkTileStyle ? darkTileStyle : internalDarkStyle;
+
+  useEffect(() => {
+    setInternalDarkStyle(darkTileStyle);
+  }, [darkTileStyle]);
+
+  useEffect(() => {
+    if (recenterSignal === undefined) return;
+    setZoomOffset(0);
+    setPanOffset({ x: 0, y: 0 });
+  }, [recenterSignal]);
+
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    baseX: number;
+    baseY: number;
+  }>({
     active: false,
     startX: 0,
     startY: 0,
@@ -58,6 +102,28 @@ export default function CardioRouteMap({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Device compass listener when Heading-Up mode is active
+  useEffect(() => {
+    if (!headingUp || typeof window === "undefined") return;
+    const handleOrientation = (ev: Event) => {
+      const devEv = ev as DeviceOrientationEvent & { webkitCompassHeading?: number };
+      if (typeof devEv.webkitCompassHeading === "number" && Number.isFinite(devEv.webkitCompassHeading)) {
+        setDeviceCompassDeg(devEv.webkitCompassHeading);
+        return;
+      }
+      if (typeof devEv.alpha === "number" && Number.isFinite(devEv.alpha)) {
+        const heading = (360 - devEv.alpha) % 360;
+        setDeviceCompassDeg(heading);
+      }
+    };
+    window.addEventListener("deviceorientationabsolute", handleOrientation as EventListener, true);
+    window.addEventListener("deviceorientation", handleOrientation as EventListener, true);
+    return () => {
+      window.removeEventListener("deviceorientationabsolute", handleOrientation as EventListener, true);
+      window.removeEventListener("deviceorientation", handleOrientation as EventListener, true);
+    };
+  }, [headingUp]);
 
   const validPoints = useMemo(
     () =>
@@ -108,8 +174,8 @@ export default function CardioRouteMap({
     const centerLat = (minLat + maxLat) / 2;
     const centerLng = (minLng + maxLng) / 2;
 
-    const latDiff = Math.max(0.0025, (maxLat - minLat) * 1.45);
-    const lngDiff = Math.max(0.0025, (maxLng - minLng) * 1.45);
+    const latDiff = Math.max(0.0022, (maxLat - minLat) * 1.45);
+    const lngDiff = Math.max(0.0022, (maxLng - minLng) * 1.45);
     const zoomLat = Math.log2((size.height * 180) / (latDiff * 256));
     const zoomLng = Math.log2((size.width * 360) / (lngDiff * 256));
     const fittedZoom = Math.floor(Math.min(17, Math.max(11, Math.min(zoomLat, zoomLng))));
@@ -130,7 +196,7 @@ export default function CardioRouteMap({
     };
   }, [viewport, panOffset]);
 
-  // Calculate Mercator tile URLs covering the canvas
+  // Calculate Mercator OpenStreetMap tile URLs covering the canvas
   const tiles = useMemo(() => {
     if (tilesDisabled || (typeof navigator !== "undefined" && !navigator.onLine)) {
       return [];
@@ -144,21 +210,20 @@ export default function CardioRouteMap({
     const maxTileY = Math.floor((top + size.height) / 256);
 
     const list: Array<{ key: string; url: string; x: number; y: number }> = [];
-    const style = darkTileStyle ? "dark_all" : "rastertiles/voyager";
     for (let tx = minTileX; tx <= maxTileX; tx++) {
       for (let ty = minTileY; ty <= maxTileY; ty++) {
         if (ty < 0 || ty > maxTileIdx) continue;
         const wrappedX = ((tx % (maxTileIdx + 1)) + (maxTileIdx + 1)) % (maxTileIdx + 1);
         list.push({
           key: `${viewport.zoom}_${tx}_${ty}`,
-          url: `https://basemaps.cartocdn.com/${style}/${viewport.zoom}/${wrappedX}/${ty}.png`,
+          url: resolveTileUrl(viewport.zoom, wrappedX, ty),
           x: tx * 256 - left,
           y: ty * 256 - top
         });
       }
     }
     return list;
-  }, [viewport.zoom, centerWorld, size.width, size.height, darkTileStyle, tilesDisabled]);
+  }, [viewport.zoom, centerWorld, size.width, size.height, tilesDisabled]);
 
   const screenPoints = useMemo(() => {
     const halfW = size.width / 2;
@@ -202,14 +267,36 @@ export default function CardioRouteMap({
       .join(" ");
   }, [screenPoints]);
 
-  const latestHeading =
-    headingUp && validPoints.length > 0
-      ? Number(validPoints[validPoints.length - 1].heading || 0)
-      : 0;
+  const latestHeading = useMemo(() => {
+    if (!headingUp) return 0;
+    if (deviceCompassDeg !== null && Number.isFinite(deviceCompassDeg)) {
+      return deviceCompassDeg;
+    }
+    if (validPoints.length > 0) {
+      return Number(validPoints[validPoints.length - 1].heading || 0);
+    }
+    return 0;
+  }, [headingUp, deviceCompassDeg, validPoints]);
 
   const handleRecenter = () => {
     setZoomOffset(0);
     setPanOffset({ x: 0, y: 0 });
+  };
+
+  const handleToggleLayer = () => {
+    if (onToggleDarkTileStyle) {
+      onToggleDarkTileStyle();
+    } else {
+      setInternalDarkStyle((v) => !v);
+    }
+  };
+
+  const handleToggleCompass = () => {
+    if (onToggleHeadingUp) {
+      onToggleHeadingUp();
+    } else {
+      setInternalHeadingUp((h) => !h);
+    }
   };
 
   return (
@@ -239,7 +326,7 @@ export default function CardioRouteMap({
       }}
       className={`relative w-full overflow-hidden rounded-2xl border border-[#303030] bg-[#0B0B0D] select-none touch-none ${heightClassName} ${className}`}
     >
-      {/* Topographic Grid Backdrop (always visible even offline) */}
+      {/* Topographic Grid Backdrop (visible offline or while tiles load) */}
       <div
         className="absolute inset-0 opacity-25"
         style={{
@@ -256,7 +343,7 @@ export default function CardioRouteMap({
           transform: headingUp && latestHeading ? `rotate(${-latestHeading}deg)` : undefined
         }}
       >
-        {/* Slippy Map Tiles */}
+        {/* Slippy OpenStreetMap Tiles */}
         {tiles.map((t) => (
           <img
             key={t.key}
@@ -264,7 +351,11 @@ export default function CardioRouteMap({
             alt=""
             draggable={false}
             onError={() => setTilesDisabled(true)}
-            className="absolute w-[256px] h-[256px] pointer-events-none opacity-85"
+            className={`absolute w-[256px] h-[256px] pointer-events-none transition-[filter] duration-200 ${
+              useDarkTiles
+                ? "opacity-90 brightness-[0.72] invert contrast-[1.08] hue-rotate-180 saturate-50"
+                : "opacity-95"
+            }`}
             style={{ left: `${t.x}px`, top: `${t.y}px` }}
           />
         ))}
@@ -346,13 +437,13 @@ export default function CardioRouteMap({
       {/* Map Empty / Acquiring State */}
       {!viewport.hasRoute && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center pointer-events-none">
-          <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-neutral-800 backdrop-blur-md">
+          <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-white/15 backdrop-blur-md">
             <p className="text-xs font-mono font-bold uppercase text-white">
               {liveTracking ? "Acquiring GPS Route Signal..." : "No GPS Route Coordinates"}
             </p>
             <p className="text-[11px] text-neutral-400 mt-0.5">
               {liveTracking
-                ? "Start moving outdoors to plot your live crimson trail."
+                ? "Stay under open sky for a clean satellite lock."
                 : "Indoor or manual sessions track pace, calories & time without outdoor GPS coordinates."}
             </p>
           </div>
@@ -360,51 +451,76 @@ export default function CardioRouteMap({
       )}
 
       {/* Map Controls */}
-      <div className="absolute top-3 right-3 z-10 flex flex-col gap-1.5">
-        <button
-          type="button"
-          onClick={() => setZoomOffset((z) => Math.min(4, z + 1))}
-          aria-label="Zoom in map"
-          className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-neutral-700 flex items-center justify-center backdrop-blur-md cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoomOffset((z) => Math.max(-4, z - 1))}
-          aria-label="Zoom out map"
-          className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-neutral-700 flex items-center justify-center backdrop-blur-md cursor-pointer"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={handleRecenter}
-          aria-label="Recenter route"
-          title="Fit Route / Recenter"
-          className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-neutral-700 flex items-center justify-center backdrop-blur-md cursor-pointer"
-        >
-          <LocateFixed className="w-4 h-4 text-[#E10600]" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setHeadingUp((h) => !h)}
-          aria-label="Toggle map orientation"
-          title={headingUp ? "Heading-Up Active" : "North-Up Active"}
-          className={`w-10 h-10 rounded-xl border flex items-center justify-center backdrop-blur-md cursor-pointer ${
-            headingUp
-              ? "bg-[#E10600] text-white border-[#E10600]"
-              : "bg-black/80 hover:bg-black text-white border-neutral-700"
-          }`}
-        >
-          <Compass className="w-4 h-4" />
-        </button>
-      </div>
+      {showControls && (
+        <div className="absolute top-3 right-3 z-10 flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={() => setZoomOffset((z) => Math.min(4, z + 1))}
+            aria-label="Zoom in map"
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoomOffset((z) => Math.max(-4, z - 1))}
+            aria-label="Zoom out map"
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleLayer}
+            aria-label="Toggle map tile theme"
+            title={useDarkTiles ? "Switch to Standard Map" : "Switch to Dark Map"}
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRecenter}
+            aria-label="Recenter route"
+            title="Fit Route / Recenter"
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+          >
+            <LocateFixed className="w-4 h-4 text-[#E10600]" />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleCompass}
+            aria-label="Toggle map orientation"
+            title={headingUp ? "Heading-Up Active" : "North-Up Active"}
+            className={`w-10 h-10 rounded-xl border flex items-center justify-center backdrop-blur-md cursor-pointer ${
+              headingUp
+                ? "bg-[#E10600] text-white border-[#E10600]"
+                : "bg-black/80 hover:bg-black text-white border-white/15"
+            }`}
+          >
+            <Compass
+              className="w-4 h-4 transition-transform duration-200"
+              style={
+                headingUp && latestHeading
+                  ? { transform: `rotate(${-latestHeading}deg)` }
+                  : undefined
+              }
+            />
+          </button>
+        </div>
+      )}
 
-      {/* Compass Label */}
-      <div className="absolute bottom-2.5 left-3 z-10 px-2.5 py-1 rounded-lg bg-black/75 border border-neutral-800 text-[10px] font-mono font-bold uppercase text-neutral-300 pointer-events-none">
-        {headingUp ? "Heading-Up" : "North-Up"} · Z{viewport.zoom}
-      </div>
+      {/* Attribution & Orientation Label */}
+      {showAttribution && (
+        <div className="absolute bottom-2.5 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
+          <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-white/10 text-[10px] font-mono font-bold uppercase text-neutral-300">
+            {headingUp ? "Heading-Up" : "North-Up"} · Z{viewport.zoom}
+          </div>
+          <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-white/10 text-[10px] font-medium text-neutral-300">
+            © OpenStreetMap contributors
+          </div>
+        </div>
+      )}
     </div>
   );
 }

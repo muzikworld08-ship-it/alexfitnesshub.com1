@@ -13,11 +13,10 @@ import {
 import { useApp } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
 import { safeScrollToTop } from "../utils/iosCompat";
-import { syncTawkMobileLauncherPosition } from "../utils/tawkMobilePosition";
 import {
-  CARDIO_LIVE_EVENT,
+  CAMERA_ACTIVE_EVENT,
   WORKOUT_FOCUS_EVENT,
-  isCardioLiveActive,
+  isCameraActive,
   isWorkoutFocusActive
 } from "../utils/workoutFocusSignal";
 
@@ -43,6 +42,7 @@ const HIDDEN_VIEWS = new Set([
   "register",
   "auth",
   "payment-success",
+  "nutrition",
   "store",
   "product-detail",
   "printable-pdfs",
@@ -131,154 +131,27 @@ const JOURNAL_VIEWS = new Set([
 export default function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
   const { user } = useApp();
   const [isWorkoutActive, setIsWorkoutActive] = useState<boolean>(() => isWorkoutFocusActive());
-  const [isCardioLive, setIsCardioLive] = useState<boolean>(() => isCardioLiveActive());
+  const [isCameraOpen, setIsCameraOpen] = useState<boolean>(() => isCameraActive());
 
   useEffect(() => {
-    const syncFocus = () => {
-      setIsWorkoutActive(isWorkoutFocusActive());
-    };
-    const syncCardio = () => {
-      setIsCardioLive(isCardioLiveActive());
-    };
+    const syncFocus = () => setIsWorkoutActive(isWorkoutFocusActive());
+    const syncCamera = () => setIsCameraOpen(isCameraActive());
     syncFocus();
-    syncCardio();
+    syncCamera();
     window.addEventListener(WORKOUT_FOCUS_EVENT, syncFocus as EventListener);
-    window.addEventListener(CARDIO_LIVE_EVENT, syncCardio as EventListener);
+    window.addEventListener(CAMERA_ACTIVE_EVENT, syncCamera as EventListener);
     return () => {
       window.removeEventListener(WORKOUT_FOCUS_EVENT, syncFocus as EventListener);
-      window.removeEventListener(CARDIO_LIVE_EVENT, syncCardio as EventListener);
+      window.removeEventListener(CAMERA_ACTIVE_EVENT, syncCamera as EventListener);
     };
   }, []);
 
   const isGuestWelcome = !user && currentView === "home";
-  const isHidden = HIDDEN_VIEWS.has(currentView) || isGuestWelcome || isWorkoutActive;
-  const shouldHideTawkWidget = AUTH_VIEWS.has(currentView) || isCardioLive || isWorkoutActive;
-
-  useEffect(() => {
-    const isMobileNavVisible = !isHidden;
-    let isChatMaximized = false;
-    let isSyncing = false;
-
-    const runSync = () => {
-      if (isSyncing) return;
-      isSyncing = true;
-      try {
-        const win = window as Window & {
-          Tawk_API?: {
-            hideWidget?: () => void;
-            showWidget?: () => void;
-          };
-        };
-        if (shouldHideTawkWidget) {
-          try {
-            win.Tawk_API?.hideWidget?.();
-          } catch {
-            // Ignore Tawk API state errors
-          }
-        } else {
-          try {
-            win.Tawk_API?.showWidget?.();
-          } catch {
-            // Ignore Tawk API state errors
-          }
-        }
-
-        syncTawkMobileLauncherPosition({
-          isMobileNavVisible,
-          isChatMaximized,
-          isQuickSheetOpen: false,
-          isWorkoutActive,
-          isHiddenScreen: shouldHideTawkWidget
-        });
-      } finally {
-        isSyncing = false;
-      }
-    };
-
-    runSync();
-
-    const win = window as Window & {
-      Tawk_API?: {
-        onLoad?: () => void;
-        onChatMaximized?: () => void;
-        onChatMinimized?: () => void;
-        onChatHidden?: () => void;
-        isChatMaximized?: () => boolean;
-      };
-    };
-
-    const tawkApi = (win.Tawk_API = win.Tawk_API || {});
-    if (typeof tawkApi.isChatMaximized === "function") {
-      try {
-        isChatMaximized = Boolean(tawkApi.isChatMaximized());
-      } catch {
-        // Ignore third-party Tawk getter failures
-      }
-    }
-
-    const prevOnLoad = tawkApi.onLoad;
-    const prevOnMax = tawkApi.onChatMaximized;
-    const prevOnMin = tawkApi.onChatMinimized;
-    const prevOnHidden = tawkApi.onChatHidden;
-
-    const handleTawkLoad = () => {
-      if (typeof prevOnLoad === "function") prevOnLoad();
-      runSync();
-    };
-    const handleTawkMax = () => {
-      isChatMaximized = true;
-      if (typeof prevOnMax === "function") prevOnMax();
-      runSync();
-    };
-    const handleTawkMin = () => {
-      isChatMaximized = false;
-      if (typeof prevOnMin === "function") prevOnMin();
-      runSync();
-    };
-    const handleTawkHidden = () => {
-      isChatMaximized = false;
-      if (typeof prevOnHidden === "function") prevOnHidden();
-      runSync();
-    };
-
-    tawkApi.onLoad = handleTawkLoad;
-    tawkApi.onChatMaximized = handleTawkMax;
-    tawkApi.onChatMinimized = handleTawkMin;
-    tawkApi.onChatHidden = handleTawkHidden;
-
-    let observer: MutationObserver | null = null;
-    if (typeof MutationObserver !== "undefined" && document.body) {
-      observer = new MutationObserver(() => {
-        runSync();
-      });
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["style", "class"]
-      });
-    }
-
-    window.addEventListener("resize", runSync, { passive: true });
-    window.addEventListener("orientationchange", runSync, { passive: true });
-
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", runSync);
-      window.removeEventListener("orientationchange", runSync);
-      if (tawkApi.onLoad === handleTawkLoad) tawkApi.onLoad = prevOnLoad;
-      if (tawkApi.onChatMaximized === handleTawkMax) tawkApi.onChatMaximized = prevOnMax;
-      if (tawkApi.onChatMinimized === handleTawkMin) tawkApi.onChatMinimized = prevOnMin;
-      if (tawkApi.onChatHidden === handleTawkHidden) tawkApi.onChatHidden = prevOnHidden;
-      syncTawkMobileLauncherPosition({
-        isMobileNavVisible: false,
-        isChatMaximized: false,
-        isQuickSheetOpen: false,
-        isWorkoutActive: false,
-        isHiddenScreen: false
-      });
-    };
-  }, [isHidden, isWorkoutActive, shouldHideTawkWidget]);
+  const isHidden =
+    HIDDEN_VIEWS.has(currentView) ||
+    isGuestWelcome ||
+    isWorkoutActive ||
+    isCameraOpen;
 
   if (isHidden) {
     return null;

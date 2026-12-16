@@ -519,7 +519,7 @@ export default function DailyPlanView() {
 
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-6 sm:py-8 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-transparent text-white">
+      <div className="max-w-7xl mx-auto px-4 py-4 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-[#050505] text-white space-y-3">
         <GymPageBackdrop tone="obsidian" />
 
       {/* Dynamic Alerts Banner */}
@@ -538,19 +538,16 @@ export default function DailyPlanView() {
       )}
 
       {/* Greeting Header */}
-      <div id="plan_header_block" className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6 border-b border-neutral-800 pb-6">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <span className="text-[10px] font-mono font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/30">
-              {activeProgramMeta.name} &bull; {resolvedSchedule.weekdayLabel} ({resolvedSchedule.dateKey})
-            </span>
+      <div id="plan_header_block" className="bg-[#111116] border border-white/10 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-[20px] font-bold text-white tracking-tight truncate">
+              My Daily Plan
+            </h1>
             <CloudSyncStatusBadge compact />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight mt-1 flex items-center gap-2">
-            <Sparkles className="w-7 h-7 text-[#E53935]" /> My Daily Plan
-          </h1>
-          <p className="text-xs text-neutral-400 mt-2 max-w-2xl">
-            Welcome, <span className="font-extrabold text-white">{user?.displayName || "Athlete"}</span>! Your daily trainer, nutritionist, and 7-day schedule are synced in real time to Cloud Firestore.
+          <p className="text-xs text-[#A3A3A3] mt-1 truncate">
+            {activeProgramMeta.name} &bull; {resolvedSchedule.weekdayLabel} ({resolvedSchedule.dateKey})
           </p>
         </div>
 

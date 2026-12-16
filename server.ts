@@ -71,6 +71,7 @@ import {
 } from "./src/utils/exerciseHydration";
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
+import { registerNutritionRoutes } from "./src/server/nutritionRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
 
 // Load environment variables
@@ -11113,6 +11114,8 @@ registerPrintablePdfRoutes(app, {
   uploadFileToFirebaseStorageServer,
   db
 });
+
+registerNutritionRoutes(app, { verifyFirebaseIdToken });
 
 // Serve frontend via Vite (development/production fallback configuration)
 async function startServer() {

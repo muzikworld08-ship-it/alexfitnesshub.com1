@@ -295,7 +295,7 @@
       html, body { background-color: #F7F7F7; color: #171717; margin: 0; }
       html.dark, html.dark body { background-color: #050505; color: #FFFFFF; }
       #afh-boot-shell { background: radial-gradient(circle at center, rgba(229, 57, 53, 0.14) 0%, #050505 58%); color: #FFFFFF; }
-      .tawk-bubble-container, [id*="tawk-bubble"], iframe[title*="bubble" i] {
+      .tawk-bubble-container, .tawk-min-container, [id*="tawk-bubble"], iframe[title*="bubble" i] {
         display: none !important;
         opacity: 0 !important;
         visibility: hidden !important;
@@ -349,24 +349,24 @@
         }, true);
       })();
     </script>
-    <!--Start of Tawk.to Script (Lazy loaded to accelerate initial page speed)-->
+    <!--Start of Tawk.to Script (Hidden default launcher; opened via ChatEdgeTab)-->
     <script type="text/javascript">
       (function(){
         window.Tawk_API = window.Tawk_API || {};
-        window.Tawk_API.customStyle = Object.assign({}, window.Tawk_API.customStyle, {
-          visibility: {
-            desktop: {
-              position: 'br',
-              xOffset: 20,
-              yOffset: 20
-            },
-            mobile: {
-              position: 'br',
-              xOffset: 12,
-              yOffset: 84
-            }
-          }
-        });
+        window.Tawk_API.onLoad = function() {
+          try { window.Tawk_API.hideWidget(); } catch (_) {}
+        };
+        window.Tawk_API.onChatMinimized = function() {
+          try { window.Tawk_API.hideWidget(); } catch (_) {}
+        };
+        window.Tawk_API.onChatHidden = function() {
+          try { window.Tawk_API.hideWidget(); } catch (_) {}
+        };
+        window.Tawk_API.onUnreadCountChanged = function(unreadCount) {
+          try {
+            window.dispatchEvent(new CustomEvent('afh:tawk-unread', { detail: { count: Number(unreadCount) || 0 } }));
+          } catch (_) {}
+        };
         window.Tawk_LoadStart = new Date();
         var tawkLoaded = false;
         function loadTawk() {
@@ -384,8 +384,8 @@
             document.head.appendChild(s1);
           }
         }
+        window.__afhLoadTawk = loadTawk;
 
-        // Defer until browser is idle or user scrolls/taps
         if ('requestIdleCallback' in window) {
           window.requestIdleCallback(function() { setTimeout(loadTawk, 2500); }, { timeout: 4000 });
         } else {

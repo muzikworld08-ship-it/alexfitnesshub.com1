@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Play, Sparkles } from "lucide-react";
+import React from "react";
+import { ChevronLeft, Play } from "lucide-react";
 
 export interface ProgramHeroBannerProps {
   title: string;
   shortDescription: string;
-  heroImageUrl: string;
+  heroImageUrl?: string;
   fallbackImageUrl?: string;
   duration: string;
   difficulty: string;
@@ -21,16 +21,11 @@ export interface ProgramHeroBannerProps {
 }
 
 /**
- * Unobstructed program detail hero header:
- * - Clean artwork + subtle bottom gradient scrim for legible white text
- * - Zero heavy opaque overlay boxes blocking hero photography
- * - Includes Back to Challenges, Title, Short Description, clean inline metadata, and primary CTA
+ * Compact dark mobile program header (replaces oversized stock hero banner & eyebrow badges).
  */
 export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
   title,
   shortDescription,
-  heroImageUrl,
-  fallbackImageUrl = "/assets/programs/immortal-90-day.jpg",
   duration,
   difficulty,
   isPremium,
@@ -38,18 +33,11 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
   currentDay = 1,
   progressPercent = 0,
   onBackToChallenges,
-  backLabel = "Back to Challenges",
   onPrimaryCta,
   primaryCtaLabel,
   ctaLoading = false,
   ctaError = null,
 }) => {
-  const [imgSrc, setImgSrc] = useState(heroImageUrl || fallbackImageUrl);
-
-  useEffect(() => {
-    setImgSrc(heroImageUrl || fallbackImageUrl);
-  }, [heroImageUrl, fallbackImageUrl]);
-
   const resolvedCta =
     primaryCtaLabel ||
     (enrolled
@@ -60,121 +48,72 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
 
   return (
     <section
-      aria-label={`${title} Hero`}
-      className="relative w-full overflow-hidden rounded-3xl border border-black/10 dark:border-[#242424] bg-[#0A0A0A] shadow-sm"
+      aria-label={`${title} Header`}
+      className="w-full rounded-2xl border border-white/10 bg-[#111116] p-4 space-y-3 text-white"
     >
-      {/* Top Action Row floating cleanly above unobstructed artwork */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3.5 sm:p-5 bg-gradient-to-b from-black/70 via-black/30 to-transparent">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onBackToChallenges}
-          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-black/65 hover:bg-black/85 backdrop-blur-md text-white text-xs sm:text-sm font-bold border border-white/15 transition-colors"
+          aria-label="Back to Challenges"
+          className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 flex items-center justify-center text-white shrink-0 cursor-pointer active:scale-95 transition-transform"
         >
-          <ArrowLeft className="w-4 h-4 text-[#E10600]" />
-          <span>{backLabel}</span>
+          <ChevronLeft className="w-5 h-5" />
         </button>
-
-        {enrolled && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/65 backdrop-blur-md border border-[#E10600]/45 text-[11px] font-bold uppercase tracking-wider text-white">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#E10600]" />
-            Day {Math.max(1, currentDay)}
-          </span>
-        )}
-      </div>
-
-      {/* Unobstructed Hero Artwork */}
-      <div className="relative h-64 sm:h-80 md:h-96 w-full bg-[#111111]">
-        {imgSrc ? (
-          <img
-            src={imgSrc}
-            alt={title}
-            loading="eager"
-            decoding="async"
-            onError={() => {
-              if (fallbackImageUrl && imgSrc !== fallbackImageUrl) {
-                setImgSrc(fallbackImageUrl);
-              } else {
-                setImgSrc("");
-              }
-            }}
-            className="w-full h-full object-cover object-center"
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="w-full h-full bg-gradient-to-br from-[#191919] via-[#0A0A0A] to-[#260403] flex items-center justify-center"
-          >
-            <span className="text-4xl sm:text-5xl font-black uppercase tracking-[0.28em] text-white/10 select-none">
-              AFH
-            </span>
-          </div>
-        )}
-        {/* Subtle bottom gradient scrim ONLY for crisp overlay legibility */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/55 to-transparent"
-        />
-      </div>
-
-      {/* Clean Bottom Hero Text & Primary CTA */}
-      <div className="relative z-10 -mt-28 sm:-mt-32 px-4 pb-5 pt-2 sm:px-7 sm:pb-7">
-        <div className="flex flex-col gap-3">
-          <div className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-neutral-300 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>{duration}</span>
-            <span aria-hidden="true" className="text-[#E10600]">•</span>
-            <span>{difficulty}</span>
-            <span aria-hidden="true" className="text-[#E10600]">•</span>
-            <span className={isPremium ? "text-[#D4AF37]" : "text-emerald-400"}>
-              {isPremium ? "Premium" : "Free Access"}
-            </span>
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-black uppercase tracking-tight text-white leading-tight">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[20px] font-bold tracking-tight text-white truncate leading-tight">
             {title}
           </h1>
-
-          <p className="text-sm sm:text-base text-neutral-200 max-w-2xl leading-snug line-clamp-2">
-            {shortDescription}
-          </p>
-
-          {enrolled && progressPercent > 0 && (
-            <div className="max-w-md pt-0.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-300 mb-1">
-                <span>Program Progress</span>
-                <span>{Math.min(100, Math.round(progressPercent))}%</span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
-                <div
-                  className="h-full bg-[#E10600] rounded-full transition-all duration-300"
-                  style={{ width: `${Math.min(100, Math.max(4, progressPercent))}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="pt-1 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={ctaLoading}
-              onClick={onPrimaryCta}
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 sm:px-6 py-3 rounded-xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-sm font-black uppercase tracking-wider shadow-[0_6px_22px_rgba(225,6,0,0.35)] transition-colors"
-            >
-              {enrolled ? (
-                <Play className="w-4 h-4 fill-current" />
-              ) : (
-                <Sparkles className="w-4 h-4" />
-              )}
-              <span>{ctaLoading ? "Updating..." : resolvedCta}</span>
-            </button>
+          <div className="text-[11px] font-medium text-[#A3A3A3] flex items-center gap-1.5 mt-0.5 truncate">
+            <span>{duration}</span>
+            <span aria-hidden="true" className="text-[#E53935]">•</span>
+            <span>{difficulty}</span>
+            {enrolled && (
+              <>
+                <span aria-hidden="true" className="text-[#E53935]">•</span>
+                <span className="text-white font-semibold">Day {Math.max(1, currentDay)}</span>
+              </>
+            )}
           </div>
-
-          {ctaError && (
-            <p className="text-xs font-medium text-red-400 bg-red-950/60 border border-red-500/30 rounded-lg px-3 py-2 max-w-xl">
-              {ctaError}
-            </p>
-          )}
         </div>
       </div>
+
+      {shortDescription && (
+        <p className="text-xs text-[#A3A3A3] leading-snug line-clamp-2">
+          {shortDescription}
+        </p>
+      )}
+
+      {enrolled && progressPercent > 0 && (
+        <div>
+          <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-300 mb-1">
+            <span>Progress</span>
+            <span>{Math.min(100, Math.round(progressPercent))}%</span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
+            <div
+              className="h-full bg-[#E53935] rounded-full transition-all duration-300"
+              style={{ width: `${Math.min(100, Math.max(4, progressPercent))}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        disabled={ctaLoading}
+        onClick={onPrimaryCta}
+        className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+      >
+        <Play className="w-4 h-4 fill-current" />
+        <span>{ctaLoading ? "Updating..." : resolvedCta}</span>
+      </button>
+
+      {ctaError && (
+        <p className="text-xs font-medium text-red-400 bg-red-950/60 border border-red-500/30 rounded-lg px-3 py-2">
+          {ctaError}
+        </p>
+      )}
     </section>
   );
 };

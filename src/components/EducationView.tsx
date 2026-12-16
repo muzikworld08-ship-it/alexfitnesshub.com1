@@ -357,56 +357,47 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
   return (
     <>
       {/* 1.2 INTERACTIVE ENGINE & PREMIUM SLIDESHOW */}
-      <section id="hero-carousel-segment" className="py-12 sm:py-16 lg:py-20 bg-[#F7F7F7] dark:bg-[#050505] border-b border-[#E5E5E5] dark:border-white/10 relative overflow-hidden">
-        <div className="absolute top-1/4 -left-32 w-80 h-80 bg-[#E53935]/5 rounded-full filter blur-3xl pointer-events-none select-none" />
-        <div className="absolute bottom-1/4 -right-32 w-80 h-80 bg-[#D4AF37]/5 rounded-full filter blur-3xl pointer-events-none select-none" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <section id="hero-carousel-segment" className="py-6 bg-[#050505] border-b border-white/10 relative overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 relative z-10">
           <div className="flex flex-col items-center">
-            <div className="w-full max-w-4xl bg-white dark:bg-white/[0.04] rounded-[2rem] border border-[#E5E5E5] dark:border-white/10 p-6 sm:p-10 lg:p-12 shadow-2xl flex flex-col justify-center items-center text-center text-[#171717] dark:text-white relative backdrop-blur-xl">
-              <div className="relative min-h-[340px] sm:min-h-[260px] md:min-h-[220px] lg:min-h-[180px] w-full">
+            <div className="w-full max-w-4xl bg-[#111116] rounded-2xl border border-white/10 p-5 sm:p-8 flex flex-col justify-center items-center text-center text-white relative">
+              <div className="relative min-h-[210px] sm:min-h-[180px] w-full">
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === currentSlide;
                   return (
                     <div
                       key={idx}
-                      className={`transition-all duration-[350ms] ease-out space-y-5 flex flex-col items-center ${
+                      className={`transition-all duration-[350ms] ease-out space-y-3 flex flex-col items-center ${
                         isActive
                           ? "opacity-100 translate-y-0 scale-100"
                           : "opacity-0 translate-y-4 scale-98 absolute inset-0 pointer-events-none"
                       }`}
                     >
-                      <span className="text-[10px] font-mono font-black tracking-[0.25em] text-[#D4AF37] uppercase inline-block">
-                        {slide.eyebrow}
-                      </span>
-
-                      <h2 className="text-3xl sm:text-4xl md:text-5xl font-sans font-black tracking-tight leading-tight uppercase select-none">
-                        <span className="bg-gradient-to-r from-[#E53935] to-[#D4AF37] bg-clip-text text-transparent">
+                      <h2 className="text-2xl sm:text-3xl font-sans font-black tracking-tight leading-tight uppercase select-none">
+                        <span className="text-[#E53935]">
                           {slide.wordOne}
                         </span>{" "}
-                        <span className="text-[#171717] dark:text-white">
+                        <span className="text-white">
                           {slide.wordTwo}
                         </span>
                       </h2>
 
-                      <p className="text-xs sm:text-sm text-[#555555] dark:text-[#A3A3A3] max-w-2xl leading-relaxed font-sans font-medium">
+                      <p className="text-xs sm:text-sm text-[#A3A3A3] max-w-2xl leading-relaxed font-sans font-medium">
                         {slide.desc}
                       </p>
 
-                      <div className="flex flex-wrap justify-center gap-4 pt-1">
+                      <div className="flex flex-wrap justify-center gap-3 pt-1">
                         <motion.button
-                          whileHover={{ scale: 1.03, y: -1 }}
                           whileTap={{ scale: 0.97 }}
                           onClick={() => setView("library")}
-                          className="px-6 py-3 afh-btn-red-glow text-white font-sans font-extrabold text-xs uppercase rounded-xl transition-all duration-200 cursor-pointer"
+                          className="px-5 py-2.5 afh-btn-red-glow text-white font-sans font-extrabold text-xs uppercase rounded-xl transition-all duration-200 cursor-pointer"
                         >
                           Start Training
                         </motion.button>
                         <motion.button
-                          whileHover={{ scale: 1.03, y: -1 }}
                           whileTap={{ scale: 0.97 }}
                           onClick={() => setView("pricing")}
-                          className="px-6 py-3 bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EFEFEF] dark:hover:bg-white/[0.1] text-[#171717] dark:text-white font-sans font-black text-xs uppercase rounded-xl border border-[#D4AF37]/40 shadow-md transition-all duration-200 cursor-pointer"
+                          className="px-5 py-2.5 bg-white/[0.06] hover:bg-white/[0.1] text-white font-sans font-black text-xs uppercase rounded-xl border border-white/15 transition-all duration-200 cursor-pointer"
                         >
                           View Pricing
                         </motion.button>
@@ -669,8 +660,8 @@ export default function EducationView({ setView }: EducationViewProps) {
   ];
 
   return (
-    <div id="education-view-root" className="bg-transparent text-foreground min-h-screen relative font-sans">
-      <GymPageBackdrop />
+    <div id="education-view-root" className="bg-[#050505] text-white min-h-screen relative font-sans">
+      <GymPageBackdrop tone="obsidian" />
 
       <MorningWorkoutBanner
         onNavigateToProgram={(progId) => {
@@ -683,36 +674,36 @@ export default function EducationView({ setView }: EducationViewProps) {
 
       {/* CONTINUATION SECTION (IF ENROLLED) */}
       {activeJoinedPrograms.length > 0 && (
-        <section id="continue-program-section" className="py-6 sm:py-8 bg-background border-b border-border">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <section id="continue-program-section" className="py-4 bg-[#050505] border-b border-white/10">
+          <div className="max-w-7xl mx-auto px-4">
             <ContinueProgramTracker onNavigate={setView} />
           </div>
         </section>
       )}
 
-      {/* COMPACT LINK STRIP TO OFFICIAL STORE & PRINTABLE PDF JOURNALS (REPLACES REMOVED MERCHANDISE GRID) */}
-      <section className="py-4 bg-white dark:bg-[#0A0A0A] border-b border-[#E5E5E5] dark:border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs font-bold text-[#666666] dark:text-[#A3A3A3]">
-            Looking for official lifting gear or printable workout journals?
+      {/* COMPACT LINK STRIP TO OFFICIAL STORE & PRINTABLE PDF JOURNALS */}
+      <section className="py-3 bg-[#0A0A0C] border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-between gap-2.5">
+          <p className="text-xs font-bold text-[#A3A3A3]">
+            Looking for lifting gear or printable journals?
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setView("store")}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/60 text-xs font-black uppercase text-[#171717] dark:text-white flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:border-[#E53935]/60 text-xs font-bold uppercase text-white flex items-center gap-1.5 cursor-pointer"
             >
               <ShoppingBag className="w-3.5 h-3.5 text-[#E53935]" />
-              <span>Visit Official Store</span>
+              <span>Store</span>
               <ArrowRight className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={() => setView("printable-pdfs")}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 hover:border-[#D4AF37]/60 text-xs font-black uppercase text-[#171717] dark:text-white flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:border-[#D4AF37]/60 text-xs font-bold uppercase text-white flex items-center gap-1.5 cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5 text-[#D4AF37]" />
-              <span>Printable PDF Journals</span>
+              <span>PDF Journals</span>
               <ArrowRight className="w-3 h-3" />
             </button>
           </div>
@@ -722,25 +713,21 @@ export default function EducationView({ setView }: EducationViewProps) {
       <EducationHeroAndSpotlight setView={setView} />
 
       {/* 1.2 HD WORKOUT COACHING STREAM */}
-      <section id="hd-video-stream" className="py-20 bg-white dark:bg-[#050505] border-b border-[#E5E5E5] dark:border-white/10">
+      <section id="hd-video-stream" className="py-10 bg-[#050505] border-b border-white/10">
         <motion.div
           initial={{ opacity: 1, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-7xl mx-auto px-4"
         >
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase inline-block">
-              HD WORKOUT PREVIEW
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-[#171717] dark:text-white uppercase">
+          <div className="text-center max-w-3xl mx-auto mb-8 space-y-2">
+            <h2 className="text-xl sm:text-2xl font-sans font-black tracking-tight text-white uppercase">
               ALEXFITNESSHUB <span className="text-[#E53935]">HD TRAINING STREAM</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] max-w-lg mx-auto leading-relaxed font-sans">
-              Examine real-time biomechanics under perfect studio lighting. Learn correct hip hinge depth, chest contraction lines, and eccentric deceleration ratios.
+            <p className="text-xs sm:text-sm text-[#A3A3A3] max-w-lg mx-auto leading-relaxed font-sans">
+              Examine real-time biomechanics, hip hinge depth, chest contraction lines, and eccentric tempo.
             </p>
-            <div className="h-1 w-16 bg-[#E53935] mx-auto mt-4" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">

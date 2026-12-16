@@ -114,23 +114,20 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
     .slice(0, 4);
 
   return (
-    <div className="w-full min-h-screen bg-transparent text-[#171717] dark:text-white pb-36">
-      {/* Top Navigation & Breadcrumbs Bar */}
-      <div className="bg-white/95 dark:bg-[#0B0B0F]/95 backdrop-blur-md border-b border-[#E5E5E5] dark:border-neutral-800 sticky top-[var(--afh-header-h,3.5rem)] lg:top-[var(--afh-header-h,5rem)] z-20 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 sm:gap-3 text-xs">
+    <div className="w-full min-h-screen bg-[#050505] text-white pb-36">
+      {/* Compact Dark App Bar */}
+      <div className="bg-[#0B0B0F]/95 backdrop-blur-md border-b border-white/10 sticky top-[var(--afh-header-h,3.5rem)] lg:top-[var(--afh-header-h,5rem)] z-20">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setView("store")}
-              className="flex items-center gap-1.5 font-bold text-[#333333] dark:text-neutral-300 hover:text-[#E53935] transition-colors cursor-pointer group min-h-[36px]"
+              className="flex items-center gap-1.5 font-bold text-white hover:text-[#E53935] transition-colors cursor-pointer min-h-[36px] shrink-0 text-xs"
             >
-              <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
-              <span>Back to Store</span>
+              <ArrowLeft className="w-4 h-4" />
+              <span>Store</span>
             </button>
-            <span className="text-[#D4D4D4] dark:text-neutral-600">/</span>
-            <span className="text-[#555555] dark:text-neutral-400 font-medium hidden sm:inline">{product.category}</span>
-            <span className="text-[#D4D4D4] dark:text-neutral-600 hidden sm:inline">/</span>
-            <span className="text-[#171717] dark:text-white font-bold truncate max-w-[140px] sm:max-w-xs">{product.name}</span>
+            <span className="text-white font-bold truncate text-sm">{product.name}</span>
           </div>
 
           <div className="flex items-center gap-2">

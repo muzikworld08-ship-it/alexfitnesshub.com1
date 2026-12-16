@@ -49,15 +49,33 @@ export interface UserProfile {
   bedTime?: string;
   countryRegion?: string;
 
-  // Hydration Daily Progress
+  // Hydration & Personalized Nutrition Calibration
   waterGoal?: number; // calculated target in ml
   waterIntakeToday?: number; // accumulated ml
   waterLastLogged?: string; // date string YYYY-MM-DD
+  nutritionProfile?: NutritionProfile;
   status?: string;
   isBlocked?: boolean;
   isActive?: boolean;
   themePreference?: "system" | "light" | "dark";
   workoutReminderSchedule?: WorkoutReminderSchedule;
+}
+
+export type NutritionGoalKey = "lose" | "maintain" | "gain";
+
+export interface NutritionProfile {
+  goal: NutritionGoalKey;
+  calorieTarget: number;
+  proteinTargetG: number;
+  carbsTargetG: number;
+  fatTargetG: number;
+  waterTargetMl: number;
+  waterTargetGlasses: number; // 250 ml per glass
+  stapleFoods: string[];
+  mealsPerDay: number;
+  bmr: number;
+  tdee: number;
+  updatedAt: string;
 }
 
 export interface WorkoutReminderSchedule {

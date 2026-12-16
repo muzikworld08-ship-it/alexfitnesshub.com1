@@ -5,6 +5,12 @@ import {
   MapPin, Calendar, Compass, User, Clock, ShieldAlert, Heart, Settings
 } from "lucide-react";
 import { formatAthleteHandle } from "../utils/username";
+import {
+  calculateNutritionProfile,
+  inferGoalFromFitnessGoals,
+  NATURAL_STAPLE_FOODS
+} from "../utils/nutritionCalculator";
+import type { NutritionGoalKey } from "../types";
 
 export default function OnboardingWizard() {
   const { user, completeOnboarding, replaceView } = useApp();
@@ -36,9 +42,34 @@ export default function OnboardingWizard() {
   const [availableDays, setAvailableDays] = useState(4);
   const [trainingLocation, setTrainingLocation] = useState<"Home" | "Gym">("Gym");
   const [absWorkoutPreference, setAbsWorkoutPreference] = useState<"dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive">("smart_adaptive");
+  const [stapleFoods, setStapleFoods] = useState<string[]>(["rice", "beans", "eggs", "chicken", "vegetables"]);
+  const [mealsPerDay, setMealsPerDay] = useState<number>(3);
+  const [nutritionGoalOverride, setNutritionGoalOverride] = useState<NutritionGoalKey | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const liveNutritionProfile = React.useMemo(
+    () =>
+      calculateNutritionProfile({
+        weightKg: parseFloat(weight) || 75,
+        heightCm: parseFloat(height) || 175,
+        age: parseInt(age, 10) || 25,
+        gender,
+        activityLevel,
+        goal: nutritionGoalOverride || inferGoalFromFitnessGoals(fitnessGoals),
+        fitnessGoals,
+        stapleFoods,
+        mealsPerDay
+      }),
+    [weight, height, age, gender, activityLevel, nutritionGoalOverride, fitnessGoals, stapleFoods, mealsPerDay]
+  );
+
+  const toggleStapleFood = (foodId: string) => {
+    setStapleFoods((prev) =>
+      prev.includes(foodId) ? prev.filter((item) => item !== foodId) : [...prev, foodId]
+    );
+  };
 
   const validateStep = (currentStep: number): boolean => {
     const newErrors: Record<string, string> = { ...errors };
@@ -143,7 +174,8 @@ export default function OnboardingWizard() {
         countryRegion,
         availableDays,
         trainingLocation,
-        absWorkoutPreference
+        absWorkoutPreference,
+        nutritionProfile: liveNutritionProfile
       });
       replaceView("challenges");
     } catch (err) {
@@ -168,7 +200,8 @@ export default function OnboardingWizard() {
         workoutExperience,
         fitnessLevel: workoutExperience as any,
         trainingLocation,
-        absWorkoutPreference
+        absWorkoutPreference,
+        nutritionProfile: liveNutritionProfile
       });
     } catch (err) {
       console.warn("Skip onboarding soft save:", err);
@@ -836,6 +869,126 @@ export default function OnboardingWizard() {
                     <option value="Super Active">Super Active (Professional Athlete physical load)</option>
                   </select>
                 </div>
+
+                {/* Natural Whole Foods Calibration */}
+                <div className="pt-2 border-t border-[#E5E5E5] dark:border-neutral-800 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-[10px] font-black text-[#333333] dark:text-neutral-300 uppercase tracking-wider">
+                      Which natural foods do you eat most?
+                    </label>
+                    <span className="text-[10px] font-mono text-neutral-400">
+                      {stapleFoods.length} selected
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {NATURAL_STAPLE_FOODS.map((food) => {
+                      const active = stapleFoods.includes(food.id);
+                      return (
+                        <button
+                          key={food.id}
+                          type="button"
+                          onClick={() => toggleStapleFood(food.id)}
+                          className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                            active
+                              ? "bg-[#E53935] text-white border-[#E53935]"
+                              : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#444444] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:border-[#E53935]/50"
+                          }`}
+                        >
+                          {food.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                      Meals Per Day
+                    </label>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[2, 3, 4, 5].map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          onClick={() => setMealsPerDay(count)}
+                          className={`min-h-[40px] rounded-xl text-xs font-black border cursor-pointer ${
+                            mealsPerDay === count
+                              ? "bg-[#E53935] text-white border-[#E53935]"
+                              : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
+                          }`}
+                        >
+                          {count}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                      Calorie Focus
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([
+                        { id: "lose", label: "Lose" },
+                        { id: "maintain", label: "Maintain" },
+                        { id: "gain", label: "Gain" }
+                      ] as const).map((g) => {
+                        const active = liveNutritionProfile.goal === g.id;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => setNutritionGoalOverride(g.id)}
+                            className={`min-h-[40px] rounded-xl text-[11px] font-black border cursor-pointer ${
+                              active
+                                ? "bg-[#E53935] text-white border-[#E53935]"
+                                : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
+                            }`}
+                          >
+                            {g.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Calorie, Macro & Hydration Goal Preview */}
+                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div>
+                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
+                      Daily Target
+                    </span>
+                    <span className="text-sm font-black font-mono text-[#E53935]">
+                      {liveNutritionProfile.calorieTarget} kcal
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
+                      Protein
+                    </span>
+                    <span className="text-sm font-black font-mono">
+                      {liveNutritionProfile.proteinTargetG}g
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
+                      Carbs / Fat
+                    </span>
+                    <span className="text-xs font-black font-mono">
+                      {liveNutritionProfile.carbsTargetG}g / {liveNutritionProfile.fatTargetG}g
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
+                      Water Goal
+                    </span>
+                    <span className="text-xs font-black font-mono text-sky-500">
+                      {liveNutritionProfile.waterTargetGlasses} glasses
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -856,7 +1009,8 @@ export default function OnboardingWizard() {
                 <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">FITNESS TARGET:</span><strong className="text-[#8A6D12] dark:text-[#F4D06F] uppercase font-black text-right">{fitnessGoals}</strong></div>
                 <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">BIOMETRICS:</span><strong className="text-[#171717] dark:text-white text-right">{weight} KG &bull; {height} CM (Target: {targetWeight} KG)</strong></div>
                 <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">EQUIPMENT & SPACE:</span><strong className="text-[#171717] dark:text-white text-right">{availableEquipment} ({trainingLocation})</strong></div>
-                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">DIET & ALLERGIES:</span><strong className="text-[#171717] dark:text-white text-right">{dietaryPreference} (Allergies: {foodAllergies})</strong></div>
+                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">DAILY NUTRITION:</span><strong className="text-[#E53935] font-mono text-right">{liveNutritionProfile.calorieTarget} kcal · P {liveNutritionProfile.proteinTargetG}g · {liveNutritionProfile.waterTargetGlasses} glasses</strong></div>
+                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">STAPLE FOODS ({mealsPerDay} MEALS/DAY):</span><strong className="text-[#171717] dark:text-white text-right capitalize">{stapleFoods.slice(0, 5).join(", ")}{stapleFoods.length > 5 ? ` +${stapleFoods.length - 5}` : ""}</strong></div>
                 <div className="flex justify-between gap-2"><span className="text-[#555555] dark:text-neutral-400 font-mono">DAILY REST FRAME:</span><strong className="text-[#E53935] font-mono text-right">{wakeUpTime} - {bedTime}</strong></div>
               </div>
             </div>

@@ -1,14 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
   Bluetooth,
   ChevronDown,
+  ChevronLeft,
   ChevronUp,
+  Compass,
   Flag,
   Flame,
   Gauge,
   Heart,
+  Layers,
+  LocateFixed,
   MapPin,
   Mountain,
   Pause,
@@ -28,12 +32,18 @@ import {
 import {
   computeCaloriesBurned,
   computePaceAndSpeed,
+  createElevationSmootherState,
+  ElevationSmootherState,
   evaluateGpsStep,
   formatDurationClock,
   formatPace,
-  getActivityConfig
+  getActivityConfig,
+  KalmanGpsState,
+  pushSmoothedElevationSample,
+  smoothGpsPointKalman
 } from "../../utils/cardioAnalytics";
 import {
+  checkLocationPermissionStatus,
   connectBluetoothHeartRateMonitor,
   GpsTrackingHandle,
   openNativeLocationSettings,
@@ -42,6 +52,8 @@ import {
   saveCompletionCardioDraft,
   startRealtimeGpsTracking
 } from "../../platform/nativeLocation";
+import { isCapacitorNative } from "../../platform/apiClient";
+import { registerOverlayBackHandler } from "../../utils/backNavigation";
 import { setWorkoutFocusActive, setCardioLiveActive } from "../../utils/workoutFocusSignal";
 import CardioRouteMap from "./CardioRouteMap";
 
@@ -54,6 +66,14 @@ interface LiveCardioTrackerModalProps {
   onDiscard: () => void;
 }
 
+type TrackerGatePhase =
+  | "checking_perm"
+  | "need_prompt"
+  | "denied"
+  | "gps_off"
+  | "acquiring_lock"
+  | "recording";
+
 export default function LiveCardioTrackerModal({
   uid,
   userWeightKg = 72,
@@ -62,13 +82,15 @@ export default function LiveCardioTrackerModal({
   onFinishSession,
   onDiscard
 }: LiveCardioTrackerModalProps) {
-  const actType = initialDraft?.activityType || initialActivityType;
+  const [actType, setActType] = useState<CardioActivityType>(
+    () => initialDraft?.activityType || initialActivityType
+  );
   const config = getActivityConfig(actType);
 
   const [sessionId] = useState<string>(
     () => initialDraft?.id || `cardio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
   );
-  const [startedAt] = useState<number>(() => initialDraft?.startedAt || Date.now());
+  const [startedAt, setStartedAt] = useState<number>(() => initialDraft?.startedAt || Date.now());
   const [points, setPoints] = useState<GpsRoutePoint[]>(() => initialDraft?.points || []);
   const [distanceKm, setDistanceKm] = useState<number>(
     () => initialDraft?.manualDistanceKm ?? initialDraft?.distanceKm ?? 0
@@ -85,21 +107,40 @@ export default function LiveCardioTrackerModal({
     () => initialDraft?.autoPauseEnabled ?? true
   );
 
+  // Moving & elapsed clocks tracked with real Date.now() deltas
+  const movingMsRef = useRef<number>(initialDraft?.accumulatedMovingMs || 0);
+  const lastClockTickRef = useRef<number>(Date.now());
   const [movingSeconds, setMovingSeconds] = useState<number>(() =>
     Math.floor((initialDraft?.accumulatedMovingMs || 0) / 1000)
   );
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(() =>
-    Math.max(0, Math.floor((Date.now() - (initialDraft?.startedAt || Date.now())) / 1000))
+    initialDraft?.startedAt
+      ? Math.max(0, Math.floor((Date.now() - initialDraft.startedAt) / 1000))
+      : 0
   );
 
+  const [gatePhase, setGatePhase] = useState<TrackerGatePhase>(() => {
+    if (!config.usesGps || initialDraft) return "recording";
+    return "checking_perm";
+  });
   const [gpsStatus, setGpsStatus] = useState<GpsSignalStatus>(
     config.usesGps ? "acquiring" : "idle"
   );
   const [gpsDetail, setGpsDetail] = useState<string>(
-    config.usesGps ? "Initializing GPS receiver..." : "Indoor / Calibrated Timing Mode"
+    config.usesGps ? "Checking location access..." : "Indoor / Calibrated Timing Mode"
   );
+  const [lockWaitSeconds, setLockWaitSeconds] = useState<number>(0);
+  const [bestLockAccuracyM, setBestLockAccuracyM] = useState<number | null>(null);
+  const [permCheckTrigger, setPermCheckTrigger] = useState<number>(0);
 
-  const [statsExpanded, setStatsExpanded] = useState<boolean>(true);
+  // Map & panel HUD controls
+  const [statsExpanded, setStatsExpanded] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [darkTileStyle, setDarkTileStyle] = useState<boolean>(true);
+  const [headingUp, setHeadingUp] = useState<boolean>(false);
+  const [recenterSignal, setRecenterSignal] = useState<number>(0);
+
+  const [keepRecordingOpen, setKeepRecordingOpen] = useState<boolean>(false);
   const [confirmFinishOpen, setConfirmFinishOpen] = useState<boolean>(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState<boolean>(false);
 
@@ -114,13 +155,23 @@ export default function LiveCardioTrackerModal({
 
   const trackerHandleRef = useRef<GpsTrackingHandle | null>(null);
   const lastMotionTimeRef = useRef<number>(Date.now());
-  const baselineAltRef = useRef<number | null>(null);
+  const warmupDiscardRemainingRef = useRef<number>(
+    config.usesGps && !initialDraft ? 2 : 0
+  );
+  const kalmanStateRef = useRef<KalmanGpsState | null>(null);
+  const elevStateRef = useRef<ElevationSmootherState>(createElevationSmootherState());
+  const gatePhaseRef = useRef<TrackerGatePhase>(gatePhase);
+  gatePhaseRef.current = gatePhase;
+  const isPausedRef = useRef<boolean>(isPaused);
+  isPausedRef.current = isPaused;
   const pointsRef = useRef<GpsRoutePoint[]>(points);
   pointsRef.current = points;
   const currentHrRef = useRef<number | null>(currentHr);
   currentHrRef.current = currentHr;
+  const maxSpeedRef = useRef<number>(maxSpeedKmh);
+  maxSpeedRef.current = maxSpeedKmh;
 
-  // Hide mobile bottom nav and Tawk chat bubble while fullscreen live tracking is mounted
+  // Hide mobile bottom nav and Tawk edge tab while fullscreen live tracking is mounted
   useEffect(() => {
     setWorkoutFocusActive(true);
     setCardioLiveActive(true);
@@ -130,66 +181,185 @@ export default function LiveCardioTrackerModal({
     };
   }, []);
 
-  // Clock tick (1Hz)
+  // Device/Android back button opens "Keep recording?" confirmation instead of losing session
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
-      if (!isPaused && !autoPaused) {
-        setMovingSeconds((prev) => prev + 1);
+    return registerOverlayBackHandler("cardio-live-tracker", () => {
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return true;
       }
-      // Check auto-pause inactivity (> 7s stationary when auto-pause enabled on outdoor GPS)
+      if (confirmFinishOpen) {
+        setConfirmFinishOpen(false);
+        return true;
+      }
+      if (confirmDiscardOpen) {
+        setConfirmDiscardOpen(false);
+        return true;
+      }
+      if (gatePhaseRef.current !== "recording") {
+        void trackerHandleRef.current?.stop();
+        onDiscard();
+        return true;
+      }
+      setKeepRecordingOpen((prev) => !prev);
+      return true;
+    });
+  }, [settingsOpen, confirmFinishOpen, confirmDiscardOpen, onDiscard]);
+
+  // Wait timer while acquiring initial GPS lock
+  useEffect(() => {
+    if (gatePhase !== "acquiring_lock") {
+      setLockWaitSeconds(0);
+      return;
+    }
+    const startWait = Date.now();
+    const id = window.setInterval(() => {
+      setLockWaitSeconds(Math.floor((Date.now() - startWait) / 1000));
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [gatePhase]);
+
+  // Timestamp-delta clocks (accurate even across backgrounding/throttling)
+  useEffect(() => {
+    if (gatePhase !== "recording") {
+      lastClockTickRef.current = Date.now();
+      return;
+    }
+    lastClockTickRef.current = Date.now();
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const deltaMs = Math.max(0, Math.min(30000, now - lastClockTickRef.current));
+      lastClockTickRef.current = now;
+
+      setElapsedSeconds(Math.max(0, Math.floor((now - startedAt) / 1000)));
+      if (!isPaused && !autoPaused) {
+        movingMsRef.current += deltaMs;
+        setMovingSeconds(Math.floor(movingMsRef.current / 1000));
+      }
+
+      // Check auto-pause inactivity (> 7.5s stationary when enabled on outdoor GPS)
       if (
         config.usesGps &&
         autoPauseEnabled &&
         !isPaused &&
         pointsRef.current.length >= 2 &&
-        Date.now() - lastMotionTimeRef.current > 7500
+        now - lastMotionTimeRef.current > 7500
       ) {
         setAutoPaused(true);
         setCurrentSpeedKmh(0);
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [startedAt, isPaused, autoPaused, autoPauseEnabled, config.usesGps]);
+  }, [gatePhase, startedAt, isPaused, autoPaused, autoPauseEnabled, config.usesGps]);
 
-  // Real GPS listener for outdoor activities
+  const startRecordingFromLock = useCallback((firstPoint?: GpsRoutePoint) => {
+    const now = Date.now();
+    setStartedAt(now);
+    lastClockTickRef.current = now;
+    movingMsRef.current = 0;
+    setMovingSeconds(0);
+    setElapsedSeconds(0);
+    lastMotionTimeRef.current = now;
+    warmupDiscardRemainingRef.current = 2; // Discard first 2 GPS fixes after start
+    kalmanStateRef.current = null;
+    elevStateRef.current = createElevationSmootherState();
+    if (firstPoint) {
+      // Seed only map center preview if needed, keep points empty until post-warmup fixes settle
+    }
+    setGatePhase("recording");
+  }, []);
+
+  // Upfront GPS permission check & watch setup
   useEffect(() => {
-    if (!config.usesGps) return;
+    if (!config.usesGps) {
+      setGatePhase("recording");
+      return;
+    }
+
     let active = true;
 
-    const bootGps = async () => {
-      const perm = await requestLocationPermission();
-      if (!active) return;
-      if (!perm.granted) {
-        setGpsStatus("denied");
-        setGpsDetail(perm.message || "Location permission required.");
-        return;
+    const boot = async () => {
+      if (!initialDraft) {
+        const permStatus = await checkLocationPermissionStatus();
+        if (!active) return;
+        if (permStatus.state === "denied") {
+          setGpsStatus("denied");
+          setGpsDetail(permStatus.message || "Location permission blocked.");
+          setGatePhase("denied");
+          return;
+        }
+        if (permStatus.state === "unavailable") {
+          setGpsStatus("unavailable");
+          setGpsDetail(permStatus.message || "Device location is turned off.");
+          setGatePhase("gps_off");
+          return;
+        }
+        if (permStatus.state === "prompt") {
+          setGatePhase("need_prompt");
+          return;
+        }
       }
+
+      setGatePhase(initialDraft ? "recording" : "acquiring_lock");
 
       trackerHandleRef.current = await startRealtimeGpsTracking({
         onStatus: (status, detail) => {
           if (!active) return;
           setGpsStatus(status);
           if (detail) setGpsDetail(detail);
+          if (status === "denied") {
+            setGatePhase("denied");
+          } else if (status === "unavailable" && gatePhaseRef.current === "acquiring_lock") {
+            setGatePhase("gps_off");
+          }
         },
         onPoint: (incoming) => {
           if (!active) return;
+
+          const acc = typeof incoming.accuracy === "number" ? incoming.accuracy : 99;
+          if (gatePhaseRef.current === "acquiring_lock") {
+            setBestLockAccuracyM((prev) =>
+              prev === null ? Math.round(acc) : Math.min(prev, Math.round(acc))
+            );
+            // Hold recording timer at 00:00 until first good GPS fix (<= 25m)
+            if (acc <= 25) {
+              startRecordingFromLock(incoming);
+            }
+            return;
+          }
+
+          if (gatePhaseRef.current !== "recording" || isPausedRef.current) {
+            return;
+          }
+
+          // Strict recording filter: reject > 30m fixes
+          if (acc > 30) {
+            return;
+          }
+
+          // Discard first 2 fixes after start / pause / resume
+          if (warmupDiscardRemainingRef.current > 0) {
+            warmupDiscardRemainingRef.current -= 1;
+            return;
+          }
+
+          // Smooth coordinates with 1-D accuracy-weighted Kalman filter
+          const smoothed = smoothGpsPointKalman(kalmanStateRef.current, incoming);
+          kalmanStateRef.current = smoothed.state;
+
           const prevPoint =
             pointsRef.current.length > 0
               ? pointsRef.current[pointsRef.current.length - 1]
               : null;
 
           const hrAttached: GpsRoutePoint = {
-            ...incoming,
-            ...(currentHrRef.current ? { hr: currentHrRef.current } : {}),
-            ...(isPaused ? { paused: true } : {})
+            ...smoothed.point,
+            ...(currentHrRef.current ? { hr: currentHrRef.current } : {})
           };
 
-          if (isPaused) {
-            return;
-          }
-
-          const step = evaluateGpsStep(prevPoint, hrAttached, actType);
+          const step = evaluateGpsStep(prevPoint, hrAttached, actType, {
+            maxAccuracyM: 30
+          });
           if (!step.accepted) {
             return;
           }
@@ -200,7 +370,7 @@ export default function LiveCardioTrackerModal({
           }
 
           setCurrentSpeedKmh(step.instantSpeedKmh);
-          if (step.instantSpeedKmh > maxSpeedKmh && step.deltaMeters >= 3) {
+          if (step.instantSpeedKmh > maxSpeedRef.current && step.deltaMeters >= 3) {
             setMaxSpeedKmh(step.instantSpeedKmh);
           }
 
@@ -208,18 +378,10 @@ export default function LiveCardioTrackerModal({
             setDistanceKm((prev) => Number((prev + step.deltaMeters / 1000).toFixed(4)));
           }
 
+          // 5-point moving average altitude gain (> 3m upward delta)
           if (typeof incoming.alt === "number" && Number.isFinite(incoming.alt)) {
-            if (baselineAltRef.current === null) {
-              baselineAltRef.current = incoming.alt;
-            } else {
-              const diff = incoming.alt - baselineAltRef.current;
-              if (diff >= 2.2) {
-                setElevationGainM((e) => Math.round(e + diff));
-                baselineAltRef.current = incoming.alt;
-              } else if (diff <= -2.2) {
-                baselineAltRef.current = incoming.alt;
-              }
-            }
+            const gain = pushSmoothedElevationSample(elevStateRef.current, incoming.alt);
+            setElevationGainM(gain);
           }
 
           setPoints((prev) => [...prev, hrAttached]);
@@ -227,22 +389,23 @@ export default function LiveCardioTrackerModal({
       });
     };
 
-    void bootGps();
+    void boot();
 
     return () => {
       active = false;
       void trackerHandleRef.current?.stop();
       trackerHandleRef.current = null;
     };
-  }, [actType, config.usesGps, isPaused]);
+  }, [actType, config.usesGps, initialDraft, permCheckTrigger, startRecordingFromLock]);
 
-  // Continuous local draft persistence so accidental browser/app close never loses workout progress
+  // Continuous local draft persistence once recording has started
   useEffect(() => {
+    if (gatePhase !== "recording") return;
     const draft: CardioActivityDraft = {
       id: sessionId,
       activityType: actType,
       startedAt,
-      accumulatedMovingMs: movingSeconds * 1000,
+      accumulatedMovingMs: movingMsRef.current,
       lastTickMs: Date.now(),
       isPaused,
       autoPaused,
@@ -256,6 +419,7 @@ export default function LiveCardioTrackerModal({
     };
     saveActiveCardioDraft(uid, draft);
   }, [
+    gatePhase,
     uid,
     sessionId,
     actType,
@@ -272,12 +436,58 @@ export default function LiveCardioTrackerModal({
     config.usesGps
   ]);
 
-  // Cleanup BLE on unmount
   useEffect(() => {
     return () => {
       bleRef.current?.disconnect();
     };
   }, []);
+
+  const handleRequestPermissionFromSheet = async () => {
+    const res = await requestLocationPermission();
+    if (res.granted) {
+      setPermCheckTrigger((n) => n + 1);
+    } else if (res.unavailable) {
+      setGpsStatus("unavailable");
+      setGpsDetail(res.message || "Turn on device location (GPS).");
+      setGatePhase("gps_off");
+    } else {
+      setGpsStatus("denied");
+      setGpsDetail(res.message || "Location permission was denied.");
+      setGatePhase("denied");
+    }
+  };
+
+  const handleSwitchToIndoor = async () => {
+    await trackerHandleRef.current?.stop();
+    trackerHandleRef.current = null;
+    const indoorType: CardioActivityType =
+      actType === "cycling" ? "indoor_cycling" : "indoor_running";
+    setActType(indoorType);
+    const now = Date.now();
+    setStartedAt(now);
+    lastClockTickRef.current = now;
+    movingMsRef.current = 0;
+    setMovingSeconds(0);
+    setElapsedSeconds(0);
+    setGpsStatus("idle");
+    setGpsDetail("Indoor / Calibrated Timing Mode");
+    setGatePhase("recording");
+  };
+
+  const handlePause = () => {
+    setIsPaused(true);
+    setCurrentSpeedKmh(0);
+  };
+
+  const handleResume = () => {
+    setIsPaused(false);
+    setAutoPaused(false);
+    lastClockTickRef.current = Date.now();
+    lastMotionTimeRef.current = Date.now();
+    // Discard first 2 fixes after resume & reset Kalman window so resume jump doesn't spike distance
+    warmupDiscardRemainingRef.current = 2;
+    kalmanStateRef.current = null;
+  };
 
   const handleConnectBleHr = async () => {
     setHrError(null);
@@ -368,332 +578,618 @@ export default function LiveCardioTrackerModal({
       ? "bg-red-500/20 text-red-300 border-red-500/40"
       : "bg-amber-500/20 text-amber-300 border-amber-500/40";
 
+  const displayPace =
+    currentPaceSecPerKm > 0 ? formatPace(currentPaceSecPerKm) : formatPace(avgPaceSecPerKm);
+
   return (
-    <div className="fixed inset-0 z-[120] bg-[#070709] text-white flex flex-col overflow-hidden">
-      {/* Top Telemetry Bar */}
-      <header className="px-4 sm:px-6 pt-3 pb-3 border-b border-neutral-800 bg-[#0A0A0C]/95 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center font-black text-white shadow-sm"
-            style={{ backgroundColor: config.accentHex }}
-          >
-            <Activity className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs font-black uppercase tracking-wider">{config.label}</div>
-            <div className="text-[10px] font-mono text-neutral-400">
-              {isPaused
-                ? "PAUSED"
-                : autoPaused
-                ? "AUTO-PAUSED (STATIONARY)"
-                : "LIVE SESSION RECORDING"}
+    <div className="fixed inset-0 z-[120] bg-[#08080A] text-white overflow-hidden">
+      {/* Full-Screen Map or Indoor Backdrop */}
+      {config.usesGps ? (
+        <div className="absolute inset-0">
+          <CardioRouteMap
+            points={points}
+            liveTracking={gatePhase === "recording" && !isPaused && !autoPaused}
+            heightClassName="h-full w-full"
+            showSplitsPins={true}
+            darkTileStyle={darkTileStyle}
+            onToggleDarkTileStyle={() => setDarkTileStyle((v) => !v)}
+            headingUp={headingUp}
+            onToggleHeadingUp={() => setHeadingUp((h) => !h)}
+            recenterSignal={recenterSignal}
+            showControls={false}
+            showAttribution={false}
+            className="rounded-none border-0"
+          />
+        </div>
+      ) : (
+        <div className="absolute inset-0 bg-[#07070A] flex items-center justify-center px-4 pb-60 pt-20">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/10 p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-mono uppercase font-bold text-neutral-400">
+                Indoor Telemetry Input
+              </span>
+              <span className="text-xs font-mono font-bold text-[#E10600]">{config.label}</span>
+            </div>
+            <p className="text-xs text-neutral-400">
+              Adjust covered distance anytime during or after your indoor session.
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setDistanceKm((d) => Math.max(0, Number((d - 0.25).toFixed(2))))}
+                className="min-h-[48px] px-4 rounded-2xl bg-white/[0.06] border border-white/15 font-mono font-black text-base cursor-pointer"
+              >
+                -0.25
+              </button>
+              <div className="flex-1 text-center">
+                <div className="text-4xl font-black font-mono tabular-nums">
+                  {distanceKm.toFixed(2)}
+                </div>
+                <div className="text-[10px] font-mono uppercase text-neutral-400">
+                  Kilometers Logged
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDistanceKm((d) => Number((d + 0.25).toFixed(2)))}
+                className="min-h-[48px] px-4 rounded-2xl bg-white/[0.06] border border-white/15 font-mono font-black text-base cursor-pointer"
+              >
+                +0.25
+              </button>
             </div>
           </div>
         </div>
+      )}
 
-        <div className="flex items-center gap-2">
-          {/* GPS Status Pill */}
+      {/* Floating Top Bar */}
+      <div className="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => {
+              if (gatePhase === "recording") {
+                setKeepRecordingOpen(true);
+              } else {
+                void handleConfirmDiscard();
+              }
+            }}
+            aria-label="Back from live tracker"
+            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+
           <div
-            className={`px-2.5 py-1 rounded-lg border text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 ${signalBadgeColor}`}
+            className={`px-3 py-1.5 rounded-full border text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 backdrop-blur-md ${signalBadgeColor}`}
             title={gpsDetail}
           >
             <Signal className="w-3.5 h-3.5" />
             <span>
               {!config.usesGps
                 ? "Indoor Mode"
-                : gpsStatus === "locked"
-                ? "GPS Locked"
-                : gpsStatus === "background_active"
-                ? "GPS BG Active"
+                : gpsStatus === "locked" || gpsStatus === "background_active"
+                ? gpsDetail || "GPS Locked"
                 : gpsStatus === "denied"
-                ? "GPS Denied"
-                : gpsStatus === "weak"
-                ? "GPS Weak"
-                : "Acquiring GPS"}
+                ? "Location Off"
+                : gpsStatus === "unavailable"
+                ? "GPS Off"
+                : gatePhase === "acquiring_lock"
+                ? bestLockAccuracyM
+                  ? `Locking GPS (±${bestLockAccuracyM}m)`
+                  : "Acquiring GPS"
+                : gpsDetail || "GPS Weak"}
             </span>
           </div>
+        </div>
 
-          {/* Optional BLE HR Strap Connect */}
+        {/* Top-Right Controls: Settings + Compass */}
+        <div className="flex items-center gap-2 pointer-events-auto">
           <button
             type="button"
-            onClick={handleConnectBleHr}
-            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[10px] font-mono font-bold uppercase flex items-center gap-1 cursor-pointer ${
-              hrDeviceName
-                ? "bg-[#E10600]/20 border-[#E10600] text-white"
-                : "bg-neutral-900 border-neutral-700 text-neutral-300 hover:border-neutral-500"
-            }`}
-            title="Pair external Bluetooth Heart Rate Monitor"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Tracker settings"
+            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
           >
-            <Bluetooth className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">
-              {hrDeviceName ? `${currentHr ?? "--"} BPM` : "HR Sensor"}
-            </span>
+            <Settings2 className="w-4 h-4" />
           </button>
-
-          {/* Auto-Pause Toggle (outdoor GPS) */}
           {config.usesGps && (
             <button
               type="button"
-              onClick={() => {
-                setAutoPauseEnabled((v) => !v);
-                setAutoPaused(false);
-              }}
-              aria-pressed={autoPauseEnabled}
-              className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[10px] font-mono font-bold uppercase flex items-center gap-1 cursor-pointer ${
-                autoPauseEnabled
-                  ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
-                  : "bg-neutral-900 border-neutral-700 text-neutral-400"
+              onClick={() => setHeadingUp((h) => !h)}
+              aria-label="Toggle map orientation"
+              title={headingUp ? "Heading-Up Active" : "North-Up Active"}
+              className={`w-10 h-10 rounded-full border flex items-center justify-center backdrop-blur-md cursor-pointer ${
+                headingUp
+                  ? "bg-[#E10600] text-white border-[#E10600]"
+                  : "bg-black/80 hover:bg-black text-white border-white/15"
               }`}
             >
-              <Settings2 className="w-3.5 h-3.5" />
-              <span>Auto-Pause {autoPauseEnabled ? "ON" : "OFF"}</span>
+              <Compass className="w-4 h-4" />
             </button>
           )}
         </div>
-      </header>
+      </div>
 
-      {/* Permission / BLE Banner */}
-      {(gpsStatus === "denied" || hrError) && (
-        <div className="px-4 py-2 bg-red-950/70 border-b border-red-500/40 text-xs text-red-200 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-[#E10600]" />
-            <span>{hrError || gpsDetail}</span>
-          </div>
-          {gpsStatus === "denied" && (
-            <button
-              type="button"
-              onClick={() => void openNativeLocationSettings()}
-              className="px-2.5 py-1 rounded-lg bg-[#E10600] text-white text-[11px] font-bold cursor-pointer shrink-0"
-            >
-              Settings
-            </button>
-          )}
+      {/* Right Floating Map Controls: Layers + Recenter */}
+      {config.usesGps && (
+        <div className="fixed right-3 top-20 z-20 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setDarkTileStyle((v) => !v)}
+            aria-label="Toggle map style"
+            title={darkTileStyle ? "Standard Map" : "Dark Map"}
+            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setRecenterSignal((s) => s + 1)}
+            aria-label="Recenter map on route"
+            title="Recenter"
+            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+          >
+            <LocateFixed className="w-4 h-4 text-[#E10600]" />
+          </button>
         </div>
       )}
 
-      {/* Main Map or Indoor Surface */}
-      <div className="flex-1 min-h-0 flex flex-col overflow-y-auto">
-        {config.usesGps ? (
-          <div className="flex-1 min-h-[220px] p-3 sm:p-4">
-            <CardioRouteMap
-              points={points}
-              liveTracking={!isPaused && !autoPaused}
-              heightClassName="h-full min-h-[220px]"
-              showSplitsPins
-              darkTileStyle
-            />
+      {/* Map Attribution Above Bottom Panel */}
+      {config.usesGps && (
+        <div
+          className={`fixed left-3 z-20 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[9px] text-neutral-300 pointer-events-none transition-all ${
+            statsExpanded ? "bottom-[318px]" : "bottom-[228px]"
+          }`}
+        >
+          © OpenStreetMap contributors
+        </div>
+      )}
+
+      {/* Bottom Dark Telemetry Panel */}
+      <section className="fixed inset-x-0 bottom-0 z-20 bg-[#0C0C10]/95 backdrop-blur-xl border-t border-white/12 rounded-t-3xl px-4 pt-3.5 pb-5 shadow-2xl">
+        <div className="max-w-xl mx-auto space-y-3">
+          {/* Sport Header + Expand Chevron */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: "#E10600" }}
+              />
+              <span className="text-sm font-black uppercase tracking-wider">
+                {config.label}
+              </span>
+              <span className="text-[11px] font-mono text-neutral-400">
+                {gatePhase !== "recording"
+                  ? "· Waiting for GPS"
+                  : isPaused
+                  ? "· Paused"
+                  : autoPaused
+                  ? "· Auto-Paused"
+                  : "· Recording"}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setStatsExpanded((s) => !s)}
+              aria-label={statsExpanded ? "Collapse extra metrics" : "Expand extra metrics"}
+              className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+            >
+              {statsExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+            </button>
           </div>
-        ) : (
-          <div className="flex-1 min-h-[200px] p-4 flex items-center justify-center">
-            <div className="w-full max-w-lg rounded-3xl bg-[#111114] border border-neutral-800 p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase font-bold text-neutral-400">
-                  Indoor Telemetry Input
-                </span>
-                <span className="text-xs font-mono font-bold text-[#E10600]">
-                  {config.label}
-                </span>
+
+          {/* Primary Strava Telemetry Row: Time · Pace · Distance */}
+          <div className="grid grid-cols-3 gap-2 text-center bg-[#14141A] border border-white/8 rounded-2xl py-3 px-2">
+            <div>
+              <div className="text-[10px] font-mono uppercase text-neutral-400">Time</div>
+              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white mt-0.5">
+                {formatDurationClock(movingSeconds)}
               </div>
-              <p className="text-xs text-neutral-400">
-                Adjust covered distance anytime during or after your indoor session (treadmill, spin bike, or cardio machine readout).
-              </p>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDistanceKm((d) => Math.max(0, Number((d - 0.25).toFixed(2))))}
-                  className="min-h-[44px] px-4 rounded-xl bg-neutral-900 border border-neutral-700 font-mono font-black text-lg cursor-pointer"
-                >
-                  -0.25
-                </button>
-                <div className="flex-1 text-center">
-                  <div className="text-3xl font-black font-mono tabular-nums">
-                    {distanceKm.toFixed(2)}
-                  </div>
-                  <div className="text-[10px] font-mono uppercase text-neutral-400">
-                    Kilometers Logged
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDistanceKm((d) => Number((d + 0.25).toFixed(2)))}
-                  className="min-h-[44px] px-4 rounded-xl bg-neutral-900 border border-neutral-700 font-mono font-black text-lg cursor-pointer"
-                >
-                  +0.25
-                </button>
+            </div>
+            <div className="border-x border-white/10">
+              <div className="text-[10px] font-mono uppercase text-neutral-400">Pace (/km)</div>
+              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white mt-0.5">
+                {displayPace}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-mono uppercase text-neutral-400">Distance</div>
+              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-[#E10600] mt-0.5">
+                {distanceKm.toFixed(2)} <span className="text-xs text-neutral-400">km</span>
               </div>
             </div>
           </div>
-        )}
 
-        {/* Collapsible Live Stats Panel */}
-        <section className="bg-[#0D0D10] border-t border-neutral-800 px-4 sm:px-6 pt-3 pb-4 shrink-0">
-          <div className="max-w-4xl mx-auto space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-baseline gap-2">
-                <span className="text-4xl sm:text-5xl font-black font-mono tabular-nums tracking-tight text-white">
-                  {distanceKm.toFixed(2)}
-                </span>
-                <span className="text-xs font-mono font-bold uppercase text-[#E10600]">KM</span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <div className="text-[10px] font-mono uppercase text-neutral-400">
-                    Moving Time
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums text-emerald-400">
-                    {formatDurationClock(movingSeconds)}
-                  </div>
+          {/* Expandable Detailed Telemetry */}
+          {statsExpanded && (
+            <div className="grid grid-cols-3 gap-2">
+              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+                  <Gauge className="w-3 h-3 text-[#E10600]" /> Cur Speed
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setStatsExpanded((s) => !s)}
-                  aria-label={statsExpanded ? "Collapse telemetry stats" : "Expand telemetry stats"}
-                  className="w-10 h-10 rounded-xl bg-neutral-900 border border-neutral-700 flex items-center justify-center text-neutral-300 cursor-pointer"
-                >
-                  {statsExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
-                </button>
+                <div className="text-sm font-black font-mono tabular-nums mt-0.5">
+                  {currentSpeedKmh.toFixed(1)} <span className="text-[10px] text-neutral-400">km/h</span>
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+                  <Timer className="w-3 h-3 text-emerald-400" /> Avg Pace
+                </div>
+                <div className="text-sm font-black font-mono tabular-nums mt-0.5">
+                  {formatPace(avgPaceSecPerKm)} /km
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+                  {currentHr ? (
+                    <>
+                      <Heart className="w-3 h-3 text-[#E10600]" /> Live HR
+                    </>
+                  ) : (
+                    <>
+                      <Flame className="w-3 h-3 text-orange-400" /> Calories
+                    </>
+                  )}
+                </div>
+                <div className="text-sm font-black font-mono tabular-nums mt-0.5">
+                  {currentHr ? `${currentHr} bpm` : `${calories} kcal`}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-sky-400" /> Avg Speed
+                </div>
+                <div className="text-sm font-black font-mono tabular-nums mt-0.5">
+                  {avgSpeedKmh.toFixed(1)} km/h
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+                  <Mountain className="w-3 h-3 text-[#D4AF37]" /> Elev Gain
+                </div>
+                <div className="text-sm font-black font-mono tabular-nums mt-0.5">
+                  +{elevationGainM}m
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+                  <Activity className="w-3 h-3 text-neutral-400" /> Elapsed
+                </div>
+                <div className="text-sm font-black font-mono tabular-nums mt-0.5">
+                  {formatDurationClock(elapsedSeconds)}
+                </div>
               </div>
             </div>
+          )}
 
-            {statsExpanded && (
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 pt-1">
-                <div className="p-2.5 rounded-xl bg-[#141418] border border-neutral-800">
-                  <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
-                    <Gauge className="w-3 h-3 text-[#E10600]" /> Cur Pace
-                  </div>
-                  <div className="text-base sm:text-lg font-black font-mono tabular-nums mt-0.5">
-                    {formatPace(currentPaceSecPerKm)}
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#141418] border border-neutral-800">
-                  <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
-                    <Timer className="w-3 h-3 text-emerald-400" /> Avg Pace
-                  </div>
-                  <div className="text-base sm:text-lg font-black font-mono tabular-nums mt-0.5">
-                    {formatPace(avgPaceSecPerKm)}
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#141418] border border-neutral-800">
-                  <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-sky-400" /> Cur Speed
-                  </div>
-                  <div className="text-base sm:text-lg font-black font-mono tabular-nums mt-0.5">
-                    {currentSpeedKmh.toFixed(1)} <span className="text-[10px] text-neutral-400">km/h</span>
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#141418] border border-neutral-800">
-                  <div className="text-[10px] font-mono uppercase text-neutral-400">Avg Speed</div>
-                  <div className="text-base sm:text-lg font-black font-mono tabular-nums mt-0.5">
-                    {avgSpeedKmh.toFixed(1)} <span className="text-[10px] text-neutral-400">km/h</span>
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#141418] border border-neutral-800">
-                  <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
-                    <Flame className="w-3 h-3 text-orange-400" /> Calories
-                  </div>
-                  <div className="text-base sm:text-lg font-black font-mono tabular-nums mt-0.5">
-                    {calories}
-                  </div>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-[#141418] border border-neutral-800">
-                  <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
-                    {currentHr ? (
-                      <>
-                        <Heart className="w-3 h-3 text-[#E10600]" /> Live HR
-                      </>
-                    ) : (
-                      <>
-                        <Mountain className="w-3 h-3 text-[#D4AF37]" /> Elev Gain
-                      </>
-                    )}
-                  </div>
-                  <div className="text-base sm:text-lg font-black font-mono tabular-nums mt-0.5">
-                    {currentHr ? `${currentHr} bpm` : `+${elevationGainM}m`}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Primary Controls (Pause / Resume / Finish) */}
-            <div className="flex items-center gap-3 pt-2">
+          {/* Bottom Action Controls */}
+          {gatePhase === "recording" ? (
+            <div className="flex items-center gap-2.5">
               {!isPaused ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsPaused(true);
-                    setCurrentSpeedKmh(0);
-                  }}
-                  className="flex-1 min-h-[52px] rounded-2xl bg-[#D4AF37] hover:bg-[#E7C655] text-black font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={handlePause}
+                  className="flex-1 min-h-[52px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer"
                 >
-                  <Pause className="w-5 h-5 fill-current" />
+                  <Pause className="w-5 h-5 fill-white" />
                   <span>Pause</span>
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPaused(false);
-                    setAutoPaused(false);
-                    lastMotionTimeRef.current = Date.now();
-                  }}
-                  className="flex-1 min-h-[52px] rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Play className="w-5 h-5 fill-white" />
-                  <span>Resume</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleResume}
+                    className="flex-1 min-h-[52px] rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Play className="w-5 h-5 fill-white" />
+                    <span>Resume</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmFinishOpen(true)}
+                    className="flex-1 min-h-[52px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Flag className="w-5 h-5" />
+                    <span>Finish</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDiscardOpen(true)}
+                    aria-label="Discard session"
+                    className="w-12 h-[52px] rounded-full bg-white/[0.08] border border-white/15 text-neutral-300 flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </>
               )}
+            </div>
+          ) : (
+            <div className="text-center text-xs font-mono text-neutral-400 py-2">
+              {gatePhase === "acquiring_lock"
+                ? `Locking satellites for accurate distance (${lockWaitSeconds}s)...`
+                : "Allow GPS access or switch to indoor workout above."}
+            </div>
+          )}
+        </div>
+      </section>
 
+      {/* =================================================================
+          GPS PERMISSION & LOCK SHEETS
+         ================================================================= */}
+      {gatePhase === "need_prompt" && (
+        <div className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+            <h3 className="text-lg font-black uppercase tracking-tight">
+              Allow location to track your route
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              ALEXFITNESSHUB needs high-accuracy GPS access to plot your outdoor {config.label.toLowerCase()} route, pace splits, and elevation climb.
+            </p>
+            <div className="flex flex-col gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setConfirmFinishOpen(true)}
-                className="flex-1 min-h-[52px] rounded-2xl bg-[#E10600] hover:bg-[#B80500] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                onClick={() => void handleRequestPermissionFromSheet()}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
               >
-                <Flag className="w-5 h-5" />
-                <span>Finish Activity</span>
+                Allow Location
               </button>
-
               <button
                 type="button"
-                onClick={() => setConfirmDiscardOpen(true)}
-                aria-label="Discard session"
-                className="min-h-[52px] px-4 rounded-2xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-neutral-300 flex items-center justify-center cursor-pointer"
+                onClick={() => void handleSwitchToIndoor()}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                Log indoor workout
               </button>
             </div>
           </div>
-        </section>
-      </div>
+        </div>
+      )}
 
-      {/* Accidental Termination Guard — Finish Confirmation */}
-      {confirmFinishOpen && (
+      {gatePhase === "denied" && (
+        <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-red-500/40 p-6 space-y-4">
+            <div className="flex items-center gap-2 text-[#E10600]">
+              <AlertTriangle className="w-5 h-5" />
+              <h3 className="text-lg font-black uppercase tracking-tight text-white">
+                Enable Location Permission
+              </h3>
+            </div>
+            <p className="text-xs text-neutral-300 leading-relaxed">{gpsDetail}</p>
+            <div className="rounded-2xl bg-black/50 border border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
+              <div>
+                <strong className="text-white">Android Chrome:</strong> Tap the lock/tune icon in the address bar → Permissions → Location → Allow.
+              </div>
+              <div>
+                <strong className="text-white">iPhone Safari:</strong> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.
+              </div>
+              <div>
+                <strong className="text-white">Installed App:</strong> Device Settings → Apps → ALEXFITNESSHUB → Permissions → Location → Allow.
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              {isCapacitorNative() && (
+                <button
+                  type="button"
+                  onClick={() => void openNativeLocationSettings()}
+                  className="w-full min-h-[44px] rounded-full bg-white text-black text-xs font-black uppercase cursor-pointer"
+                >
+                  Open App Settings
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleRequestPermissionFromSheet()}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSwitchToIndoor()}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Log indoor workout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {gatePhase === "gps_off" && (
+        <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+            <h3 className="text-lg font-black uppercase tracking-tight">
+              Turn on device location (GPS)
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              Your phone’s location toggle appears switched off. Enable GPS / Location in Quick Settings, then continue.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setPermCheckTrigger((n) => n + 1)}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                I turned it on
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSwitchToIndoor()}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Log indoor workout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {gatePhase === "acquiring_lock" && (
+        <div className="fixed top-16 inset-x-4 z-[125] flex justify-center pointer-events-none">
+          <div className="w-full max-w-sm rounded-2xl bg-[#111116]/95 border border-white/15 p-4 backdrop-blur-xl shadow-2xl space-y-2.5 pointer-events-auto">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+                Acquiring GPS lock
+              </span>
+              <span className="text-[11px] font-mono text-neutral-400">
+                {bestLockAccuracyM !== null ? `±${bestLockAccuracyM}m` : `${lockWaitSeconds}s`}
+              </span>
+            </div>
+            <p className="text-[11px] text-neutral-300">
+              Waiting for satellite accuracy ≤ 25m before starting your timer at 00:00.
+            </p>
+            {lockWaitSeconds >= 20 && bestLockAccuracyM !== null && bestLockAccuracyM <= 50 && (
+              <button
+                type="button"
+                onClick={() => startRecordingFromLock()}
+                className="w-full min-h-[40px] rounded-full bg-[#E10600] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Start anyway (±{bestLockAccuracyM}m)
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================
+          SETTINGS SHEET (AUTO-PAUSE + BLE HEART RATE)
+         ================================================================= */}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black uppercase tracking-tight">Tracker Settings</h3>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="w-9 h-9 rounded-full bg-white/[0.08] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {config.usesGps && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoPauseEnabled((v) => !v);
+                  setAutoPaused(false);
+                }}
+                className="w-full p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between cursor-pointer"
+              >
+                <div className="text-left">
+                  <div className="text-sm font-bold">Auto-Pause</div>
+                  <div className="text-[11px] text-neutral-400">
+                    Automatically pause when standing still
+                  </div>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-black uppercase ${
+                    autoPauseEnabled ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-neutral-400"
+                  }`}
+                >
+                  {autoPauseEnabled ? "ON" : "OFF"}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void handleConnectBleHr()}
+              className="w-full p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between cursor-pointer"
+            >
+              <div className="flex items-center gap-3 text-left">
+                <Bluetooth className="w-5 h-5 text-[#E10600]" />
+                <div>
+                  <div className="text-sm font-bold">Bluetooth Heart Rate Sensor</div>
+                  <div className="text-[11px] text-neutral-400">
+                    {hrDeviceName
+                      ? `Connected: ${hrDeviceName} (${currentHr ?? "--"} bpm)`
+                      : "Pair physical chest strap or watch"}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs font-bold text-[#E10600]">
+                {hrDeviceName ? "Disconnect" : "Pair"}
+              </span>
+            </button>
+
+            {hrError && (
+              <p className="text-xs text-red-400 font-medium">{hrError}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================
+          BACK BUTTON "KEEP RECORDING?" PROMPT
+         ================================================================= */}
+      {keepRecordingOpen && (
         <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#141418] border border-neutral-700 p-6 space-y-4">
+          <div className="w-full max-w-sm rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+            <h3 className="text-lg font-black uppercase tracking-tight">Keep recording?</h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              Your {config.label.toLowerCase()} session ({distanceKm.toFixed(2)} km ·{" "}
+              {formatDurationClock(movingSeconds)}) is still active.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setKeepRecordingOpen(false)}
+                className="w-full min-h-[46px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Keep Recording
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setKeepRecordingOpen(false);
+                  setConfirmFinishOpen(true);
+                }}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Finish &amp; Review
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setKeepRecordingOpen(false);
+                  setConfirmDiscardOpen(true);
+                }}
+                className="w-full min-h-[42px] rounded-full text-red-400 text-xs font-bold uppercase cursor-pointer"
+              >
+                Discard Session
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Finish Confirmation */}
+      {confirmFinishOpen && (
+        <div className="fixed inset-0 z-[135] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               Finish Cardio Session?
             </h3>
             <p className="text-xs text-neutral-300 leading-relaxed">
-              You have logged <strong className="text-white">{distanceKm.toFixed(2)} km</strong> in{" "}
+              You logged <strong className="text-white">{distanceKm.toFixed(2)} km</strong> in{" "}
               <strong className="text-white">{formatDurationClock(movingSeconds)}</strong>. Confirm to open the activity review &amp; save screen.
             </p>
             <div className="flex gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmFinishOpen(false)}
-                className="flex-1 min-h-[46px] rounded-xl bg-neutral-800 text-white text-xs font-bold uppercase cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-full bg-white/[0.08] text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Keep Tracking
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmFinish()}
-                className="flex-1 min-h-[46px] rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase cursor-pointer"
               >
                 Confirm Finish
               </button>
@@ -704,8 +1200,8 @@ export default function LiveCardioTrackerModal({
 
       {/* Discard Guard */}
       {confirmDiscardOpen && (
-        <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#141418] border border-neutral-700 p-6 space-y-4">
+        <div className="fixed inset-0 z-[135] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight text-red-400">
               Discard Active Session?
             </h3>
@@ -716,14 +1212,14 @@ export default function LiveCardioTrackerModal({
               <button
                 type="button"
                 onClick={() => setConfirmDiscardOpen(false)}
-                className="flex-1 min-h-[46px] rounded-xl bg-neutral-800 text-white text-xs font-bold uppercase cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-full bg-white/[0.08] text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Resume Tracking
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmDiscard()}
-                className="flex-1 min-h-[46px] rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black uppercase cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-full bg-red-600 hover:bg-red-500 text-white text-xs font-black uppercase cursor-pointer"
               >
                 Discard Session
               </button>

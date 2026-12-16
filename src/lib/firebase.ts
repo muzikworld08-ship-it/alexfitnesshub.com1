@@ -267,6 +267,52 @@ export function cleanFirestoreData<T>(obj: T): T {
   return cleaned;
 }
 
+export function classifyFirestoreError(
+  err: any,
+  docPath?: string | null
+): { code: string; message: string; isQuota: boolean } {
+  const code = err?.code ? String(err.code) : "write-failed";
+  const rawMsg = String(err?.message || err || "Firestore write failed");
+  const lower = rawMsg.toLowerCase();
+  const pathLabel = docPath || "document";
+
+  if (
+    code === "resource-exhausted" ||
+    lower.includes("resource-exhausted") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("quota limit exceeded") ||
+    lower.includes("quota exceeded")
+  ) {
+    return {
+      code: "resource-exhausted",
+      message: `Free Firestore quota reached on ${pathLabel}.`,
+      isQuota: true
+    };
+  }
+
+  if (code === "permission-denied" || lower.includes("permission-denied") || lower.includes("insufficient permissions")) {
+    return {
+      code: "permission-denied",
+      message: `Permission denied on ${pathLabel}. Check sign-in session and published Firestore rules.`,
+      isQuota: false
+    };
+  }
+
+  if (code === "failed-precondition" && (lower.includes("requires an index") || lower.includes("index"))) {
+    return {
+      code: "failed-precondition",
+      message: `Missing composite index for ${pathLabel}. Publish firestore.indexes.json in Firebase Console.`,
+      isQuota: false
+    };
+  }
+
+  return {
+    code,
+    message: rawMsg,
+    isQuota: false
+  };
+}
+
 /**
  * Quota-resilient Firestore document write wrapper with full error diagnostics.
  * Automatically awaits Firebase Auth hydration so authenticated admin fallbacks
@@ -278,9 +324,17 @@ export async function safeFirestoreSetDocWithResult(
   options: { merge?: boolean } = { merge: true },
   bypassQuota: boolean = false
 ): Promise<FirestoreWriteResult & { quotaExceeded?: boolean }> {
+  const docPath = docRef?.path || null;
   if (!bypassQuota && isFirestoreQuotaExhausted()) {
-    console.warn(`[Firestore Quota Notice] Brief cooldown active, skipping non-critical write to ${docRef?.path || "document"}`);
-    return { ok: false, pendingSync: false, code: "resource-exhausted", quotaExceeded: true, error: "Firestore write quota cooldown active." };
+    console.warn(`[Firestore Quota Notice] Brief cooldown active, skipping non-critical write to ${docPath || "document"}`);
+    return {
+      ok: false,
+      pendingSync: false,
+      code: "resource-exhausted",
+      quotaExceeded: true,
+      docPath: docPath || undefined,
+      error: "Free Firestore quota cooldown active."
+    };
   }
   try {
     if (auth && !auth.currentUser) {
@@ -290,23 +344,30 @@ export async function safeFirestoreSetDocWithResult(
     const cleaned = cleanFirestoreData(data);
     await setDoc(docRef, cleaned, options);
     firestoreQuotaCooldownUntil = 0;
-    return { ok: true, pendingSync: false };
+    return { ok: true, pendingSync: false, docPath: docPath || undefined };
   } catch (err: any) {
-    const msg = String(err?.message || err);
-    const code = err?.code ? String(err.code) : undefined;
-    if (
-      msg.includes("resource-exhausted") ||
-      msg.includes("RESOURCE_EXHAUSTED") ||
-      msg.includes("Quota limit exceeded") ||
-      msg.includes("quota exceeded") ||
-      code === "resource-exhausted"
-    ) {
+    const classified = classifyFirestoreError(err, docPath);
+    console.error(`[Firestore Write Error] ${classified.code} on ${docPath || "unknown"}:`, err);
+    if (classified.isQuota) {
       markFirestoreQuotaExhausted();
       console.warn("[Firestore Quota Resiliency] Write quota reached; retrying shortly.");
-      return { ok: false, pendingSync: false, code: "resource-exhausted", quotaExceeded: true, error: msg };
+      return {
+        ok: false,
+        pendingSync: false,
+        code: "resource-exhausted",
+        quotaExceeded: true,
+        docPath: docPath || undefined,
+        error: classified.message
+      };
     }
-    handleFirestoreError(err, OperationType.WRITE, docRef?.path || null);
-    return { ok: false, pendingSync: false, code, error: msg };
+    handleFirestoreError(err, OperationType.WRITE, docPath);
+    return {
+      ok: false,
+      pendingSync: false,
+      code: classified.code,
+      docPath: docPath || undefined,
+      error: classified.message
+    };
   }
 }
 
@@ -479,22 +540,24 @@ export async function safeFirestoreWriteWithResult(
     firestoreQuotaCooldownUntil = 0;
     return { ok: true, pendingSync: false, docPath: docPath || undefined };
   } catch (err: any) {
-    if (isQuotaErrorObject(err)) {
+    const classified = classifyFirestoreError(err, docPath);
+    console.error(`[Firestore Write Error] ${classified.code} on ${docPath || "unknown"}:`, err);
+    if (classified.isQuota) {
       markFirestoreQuotaExhausted();
       return {
         ok: false,
         pendingSync: true,
-        error: "Cloud Firestore write quota temporarily reached.",
+        error: classified.message,
         code: "resource-exhausted",
         docPath: docPath || undefined
       };
     }
-    const info = handleFirestoreError(err, OperationType.WRITE, docPath);
+    handleFirestoreError(err, OperationType.WRITE, docPath);
     return {
       ok: false,
       pendingSync: false,
-      error: info.error || "Firestore write failed",
-      code: err?.code ? String(err.code) : "write-failed",
+      error: classified.message,
+      code: classified.code,
       docPath: docPath || undefined
     };
   }
@@ -504,8 +567,9 @@ export async function safeFirestoreBatchCommit(
   operations: Array<{ docRef: any; data: Record<string, any>; merge?: boolean }>,
   bypassQuota: boolean = false
 ): Promise<FirestoreWriteResult> {
+  const firstDocPath = operations.map((op) => op?.docRef?.path).filter(Boolean).slice(0, 3).join(", ") || "batch";
   if (!db) {
-    return { ok: false, pendingSync: false, error: "Firestore instance not initialized", code: "unavailable" };
+    return { ok: false, pendingSync: false, error: "Firestore instance not initialized", code: "unavailable", docPath: firstDocPath };
   }
   if (operations.length === 0) {
     return { ok: true, pendingSync: false };
@@ -514,8 +578,9 @@ export async function safeFirestoreBatchCommit(
     return {
       ok: false,
       pendingSync: true,
-      error: "Firestore cooldown active; batch write queued.",
-      code: "resource-exhausted"
+      error: "Free Firestore quota cooldown active; batch write queued.",
+      code: "resource-exhausted",
+      docPath: firstDocPath
     };
   }
   try {
@@ -531,23 +596,27 @@ export async function safeFirestoreBatchCommit(
     }
     await batch.commit();
     firestoreQuotaCooldownUntil = 0;
-    return { ok: true, pendingSync: false };
+    return { ok: true, pendingSync: false, docPath: firstDocPath };
   } catch (err: any) {
-    if (isQuotaErrorObject(err)) {
+    const classified = classifyFirestoreError(err, firstDocPath);
+    console.error(`[Firestore Write Error] ${classified.code} on ${firstDocPath}:`, err);
+    if (classified.isQuota) {
       markFirestoreQuotaExhausted();
       return {
         ok: false,
         pendingSync: true,
-        error: "Cloud Firestore batch quota temporarily reached.",
-        code: "resource-exhausted"
+        error: classified.message,
+        code: "resource-exhausted",
+        docPath: firstDocPath
       };
     }
-    const info = handleFirestoreError(err, OperationType.WRITE, "batch");
+    handleFirestoreError(err, OperationType.WRITE, firstDocPath);
     return {
       ok: false,
       pendingSync: false,
-      error: info.error || "Batch commit failed",
-      code: err?.code ? String(err.code) : "batch-failed"
+      error: classified.message,
+      code: classified.code,
+      docPath: firstDocPath
     };
   }
 }

@@ -1,15 +1,60 @@
-import React, { useState, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Apple,
+  BarChart3,
+  BookOpen,
+  Calendar,
+  Camera,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Droplet,
+  Dumbbell,
+  Flame,
+  Home,
+  Image as ImageIcon,
+  Pencil,
+  Plus,
+  PlusCircle,
+  RefreshCw,
+  RotateCcw,
+  Scale,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  UploadCloud,
+  Utensils,
+  X
+} from "lucide-react";
+import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useApp } from "../context/AppContext";
 import { auth } from "../lib/firebase";
-import PageHero from "./PageHero";
-import { 
-  Apple, Flame, Award, HelpCircle, Utensils, RotateCcw, 
-  Sparkles, Check, ChevronRight, CheckCircle2, ChevronDown,
-  Camera, UploadCloud, TrendingUp, PlusCircle, Droplet, Image as ImageIcon
-} from "lucide-react";
 import { isCapacitorNative } from "../platform/apiClient";
 import { captureNativePhoto } from "../platform/nativeMedia";
+import type { NutritionGoalKey, NutritionProfile } from "../types";
+import { recalculateNutritionProfileForUser } from "../utils/nutritionCalculator";
+import { setCameraActive } from "../utils/workoutFocusSignal";
+import AppPageHeader from "./AppPageHeader";
 import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
+import {
+  addDaysToDateKey,
+  analyzeMealPhotoWithServer,
+  computeLoggingStreak,
+  deleteNutritionEntry,
+  getLocalDateKey,
+  getWeekStartMonday,
+  loadNutritionDiaryPage,
+  loadNutritionEntriesRange,
+  resizeImageToJpegBase64,
+  saveNutritionEntry,
+  updateNutritionEntry,
+  type MealSlot,
+  type NutritionEntry
+} from "../services/nutritionService";
 
 interface SeedMeal {
   name: string;
@@ -24,30 +69,897 @@ interface SeedMeal {
   ingredients: string[];
 }
 
+type NutritionSubTab = "home" | "diary" | "charts";
+
+const MEAL_SLOTS: MealSlot[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function formatShortDayHeader(dateKey: string): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(y || 2026, (m || 1) - 1, d || 1, 12);
+  const today = getLocalDateKey();
+  if (dateKey === today) return "Today";
+  if (dateKey === addDaysToDateKey(today, -1)) return "Yesterday";
+  return dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
+function SemicircleGauge({
+  value,
+  max,
+  color = "#E10600",
+  centerLabel,
+  centerValue,
+  subLabel
+}: {
+  value: number;
+  max: number;
+  color?: string;
+  centerLabel: string;
+  centerValue: string;
+  subLabel: string;
+}) {
+  const safeMax = Math.max(1, max);
+  const ratio = Math.max(0, Math.min(1, value / safeMax));
+  const r = 74;
+  const cx = 96;
+  const cy = 92;
+  const startX = cx - r;
+  const endX = cx + r;
+  const arcLen = Math.PI * r;
+  const dashOffset = arcLen * (1 - ratio);
+
+  return (
+    <div className="relative flex flex-col items-center justify-center">
+      <svg viewBox="0 0 192 110" className="w-52 h-28 overflow-visible" aria-hidden="true">
+        <path
+          d={`M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX} ${cy}`}
+          fill="none"
+          stroke="rgba(255,255,255,0.1)"
+          strokeWidth="12"
+          strokeLinecap="round"
+        />
+        <path
+          d={`M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX} ${cy}`}
+          fill="none"
+          stroke={color}
+          strokeWidth="12"
+          strokeLinecap="round"
+          strokeDasharray={arcLen}
+          strokeDashoffset={dashOffset}
+          style={{ transition: "stroke-dashoffset 320ms ease" }}
+        />
+      </svg>
+      <div className="-mt-16 text-center">
+        <div className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">
+          {centerLabel}
+        </div>
+        <div className="text-3xl font-black text-white tracking-tight mt-0.5 tabular-nums">
+          {centerValue}
+        </div>
+        <div className="text-[11px] text-neutral-400 mt-0.5">{subLabel}</div>
+      </div>
+    </div>
+  );
+}
+
 export default function NutritionView() {
-  const { user } = useApp();
+  const { user, updateProfileDetails, addWeightLogAction } = useApp();
+  const uid = user?.uid || auth?.currentUser?.uid || "guest";
+  const todayKey = getLocalDateKey();
+
+  // Primary navigation within dark nutrition hub
+  const [subTab, setSubTab] = useState<NutritionSubTab>("home");
+  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
+  const [gaugeSlide, setGaugeSlide] = useState<0 | 1 | 2>(0);
+  const [deductActive, setDeductActive] = useState<boolean>(true);
+  const touchStartXRef = useRef<number | null>(null);
+
+  // Sync & Entries state
+  const [rangeEntries, setRangeEntries] = useState<NutritionEntry[]>([]);
+  const [isLoadingEntries, setIsLoadingEntries] = useState(false);
+  const [syncWarning, setSyncWarning] = useState<string>("");
+  const [toastMsg, setToastMsg] = useState<string>("");
+
+  // Diary pagination
+  const [diaryEntries, setDiaryEntries] = useState<NutritionEntry[]>([]);
+  const [diaryCursor, setDiaryCursor] = useState<QueryDocumentSnapshot | null>(null);
+  const [diaryHasMore, setDiaryHasMore] = useState(false);
+  const [isLoadingDiary, setIsLoadingDiary] = useState(false);
+
+  // Charts week navigation
+  const [chartsWeekStart, setChartsWeekStart] = useState<string>(() => getWeekStartMonday(todayKey));
+
+  // `+` Quick Action Sheet & Modals
+  const [showAddMenu, setShowAddMenu] = useState(false);
+  const [showFoodCameraFlow, setShowFoodCameraFlow] = useState(false);
+  const [cameraDefaultSlot, setCameraDefaultSlot] = useState<MealSlot>("Lunch");
+  const [showExerciseModal, setShowExerciseModal] = useState(false);
+  const [showWeightModal, setShowWeightModal] = useState(false);
+  const [showTargetsModal, setShowTargetsModal] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<NutritionEntry | null>(null);
+  const [showLegacySuite, setShowLegacySuite] = useState(false);
+
+  // Food Camera & Analysis State
+  const mealVideoRef = useRef<HTMLVideoElement | null>(null);
+  const mealStreamRef = useRef<MediaStream | null>(null);
+  const mealFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [cameraStreamError, setCameraStreamError] = useState<string>("");
+  const [isStartingMealCam, setIsStartingMealCam] = useState(false);
+  const [capturedPhoto, setCapturedPhoto] = useState<{
+    dataUrl: string;
+    base64: string;
+    byteLength: number;
+  } | null>(null);
+  const [mealSlotInput, setMealSlotInput] = useState<MealSlot>("Lunch");
+  const [mealNotesInput, setMealNotesInput] = useState("");
+  const [isAnalyzingMeal, setIsAnalyzingMeal] = useState(false);
+  const [mealAnalyzeNotice, setMealAnalyzeNotice] = useState("");
+  const [mealDraft, setMealDraft] = useState<{
+    mealName: string;
+    ingredientsText: string;
+    calories: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    fiberG: number;
+    confidence?: number;
+  } | null>(null);
+  const [isSavingEntry, setIsSavingEntry] = useState(false);
+
+  // Exercise & Weight & Targets form state
+  const [exerciseNameInput, setExerciseNameInput] = useState("");
+  const [exerciseCaloriesInput, setExerciseCaloriesInput] = useState("250");
+  const [exerciseDurationInput, setExerciseDurationInput] = useState("30");
+  const [exerciseNotesInput, setExerciseNotesInput] = useState("");
+  const [weightKgInput, setWeightKgInput] = useState(() => String(user?.weight || 75));
+  const [weightNotesInput, setWeightNotesInput] = useState("");
+
+  // Derived active targets from user.nutritionProfile or calculator
+  const activeProfile: NutritionProfile = useMemo(() => {
+    if (user?.nutritionProfile && user.nutritionProfile.calorieTarget > 0) {
+      return user.nutritionProfile;
+    }
+    return recalculateNutritionProfileForUser(user || {});
+  }, [user]);
+
+  const [targetForm, setTargetForm] = useState<{
+    goal: NutritionGoalKey;
+    calorieTarget: string;
+    proteinTargetG: string;
+    carbsTargetG: string;
+    fatTargetG: string;
+    waterTargetGlasses: string;
+  }>(() => ({
+    goal: activeProfile.goal,
+    calorieTarget: String(activeProfile.calorieTarget),
+    proteinTargetG: String(activeProfile.proteinTargetG),
+    carbsTargetG: String(activeProfile.carbsTargetG),
+    fatTargetG: String(activeProfile.fatTargetG),
+    waterTargetGlasses: String(activeProfile.waterTargetGlasses)
+  }));
+
+  useEffect(() => {
+    setTargetForm({
+      goal: activeProfile.goal,
+      calorieTarget: String(activeProfile.calorieTarget),
+      proteinTargetG: String(activeProfile.proteinTargetG),
+      carbsTargetG: String(activeProfile.carbsTargetG),
+      fatTargetG: String(activeProfile.fatTargetG),
+      waterTargetGlasses: String(activeProfile.waterTargetGlasses)
+    });
+  }, [activeProfile]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 3500);
+  }, []);
+
+  // Load 45 days of entries so Home, Streak, and Charts stay fast & warm
+  const refreshRangeEntries = useCallback(async () => {
+    setIsLoadingEntries(true);
+    const start = addDaysToDateKey(chartsWeekStart, -28);
+    const end = addDaysToDateKey(todayKey, 7);
+    const res = await loadNutritionEntriesRange(uid, start, end, 250);
+    setRangeEntries(res.entries);
+    if (res.syncWarning) setSyncWarning(res.syncWarning);
+    setIsLoadingEntries(false);
+  }, [uid, chartsWeekStart, todayKey]);
+
+  useEffect(() => {
+    void refreshRangeEntries();
+  }, [refreshRangeEntries]);
+
+  const loadDiaryFirstPage = useCallback(async () => {
+    setIsLoadingDiary(true);
+    const res = await loadNutritionDiaryPage(uid, 10, null);
+    setDiaryEntries(res.entries);
+    setDiaryCursor(res.lastDoc);
+    setDiaryHasMore(res.hasMore);
+    if (res.syncWarning) setSyncWarning(res.syncWarning);
+    setIsLoadingDiary(false);
+  }, [uid]);
+
+  useEffect(() => {
+    if (subTab === "diary") {
+      void loadDiaryFirstPage();
+    }
+  }, [subTab, loadDiaryFirstPage]);
+
+  const handleLoadMoreDiary = async () => {
+    if (!diaryHasMore || isLoadingDiary) return;
+    setIsLoadingDiary(true);
+    const res = await loadNutritionDiaryPage(uid, 10, diaryCursor);
+    setDiaryEntries((prev) => {
+      const map = new Map(prev.map((e) => [e.id, e]));
+      res.entries.forEach((e) => map.set(e.id, e));
+      return Array.from(map.values());
+    });
+    setDiaryCursor(res.lastDoc);
+    setDiaryHasMore(res.hasMore);
+    setIsLoadingDiary(false);
+  };
+
+  // Day entries & aggregates
+  const dayEntries = useMemo(
+    () => rangeEntries.filter((e) => e.date === selectedDate),
+    [rangeEntries, selectedDate]
+  );
+
+  const dayTotals = useMemo(() => {
+    let foodCalories = 0;
+    let proteinG = 0;
+    let carbsG = 0;
+    let fatG = 0;
+    let activeCalories = 0;
+    let waterGlasses = 0;
+    let latestWeight: NutritionEntry | null = null;
+    const foodsBySlot: Record<MealSlot, NutritionEntry[]> = {
+      Breakfast: [],
+      Lunch: [],
+      Dinner: [],
+      Snack: []
+    };
+    const exercises: NutritionEntry[] = [];
+
+    for (const e of dayEntries) {
+      if (e.type === "food") {
+        foodCalories += Number(e.calories) || 0;
+        proteinG += Number(e.proteinG) || 0;
+        carbsG += Number(e.carbsG) || 0;
+        fatG += Number(e.fatG) || 0;
+        const slot = MEAL_SLOTS.includes(e.mealSlot as MealSlot)
+          ? (e.mealSlot as MealSlot)
+          : "Snack";
+        foodsBySlot[slot].push(e);
+      } else if (e.type === "exercise") {
+        activeCalories += Number(e.calories) || 0;
+        exercises.push(e);
+      } else if (e.type === "water") {
+        waterGlasses += Number(e.waterGlasses) || 0;
+      } else if (e.type === "weight") {
+        if (!latestWeight || (e.createdAt || "") > (latestWeight.createdAt || "")) {
+          latestWeight = e;
+        }
+      }
+    }
+
+    const netCalories = deductActive ? Math.max(0, foodCalories - activeCalories) : foodCalories;
+    const effectiveGoal = deductActive
+      ? activeProfile.calorieTarget + activeCalories
+      : activeProfile.calorieTarget;
+    const remainingCalories = Math.max(0, activeProfile.calorieTarget - netCalories);
+
+    return {
+      foodCalories,
+      proteinG,
+      carbsG,
+      fatG,
+      activeCalories,
+      waterGlasses: Math.max(0, waterGlasses),
+      latestWeight,
+      foodsBySlot,
+      exercises,
+      netCalories,
+      effectiveGoal,
+      remainingCalories
+    };
+  }, [dayEntries, deductActive, activeProfile.calorieTarget]);
+
+  const streakDays = useMemo(() => computeLoggingStreak(rangeEntries, todayKey), [rangeEntries, todayKey]);
+
+  // 7-Day Week strip for Home
+  const homeWeekDates = useMemo(() => {
+    const mon = getWeekStartMonday(selectedDate);
+    return Array.from({ length: 7 }, (_, i) => addDaysToDateKey(mon, i));
+  }, [selectedDate]);
+
+  const loggedDateSet = useMemo(() => {
+    const s = new Set<string>();
+    rangeEntries.forEach((e) => {
+      if (e.type === "food" || e.type === "water" || e.type === "exercise") s.add(e.date);
+    });
+    return s;
+  }, [rangeEntries]);
+
+  // Rear Camera Management (strictly hides floating chat edge tab via setCameraActive)
+  const stopMealCameraStream = useCallback(() => {
+    if (mealStreamRef.current) {
+      mealStreamRef.current.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {}
+      });
+      mealStreamRef.current = null;
+    }
+    if (mealVideoRef.current) {
+      mealVideoRef.current.srcObject = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    setCameraActive(showFoodCameraFlow);
+    if (!showFoodCameraFlow) {
+      stopMealCameraStream();
+      return () => setCameraActive(false);
+    }
+    if (capturedPhoto || mealDraft) {
+      stopMealCameraStream();
+      return () => setCameraActive(false);
+    }
+
+    let cancelled = false;
+    const startRearCam = async () => {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        setCameraStreamError("Live camera unavailable here. Choose or snap a photo below.");
+        return;
+      }
+      setIsStartingMealCam(true);
+      setCameraStreamError("");
+      stopMealCameraStream();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        mealStreamRef.current = stream;
+        if (mealVideoRef.current) {
+          mealVideoRef.current.srcObject = stream;
+          await mealVideoRef.current.play().catch(() => {});
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setCameraStreamError(
+            err?.name === "NotAllowedError"
+              ? "Camera permission denied. Use Device Camera / Photo Picker below."
+              : "Rear camera unavailable. Use Device Camera / Photo Picker below."
+          );
+        }
+      } finally {
+        if (!cancelled) setIsStartingMealCam(false);
+      }
+    };
+
+    void startRearCam();
+    return () => {
+      cancelled = true;
+      stopMealCameraStream();
+      setCameraActive(false);
+    };
+  }, [showFoodCameraFlow, capturedPhoto, mealDraft, stopMealCameraStream]);
+
+  const openFoodCamera = (slot: MealSlot = "Lunch") => {
+    setShowAddMenu(false);
+    setCameraDefaultSlot(slot);
+    setMealSlotInput(slot);
+    setCapturedPhoto(null);
+    setMealDraft(null);
+    setMealNotesInput("");
+    setMealAnalyzeNotice("");
+    setCameraStreamError("");
+    setShowFoodCameraFlow(true);
+  };
+
+  const handleCaptureVideoMeal = async () => {
+    const vid = mealVideoRef.current;
+    if (!vid || vid.videoWidth <= 0) return;
+    try {
+      const resized = await resizeImageToJpegBase64(vid, 720, 150 * 1024);
+      stopMealCameraStream();
+      setCapturedPhoto({
+        dataUrl: resized.dataUrl,
+        base64: resized.base64,
+        byteLength: resized.byteLength
+      });
+    } catch (err: any) {
+      setCameraStreamError(err?.message || "Could not capture meal photo.");
+    }
+  };
+
+  const handleMealFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const resized = await resizeImageToJpegBase64(file, 720, 150 * 1024);
+      stopMealCameraStream();
+      setCameraStreamError("");
+      setCapturedPhoto({
+        dataUrl: resized.dataUrl,
+        base64: resized.base64,
+        byteLength: resized.byteLength
+      });
+    } catch (err: any) {
+      setCameraStreamError(err?.message || "Failed to process selected meal image.");
+    }
+  };
+
+  const handleAnalyzeAndPrepareSave = async () => {
+    setIsAnalyzingMeal(true);
+    setMealAnalyzeNotice("");
+
+    const res = await analyzeMealPhotoWithServer({
+      imageBase64: capturedPhoto?.base64 || "",
+      notes: mealNotesInput.trim()
+    });
+
+    if (res.ok && res.result) {
+      setMealDraft({
+        mealName: res.result.mealName || "Logged Meal",
+        ingredientsText: (res.result.ingredients || []).join(", "),
+        calories: res.result.calories || 0,
+        proteinG: res.result.proteinG || 0,
+        carbsG: res.result.carbsG || 0,
+        fatG: res.result.fatG || 0,
+        fiberG: res.result.fiberG || 0,
+        confidence: res.result.confidence
+      });
+    } else {
+      setMealAnalyzeNotice(
+        res.error || "Manual mode: verify meal name and enter calories & macros below."
+      );
+      setMealDraft({
+        mealName: mealNotesInput.trim().slice(0, 60) || `${mealSlotInput} Meal`,
+        ingredientsText: "",
+        calories: 450,
+        proteinG: 28,
+        carbsG: 45,
+        fatG: 14,
+        fiberG: 6
+      });
+    }
+    setIsAnalyzingMeal(false);
+  };
+
+  const handleConfirmSaveMeal = async () => {
+    if (!mealDraft) return;
+    setIsSavingEntry(true);
+    const ingredients = mealDraft.ingredientsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 15);
+
+    const saved = await saveNutritionEntry(uid, {
+      type: "food",
+      date: selectedDate,
+      mealSlot: mealSlotInput,
+      mealName: mealDraft.mealName.trim() || `${mealSlotInput} Meal`,
+      ingredients,
+      calories: Math.max(0, Math.round(Number(mealDraft.calories) || 0)),
+      proteinG: Math.max(0, Math.round(Number(mealDraft.proteinG) || 0)),
+      carbsG: Math.max(0, Math.round(Number(mealDraft.carbsG) || 0)),
+      fatG: Math.max(0, Math.round(Number(mealDraft.fatG) || 0)),
+      fiberG: Math.max(0, Math.round(Number(mealDraft.fiberG) || 0)),
+      photoDataUrl: capturedPhoto?.dataUrl,
+      confidence: mealDraft.confidence,
+      notes: mealNotesInput.trim() || undefined
+    });
+
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    if (subTab === "diary") {
+      setDiaryEntries((prev) => [saved.entry, ...prev]);
+    }
+    setIsSavingEntry(false);
+    setShowFoodCameraFlow(false);
+    setCapturedPhoto(null);
+    setMealDraft(null);
+    showToast(`Saved "${saved.entry.mealName}" (${saved.entry.calories} kcal)`);
+  };
+
+  const handleAdjustWater = async (deltaGlasses: number) => {
+    if (deltaGlasses < 0 && dayTotals.waterGlasses <= 0) return;
+    const saved = await saveNutritionEntry(uid, {
+      type: "water",
+      date: selectedDate,
+      waterGlasses: deltaGlasses,
+      waterMl: deltaGlasses * 250
+    });
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    showToast(deltaGlasses > 0 ? `+${deltaGlasses * 250} ml water logged` : "Removed 250 ml glass");
+  };
+
+  const handleSaveExercise = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingEntry(true);
+    const cal = Math.max(0, Math.round(Number(exerciseCaloriesInput) || 0));
+    const dur = Math.max(0, Math.round(Number(exerciseDurationInput) || 0));
+    const saved = await saveNutritionEntry(uid, {
+      type: "exercise",
+      date: selectedDate,
+      exerciseName: exerciseNameInput.trim() || "Training Session",
+      calories: cal,
+      durationMin: dur,
+      notes: exerciseNotesInput.trim() || undefined
+    });
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    setIsSavingEntry(false);
+    setShowExerciseModal(false);
+    setExerciseNameInput("");
+    setExerciseNotesInput("");
+    showToast(`Logged ${cal} kcal active burn`);
+  };
+
+  const handleSaveWeight = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const w = Math.round((Number(weightKgInput) || 0) * 10) / 10;
+    if (w < 30 || w > 250) return;
+    setIsSavingEntry(true);
+    const saved = await saveNutritionEntry(uid, {
+      type: "weight",
+      date: selectedDate,
+      weightKg: w,
+      notes: weightNotesInput.trim() || undefined
+    });
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    if (addWeightLogAction && user) {
+      await addWeightLogAction(w).catch(() => {});
+    }
+    setIsSavingEntry(false);
+    setShowWeightModal(false);
+    setWeightNotesInput("");
+    showToast(`Weight updated to ${w} kg & targets recalibrated`);
+  };
+
+  const handleSaveTargets = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextProfile: NutritionProfile = {
+      ...activeProfile,
+      goal: targetForm.goal,
+      calorieTarget: Math.max(1000, Math.min(8000, Math.round(Number(targetForm.calorieTarget) || 2000))),
+      proteinTargetG: Math.max(30, Math.min(500, Math.round(Number(targetForm.proteinTargetG) || 120))),
+      carbsTargetG: Math.max(30, Math.min(800, Math.round(Number(targetForm.carbsTargetG) || 200))),
+      fatTargetG: Math.max(20, Math.min(300, Math.round(Number(targetForm.fatTargetG) || 60))),
+      waterTargetGlasses: Math.max(4, Math.min(24, Math.round(Number(targetForm.waterTargetGlasses) || 8))),
+      waterTargetMl: Math.max(4, Math.min(24, Math.round(Number(targetForm.waterTargetGlasses) || 8))) * 250,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (user && updateProfileDetails) {
+      await updateProfileDetails({ nutritionProfile: nextProfile }).catch(() => {});
+    }
+    await saveNutritionEntry(uid, {
+      type: "targets",
+      date: todayKey,
+      goal: nextProfile.goal,
+      calorieTarget: nextProfile.calorieTarget,
+      proteinTargetG: nextProfile.proteinTargetG,
+      carbsTargetG: nextProfile.carbsTargetG,
+      fatTargetG: nextProfile.fatTargetG,
+      waterTargetGlasses: nextProfile.waterTargetGlasses
+    });
+    setShowTargetsModal(false);
+    showToast("Daily nutrition targets updated");
+  };
+
+  const handleUpdateEditedEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEntry) return;
+    setIsSavingEntry(true);
+    const res = await updateNutritionEntry(uid, editingEntry);
+    setRangeEntries((prev) => prev.map((item) => (item.id === res.entry.id ? res.entry : item)));
+    setDiaryEntries((prev) => prev.map((item) => (item.id === res.entry.id ? res.entry : item)));
+    setIsSavingEntry(false);
+    setEditingEntry(null);
+    showToast("Entry updated");
+  };
+
+  const handleDeleteEntry = async (entryId: string) => {
+    await deleteNutritionEntry(uid, entryId);
+    setRangeEntries((prev) => prev.filter((item) => item.id !== entryId));
+    setDiaryEntries((prev) => prev.filter((item) => item.id !== entryId));
+    if (editingEntry?.id === entryId) setEditingEntry(null);
+    showToast("Entry removed");
+  };
+
+  // Charts weekly summary computation
+  const weeklyChartData = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const dateKey = addDaysToDateKey(chartsWeekStart, i);
+      const entries = rangeEntries.filter((e) => e.date === dateKey);
+      let proteinG = 0;
+      let carbsG = 0;
+      let fatG = 0;
+      let foodCalories = 0;
+      let activeCalories = 0;
+      entries.forEach((e) => {
+        if (e.type === "food") {
+          proteinG += Number(e.proteinG) || 0;
+          carbsG += Number(e.carbsG) || 0;
+          fatG += Number(e.fatG) || 0;
+          foodCalories += Number(e.calories) || 0;
+        } else if (e.type === "exercise") {
+          activeCalories += Number(e.calories) || 0;
+        }
+      });
+
+      const netFoodKcal = deductActive ? Math.max(0, foodCalories - activeCalories) : foodCalories;
+      const pKcal = proteinG * 4;
+      const cKcal = carbsG * 4;
+      const fKcal = fatG * 9;
+      const macroSum = pKcal + cKcal + fKcal;
+      const totalDisplayKcal = macroSum > 0 ? (deductActive ? netFoodKcal : Math.max(foodCalories, macroSum)) : netFoodKcal;
+
+      // Scale segments proportionally if calorie total differs slightly from 4/4/9 sum
+      const ratio = macroSum > 0 ? totalDisplayKcal / macroSum : 0;
+      return {
+        label: WEEKDAY_LABELS[i],
+        dateKey,
+        hasData: foodCalories > 0,
+        totalKcal: Math.round(totalDisplayKcal),
+        pKcal: Math.round(pKcal * ratio),
+        cKcal: Math.round(cKcal * ratio),
+        fKcal: Math.round(fKcal * ratio)
+      };
+    });
+
+    const loggedDays = days.filter((d) => d.hasData);
+    const daysLoggedCount = loggedDays.length;
+    const avgKcal =
+      daysLoggedCount > 0
+        ? Math.round(loggedDays.reduce((acc, d) => acc + d.totalKcal, 0) / daysLoggedCount)
+        : 0;
+    const avgPKcal =
+      daysLoggedCount > 0
+        ? Math.round(loggedDays.reduce((acc, d) => acc + d.pKcal, 0) / daysLoggedCount)
+        : 0;
+    const avgCKcal =
+      daysLoggedCount > 0
+        ? Math.round(loggedDays.reduce((acc, d) => acc + d.cKcal, 0) / daysLoggedCount)
+        : 0;
+    const avgFKcal =
+      daysLoggedCount > 0
+        ? Math.round(loggedDays.reduce((acc, d) => acc + d.fKcal, 0) / daysLoggedCount)
+        : 0;
+
+    const maxScale = Math.max(
+      activeProfile.calorieTarget * 1.15,
+      ...days.map((d) => d.totalKcal),
+      avgKcal,
+      1500
+    );
+
+    const weekEnd = addDaysToDateKey(chartsWeekStart, 6);
+    const startLabel = new Date(chartsWeekStart + "T12:00:00").toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric"
+    });
+    const endLabel = new Date(weekEnd + "T12:00:00").toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric"
+    });
+
+    return {
+      days,
+      daysLoggedCount,
+      avgKcal,
+      avgPKcal,
+      avgCKcal,
+      avgFKcal,
+      maxScale,
+      rangeLabel: `${startLabel} – ${endLabel}`
+    };
+  }, [chartsWeekStart, rangeEntries, deductActive, activeProfile.calorieTarget]);
+
+  // Grouped diary entries by date
+  const groupedDiary = useMemo(() => {
+    const map = new Map<string, NutritionEntry[]>();
+    diaryEntries
+      .filter((e) => e.type !== "targets")
+      .forEach((e) => {
+        const list = map.get(e.date) || [];
+        list.push(e);
+        map.set(e.date, list);
+      });
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [diaryEntries]);
+
+  // =========================================================================
+  // PRESERVED LEGACY NUTRITION CALCULATORS & AFRICAN/INTL MEAL PLANNER SUITE
+  // =========================================================================
   const [activeCategory, setActiveCategory] = useState<"Breakfast" | "Lunch" | "Dinner" | "Snack">("Breakfast");
   const [selectedMeals, setSelectedMeals] = useState<Record<string, SeedMeal>>({});
-  const [customCalorieInput, setCustomCalorieInput] = useState("");
-  const [successToast, setSuccessToast] = useState("");
-
-  // AI Calorie Calculator & Snapshot Analyzer States
   const [analyzerText, setAnalyzerText] = useState("");
   const [analyzerImage, setAnalyzerImage] = useState<{ data: string; mimeType: string } | null>(null);
   const [analyzerImageName, setAnalyzerImageName] = useState("");
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isAnalyzingLegacy, setIsAnalyzingLegacy] = useState(false);
   const [analyzerResult, setAnalyzerResult] = useState<any | null>(null);
   const [analyzerError, setAnalyzerError] = useState("");
-  const [showFoodCameraModal, setShowFoodCameraModal] = useState(false);
-
-  // AI Daily Meal Planner States
+  const [showLegacyCameraModal, setShowLegacyCameraModal] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState<"loss fat" | "gain muscles" | "build muscles">("loss fat");
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
   const [generatedPlanText, setGeneratedPlanText] = useState<string | null>(null);
   const [plannerError, setPlannerError] = useState("");
 
-  // Convert & compress uploaded image file to base64 (supports high-res mobile camera photos up to 35MB)
-  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const mealDatabase: SeedMeal[] = useMemo(
+    () => [
+      {
+        name: "High-Protein Oatmeal & Sliced Banana",
+        type: "Breakfast",
+        calories: 390,
+        protein: 24,
+        carbs: 58,
+        fat: 6,
+        fiber: 9,
+        sugar: 12,
+        serving: "1 Bowl",
+        ingredients: ["1 cup Rolled Oats", "1 scoop Whey Isolate or Pea Protein", "1/2 medium Banana", "1 tbsp Chia seeds"]
+      },
+      {
+        name: "Akara (Bean Cakes) & Egg White Scramble",
+        type: "Breakfast",
+        calories: 420,
+        protein: 28,
+        carbs: 40,
+        fat: 12,
+        fiber: 8,
+        sugar: 3,
+        serving: "3 pieces of Akara + 3 scrambled whites",
+        ingredients: ["Ewa Oloyin (Honey beans) pureed", "3 large Egg whites + 1 whole egg", "Minced habaneros & onions", "1 tsp Light vegetable oil"]
+      },
+      {
+        name: "Steamed Moi Moi & Custard Fit",
+        type: "Breakfast",
+        calories: 360,
+        protein: 20,
+        carbs: 48,
+        fat: 7,
+        fiber: 6,
+        sugar: 4,
+        serving: "1 large Leaf wrap of Moi Moi + light custard cup",
+        ingredients: ["Beans hull removed", "Ground bell peppers", "1 boiled egg inside wrap", "Steamed leaves anchor"]
+      },
+      {
+        name: "Jollof Rice with Charbroiled Chicken Breast",
+        type: "Lunch",
+        calories: 630,
+        protein: 48,
+        carbs: 72,
+        fat: 14,
+        fiber: 4,
+        sugar: 5,
+        serving: "250g Jollof Rice + 180g skinless Chicken Breast",
+        ingredients: ["Basmati Parboiled Rice", "Blended Tomatoes, Red Tatashe, and onions", "Grilled chicken breast with garlic rub", "Baked sweet plantain slices (2 pcs)"]
+      },
+      {
+        name: "Masan Gida Brown Rice & Grilled Tilapia",
+        type: "Lunch",
+        calories: 540,
+        protein: 42,
+        carbs: 64,
+        fat: 10,
+        fiber: 7,
+        sugar: 2,
+        serving: "200g Brown rice + 150g Fresh Tilapia fillet",
+        ingredients: ["Whole grain brown local rice", "Lime-infused Tilapia fish baked", "Steamed spinach leaves with red onions"]
+      },
+      {
+        name: "Honey Sweet Potatoes & Ground Turkey",
+        type: "Lunch",
+        calories: 580,
+        protein: 40,
+        carbs: 68,
+        fat: 12,
+        fiber: 8,
+        sugar: 9,
+        serving: "250g Roasted Sweet Potato cuboids + 150g Turkey",
+        ingredients: ["Organic local sweet potatoes", "93% Lean ground Turkey stir-fry", "Bell pepper garnishing"]
+      },
+      {
+        name: "Egusi Soup with Oat swallow & Grilled Catfish",
+        type: "Dinner",
+        calories: 680,
+        protein: 45,
+        carbs: 55,
+        fat: 22,
+        fiber: 9,
+        sugar: 3,
+        serving: "1 cup Egusi + 1 medium ball Oat swallow + catfish slice",
+        ingredients: ["Melon seeds grounded", "Fresh fluted pumpkin greens", "Finely blended oat grain wrap", "Oven baked wild catfish"]
+      },
+      {
+        name: "Efo Riro (Rich Spinach Salad) & Baked Salmon",
+        type: "Dinner",
+        calories: 510,
+        protein: 44,
+        carbs: 22,
+        fat: 24,
+        fiber: 5,
+        sugar: 2,
+        serving: "1.5 cups Efo Riro + 150g Pink Salmon flake",
+        ingredients: ["Shoko or Tete wild spinach", "Iru (locust beans) aromatic", "Wild pink salmon baked under thyme and lemon", "Crayfish stock infusion"]
+      },
+      {
+        name: "Yam Porridge with Peppered Meat cubes",
+        type: "Dinner",
+        calories: 610,
+        protein: 38,
+        carbs: 78,
+        fat: 13,
+        fiber: 7,
+        sugar: 4,
+        serving: "200g Yam porridge + 3 Peppered Beef chunks",
+        ingredients: ["Puna white yam", "Palm oil seasoning reduction (1 tsp)", "Lean beef cubes pressure-cooked", "Green leaves garnish"]
+      },
+      {
+        name: "Garden Eggs & Peanut Butter Paste",
+        type: "Snack",
+        calories: 220,
+        protein: 8,
+        carbs: 18,
+        fat: 14,
+        fiber: 5,
+        sugar: 6,
+        serving: "2 native white garden eggs + 1.5 tbsp peanut spread",
+        ingredients: ["Raw garden eggs", "Salt-free organic peanut butter paste"]
+      },
+      {
+        name: "Plantain Chips & Roasted Cashews",
+        type: "Snack",
+        calories: 290,
+        protein: 6,
+        carbs: 32,
+        fat: 16,
+        fiber: 3,
+        sugar: 8,
+        serving: "1 Cup",
+        ingredients: ["Air-baked unripe green plantain chips", "Unsalted roasted cashew cores"]
+      },
+      {
+        name: "Whey Shake & Handful of Pawpaw (Papaya) cubes",
+        type: "Snack",
+        calories: 240,
+        protein: 26,
+        carbs: 28,
+        fat: 2,
+        fiber: 4,
+        sugar: 15,
+        serving: "1 Shaker",
+        ingredients: ["1 scoop Vanilla whey isolate", "Water or unsweetened almond milk", "100g Fresh Pawpaw wedges"]
+      }
+    ],
+    []
+  );
+
+  const filteredLegacyMeals = useMemo(
+    () => mealDatabase.filter((m) => m.type === activeCategory),
+    [mealDatabase, activeCategory]
+  );
+
+  const legacyTotals = useMemo(() => {
+    const vals = Object.values(selectedMeals) as SeedMeal[];
+    return {
+      calories: vals.reduce((a, m) => a + m.calories, 0),
+      protein: vals.reduce((a, m) => a + m.protein, 0),
+      carbs: vals.reduce((a, m) => a + m.carbs, 0),
+      fat: vals.reduce((a, m) => a + m.fat, 0)
+    };
+  }, [selectedMeals]);
+
+  const handleLegacyImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 35_000_000) {
@@ -58,73 +970,51 @@ export default function NutritionView() {
     setAnalyzerError("");
     try {
       const processed = await compressImageFile(file);
-      setAnalyzerImage({
-        data: processed.base64,
-        mimeType: processed.mimeType
-      });
+      setAnalyzerImage({ data: processed.base64, mimeType: processed.mimeType });
     } catch {
       setAnalyzerError("Failed to prepare the selected food image.");
     }
   };
 
-  const handleNativeFoodPhoto = async (mode: "camera" | "gallery") => {
+  const handleLegacyNativePhoto = async (mode: "camera" | "gallery") => {
     setAnalyzerError("");
     try {
       const captured = await captureNativePhoto(mode, "food_snap");
       if (!captured) return;
       setAnalyzerImageName(captured.fileName);
-      setAnalyzerImage({
-        data: captured.base64,
-        mimeType: captured.mimeType
-      });
+      setAnalyzerImage({ data: captured.base64, mimeType: captured.mimeType });
     } catch (err: any) {
       setAnalyzerError(err?.message || "Unable to access camera or photos.");
     }
   };
 
-  const handleAnalyzeFood = async () => {
+  const handleLegacyAnalyzeFood = async () => {
     if (!analyzerText && !analyzerImage) {
-      setAnalyzerError("Please describe your food or snap/upload an image of what you have!");
+      setAnalyzerError("Please describe your food or upload an image!");
       return;
     }
-    setIsAnalyzing(true);
+    setIsAnalyzingLegacy(true);
     setAnalyzerError("");
     setAnalyzerResult(null);
-
     try {
       const token = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
       const response = await fetch("/api/gemini/analyze-food", {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({
-          text: analyzerText,
-          image: analyzerImage,
-        }),
+        body: JSON.stringify({ text: analyzerText, image: analyzerImage })
       });
-      let data;
-      try {
-        data = await response.json();
-      } catch (e) {
-        data = { success: false, error: "Malformed server response" };
+      const data = await response.json().catch(() => ({ success: false }));
+      if (!response.ok || !data?.success || !data?.result) {
+        throw new Error(data?.error || `Server returned status ${response.status}`);
       }
-
-      if (!response.ok) {
-        throw new Error(data?.error || `Server returned status code ${response.status}`);
-      }
-
-      if (data.success && data.result) {
-        setAnalyzerResult(data.result);
-      } else {
-        setAnalyzerError(data.error || "Failed to analyze food calories accurately. Please try again.");
-      }
+      setAnalyzerResult(data.result);
     } catch (err: any) {
-      console.error(err);
-      setAnalyzerError(`Food Analysis Error: ${err.message || "Network error occurred during visual or text calibration."}`);
+      setAnalyzerError(err?.message || "Food Analysis failed.");
     } finally {
-      setIsAnalyzing(false);
+      setIsAnalyzingLegacy(false);
     }
   };
 
@@ -132,862 +1022,1761 @@ export default function NutritionView() {
     setIsGeneratingPlan(true);
     setPlannerError("");
     setGeneratedPlanText(null);
-
     try {
       const token = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
       const response = await fetch("/api/gemini/nutrition-planner", {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({ goal: selectedGoal }),
+        body: JSON.stringify({ goal: selectedGoal })
       });
-      
-      let data;
-      try {
-        data = await response.json();
-      } catch (e) {
-        data = { success: false, error: "Malformed server response" };
+      const data = await response.json().catch(() => ({ success: false }));
+      if (!response.ok || !data?.success || !data?.text) {
+        throw new Error(data?.error || `Server returned status ${response.status}`);
       }
-
-      if (!response.ok) {
-        throw new Error(data?.error || `Server returned status code ${response.status}`);
-      }
-
-      if (data.success && data.text) {
-        setGeneratedPlanText(data.text);
-      } else {
-        setPlannerError(data.error || "Could not retrieve plan from backend. Try again.");
-      }
+      setGeneratedPlanText(data.text);
     } catch (err: any) {
-      console.error(err);
-      setPlannerError(`AI Nutrition Planner Error: ${err.message || "Failed to connect to AI nutrition agent."}`);
+      setPlannerError(err?.message || "AI Nutrition Planner unavailable.");
     } finally {
       setIsGeneratingPlan(false);
     }
   };
 
-  const handleAddAnalyzedMealToSelection = () => {
-    if (!analyzerResult) return;
-    const { foodName, calories, protein, carbs, fat, fiber, sugar } = analyzerResult;
-    
-    const mealItem: SeedMeal = {
-      name: foodName,
-      type: "Snack",
-      calories: Number(calories) || 0,
-      protein: Number(protein) || 0,
-      carbs: Number(carbs) || 0,
-      fat: Number(fat) || 0,
-      fiber: Number(fiber) || 0,
-      sugar: Number(sugar) || 0,
-      serving: analyzerResult.serving || "Analyzed portion",
-      ingredients: ["Custom AI Analyzed Ingredient"],
-    };
-
-    setSelectedMeals(prev => ({
-      ...prev,
-      Snack: mealItem
-    }));
-
-    setSuccessToast(`Successfully added "${foodName}" to Snack calculations!`);
-    setTimeout(() => setSuccessToast(""), 4000);
-  };
-
-  // Miffln-St Jeor TDEE Math
-  const metrics = useMemo(() => {
-    // Falls back to safe averages if user hasn't finished onboarding or is guest
-    const weight = user?.weight || 78;
-    const height = user?.height || 176;
-    const age = user?.age || 26;
-    const isMale = user?.gender !== "Female";
-    const goal = user?.fitnessGoals || "Lose Weight";
-    const activity = user?.activityLevel || "Moderately Active";
-
-    // 1. Calculate Basal Metabolic Rate (BMR)
-    let bmr = 10 * weight + 6.25 * height - 5 * age;
-    if (isMale) {
-      bmr += 5;
-    } else {
-      bmr -= 161;
-    }
-
-    // 2. Activity Multiplier
-    let multiplier = 1.375;
-    if (activity.includes("Sedentary")) multiplier = 1.2;
-    else if (activity.includes("Light")) multiplier = 1.375;
-    else if (activity.includes("Moderat")) multiplier = 1.55;
-    else if (activity.includes("Very") || activity.includes("Super")) multiplier = 1.725;
-
-    const tdee = bmr * multiplier;
-
-    // 3. Goal Calorie Offset
-    let targetCalories = tdee;
-    if (goal.includes("Lose")) {
-      targetCalories -= 500;
-    } else if (goal.includes("Gain") || goal.includes("Muscle")) {
-      targetCalories += 350;
-    } else {
-      targetCalories -= 100; // recomposition slight deficit
-    }
-
-    const finalCalories = Math.round(targetCalories);
-
-    // 4. Macro Subdivisions
-    // Protein: 2g/kg bodyweight
-    const proteinGrams = Math.round(weight * 2.0);
-    const proteinKcal = proteinGrams * 4;
-
-    // Fat: 25% of target
-    const fatKcal = finalCalories * 0.25;
-    const fatGrams = Math.round(fatKcal / 9);
-
-    // Carbs: Remainder of target
-    const remainingKcal = finalCalories - proteinKcal - fatKcal;
-    const carbGrams = Math.round(Math.max(50, remainingKcal / 4));
-
-    return {
-      weight,
-      height,
-      age,
-      goal,
-      bmr: Math.round(bmr),
-      tdee: Math.round(tdee),
-      calories: finalCalories,
-      protein: proteinGrams,
-      carbs: carbGrams,
-      fat: fatGrams,
-    };
-  }, [user]);
-
-  // Actual macro databases focusing on elite West African and International bodybuilding items
-  const mealDatabase: SeedMeal[] = [
-    // BREAKFAST
-    {
-      name: "High-Protein Oatmeal & Sliced Banana",
-      type: "Breakfast",
-      calories: 390,
-      protein: 24,
-      carbs: 58,
-      fat: 6,
-      fiber: 9,
-      sugar: 12,
-      serving: "1 Bowl",
-      ingredients: ["1 cup Rolled Oats", "1 scoop Whey Isolate or Pea Protein", "1/2 medium Banana", "1 tbsp Chia seeds"]
-    },
-    {
-      name: "Akara (Bean Cakes) & Egg White Scramble",
-      type: "Breakfast",
-      calories: 420,
-      protein: 28,
-      carbs: 40,
-      fat: 12,
-      fiber: 8,
-      sugar: 3,
-      serving: "3 pieces of Akara + 3 scrambled whites",
-      ingredients: ["Ewa Oloyin (Honey beans) pureed", "3 large Egg whites + 1 whole egg", "Minced habanerros & onions", "1 tsp Light vegetable oil spraying"]
-    },
-    {
-      name: "Steamed Moi Moi & Custard Fit",
-      type: "Breakfast",
-      calories: 360,
-      protein: 20,
-      carbs: 48,
-      fat: 7,
-      fiber: 6,
-      sugar: 4,
-      serving: "1 large Leaf wrap of Moi Moi + light custard cup",
-      ingredients: ["Beans hull removed", "Ground bell peppers", "1 boiled egg inside wrap for protein peak", "Steamed leaves anchor"]
-    },
-
-    // LUNCH
-    {
-      name: "Jollof Rice with Charbroiled Chicken Breast",
-      type: "Lunch",
-      calories: 630,
-      protein: 48,
-      carbs: 72,
-      fat: 14,
-      fiber: 4,
-      sugar: 5,
-      serving: "250g Jollof Rice + 180g skinless Chicken Breast",
-      ingredients: ["Basmati Parboiled Rice", "Blended Tomatoes, Red Tatashe, and onions", "Grilled chicken breast with garlic rub", "Baked sweet plantain slices (2 pcs)"]
-    },
-    {
-      name: "Masan Gida Brown Rice & Grilled Tilapia",
-      type: "Lunch",
-      calories: 540,
-      protein: 42,
-      carbs: 64,
-      fat: 10,
-      fiber: 7,
-      sugar: 2,
-      serving: "200g Brown rice + 150g Fresh Tilapia fillet",
-      ingredients: ["Whole grain brown local rice", "Lime-infused Tilapia fish baked", "Steamed spinach leaves with red onions"]
-    },
-    {
-      name: "Honey Sweet Potatoes & Ground Turkey",
-      type: "Lunch",
-      calories: 580,
-      protein: 40,
-      carbs: 68,
-      fat: 12,
-      fiber: 8,
-      sugar: 9,
-      serving: "250g Roasted Sweet Potato cuboids + 150g Turkey paste",
-      ingredients: ["Organic local sweet potatoes", "93% Lean ground Turkey stir-fry", "Bell pepper garnishing"]
-    },
-
-    // DINNER
-    {
-      name: "Egusi Soup with Oat swallow & Grilled Catfish",
-      type: "Dinner",
-      calories: 680,
-      protein: 45,
-      carbs: 55,
-      fat: 22,
-      fiber: 9,
-      sugar: 3,
-      serving: "1 cup Egusi + 1 medium ball Oat swallow + catfish slice",
-      ingredients: ["Melon seeds grounded", "Fresh fluted pumpkin greens", "Finely blended oat grain wrap", "Oven baked wild catfish"]
-    },
-    {
-      name: "Efo Riro (Rich Spinach Salad) & Baked Salmon",
-      type: "Dinner",
-      calories: 510,
-      protein: 44,
-      carbs: 22,
-      fat: 24,
-      fiber: 5,
-      sugar: 2,
-      serving: "1.5 cups Efo Riro + 150g Pink Salmon flake",
-      ingredients: ["Shoko or Tete wild spinach", "Iru (locust beans) aromatic", "Wild pink salmon baked under thyme and lemon", "Crayfish stock infusion"]
-    },
-    {
-      name: "Yam Porridge with Peppered Meat cubes",
-      type: "Dinner",
-      calories: 610,
-      protein: 38,
-      carbs: 78,
-      fat: 13,
-      fiber: 7,
-      sugar: 4,
-      serving: "200g Yam porridge + 3 Peppered Beef chunks",
-      ingredients: ["Puna white yam", "Palm oil seasoning reduction (1 tsp)", "Lean beef cubes pressure-cooked", "Green leaves garnish"]
-    },
-
-    // SNACKS
-    {
-      name: "Garden Eggs & Peanut Butter Paste",
-      type: "Snack",
-      calories: 220,
-      protein: 8,
-      carbs: 18,
-      fat: 14,
-      fiber: 5,
-      sugar: 6,
-      serving: "2 native white garden eggs + 1.5 tbsp peanut spread",
-      ingredients: ["Raw garden eggs", "Salt-free organic peanut butter paste"]
-    },
-    {
-      name: "Plantain Chips & Roasted Cashews",
-      type: "Snack",
-      calories: 290,
-      protein: 6,
-      carbs: 32,
-      fat: 16,
-      fiber: 3,
-      sugar: 8,
-      serving: "1 Cup",
-      ingredients: ["Air-baked unripe green plantain chips", "Unsalted roasted cashew cores"]
-    },
-    {
-      name: "Whey Shake & Handful of Pawpaw (Papaya) cubes",
-      type: "Snack",
-      calories: 240,
-      protein: 26,
-      carbs: 28,
-      fat: 2,
-      fiber: 4,
-      sugar: 15,
-      serving: "1 Shaker",
-      ingredients: ["1 scoop Vanilla whey isolate", "Water or unsweetened almond milk", "100g Fresh Pawpaw wedges"]
-    }
-  ];
-
-  const filteredMeals = useMemo(() => {
-    return mealDatabase.filter(m => m.type === activeCategory);
-  }, [activeCategory]);
-
-  // Log summary
-  const currentSelectionsLog = useMemo(() => {
-    const values = Object.values(selectedMeals) as SeedMeal[];
-    const sumCal = values.reduce((acc, current) => acc + current.calories, 0);
-    const sumProt = values.reduce((acc, current) => acc + current.protein, 0);
-    const sumCarbs = values.reduce((acc, current) => acc + current.carbs, 0);
-    const sumFat = values.reduce((acc, current) => acc + current.fat, 0);
-
-
-    return {
-      calories: sumCal,
-      protein: sumProt,
-      carbs: sumCarbs,
-      fat: sumFat
-    };
-  }, [selectedMeals]);
-
-  const handleSelectMeal = (meal: SeedMeal) => {
-    setSelectedMeals(prev => {
-      const next = { ...prev };
-      if (next[meal.type]?.name === meal.name) {
-        delete next[meal.type]; // Toggle off
-      } else {
-        next[meal.type] = meal;
-      }
-      return next;
+  const handleLogLegacyMealToDiary = async (meal: SeedMeal) => {
+    const saved = await saveNutritionEntry(uid, {
+      type: "food",
+      date: selectedDate,
+      mealSlot: meal.type,
+      mealName: meal.name,
+      ingredients: meal.ingredients.slice(0, 12),
+      calories: meal.calories,
+      proteinG: meal.protein,
+      carbsG: meal.carbs,
+      fatG: meal.fat,
+      fiberG: meal.fiber
     });
-  };
-
-  const handleApplyDiet = () => {
-    setSuccessToast("Personalized diet routine locked directly to active calorie targets!");
-    setTimeout(() => {
-      setSuccessToast("");
-    }, 4000);
-  };
-
-  const handleResetMeals = () => {
-    setSelectedMeals({});
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    showToast(`Logged "${meal.name}" to ${meal.type}`);
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 animate-fade-in w-full max-w-full overflow-x-hidden">
-      
-      {/* HEADER INDEX CARDS */}
-      <PageHero
-        title="African & International Macro Hub"
-        subtitle="Nutrition Calibration Engine"
-        description="Real BMR algorithms calibrated to dietary preferences, African foods (Egusi, Jollof, Akara, Fufu, Plantains), and healthy macro subdivisions. Fully customized daily nutrition targets."
-        imageUrl="https://ntfb.org/wp-content/uploads/2024/11/meal-prepping.jpg"
-        category="MACRONUTRIENT BALANCE"
-      />
-
-      {successToast && (
-        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-400 animate-pulse flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          {successToast}
-        </div>
-      )}
-
-      {/* 🚀 AI CO-PILOT: SNAP CALORIE RECOGNIZER & PLANNER ROW */}
-      <div className="grid md:grid-cols-2 gap-6 md:gap-8 w-full max-w-full min-w-0">
-        
-        {/* CARD A: REAL-TIME CALORIE CALCULATOR & IMAGE SNAPPING */}
-        <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm space-y-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[9px] font-bold text-[#E53935] font-mono uppercase tracking-widest bg-[#E53935]/10 dark:bg-[#E53935]/15 border border-[#E53935]/30 px-2.5 py-1 rounded-full">
-                SNAP & LOG
-              </span>
-              <span className="text-[10px] text-[#8A6D12] dark:text-[#D4AF37] font-mono font-bold">ACCURATE MULTIMODAL AI</span>
+    <div className="min-h-screen bg-[#050505] text-white pb-28">
+      <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 space-y-4">
+        <AppPageHeader
+          title="Nutrition"
+          rightSlot={
+            <div className="flex items-center gap-2">
+              {streakDays > 0 && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E10600]/15 border border-[#E10600]/40 text-[#FF6B6B] text-[11px] font-bold">
+                  <Flame className="w-3.5 h-3.5 text-[#E10600]" />
+                  {streakDays}d
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowTargetsModal(true)}
+                className="min-h-[36px] px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E10600]" />
+                <span>Targets</span>
+              </button>
             </div>
-            
-            <h2 className="text-lg font-black text-[#171717] dark:text-white mt-4 flex items-center gap-2">
-              <Camera className="w-5 h-5 text-[#E53935]" />
-              AI Food Snap & Calorie Analyzer
-            </h2>
-            <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 leading-relaxed">
-              Describe what you ate or upload/drag a snap image of your food, and our AI will calculate accurate proteins, carbs, fats, and fiber in real-time.
-            </p>
+          }
+        />
 
-            {/* Input field */}
-            <div className="mt-5 space-y-3">
-              <div>
-                <label className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider block mb-1.5">Describe what you ate</label>
-                <input
-                  type="text"
-                  value={analyzerText}
-                  onChange={(e) => setAnalyzerText(e.target.value)}
-                  placeholder="e.g., 2 slices of whole wheat toast with sliced avocado and 2 fried eggs"
-                  className="w-full min-h-[44px] text-xs px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-white placeholder:text-[#737373] dark:placeholder:text-neutral-500 focus:outline-none focus:border-[#E53935]"
-                />
-              </div>
+        {toastMsg && (
+          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{toastMsg}</span>
+          </div>
+        )}
 
-              {/* Upload image slot */}
-              <div>
-                <label className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider block mb-1.5">Or Snap / Upload Food Image</label>
-                {isCapacitorNative() ? (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleNativeFoodPhoto("camera")}
-                        className="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#E53935] text-white text-[11px] font-bold cursor-pointer hover:bg-[#D32F2F] transition"
-                      >
-                        <Camera className="w-4 h-4 text-white" />
-                        Take Food Photo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleNativeFoodPhoto("gallery")}
-                        className="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 text-[11px] font-bold cursor-pointer hover:bg-[#ECECEC] dark:hover:bg-[#222229] transition"
-                      >
-                        <ImageIcon className="w-4 h-4 text-[#8A6D12] dark:text-[#D4AF37]" />
-                        Photo Library
-                      </button>
-                    </div>
-                    {analyzerImageName && (
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                        Selected: {analyzerImageName}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowFoodCameraModal(true)}
-                      className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer transition"
-                    >
-                      <Camera className="w-4 h-4 text-white" />
-                      <span>Use Camera (Snap Meal)</span>
-                    </button>
-                    <div className="relative border border-dashed border-[#D4D4D4] dark:border-neutral-700 rounded-xl p-4 text-center bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EFEFEF] dark:hover:bg-[#1E1E25] transition duration-150">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageChange}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                      />
-                      <div className="flex flex-col items-center justify-center gap-1">
-                        <UploadCloud className="w-6 h-6 text-[#555555] dark:text-neutral-400" />
-                        <span className="text-[11px] text-[#333333] dark:text-neutral-300 font-medium truncate max-w-[200px]">
-                          {analyzerImageName ? `Selected: ${analyzerImageName}` : "Click to upload or drag food photo"}
-                        </span>
-                        <span className="text-[9px] text-[#737373] dark:text-neutral-500">Auto-compressed • PNG, JPG, HEIC up to 35MB</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+        {syncWarning && (
+          <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300 flex items-center justify-between gap-2">
+            <span>{syncWarning}</span>
+            <button
+              type="button"
+              onClick={() => setSyncWarning("")}
+              className="text-amber-300/70 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
-            {analyzerError && (
-              <p className="text-[11px] text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 px-3 py-2 rounded-lg font-mono mt-3">
-                {analyzerError}
-              </p>
-            )}
-
-            {/* Results output if analyzed */}
-            {analyzerResult && (
-              <div className="mt-5 p-4 bg-[#F7F7F7] dark:bg-[#18181D] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 space-y-3 animate-fade-in text-xs">
-                <div className="flex justify-between items-center border-b border-[#E5E5E5] dark:border-neutral-800 pb-2">
-                  <span className="font-extrabold text-[#171717] dark:text-white font-mono uppercase">{analyzerResult.foodName}</span>
-                  <span className="text-emerald-700 dark:text-emerald-400 font-mono font-black text-sm">{analyzerResult.calories} kCal</span>
-                </div>
-                
-                <div className="grid grid-cols-3 gap-2 text-center text-[10px] font-mono">
-                  <div className="p-2 bg-white dark:bg-[#121216] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
-                    <div className="font-bold text-sky-600 dark:text-sky-400">{analyzerResult.protein}g</div>
-                    <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Protein</div>
-                  </div>
-                  <div className="p-2 bg-white dark:bg-[#121216] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
-                    <div className="font-bold text-[#8A6D12] dark:text-[#D4AF37]">{analyzerResult.carbs}g</div>
-                    <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Carbs</div>
-                  </div>
-                  <div className="p-2 bg-white dark:bg-[#121216] rounded-xl border border-[#E5E5E5] dark:border-neutral-800">
-                    <div className="font-bold text-emerald-700 dark:text-emerald-400">{analyzerResult.fat}g</div>
-                    <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Fat</div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-center text-[9px] font-mono text-[#555555] dark:text-neutral-400">
-                  <div>Fiber: <strong className="text-[#171717] dark:text-white">{analyzerResult.fiber}g</strong></div>
-                  <div>Sugar: <strong className="text-[#171717] dark:text-white">{analyzerResult.sugar}g</strong></div>
-                </div>
-
-                <div className="p-2.5 bg-[#D4AF37]/10 border border-[#D4AF37]/25 rounded-xl text-[10px] text-[#7A5E0B] dark:text-[#F4D06F] leading-relaxed">
-                  <strong>Serving:</strong> {analyzerResult.serving || "1 serving"}. {analyzerResult.explanation}
-                </div>
-
+        {/* ======================= TAB 1: HOME ======================= */}
+        {subTab === "home" && (
+          <div className="space-y-4">
+            {/* Week Strip */}
+            <div className="bg-[#111116] border border-white/10 rounded-2xl p-3">
+              <div className="flex items-center justify-between mb-2.5 px-1">
                 <button
                   type="button"
-                  onClick={handleAddAnalyzedMealToSelection}
-                  className="w-full min-h-[44px] py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[10px] font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-1 cursor-pointer"
+                  onClick={() => setSelectedDate(addDaysToDateKey(selectedDate, -7))}
+                  aria-label="Previous week"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
                 >
-                  <PlusCircle className="w-3.5 h-3.5" />
-                  Add to Selected Daily Menu
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="text-xs font-bold uppercase tracking-wider text-neutral-200 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#E10600]" />
+                  {formatShortDayHeader(selectedDate)}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(addDaysToDateKey(selectedDate, 7))}
+                  aria-label="Next week"
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            disabled={isAnalyzing}
-            onClick={handleAnalyzeFood}
-            className="w-full min-h-[44px] mt-6 py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-2xl text-xs font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-2 shadow disabled:opacity-50 cursor-pointer"
-          >
-            {isAnalyzing ? (
-              <>
-                <Sparkles className="w-4 h-4 animate-spin text-[#F4D06F]" />
-                Analyzing food macros...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 text-[#F4D06F]" />
-                Analyze food calories & macros
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* CARD B: PERSONALIZED AI DIET GENERATOR (FAT LOSS, MUSCLE, CUCUMBER PROTOCOL) */}
-        <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm space-y-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-400 font-mono uppercase tracking-widest bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-1 rounded-full">
-                AI PLANNER
-              </span>
-              <span className="text-[10px] text-[#8A6D12] dark:text-[#D4AF37] font-mono font-bold">NATURAL MEAL EXPERT</span>
+              <div className="grid grid-cols-7 gap-1">
+                {homeWeekDates.map((dKey, idx) => {
+                  const dayNum = Number(dKey.split("-")[2]);
+                  const isSel = dKey === selectedDate;
+                  const isToday = dKey === todayKey;
+                  const hasLog = loggedDateSet.has(dKey);
+                  return (
+                    <button
+                      key={dKey}
+                      type="button"
+                      onClick={() => setSelectedDate(dKey)}
+                      className={`py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                        isSel
+                          ? "bg-[#E10600] text-white shadow-lg shadow-[#E10600]/25"
+                          : isToday
+                            ? "bg-white/10 text-white border border-white/20"
+                            : "bg-white/[0.03] text-neutral-400 hover:bg-white/[0.07]"
+                      }`}
+                    >
+                      <span className="text-[10px] font-bold uppercase">{WEEKDAY_LABELS[idx]}</span>
+                      <span className="text-xs font-black tabular-nums">{dayNum}</span>
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          hasLog
+                            ? isSel
+                              ? "bg-white"
+                              : "bg-emerald-400"
+                            : "bg-transparent"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <h2 className="text-lg font-black text-[#171717] dark:text-white mt-4 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#D4AF37] animate-pulse" />
-              AI Daily Meal & Hydration Planner
-            </h2>
-            <p className="text-xs text-[#555555] dark:text-neutral-400 mt-1 leading-relaxed">
-              Get a customized daily whole-food meal plan, hydration guidelines, and cucumber & lemon detox instructions.
-            </p>
-
-            {/* Selector Goal Buttons */}
-            <div className="mt-5 space-y-3">
-              <label className="text-[10px] font-mono font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-wider block mb-1">Select your goal</label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
-                {[
-                  { key: "loss fat", label: "Loss Fat" },
-                  { key: "gain muscles", label: "Gain Muscle" },
-                  { key: "build muscles", label: "Build Muscle" },
-                ].map((item) => (
+            {/* Swipeable Semicircle Gauge Card (Calories / Macros / Water) */}
+            <div
+              className="bg-[#111116] border border-white/10 rounded-3xl p-5 select-none"
+              onTouchStart={(e) => {
+                touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (touchStartXRef.current === null) return;
+                const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+                const dx = endX - touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (Math.abs(dx) > 40) {
+                  setGaugeSlide((prev) =>
+                    dx < 0 ? (Math.min(2, prev + 1) as 0 | 1 | 2) : (Math.max(0, prev - 1) as 0 | 1 | 2)
+                  );
+                }
+              }}
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-widest text-neutral-300">
+                    {gaugeSlide === 0
+                      ? "Calories Overview"
+                      : gaugeSlide === 1
+                        ? "Macronutrients"
+                        : "Hydration Goal"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
                   <button
-                    key={item.key}
                     type="button"
-                    onClick={() => setSelectedGoal(item.key as any)}
-                    className={`min-h-[44px] py-2 px-1 rounded-xl text-[10px] font-bold tracking-wider uppercase border transition-all cursor-pointer ${
-                      selectedGoal === item.key
-                        ? "bg-[#E53935] border-[#E53935] text-white shadow-md shadow-[#E53935]/20"
-                        : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
-                    }`}
+                    onClick={() => setGaugeSlide((p) => (p === 0 ? 2 : ((p - 1) as 0 | 1 | 2)))}
+                    aria-label="Previous gauge"
+                    className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
                   >
-                    {item.label}
+                    <ChevronLeft className="w-4 h-4" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setGaugeSlide((p) => (p === 2 ? 0 : ((p + 1) as 0 | 1 | 2)))}
+                    aria-label="Next gauge"
+                    className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {gaugeSlide === 0 && (
+                <div className="space-y-4">
+                  <SemicircleGauge
+                    value={dayTotals.netCalories}
+                    max={activeProfile.calorieTarget}
+                    color={dayTotals.netCalories > activeProfile.calorieTarget ? "#F43F5E" : "#E10600"}
+                    centerLabel="Remaining"
+                    centerValue={`${dayTotals.remainingCalories}`}
+                    subLabel={`kcal of ${activeProfile.calorieTarget} goal`}
+                  />
+
+                  <div className="grid grid-cols-4 gap-2 pt-2 border-t border-white/10 text-center">
+                    <div className="p-2 rounded-xl bg-white/[0.03]">
+                      <div className="text-[10px] text-neutral-400 uppercase font-mono">Goal</div>
+                      <div className="text-sm font-black text-white tabular-nums mt-0.5">
+                        {activeProfile.calorieTarget}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white/[0.03]">
+                      <div className="text-[10px] text-neutral-400 uppercase font-mono">Food</div>
+                      <div className="text-sm font-black text-emerald-400 tabular-nums mt-0.5">
+                        {dayTotals.foodCalories}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white/[0.03]">
+                      <div className="text-[10px] text-neutral-400 uppercase font-mono">Active</div>
+                      <div className="text-sm font-black text-sky-400 tabular-nums mt-0.5">
+                        -{dayTotals.activeCalories}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDeductActive((v) => !v)}
+                      className={`p-2 rounded-xl border text-center transition cursor-pointer ${
+                        deductActive
+                          ? "bg-[#E10600]/15 border-[#E10600]/40 text-white"
+                          : "bg-white/[0.03] border-white/10 text-neutral-400"
+                      }`}
+                    >
+                      <div className="text-[10px] uppercase font-mono">Deducted</div>
+                      <div className="text-xs font-black mt-0.5">
+                        {deductActive ? "ON" : "OFF"}
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {gaugeSlide === 1 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-3">
+                    {[
+                      {
+                        label: "Protein",
+                        value: dayTotals.proteinG,
+                        target: activeProfile.proteinTargetG,
+                        color: "bg-emerald-500",
+                        text: "text-emerald-400"
+                      },
+                      {
+                        label: "Carbs",
+                        value: dayTotals.carbsG,
+                        target: activeProfile.carbsTargetG,
+                        color: "bg-amber-400",
+                        text: "text-amber-300"
+                      },
+                      {
+                        label: "Fat",
+                        value: dayTotals.fatG,
+                        target: activeProfile.fatTargetG,
+                        color: "bg-rose-500",
+                        text: "text-rose-400"
+                      }
+                    ].map((m) => {
+                      const pct = Math.min(100, Math.round((m.value / Math.max(1, m.target)) * 100));
+                      return (
+                        <div key={m.label} className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-bold">
+                            <span className={m.text}>{m.label}</span>
+                            <span className="text-neutral-400">{pct}%</span>
+                          </div>
+                          <div className="text-lg font-black text-white tabular-nums">
+                            {m.value}g{" "}
+                            <span className="text-xs font-normal text-neutral-400">/ {m.target}g</span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                            <div className={`h-full rounded-full ${m.color}`} style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="text-[11px] text-neutral-400 text-center">
+                    Target split calibrated from your bodyweight & {activeProfile.goal} goal
+                  </div>
+                </div>
+              )}
+
+              {gaugeSlide === 2 && (
+                <div className="space-y-4">
+                  <SemicircleGauge
+                    value={dayTotals.waterGlasses}
+                    max={activeProfile.waterTargetGlasses}
+                    color="#38BDF8"
+                    centerLabel="Water Today"
+                    centerValue={`${dayTotals.waterGlasses} / ${activeProfile.waterTargetGlasses}`}
+                    subLabel={`${dayTotals.waterGlasses * 250} / ${activeProfile.waterTargetGlasses * 250} ml (250ml glasses)`}
+                  />
+                  <div className="flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleAdjustWater(-1)}
+                      disabled={dayTotals.waterGlasses <= 0}
+                      className="min-h-[42px] px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-bold text-neutral-200 disabled:opacity-40 cursor-pointer"
+                    >
+                      -1 Glass
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleAdjustWater(1)}
+                      className="min-h-[42px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 text-black text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Droplet className="w-4 h-4" />
+                      +1 Glass (250 ml)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Carousel Dots */}
+              <div className="flex items-center justify-center gap-2 mt-4">
+                {[0, 1, 2].map((idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`Show slide ${idx + 1}`}
+                    onClick={() => setGaugeSlide(idx as 0 | 1 | 2)}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      gaugeSlide === idx ? "w-6 bg-[#E10600]" : "w-2 bg-white/25 hover:bg-white/40"
+                    }`}
+                  />
                 ))}
               </div>
             </div>
 
-            {plannerError && (
-              <p className="text-[11px] text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 px-3 py-2 rounded-lg font-mono mt-3">
-                {plannerError}
-              </p>
-            )}
-
-            {/* Output markdown text scroll view */}
-            {generatedPlanText && (
-              <div className="mt-5 p-4 bg-emerald-50 dark:bg-emerald-500/10 rounded-2xl border border-emerald-200 dark:border-emerald-500/20 space-y-3 animate-fade-in text-xs max-h-[250px] overflow-y-auto custom-scrollbar leading-relaxed text-[#171717] dark:text-neutral-200">
-                <div className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-mono font-black text-[10px] uppercase border-b border-emerald-200 dark:border-emerald-500/20 pb-2">
-                  <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  Your Custom Whole-Food Blueprint
-                </div>
-                
-                <div className="space-y-4 whitespace-pre-line font-sans leading-relaxed text-[11px]">
-                  {generatedPlanText}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-3 mt-6">
-            <div className="flex items-center gap-2 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 p-3 rounded-2xl text-[10px] text-[#333333] dark:text-neutral-300 font-medium">
-              <Droplet className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
-              <span>Includes specific guidance on the <strong className="text-[#171717] dark:text-white">Cucumber & Lemon 2-Liter Hydration Protocol</strong> 3-4x weekly!</span>
-            </div>
-            
-            <button
-              type="button"
-              disabled={isGeneratingPlan}
-              onClick={handleGenerateDailyPlan}
-              className="w-full min-h-[44px] py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-2xl text-xs font-black font-mono uppercase tracking-widest transition flex items-center justify-center gap-2 shadow disabled:opacity-50 cursor-pointer"
-            >
-              {isGeneratingPlan ? (
-                <>
-                  <Sparkles className="w-4 h-4 animate-spin text-[#F4D06F]" />
-                  Generating custom plan...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4 text-[#F4D06F]" />
-                  Generate custom meal plan
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-      {/* THREE SECTION GRID BENTO LAYOUT */}
-      <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 w-full max-w-full min-w-0">
-        
-        {/* SECTION 1: DETAILED CALORIE TARGETS CARD */}
-        <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm">
-            <h3 className="text-sm font-black text-[#171717] dark:text-white uppercase font-mono tracking-widest mb-4 flex items-center gap-2">
-              <Apple className="w-4 h-4 text-[#E53935]" />
-              My Basal Calibration
-            </h3>
-
-            <div className="space-y-4">
-              <div className="flex justify-between items-center py-2.5 border-b border-[#E5E5E5] dark:border-neutral-800 text-xs text-[#555555] dark:text-neutral-400">
-                <span className="font-mono">Basal Metabolism (BMR):</span>
-                <strong className="text-[#171717] dark:text-white font-mono">{metrics.bmr} kCal</strong>
-              </div>
-              <div className="flex justify-between items-center py-2.5 border-b border-[#E5E5E5] dark:border-neutral-800 text-xs text-[#555555] dark:text-neutral-400 font-sans">
-                <span className="font-mono">Daily TDEE Maintenance:</span>
-                <strong className="text-[#171717] dark:text-white font-mono">{metrics.tdee} kCal</strong>
-              </div>
-              <div className="flex justify-between items-center py-2.5 border-b border-[#E5E5E5] dark:border-neutral-800 text-xs text-[#555555] dark:text-neutral-400">
-                <span className="font-mono">Specific Target Formula:</span>
-                <strong className="text-[#8A6D12] dark:text-[#F4D06F] uppercase font-bold text-[10px] bg-[#D4AF37]/15 border border-[#D4AF37]/30 px-2 py-0.5 rounded">{user?.fitnessGoals || "Weight Loss"}</strong>
-              </div>
-            </div>
-
-            {/* Smart target circular slider meters */}
-            <div className="mt-6 pt-6 border-t border-[#E5E5E5] dark:border-neutral-800 space-y-4">
-              <h4 className="text-[10px] font-bold text-[#555555] dark:text-neutral-400 uppercase tracking-widest font-mono mb-2">My Ideal Macronutrient Targets</h4>
-              
-              <div className="space-y-3">
-                {/* Protein */}
-                <div>
-                  <div className="flex justify-between text-xs font-mono mb-1">
-                    <span className="text-sky-600 dark:text-sky-400 font-bold">Protein (2.0g/kg)</span>
-                    <span className="text-[#171717] dark:text-white font-bold">{metrics.protein}g / {metrics.protein * 4} kCal</span>
-                  </div>
-                  <div className="w-full h-2 bg-[#E5E5E5] dark:bg-neutral-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-sky-500 rounded-full" style={{ width: "35%" }} />
-                  </div>
-                </div>
-
-                {/* Carbs */}
-                <div>
-                  <div className="flex justify-between text-xs font-mono mb-1">
-                    <span className="text-[#8A6D12] dark:text-[#D4AF37] font-bold">Carbohydrates</span>
-                    <span className="text-[#171717] dark:text-white font-bold">{metrics.carbs}g / {metrics.carbs * 4} kCal</span>
-                  </div>
-                  <div className="w-full h-2 bg-[#E5E5E5] dark:bg-neutral-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-[#D4AF37] rounded-full" style={{ width: "45%" }} />
-                  </div>
-                </div>
-
-                {/* Fats */}
-                <div>
-                  <div className="flex justify-between text-xs font-mono mb-1">
-                    <span className="text-emerald-700 dark:text-emerald-400 font-bold">Fats (25%)</span>
-                    <span className="text-[#171717] dark:text-white font-bold">{metrics.fat}g / {metrics.fat * 9} kCal</span>
-                  </div>
-                  <div className="w-full h-2 bg-[#E5E5E5] dark:bg-neutral-800 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: "20%" }} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ACTIVE GENERATION TRACKER PANEL */}
-          <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-sm font-black text-[#171717] dark:text-white uppercase font-mono tracking-widest">
-                My Selected Menu
-              </h3>
-              {Object.keys(selectedMeals).length > 0 && (
-                <button 
-                  onClick={handleResetMeals} 
-                  className="text-[10px] text-[#555555] dark:text-neutral-400 hover:text-[#E53935] font-mono uppercase font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" /> Reset
-                </button>
-              )}
-            </div>
-
-            {Object.keys(selectedMeals).length === 0 ? (
-              <div className="p-6 text-center border border-dashed border-[#D4D4D4] dark:border-neutral-800 rounded-2xl text-[11px] text-[#555555] dark:text-neutral-400 leading-relaxed bg-[#F7F7F7] dark:bg-[#18181D]/50">
-                Choose custom African/International meals from the directory to construct your daily plan.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {["Breakfast", "Lunch", "Dinner", "Snack"].map(tType => {
-                  const m = selectedMeals[tType];
-                  if (!m) return null;
-                  return (
-                    <div key={tType} className="p-3 bg-[#F7F7F7] dark:bg-[#18181D] rounded-xl border border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-3 text-xs">
-                      <div>
-                        <span className="text-[8px] font-bold text-[#8A6D12] dark:text-[#F4D06F] font-mono uppercase bg-[#D4AF37]/15 px-1.5 py-0.5 rounded">{tType}</span>
-                        <h4 className="font-extrabold text-[#171717] dark:text-white mt-1 truncate max-w-[150px]">{m.name}</h4>
-                        <p className="text-[10px] text-[#555555] dark:text-neutral-400 font-mono">{m.serving}</p>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-emerald-700 dark:text-emerald-400 font-mono font-black">{m.calories} kCal</span>
-                        <p className="text-[9px] text-[#555555] dark:text-neutral-400 font-mono mt-0.5">P: {m.protein}g | C: {m.carbs}g</p>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {/* Summary calculation progress vs TDEE target */}
-                <div className="bg-[#F7F7F7] dark:bg-[#18181D] p-4 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 space-y-2 mt-4 text-xs font-mono">
-                  <div className="flex justify-between">
-                    <span className="text-[#555555] dark:text-neutral-400">Intake Total:</span>
-                    <strong className="text-[#171717] dark:text-white">{currentSelectionsLog.calories} / {metrics.calories} kCal</strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#555555] dark:text-neutral-400">Protein Total:</span>
-                    <strong className="text-[#171717] dark:text-white">{currentSelectionsLog.protein} / {metrics.protein}g</strong>
-                  </div>
-                  <div className="w-full bg-[#E5E5E5] dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden mt-1 text-xs">
-                    <div 
-                      className={`h-full rounded-full ${currentSelectionsLog.calories > metrics.calories ? "bg-[#E53935]" : "bg-emerald-500"}`} 
-                      style={{ width: `${Math.min(100, (currentSelectionsLog.calories / metrics.calories) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-
-                <button
-                  onClick={handleApplyDiet}
-                  className="w-full min-h-[44px] mt-3 py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest transition shadow cursor-pointer"
-                >
-                  Lock Selected Plan
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* SECTION 2 & 3: MEALS DIRECTORY */}
-        <div className="lg:col-span-8 bg-white dark:bg-[#121216] p-6 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm space-y-6">
-          
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E5E5] dark:border-neutral-800 pb-4">
-            <div>
-              <h3 className="text-lg font-bold text-[#171717] dark:text-white">
-                Recipes & Dishes Catalog
-              </h3>
-              <p className="text-xs text-[#555555] dark:text-neutral-400">Choose meal components to align with targets.</p>
-            </div>
-
-            {/* TAB SELECTORS CLASSIFIER */}
-            <div className="flex flex-wrap gap-1 bg-[#F7F7F7] dark:bg-[#18181D] p-1 rounded-xl border border-[#E5E5E5] dark:border-neutral-800 self-start">
-              {(["Breakfast", "Lunch", "Dinner", "Snack"] as const).map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveCategory(tab)}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-lg text-[10px] font-mono uppercase font-black tracking-wider transition-all cursor-pointer ${
-                    activeCategory === tab
-                      ? "bg-[#E53935] text-white shadow"
-                      : "text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* DYNAMIC LIST CARD COMPONENT */}
-          <div className="grid sm:grid-cols-2 gap-4">
-            {filteredMeals.map((meal) => {
-              const isSelected = selectedMeals[meal.type]?.name === meal.name;
-              return (
-                <div 
-                  key={meal.name} 
-                  className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${
-                    isSelected 
-                      ? "border-[#E53935] bg-[#E53935]/10 shadow-md" 
-                      : "border-[#E5E5E5] dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D]"
-                  }`}
-                >
-                  <div>
-                    <div className="flex justify-between items-start gap-3">
-                      <h4 className="font-extrabold text-[#171717] dark:text-white text-sm tracking-tight">{meal.name}</h4>
-                      <span className="text-emerald-700 dark:text-emerald-400 font-mono font-extrabold text-xs whitespace-nowrap bg-emerald-50 dark:bg-emerald-500/15 px-2 py-0.5 rounded">
-                        {meal.calories} kcal
+            {/* Active Burn & Weight Check-In Strip */}
+            {(dayTotals.exercises.length > 0 || dayTotals.latestWeight) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {dayTotals.exercises.length > 0 && (
+                  <div className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-sky-400">
+                      <span className="flex items-center gap-1.5">
+                        <Dumbbell className="w-4 h-4" />
+                        Active Exercise
                       </span>
+                      <span>-{dayTotals.activeCalories} kcal</span>
                     </div>
-                    <span className="text-[10px] text-[#555555] dark:text-neutral-400 font-mono italic block mt-1">Serves: {meal.serving}</span>
+                    {dayTotals.exercises.map((ex) => (
+                      <div key={ex.id} className="flex items-center justify-between text-xs text-neutral-300">
+                        <span className="truncate">{ex.exerciseName || "Activity"}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono">{ex.calories} kcal</span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingEntry(ex)}
+                            className="text-neutral-400 hover:text-white cursor-pointer"
+                            aria-label="Edit exercise"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-                    {/* METICULOUS MACROS DISPLAY */}
-                    <div className="grid grid-cols-5 gap-1.5 mt-3.5 mb-3.5 border-t border-b border-dashed border-[#D4D4D4] dark:border-neutral-800 py-2.5 text-center text-[10px] font-mono">
+                {dayTotals.latestWeight && (
+                  <div className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <Scale className="w-4 h-4 text-emerald-400" />
                       <div>
-                        <div className="font-bold text-sky-600 dark:text-sky-400">{meal.protein}g</div>
-                        <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Prot</div>
-                      </div>
-                      <div>
-                        <div className="font-bold text-[#8A6D12] dark:text-[#D4AF37]">{meal.carbs}g</div>
-                        <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Carb</div>
-                      </div>
-                      <div>
-                        <div className="font-bold text-emerald-700 dark:text-emerald-400">{meal.fat}g</div>
-                        <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Fat</div>
-                      </div>
-                      <div>
-                        <div className="font-bold text-[#333333] dark:text-neutral-300">{meal.fiber}g</div>
-                        <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Fibr</div>
-                      </div>
-                      <div>
-                        <div className="font-bold text-rose-600 dark:text-rose-400">{meal.sugar}g</div>
-                        <div className="text-[8px] text-[#555555] dark:text-neutral-400 uppercase">Sugr</div>
+                        <div className="text-[11px] text-neutral-400">Logged Weight</div>
+                        <div className="text-sm font-black text-white">
+                          {dayTotals.latestWeight.weightKg} kg
+                        </div>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingEntry(dayTotals.latestWeight)}
+                      className="text-xs px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
-                    {/* INGREDIENTS */}
-                    <div className="space-y-1">
-                      <div className="text-[9px] font-mono font-bold uppercase text-[#555555] dark:text-neutral-400">Key Ingredients:</div>
-                      <div className="flex flex-wrap gap-1">
-                        {meal.ingredients.map(ing => (
-                          <span key={ing} className="text-[9px] py-0.5 px-2 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 rounded-full font-sans">
-                            {ing}
-                          </span>
+            {/* Today's Meals Grouped by Slot */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
+                  <Utensils className="w-4 h-4 text-[#E10600]" />
+                  {selectedDate === todayKey ? "Today's Meals" : `Meals • ${formatShortDayHeader(selectedDate)}`}
+                </h2>
+                {isLoadingEntries && <span className="text-[11px] text-neutral-400">Syncing...</span>}
+              </div>
+
+              {MEAL_SLOTS.map((slot) => {
+                const items = dayTotals.foodsBySlot[slot];
+                const slotKcal = items.reduce((a, b) => a + (Number(b.calories) || 0), 0);
+                return (
+                  <div key={slot} className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-bold text-white">{slot}</div>
+                        <div className="text-[11px] text-neutral-400">
+                          {items.length === 0 ? "No foods logged" : `${slotKcal} kcal`}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openFoodCamera(slot)}
+                        className="min-h-[36px] px-3 rounded-xl bg-[#E10600]/15 hover:bg-[#E10600]/25 border border-[#E10600]/40 text-[#FF6B6B] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>Snap</span>
+                      </button>
+                    </div>
+
+                    {items.length > 0 && (
+                      <div className="space-y-2 pt-1 border-t border-white/10">
+                        {items.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-3 p-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] transition"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setEditingEntry(item)}
+                              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                            >
+                              {item.photoDataUrl ? (
+                                <img
+                                  src={item.photoDataUrl}
+                                  alt={item.mealName || slot}
+                                  className="w-12 h-12 rounded-xl object-cover border border-white/15 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                                  <Utensils className="w-4 h-4 text-neutral-500" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-white truncate">
+                                  {item.mealName || `${slot} Meal`}
+                                </div>
+                                <div className="text-[11px] text-neutral-400 font-mono">
+                                  {item.calories || 0} kcal • P {item.proteinG || 0}g • C {item.carbsG || 0}g • F {item.fatG || 0}g
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteEntry(item.id)}
+                              aria-label="Delete meal"
+                              className="p-2 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Preserved Legacy Meal Plans & Calculators Entry Card */}
+            <div className="bg-[#111116] border border-white/10 rounded-2xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowLegacySuite((v) => !v)}
+                className="w-full p-4 flex items-center justify-between text-left hover:bg-white/[0.03] transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#E10600]/15 border border-[#E10600]/30 flex items-center justify-center shrink-0">
+                    <Apple className="w-5 h-5 text-[#E10600]" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-black text-white">Meal plans & calculators</div>
+                    <div className="text-[11px] text-neutral-400">
+                      BMR/TDEE calibration, AI meal planner & African/International recipe catalog
+                    </div>
+                  </div>
+                </div>
+                {showLegacySuite ? (
+                  <ChevronUp className="w-5 h-5 text-neutral-400" />
+                ) : (
+                  <ChevronDown className="w-5 h-5 text-neutral-400" />
+                )}
+              </button>
+
+              {showLegacySuite && (
+                <div className="p-4 pt-0 border-t border-white/10 space-y-6">
+                  {/* Basal Calibration Metrics */}
+                  <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                      <div className="text-[10px] font-mono text-neutral-400">BMR</div>
+                      <div className="text-base font-black text-white">{activeProfile.bmr} kcal</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                      <div className="text-[10px] font-mono text-neutral-400">TDEE</div>
+                      <div className="text-base font-black text-white">{activeProfile.tdee} kcal</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                      <div className="text-[10px] font-mono text-neutral-400">TARGET</div>
+                      <div className="text-base font-black text-emerald-400">{activeProfile.calorieTarget} kcal</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                      <div className="text-[10px] font-mono text-neutral-400">WATER</div>
+                      <div className="text-base font-black text-sky-400">{activeProfile.waterTargetMl} ml</div>
+                    </div>
+                  </div>
+
+                  {/* Preserved AI Food Snap & Calorie Analyzer */}
+                  <div className="p-4 rounded-2xl bg-[#16161C] border border-white/10 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-black text-white flex items-center gap-2">
+                        <Camera className="w-4 h-4 text-[#E10600]" />
+                        Text & Photo Calorie Analyzer
+                      </h3>
+                      <span className="text-[10px] font-mono text-amber-400">AI ESTIMATOR</span>
+                    </div>
+                    <input
+                      type="text"
+                      value={analyzerText}
+                      onChange={(e) => setAnalyzerText(e.target.value)}
+                      placeholder="e.g., 2 boiled eggs with jollof rice and grilled chicken"
+                      className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white placeholder:text-neutral-500"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      {isCapacitorNative() ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleLegacyNativePhoto("camera")}
+                            className="px-3 py-2 rounded-xl bg-[#E10600] text-white text-xs font-bold cursor-pointer"
+                          >
+                            Native Camera
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleLegacyNativePhoto("gallery")}
+                            className="px-3 py-2 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer"
+                          >
+                            Photo Library
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setShowLegacyCameraModal(true)}
+                            className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Camera className="w-3.5 h-3.5 text-[#E10600]" />
+                            Camera Modal
+                          </button>
+                          <label className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                            <UploadCloud className="w-3.5 h-3.5 text-neutral-300" />
+                            <span>{analyzerImageName ? analyzerImageName.slice(0, 18) : "Upload Image"}</span>
+                            <input type="file" accept="image/*" onChange={handleLegacyImageChange} className="hidden" />
+                          </label>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isAnalyzingLegacy}
+                        onClick={handleLegacyAnalyzeFood}
+                        className="ml-auto px-4 py-2 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        {isAnalyzingLegacy ? "Analyzing..." : "Analyze"}
+                      </button>
+                    </div>
+                    {analyzerError && <p className="text-xs text-rose-400">{analyzerError}</p>}
+                    {analyzerResult && (
+                      <div className="p-3 rounded-xl bg-black/50 border border-white/10 space-y-2 text-xs">
+                        <div className="flex justify-between font-bold">
+                          <span>{analyzerResult.foodName}</span>
+                          <span className="text-emerald-400">{analyzerResult.calories} kcal</span>
+                        </div>
+                        <div className="text-neutral-400">
+                          P: {analyzerResult.protein}g • C: {analyzerResult.carbs}g • F: {analyzerResult.fat}g
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await saveNutritionEntry(uid, {
+                              type: "food",
+                              date: selectedDate,
+                              mealSlot: "Snack",
+                              mealName: analyzerResult.foodName || "Analyzed Meal",
+                              calories: Number(analyzerResult.calories) || 0,
+                              proteinG: Number(analyzerResult.protein) || 0,
+                              carbsG: Number(analyzerResult.carbs) || 0,
+                              fatG: Number(analyzerResult.fat) || 0,
+                              fiberG: Number(analyzerResult.fiber) || 0
+                            });
+                            void refreshRangeEntries();
+                            showToast(`Added "${analyzerResult.foodName}" to today's log`);
+                          }}
+                          className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <PlusCircle className="w-4 h-4" />
+                          Save to Today's Diary
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Preserved AI Daily Meal & Hydration Planner */}
+                  <div className="p-4 rounded-2xl bg-[#16161C] border border-white/10 space-y-3">
+                    <h3 className="text-sm font-black text-white flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-400" />
+                      AI Daily Meal & Hydration Planner
+                    </h3>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { key: "loss fat", label: "Loss Fat" },
+                        { key: "gain muscles", label: "Gain Muscle" },
+                        { key: "build muscles", label: "Build Muscle" }
+                      ].map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setSelectedGoal(item.key as any)}
+                          className={`py-2 px-2 rounded-xl text-[11px] font-bold uppercase border cursor-pointer ${
+                            selectedGoal === item.key
+                              ? "bg-[#E10600] border-[#E10600] text-white"
+                              : "bg-black/40 border-white/10 text-neutral-400"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isGeneratingPlan}
+                      onClick={handleGenerateDailyPlan}
+                      className="w-full py-2.5 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase cursor-pointer disabled:opacity-50"
+                    >
+                      {isGeneratingPlan ? "Generating Plan..." : "Generate Custom Meal Plan"}
+                    </button>
+                    {plannerError && <p className="text-xs text-rose-400">{plannerError}</p>}
+                    {generatedPlanText && (
+                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-neutral-200 max-h-56 overflow-y-auto whitespace-pre-line">
+                        {generatedPlanText}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Preserved West African & International Meal Directory */}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-black text-white">African & International Dishes</h3>
+                      <div className="flex gap-1 bg-black/50 p-1 rounded-xl border border-white/10">
+                        {MEAL_SLOTS.map((tab) => (
+                          <button
+                            key={tab}
+                            type="button"
+                            onClick={() => setActiveCategory(tab)}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase cursor-pointer ${
+                              activeCategory === tab ? "bg-[#E10600] text-white" : "text-neutral-400"
+                            }`}
+                          >
+                            {tab}
+                          </button>
                         ))}
                       </div>
                     </div>
-                  </div>
 
-                  <button
-                    onClick={() => handleSelectMeal(meal)}
-                    className={`w-full min-h-[44px] mt-4 py-2 rounded-xl text-[10px] font-bold font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm"
-                        : "bg-[#E53935] hover:bg-[#D32F2F] text-white shadow"
-                    }`}
-                  >
-                    {isSelected ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        Selected
-                      </>
-                    ) : (
-                      "Set as default"
+                    {Object.keys(selectedMeals).length > 0 && (
+                      <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between text-xs">
+                        <span>
+                          Menu Selection: <strong>{legacyTotals.calories} kcal</strong> (P {legacyTotals.protein}g / C {legacyTotals.carbs}g)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMeals({})}
+                          className="text-neutral-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Reset
+                        </button>
+                      </div>
                     )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
 
-        </div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {filteredLegacyMeals.map((meal) => {
+                        const isPicked = selectedMeals[meal.type]?.name === meal.name;
+                        return (
+                          <div
+                            key={meal.name}
+                            className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                              isPicked ? "border-[#E10600] bg-[#E10600]/10" : "border-white/10 bg-[#16161C]"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div className="text-xs font-bold text-white">{meal.name}</div>
+                                <div className="text-[10px] text-neutral-400">{meal.serving}</div>
+                              </div>
+                              <span className="text-xs font-black text-emerald-400 shrink-0">{meal.calories} kcal</span>
+                            </div>
+                            <div className="text-[10px] font-mono text-neutral-300">
+                              P {meal.protein}g • C {meal.carbs}g • F {meal.fat}g • Fiber {meal.fiber}g
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedMeals((prev) => ({
+                                    ...prev,
+                                    [meal.type]: meal
+                                  }))
+                                }
+                                className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-bold text-white cursor-pointer"
+                              >
+                                {isPicked ? "In Menu" : "Plan Menu"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleLogLegacyMealToDiary(meal)}
+                                className="flex-1 py-2 rounded-xl bg-[#E10600] hover:bg-red-600 text-[11px] font-bold text-white cursor-pointer"
+                              >
+                                Log Now
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ======================= TAB 2: DIARY ======================= */}
+        {subTab === "diary" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <h2 className="text-base font-black text-white">Nutrition Diary</h2>
+                <p className="text-xs text-neutral-400">Photo meals, hydration & activity entries</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openFoodCamera("Lunch")}
+                className="min-h-[38px] px-3.5 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Camera className="w-4 h-4" />
+                <span>Snap Meal</span>
+              </button>
+            </div>
+
+            {groupedDiary.length === 0 && !isLoadingDiary ? (
+              <div className="bg-[#111116] border border-white/10 rounded-2xl p-8 text-center space-y-3">
+                <BookOpen className="w-8 h-8 text-neutral-500 mx-auto" />
+                <div className="text-sm font-bold text-white">No diary entries yet</div>
+                <p className="text-xs text-neutral-400">Tap the red + button below to snap a meal or log water.</p>
+              </div>
+            ) : (
+              groupedDiary.map(([dateKey, entries]) => (
+                <div key={dateKey} className="space-y-2">
+                  <div className="text-xs font-black uppercase tracking-wider text-neutral-400 px-1">
+                    {formatShortDayHeader(dateKey)}
+                  </div>
+                  <div className="space-y-2">
+                    {entries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="bg-[#111116] border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setEditingEntry(entry)}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          {entry.type === "food" && entry.photoDataUrl ? (
+                            <img
+                              src={entry.photoDataUrl}
+                              alt={entry.mealName || "Meal"}
+                              className="w-14 h-14 rounded-xl object-cover border border-white/15 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0">
+                              {entry.type === "water" ? (
+                                <Droplet className="w-5 h-5 text-sky-400" />
+                              ) : entry.type === "exercise" ? (
+                                <Dumbbell className="w-5 h-5 text-sky-400" />
+                              ) : entry.type === "weight" ? (
+                                <Scale className="w-5 h-5 text-emerald-400" />
+                              ) : (
+                                <Utensils className="w-5 h-5 text-[#E10600]" />
+                              )}
+                            </div>
+                          )}
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-white truncate">
+                                {entry.type === "food"
+                                  ? entry.mealName || "Meal"
+                                  : entry.type === "water"
+                                    ? `Water (${entry.waterMl || 250} ml)`
+                                    : entry.type === "exercise"
+                                      ? entry.exerciseName || "Exercise"
+                                      : `Weight: ${entry.weightKg} kg`}
+                              </span>
+                              {entry.mealSlot && (
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-white/10 text-neutral-300">
+                                  {entry.mealSlot}
+                                </span>
+                              )}
+                            </div>
+                            {entry.type === "food" && (
+                              <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                                {entry.calories || 0} kcal • P {entry.proteinG || 0}g • C {entry.carbsG || 0}g • F {entry.fatG || 0}g
+                              </div>
+                            )}
+                            {entry.type === "exercise" && (
+                              <div className="text-[11px] font-mono text-sky-400 mt-0.5">
+                                -{entry.calories || 0} kcal active burn
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteEntry(entry.id)}
+                          aria-label="Delete entry"
+                          className="p-2 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+
+            {diaryHasMore && (
+              <button
+                type="button"
+                onClick={handleLoadMoreDiary}
+                disabled={isLoadingDiary}
+                className="w-full min-h-[44px] rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+              >
+                {isLoadingDiary ? "Loading..." : "Load More (10 per page)"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* ======================= TAB 3: CHARTS ======================= */}
+        {subTab === "charts" && (
+          <div className="space-y-4">
+            {/* Week Nav */}
+            <div className="bg-[#111116] border border-white/10 rounded-2xl p-3 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setChartsWeekStart(addDaysToDateKey(chartsWeekStart, -7))}
+                aria-label="Previous chart week"
+                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div className="text-sm font-black text-white">{weeklyChartData.rangeLabel}</div>
+              <button
+                type="button"
+                onClick={() => setChartsWeekStart(addDaysToDateKey(chartsWeekStart, 7))}
+                aria-label="Next chart week"
+                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* KPI Row */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 text-center">
+                <div className="text-[10px] font-mono uppercase text-neutral-400">Days Logged</div>
+                <div className="text-xl font-black text-white mt-1 tabular-nums">
+                  {weeklyChartData.daysLoggedCount}/7
+                </div>
+              </div>
+              <div className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 text-center">
+                <div className="text-[10px] font-mono uppercase text-neutral-400">Daily Avg</div>
+                <div className="text-xl font-black text-[#E10600] mt-1 tabular-nums">
+                  {weeklyChartData.avgKcal}
+                </div>
+              </div>
+              <div className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 text-center">
+                <div className="text-[10px] font-mono uppercase text-neutral-400">Daily Goal</div>
+                <div className="text-xl font-black text-emerald-400 mt-1 tabular-nums">
+                  {activeProfile.calorieTarget}
+                </div>
+              </div>
+            </div>
+
+            {/* Deduct Active Calories Toggle */}
+            <div className="bg-[#111116] border border-white/10 rounded-2xl px-4 py-3 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-white">Deduct Active Calories</div>
+                <div className="text-[11px] text-neutral-400">Subtract logged exercise from daily intake</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeductActive((v) => !v)}
+                aria-pressed={deductActive}
+                className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer ${
+                  deductActive ? "bg-[#E10600]" : "bg-white/15"
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                    deductActive ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Stacked 7-Day + AVG Macro Calorie Chart */}
+            <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-neutral-300">
+                  Calorie & Macro Breakdown
+                </span>
+                <div className="flex items-center gap-3 text-[10px] font-bold">
+                  <span className="flex items-center gap-1 text-emerald-400">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" /> Protein
+                  </span>
+                  <span className="flex items-center gap-1 text-amber-300">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-amber-400" /> Carbs
+                  </span>
+                  <span className="flex items-center gap-1 text-rose-400">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" /> Fat
+                  </span>
+                </div>
+              </div>
+
+              <div className="relative h-56 pt-6 pb-7">
+                {/* Horizontal Goal Line */}
+                <div
+                  className="absolute inset-x-0 border-t border-dashed border-white/35 pointer-events-none flex justify-end"
+                  style={{
+                    bottom: `${28 + Math.min(180, (activeProfile.calorieTarget / weeklyChartData.maxScale) * 180)}px`
+                  }}
+                >
+                  <span className="text-[9px] font-mono text-neutral-300 bg-[#111116] px-1 -mt-2.5">
+                    Goal {activeProfile.calorieTarget}
+                  </span>
+                </div>
+
+                <div className="h-full grid grid-cols-8 gap-2 items-end">
+                  {[
+                    ...weeklyChartData.days.map((d) => ({
+                      key: d.dateKey,
+                      label: d.label,
+                      total: d.totalKcal,
+                      p: d.pKcal,
+                      c: d.cKcal,
+                      f: d.fKcal,
+                      isAvg: false
+                    })),
+                    {
+                      key: "AVG",
+                      label: "AVG",
+                      total: weeklyChartData.avgKcal,
+                      p: weeklyChartData.avgPKcal,
+                      c: weeklyChartData.avgCKcal,
+                      f: weeklyChartData.avgFKcal,
+                      isAvg: true
+                    }
+                  ].map((col) => {
+                    const hTotal = Math.round((col.total / weeklyChartData.maxScale) * 176);
+                    const sum = Math.max(1, col.p + col.c + col.f);
+                    const hP = col.total > 0 ? Math.round((col.p / sum) * hTotal) : 0;
+                    const hC = col.total > 0 ? Math.round((col.c / sum) * hTotal) : 0;
+                    const hF = Math.max(0, hTotal - hP - hC);
+                    return (
+                      <div key={col.key} className="flex flex-col items-center justify-end h-full">
+                        <span className="text-[9px] font-mono text-neutral-400 mb-1 tabular-nums">
+                          {col.total > 0 ? col.total : ""}
+                        </span>
+                        <div
+                          className={`w-full max-w-[26px] rounded-t-lg overflow-hidden flex flex-col-reverse bg-white/[0.04] ${
+                            col.isAvg ? "ring-1 ring-[#E10600]/60" : ""
+                          }`}
+                          style={{ height: `${Math.max(4, hTotal)}px` }}
+                        >
+                          <div className="bg-emerald-500 w-full" style={{ height: `${hP}px` }} />
+                          <div className="bg-amber-400 w-full" style={{ height: `${hC}px` }} />
+                          <div className="bg-rose-500 w-full" style={{ height: `${hF}px` }} />
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold mt-2 ${
+                            col.isAvg ? "text-[#E10600]" : "text-neutral-400"
+                          }`}
+                        >
+                          {col.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
+      {/* ======================= NUTRITION OWN BOTTOM BAR ======================= */}
+      <nav
+        aria-label="Nutrition Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 bg-[#0A0A0D]/95 backdrop-blur-xl border-t border-white/10"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
+        <div className="max-w-lg mx-auto h-[64px] px-4 grid grid-cols-4 items-center">
+          <button
+            type="button"
+            onClick={() => setSubTab("home")}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
+              subTab === "home" ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <Home className="w-5 h-5" />
+            <span className="text-[10px] font-bold">Home</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab("diary")}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
+              subTab === "diary" ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <BookOpen className="w-5 h-5" />
+            <span className="text-[10px] font-bold">Diary</span>
+          </button>
+
+          {/* Raised Center Crimson + Button */}
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => setShowAddMenu(true)}
+              aria-label="Add nutrition log"
+              className="-mt-6 w-14 h-14 rounded-full bg-[#E10600] hover:bg-red-600 text-white shadow-[0_8px_24px_rgba(225,6,0,0.5)] border-4 border-[#050505] flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+            >
+              <Plus className="w-7 h-7" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSubTab("charts")}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
+              subTab === "charts" ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <BarChart3 className="w-5 h-5" />
+            <span className="text-[10px] font-bold">Charts</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* ======================= + ACTION MENU OVERLAY ======================= */}
+      {showAddMenu && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-4"
+          onClick={() => setShowAddMenu(false)}
+        >
+          <div
+            className="w-full max-w-sm bg-[#111116] border border-white/15 rounded-3xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black uppercase tracking-wider text-white">Quick Log</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddMenu(false)}
+                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => openFoodCamera(cameraDefaultSlot)}
+                className="p-4 rounded-2xl bg-[#E10600]/15 hover:bg-[#E10600]/25 border border-[#E10600]/40 flex flex-col items-center gap-2 cursor-pointer"
+              >
+                <Camera className="w-6 h-6 text-[#E10600]" />
+                <span className="text-xs font-black text-white">Food (Camera)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddMenu(false);
+                  setShowExerciseModal(true);
+                }}
+                className="p-4 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 flex flex-col items-center gap-2 cursor-pointer"
+              >
+                <Dumbbell className="w-6 h-6 text-sky-400" />
+                <span className="text-xs font-black text-white">Exercise</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddMenu(false);
+                  void handleAdjustWater(1);
+                }}
+                className="p-4 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 flex flex-col items-center gap-2 cursor-pointer"
+              >
+                <Droplet className="w-6 h-6 text-cyan-400" />
+                <span className="text-xs font-black text-white">Water (+250ml)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddMenu(false);
+                  setShowWeightModal(true);
+                }}
+                className="p-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 flex flex-col items-center gap-2 cursor-pointer"
+              >
+                <Scale className="w-6 h-6 text-emerald-400" />
+                <span className="text-xs font-black text-white">Weight</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================= FULLSCREEN REAR MEAL CAMERA FLOW ======================= */}
+      {showFoodCameraFlow && (
+        <div className="fixed inset-0 z-[130] bg-[#050505] text-white flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#0A0A0D]">
+            <button
+              type="button"
+              onClick={() => {
+                stopMealCameraStream();
+                setShowFoodCameraFlow(false);
+              }}
+              aria-label="Close meal camera"
+              className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <h2 className="text-sm font-black uppercase tracking-wider">
+              {mealDraft ? "Confirm Meal Nutrition" : capturedPhoto ? "Review Meal Photo" : "Snap Meal"}
+            </h2>
+            <div className="w-10" />
+          </div>
+
+          <input
+            ref={mealFileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleMealFilePick}
+            className="hidden"
+          />
+
+          <div className="flex-1 overflow-y-auto p-4 max-w-xl w-full mx-auto space-y-4">
+            {!capturedPhoto && !mealDraft && (
+              <div className="space-y-4">
+                <div className="relative aspect-[3/4] max-h-[58vh] w-full rounded-3xl overflow-hidden bg-black border border-white/15 flex items-center justify-center">
+                  {cameraStreamError ? (
+                    <div className="p-6 text-center space-y-3">
+                      <Camera className="w-10 h-10 text-[#E10600] mx-auto" />
+                      <p className="text-xs text-neutral-300 leading-relaxed">{cameraStreamError}</p>
+                    </div>
+                  ) : (
+                    <>
+                      <video
+                        ref={mealVideoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="w-full h-full object-cover"
+                      />
+                      {isStartingMealCam && (
+                        <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2">
+                          <RefreshCw className="w-6 h-6 text-[#E10600] animate-spin" />
+                          <span className="text-xs font-mono text-neutral-300">Starting Rear Camera...</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-2.5">
+                  {!cameraStreamError && (
+                    <button
+                      type="button"
+                      onClick={handleCaptureVideoMeal}
+                      className="w-full min-h-[52px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-[#E10600]/30 cursor-pointer"
+                    >
+                      <Camera className="w-5 h-5" />
+                      <span>Capture Meal Photo</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => mealFileInputRef.current?.click()}
+                    className="w-full min-h-[46px] rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <ImageIcon className="w-4 h-4 text-neutral-300" />
+                    <span>Choose Photo / Device Camera</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopMealCameraStream();
+                      setMealDraft({
+                        mealName: `${mealSlotInput} Meal`,
+                        ingredientsText: "",
+                        calories: 400,
+                        proteinG: 25,
+                        carbsG: 45,
+                        fatG: 12,
+                        fiberG: 5
+                      });
+                    }}
+                    className="w-full min-h-[40px] rounded-xl text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
+                  >
+                    Enter meal manually without photo
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {capturedPhoto && !mealDraft && (
+              <div className="space-y-4">
+                <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-black">
+                  <img
+                    src={capturedPhoto.dataUrl}
+                    alt="Meal preview"
+                    className="w-full max-h-64 object-contain"
+                  />
+                  <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-mono text-neutral-300">
+                    {Math.round(capturedPhoto.byteLength / 1024)} KB JPEG
+                  </span>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block mb-1.5">
+                    Meal Slot
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {MEAL_SLOTS.map((slot) => (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setMealSlotInput(slot)}
+                        className={`min-h-[40px] rounded-xl text-xs font-bold border cursor-pointer ${
+                          mealSlotInput === slot
+                            ? "bg-[#E10600] border-[#E10600] text-white"
+                            : "bg-white/5 border-white/10 text-neutral-300"
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block mb-1.5">
+                    Notes (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={mealNotesInput}
+                    onChange={(e) => setMealNotesInput(e.target.value)}
+                    placeholder="e.g., Jollof rice with grilled chicken and plantain"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#111116] border border-white/15 text-sm text-white placeholder:text-neutral-500"
+                  />
+                </div>
+
+                <div className="flex gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setCapturedPhoto(null)}
+                    className="min-h-[48px] px-4 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Retake
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isAnalyzingMeal}
+                    onClick={handleAnalyzeAndPrepareSave}
+                    className="flex-1 min-h-[48px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>{isAnalyzingMeal ? "Analyzing Meal..." : "Analyze & Save"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {mealDraft && (
+              <div className="space-y-4">
+                {mealAnalyzeNotice && (
+                  <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-300">
+                    {mealAnalyzeNotice}
+                  </div>
+                )}
+
+                <div className="bg-[#111116] border border-white/15 rounded-2xl p-4 space-y-3">
+                  <div>
+                    <label className="text-[11px] font-bold uppercase text-neutral-400 block mb-1">
+                      Meal Name
+                    </label>
+                    <input
+                      type="text"
+                      value={mealDraft.mealName}
+                      onChange={(e) => setMealDraft({ ...mealDraft, mealName: e.target.value })}
+                      className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm font-bold text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold uppercase text-neutral-400 block mb-1">
+                      Ingredients (comma separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={mealDraft.ingredientsText}
+                      onChange={(e) => setMealDraft({ ...mealDraft, ingredientsText: e.target.value })}
+                      placeholder="e.g., Rice, Grilled Chicken, Tomatoes"
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {[
+                      { key: "calories", label: "Calories (kcal)" },
+                      { key: "proteinG", label: "Protein (g)" },
+                      { key: "carbsG", label: "Carbs (g)" },
+                      { key: "fatG", label: "Fat (g)" },
+                      { key: "fiberG", label: "Fiber (g)" }
+                    ].map((field) => (
+                      <div key={field.key}>
+                        <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                          {field.label}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={(mealDraft as any)[field.key]}
+                          onChange={(e) =>
+                            setMealDraft({
+                              ...mealDraft,
+                              [field.key]: Math.max(0, Number(e.target.value) || 0)
+                            })
+                          }
+                          className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm font-bold text-white tabular-nums"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isSavingEntry}
+                  onClick={handleConfirmSaveMeal}
+                  className="w-full min-h-[48px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{isSavingEntry ? "Saving..." : `Save to ${mealSlotInput}`}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ======================= EXERCISE MODAL ======================= */}
+      {showExerciseModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveExercise}
+            className="w-full max-w-sm bg-[#111116] border border-white/15 rounded-3xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black uppercase text-white flex items-center gap-2">
+                <Dumbbell className="w-4 h-4 text-sky-400" />
+                Log Active Exercise
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowExerciseModal(false)}
+                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] font-bold text-neutral-400 block mb-1">Activity Name</label>
+                <input
+                  type="text"
+                  value={exerciseNameInput}
+                  onChange={(e) => setExerciseNameInput(e.target.value)}
+                  placeholder="e.g., 5km Run / Strength Circuit"
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[11px] font-bold text-neutral-400 block mb-1">Calories Burned</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={exerciseCaloriesInput}
+                    onChange={(e) => setExerciseCaloriesInput(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm font-bold text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-neutral-400 block mb-1">Minutes</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={exerciseDurationInput}
+                    onChange={(e) => setExerciseDurationInput(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm font-bold text-white"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-neutral-400 block mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={exerciseNotesInput}
+                  onChange={(e) => setExerciseNotesInput(e.target.value)}
+                  placeholder="Optional notes"
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSavingEntry}
+              className="w-full min-h-[46px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+            >
+              {isSavingEntry ? "Saving..." : "Save Exercise"}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ======================= WEIGHT MODAL ======================= */}
+      {showWeightModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveWeight}
+            className="w-full max-w-sm bg-[#111116] border border-white/15 rounded-3xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black uppercase text-white flex items-center gap-2">
+                <Scale className="w-4 h-4 text-emerald-400" />
+                Log Weight
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowWeightModal(false)}
+                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-neutral-400">
+              Updating your weight automatically recalculates your calorie, protein & water goals.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="text-[11px] font-bold text-neutral-400 block mb-1">Weight (kg)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={30}
+                  max={250}
+                  value={weightKgInput}
+                  onChange={(e) => setWeightKgInput(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-black/50 border border-white/15 text-base font-black text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-neutral-400 block mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={weightNotesInput}
+                  onChange={(e) => setWeightNotesInput(e.target.value)}
+                  placeholder="Morning weigh-in"
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={isSavingEntry}
+              className="w-full min-h-[46px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+            >
+              {isSavingEntry ? "Saving..." : "Save Weight & Recalibrate"}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ======================= TARGETS MODAL ======================= */}
+      {showTargetsModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveTargets}
+            className="w-full max-w-md bg-[#111116] border border-white/15 rounded-3xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black uppercase text-white flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-[#E10600]" />
+                Daily Nutrition Targets
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowTargetsModal(false)}
+                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {(["lose", "maintain", "gain"] as NutritionGoalKey[]).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => {
+                    const recalc = recalculateNutritionProfileForUser(user || {}, undefined, { goal: g });
+                    setTargetForm({
+                      goal: g,
+                      calorieTarget: String(recalc.calorieTarget),
+                      proteinTargetG: String(recalc.proteinTargetG),
+                      carbsTargetG: String(recalc.carbsTargetG),
+                      fatTargetG: String(recalc.fatTargetG),
+                      waterTargetGlasses: String(recalc.waterTargetGlasses)
+                    });
+                  }}
+                  className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
+                    targetForm.goal === g
+                      ? "bg-[#E10600] border-[#E10600] text-white"
+                      : "bg-black/40 border-white/10 text-neutral-300"
+                  }`}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { key: "calorieTarget", label: "Daily Calories" },
+                { key: "waterTargetGlasses", label: "Water (250ml glasses)" },
+                { key: "proteinTargetG", label: "Protein (g)" },
+                { key: "carbsTargetG", label: "Carbs (g)" },
+                { key: "fatTargetG", label: "Fat (g)" }
+              ].map((item) => (
+                <div key={item.key}>
+                  <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                    {item.label}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={(targetForm as any)[item.key]}
+                    onChange={(e) =>
+                      setTargetForm({ ...targetForm, [item.key]: e.target.value })
+                    }
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm font-bold text-white"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              className="w-full min-h-[46px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+            >
+              Save Targets
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ======================= EDIT ENTRY MODAL ======================= */}
+      {editingEntry && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleUpdateEditedEntry}
+            className="w-full max-w-sm bg-[#111116] border border-white/15 rounded-3xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black uppercase text-white">Edit Entry</h3>
+              <button
+                type="button"
+                onClick={() => setEditingEntry(null)}
+                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {editingEntry.type === "food" && (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-[11px] text-neutral-400 block mb-1">Meal Name</label>
+                  <input
+                    type="text"
+                    value={editingEntry.mealName || ""}
+                    onChange={(e) => setEditingEntry({ ...editingEntry, mealName: e.target.value })}
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-neutral-400 block mb-1">Calories</label>
+                    <input
+                      type="number"
+                      value={editingEntry.calories ?? 0}
+                      onChange={(e) =>
+                        setEditingEntry({ ...editingEntry, calories: Number(e.target.value) || 0 })
+                      }
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-neutral-400 block mb-1">Protein (g)</label>
+                    <input
+                      type="number"
+                      value={editingEntry.proteinG ?? 0}
+                      onChange={(e) =>
+                        setEditingEntry({ ...editingEntry, proteinG: Number(e.target.value) || 0 })
+                      }
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-neutral-400 block mb-1">Carbs (g)</label>
+                    <input
+                      type="number"
+                      value={editingEntry.carbsG ?? 0}
+                      onChange={(e) =>
+                        setEditingEntry({ ...editingEntry, carbsG: Number(e.target.value) || 0 })
+                      }
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-neutral-400 block mb-1">Fat (g)</label>
+                    <input
+                      type="number"
+                      value={editingEntry.fatG ?? 0}
+                      onChange={(e) =>
+                        setEditingEntry({ ...editingEntry, fatG: Number(e.target.value) || 0 })
+                      }
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {editingEntry.type === "exercise" && (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-[11px] text-neutral-400 block mb-1">Exercise Name</label>
+                  <input
+                    type="text"
+                    value={editingEntry.exerciseName || ""}
+                    onChange={(e) =>
+                      setEditingEntry({ ...editingEntry, exerciseName: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-neutral-400 block mb-1">Calories Burned</label>
+                  <input
+                    type="number"
+                    value={editingEntry.calories ?? 0}
+                    onChange={(e) =>
+                      setEditingEntry({ ...editingEntry, calories: Number(e.target.value) || 0 })
+                    }
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {editingEntry.type === "weight" && (
+              <div>
+                <label className="text-[11px] text-neutral-400 block mb-1">Weight (kg)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={editingEntry.weightKg ?? 75}
+                  onChange={(e) =>
+                    setEditingEntry({ ...editingEntry, weightKg: Number(e.target.value) || 75 })
+                  }
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                />
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDeleteEntry(editingEntry.id)}
+                className="min-h-[44px] px-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-bold text-rose-400 cursor-pointer"
+              >
+                Delete
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingEntry}
+                className="flex-1 min-h-[44px] rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase cursor-pointer"
+              >
+                {isSavingEntry ? "Saving..." : "Update Entry"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Preserved Legacy Camera Modal inside Legacy Suite */}
       <CameraCaptureModal
-        isOpen={showFoodCameraModal}
+        isOpen={showLegacyCameraModal}
         title="AI Food Snap Camera"
         defaultFacingMode="environment"
-        onClose={() => setShowFoodCameraModal(false)}
+        onClose={() => setShowLegacyCameraModal(false)}
         onCapture={(result) => {
           setAnalyzerImageName(result.file.name || "camera_meal.jpg");
           setAnalyzerImage({ data: result.base64, mimeType: result.mimeType });

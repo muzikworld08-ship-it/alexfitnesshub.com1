@@ -218,8 +218,8 @@ export default function ProfileView({ setView }: ProfileViewProps) {
       : null;
 
   return (
-    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-[#171717] dark:text-white transition-colors">
-      <GymPageBackdrop tone="adaptive" />
+    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-white bg-[#050505] transition-colors">
+      <GymPageBackdrop tone="obsidian" />
 
       <input
         ref={fileInputRef}
@@ -230,19 +230,19 @@ export default function ProfileView({ setView }: ProfileViewProps) {
       />
 
       {/* Profile Header Card */}
-      <section className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4 min-w-0">
+      <section className="bg-[#111116] border border-white/10 rounded-2xl p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
             <div className="relative shrink-0">
               {user.photoURL ? (
                 <img
                   src={user.photoURL}
                   alt={user.displayName || "Athlete"}
                   referrerPolicy="no-referrer"
-                  className="w-20 h-20 rounded-2xl object-cover border-2 border-[#E10600]"
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-[#E10600]"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-2xl bg-[#E10600] text-white flex items-center justify-center text-2xl font-black uppercase">
+                <div className="w-16 h-16 rounded-2xl bg-[#E10600] text-white flex items-center justify-center text-xl font-black uppercase">
                   {(user.displayName || user.email || "A").charAt(0)}
                 </div>
               )}
@@ -251,34 +251,22 @@ export default function ProfileView({ setView }: ProfileViewProps) {
                 onClick={handleAvatarButtonClick}
                 disabled={photoUploading}
                 aria-label="Update profile photo"
-                className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-xl bg-white dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white hover:border-[#E10600] flex items-center justify-center shadow-md cursor-pointer"
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[#18181D] border border-white/20 text-white hover:border-[#E10600] flex items-center justify-center shadow-md cursor-pointer"
               >
-                <Camera className="w-4 h-4 text-[#E10600]" />
+                <Camera className="w-3.5 h-3.5 text-[#E10600]" />
               </button>
             </div>
 
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                {isPremium ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#9A7B1C] dark:text-[#F4D06F] text-[10px] font-mono font-black uppercase">
-                    <Crown className="w-3 h-3 text-[#D4AF37]" />
-                    {isAdmin ? "Admin & Premium Athlete" : "Premium Athlete"}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#666666] dark:text-[#BDBDBD] text-[10px] font-mono font-black uppercase">
-                    Free Tier Athlete
-                  </span>
-                )}
-              </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[#171717] dark:text-white truncate">
-                {formatAthleteHandle(user, "AlexFitnessHub Athlete")}
+            <div className="min-w-0 space-y-0.5">
+              <h1 className="text-[20px] font-bold tracking-tight text-white truncate">
+                {formatAthleteHandle(user, "Athlete Profile")}
               </h1>
               {user.username && user.displayName && (
-                <p className="text-xs font-bold text-[#171717]/80 dark:text-white/80 truncate">
+                <p className="text-xs font-semibold text-white/80 truncate">
                   {user.displayName}
                 </p>
               )}
-              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] truncate">
+              <p className="text-xs text-[#A3A3A3] truncate">
                 {user.email}
               </p>
             </div>
@@ -289,13 +277,13 @@ export default function ProfileView({ setView }: ProfileViewProps) {
             <button
               type="button"
               onClick={() => setView("pricing")}
-              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition ${
+              className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition ${
                 isPremium
-                  ? "bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white hover:border-[#D4AF37]"
+                  ? "bg-white/[0.06] border border-white/15 text-white hover:border-[#D4AF37]"
                   : "bg-[#E10600] hover:bg-[#B80500] text-white"
               }`}
             >
-              {isPremium ? "Manage Membership" : "Upgrade to Premium"}
+              {isPremium ? "Membership" : "Upgrade"}
             </button>
           </div>
         </div>

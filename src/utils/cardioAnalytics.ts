@@ -128,7 +128,7 @@ export function isOutdoorModality(type: CardioActivityType | string | undefined)
   return getActivityConfig(type).usesGps;
 }
 
-const EARTH_RADIUS_M = 6371000;
+const EARTH_RADIUS_M = 6371008.8;
 
 export function haversineDistanceMeters(
   lat1: number,
@@ -146,51 +146,175 @@ export function haversineDistanceMeters(
   return EARTH_RADIUS_M * c;
 }
 
+export interface KalmanGpsState {
+  lat: number;
+  lng: number;
+  varianceM2: number;
+  timestamp: number;
+}
+
 /**
- * Filters noisy GPS jitter and unrealistic teleport spikes.
+ * 1-D accuracy-weighted Kalman smoothing independently on latitude and longitude.
+ */
+export function smoothGpsPointKalman(
+  prevState: KalmanGpsState | null,
+  rawPoint: GpsRoutePoint,
+  processNoiseMPerSec: number = 3.0
+): { state: KalmanGpsState; point: GpsRoutePoint } {
+  const accM =
+    typeof rawPoint.accuracy === "number" && Number.isFinite(rawPoint.accuracy)
+      ? Math.max(3, Math.min(30, rawPoint.accuracy))
+      : 10;
+  const measurementVarM2 = accM * accM;
+
+  if (!prevState || rawPoint.timestamp - prevState.timestamp > 12000) {
+    const initState: KalmanGpsState = {
+      lat: rawPoint.lat,
+      lng: rawPoint.lng,
+      varianceM2: measurementVarM2,
+      timestamp: rawPoint.timestamp
+    };
+    return {
+      state: initState,
+      point: { ...rawPoint }
+    };
+  }
+
+  const dtSec = Math.max(0.1, (rawPoint.timestamp - prevState.timestamp) / 1000);
+  const predictedVarM2 = prevState.varianceM2 + dtSec * processNoiseMPerSec * processNoiseMPerSec;
+  const gain = predictedVarM2 / (predictedVarM2 + measurementVarM2);
+
+  const lat = prevState.lat + gain * (rawPoint.lat - prevState.lat);
+  const lng = prevState.lng + gain * (rawPoint.lng - prevState.lng);
+  const nextVarM2 = (1 - gain) * predictedVarM2;
+
+  const nextState: KalmanGpsState = {
+    lat,
+    lng,
+    varianceM2: nextVarM2,
+    timestamp: rawPoint.timestamp
+  };
+
+  return {
+    state: nextState,
+    point: {
+      ...rawPoint,
+      lat,
+      lng
+    }
+  };
+}
+
+export interface ElevationSmootherState {
+  window: number[];
+  baselineAlt: number | null;
+  totalGainM: number;
+}
+
+export function createElevationSmootherState(): ElevationSmootherState {
+  return {
+    window: [],
+    baselineAlt: null,
+    totalGainM: 0
+  };
+}
+
+/**
+ * Updates 5-point moving average elevation and accumulates climb only for gains > 3m.
+ */
+export function pushSmoothedElevationSample(
+  state: ElevationSmootherState,
+  rawAlt: number | null | undefined
+): number {
+  if (typeof rawAlt !== "number" || !Number.isFinite(rawAlt)) {
+    return Math.round(state.totalGainM);
+  }
+  state.window.push(rawAlt);
+  if (state.window.length > 5) {
+    state.window.shift();
+  }
+  const smoothed =
+    state.window.reduce((sum, v) => sum + v, 0) / state.window.length;
+
+  if (state.baselineAlt === null) {
+    state.baselineAlt = smoothed;
+    return Math.round(state.totalGainM);
+  }
+
+  const diff = smoothed - state.baselineAlt;
+  if (diff > 3) {
+    state.totalGainM += diff;
+    state.baselineAlt = smoothed;
+  } else if (diff < -3) {
+    state.baselineAlt = smoothed;
+  }
+  return Math.round(state.totalGainM);
+}
+
+/**
+ * Filters low-accuracy fixes (> 30m), stationary jitter (< 3m unless speed > 1 m/s),
+ * and unrealistic teleport spikes.
  */
 export function evaluateGpsStep(
   prevPoint: GpsRoutePoint | null,
   candidate: GpsRoutePoint,
-  activityType: CardioActivityType
+  activityType: CardioActivityType,
+  options?: { maxAccuracyM?: number }
 ): {
   accepted: boolean;
   deltaMeters: number;
   instantSpeedKmh: number;
   isMoving: boolean;
 } {
-  if (typeof candidate.accuracy === "number" && candidate.accuracy > 55) {
+  const maxAccuracyM = options?.maxAccuracyM ?? 30;
+  if (typeof candidate.accuracy === "number" && candidate.accuracy > maxAccuracyM) {
     return { accepted: false, deltaMeters: 0, instantSpeedKmh: 0, isMoving: false };
   }
 
   if (!prevPoint) {
-    const rawSpeedKmh = typeof candidate.speed === "number" && candidate.speed >= 0 ? candidate.speed * 3.6 : 0;
-    return { accepted: true, deltaMeters: 0, instantSpeedKmh: rawSpeedKmh, isMoving: rawSpeedKmh > 1.2 };
+    const rawSpeedKmh =
+      typeof candidate.speed === "number" && candidate.speed >= 0
+        ? candidate.speed * 3.6
+        : 0;
+    return {
+      accepted: true,
+      deltaMeters: 0,
+      instantSpeedKmh: Number(rawSpeedKmh.toFixed(1)),
+      isMoving: rawSpeedKmh > 1.8
+    };
   }
 
   const dtSec = Math.max(0.5, (candidate.timestamp - prevPoint.timestamp) / 1000);
-  const distM = haversineDistanceMeters(prevPoint.lat, prevPoint.lng, candidate.lat, candidate.lng);
+  const distM = haversineDistanceMeters(
+    prevPoint.lat,
+    prevPoint.lng,
+    candidate.lat,
+    candidate.lng
+  );
   const derivedSpeedMs = distM / dtSec;
   const derivedKmh = derivedSpeedMs * 3.6;
 
-  // Reject impossible GPS teleportation (cycling <= 90 km/h, foot activities <= 42 km/h)
+  // Reject impossible GPS teleportation
   const maxReasonableKmh = activityType === "cycling" ? 95 : 42;
   if (derivedKmh > maxReasonableKmh && distM > 25) {
     return { accepted: false, deltaMeters: 0, instantSpeedKmh: 0, isMoving: false };
   }
 
-  // Stationary noise threshold (< 2.5m and < 0.8 km/h)
-  const noiseFloorM = Math.max(2.0, Math.min(6, (candidate.accuracy || 8) * 0.35));
-  if (distM < noiseFloorM && derivedKmh < 1.2) {
+  const chipSpeedMs =
+    typeof candidate.speed === "number" &&
+    candidate.speed >= 0 &&
+    candidate.speed * 3.6 <= maxReasonableKmh
+      ? candidate.speed
+      : derivedSpeedMs;
+
+  // Stationary jitter filter: ignore steps < 3m unless moving faster than 1 m/s
+  if (distM < 3 && chipSpeedMs <= 1.0 && derivedSpeedMs <= 1.0) {
     return { accepted: false, deltaMeters: 0, instantSpeedKmh: 0, isMoving: false };
   }
 
-  const chipSpeedKmh =
-    typeof candidate.speed === "number" && candidate.speed >= 0 && candidate.speed * 3.6 <= maxReasonableKmh
-      ? candidate.speed * 3.6
-      : derivedKmh;
-
-  const movingThresholdKmh = activityType === "walking" || activityType === "hiking" ? 1.1 : 1.6;
+  const chipSpeedKmh = chipSpeedMs * 3.6;
+  const movingThresholdKmh =
+    activityType === "walking" || activityType === "hiking" ? 1.1 : 1.6;
   return {
     accepted: true,
     deltaMeters: distM,
@@ -209,9 +333,9 @@ export function computeRouteDistanceAndElevation(points: GpsRoutePoint[]): {
   }
 
   let totalMeters = 0;
-  let elevationGainM = 0;
   let maxSpeedKmh = 0;
-  let baselineAlt: number | null = typeof points[0].alt === "number" ? points[0].alt : null;
+  const elevState = createElevationSmootherState();
+  pushSmoothedElevationSample(elevState, points[0].alt);
 
   for (let i = 1; i < points.length; i++) {
     const prev = points[i - 1];
@@ -229,24 +353,12 @@ export function computeRouteDistanceAndElevation(points: GpsRoutePoint[]): {
       }
     }
 
-    if (typeof curr.alt === "number" && !Number.isNaN(curr.alt)) {
-      if (baselineAlt === null) {
-        baselineAlt = curr.alt;
-      } else {
-        const diff = curr.alt - baselineAlt;
-        if (diff >= 2.2) {
-          elevationGainM += diff;
-          baselineAlt = curr.alt;
-        } else if (diff <= -2.2) {
-          baselineAlt = curr.alt;
-        }
-      }
-    }
+    pushSmoothedElevationSample(elevState, curr.alt);
   }
 
   return {
     distanceKm: Number((totalMeters / 1000).toFixed(3)),
-    elevationGainM: Math.round(elevationGainM),
+    elevationGainM: Math.round(elevState.totalGainM),
     maxSpeedKmh: Number(maxSpeedKmh.toFixed(1))
   };
 }

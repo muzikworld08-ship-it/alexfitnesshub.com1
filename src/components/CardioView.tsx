@@ -1,20 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity,
-  Award,
+  AlertTriangle,
   BarChart3,
   Bike,
   CheckCircle2,
-  Clock,
+  ChevronRight,
   CloudOff,
   Compass,
   Flame,
   Footprints,
   Gauge,
   History,
-  Home,
   Loader2,
-  Maximize2,
   Mountain,
   Play,
   Plus,
@@ -33,11 +30,11 @@ import {
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useApp } from "../context/AppContext";
-import { GymPageBackdrop } from "./GymBackgroundStage";
-import { OptimizedImage } from "./OptimizedImage";
+import AppPageHeader from "./AppPageHeader";
 import { setCardioLiveActive } from "../utils/workoutFocusSignal";
 import { registerOverlayBackHandler } from "../utils/backNavigation";
 import { formatAthleteHandle } from "../utils/username";
+import { isCapacitorNative } from "../platform/apiClient";
 import {
   CardioActivityDraft,
   CardioActivityRecord,
@@ -58,8 +55,11 @@ import {
   summarizeCardioPeriod
 } from "../utils/cardioAnalytics";
 import {
+  checkLocationPermissionStatus,
   loadActiveCardioDraft,
   loadCompletionCardioDraft,
+  openNativeLocationSettings,
+  requestLocationPermission,
   saveActiveCardioDraft,
   saveCompletionCardioDraft
 } from "../platform/nativeLocation";
@@ -85,7 +85,6 @@ import CardioShareModal from "./cardio/CardioShareModal";
 import CardioDashboardCharts from "./cardio/CardioDashboardCharts";
 import CardioActivityDetailModal from "./cardio/CardioActivityDetailModal";
 import CardioCommunityFeed from "./cardio/CardioCommunityFeed";
-import CardioRouteMap from "./cardio/CardioRouteMap";
 
 export interface CardioSessionEntry {
   id: string;
@@ -101,9 +100,8 @@ interface CardioViewProps {
   setView?: (view: string) => void;
 }
 
-type CardioTabId =
-  | "home"
-  | "start"
+type CardioSectionId =
+  | "main"
   | "intervals"
   | "programmes"
   | "history"
@@ -111,15 +109,34 @@ type CardioTabId =
   | "goals"
   | "community";
 
-const CARDIO_TABS: Array<{ id: CardioTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: "home", label: "Home", icon: Home },
-  { id: "start", label: "Start", icon: Play },
-  { id: "intervals", label: "Intervals", icon: Timer },
-  { id: "programmes", label: "Programmes", icon: Zap },
-  { id: "history", label: "History", icon: History },
-  { id: "analytics", label: "Analytics", icon: BarChart3 },
-  { id: "goals", label: "Goals & PRs", icon: Trophy },
-  { id: "community", label: "Community", icon: Users }
+type PermissionGateModalState =
+  | { type: "prompt"; sport: CardioActivityType }
+  | { type: "denied"; sport: CardioActivityType; message: string }
+  | { type: "gps_off"; sport: CardioActivityType; message: string }
+  | null;
+
+const PRIMARY_SPORT_CARDS: Array<{
+  id: CardioActivityType;
+  title: string;
+  subtitle: string;
+}> = [
+  { id: "running", title: "Run", subtitle: "Outdoor GPS road & track pacing" },
+  { id: "walking", title: "Walk", subtitle: "Steady aerobic recovery & steps" },
+  { id: "cycling", title: "Ride", subtitle: "Route speed & climb elevation" }
+];
+
+const MORE_SPORTS_LIST: Array<{
+  id: CardioActivityType;
+  title: string;
+  tag: string;
+}> = [
+  { id: "hiking", title: "Hiking", tag: "Outdoor GPS" },
+  { id: "trail_running", title: "Trail Run", tag: "Outdoor GPS" },
+  { id: "indoor_running", title: "Indoor Run", tag: "No GPS needed" },
+  { id: "indoor_cycling", title: "Indoor Cycling", tag: "No GPS needed" },
+  { id: "jump_rope", title: "Jump Rope", tag: "No GPS needed" },
+  { id: "cardio_intervals", title: "Cardio Intervals", tag: "No GPS needed" },
+  { id: "other_cardio", title: "Other", tag: "No GPS needed" }
 ];
 
 function getActivityIcon(type: CardioActivityType): React.ComponentType<{ className?: string }> {
@@ -146,15 +163,17 @@ function getActivityIcon(type: CardioActivityType): React.ComponentType<{ classN
   }
 }
 
-export default function CardioView({ setView }: CardioViewProps) {
+export default function CardioView({ setView: _setView }: CardioViewProps) {
   const { user } = useApp();
   const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const uid = user?.uid || "guest";
   const displayName = formatAthleteHandle(user, "ALEXFITNESSHUB Athlete");
 
-  const [activeTab, setActiveTab] = useState<CardioTabId>("home");
+  const [activeSection, setActiveSection] = useState<CardioSectionId>("main");
   const [selectedActivityType, setSelectedActivityType] = useState<CardioActivityType>("running");
-  const [modalityFilter, setModalityFilter] = useState<"all" | "outdoor" | "indoor">("all");
+  const [moreSportsOpen, setMoreSportsOpen] = useState<boolean>(false);
+  const [permModal, setPermModal] = useState<PermissionGateModalState>(null);
+
   const [programmes, setProgrammes] = useState<CardioProgramme[]>([]);
   const [programmesLoading, setProgrammesLoading] = useState<boolean>(true);
 
@@ -186,6 +205,7 @@ export default function CardioView({ setView }: CardioViewProps) {
     () => getPendingSyncQueue(uid).length
   );
   const [syncingNow, setSyncingNow] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [bannerNotice, setBannerNotice] = useState<string | null>(null);
 
   // Recovery & Modals State
@@ -197,8 +217,6 @@ export default function CardioView({ setView }: CardioViewProps) {
   );
   const [liveTrackerOpen, setLiveTrackerOpen] = useState<boolean>(false);
   const [liveInitialDraft, setLiveInitialDraft] = useState<CardioActivityDraft | null>(null);
-  const [latestRoutePoints, setLatestRoutePoints] = useState<GpsRoutePoint[]>([]);
-  const [isMapFullscreen, setIsMapFullscreen] = useState<boolean>(false);
 
   const [detailActivity, setDetailActivity] = useState<CardioActivityRecord | null>(null);
   const [sharePayload, setSharePayload] = useState<{
@@ -226,7 +244,12 @@ export default function CardioView({ setView }: CardioViewProps) {
   const refreshAllCardioData = useCallback(async () => {
     setLoadingInitial(true);
     try {
-      await flushPendingCardioSyncQueue(user?.uid);
+      const flushRes = await flushPendingCardioSyncQueue(user?.uid);
+      if (flushRes.lastError && flushRes.remainingCount > 0) {
+        setSyncError(`Sync failed: ${flushRes.lastError}`);
+      } else {
+        setSyncError(null);
+      }
       const [pageRes, loadedGoals, loadedPace] = await Promise.all([
         loadUserCardioActivitiesPage(uid, 25),
         loadCardioGoals(uid),
@@ -249,19 +272,27 @@ export default function CardioView({ setView }: CardioViewProps) {
     void refreshAllCardioData();
   }, [uid, refreshAllCardioData]);
 
-  // Signal live GPS state so mobile Tawk chat bubble hides during active cardio tracking
+  // Signal live GPS state so mobile edge tab hides during active cardio tracking
   useEffect(() => {
     setCardioLiveActive(liveTrackerOpen);
     return () => setCardioLiveActive(false);
   }, [liveTrackerOpen]);
 
   useEffect(() => {
-    if (!isMapFullscreen) return;
-    return registerOverlayBackHandler("cardio-map-fullscreen", () => {
-      setIsMapFullscreen(false);
+    if (!moreSportsOpen) return;
+    return registerOverlayBackHandler("cardio-more-sports", () => {
+      setMoreSportsOpen(false);
       return true;
     });
-  }, [isMapFullscreen]);
+  }, [moreSportsOpen]);
+
+  useEffect(() => {
+    if (!permModal) return;
+    return registerOverlayBackHandler("cardio-perm-gate", () => {
+      setPermModal(null);
+      return true;
+    });
+  }, [permModal]);
 
   useEffect(() => {
     if (!detailActivity) return;
@@ -288,32 +319,12 @@ export default function CardioView({ setView }: CardioViewProps) {
   }, [completionDraft]);
 
   useEffect(() => {
-    if (!liveTrackerOpen) return;
-    return registerOverlayBackHandler("cardio-live-tracker", () => {
-      setLiveTrackerOpen(false);
+    if (activeSection === "main") return;
+    return registerOverlayBackHandler("cardio-sub-section", () => {
+      setActiveSection("main");
       return true;
     });
-  }, [liveTrackerOpen]);
-
-  // Load route points for the most recent GPS activity for the Live GPS map card
-  const latestActivityId = activities[0]?.id;
-  useEffect(() => {
-    let active = true;
-    if (!latestActivityId) {
-      setLatestRoutePoints([]);
-      return;
-    }
-    loadActivityRoutePoints(latestActivityId)
-      .then((pts) => {
-        if (active) setLatestRoutePoints(pts);
-      })
-      .catch(() => {
-        if (active) setLatestRoutePoints([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [latestActivityId]);
+  }, [activeSection]);
 
   useEffect(() => {
     setProgrammesLoading(true);
@@ -326,12 +337,6 @@ export default function CardioView({ setView }: CardioViewProps) {
     );
     return () => unsub();
   }, []);
-
-  const filteredModalities = useMemo(() => {
-    if (modalityFilter === "outdoor") return CARDIO_ACTIVITY_LIST.filter((c) => c.usesGps);
-    if (modalityFilter === "indoor") return CARDIO_ACTIVITY_LIST.filter((c) => !c.usesGps);
-    return CARDIO_ACTIVITY_LIST;
-  }, [modalityFilter]);
 
   const handleLaunchGuidedIntervals = () => {
     const safeRounds = Math.max(1, Math.min(30, Number(intervalRounds) || 6));
@@ -350,9 +355,9 @@ export default function CardioView({ setView }: CardioViewProps) {
           reps: `${safeWork}s work`,
           workSeconds: safeWork,
           restSeconds: safeRest,
-          category: "cardio_intervals",
-        },
-      ],
+          category: "cardio_intervals"
+        }
+      ]
     });
   };
 
@@ -373,16 +378,21 @@ export default function CardioView({ setView }: CardioViewProps) {
 
   const handleManualFlushSync = async () => {
     setSyncingNow(true);
+    setSyncError(null);
     try {
       const res = await flushPendingCardioSyncQueue(user?.uid);
       setPendingSyncCount(res.remainingCount);
-      if (res.flushedCount > 0) {
+      if (res.flushedCount > 0 && res.remainingCount === 0) {
         flashNotice(`Synced ${res.flushedCount} offline cardio session(s).`);
         await refreshAllCardioData();
       } else if (res.remainingCount === 0) {
         flashNotice("All cardio activities are synced with Cloud Firestore.");
       } else {
-        flashNotice("Still waiting for network or authentication to complete cloud sync.");
+        const msg = res.lastError
+          ? `Sync failed: ${res.lastError}`
+          : "Still waiting for network or authentication to complete cloud sync.";
+        setSyncError(msg);
+        flashNotice(msg);
       }
     } finally {
       setSyncingNow(false);
@@ -405,10 +415,79 @@ export default function CardioView({ setView }: CardioViewProps) {
     }
   };
 
-  const handleStartNewSession = (type: CardioActivityType) => {
+  const openTrackerDirectly = (type: CardioActivityType) => {
     setSelectedActivityType(type);
     setLiveInitialDraft(null);
+    setPermModal(null);
+    setMoreSportsOpen(false);
     setLiveTrackerOpen(true);
+  };
+
+  const handleStartNewSession = async (type: CardioActivityType) => {
+    setMoreSportsOpen(false);
+    const cfg = getActivityConfig(type);
+    if (!cfg.usesGps) {
+      openTrackerDirectly(type);
+      return;
+    }
+
+    const permStatus = await checkLocationPermissionStatus();
+    if (permStatus.state === "granted") {
+      openTrackerDirectly(type);
+      return;
+    }
+    if (permStatus.state === "denied") {
+      setPermModal({
+        type: "denied",
+        sport: type,
+        message:
+          permStatus.message ||
+          "Location access is blocked. Enable location in browser or phone settings to track routes."
+      });
+      return;
+    }
+    if (permStatus.state === "unavailable") {
+      setPermModal({
+        type: "gps_off",
+        sport: type,
+        message:
+          permStatus.message ||
+          "Turn on device location (GPS) to map your outdoor route."
+      });
+      return;
+    }
+    setPermModal({ type: "prompt", sport: type });
+  };
+
+  const handlePermissionModalAllow = async (sport: CardioActivityType) => {
+    const res = await requestLocationPermission();
+    if (res.granted) {
+      openTrackerDirectly(sport);
+      return;
+    }
+    if (res.unavailable) {
+      setPermModal({
+        type: "gps_off",
+        sport,
+        message:
+          res.message ||
+          "Device location (GPS) is turned off or unavailable."
+      });
+      return;
+    }
+    setPermModal({
+      type: "denied",
+      sport,
+      message:
+        res.message ||
+        "Location permission blocked. Follow the steps below and tap Try again."
+    });
+  };
+
+  const handleSwitchModalToIndoor = (sport: CardioActivityType) => {
+    const indoorSport: CardioActivityType =
+      sport === "cycling" ? "indoor_cycling" : "indoor_running";
+    openTrackerDirectly(indoorSport);
   };
 
   const handleResumeInterruptedSession = () => {
@@ -436,11 +515,16 @@ export default function CardioView({ setView }: CardioViewProps) {
       ...prev.filter((a) => a.id !== saveRes.record.id)
     ]);
     setPendingSyncCount(getPendingSyncQueue(uid).length);
-    flashNotice(
-      saveRes.synced
-        ? "Activity saved & synced to Cloud Firestore!"
-        : "Saved locally! Will auto-sync to Cloud Firestore when connected."
-    );
+    if (saveRes.synced) {
+      setSyncError(null);
+      flashNotice("Activity saved & synced to Cloud Firestore!");
+    } else {
+      const errLabel = saveRes.code
+        ? `Sync failed: ${saveRes.code} on ${saveRes.docPath || "cardio_activities"} — ${saveRes.error || "Saved locally."}`
+        : saveRes.error || "Saved locally! Will auto-sync when connected.";
+      setSyncError(errLabel);
+      flashNotice(errLabel);
+    }
     setSharePayload({ activity: saveRes.record, routePoints });
   };
 
@@ -507,26 +591,8 @@ export default function CardioView({ setView }: CardioViewProps) {
     setGoals((prev) => prev.filter((g) => g.id !== goalId));
   };
 
-  // Summaries & Records
-  const allTimeTotals = useMemo(() => {
-    const distance = activities.reduce((s, a) => s + (a.distanceKm || 0), 0);
-    const movingSec = activities.reduce((s, a) => s + (a.movingTimeSec || 0), 0);
-    const calories = activities.reduce((s, a) => s + (a.caloriesBurned || 0), 0);
-    return {
-      sessions: activities.length,
-      distanceKm: Number(distance.toFixed(1)),
-      movingSec,
-      calories
-    };
-  }, [activities]);
-
   const weeklySummary = useMemo(
     () => summarizeCardioPeriod(activities, "week", "all"),
-    [activities]
-  );
-
-  const monthlySummary = useMemo(
-    () => summarizeCardioPeriod(activities, "month", "all"),
     [activities]
   );
 
@@ -567,339 +633,586 @@ export default function CardioView({ setView }: CardioViewProps) {
     });
   }, [activities, historyFilter, historySearch]);
 
-  const avgPaceDisplay = useMemo(() => {
-    if (allTimeTotals.distanceKm <= 0.05 || allTimeTotals.movingSec <= 0) return "--:--";
-    return formatPace(allTimeTotals.movingSec / allTimeTotals.distanceKm);
-  }, [allTimeTotals]);
-
-  const mapPreviewPoints = useMemo(() => {
-    if (resumableActiveDraft?.points?.length) return resumableActiveDraft.points;
-    return latestRoutePoints;
-  }, [resumableActiveDraft, latestRoutePoints]);
-
-  const QUICK_CHIPS: Array<{ id: CardioActivityType; label: string }> = [
-    { id: "running", label: "Running" },
-    { id: "walking", label: "Walking" },
-    { id: "cycling", label: "Cycling" },
-    { id: "hiking", label: "Hiking" },
-    { id: "other_cardio", label: "Other" },
-  ];
+  const sectionTitle = useMemo(() => {
+    switch (activeSection) {
+      case "history":
+        return historyFilter === "all"
+          ? "Cardio History"
+          : `${getActivityConfig(historyFilter).label} History`;
+      case "analytics":
+        return "Performance Analytics";
+      case "goals":
+        return "Goals & PRs";
+      case "intervals":
+        return "Guided Intervals";
+      case "programmes":
+        return "Cardio Programmes";
+      case "community":
+        return "Cardio Community";
+      default:
+        return "Cardio";
+    }
+  }, [activeSection, historyFilter]);
 
   return (
-    <div className="min-h-screen w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-7 space-y-4 text-[#171717] dark:text-white transition-colors">
-      <GymPageBackdrop tone="adaptive" />
+    <div className="min-h-screen w-full bg-[#050505] text-white">
+      <div className="max-w-3xl mx-auto px-4 py-4 space-y-4 pb-28">
+        <AppPageHeader
+          title={sectionTitle}
+          onBack={
+            activeSection !== "main"
+              ? () => setActiveSection("main")
+              : undefined
+          }
+          rightSlot={
+            activeSection === "main" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setHistoryFilter("all");
+                  setActiveSection("history");
+                }}
+                aria-label="Open activity history"
+                className="w-10 h-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-white cursor-pointer"
+              >
+                <History className="w-4 h-4 text-[#E10600]" />
+              </button>
+            ) : undefined
+          }
+        />
 
-      {/* Hero Card — Reference (A) Compact Cardio Center */}
-      <header className="relative rounded-3xl overflow-hidden bg-white/95 dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-white/10 p-5 sm:p-6 shadow-md min-h-[168px] flex items-center">
-        {/* Right Runner Visual */}
-        <div className="absolute inset-y-0 right-0 w-[55%] pointer-events-none flex justify-end items-end overflow-hidden">
-          <OptimizedImage
-            src="/images/cardio-hero.jpg"
-            fallbackSrc=""
-            alt="Cardio Center Athlete"
-            width={900}
-            height={700}
-            priority={true}
-            loading="eager"
-            showSkeleton={false}
-            imgClassName="object-contain object-bottom"
-            className="w-full h-full"
-          />
+        {/* Interrupted Session Recovery Banner */}
+        {resumableActiveDraft && !liveTrackerOpen && (
+          <div className="p-3.5 rounded-2xl bg-amber-950/50 border border-amber-400/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-black uppercase text-amber-200">
+                Unfinished Live Cardio Recording Found
+              </div>
+              <p className="text-xs text-amber-300">
+                {getActivityConfig(resumableActiveDraft.activityType).label} ·{" "}
+                {resumableActiveDraft.distanceKm.toFixed(2)} km logged.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  saveActiveCardioDraft(uid, null);
+                  setResumableActiveDraft(null);
+                }}
+                className="min-h-[40px] px-3 rounded-xl bg-white/10 border border-amber-400/40 text-xs font-bold cursor-pointer"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                onClick={handleResumeInterruptedSession}
+                className="min-h-[40px] px-4 rounded-xl bg-[#E10600] text-white text-xs font-black uppercase cursor-pointer"
+              >
+                Resume Session
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Slim 1-Line Offline Queue / Sync Error Banner */}
+        {(pendingSyncCount > 0 || syncError) && (
           <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-white via-white/85 dark:from-[#0B0B0F] dark:via-[#0B0B0F]/80 to-transparent"
-          />
-        </div>
-
-        <div className="relative z-10 max-w-[68%] sm:max-w-[60%] space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-black uppercase tracking-[0.18em] text-[#E53935]">
-            <Footprints className="w-3.5 h-3.5" />
-            <span>Cardio Center</span>
-            {user && (
-              <span className="text-[10px] font-mono font-bold normal-case tracking-normal text-[#666666] dark:text-white/70">
-                · {displayName}
-              </span>
-            )}
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight leading-[1.05] text-[#171717] dark:text-white">
-            Run. Ride. Move. Track.
-          </h1>
-          <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] line-clamp-1">
-            Live GPS route mapping, pace analysis, and endurance tracking.
-          </p>
-
-          <div className="flex items-center gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => handleStartNewSession(selectedActivityType)}
-              className="afh-btn-red-glow min-h-[44px] px-5 py-2.5 rounded-full text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer shrink-0"
-            >
-              <Play className="w-3.5 h-3.5 fill-white" />
-              <span>START ACTIVITY</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("intervals")}
-              aria-label="Open Guided Intervals Timer"
-              title="Guided Intervals"
-              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#F7F7F7] dark:bg-white/[0.08] hover:bg-[#EAEAEA] dark:hover:bg-white/[0.15] border border-[#E5E5E5] dark:border-white/15 flex items-center justify-center text-[#171717] dark:text-white transition cursor-pointer shrink-0"
-            >
-              <Timer className="w-4 h-4 text-[#E53935]" />
-            </button>
-
-            {setView && (
-              <button
-                type="button"
-                onClick={() => setView("progress-tracker")}
-                aria-label="Progress Hub"
-                title="Progress Hub"
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#F7F7F7] dark:bg-white/[0.08] hover:bg-[#EAEAEA] dark:hover:bg-white/[0.15] border border-[#E5E5E5] dark:border-white/15 flex items-center justify-center text-[#171717] dark:text-white transition cursor-pointer shrink-0"
-              >
-                <Activity className="w-4 h-4 text-[#D4AF37]" />
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Interrupted Session Recovery Banner */}
-      {resumableActiveDraft && !liveTrackerOpen && (
-        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-400/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-black uppercase text-amber-900 dark:text-amber-200">
-              Unfinished Live Cardio Recording Found
-            </div>
-            <p className="text-xs text-amber-800 dark:text-amber-300">
-              {getActivityConfig(resumableActiveDraft.activityType).label} ·{" "}
-              {resumableActiveDraft.distanceKm.toFixed(2)} km logged. Resume right where you left off.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                saveActiveCardioDraft(uid, null);
-                setResumableActiveDraft(null);
-              }}
-              className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-white/10 border border-amber-400/40 text-xs font-bold cursor-pointer"
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              onClick={handleResumeInterruptedSession}
-              className="min-h-[40px] px-4 rounded-xl bg-[#E53935] text-white text-xs font-black uppercase cursor-pointer"
-            >
-              Resume Session
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Slim 1-Line Offline Queue Banner */}
-      {pendingSyncCount > 0 && (
-        <div className="px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-white/[0.04] border border-sky-500/35 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#171717] dark:text-sky-200 truncate">
-            <CloudOff className="w-4 h-4 text-sky-500 shrink-0" />
-            <span className="truncate">
-              {pendingSyncCount} activity record(s) queued offline for Cloud sync.
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={syncingNow}
-            onClick={() => void handleManualFlushSync()}
-            className="min-h-[34px] px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            className={`px-4 py-2.5 rounded-2xl bg-[#111116] border flex items-center justify-between gap-3 ${
+              syncError ? "border-[#E10600]/50" : "border-sky-500/35"
+            }`}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncingNow ? "animate-spin" : ""}`} />
-            <span>{syncingNow ? "Syncing..." : "Sync Now"}</span>
-          </button>
-        </div>
-      )}
-
-      {bannerNotice && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-500/40 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{bannerNotice}</span>
-        </div>
-      )}
-
-      {/* Mobile-Friendly Primary Navigation Strip */}
-      <nav
-        aria-label="Cardio system sections"
-        className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
-      >
-        {CARDIO_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[44px] px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shrink-0 border transition cursor-pointer ${
-                active
-                  ? "bg-[#E10600] text-white border-[#E10600] shadow-xs"
-                  : "bg-white dark:bg-[#1C1C1C] text-[#525252] dark:text-neutral-300 border-[#E5E5E5] dark:border-[#303030] hover:border-[#E10600]/40"
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* =================================================================
-          TAB 1: HOME DASHBOARD — Reference (A) Layout
-         ================================================================= */}
-      {activeTab === "home" && (
-        <div className="space-y-4">
-          {/* 1. Horizontal Activity Chips Row */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {QUICK_CHIPS.map((chip) => {
-              const Icon = getActivityIcon(chip.id);
-              const isSelected = selectedActivityType === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => setSelectedActivityType(chip.id)}
-                  className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 border transition cursor-pointer ${
-                    isSelected
-                      ? "bg-[#E53935]/15 text-[#E53935] dark:text-white border-[#E53935] shadow-[0_0_12px_rgba(229,57,53,0.22)]"
-                      : "bg-white/95 dark:bg-white/[0.04] text-[#525252] dark:text-[#A3A3A3] border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/50"
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 ${isSelected ? "text-[#E53935]" : ""}`} />
-                  <span>{chip.label}</span>
-                </button>
-              );
-            })}
+            <div className="flex items-center gap-2 text-xs font-bold text-white min-w-0">
+              <CloudOff
+                className={`w-4 h-4 shrink-0 ${syncError ? "text-[#E10600]" : "text-sky-400"}`}
+              />
+              <span className="line-clamp-2">
+                {syncError || `${pendingSyncCount} activity record(s) queued offline for Cloud sync.`}
+              </span>
+            </div>
             <button
               type="button"
-              onClick={() => setActiveTab("start")}
-              className="min-h-[40px] px-3 py-2 rounded-full text-[11px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] bg-white/95 dark:bg-white/[0.04] border border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/40 shrink-0 cursor-pointer"
+              disabled={syncingNow}
+              onClick={() => void handleManualFlushSync()}
+              className="min-h-[34px] px-3 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
             >
-              All 10 →
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingNow ? "animate-spin" : ""}`} />
+              <span>{syncingNow ? "Syncing..." : "Sync Now"}</span>
             </button>
           </div>
+        )}
 
-          {/* 2. Single-Row 4 Stat Tiles (KM, TIME, /KM, CAL) */}
-          <div className="grid grid-cols-4 gap-2 sm:gap-3">
-            <div className="p-3 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-center">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] block">
-                KM
-              </span>
-              <span className="text-lg sm:text-xl font-black font-mono tabular-nums mt-0.5 block">
-                {allTimeTotals.distanceKm}
-              </span>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-center">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] block">
-                TIME
-              </span>
-              <span className="text-lg sm:text-xl font-black font-mono tabular-nums mt-0.5 block truncate">
-                {formatDurationClock(allTimeTotals.movingSec)}
-              </span>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-center">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] block">
-                /KM
-              </span>
-              <span className="text-lg sm:text-xl font-black font-mono tabular-nums mt-0.5 block">
-                {avgPaceDisplay}
-              </span>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-center">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] block">
-                CAL
-              </span>
-              <span className="text-lg sm:text-xl font-black font-mono tabular-nums mt-0.5 block">
-                {allTimeTotals.calories}
-              </span>
-            </div>
+        {bannerNotice && (
+          <div className="p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{bannerNotice}</span>
           </div>
+        )}
 
-          {/* 3. Live GPS Map Card reusing CardioRouteMap */}
-          <section className="rounded-3xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 p-3.5 sm:p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#E53935] animate-pulse" aria-hidden="true" />
-                <h2 className="text-xs font-black uppercase tracking-wider">
-                  Live GPS
-                </h2>
-                <span className="text-[10px] font-mono text-[#666666] dark:text-[#A3A3A3]">
-                  {getActivityConfig(selectedActivityType).label}
-                </span>
-              </div>
+        {/* =================================================================
+            MAIN CARDIO HOME — 3 STACKED SPORT CARDS + MORE SPORTS + ACTIVITIES
+           ================================================================= */}
+        {activeSection === "main" && (
+          <div className="space-y-4">
+            {/* 3 Full-Width Stacked Sport Cards */}
+            <div className="space-y-3">
+              {PRIMARY_SPORT_CARDS.map((card) => {
+                const Icon = getActivityIcon(card.id);
+                const sportWeekStats = weeklySummary.byCategory[card.id];
+                return (
+                  <div
+                    key={card.id}
+                    className="rounded-2xl bg-[#111116] border border-white/10 p-4 space-y-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-11 h-11 rounded-2xl bg-[#E10600]/15 border border-[#E10600]/35 flex items-center justify-center text-[#E10600] shrink-0">
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h2 className="text-[24px] font-bold leading-tight text-white">
+                            {card.title}
+                          </h2>
+                          <p className="text-xs text-neutral-400 truncate">
+                            {sportWeekStats
+                              ? `${sportWeekStats.distanceKm.toFixed(1)} km this week · ${sportWeekStats.sessions} session${sportWeekStats.sessions === 1 ? "" : "s"}`
+                              : card.subtitle}
+                          </p>
+                        </div>
+                      </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleStartNewSession(selectedActivityType)}
-                  className="text-[11px] font-black uppercase text-[#E53935] hover:underline cursor-pointer"
-                >
-                  Track Now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsMapFullscreen(true)}
-                  aria-label="Expand GPS map fullscreen"
-                  className="w-8 h-8 rounded-lg bg-[#F7F7F7] dark:bg-white/[0.08] border border-[#E5E5E5] dark:border-white/12 flex items-center justify-center text-[#171717] dark:text-white cursor-pointer"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHistoryFilter(card.id);
+                          setActiveSection("history");
+                        }}
+                        aria-label={`View ${card.title} stats and history`}
+                        className="w-10 h-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-neutral-300 cursor-pointer shrink-0"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+                    </div>
 
-            <CardioRouteMap
-              points={mapPreviewPoints}
-              liveTracking={Boolean(resumableActiveDraft)}
-              heightClassName="h-52 sm:h-64"
-              showSplitsPins={true}
-              darkTileStyle={true}
-            />
-          </section>
+                    <button
+                      type="button"
+                      onClick={() => void handleStartNewSession(card.id)}
+                      className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-transform active:scale-[0.99] cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-white" />
+                      <span>Start</span>
+                    </button>
+                  </div>
+                );
+              })}
 
-          {/* 4. Your Activities + View History */}
-          <section className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black uppercase tracking-tight">Your Activities</h2>
+              {/* Crimson Outline Pill: More sports */}
               <button
                 type="button"
-                onClick={() => setActiveTab("history")}
-                className="text-xs font-bold text-[#E53935] hover:underline cursor-pointer"
+                onClick={() => setMoreSportsOpen(true)}
+                className="w-full min-h-[46px] rounded-full border border-[#E10600] text-[#E10600] hover:bg-[#E10600]/10 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                View History →
+                <span>More sports</span>
               </button>
             </div>
 
-            {loadingInitial && activities.length === 0 ? (
-              <div className="py-6 flex justify-center">
-                <Loader2 className="w-6 h-6 animate-spin text-[#E53935]" />
+            {/* Your Activities + View History */}
+            <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-black uppercase tracking-tight text-white">
+                  Your Activities
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryFilter("all");
+                    setActiveSection("history");
+                  }}
+                  className="text-xs font-bold text-[#E10600] hover:underline cursor-pointer"
+                >
+                  View History →
+                </button>
               </div>
-            ) : activities.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl bg-[#F7F7F7] dark:bg-white/[0.04] border border-dashed border-[#E5E5E5] dark:border-white/10 space-y-1.5">
-                <p className="text-sm font-bold">No cardio sessions recorded yet</p>
-                <p className="text-xs text-[#666666] dark:text-[#A3A3A3]">
-                  Tap START ACTIVITY above to record your first GPS run, walk, ride, or indoor session.
+
+              {loadingInitial && activities.length === 0 ? (
+                <div className="py-6 flex justify-center">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
+                </div>
+              ) : activities.length === 0 ? (
+                <div className="p-5 text-center rounded-2xl bg-white/[0.03] border border-dashed border-white/10 space-y-1.5">
+                  <p className="text-sm font-bold text-white">No cardio sessions recorded yet</p>
+                  <p className="text-xs text-neutral-400">
+                    Tap Start on Run, Walk, Ride, or choose an indoor sport above to log your first session.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {activities.slice(0, 5).map((act) => {
+                    const cfg = getActivityConfig(act.activityType);
+                    const Icon = getActivityIcon(act.activityType);
+                    return (
+                      <div
+                        key={act.id}
+                        onClick={() => setDetailActivity(act)}
+                        className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 hover:border-[#E10600]/70 flex items-center justify-between gap-3 cursor-pointer transition"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: cfg.accentHex }}
+                          >
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-black truncate text-white">{act.title}</div>
+                            <div className="text-[11px] font-mono text-neutral-400 truncate">
+                              {act.distanceKm.toFixed(2)} km · {formatDurationClock(act.movingTimeSec)} ·{" "}
+                              {formatPace(act.avgPaceSecPerKm)} /km
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] font-mono text-neutral-400">
+                            {new Date(act.date).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric"
+                            })}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleOpenShareForRecord(act);
+                            }}
+                            aria-label="Share activity"
+                            className="w-9 h-9 rounded-xl bg-white/[0.08] border border-white/10 flex items-center justify-center text-white hover:text-[#E10600] cursor-pointer"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Quick Access Training Modules (Preserving Analytics, Goals, Intervals, Programmes, Community) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setActiveSection("analytics")}
+                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+              >
+                <BarChart3 className="w-4 h-4 text-[#E10600]" />
+                <div className="text-xs font-black uppercase text-white">Analytics</div>
+                <div className="text-[11px] text-neutral-400 truncate">
+                  {weeklySummary.totalDistanceKm.toFixed(1)} km (7d)
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection("goals")}
+                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+              >
+                <Trophy className="w-4 h-4 text-[#D4AF37]" />
+                <div className="text-xs font-black uppercase text-white">Goals &amp; PRs</div>
+                <div className="text-[11px] text-neutral-400 truncate">
+                  {personalRecords[0]?.valueDisplay || "View records"}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection("intervals")}
+                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+              >
+                <Timer className="w-4 h-4 text-[#E10600]" />
+                <div className="text-xs font-black uppercase text-white">Intervals</div>
+                <div className="text-[11px] text-neutral-400 truncate">Guided work/rest</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection("programmes")}
+                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+              >
+                <Zap className="w-4 h-4 text-[#E10600]" />
+                <div className="text-xs font-black uppercase text-white">Programmes</div>
+                <div className="text-[11px] text-neutral-400 truncate">
+                  {programmes.length} published
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection("community")}
+                className="col-span-2 sm:col-span-2 p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-emerald-400" />
+                    <span className="text-xs font-black uppercase text-white">Community Feed</span>
+                  </div>
+                  <div className="text-[11px] text-neutral-400 mt-0.5">
+                    Public runs, rides, kudos &amp; leaderboards
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-neutral-400" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* =================================================================
+            SUBVIEW: GUIDED CARDIO INTERVALS BUILDER
+           ================================================================= */}
+        {activeSection === "intervals" && (
+          <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-5">
+            <div className="space-y-1">
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#E10600] flex items-center gap-1.5">
+                <Timer className="w-4 h-4" />
+                <span>Synced With Universal Workout Timer</span>
+              </div>
+              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                Guided Cardio Intervals Builder
+              </h2>
+              <p className="text-xs text-neutral-400">
+                Configure work intervals and automatic rest recovery synced across rounds with audio cues.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="sm:col-span-2">
+                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  Session Name
+                </label>
+                <input
+                  type="text"
+                  value={intervalName}
+                  onChange={(e) => setIntervalName(e.target.value)}
+                  placeholder="e.g. Boxer Jump Rope Intervals"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#19191F] border border-white/10 text-xs font-bold text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  Modality
+                </label>
+                <select
+                  value={intervalModality}
+                  onChange={(e) => setIntervalModality(e.target.value as CardioActivityType)}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-bold text-white"
+                >
+                  <option value="jump_rope">Jump Rope</option>
+                  <option value="cardio_intervals">Cardio Intervals</option>
+                  <option value="indoor_running">Indoor Running Sprints</option>
+                  <option value="indoor_cycling">Indoor Cycling Sprints</option>
+                  <option value="other_cardio">Other Conditioning</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  Rounds
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={intervalRounds}
+                  onChange={(e) => setIntervalRounds(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-mono font-black text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  Work Seconds
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  max={300}
+                  value={intervalWorkSec}
+                  onChange={(e) => setIntervalWorkSec(Math.max(10, Number(e.target.value) || 30))}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-mono font-black text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  Rest Seconds
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={300}
+                  value={intervalRestSec}
+                  onChange={(e) => setIntervalRestSec(Math.max(5, Number(e.target.value) || 20))}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-mono font-black text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+              <div className="text-xs font-mono text-neutral-400">
+                Total Session: ~{Math.ceil((intervalRounds * (intervalWorkSec + intervalRestSec)) / 60)} min ({intervalRounds} × {intervalWorkSec}s work / {intervalRestSec}s rest)
+              </div>
+              <button
+                type="button"
+                onClick={handleLaunchGuidedIntervals}
+                className="min-h-[48px] px-6 rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-md cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Start Guided Intervals</span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* =================================================================
+            SUBVIEW: STRUCTURED CARDIO PROGRAMMES
+           ================================================================= */}
+        {activeSection === "programmes" && (
+          <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                Structured Cardio Programmes
+              </h2>
+              <p className="text-xs text-neutral-400">
+                Coach-curated cardio blocks published directly to the Cardio Center with guided timers.
+              </p>
+            </div>
+
+            {programmesLoading ? (
+              <div className="py-10 flex justify-center">
+                <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
+              </div>
+            ) : programmes.length === 0 ? (
+              <div className="p-8 text-center rounded-2xl bg-[#19191F] border border-dashed border-white/10 space-y-2">
+                <Zap className="w-8 h-8 text-[#E10600] mx-auto" />
+                <p className="text-sm font-black uppercase text-white">
+                  No Cardio Programmes Published Yet
+                </p>
+                <p className="text-xs text-neutral-400 max-w-md mx-auto">
+                  Use the Intervals Builder or Start a GPS cardio workout while your coach prepares structured programmes.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {activities.slice(0, 5).map((act) => {
+              <div className="grid sm:grid-cols-2 gap-3.5">
+                {programmes.map((prog) => {
+                  const cfg = getActivityConfig(prog.activityType);
+                  const hasExercises = Array.isArray(prog.exercises) && prog.exercises.length > 0;
+                  return (
+                    <div
+                      key={prog.id}
+                      className="rounded-2xl bg-[#19191F] border border-white/10 p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-bold uppercase text-[#E10600]">
+                          <span>{cfg.label}</span>
+                          <span>
+                            {prog.durationMinutes} min · {prog.difficulty}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-black text-white">{prog.title}</h3>
+                        {prog.description && (
+                          <p className="text-xs text-neutral-400 line-clamp-2">
+                            {prog.description}
+                          </p>
+                        )}
+                        <div className="text-[11px] font-mono text-neutral-400">
+                          {hasExercises
+                            ? `${prog.exercises.length} Guided Drill${prog.exercises.length === 1 ? "" : "s"}`
+                            : "No drills assigned yet"}
+                        </div>
+                      </div>
+
+                      {hasExercises && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startGuidedWorkout({
+                              title: prog.title,
+                              category: "cardio_intervals",
+                              programId: prog.id,
+                              workMode: "countdown",
+                              exercises: prog.exercises.map((ex, idx) => ({
+                                id: ex.id || `${prog.id}_ex_${idx}`,
+                                name: ex.name,
+                                sets: Number(ex.sets) || 3,
+                                reps: ex.reps,
+                                workSeconds: ex.workSeconds,
+                                restSeconds: ex.restSeconds,
+                                gifUrl: ex.gifUrl,
+                                mediaUrl: ex.gifUrl
+                              }))
+                            })
+                          }
+                          className="min-h-[44px] w-full rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Play className="w-4 h-4 fill-current" />
+                          <span>Launch Programme Timer</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* =================================================================
+            SUBVIEW: PAGINATED CARDIO HISTORY
+           ================================================================= */}
+        {activeSection === "history" && (
+          <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-base font-black uppercase tracking-tight">
+                Cardio Activity History ({filteredHistory.length})
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder="Search title or notes..."
+                  className="min-h-[40px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs text-white"
+                />
+                <select
+                  value={historyFilter}
+                  onChange={(e) => setHistoryFilter(e.target.value as CardioActivityType | "all")}
+                  className="min-h-[40px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-bold text-white"
+                >
+                  <option value="all">All Activities</option>
+                  {CARDIO_ACTIVITY_LIST.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {filteredHistory.length === 0 ? (
+              <div className="p-8 text-center rounded-2xl bg-[#19191F] text-xs text-neutral-400">
+                No matching cardio activities found.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredHistory.map((act) => {
                   const cfg = getActivityConfig(act.activityType);
                   const Icon = getActivityIcon(act.activityType);
                   return (
                     <div
                       key={act.id}
                       onClick={() => setDetailActivity(act)}
-                      className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-white/[0.04] border border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/70 flex items-center justify-between gap-3 cursor-pointer transition"
+                      className="p-4 rounded-2xl bg-[#19191F] border border-white/10 hover:border-[#E10600] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
@@ -910,25 +1223,21 @@ export default function CardioView({ setView }: CardioViewProps) {
                         </div>
                         <div className="min-w-0">
                           <div className="text-sm font-black truncate">{act.title}</div>
-                          <div className="text-[11px] font-mono text-[#666666] dark:text-[#A3A3A3] truncate">
-                            {act.distanceKm.toFixed(2)} km · {formatDurationClock(act.movingTimeSec)} ·{" "}
-                            {formatPace(act.avgPaceSecPerKm)} /km
+                          <div className="text-xs font-mono text-neutral-400">
+                            {cfg.label} · {new Date(act.date).toLocaleDateString()} ·{" "}
+                            {act.visibility === "public" ? "Public" : "Private"}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="text-right">
-                          <span className="text-[11px] font-mono text-[#666666] dark:text-[#A3A3A3] block">
-                            {new Date(act.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                          </span>
-                          {act.syncState === "pending" ? (
-                            <span className="text-[9px] font-mono font-bold text-sky-400">Queued</span>
-                          ) : (
-                            <span className="inline-flex items-center justify-end gap-0.5 text-[10px] font-mono font-bold text-emerald-500">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            </span>
-                          )}
+                      <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                        <div className="text-right font-mono">
+                          <div className="text-sm font-black tabular-nums">
+                            {act.distanceKm.toFixed(2)} km · {formatDurationClock(act.movingTimeSec)}
+                          </div>
+                          <div className="text-[11px] text-[#E10600]">
+                            {formatPace(act.avgPaceSecPerKm)} /km · {act.caloriesBurned} kcal
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -936,653 +1245,425 @@ export default function CardioView({ setView }: CardioViewProps) {
                             e.stopPropagation();
                             void handleOpenShareForRecord(act);
                           }}
-                          aria-label="Share activity"
-                          className="w-9 h-9 rounded-xl bg-white dark:bg-white/[0.08] border border-[#E5E5E5] dark:border-white/12 flex items-center justify-center hover:text-[#E53935] cursor-pointer"
+                          aria-label="Share activity graphic"
+                          className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center hover:text-[#E10600] cursor-pointer"
                         >
-                          <Share2 className="w-3.5 h-3.5" />
+                          <Share2 className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
                   );
                 })}
+
+                {hasMoreHistory && (
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={() => void handleLoadMoreHistory()}
+                    className="w-full min-h-[44px] rounded-2xl bg-[#19191F] border border-white/10 text-xs font-black uppercase cursor-pointer"
+                  >
+                    {loadingMore ? "Loading older activities..." : "Load More Activities"}
+                  </button>
+                )}
               </div>
             )}
           </section>
+        )}
 
-          {/* 5. Weekly / Monthly Progress + Goals & PRs Summary */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] block">
-                Weekly Progress
-              </span>
-              <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5 block">
-                {weeklySummary.totalDistanceKm.toFixed(1)} KM
-              </span>
-              <span className="text-[10px] font-mono text-[#666666] dark:text-[#A3A3A3]">
-                {weeklySummary.sessionsCount} sessions (7d)
-              </span>
-            </div>
+        {/* =================================================================
+            SUBVIEW: PERFORMANCE ANALYTICS & PACE ZONES
+           ================================================================= */}
+        {activeSection === "analytics" && (
+          <CardioDashboardCharts
+            uid={uid}
+            activities={activities}
+            paceProfile={paceProfile}
+            onSavePaceProfile={async (next) => {
+              await saveCardioPaceProfile(next);
+              setPaceProfile(next);
+              flashNotice("Pace zones calibrated and saved.");
+            }}
+          />
+        )}
 
-            <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] block">
-                Monthly Progress
-              </span>
-              <span className="text-lg font-black font-mono text-[#E53935] tabular-nums mt-0.5 block">
-                {monthlySummary.totalDistanceKm.toFixed(1)} KM
-              </span>
-              <span className="text-[10px] font-mono text-[#666666] dark:text-[#A3A3A3]">
-                {monthlySummary.sessionsCount} sessions (30d)
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10">
-              <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#A3A3A3] block">
-                Total Sessions
-              </span>
-              <span className="text-lg font-black font-mono tabular-nums mt-0.5 block">
-                {allTimeTotals.sessions}
-              </span>
-              <span className="text-[10px] font-mono text-[#666666] dark:text-[#A3A3A3]">All-time</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("goals")}
-              className="p-3.5 rounded-2xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/50 text-left cursor-pointer"
-            >
-              <span className="text-[10px] font-mono font-bold uppercase text-[#D4AF37] block">
-                Personal Records
-              </span>
-              <span className="text-lg font-black font-mono tabular-nums mt-0.5 block">
-                {personalRecords[0]?.valueDisplay || "View PRs"}
-              </span>
-              <span className="text-[10px] font-mono text-[#666666] dark:text-[#A3A3A3]">Goals &amp; PRs →</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* =================================================================
-          TAB 2: START ACTIVITY SELECTION SCREEN
-         ================================================================= */}
-      {activeTab === "start" && (
-        <section className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-5">
-          <div className="space-y-1">
-            <h2 className="text-lg font-black uppercase tracking-tight">
-              Choose Activity Configuration
-            </h2>
-            <p className="text-xs text-[#666666] dark:text-neutral-400">
-              Outdoor modes activate live background-capable GPS &amp; route mapping. Indoor modes record continuous active time, calories &amp; manual distance.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {CARDIO_ACTIVITY_LIST.map((cfg) => {
-              const Icon = getActivityIcon(cfg.id);
-              const active = selectedActivityType === cfg.id;
-              return (
-                <button
-                  key={cfg.id}
-                  type="button"
-                  onClick={() => setSelectedActivityType(cfg.id)}
-                  className={`p-4 rounded-2xl border text-left space-y-2.5 transition cursor-pointer ${
-                    active
-                      ? "bg-[#E10600]/10 border-[#E10600] shadow-xs"
-                      : "bg-[#F7F7F7] dark:bg-[#141414] border-[#E5E5E5] dark:border-white/10 hover:border-[#E10600]/50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
-                      style={{ backgroundColor: cfg.accentHex }}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <span className="px-2 py-0.5 rounded-md bg-black/10 dark:bg-white/10 text-[10px] font-mono font-bold uppercase">
-                      {cfg.usesGps ? "Outdoor GPS" : "Indoor"}
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-sm font-black">{cfg.label}</div>
-                    <p className="text-[11px] text-[#666666] dark:text-neutral-400 leading-snug mt-0.5">
-                      {cfg.description}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="pt-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() => handleStartNewSession(selectedActivityType)}
-              className="w-full sm:w-auto min-h-[52px] px-8 rounded-2xl bg-[#E10600] hover:bg-[#B80500] text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer"
-            >
-              <Play className="w-5 h-5 fill-white" />
-              <span>
-                Launch {getActivityConfig(selectedActivityType).label} Tracker
-              </span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* =================================================================
-          TAB 2B: GUIDED CARDIO INTERVALS BUILDER
-         ================================================================= */}
-      {activeTab === "intervals" && (
-        <section className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-5">
-          <div className="space-y-1">
-            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#E10600] flex items-center gap-1.5">
-              <Timer className="w-4 h-4" />
-              <span>Synced With Universal Workout Timer</span>
-            </div>
-            <h2 className="text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white">
-              Guided Cardio Intervals Builder
-            </h2>
-            <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-              Configure work intervals and automatic rest recovery synced cleanly across rounds with audio cues.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="sm:col-span-2">
-              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
-                Session Name
-              </label>
-              <input
-                type="text"
-                value={intervalName}
-                onChange={(e) => setIntervalName(e.target.value)}
-                placeholder="e.g. Boxer Jump Rope Intervals"
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-white/10 text-xs font-bold text-[#171717] dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
-                Modality
-              </label>
-              <select
-                value={intervalModality}
-                onChange={(e) => setIntervalModality(e.target.value as CardioActivityType)}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-white/10 text-xs font-bold text-[#171717] dark:text-white"
-              >
-                <option value="jump_rope">Jump Rope</option>
-                <option value="cardio_intervals">Cardio Intervals</option>
-                <option value="indoor_running">Indoor Running Sprints</option>
-                <option value="indoor_cycling">Indoor Cycling Sprints</option>
-                <option value="other_cardio">Other Conditioning</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
-                Rounds
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={30}
-                value={intervalRounds}
-                onChange={(e) => setIntervalRounds(Math.max(1, Number(e.target.value) || 1))}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-white/10 text-xs font-mono font-black text-[#171717] dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
-                Work Seconds
-              </label>
-              <input
-                type="number"
-                min={10}
-                max={300}
-                value={intervalWorkSec}
-                onChange={(e) => setIntervalWorkSec(Math.max(10, Number(e.target.value) || 30))}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-white/10 text-xs font-mono font-black text-[#171717] dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#BDBDBD] block mb-1">
-                Rest Seconds
-              </label>
-              <input
-                type="number"
-                min={5}
-                max={300}
-                value={intervalRestSec}
-                onChange={(e) => setIntervalRestSec(Math.max(5, Number(e.target.value) || 20))}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-white/10 text-xs font-mono font-black text-[#171717] dark:text-white"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E5E5E5] dark:border-white/10">
-            <div className="text-xs font-mono text-[#666666] dark:text-[#BDBDBD]">
-              Total Session: ~{Math.ceil((intervalRounds * (intervalWorkSec + intervalRestSec)) / 60)} min ({intervalRounds} × {intervalWorkSec}s work / {intervalRestSec}s rest)
-            </div>
-            <button
-              type="button"
-              onClick={handleLaunchGuidedIntervals}
-              className="min-h-[48px] px-6 rounded-2xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-md cursor-pointer"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Start Guided Intervals</span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* =================================================================
-          TAB 2C: ADMIN-PUBLISHED CARDIO PROGRAMMES
-         ================================================================= */}
-      {activeTab === "programmes" && (
-        <section className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
-          <div className="space-y-1">
-            <h2 className="text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white">
-              Structured Cardio Programmes
-            </h2>
-            <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-              Coach-curated cardio blocks published directly to the Cardio Center with guided timers.
-            </p>
-          </div>
-
-          {programmesLoading ? (
-            <div className="py-10 flex justify-center">
-              <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
-            </div>
-          ) : programmes.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl bg-[#F7F7F7] dark:bg-[#151515] border border-dashed border-[#E5E5E5] dark:border-white/10 space-y-2">
-              <Zap className="w-8 h-8 text-[#E10600] mx-auto" />
-              <p className="text-sm font-black uppercase text-[#171717] dark:text-white">
-                No Cardio Programmes Published Yet
-              </p>
-              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] max-w-md mx-auto">
-                Use the Intervals Builder or Start Activity GPS tracker while your coach prepares structured programmes.
-              </p>
-            </div>
-          ) : (
-            <div className="grid sm:grid-cols-2 gap-3.5">
-              {programmes.map((prog) => {
-                const cfg = getActivityConfig(prog.activityType);
-                const hasExercises = Array.isArray(prog.exercises) && prog.exercises.length > 0;
-                return (
+        {/* =================================================================
+            SUBVIEW: PERSONAL RECORDS & CARDIO GOALS
+           ================================================================= */}
+        {activeSection === "goals" && (
+          <div className="space-y-5">
+            <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-4">
+              <h2 className="text-base font-black uppercase tracking-tight flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-[#D4AF37]" />
+                <span>Personal Records Board</span>
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {personalRecords.map((pr) => (
                   <div
-                    key={prog.id}
-                    className="rounded-2xl bg-[#F7F7F7] dark:bg-[#151515] border border-[#E5E5E5] dark:border-white/10 p-4 flex flex-col justify-between gap-3"
+                    key={pr.key}
+                    onClick={() => {
+                      const match = activities.find((a) => a.id === pr.activityId);
+                      if (match) setDetailActivity(match);
+                    }}
+                    className={`p-4 rounded-2xl bg-[#19191F] border border-white/10 ${
+                      pr.activityId ? "cursor-pointer hover:border-[#E10600]" : ""
+                    }`}
                   >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-bold uppercase text-[#E10600]">
-                        <span>{cfg.label}</span>
-                        <span>
-                          {prog.durationMinutes} min · {prog.difficulty}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-black text-[#171717] dark:text-white">
-                        {prog.title}
-                      </h3>
-                      {prog.description && (
-                        <p className="text-xs text-[#666666] dark:text-[#BDBDBD] line-clamp-2">
-                          {prog.description}
-                        </p>
-                      )}
-                      <div className="text-[11px] font-mono text-[#666666] dark:text-[#BDBDBD]">
-                        {hasExercises
-                          ? `${prog.exercises.length} Guided Drill${prog.exercises.length === 1 ? "" : "s"}`
-                          : "No drills assigned yet"}
-                      </div>
-                    </div>
-
-                    {hasExercises && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          startGuidedWorkout({
-                            title: prog.title,
-                            category: "cardio_intervals",
-                            programId: prog.id,
-                            workMode: "countdown",
-                            exercises: prog.exercises.map((ex, idx) => ({
-                              id: ex.id || `${prog.id}_ex_${idx}`,
-                              name: ex.name,
-                              sets: Number(ex.sets) || 3,
-                              reps: ex.reps,
-                              workSeconds: ex.workSeconds,
-                              restSeconds: ex.restSeconds,
-                              gifUrl: ex.gifUrl,
-                              mediaUrl: ex.gifUrl,
-                            })),
-                          })
-                        }
-                        className="min-h-[44px] w-full rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Play className="w-4 h-4 fill-current" />
-                        <span>Launch Programme Timer</span>
-                      </button>
+                    <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 block">
+                      {pr.label}
+                    </span>
+                    <span className="text-xl font-black font-mono text-[#E10600] tabular-nums mt-1 block">
+                      {pr.valueDisplay}
+                    </span>
+                    {pr.activityTitle && (
+                      <span className="text-[10px] text-neutral-400 truncate block mt-1">
+                        {pr.activityTitle}
+                      </span>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* =================================================================
-          TAB 3: PAGINATED CARDIO HISTORY
-         ================================================================= */}
-      {activeTab === "history" && (
-        <section className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-base font-black uppercase tracking-tight">
-              Cardio Activity History ({filteredHistory.length})
-            </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="search"
-                value={historySearch}
-                onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder="Search title or notes..."
-                className="min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-white/10 text-xs"
-              />
-              <select
-                value={historyFilter}
-                onChange={(e) => setHistoryFilter(e.target.value as CardioActivityType | "all")}
-                className="min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-white/10 text-xs font-bold"
-              >
-                <option value="all">All Activities</option>
-                {CARDIO_ACTIVITY_LIST.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
                 ))}
-              </select>
-            </div>
-          </div>
-
-          {filteredHistory.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] text-xs text-[#666666] dark:text-neutral-400">
-              No matching cardio activities found.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {filteredHistory.map((act) => {
-                const cfg = getActivityConfig(act.activityType);
-                const Icon = getActivityIcon(act.activityType);
-                return (
-                  <div
-                    key={act.id}
-                    onClick={() => setDetailActivity(act)}
-                    className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-white/10 hover:border-[#E10600] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: cfg.accentHex }}
-                      >
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-black truncate">{act.title}</div>
-                        <div className="text-xs font-mono text-[#666666] dark:text-neutral-400">
-                          {cfg.label} · {new Date(act.date).toLocaleDateString()} ·{" "}
-                          {act.visibility === "public" ? "Public" : "Private"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
-                      <div className="text-right font-mono">
-                        <div className="text-sm font-black tabular-nums">
-                          {act.distanceKm.toFixed(2)} km · {formatDurationClock(act.movingTimeSec)}
-                        </div>
-                        <div className="text-[11px] text-[#E10600]">
-                          {formatPace(act.avgPaceSecPerKm)} /km · {act.caloriesBurned} kcal
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleOpenShareForRecord(act);
-                        }}
-                        aria-label="Share activity graphic"
-                        className="w-10 h-10 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 flex items-center justify-center hover:text-[#E10600] cursor-pointer"
-                      >
-                        <Share2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {hasMoreHistory && (
-                <button
-                  type="button"
-                  disabled={loadingMore}
-                  onClick={() => void handleLoadMoreHistory()}
-                  className="w-full min-h-[44px] rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-white/10 text-xs font-black uppercase cursor-pointer"
-                >
-                  {loadingMore ? "Loading older activities..." : "Load More Activities"}
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* =================================================================
-          TAB 4: PERFORMANCE ANALYTICS & PACE ZONES
-         ================================================================= */}
-      {activeTab === "analytics" && (
-        <CardioDashboardCharts
-          uid={uid}
-          activities={activities}
-          paceProfile={paceProfile}
-          onSavePaceProfile={async (next) => {
-            await saveCardioPaceProfile(next);
-            setPaceProfile(next);
-            flashNotice("Pace zones calibrated and saved.");
-          }}
-        />
-      )}
-
-      {/* =================================================================
-          TAB 5: PERSONAL RECORDS & CARDIO GOALS
-         ================================================================= */}
-      {activeTab === "goals" && (
-        <div className="space-y-5">
-          {/* All 8 Personal Records */}
-          <section className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
-            <h2 className="text-base font-black uppercase tracking-tight flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[#D4AF37]" />
-              <span>Personal Records Board</span>
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {personalRecords.map((pr) => (
-                <div
-                  key={pr.key}
-                  onClick={() => {
-                    const match = activities.find((a) => a.id === pr.activityId);
-                    if (match) setDetailActivity(match);
-                  }}
-                  className={`p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-white/10 ${
-                    pr.activityId ? "cursor-pointer hover:border-[#E10600]" : ""
-                  }`}
-                >
-                  <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-neutral-400 block">
-                    {pr.label}
-                  </span>
-                  <span className="text-xl font-black font-mono text-[#E10600] tabular-nums mt-1 block">
-                    {pr.valueDisplay}
-                  </span>
-                  {pr.activityTitle && (
-                    <span className="text-[10px] text-[#666666] dark:text-neutral-400 truncate block mt-1">
-                      {pr.activityTitle}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Create & Track Cardio Goals */}
-          <section className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-5">
-            <h2 className="text-base font-black uppercase tracking-tight flex items-center gap-2">
-              <Target className="w-5 h-5 text-[#E10600]" />
-              <span>Personal Cardio Goals</span>
-            </h2>
-
-            <form
-              onSubmit={(e) => void handleCreateGoal(e)}
-              className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-white/10 grid sm:grid-cols-5 gap-3 items-end"
-            >
-              <div className="sm:col-span-2">
-                <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400 block mb-1">
-                  Goal Title
-                </label>
-                <input
-                  type="text"
-                  value={goalTitle}
-                  onChange={(e) => setGoalTitle(e.target.value)}
-                  placeholder="e.g. Monthly 80K Running Target"
-                  className="w-full min-h-[40px] px-3 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-xs"
-                />
               </div>
+            </section>
 
-              <div>
-                <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400 block mb-1">
-                  Period &amp; Sport
-                </label>
-                <div className="flex gap-1.5">
-                  <select
-                    value={goalPeriod}
-                    onChange={(e) => setGoalPeriod(e.target.value as CardioGoal["period"])}
-                    className="flex-1 min-h-[40px] px-2 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-xs"
-                  >
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
-                  <select
-                    value={goalType}
-                    onChange={(e) => setGoalType(e.target.value as CardioActivityType | "all")}
-                    className="flex-1 min-h-[40px] px-2 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-xs"
-                  >
-                    <option value="all">All</option>
-                    {CARDIO_ACTIVITY_LIST.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.shortLabel}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+            <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-5">
+              <h2 className="text-base font-black uppercase tracking-tight flex items-center gap-2">
+                <Target className="w-5 h-5 text-[#E10600]" />
+                <span>Personal Cardio Goals</span>
+              </h2>
 
-              <div>
-                <label className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400 block mb-1">
-                  Metric &amp; Target
-                </label>
-                <div className="flex gap-1.5">
-                  <select
-                    value={goalMetric}
-                    onChange={(e) => setGoalMetric(e.target.value as CardioGoal["metric"])}
-                    className="flex-1 min-h-[40px] px-2 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-xs"
-                  >
-                    <option value="distance_km">KM</option>
-                    <option value="sessions">Sessions</option>
-                    <option value="duration_min">Minutes</option>
-                  </select>
+              <form
+                onSubmit={(e) => void handleCreateGoal(e)}
+                className="p-4 rounded-2xl bg-[#19191F] border border-white/10 grid sm:grid-cols-5 gap-3 items-end"
+              >
+                <div className="sm:col-span-2">
+                  <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                    Goal Title
+                  </label>
                   <input
-                    type="number"
-                    min={1}
-                    value={goalTarget}
-                    onChange={(e) => setGoalTarget(e.target.value)}
-                    className="w-20 min-h-[40px] px-2.5 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 text-xs font-mono"
+                    type="text"
+                    value={goalTitle}
+                    onChange={(e) => setGoalTitle(e.target.value)}
+                    placeholder="e.g. Monthly 80K Running Target"
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
                   />
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={savingGoal}
-                className="min-h-[40px] px-4 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Goal</span>
-              </button>
-            </form>
-
-            {goalProgressList.length === 0 ? (
-              <p className="text-xs text-[#666666] dark:text-neutral-400 text-center py-4">
-                Set a weekly or monthly distance, session, or time goal above.
-              </p>
-            ) : (
-              <div className="grid sm:grid-cols-2 gap-3">
-                {goalProgressList.map(({ goal, current, pct, achieved }) => (
-                  <div
-                    key={goal.id}
-                    className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-white/10 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] font-mono uppercase text-[#E10600] font-bold">
-                          {goal.period} · {goal.activityType === "all" ? "All Cardio" : getActivityConfig(goal.activityType).label}
-                        </span>
-                        <h3 className="text-sm font-black">{goal.title}</h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteGoal(goal.id)}
-                        aria-label="Delete goal"
-                        className="p-1.5 text-neutral-400 hover:text-red-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs font-mono font-bold">
-                      <span>
-                        {current} / {goal.targetValue}{" "}
-                        {goal.metric === "distance_km"
-                          ? "km"
-                          : goal.metric === "sessions"
-                          ? "sessions"
-                          : "mins"}
-                      </span>
-                      <span className={achieved ? "text-emerald-500" : "text-[#E10600]"}>
-                        {achieved ? "Goal Achieved ✓" : `${pct}%`}
-                      </span>
-                    </div>
-
-                    <div className="h-2.5 rounded-full bg-white dark:bg-[#0B0B0D] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all ${
-                          achieved ? "bg-emerald-500" : "bg-[#E10600]"
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
+                <div>
+                  <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                    Period &amp; Sport
+                  </label>
+                  <div className="flex gap-1.5">
+                    <select
+                      value={goalPeriod}
+                      onChange={(e) => setGoalPeriod(e.target.value as CardioGoal["period"])}
+                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
+                    >
+                      <option value="weekly">Weekly</option>
+                      <option value="monthly">Monthly</option>
+                    </select>
+                    <select
+                      value={goalType}
+                      onChange={(e) => setGoalType(e.target.value as CardioActivityType | "all")}
+                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
+                    >
+                      <option value="all">All</option>
+                      {CARDIO_ACTIVITY_LIST.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.shortLabel}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                    Metric &amp; Target
+                  </label>
+                  <div className="flex gap-1.5">
+                    <select
+                      value={goalMetric}
+                      onChange={(e) => setGoalMetric(e.target.value as CardioGoal["metric"])}
+                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
+                    >
+                      <option value="distance_km">KM</option>
+                      <option value="sessions">Sessions</option>
+                      <option value="duration_min">Minutes</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      value={goalTarget}
+                      onChange={(e) => setGoalTarget(e.target.value)}
+                      className="w-20 min-h-[40px] px-2.5 rounded-xl bg-[#111116] border border-white/10 text-xs font-mono text-white"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingGoal}
+                  className="min-h-[40px] px-4 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Goal</span>
+                </button>
+              </form>
+
+              {goalProgressList.length === 0 ? (
+                <p className="text-xs text-neutral-400 text-center py-4">
+                  Set a weekly or monthly distance, session, or time goal above.
+                </p>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {goalProgressList.map(({ goal, current, pct, achieved }) => (
+                    <div
+                      key={goal.id}
+                      className="p-4 rounded-2xl bg-[#19191F] border border-white/10 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-mono uppercase text-[#E10600] font-bold">
+                            {goal.period} ·{" "}
+                            {goal.activityType === "all"
+                              ? "All Cardio"
+                              : getActivityConfig(goal.activityType).label}
+                          </span>
+                          <h3 className="text-sm font-black">{goal.title}</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteGoal(goal.id)}
+                          aria-label="Delete goal"
+                          className="p-1.5 text-neutral-400 hover:text-red-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs font-mono font-bold">
+                        <span>
+                          {current} / {goal.targetValue}{" "}
+                          {goal.metric === "distance_km"
+                            ? "km"
+                            : goal.metric === "sessions"
+                            ? "sessions"
+                            : "mins"}
+                        </span>
+                        <span className={achieved ? "text-emerald-400" : "text-[#E10600]"}>
+                          {achieved ? "Goal Achieved ✓" : `${pct}%`}
+                        </span>
+                      </div>
+
+                      <div className="h-2.5 rounded-full bg-[#0B0B0D] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            achieved ? "bg-emerald-500" : "bg-[#E10600]"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* =================================================================
+            SUBVIEW: SOCIAL FITNESS COMMUNITY FEED (PUBLIC ONLY)
+           ================================================================= */}
+        {activeSection === "community" && (
+          <CardioCommunityFeed
+            uid={user?.uid}
+            userDisplayName={displayName}
+            userPhotoUrl={user?.photoURL}
+            onInspectActivity={(act) => setDetailActivity(act)}
+          />
+        )}
+      </div>
+
+      {/* =================================================================
+          MORE SPORTS BOTTOM SHEET
+         ================================================================= */}
+      {moreSportsOpen && (
+        <div
+          className="fixed inset-0 z-[115] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+          onClick={() => setMoreSportsOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-5 space-y-3 max-h-[85vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black uppercase tracking-tight">More Sports</h3>
+              <button
+                type="button"
+                onClick={() => setMoreSportsOpen(false)}
+                className="w-9 h-9 rounded-full bg-white/[0.08] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {MORE_SPORTS_LIST.map((item) => {
+                const Icon = getActivityIcon(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => void handleStartNewSession(item.id)}
+                    className="w-full p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-[#E10600]/15 text-[#E10600] flex items-center justify-center">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="text-left">
+                        <div className="text-sm font-bold text-white">{item.title}</div>
+                        <div className="text-[11px] text-neutral-400">{item.tag}</div>
+                      </div>
+                    </div>
+                    <span className="px-3.5 py-1.5 rounded-full bg-[#E10600] text-white text-[11px] font-black uppercase">
+                      Start
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
       {/* =================================================================
-          TAB 6: SOCIAL FITNESS COMMUNITY FEED (PUBLIC ONLY)
+          UPFRONT PERMISSION GATE MODALS (PROMPT / DENIED / GPS OFF)
          ================================================================= */}
-      {activeTab === "community" && (
-        <CardioCommunityFeed
-          uid={user?.uid}
-          userDisplayName={displayName}
-          userPhotoUrl={user?.photoURL}
-          onInspectActivity={(act) => setDetailActivity(act)}
-        />
+      {permModal?.type === "prompt" && (
+        <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+            <h3 className="text-lg font-black uppercase tracking-tight">
+              Allow location to track your route
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              ALEXFITNESSHUB uses your GPS while tracking {getActivityConfig(permModal.sport).label.toLowerCase()} to map distance, splits, and elevation accurately.
+            </p>
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => void handlePermissionModalAllow(permModal.sport)}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Allow Location
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchModalToIndoor(permModal.sport)}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Log indoor workout
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermModal(null)}
+                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {permModal?.type === "denied" && (
+        <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-red-500/40 p-6 space-y-4">
+            <div className="flex items-center gap-2 text-[#E10600]">
+              <AlertTriangle className="w-5 h-5" />
+              <h3 className="text-lg font-black uppercase tracking-tight text-white">
+                Location Permission Blocked
+              </h3>
+            </div>
+            <p className="text-xs text-neutral-300 leading-relaxed">{permModal.message}</p>
+            <div className="rounded-2xl bg-black/50 border border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
+              <div>
+                <strong className="text-white">Android Chrome:</strong> Site settings / tune icon → Permissions → Location → Allow.
+              </div>
+              <div>
+                <strong className="text-white">iPhone Safari:</strong> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.
+              </div>
+              <div>
+                <strong className="text-white">Installed App:</strong> Phone Settings → Apps → ALEXFITNESSHUB → Permissions → Location → Allow.
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              {isCapacitorNative() && (
+                <button
+                  type="button"
+                  onClick={() => void openNativeLocationSettings()}
+                  className="w-full min-h-[44px] rounded-full bg-white text-black text-xs font-black uppercase cursor-pointer"
+                >
+                  Open App Settings
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void handlePermissionModalAllow(permModal.sport)}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchModalToIndoor(permModal.sport)}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Log indoor workout
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermModal(null)}
+                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {permModal?.type === "gps_off" && (
+        <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+            <h3 className="text-lg font-black uppercase tracking-tight">
+              Turn on device location (GPS)
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">{permModal.message}</p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void handleStartNewSession(permModal.sport)}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                I turned it on
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchModalToIndoor(permModal.sport)}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Log indoor workout
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermModal(null)}
+                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* =================================================================
@@ -1642,33 +1723,6 @@ export default function CardioView({ setView }: CardioViewProps) {
           athleteName={displayName}
           onClose={() => setSharePayload(null)}
         />
-      )}
-      {isMapFullscreen && (
-        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md p-4 sm:p-6 flex flex-col gap-3">
-          <div className="flex items-center justify-between text-white">
-            <span className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#E53935]" />
-              Live GPS Map
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsMapFullscreen(false)}
-              aria-label="Close fullscreen map"
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <div className="flex-1 min-h-0">
-            <CardioRouteMap
-              points={mapPreviewPoints}
-              liveTracking={Boolean(resumableActiveDraft)}
-              heightClassName="h-full min-h-[360px]"
-              showSplitsPins={true}
-              darkTileStyle={true}
-            />
-          </div>
-        </div>
       )}
     </div>
   );

@@ -631,22 +631,17 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden pb-28 sm:pb-16">
-      <GymPageBackdrop />
+    <div className="relative min-h-screen w-full overflow-x-hidden pb-28 sm:pb-16 bg-[#050505] text-white">
+      <GymPageBackdrop tone="obsidian" />
 
-      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
+      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 py-4 space-y-3">
         {/* Compact Athlete Progress Title Bar */}
-        <header className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-sm flex items-center justify-between gap-3">
+        <header className="bg-[#111116] border border-white/10 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono font-black uppercase tracking-[0.18em] text-[#E53935]">
-                Athlete Hub
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[#171717] dark:text-white leading-tight truncate">
+            <h1 className="text-[20px] font-bold tracking-tight text-white leading-tight truncate">
               Progress Tracker
             </h1>
-            <p className="text-[11px] sm:text-xs text-[#666666] dark:text-[#A3A3A3] truncate">
+            <p className="text-xs text-[#A3A3A3] truncate">
               Workouts, cardio, hydration, streaks &amp; body stats.
             </p>
           </div>
@@ -657,7 +652,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               onClick={() => setView?.("challenges")}
               aria-label="Open Challenges Hub"
               title="Challenges Hub"
-              className="min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EAEAEA] dark:hover:bg-white/[0.12] border border-[#E5E5E5] dark:border-white/12 text-[#171717] dark:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
               <Trophy className="w-4 h-4 text-[#D4AF37]" />
               <span className="hidden sm:inline">Challenges</span>
@@ -667,7 +662,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               onClick={() => setView?.("cardio")}
               aria-label="Open Cardio Center"
               title="Cardio Center"
-              className="min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EAEAEA] dark:hover:bg-white/[0.12] border border-[#E5E5E5] dark:border-white/12 text-[#171717] dark:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
               <Heart className="w-4 h-4 text-[#E53935]" />
               <span className="hidden md:inline">Cardio</span>
@@ -677,7 +672,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               onClick={handleTriggerAudit}
               aria-label="Run 7-Day Audit"
               title="7-Day Audit"
-              className="afh-btn-red-glow min-h-[40px] px-3 sm:px-3.5 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
+              className="afh-btn-red-glow min-h-[40px] px-3 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5" />
               <span className="hidden min-[420px]:inline">7-Day Audit</span>

@@ -1,5 +1,6 @@
 export const WORKOUT_FOCUS_EVENT = "afh:workout-focus-change";
 export const CARDIO_LIVE_EVENT = "afh:cardio-live-change";
+export const CAMERA_ACTIVE_EVENT = "afh:camera-active-change";
 
 let activeFocusCount = 0;
 
@@ -54,4 +55,21 @@ export function setCardioLiveActive(active: boolean): void {
 export function isCardioLiveActive(): boolean {
   if (typeof window === "undefined") return false;
   return Boolean((window as any).__AFH_CARDIO_LIVE_ACTIVE);
+}
+
+export function setCameraActive(active: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    (window as any).__AFH_CAMERA_ACTIVE = Boolean(active);
+    window.dispatchEvent(
+      new CustomEvent(CAMERA_ACTIVE_EVENT, { detail: { active: Boolean(active) } })
+    );
+  } catch {
+    // Ignore dispatch edge cases
+  }
+}
+
+export function isCameraActive(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean((window as any).__AFH_CAMERA_ACTIVE);
 }

@@ -38,6 +38,7 @@ const CartAddedToast = lazyWithRetry(() => import("./components/store/CartAddedT
 const CheckoutModal = lazyWithRetry(() => import("./components/store/CheckoutModal").then(m => ({ default: m.CheckoutModal })), "CheckoutModal");
 const FloatingWorkoutTimerOverlay = lazyWithRetry(() => import("./components/FloatingWorkoutTimerOverlay"), "FloatingWorkoutTimerOverlay");
 const MobileBottomNav = lazyWithRetry(() => import("./components/MobileBottomNav"), "MobileBottomNav");
+const ChatEdgeTab = lazyWithRetry(() => import("./components/ChatEdgeTab"), "ChatEdgeTab");
 const OfflineIndicator = lazyWithRetry(() => import("./components/OfflineIndicator").then(m => ({ default: m.OfflineIndicator })), "OfflineIndicator");
 
 // Lazy-load heavy views with automatic retry to drastically reduce initial bundle size and prevent chunk-load errors
@@ -322,8 +323,13 @@ function FitnessAppContent() {
       }
     } else if (currentView === "onboarding") {
       if (!user) {
-        // Route to signup if trying to access onboarding unauthenticated
-        setView("signup");
+        safeStorageSet("fit_attempted_view", "onboarding");
+        setView("home");
+        if (typeof window !== "undefined") {
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("afh:open-get-started-auth", { detail: { mode: "signup" } }));
+          }, 40);
+        }
       } else if (!needsOnboarding) {
         setView("challenges");
       }
@@ -333,6 +339,27 @@ function FitnessAppContent() {
   // General Guard to catch any unauthorized entries to protected views for unauthenticated guests or free-tier users
   React.useEffect(() => {
     if (!loading) {
+      const GUEST_ALLOWED_VIEWS = new Set([
+        "home",
+        "login",
+        "signin",
+        "signup",
+        "register",
+        "auth",
+        "store",
+        "product-detail",
+        "printable-pdfs",
+        "printable",
+        "printables",
+        "pdf",
+        "pdfs",
+        "journals",
+        "printable-pdf-detail",
+        "printable-pdf-success",
+        "printable-pdfs/success",
+        "payment-success",
+      ]);
+
       const PREMIUM_PROGRAMS: Record<string, string> = {
         "challenge-engine": "Challenge Engine Hub",
         "daily-plan": "My Daily Plan",
@@ -346,15 +373,14 @@ function FitnessAppContent() {
         "workout-generator": "Workout Management Desk"
       };
 
-      const loginRequiredViews = [
-        ...Object.keys(PREMIUM_PROGRAMS),
-        "nutrition", "community", "success-stories"
-      ];
-
-      if (loginRequiredViews.includes(currentView) && !user) {
-        console.log(`[DevOps Security] Unauthenticated user attempted to access protected view: ${currentView}. Saving destination and navigating to login.`);
+      if (!user && !GUEST_ALLOWED_VIEWS.has(currentView)) {
         safeStorageSet("fit_attempted_view", currentView);
-        setView("login");
+        setView("home");
+        if (typeof window !== "undefined") {
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("afh:open-get-started-auth", { detail: { mode: "signin" } }));
+          }, 40);
+        }
         return;
       }
 
@@ -362,7 +388,6 @@ function FitnessAppContent() {
       const isUserPrem = checkIsUserPremium(user);
       if (user && !isUserPrem && PREMIUM_PROGRAMS[currentView]) {
         const progName = PREMIUM_PROGRAMS[currentView];
-        console.log(`[Subscription Guard] Free tier user attempted to access premium view: ${currentView}. Redirecting to pricing.`);
         safeStorageSet("fit_upgrade_reason", progName);
         setPremiumModalFeatureName(progName);
         setIsPremiumModalOpen(true);
@@ -653,15 +678,50 @@ function FitnessAppContent() {
 
   // Protected navigation handler
   const handleSetView = React.useCallback((targetView: string) => {
-    if (targetView === "pricing") {
-      setIsPremiumModalOpen(false);
-      setView("pricing");
-      return;
-    }
-
     let resolvedView = targetView;
     if (targetView.startsWith("/")) {
       resolvedView = PATH_TO_VIEW_MAP[targetView] || targetView.replace(/^\/premium\//, "").replace(/^\//, "");
+    }
+
+    const GUEST_ALLOWED_VIEWS = new Set([
+      "home",
+      "login",
+      "signin",
+      "signup",
+      "register",
+      "auth",
+      "store",
+      "product-detail",
+      "printable-pdfs",
+      "printable",
+      "printables",
+      "pdf",
+      "pdfs",
+      "journals",
+      "printable-pdf-detail",
+      "printable-pdf-success",
+      "printable-pdfs/success",
+      "payment-success",
+    ]);
+
+    // 1. Unauthenticated guest trying to access any gated view -> Get Started + open login sheet
+    if (!user && !GUEST_ALLOWED_VIEWS.has(resolvedView)) {
+      safeStorageSet("fit_attempted_view", resolvedView);
+      setIsAuthOpen(false);
+      setView("home");
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          window.dispatchEvent(new CustomEvent("afh:open-get-started-auth", { detail: { mode: "signin" } }));
+        }, 40);
+      }
+      safeScrollToTop();
+      return;
+    }
+
+    if (resolvedView === "pricing") {
+      setIsPremiumModalOpen(false);
+      setView("pricing");
+      return;
     }
 
     const PREMIUM_PROGRAMS_MAP: Record<string, string> = {
@@ -677,20 +737,7 @@ function FitnessAppContent() {
       "workout-generator": "Workout Management Desk"
     };
 
-    const loginRequiredViews = [
-      ...Object.keys(PREMIUM_PROGRAMS_MAP),
-      "nutrition", "community", "success-stories"
-    ];
-
     const progName = PREMIUM_PROGRAMS_MAP[resolvedView] || resolvedView;
-
-    // 1. Unauthenticated guest trying to access protected program -> direct to login
-    if (loginRequiredViews.includes(resolvedView) && !user) {
-      safeStorageSet("fit_attempted_view", resolvedView);
-      setIsAuthOpen(true);
-      setView("login");
-      return;
-    }
 
     // 2. Free-tier user trying to access premium program -> tell them to upgrade & direct to pricing
     const isUserPrem = checkIsUserPremium(user);
@@ -879,8 +926,8 @@ function FitnessAppContent() {
         </div>
       )}
       
-      {/* Dynamic Header Navbar navigation (omitted on admin & full-screen video auth views) */}
-      {currentView !== "admin" && !isAuthFullView && (
+      {/* Dynamic Header Navbar navigation (omitted on admin, full-screen auth views, and Get Started screen) */}
+      {currentView !== "admin" && !isAuthFullView && !isGuestWelcomeView && (
         <Navbar 
           currentView={currentView} 
           setView={handleSetView} 
@@ -1150,6 +1197,11 @@ function FitnessAppContent() {
       {/* Mobile-Only Floating Bottom Dock & Quick-Action Sheet */}
       <React.Suspense fallback={null}>
         <MobileBottomNav currentView={currentView} setView={handleSetView} />
+      </React.Suspense>
+
+      {/* Thin Right-Edge Half-Circle Chat Handle */}
+      <React.Suspense fallback={null}>
+        <ChatEdgeTab currentView={currentView} />
       </React.Suspense>
 
       {/* Android Root Double-Back Exit Toast */}

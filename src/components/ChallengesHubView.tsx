@@ -33,18 +33,12 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
     >
       <GymPageBackdrop tone="obsidian" />
 
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-12 space-y-5">
-        {/* Branded Hub Header */}
-        <header className="space-y-1.5 border-b border-white/10 pb-4">
-          <div className="text-[11px] font-black uppercase tracking-[0.22em] text-[#E53935]">
-            ALEXFITNESSHUB
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white leading-tight">
+      <div className="max-w-3xl mx-auto px-4 pt-4 pb-12 space-y-3">
+        {/* Clean Mobile App Header */}
+        <header className="flex items-center justify-between gap-3 pb-2 border-b border-white/10">
+          <h1 className="text-[20px] font-bold tracking-tight text-white truncate leading-tight">
             Challenges &amp; Programs
           </h1>
-          <p className="text-xs sm:text-sm text-[#BDBDBD] font-medium">
-            Choose your program. Follow your plan. Track your progress.
-          </p>
         </header>
 
         {/* Honest Error Banner with Retry Action */}

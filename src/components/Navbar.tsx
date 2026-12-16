@@ -107,6 +107,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   const STORE_AND_PDF_VIEWS = useMemo(
     () =>
       new Set([
+        "education",
         "store",
         "product-detail",
         "printable-pdfs",

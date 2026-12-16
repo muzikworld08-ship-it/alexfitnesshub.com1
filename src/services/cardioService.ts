@@ -215,31 +215,165 @@ export async function uploadCardioPhoto(
   });
 }
 
+const VALID_CARDIO_MODALITIES = new Set<CardioActivityType>([
+  "running",
+  "walking",
+  "cycling",
+  "hiking",
+  "trail_running",
+  "indoor_running",
+  "indoor_cycling",
+  "jump_rope",
+  "cardio_intervals",
+  "other_cardio"
+]);
+
+export function normalizeCardioModality(raw: string | undefined): CardioActivityType {
+  const s = String(raw || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (VALID_CARDIO_MODALITIES.has(s as CardioActivityType)) {
+    return s as CardioActivityType;
+  }
+  if (s === "run" || s === "jog" || s === "outdoor_run") return "running";
+  if (s === "walk" || s === "outdoor_walk") return "walking";
+  if (s === "ride" || s === "bike" || s === "bicycle") return "cycling";
+  if (s === "hike") return "hiking";
+  if (s === "trail" || s === "trail_run") return "trail_running";
+  if (s === "indoor_run" || s === "treadmill") return "indoor_running";
+  if (s === "spin" || s === "stationary_bike") return "indoor_cycling";
+  if (s === "skipping" || s === "jumprope") return "jump_rope";
+  if (s === "intervals" || s === "hiit") return "cardio_intervals";
+  return "other_cardio";
+}
+
+export function validateCardioPayload(raw: Record<string, any>): {
+  valid: boolean;
+  sanitized: Record<string, any>;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  const cleaned = cleanFirestoreData({ ...raw });
+  delete cleaned.routePoints;
+
+  const id = String(cleaned.id || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128);
+  const userId = String(cleaned.userId || "").trim().slice(0, 128);
+  const activityType = normalizeCardioModality(cleaned.activityType);
+  const rawTitle = String(cleaned.title || "").trim();
+  const title = (rawTitle || `${activityType.replace(/_/g, " ")} session`).slice(0, 160);
+  const nowIso = new Date().toISOString();
+  const date = typeof cleaned.date === "string" && cleaned.date ? cleaned.date.slice(0, 64) : nowIso;
+  const startTime = typeof cleaned.startTime === "string" && cleaned.startTime ? cleaned.startTime.slice(0, 64) : date;
+  const endTime = typeof cleaned.endTime === "string" && cleaned.endTime ? cleaned.endTime.slice(0, 64) : date;
+
+  const distanceKm = Number.isFinite(Number(cleaned.distanceKm))
+    ? Math.max(0, Math.min(2000, Number(cleaned.distanceKm)))
+    : 0;
+  const movingTimeSec = Number.isFinite(Number(cleaned.movingTimeSec))
+    ? Math.max(0, Math.min(864000, Math.round(Number(cleaned.movingTimeSec))))
+    : 0;
+  const elapsedTimeSec = Number.isFinite(Number(cleaned.elapsedTimeSec))
+    ? Math.max(movingTimeSec, Math.min(864000, Math.round(Number(cleaned.elapsedTimeSec))))
+    : movingTimeSec;
+  const visibility = cleaned.visibility === "public" ? "public" : "private";
+
+  if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) errors.push("Invalid activity id.");
+  if (!userId) errors.push("Missing signed-in userId.");
+  if (!VALID_CARDIO_MODALITIES.has(activityType)) errors.push("Unsupported activityType.");
+
+  const routePreview = Array.isArray(cleaned.routePreview)
+    ? cleaned.routePreview
+        .slice(0, 80)
+        .filter((pt: any) => typeof pt?.lat === "number" && typeof pt?.lng === "number")
+        .map((pt: any) => ({ lat: Number(pt.lat.toFixed(6)), lng: Number(pt.lng.toFixed(6)) }))
+    : [];
+
+  const splits = Array.isArray(cleaned.splits) ? cleaned.splits.slice(0, 500) : [];
+  const photos = Array.isArray(cleaned.photos)
+    ? cleaned.photos.filter((u: any) => typeof u === "string" && u.length > 0).slice(0, 10)
+    : [];
+
+  const sanitized: Record<string, any> = cleanFirestoreData({
+    ...cleaned,
+    id,
+    userId,
+    activityType,
+    title,
+    ...(typeof cleaned.description === "string" && cleaned.description.trim()
+      ? { description: cleaned.description.trim().slice(0, 2000) }
+      : {}),
+    ...(typeof cleaned.userDisplayName === "string"
+      ? { userDisplayName: cleaned.userDisplayName.slice(0, 120) }
+      : {}),
+    ...(typeof cleaned.userPhotoUrl === "string"
+      ? { userPhotoUrl: cleaned.userPhotoUrl.slice(0, 1000) }
+      : {}),
+    date,
+    startTime,
+    endTime,
+    distanceKm,
+    movingTimeSec,
+    elapsedTimeSec,
+    visibility,
+    routePreview,
+    splits,
+    photos,
+    kudosCount: typeof cleaned.kudosCount === "number" && cleaned.kudosCount >= 0 ? cleaned.kudosCount : 0,
+    commentCount: typeof cleaned.commentCount === "number" && cleaned.commentCount >= 0 ? cleaned.commentCount : 0,
+    moderationStatus:
+      cleaned.moderationStatus === "moderated" || cleaned.moderationStatus === "reported"
+        ? cleaned.moderationStatus
+        : "active",
+    updatedAt: nowIso
+  });
+
+  if (typeof sanitized.description !== "string") delete sanitized.description;
+  if (Object.keys(sanitized).length > 50) {
+    errors.push(`Payload exceeds field limit (${Object.keys(sanitized).length}/50).`);
+  }
+
+  return { valid: errors.length === 0, sanitized, errors };
+}
+
 async function persistActivityAndChunksToFirestore(
   activity: CardioActivityRecord,
   routePoints: GpsRoutePoint[]
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; code?: string; docPath?: string }> {
   const verifiedUid =
     getVerifiedFirebaseUid(activity.userId) ||
     (await waitForVerifiedFirebaseUid(activity.userId, 2000));
   if (!verifiedUid || !db) {
-    return { ok: false, error: "User authentication offline or Firestore not ready." };
+    return {
+      ok: false,
+      code: "unauthenticated",
+      docPath: `cardio_activities/${activity.id}`,
+      error: "Sign in to Firebase Auth to sync cardio sessions to the cloud."
+    };
   }
 
   const nowIso = new Date().toISOString();
-  const payload: Record<string, any> = cleanFirestoreData({
+  const validation = validateCardioPayload({
     ...activity,
     userId: verifiedUid,
     syncState: "synced",
     updatedAt: nowIso
   });
-  // Keep summary doc lean — never store full GPS array directly inside summary
-  delete (payload as any).routePoints;
 
-  const summaryRef = doc(db, "cardio_activities", activity.id);
-  const summaryResult = await safeFirestoreSetDocWithResult(summaryRef, payload, { merge: true });
+  const summaryDocId = validation.sanitized.id || activity.id;
+  const summaryDocPath = `cardio_activities/${summaryDocId}`;
+  if (!validation.valid) {
+    const errMsg = `Validation failed on ${summaryDocPath}: ${validation.errors.join(" ")}`;
+    console.error("[Cardio Sync Validation Error]", errMsg, validation.sanitized);
+    return { ok: false, code: "invalid-argument", docPath: summaryDocPath, error: errMsg };
+  }
+
+  const summaryRef = doc(db, "cardio_activities", summaryDocId);
+  const summaryResult = await safeFirestoreSetDocWithResult(summaryRef, validation.sanitized, { merge: true });
   if (!summaryResult.ok) {
-    return { ok: false, error: summaryResult.error || "Failed writing activity summary." };
+    return {
+      ok: false,
+      code: summaryResult.code || "write-failed",
+      docPath: summaryResult.docPath || summaryDocPath,
+      error: summaryResult.error || `Failed writing ${summaryDocPath}.`
+    };
   }
 
   // Write GPS route coordinates into subcollection chunks (<= 500 points per doc)
@@ -256,11 +390,11 @@ async function persistActivityAndChunksToFirestore(
         timestamp: Math.round(p.timestamp),
         ...(typeof p.hr === "number" ? { hr: Math.round(p.hr) } : {})
       }));
-      const chunkRef = doc(db, "cardio_activities", activity.id, "route_chunks", `chunk_${chunkIndex}`);
+      const chunkRef = doc(db, "cardio_activities", summaryDocId, "route_chunks", `chunk_${chunkIndex}`);
       ops.push({
         docRef: chunkRef,
         data: {
-          activityId: activity.id,
+          activityId: summaryDocId,
           userId: verifiedUid,
           chunkIndex,
           points: slice
@@ -270,22 +404,27 @@ async function persistActivityAndChunksToFirestore(
     }
     const chunkRes = await safeFirestoreBatchCommit(ops);
     if (!chunkRes.ok) {
-      return { ok: false, error: chunkRes.error || "Saved summary, pending GPS route chunks." };
+      return {
+        ok: false,
+        code: chunkRes.code || "batch-failed",
+        docPath: chunkRes.docPath || `${summaryDocPath}/route_chunks`,
+        error: chunkRes.error || "Saved summary, pending GPS route chunks."
+      };
     }
   }
 
   // Sync strictly non-PII public profile stats when user shares public workouts
-  if (activity.visibility === "public") {
+  if (validation.sanitized.visibility === "public") {
     void updatePublicAthleteProfileSummary(verifiedUid, activity.userDisplayName, activity.userPhotoUrl);
   }
 
-  return { ok: true };
+  return { ok: true, docPath: summaryDocPath };
 }
 
 export async function saveCardioActivityIdempotent(
   activity: CardioActivityRecord,
   routePoints: GpsRoutePoint[]
-): Promise<{ synced: boolean; record: CardioActivityRecord; error?: string }> {
+): Promise<{ synced: boolean; record: CardioActivityRecord; error?: string; code?: string; docPath?: string }> {
   const uid = activity.userId;
   // 1. Always save immediately locally + legacy tracker cache first so nothing is lost
   const currentLocal = getCachedCardioActivities(uid).filter((a) => a.id !== activity.id);
@@ -320,25 +459,34 @@ export async function saveCardioActivityIdempotent(
     return { synced: true, record: syncedRecord };
   }
 
-  return { synced: false, record: localRecord, error: res.error };
+  return { synced: false, record: localRecord, error: res.error, code: res.code, docPath: res.docPath };
 }
 
 export async function flushPendingCardioSyncQueue(
   uid?: string | null
-): Promise<{ flushedCount: number; remainingCount: number }> {
+): Promise<{ flushedCount: number; remainingCount: number; lastError?: string }> {
   if (!uid || !db) return { flushedCount: 0, remainingCount: 0 };
   if (typeof navigator !== "undefined" && !navigator.onLine) {
-    return { flushedCount: 0, remainingCount: getPendingSyncQueue(uid).length };
+    return {
+      flushedCount: 0,
+      remainingCount: getPendingSyncQueue(uid).length,
+      lastError: "Device is offline."
+    };
   }
-  const verifiedUid = getVerifiedFirebaseUid(uid);
+  const verifiedUid = getVerifiedFirebaseUid(uid) || (await waitForVerifiedFirebaseUid(uid, 1500));
   if (!verifiedUid) {
-    return { flushedCount: 0, remainingCount: getPendingSyncQueue(uid).length };
+    return {
+      flushedCount: 0,
+      remainingCount: getPendingSyncQueue(uid).length,
+      lastError: "Sign in to Firebase Auth to complete cloud sync."
+    };
   }
 
   const queue = getPendingSyncQueue(uid);
   if (queue.length === 0) return { flushedCount: 0, remainingCount: 0 };
 
   let flushed = 0;
+  let lastError: string | undefined;
   for (const item of queue) {
     const res = await persistActivityAndChunksToFirestore(
       { ...item.activity, userId: verifiedUid },
@@ -347,6 +495,8 @@ export async function flushPendingCardioSyncQueue(
     if (res.ok) {
       removeFromPendingSyncQueue(uid, item.activity.id);
       flushed += 1;
+    } else if (res.error) {
+      lastError = res.code ? `${res.code} on ${res.docPath || "cardio_activities"}: ${res.error}` : res.error;
     }
   }
 
@@ -359,7 +509,7 @@ export async function flushPendingCardioSyncQueue(
     );
   }
 
-  return { flushedCount: flushed, remainingCount: getPendingSyncQueue(uid).length };
+  return { flushedCount: flushed, remainingCount: getPendingSyncQueue(uid).length, lastError };
 }
 
 export async function loadUserCardioActivitiesPage(
@@ -481,12 +631,15 @@ export async function updateCardioActivityMetadata(
   const target = next.find((a) => a.id === activityId);
   if (!target) return false;
 
+  const nowIso = new Date().toISOString();
+  const validation = validateCardioPayload({
+    ...target,
+    updatedAt: nowIso
+  });
+
   const res = await safeFirestoreSetDocWithResult(
     doc(db, "cardio_activities", activityId),
-    cleanFirestoreData({
-      ...target,
-      updatedAt: new Date().toISOString()
-    }),
+    validation.sanitized,
     { merge: true }
   );
   return res.ok;

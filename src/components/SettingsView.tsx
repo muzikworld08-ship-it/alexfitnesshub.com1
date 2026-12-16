@@ -186,49 +186,40 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         : "Light Mode";
 
   return (
-    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-[#171717] dark:text-white transition-colors">
-      <GymPageBackdrop tone="adaptive" />
+    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-white bg-[#050505] transition-colors">
+      <GymPageBackdrop tone="obsidian" />
 
       {/* Toast Notification for Username Save */}
       {usernameToast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#171717] dark:bg-white text-white dark:text-[#171717] border border-[#E10600]/50 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-wider"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#111116] text-white border border-[#E10600]/50 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-wider"
         >
           <Check className="w-4 h-4 text-[#22C55E] shrink-0" />
           <span>{usernameToast}</span>
         </div>
       )}
 
-      {/* Header */}
-      <div className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#666666] dark:text-[#BDBDBD]">
-            <span>AlexFitnessHub Preferences</span>
-            <span aria-hidden="true">&middot;</span>
-            <span>{activeThemeLabel}</span>
-            <span aria-hidden="true">&middot;</span>
-            <span>
-              Reminders {schedule.enabled ? "Active" : "Paused"}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2.5">
-            <Sliders className="w-6 h-6 text-[#E10600] shrink-0" />
-            <span>App Settings &amp; Notifications</span>
+      {/* Compact Dark App Header */}
+      <div className="bg-[#111116] border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
+          <h1 className="text-[20px] font-bold tracking-tight text-white flex items-center gap-2 truncate">
+            <Sliders className="w-5 h-5 text-[#E10600] shrink-0" />
+            <span className="truncate">Settings</span>
           </h1>
-          <p className="text-xs sm:text-sm text-[#666666] dark:text-[#BDBDBD] max-w-2xl">
-            Manage your visual appearance theme, athlete username, daily workout push reminders, alert timing, and email dispatches in one dedicated workspace.
+          <p className="text-xs text-[#A3A3A3] truncate">
+            {activeThemeLabel} · Reminders {schedule.enabled ? "On" : "Paused"}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setView(user ? "dashboard" : "home")}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#EFEFEF] dark:hover:bg-[#242424] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold uppercase tracking-wider text-[#171717] dark:text-white flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center"
+          className="min-h-[40px] px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-4 h-4 text-[#E10600]" />
-          <span>{user ? "Back to Dashboard" : "Back Home"}</span>
+          <span>Back</span>
         </button>
       </div>
 

@@ -264,54 +264,39 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white pb-24">
-      <GymPageBackdrop />
-      {/* Hero Header Section */}
-      <div className="bg-gradient-to-b from-[#121216] via-black to-black text-white pt-12 pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E5] dark:border-neutral-800 relative overflow-hidden">
-        <GymHeroBackdrop opacityClassName="opacity-30" overlayClassName="bg-gradient-to-b from-[#121216]/85 via-black/75 to-black" />
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#E53935]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-4xl mx-auto text-center space-y-4 relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#D4AF37] text-[10px] font-mono font-black uppercase tracking-widest">
-            <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
-            <span>MEMBERSHIP TIERS</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-display font-black tracking-tight uppercase text-white">
-            CHOOSE YOUR <span className="text-[#E53935]">TRAINING TIER</span>
+    <div className="min-h-screen bg-[#050505] text-white pb-24">
+      <GymPageBackdrop tone="obsidian" />
+      <div className="max-w-7xl mx-auto px-4 pt-4 pb-3 space-y-3">
+        <header className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-2">
+          <h1 className="text-[20px] font-bold tracking-tight text-white">
+            Membership Plans
           </h1>
-
-          <p className="text-xs sm:text-base text-neutral-300 max-w-2xl mx-auto leading-relaxed font-sans">
-            Unlock the entire AlexFitnessHub ecosystem with premium slow-mo kinesiologist guides, macro calculations, and unlimited AI Coach calibrations.
+          <p className="text-xs text-[#A3A3A3]">
+            Unlock slow-mo training guides, macro tools, and unlimited AI Coach calibrations.
           </p>
 
-          {/* Active Subscription Status Callout if User is Already Premium */}
           {isPremium && user && (
-            <div className="mt-6 p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 max-w-lg mx-auto flex items-center justify-between gap-4 text-left">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-emerald-500 text-black font-black">
-                  <Crown className="w-5 h-5" />
+            <div className="mt-2 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-1.5 rounded-lg bg-emerald-500 text-black font-black shrink-0">
+                  <Crown className="w-4 h-4" />
                 </div>
-                <div>
-                  <h4 className="text-xs font-black uppercase text-emerald-400">
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold uppercase text-emerald-400">
                     Active Premium Athlete
                   </h4>
-                  <p className="text-[11px] text-neutral-300 font-sans">
+                  <p className="text-[11px] text-neutral-300 truncate">
                     Expires: {user.subscriptionExpiry ? new Date(user.subscriptionExpiry).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Active Unlimited"}
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-mono font-bold uppercase bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg">
-                Tier Verified
-              </span>
             </div>
           )}
-        </div>
+        </header>
       </div>
 
       {/* Main Pricing Matrix Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20">
+      <div className="max-w-7xl mx-auto px-4 relative z-20">
         
         {/* Dynamic Upgrade Reason Callout Banner for redirected users */}
         {upgradeReason && !isPremium && (
