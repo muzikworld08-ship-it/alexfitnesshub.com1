@@ -10,12 +10,20 @@ import {
   query,
   orderBy,
   where,
-  arrayUnion
+  arrayUnion,
+  limit
 } from "firebase/firestore";
-import { db, getFirebaseIdToken } from "../lib/firebase";
-import { useApp, isEmailAdmin } from "./AppContext";
+import { db, getFirebaseIdToken, cleanFirestoreData } from "../lib/firebase";
+import { useAuthUser, useAppNavigation, isEmailAdmin } from "./AppContext";
 import { Product, CartItem, StoreOrder, StoreDeliveryInfo } from "../types";
 import { INITIAL_STORE_PRODUCTS } from "../data/storeProducts";
+import {
+  MAX_PRODUCT_IMAGES,
+  deleteAllProductMediaAssets,
+  hydrateProductListImages,
+  hydrateProductRecordImages,
+  toPersistedImageRef,
+} from "../utils/productImageUpload";
 
 interface StoreContextType {
   products: Product[];
@@ -56,7 +64,7 @@ interface StoreContextType {
   submitStoreOrder: (deliveryInfo: StoreDeliveryInfo, paymentReference?: string) => Promise<{ success: boolean; orderId?: string; orderNumber?: string; error?: string }>;
 
   // Admin Actions
-  addProduct: (productData: Omit<Product, "id">) => Promise<{ success: boolean; id?: string; error?: string }>;
+  addProduct: (productData: Omit<Product, "id"> & { id?: string }) => Promise<{ success: boolean; id?: string; error?: string }>;
   updateProduct: (productId: string, updates: Partial<Product>) => Promise<{ success: boolean; error?: string }>;
   deleteProduct: (productId: string) => Promise<{ success: boolean; error?: string }>;
   permanentlyDeleteProduct: (productId: string) => Promise<{ success: boolean; error?: string }>;
@@ -110,8 +118,14 @@ function getInitialCachedProducts(): Product[] {
 }
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useApp();
+  const { user } = useAuthUser();
+  const { currentView } = useAppNavigation();
   const isAdmin = user?.role === "admin" || (user?.email ? isEmailAdmin(user.email) : false);
+  const isStoreRouteActive =
+    currentView === "store" ||
+    currentView === "product-detail" ||
+    currentView === "admin" ||
+    isAdmin;
 
   const [permanentlyDeletedIds, setPermanentlyDeletedIds] = useState<Set<string>>(() => getStoredDeletedIds());
   const [products, setProducts] = useState<Product[]>(() => getInitialCachedProducts());
@@ -145,6 +159,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [lastAddedItem, setLastAddedItem] = useState<{ product: Product; size: string; color: string; quantity: number } | null>(null);
   const toastTimerRef = useRef<any>(null);
   const latestStoreRef = useRef({
+    products,
     cart,
     user,
     cartSubtotal: 0,
@@ -187,6 +202,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       })
       .catch(() => {});
 
+    if (!isStoreRouteActive && !isCartOpen && !isCheckoutOpen) {
+      return;
+    }
+
     let unsub: () => void = () => {};
     try {
       const metaRef = doc(db, "store_meta", "deleted_products");
@@ -199,7 +218,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               saveStoredDeletedIds(merged);
               return merged;
             });
-            // Also filter existing products immediately
             setProducts((prev) => {
               const filtered = prev.filter((p) => !data.ids.includes(p.id));
               try {
@@ -216,15 +234,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       console.warn("[Store] Error setting up deleted products listener:", e);
     }
     return () => unsub();
-  }, []);
+  }, [isStoreRouteActive]);
 
-  // Load and subscribe to products from Firestore
+  // Load and subscribe to products from Firestore only when Store/Admin/Checkout is needed
   useEffect(() => {
+    if (!isStoreRouteActive && !isCartOpen && !isCheckoutOpen) {
+      setIsLoadingProducts(false);
+      return;
+    }
+
+    let cancelled = false;
     let unsubscribe: () => void = () => {};
 
     try {
-      const productsCollectionRef = collection(db, "products");
-      unsubscribe = onSnapshot(productsCollectionRef, (snapshot) => {
+      const productsQuery = query(collection(db, "products"), limit(120));
+      unsubscribe = onSnapshot(productsQuery, async (snapshot) => {
         const currentDeletedIds = getStoredDeletedIds();
         if (!snapshot.empty) {
           const loaded: Product[] = [];
@@ -237,22 +261,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               });
             }
           });
-          setProducts(loaded);
+          const hydrated = await hydrateProductListImages("products", loaded);
+          if (cancelled) return;
+          setProducts(hydrated);
           try {
             localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(loaded));
           } catch (e) {}
           setIsLoadingProducts(false);
         } else {
-          // If Firestore collection is empty, use initial catalog without spamming unneeded cloud writes
           const candidates = INITIAL_STORE_PRODUCTS.filter((p) => !currentDeletedIds.has(p.id));
-          setProducts(candidates);
-          setIsLoadingProducts(false);
+          if (!cancelled) {
+            setProducts(candidates);
+            setIsLoadingProducts(false);
+          }
         }
       }, (error) => {
         console.warn("[Store] Firestore products listener fallback:", error);
         const currentDeletedIds = getStoredDeletedIds();
-        setProducts((prev) => (prev.length > 0 ? prev : INITIAL_STORE_PRODUCTS.filter(p => !currentDeletedIds.has(p.id))));
-        setIsLoadingProducts(false);
+        if (!cancelled) {
+          setProducts((prev) => (prev.length > 0 ? prev : INITIAL_STORE_PRODUCTS.filter(p => !currentDeletedIds.has(p.id))));
+          setIsLoadingProducts(false);
+        }
       });
     } catch (err) {
       console.warn("[Store] Error setting up products subscription:", err);
@@ -262,15 +291,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     return () => {
+      cancelled = true;
       unsubscribe();
     };
-  }, []);
+  }, [isStoreRouteActive, isCartOpen, isCheckoutOpen]);
 
-  // Load orders from Firestore (admins listen to all orders; regular users query only their own to avoid permission errors & overfetching)
+  // Load bounded orders from Firestore only when user is on Store/Admin/Profile/Checkout
   useEffect(() => {
     if (!user?.uid) {
       setOrders([]);
       setIsLoadingOrders(false);
+      return;
+    }
+
+    const needsOrders =
+      isStoreRouteActive ||
+      isCartOpen ||
+      isCheckoutOpen ||
+      currentView === "profile" ||
+      currentView === "account";
+    if (!needsOrders) {
       return;
     }
 
@@ -280,8 +320,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const ordersRef = collection(db, "orders");
       const ordersQuery = isAdmin
-        ? query(ordersRef, orderBy("createdAt", "desc"))
-        : query(ordersRef, where("userId", "==", user.uid));
+        ? query(ordersRef, orderBy("createdAt", "desc"), limit(60))
+        : query(ordersRef, where("userId", "==", user.uid), limit(60));
       
       unsubscribe = onSnapshot(ordersQuery, (snapshot) => {
         const loaded: StoreOrder[] = [];
@@ -309,7 +349,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       unsubscribe();
     };
-  }, [user?.uid, isAdmin]);
+  }, [user?.uid, isAdmin, isStoreRouteActive, isCartOpen, isCheckoutOpen, currentView]);
 
   // Cart calculations
   const cartSubtotal = useMemo(() => {
@@ -342,6 +382,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const orderTotal = Math.max(0, cartSubtotal - discountAmount + shippingFee);
   latestStoreRef.current = {
+    products,
     cart,
     user,
     cartSubtotal,
@@ -518,18 +559,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   // --- Admin Product Actions ---
-  const addProduct = useCallback(async (productData: Omit<Product, "id">): Promise<{ success: boolean; id?: string; error?: string }> => {
+  const addProduct = useCallback(async (productData: Omit<Product, "id"> & { id?: string }): Promise<{ success: boolean; id?: string; error?: string }> => {
     try {
-      const id = `afh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      const newProduct: Product = {
+      const id = productData.id || `afh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const rawImgs = (Array.isArray(productData.images) ? productData.images : [productData.frontImage])
+        .filter(Boolean)
+        .slice(0, MAX_PRODUCT_IMAGES);
+      const persistedImgs = rawImgs.map(toPersistedImageRef);
+      const persistedProduct: Product = cleanFirestoreData({
         ...productData,
         id,
+        frontImage: toPersistedImageRef(productData.frontImage || persistedImgs[0] || ""),
+        backImage: productData.backImage ? toPersistedImageRef(productData.backImage) : undefined,
+        images: persistedImgs,
+        imagePaths: (productData.imagePaths || persistedImgs).slice(0, MAX_PRODUCT_IMAGES),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
-      };
-      await setDoc(doc(db, "products", id), newProduct);
+      });
+      await setDoc(doc(db, "products", id), persistedProduct);
+      const hydrated = await hydrateProductRecordImages("products", persistedProduct);
       setProducts(prev => {
-        const next = [newProduct, ...prev.filter(p => p.id !== id)];
+        const next = [hydrated, ...prev.filter(p => p.id !== id)];
         try {
           localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(next));
         } catch (e) {}
@@ -544,10 +594,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const updateProduct = useCallback(async (productId: string, updates: Partial<Product>): Promise<{ success: boolean; error?: string }> => {
     try {
       const productRef = doc(db, "products", productId);
-      await setDoc(productRef, {
-        ...updates,
+      const persistedUpdates: Partial<Product> = { ...updates };
+      if (Array.isArray(persistedUpdates.images)) {
+        persistedUpdates.images = persistedUpdates.images
+          .filter(Boolean)
+          .slice(0, MAX_PRODUCT_IMAGES)
+          .map(toPersistedImageRef);
+      }
+      if (persistedUpdates.frontImage) {
+        persistedUpdates.frontImage = toPersistedImageRef(persistedUpdates.frontImage);
+      }
+      if (persistedUpdates.backImage) {
+        persistedUpdates.backImage = toPersistedImageRef(persistedUpdates.backImage);
+      }
+
+      const payload = cleanFirestoreData({
+        ...persistedUpdates,
         updatedAt: new Date().toISOString()
-      }, { merge: true });
+      });
+      await setDoc(productRef, payload, { merge: true });
       setProducts(prev => {
         const next = prev.map(p => p.id === productId ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p);
         try {
@@ -564,16 +629,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const permanentlyDeleteProduct = useCallback(async (productId: string): Promise<{ success: boolean; error?: string }> => {
     try {
       const snap = latestStoreRef.current;
+      const targetProduct = snap.products.find((p) => p.id === productId);
+
       // 1. Mark in memory & local storage immediately for 0ms UI latency
       const currentSet = getStoredDeletedIds();
       currentSet.add(productId);
       setPermanentlyDeletedIds(new Set(currentSet));
       saveStoredDeletedIds(currentSet);
 
-      // 2. Filter from products state immediately
+      // 2. Filter from products state & cache immediately
       setProducts((prev) => {
         const next = prev.filter((p) => p.id !== productId);
         try {
+          localStorage.removeItem(PRODUCTS_CACHE_KEY);
           localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify(next));
         } catch (e) {}
         return next;
@@ -590,14 +658,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setSelectedProductForBuyNow(null);
       }
 
-      // 5. Delete document from Firestore products collection
+      // 5. Delete Storage files listed in imagePaths[] AND subcollection products/{id}/images
+      try {
+        await deleteAllProductMediaAssets({
+          firestoreCollection: "products",
+          productId,
+          imagePaths: targetProduct?.imagePaths || targetProduct?.images || [],
+        });
+      } catch (mediaErr) {
+        console.warn("[Store] Media cleanup warning:", mediaErr);
+      }
+
+      // 6. Delete document from Firestore products collection
       try {
         await deleteDoc(doc(db, "products", productId));
       } catch (delErr) {
         console.warn("[Store] deleteDoc warning:", delErr);
       }
 
-      // 6. Record tombstone in deleted_products collection
+      // 7. Record tombstone in deleted_products collection so seeds never return
       try {
         await setDoc(doc(db, "deleted_products", productId), {
           id: productId,
@@ -609,7 +688,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.warn("[Store] Tombstone record warning:", tombErr);
       }
 
-      // 7. Synchronize store_meta deleted array so other devices stay updated
+      // 8. Synchronize store_meta deleted array so other devices stay updated
       try {
         await setDoc(doc(db, "store_meta", "deleted_products"), {
           ids: arrayUnion(productId),
@@ -619,7 +698,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.warn("[Store] store_meta update warning:", metaErr);
       }
 
-      // 7.5. Persist to server disk permanently
+      // 9. Notify server endpoint (which writes Firestore tombstone only — no local JSON persistence)
       try {
         const token = await getFirebaseIdToken();
         await fetch("/api/store/products/delete", {
@@ -634,7 +713,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.warn("[Store] Server permanent deletion warning:", serverErr);
       }
 
-      // 8. Add audit log
+      // 10. Add audit log
       try {
         await setDoc(doc(db, "admin_logs", `del_prod_${Date.now()}`), {
           action: "PERMANENT_DELETE_STORE_PRODUCT",

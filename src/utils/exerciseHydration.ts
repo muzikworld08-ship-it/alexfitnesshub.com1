@@ -242,15 +242,68 @@ export function buildTombstoneMatcher(deletedIds: Iterable<string>) {
   };
 }
 
+export function isPlaceholderOrDefaultGifUrl(url?: string | null): boolean {
+  if (!url || typeof url !== "string") return true;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === "none" ||
+    lower === "deleted" ||
+    lower === "null" ||
+    lower === "undefined" ||
+    lower.startsWith("blob:") ||
+    lower.startsWith("data:image/svg+xml")
+  ) {
+    return true;
+  }
+  return (
+    lower.includes("placeholder") ||
+    lower.includes("/sample") ||
+    lower.includes("sample.") ||
+    lower.includes("default-exercise") ||
+    lower.includes("default_exercise") ||
+    lower.includes("hero-gym-facility") ||
+    lower.includes("exercise-placeholder") ||
+    lower.includes("no-image") ||
+    lower.includes("no_image")
+  );
+}
+
+export function isActiveLibraryExercise(ex: any): boolean {
+  if (!ex || typeof ex !== "object") return false;
+  const statusLower = String(ex.status || "").trim().toLowerCase();
+  const sourceLower = String(ex.source || "").trim().toLowerCase();
+  if (
+    ex.isDeleted === true ||
+    ex.deleted === true ||
+    statusLower === "deleted" ||
+    ex.isHidden === true ||
+    ex.hidden === true ||
+    ex.isArchived === true ||
+    ex.archived === true ||
+    statusLower === "archived" ||
+    ex.isGenerated === true ||
+    ex.generated === true ||
+    sourceLower === "generated"
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function formatWorkoutExistsError(ex?: Record<string, any> | null): string {
+  const name = String(ex?.name || ex?.exerciseName || ex?.id || "Existing Workout").trim();
+  const category = String(ex?.category || "Library").trim();
+  return `Workout already exists: ${name} (${category})`;
+}
+
 export function normalizeGifUrlForComparison(url?: string | null): string {
   if (!url || typeof url !== "string") return "";
   let trimmed = url.trim();
-  if (!trimmed) return "";
+  if (!trimmed || isPlaceholderOrDefaultGifUrl(trimmed)) return "";
   const lower = trimmed.toLowerCase();
-  if (lower === "none" || lower === "deleted" || lower === "null" || lower === "undefined") {
-    return "";
-  }
-  if (lower.startsWith("data:") || lower.startsWith("blob:")) {
+  if (lower.startsWith("data:")) {
     return trimmed;
   }
   if (trimmed.startsWith("assets/")) {
@@ -263,7 +316,7 @@ export function normalizeGifUrlForComparison(url?: string | null): string {
   try {
     const isAbsolute = /^https?:\/\//i.test(trimmed);
     const parsed = new URL(trimmed, isAbsolute ? undefined : "https://alexfitnesshub.local");
-    // Strip transient cachebuster parameters while preserving meaningful tokens (e.g. Firebase Storage tokens)
+    // Strip transient cachebuster parameters while preserving meaningful non-Firebase params
     const cacheKeys = ["_cb", "cb", "t", "ts", "cachebuster", "v"];
     for (const k of cacheKeys) {
       if (k === "v" || k === "t") {
@@ -275,6 +328,14 @@ export function normalizeGifUrlForComparison(url?: string | null): string {
         parsed.searchParams.delete(k);
       }
     }
+    // Strip Firebase Storage ephemeral access tokens so same object path compares equal
+    if (
+      parsed.hostname.toLowerCase().includes("firebasestorage") ||
+      parsed.hostname.toLowerCase().includes("storage.googleapis")
+    ) {
+      parsed.searchParams.delete("token");
+      parsed.searchParams.delete("alt");
+    }
     const cleanPath = parsed.pathname.replace(/\/+$/, "") || "/";
     const search = parsed.searchParams.toString();
     const suffix = search ? `?${search}` : "";
@@ -285,7 +346,7 @@ export function normalizeGifUrlForComparison(url?: string | null): string {
   } catch {
     return trimmed
       .replace(/^http:\/\//i, "https://")
-      .replace(/[?&](?:_cb|cb|ts|cachebuster)=[^&]*/gi, "")
+      .replace(/[?&](?:_cb|cb|ts|cachebuster|token)=[^&]*/gi, "")
       .replace(/[?&]+$/, "")
       .replace(/\/+$/, "")
       .toLowerCase();
@@ -295,10 +356,12 @@ export function normalizeGifUrlForComparison(url?: string | null): string {
 export function findExistingExerciseByGif<T extends Record<string, any>>(
   exercises: Iterable<T> | Record<string, T> | null | undefined,
   candidateGifUrl?: string | null,
-  excludeExerciseId?: string | null
+  excludeExerciseId?: string | null,
+  candidateGifHash?: string | null
 ): T | null {
   const targetNorm = normalizeGifUrlForComparison(candidateGifUrl);
-  if (!targetNorm || !exercises) return null;
+  const targetHash = typeof candidateGifHash === "string" ? candidateGifHash.trim().toLowerCase() : "";
+  if ((!targetNorm && !targetHash) || !exercises) return null;
 
   const excludeNorm = excludeExerciseId ? String(excludeExerciseId).trim().toLowerCase() : "";
   const list: Iterable<T> = Array.isArray(exercises)
@@ -308,21 +371,31 @@ export function findExistingExerciseByGif<T extends Record<string, any>>(
     : Object.values(exercises as Record<string, T>);
 
   for (const ex of list) {
-    if (!ex || typeof ex !== "object") continue;
-    if ((ex as any).isDeleted === true) continue;
+    if (!isActiveLibraryExercise(ex)) continue;
     const exId = String((ex as any).id || (ex as any).exerciseId || "").trim();
     if (excludeNorm && exId.toLowerCase() === excludeNorm) continue;
 
-    const candidates = [
-      (ex as any).customMediaUrl,
-      (ex as any).gifUrl,
-      (ex as any).imageUrl,
-      (ex as any).originalUrlOrBase64
-    ];
-    for (const c of candidates) {
-      const cNorm = normalizeGifUrlForComparison(c);
-      if (cNorm && cNorm === targetNorm) {
-        return ex;
+    if (targetHash) {
+      const existingHashes = [(ex as any).gifHash, (ex as any).sha256, (ex as any).mediaHash];
+      for (const h of existingHashes) {
+        if (typeof h === "string" && h.trim().toLowerCase() === targetHash) {
+          return ex;
+        }
+      }
+    }
+
+    if (targetNorm) {
+      const candidates = [
+        (ex as any).customMediaUrl,
+        (ex as any).gifUrl,
+        (ex as any).imageUrl,
+        (ex as any).originalUrlOrBase64
+      ];
+      for (const c of candidates) {
+        const cNorm = normalizeGifUrlForComparison(c);
+        if (cNorm && cNorm === targetNorm) {
+          return ex;
+        }
       }
     }
   }

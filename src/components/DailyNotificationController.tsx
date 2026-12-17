@@ -18,6 +18,7 @@ import {
 } from "../utils/pushNotificationService";
 import { isIOSDevice, isStandalonePWA, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import WorkoutReminderModal from "./WorkoutReminderModal";
+import { createVisibilityAwareInterval } from "../utils/perfMonitor";
 
 export default function DailyNotificationController() {
   const { user, setView, activityLogs, vitalsLogs } = useApp();
@@ -88,7 +89,7 @@ export default function DailyNotificationController() {
     };
   }, [setView]);
 
-  // Periodic check loop for scheduled workout push notifications (runs every 30 seconds)
+  // Periodic check loop for scheduled workout push notifications (runs every 30s when visible)
   useEffect(() => {
     const checkReminder = () => {
       const schedule = getSavedReminderSchedule();
@@ -96,10 +97,10 @@ export default function DailyNotificationController() {
     };
 
     const initialTimer = setTimeout(checkReminder, 2000);
-    const interval = setInterval(checkReminder, 30000);
+    const stopInterval = createVisibilityAwareInterval(checkReminder, 30000, { runOnVisible: true });
     return () => {
       clearTimeout(initialTimer);
-      clearInterval(interval);
+      stopInterval();
     };
   }, [user?.displayName]);
 
@@ -125,12 +126,11 @@ export default function DailyNotificationController() {
       );
     };
 
-    // Run after mount
     const timeout = setTimeout(runSevenDayProgressCheck, 5000);
-    const interval = setInterval(runSevenDayProgressCheck, 60 * 60 * 1000); // Check hourly
+    const stopInterval = createVisibilityAwareInterval(runSevenDayProgressCheck, 60 * 60 * 1000, { runOnVisible: true });
     return () => {
       clearTimeout(timeout);
-      clearInterval(interval);
+      stopInterval();
     };
   }, [user, activityLogs, vitalsLogs]);
   
@@ -247,9 +247,9 @@ export default function DailyNotificationController() {
     );
   };
 
-  // Time-based periodic check (simulate daily notification trigger check)
+  // Time-based periodic check (paused when tab hidden)
   useEffect(() => {
-    const interval = setInterval(() => {
+    const stopInterval = createVisibilityAwareInterval(() => {
       const now = new Date();
       const currentHrMin = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
       
@@ -267,9 +267,9 @@ export default function DailyNotificationController() {
           );
         }
       }
-    }, 60000); // Check once per minute
+    }, 60000);
 
-    return () => clearInterval(interval);
+    return () => stopInterval();
   }, [reminderTime, notificationsEnabled, tasks]);
 
   // Handle reminder time change

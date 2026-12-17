@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { safeCopyToClipboard } from "../utils/iosCompat";
+import { calculateNutritionTargets, hasCompleteBiometricProfile, resolveActivityKey } from "../utils/nutritionTargets";
 import PageHero from "./PageHero";
 import { 
   Activity, 
@@ -50,7 +51,7 @@ interface MacroSplit {
 }
 
 export default function BodyStatsCalculatorView() {
-  const { user, setView } = useApp();
+  const { user, setView, updateProfileDetails } = useApp();
 
   // Active Main Tab
   const [activeTab, setActiveTab] = useState<"calculator" | "assessment">("calculator");
@@ -59,7 +60,9 @@ export default function BodyStatsCalculatorView() {
   const [units, setUnits] = useState<UnitSystem>("metric");
 
   // Biometric Inputs
-  const [gender, setGender] = useState<Gender>(() => (user?.gender === "female" ? "female" : "male"));
+  const [gender, setGender] = useState<Gender>(() =>
+    (user?.gender || "").toLowerCase().includes("female") ? "female" : "male"
+  );
   const [age, setAge] = useState<number>(() => user?.age || 28);
   const [weightKg, setWeightKg] = useState<number>(() => user?.weight || 78);
   const [heightCm, setHeightCm] = useState<number>(() => user?.height || 175);
@@ -72,14 +75,21 @@ export default function BodyStatsCalculatorView() {
   // Advanced & Goal Inputs
   const [bodyFatPercent, setBodyFatPercent] = useState<number>(20);
   const [hasCustomBodyFat, setHasCustomBodyFat] = useState<boolean>(false);
-  const [activityLevel, setActivityLevel] = useState<ActivityLevel>("moderate");
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>(() => {
+    const k = resolveActivityKey(user?.activityLevel);
+    if (k === "very_active") return "heavy";
+    if (k === "extra_active") return "athlete";
+    return k || "moderate";
+  });
   const [goal, setGoal] = useState<FitnessGoal>("fat_loss");
   const [dietPreset, setDietPreset] = useState<DietPreset>("high_protein");
-  const [mealsPerDay, setMealsPerDay] = useState<number>(3);
+  const [mealsPerDay, setMealsPerDay] = useState<number>(user?.nutritionProfile?.mealsPerDay || 3);
 
-  // Copy Feedback
+  // Copy & Save Feedback
   const [copied, setCopied] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
+  const isProfileComplete = useMemo(() => hasCompleteBiometricProfile(user), [user]);
 
   // Synchronize Imperial <-> Metric
   const handleUnitChange = (newUnit: UnitSystem) => {
@@ -266,20 +276,84 @@ export default function BodyStatsCalculatorView() {
     });
   };
 
-  // Save to localStorage / profile
-  const handleSaveToProfile = () => {
+  // Save to Firestore profile & localStorage
+  const handleSaveToProfile = async () => {
+    const roundedWeight = Math.round(effectiveWeightKg * 10) / 10;
+    const roundedHeight = Math.round(effectiveHeightCm);
+    const mappedGoalKey =
+      goal === "rapid_fat_loss" || goal === "fat_loss"
+        ? "lose"
+        : goal === "recomp"
+          ? "maintain"
+          : "gain";
+    const mappedActivityKey =
+      activityLevel === "heavy"
+        ? "very_active"
+        : activityLevel === "athlete"
+          ? "extra_active"
+          : activityLevel;
+    const paceKey =
+      goal === "rapid_fat_loss" || goal === "aggressive_bulk" ? "focused" : "steady";
+
+    const computedTargets = calculateNutritionTargets({
+      weightKg: roundedWeight,
+      heightCm: roundedHeight,
+      age,
+      gender: gender === "female" ? "Female" : "Male",
+      activityLevel: mappedActivityKey,
+      goal: mappedGoalKey,
+      pace: paceKey,
+      mealsPerDay,
+      stapleFoods: user?.nutritionProfile?.stapleFoods || []
+    });
+
     try {
       localStorage.setItem("alexfit_target_calories", targetCalories.toString());
       localStorage.setItem("alexfit_target_protein", macros.proteinGrams.toString());
       localStorage.setItem("alexfit_target_carbs", macros.carbGrams.toString());
       localStorage.setItem("alexfit_target_fat", macros.fatGrams.toString());
       localStorage.setItem("alexfit_water_goal", waterGlasses.toString());
-      setSaveSuccess("Biometrics and daily macro targets successfully saved to your active plan!");
-      setTimeout(() => setSaveSuccess(null), 4000);
-    } catch (e) {
-      setSaveSuccess("Target logged into active session.");
-      setTimeout(() => setSaveSuccess(null), 3000);
+    } catch {
+      // Ignore storage quota errors
     }
+
+    if (user && updateProfileDetails) {
+      setIsSavingProfile(true);
+      try {
+        await updateProfileDetails({
+          gender: gender === "female" ? "Female" : "Male",
+          age,
+          weight: roundedWeight,
+          height: roundedHeight,
+          activityLevel: mappedActivityKey,
+          goalPace: paceKey,
+          fitnessGoals: goalAdjustmentMap[goal].label,
+          onboardingCompleted: true,
+          onboarded: true,
+          nutritionProfile: {
+            goal: mappedGoalKey,
+            calorieTarget: targetCalories,
+            proteinTargetG: macros.proteinGrams,
+            carbsTargetG: macros.carbGrams,
+            fatTargetG: macros.fatGrams,
+            waterTargetMl: Math.round(waterIntakeLiters * 1000),
+            waterTargetGlasses: waterGlasses,
+            stapleFoods: user?.nutritionProfile?.stapleFoods || [],
+            mealsPerDay: Math.max(2, Math.min(5, mealsPerDay)),
+            bmr: computedTargets?.bmr ?? bmr,
+            tdee: computedTargets?.tdee ?? tdee,
+            updatedAt: new Date().toISOString()
+          }
+        });
+      } catch (err) {
+        console.warn("Calculator profile sync fallback:", err);
+      } finally {
+        setIsSavingProfile(false);
+      }
+    }
+
+    setSaveSuccess("Biometrics and daily macro targets saved to your active profile!");
+    setTimeout(() => setSaveSuccess(null), 4000);
   };
 
   // --- AI PHYSIQUE ASSESSMENT & PROGRAM MATCHER STATE ---
@@ -421,6 +495,26 @@ export default function BodyStatsCalculatorView() {
             </button>
           </div>
         </div>
+
+        {!isProfileComplete && (
+          <div className="p-4 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-[#E53935]">
+                Complete your profile for tailored targets
+              </p>
+              <p className="text-xs text-[#555555] dark:text-neutral-300 mt-0.5">
+                Adjust your real stats below and tap Save Targets, or run the 6-step setup wizard.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setView("onboarding")}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider shrink-0 cursor-pointer"
+            >
+              Complete Profile
+            </button>
+          </div>
+        )}
 
         {saveSuccess && (
           <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-mono font-bold flex items-center gap-3 animate-fade-in">
@@ -887,10 +981,11 @@ export default function BodyStatsCalculatorView() {
                   <button
                     type="button"
                     onClick={handleSaveToProfile}
-                    className="w-full min-h-[44px] sm:flex-1 py-3 px-5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-sans font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer border-0"
+                    disabled={isSavingProfile}
+                    className="w-full min-h-[44px] sm:flex-1 py-3 px-5 rounded-xl bg-[#E53935] hover:bg-[#C62828] disabled:opacity-60 text-white font-sans font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md shadow-[#E53935]/20 flex items-center justify-center gap-2 cursor-pointer border-0"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Apply to My Active Plan</span>
+                    <span>{isSavingProfile ? "Saving Targets..." : "Save Targets to Profile"}</span>
                   </button>
 
                   <button

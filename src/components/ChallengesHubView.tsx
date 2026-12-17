@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, ChevronRight, RefreshCw } from "lucide-react";
+import { AlertCircle, ChevronRight, Lock, RefreshCw } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import type { ProgramCatalogEntry } from "../constants/programCatalog";
@@ -7,17 +7,23 @@ import ProgramThumbnailImage from "./ProgramThumbnailImage";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ChallengeListSkeleton } from "./SkeletonLoader";
 import { safeStorageSet } from "../utils/iosCompat";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 
 export interface ChallengesHubViewProps {
   setView?: (view: string) => void;
 }
 
 export default function ChallengesHubView({ setView: propSetView }: ChallengesHubViewProps) {
-  const { programProgress, setView: contextSetView } = useApp();
+  const { user, programProgress, setView: contextSetView } = useApp();
   const navigate = propSetView || contextSetView;
   const { programs, loading, error, retry } = useProgramCatalog(false);
+  const isPaidMember = hasPaidAccess(user);
 
   const handleOpenProgram = (entry: ProgramCatalogEntry) => {
+    if (!isPaidMember) {
+      redirectToUpgradePricing(entry.title, navigate);
+      return;
+    }
     if (!entry.isCoreFlagship || entry.routeView.startsWith("custom-program:")) {
       safeStorageSet("afh_selected_custom_program_id", entry.id);
       navigate("custom-program");
@@ -39,6 +45,16 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
           <h1 className="text-[20px] font-bold tracking-tight text-white truncate leading-tight">
             Challenges &amp; Programs
           </h1>
+          {!isPaidMember && (
+            <button
+              type="button"
+              onClick={() => redirectToUpgradePricing("All Challenges & Programs", navigate)}
+              className="px-3 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-[11px] font-black uppercase tracking-wider shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Lock className="w-3 h-3" />
+              <span>Unlock Access</span>
+            </button>
+          )}
         </header>
 
         {/* Honest Error Banner with Retry Action */}
@@ -82,7 +98,8 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
               const progress =
                 programProgress[program.progressKey] || programProgress[program.id];
               const isEnrolled = Boolean(
-                progress?.enrolled &&
+                isPaidMember &&
+                  progress?.enrolled &&
                   (progress.hasJoined ||
                     progress.enrolledByUser ||
                     (progress.completedWorkoutIds && progress.completedWorkoutIds.length > 0) ||
@@ -103,11 +120,20 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                       : "bg-[#101015]/85 backdrop-blur-md border-[#E53935]/40 hover:border-[#E53935]"
                   }`}
                 >
-                  <ProgramThumbnailImage
-                    src={program.thumbnailUrl}
-                    alt={program.title}
-                    sizeClassName="w-24 h-24"
-                  />
+                  <div className="relative shrink-0">
+                    <ProgramThumbnailImage
+                      src={program.thumbnailUrl}
+                      alt={program.title}
+                      sizeClassName="w-24 h-24"
+                    />
+                    {!isPaidMember && (
+                      <div className="absolute inset-0 rounded-2xl bg-black/45 flex items-center justify-center pointer-events-none">
+                        <span className="w-8 h-8 rounded-full bg-[#111116]/90 border border-[#D4AF37]/60 text-[#F4D06F] flex items-center justify-center">
+                          <Lock className="w-4 h-4" />
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
                   <div className="flex-1 min-w-0">
                     <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-white leading-snug line-clamp-2 whitespace-normal break-words group-hover:text-[#E53935] transition-colors">
@@ -125,15 +151,16 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                       <span className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-neutral-200 whitespace-nowrap">
                         {program.difficulty}
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-md border whitespace-nowrap ${
-                          program.isPremium
-                            ? "bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#F4D06F]"
-                            : "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
-                        }`}
-                      >
-                        {program.isPremium ? "Premium" : "Free"}
-                      </span>
+                      {!isPaidMember ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#F4D06F] whitespace-nowrap">
+                          <Lock className="w-2.5 h-2.5" />
+                          <span>Members only</span>
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-md border bg-emerald-500/15 border-emerald-500/35 text-emerald-300 whitespace-nowrap">
+                          Member Access
+                        </span>
+                      )}
                       {isEnrolled && (
                         <span className="px-2 py-0.5 rounded-md bg-[#E53935]/20 border border-[#E53935]/55 text-[#FF6B6B] font-black whitespace-nowrap">
                           Enrolled · Day {currentDay}
@@ -152,7 +179,11 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                   </div>
 
                   <div className="w-8 h-8 rounded-full bg-white/[0.04] border border-[#E53935]/35 group-hover:border-[#E53935] group-hover:bg-[#E53935]/15 flex items-center justify-center shrink-0 transition-colors">
-                    <ChevronRight className="w-5 h-5 text-[#E53935] transition-transform duration-150 group-hover:translate-x-0.5" />
+                    {!isPaidMember ? (
+                      <Lock className="w-4 h-4 text-[#F4D06F]" />
+                    ) : (
+                      <ChevronRight className="w-5 h-5 text-[#E53935] transition-transform duration-150 group-hover:translate-x-0.5" />
+                    )}
                   </div>
                 </button>
               );

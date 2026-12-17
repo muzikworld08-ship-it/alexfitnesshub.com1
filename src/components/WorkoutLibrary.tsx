@@ -1060,11 +1060,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
     });
   }, [deferredSearchQuery, selectedMuscleGroup, selectedDifficulty, selectedEnvironment]);
 
-  // Paginate heavy un-filtered lists to avoid mounting hundreds of cards/GIFs at once; show all when searching
+  // Paginate heavy lists (even on broad searches) to avoid mounting hundreds of cards/GIFs at once
+  const exerciseBatchLimit = deferredSearchQuery.trim() ? Math.max(visibleCount, 48) : visibleCount;
   const displayedExercises = useMemo(() => {
-    if (deferredSearchQuery.trim()) return filteredExercises;
-    return filteredExercises.slice(0, visibleCount);
-  }, [filteredExercises, deferredSearchQuery, visibleCount]);
+    return filteredExercises.slice(0, exerciseBatchLimit);
+  }, [filteredExercises, exerciseBatchLimit]);
 
   // Group matching exercises by canonical category casing for clean presentation across public tabs
   const groupedExercises = useMemo(() => {
@@ -1254,7 +1254,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
           
-          <div className="absolute top-2.5 left-2.5 bg-black/85 backdrop-blur-xs border border-white/15 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase z-10 flex items-center gap-1">
+          <div className="absolute top-2.5 left-2.5 bg-black/90 border border-white/15 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase z-10 flex items-center gap-1">
             {workout.equipmentNeeded?.toLowerCase().includes("barbell") || workout.equipmentNeeded?.toLowerCase().includes("dumbbell") ? (
               <span className="text-[#E53935] flex items-center gap-1">
                 <Dumbbell className="w-3 h-3" />
@@ -1274,13 +1274,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               e.stopPropagation();
               toggleSaveWorkout(workout.id);
             }}
-            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/80 backdrop-blur-xs flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors border border-white/15 cursor-pointer z-10"
+            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/85 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors border border-white/15 cursor-pointer z-10"
             aria-label="Bookmark Workout"
           >
             <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-300"}`} />
           </button>
 
-          <div className="absolute bottom-2.5 left-2.5 bg-black/85 backdrop-blur-xs border border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10 flex items-center gap-1">
+          <div className="absolute bottom-2.5 left-2.5 bg-black/90 border border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10 flex items-center gap-1">
             <Dumbbell className="w-3 h-3 text-[#E53935]" />
             <span>{workout.targetMuscle}</span>
           </div>
@@ -3226,7 +3226,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                     Flagship Program
                                   </span>
                                 ) : (
-                                  <span className="bg-black/75 backdrop-blur-xs text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-white/15">
+                                  <span className="bg-black/85 text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-white/15">
                                     {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id) ? "Muscle Target" : "Training Style"}
                                   </span>
                                 )}
@@ -3556,7 +3556,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               </div>
                             ) : (
                               <div className="flex flex-col space-y-6 max-w-4xl mx-auto w-full">
-                                {paginatedCatExercises.map((exercise) => {
+                                {paginatedCatExercises.map((exercise, index) => {
                                   const isBookmarked = savedWorkouts.includes(exercise.id);
 
                                   return (
@@ -3575,6 +3575,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                           customMediaUrl={exercise.customMediaUrl}
                                           customMediaType={exercise.customMediaType}
                                           isCard={true}
+                                          priority={index < 6}
                                         />
 
                                         <button
@@ -3583,7 +3584,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                             e.stopPropagation();
                                             toggleSaveWorkout(exercise.id);
                                           }}
-                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 backdrop-blur-xs flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors shadow-xs border border-white/15 cursor-pointer z-10"
+                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/85 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors shadow-xs border border-white/15 cursor-pointer z-10"
                                           aria-label="Bookmark Exercise"
                                         >
                                           <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-300"}`} />
@@ -3736,7 +3737,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               </div>
                             ) : (
                               <div className="flex flex-col space-y-6 max-w-4xl mx-auto w-full">
-                                {paginatedWorkouts.map((workout) => {
+                                {paginatedWorkouts.map((workout, index) => {
                                   const isBookmarked = savedWorkouts.includes(workout.id);
                                   
                                   return (
@@ -3750,6 +3751,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                           src={workout.imageUrl}
                                           alt={workout.name}
                                           aspectRatio="16/9"
+                                          priority={index < 6}
                                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                                         />
                                         
@@ -3961,7 +3963,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                     {/* Category Exercise Grid */}
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {topExercises.map((ex) => {
+                        {topExercises.map((ex, index) => {
                           const isSaved = savedWorkouts.includes(ex.id);
                           const needsUpgrade = ex.isPremium && !isUserPremium;
                           
@@ -3981,6 +3983,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                 customMediaUrl={ex.customMediaUrl}
                                 customMediaType={ex.customMediaType}
                                 isCard={true}
+                                priority={index < 6}
                               />
                               
                               {/* Premium Badge */}
@@ -4117,7 +4120,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             /* SINGLE CATEGORY FULL LIST VIEW WITH PAGINATION */
             <div className="space-y-8">
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {displayedExercises.map((ex) => {
+                  {displayedExercises.map((ex, index) => {
                     const isSaved = savedWorkouts.includes(ex.id);
                     const needsUpgrade = ex.isPremium && !isUserPremium;
                     
@@ -4137,6 +4140,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                           customMediaUrl={ex.customMediaUrl}
                           customMediaType={ex.customMediaType}
                           isCard={true}
+                          priority={index < 6}
                         />
                         
                         {/* Premium Badge */}
@@ -4259,17 +4263,17 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 })}
               </div>
 
-              {/* Show more button if un-searched category exercises exceed visibleCount */}
-              {!deferredSearchQuery.trim() && filteredExercises.length > visibleCount && (
+              {/* Show more button whenever rendered batch is smaller than matching exercises */}
+              {filteredExercises.length > displayedExercises.length && (
                 <div className="flex justify-center pt-4">
                   <button
                     type="button"
                     onClick={() => {
-                      setVisibleCount((prev) => prev + 24);
+                      setVisibleCount((prev) => Math.max(prev, displayedExercises.length) + 24);
                     }}
                     className="px-6 py-3 bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-[11px] font-mono uppercase tracking-wider rounded-xl transition shadow hover:shadow-md cursor-pointer"
                   >
-                    Load More Exercises ({filteredExercises.length - visibleCount} remaining)
+                    Load More Exercises ({filteredExercises.length - displayedExercises.length} remaining)
                   </button>
                 </div>
               )}

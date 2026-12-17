@@ -43,10 +43,14 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-    const reason = localStorage.getItem("fit_upgrade_reason");
-    if (reason) {
-      setUpgradeReason(reason);
-    }
+    const syncReason = () => {
+      const reason = localStorage.getItem("fit_upgrade_reason");
+      if (reason) {
+        setUpgradeReason(reason);
+      }
+    };
+    syncReason();
+    window.addEventListener("afh:upgrade_reason_updated", syncReason);
     if (nativeIapReady) {
       getNativeStoreOfferings(user?.uid).then((offerings) => {
         if (offerings && Object.keys(offerings).length > 0) {
@@ -54,6 +58,9 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
         }
       }).catch(() => {});
     }
+    return () => {
+      window.removeEventListener("afh:upgrade_reason_updated", syncReason);
+    };
   }, [nativeIapReady, user?.uid]);
 
   useEffect(() => {
@@ -307,10 +314,10 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
               </div>
               <div className="min-w-0">
                 <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight truncate">
-                  Upgrade to Unlock {upgradeReason}
+                  Members Only · Unlock {upgradeReason}
                 </h4>
                 <p className="text-[11px] sm:text-xs text-red-100 mt-0.5">
-                  Exclusive premium training program. Select a plan below to activate instant full access!
+                  Challenges, workouts &amp; guided drills require an active Elite or VIP membership. Select a plan below to unlock full access.
                 </p>
               </div>
             </div>

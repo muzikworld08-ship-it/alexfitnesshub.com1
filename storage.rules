@@ -75,10 +75,25 @@ service firebase.storage {
       allow write: if isAdmin() && (request.resource == null || isValidImageOrVideoPayload());
     }
 
-    // Store product photography & downloadable PDF assets (Admin-managed)
+    function isValidProductImagePayload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('^image/.*');
+    }
+
+    // Store product photography & Printable PDF product images (Public read, Admin-only image write/delete <= 10MB)
     match /products/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin() && (request.resource == null || isValidMediaPayload());
+      allow create, update: if isAdmin() && isValidProductImagePayload();
+      allow delete: if isAdmin();
+    }
+
+    match /pdf-products/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidProductImagePayload();
+      allow delete: if isAdmin();
     }
 
     match /printable_pdfs/{allPaths=**} {

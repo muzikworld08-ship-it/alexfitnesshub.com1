@@ -10,6 +10,7 @@ import {
 } from "../utils/notificationScheduler";
 import { useApp } from "../context/AppContext";
 import { getSavedReminderSchedule } from "../utils/pushNotificationService";
+import { createVisibilityAwareInterval } from "../utils/perfMonitor";
 
 interface MorningWorkoutBannerProps {
   onNavigateToProgram?: (programId: string, dayNumber: number) => void;
@@ -98,13 +99,13 @@ export default function MorningWorkoutBanner({ onNavigateToProgram }: MorningWor
     window.addEventListener("alexfit:morning_notification_update", handleUpdate);
     window.addEventListener("focus", runThrottledCheck);
 
-    const timer = setInterval(checkStatus, 30000);
+    const stopInterval = createVisibilityAwareInterval(checkStatus, 30000, { runOnVisible: true });
 
     return () => {
       clearTimeout(bootTimer);
       window.removeEventListener("alexfit:morning_notification_update", handleUpdate);
       window.removeEventListener("focus", runThrottledCheck);
-      clearInterval(timer);
+      stopInterval();
     };
   }, []);
 

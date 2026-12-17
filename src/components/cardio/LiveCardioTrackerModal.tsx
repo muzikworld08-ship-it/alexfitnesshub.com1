@@ -30,15 +30,19 @@ import {
   GpsSignalStatus
 } from "../../types/cardio";
 import {
+  AUTO_PAUSE_HOLD_MS,
   computeCaloriesBurned,
   computePaceAndSpeed,
+  computeRollingCurrentPaceSecPerKm,
   createElevationSmootherState,
   ElevationSmootherState,
   evaluateGpsStep,
   formatDurationClock,
   formatPace,
   getActivityConfig,
+  isSpeedMovingForAutoPause,
   KalmanGpsState,
+  MIN_PACE_DISTANCE_METERS,
   pushSmoothedElevationSample,
   smoothGpsPointKalman
 } from "../../utils/cardioAnalytics";
@@ -46,11 +50,13 @@ import {
   checkLocationPermissionStatus,
   connectBluetoothHeartRateMonitor,
   GpsTrackingHandle,
+  isEmbeddedIframe,
   openNativeLocationSettings,
   requestLocationPermission,
   saveActiveCardioDraft,
   saveCompletionCardioDraft,
-  startRealtimeGpsTracking
+  startRealtimeGpsTracking,
+  subscribeLocationPermissionChange
 } from "../../platform/nativeLocation";
 import { isCapacitorNative } from "../../platform/apiClient";
 import { registerOverlayBackHandler } from "../../utils/backNavigation";
@@ -71,6 +77,7 @@ type TrackerGatePhase =
   | "need_prompt"
   | "denied"
   | "gps_off"
+  | "timeout"
   | "acquiring_lock"
   | "recording";
 
@@ -155,6 +162,8 @@ export default function LiveCardioTrackerModal({
 
   const trackerHandleRef = useRef<GpsTrackingHandle | null>(null);
   const lastMotionTimeRef = useRef<number>(Date.now());
+  const lowSpeedSinceRef = useRef<number | null>(null);
+  const justResumedRef = useRef<boolean>(false);
   const warmupDiscardRemainingRef = useRef<number>(
     config.usesGps && !initialDraft ? 2 : 0
   );
@@ -237,16 +246,19 @@ export default function LiveCardioTrackerModal({
         setMovingSeconds(Math.floor(movingMsRef.current / 1000));
       }
 
-      // Check auto-pause inactivity (> 7.5s stationary when enabled on outdoor GPS)
+      // Check auto-pause inactivity: speed < 0.5 m/s sustained for >= 5s when accuracy <= 20m
       if (
         config.usesGps &&
         autoPauseEnabled &&
         !isPaused &&
+        !autoPaused &&
         pointsRef.current.length >= 2 &&
-        now - lastMotionTimeRef.current > 7500
+        lowSpeedSinceRef.current !== null &&
+        now - lowSpeedSinceRef.current >= AUTO_PAUSE_HOLD_MS
       ) {
         setAutoPaused(true);
         setCurrentSpeedKmh(0);
+        justResumedRef.current = true;
       }
     }, 1000);
     return () => window.clearInterval(timer);
@@ -268,6 +280,20 @@ export default function LiveCardioTrackerModal({
     }
     setGatePhase("recording");
   }, []);
+
+  // Listen for live browser permission changes so toggling Site Settings immediately updates
+  useEffect(() => {
+    if (!config.usesGps) return;
+    return subscribeLocationPermissionChange((nextState) => {
+      if (nextState === "granted" && (gatePhaseRef.current === "denied" || gatePhaseRef.current === "need_prompt" || gatePhaseRef.current === "timeout")) {
+        setPermCheckTrigger((n) => n + 1);
+      } else if (nextState === "denied") {
+        setGpsStatus("denied");
+        setGpsDetail("Location permission was turned off in browser settings.");
+        setGatePhase("denied");
+      }
+    });
+  }, [config.usesGps]);
 
   // Upfront GPS permission check & watch setup
   useEffect(() => {
@@ -343,29 +369,61 @@ export default function LiveCardioTrackerModal({
             return;
           }
 
-          // Smooth coordinates with 1-D accuracy-weighted Kalman filter
-          const smoothed = smoothGpsPointKalman(kalmanStateRef.current, incoming);
-          kalmanStateRef.current = smoothed.state;
-
           const prevPoint =
             pointsRef.current.length > 0
               ? pointsRef.current[pointsRef.current.length - 1]
               : null;
 
+          // Evaluate speed for auto-pause (< 0.5 m/s sustained 5s when accuracy <= 20m)
+          const nowMs = Date.now();
+          const dtSecRaw = prevPoint
+            ? Math.max(0.5, (incoming.timestamp - prevPoint.timestamp) / 1000)
+            : 1;
+          const derivedSpeedRaw = prevPoint
+            ? Math.sqrt(
+                Math.pow((incoming.lat - prevPoint.lat) * 111195, 2) +
+                  Math.pow(
+                    (incoming.lng - prevPoint.lng) *
+                      111195 *
+                      Math.cos((incoming.lat * Math.PI) / 180),
+                    2
+                  )
+              ) / dtSecRaw
+            : 0;
+          const movingNow = isSpeedMovingForAutoPause(incoming.speed, derivedSpeedRaw, acc);
+          if (movingNow) {
+            lastMotionTimeRef.current = nowMs;
+            lowSpeedSinceRef.current = null;
+            setAutoPaused(false);
+          } else if (acc <= 20 && lowSpeedSinceRef.current === null) {
+            lowSpeedSinceRef.current = nowMs;
+          }
+
+          // Smooth coordinates with 1-D accuracy-weighted Kalman filter
+          const smoothed = smoothGpsPointKalman(kalmanStateRef.current, incoming);
+          kalmanStateRef.current = smoothed.state;
+
           const hrAttached: GpsRoutePoint = {
             ...smoothed.point,
+            ...(justResumedRef.current ? { paused: true } : {}),
             ...(currentHrRef.current ? { hr: currentHrRef.current } : {})
           };
 
-          const step = evaluateGpsStep(prevPoint, hrAttached, actType, {
-            maxAccuracyM: 30
-          });
+          const step = evaluateGpsStep(
+            justResumedRef.current ? null : prevPoint,
+            hrAttached,
+            actType,
+            { maxAccuracyM: 30 }
+          );
           if (!step.accepted) {
             return;
           }
 
-          if (step.isMoving) {
-            lastMotionTimeRef.current = Date.now();
+          justResumedRef.current = false;
+
+          if (movingNow && step.isMoving) {
+            lastMotionTimeRef.current = nowMs;
+            lowSpeedSinceRef.current = null;
             setAutoPaused(false);
           }
 
@@ -446,6 +504,10 @@ export default function LiveCardioTrackerModal({
     const res = await requestLocationPermission();
     if (res.granted) {
       setPermCheckTrigger((n) => n + 1);
+    } else if (res.timedOut) {
+      setGpsStatus("weak");
+      setGpsDetail(res.message || "GPS timed out after retrying (20s).");
+      setGatePhase("timeout");
     } else if (res.unavailable) {
       setGpsStatus("unavailable");
       setGpsDetail(res.message || "Turn on device location (GPS).");
@@ -477,6 +539,8 @@ export default function LiveCardioTrackerModal({
   const handlePause = () => {
     setIsPaused(true);
     setCurrentSpeedKmh(0);
+    lowSpeedSinceRef.current = null;
+    justResumedRef.current = true;
   };
 
   const handleResume = () => {
@@ -484,6 +548,8 @@ export default function LiveCardioTrackerModal({
     setAutoPaused(false);
     lastClockTickRef.current = Date.now();
     lastMotionTimeRef.current = Date.now();
+    lowSpeedSinceRef.current = null;
+    justResumedRef.current = true;
     // Discard first 2 fixes after resume & reset Kalman window so resume jump doesn't spike distance
     warmupDiscardRemainingRef.current = 2;
     kalmanStateRef.current = null;
@@ -524,9 +590,12 @@ export default function LiveCardioTrackerModal({
   );
 
   const currentPaceSecPerKm = useMemo(() => {
-    if (currentSpeedKmh <= 0.6) return 0;
-    return Math.round(3600 / currentSpeedKmh);
-  }, [currentSpeedKmh]);
+    if (config.usesGps) {
+      return computeRollingCurrentPaceSecPerKm(points);
+    }
+    if (distanceKm * 1000 < MIN_PACE_DISTANCE_METERS || movingSeconds <= 0) return 0;
+    return avgPaceSecPerKm;
+  }, [config.usesGps, points, distanceKm, movingSeconds, avgPaceSecPerKm]);
 
   const calories = useMemo(
     () => computeCaloriesBurned(actType, movingSeconds, userWeightKg),
@@ -579,7 +648,11 @@ export default function LiveCardioTrackerModal({
       : "bg-amber-500/20 text-amber-300 border-amber-500/40";
 
   const displayPace =
-    currentPaceSecPerKm > 0 ? formatPace(currentPaceSecPerKm) : formatPace(avgPaceSecPerKm);
+    distanceKm * 1000 < MIN_PACE_DISTANCE_METERS
+      ? "--:--"
+      : currentPaceSecPerKm > 0
+      ? formatPace(currentPaceSecPerKm)
+      : formatPace(avgPaceSecPerKm);
 
   return (
     <div className="fixed inset-0 z-[120] bg-[#08080A] text-white overflow-hidden">
@@ -654,13 +727,13 @@ export default function LiveCardioTrackerModal({
               }
             }}
             aria-label="Back from live tracker"
-            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
 
           <div
-            className={`px-3 py-1.5 rounded-full border text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 backdrop-blur-md ${signalBadgeColor}`}
+            className={`px-3 py-1.5 rounded-full border text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 ${signalBadgeColor}`}
             title={gpsDetail}
           >
             <Signal className="w-3.5 h-3.5" />
@@ -688,7 +761,7 @@ export default function LiveCardioTrackerModal({
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Tracker settings"
-            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <Settings2 className="w-4 h-4" />
           </button>
@@ -698,10 +771,10 @@ export default function LiveCardioTrackerModal({
               onClick={() => setHeadingUp((h) => !h)}
               aria-label="Toggle map orientation"
               title={headingUp ? "Heading-Up Active" : "North-Up Active"}
-              className={`w-10 h-10 rounded-full border flex items-center justify-center backdrop-blur-md cursor-pointer ${
+              className={`w-10 h-10 rounded-full border flex items-center justify-center cursor-pointer ${
                 headingUp
                   ? "bg-[#E10600] text-white border-[#E10600]"
-                  : "bg-black/80 hover:bg-black text-white border-white/15"
+                  : "bg-black/85 hover:bg-black text-white border-white/15"
               }`}
             >
               <Compass className="w-4 h-4" />
@@ -718,7 +791,7 @@ export default function LiveCardioTrackerModal({
             onClick={() => setDarkTileStyle((v) => !v)}
             aria-label="Toggle map style"
             title={darkTileStyle ? "Standard Map" : "Dark Map"}
-            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <Layers className="w-4 h-4" />
           </button>
@@ -727,7 +800,7 @@ export default function LiveCardioTrackerModal({
             onClick={() => setRecenterSignal((s) => s + 1)}
             aria-label="Recenter map on route"
             title="Recenter"
-            className="w-10 h-10 rounded-full bg-black/80 hover:bg-black border border-white/15 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <LocateFixed className="w-4 h-4 text-[#E10600]" />
           </button>
@@ -968,6 +1041,16 @@ export default function LiveCardioTrackerModal({
               </div>
             </div>
             <div className="flex flex-col gap-2">
+              {isEmbeddedIframe() && typeof window !== "undefined" && (
+                <a
+                  href={window.location.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-[44px] rounded-full bg-white text-black text-xs font-black uppercase flex items-center justify-center"
+                >
+                  Open in a new tab
+                </a>
+              )}
               {isCapacitorNative() && (
                 <button
                   type="button"
@@ -1012,6 +1095,35 @@ export default function LiveCardioTrackerModal({
                 className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
               >
                 I turned it on
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSwitchToIndoor()}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Log indoor workout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {gatePhase === "timeout" && (
+        <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+            <h3 className="text-lg font-black uppercase tracking-tight">
+              GPS Signal Timed Out
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              {gpsDetail || "Could not obtain a GPS fix within 20 seconds. Move near a window or outdoors and retry, or log an indoor workout."}
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void handleRequestPermissionFromSheet()}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Try again
               </button>
               <button
                 type="button"

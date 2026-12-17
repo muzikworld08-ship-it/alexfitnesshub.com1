@@ -28,9 +28,12 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
     product.colors && product.colors.length > 0 ? product.colors[0].name : "Standard"
   );
   const [isAddedRecently, setIsAddedRecently] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
-  const hasBackView = Boolean(product.backImage);
-  const currentDisplayImage = isFlipped && product.backImage ? product.backImage : product.frontImage;
+  const primaryImage = product.images?.[0] || product.frontImage || "";
+  const secondaryImage = product.images?.[1] || product.backImage || "";
+  const hasBackView = Boolean(secondaryImage);
+  const currentDisplayImage = (isFlipped && secondaryImage ? secondaryImage : primaryImage).trim();
 
   const handleAddToCartClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -46,6 +49,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
 
   const handleFlipToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setImgFailed(false);
     setIsFlipped(!isFlipped);
   };
 
@@ -59,17 +63,25 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
     >
       {/* Product Image Stage */}
       <div 
-        className="relative aspect-4/5 bg-[#F5F5F7] dark:bg-[#18181D] overflow-hidden cursor-pointer select-none"
+        className="relative aspect-4/5 bg-[#141418] overflow-hidden cursor-pointer select-none"
         onClick={() => onOpenDetail(product)}
       >
-        <img
-          src={currentDisplayImage}
-          alt={product.name}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
-        />
+        {currentDisplayImage && !imgFailed ? (
+          <img
+            src={currentDisplayImage}
+            alt={product.name}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-[#141418] text-neutral-500 p-4 text-center">
+            <ShoppingBag className="w-8 h-8 mb-1.5 opacity-60" />
+            <span className="text-[11px] font-bold text-neutral-400 line-clamp-2">{product.name}</span>
+          </div>
+        )}
 
         {/* Badges Overlay */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">

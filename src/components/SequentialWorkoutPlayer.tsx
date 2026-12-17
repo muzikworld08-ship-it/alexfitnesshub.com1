@@ -43,6 +43,7 @@ import {
 import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/formInstructions";
 import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
 import { registerOverlayBackHandler } from "../utils/backNavigation";
+import { resolveAdminMediaUrl } from "../lib/mediaStorage";
 
 export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercise> {
   exercises: T[];
@@ -167,6 +168,27 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       setWorkoutFocusActive(false);
     };
   }, [isPlayerSessionActive]);
+
+  // Preload the next exercise GIF/image cleanly when advancing
+  useEffect(() => {
+    if (typeof window === "undefined" || totalExercises <= 1) return;
+    const nextIdx = playerState.currentIndex + 1;
+    if (nextIdx >= totalExercises) return;
+    const nextEx = safeExercises[nextIdx];
+    if (!nextEx) return;
+    const nextRawUrl =
+      nextEx.mediaUrl !== undefined
+        ? nextEx.mediaUrl
+        : nextEx.gifUrl;
+    if (!nextRawUrl || typeof nextRawUrl !== "string") return;
+    const trimmed = nextRawUrl.trim();
+    if (!trimmed || ["none", "deleted", "null"].includes(trimmed.toLowerCase())) return;
+    if (/\.(mp4|webm|mov)(\?|$)/i.test(trimmed)) return;
+    const resolvedNextUrl = resolveAdminMediaUrl(trimmed) || trimmed;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = resolvedNextUrl;
+  }, [playerState.currentIndex, totalExercises, safeExercises]);
 
   useEffect(() => {
     if (!isFullscreenFocus) return;

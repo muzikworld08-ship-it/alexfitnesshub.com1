@@ -38,9 +38,13 @@ try {
   console.warn("[PDF Engine] Firebase Firestore init notice:", e);
 }
 
+let cachedPdfCatalog: PrintablePdfProduct[] | null = null;
+const cachedDeletedPdfIds = new Set<string>();
+
 export function getDeletedPdfIds(): Set<string> {
   ensurePdfDirectories();
   const set = new Set<string>(DEFAULT_DELETED_PDF_IDS);
+  cachedDeletedPdfIds.forEach((id) => set.add(id));
   if (fs.existsSync(DELETED_PDF_FILE)) {
     try {
       const data = JSON.parse(fs.readFileSync(DELETED_PDF_FILE, "utf-8"));
@@ -54,18 +58,57 @@ export function getDeletedPdfIds(): Set<string> {
   return set;
 }
 
+export async function fetchDeletedPdfIdsFromFirestore(): Promise<Set<string>> {
+  const set = getDeletedPdfIds();
+  if (!engineDb) return set;
+  try {
+    const delSnap = await getDoc(doc(engineDb, "app_settings", "deleted_pdf_products"));
+    if (delSnap.exists()) {
+      const dData = delSnap.data();
+      if (Array.isArray(dData?.ids)) {
+        dData.ids.forEach((id: string) => {
+          if (id) {
+            cachedDeletedPdfIds.add(id);
+            set.add(id);
+          }
+        });
+      }
+    }
+    const tombSnap = await getDocs(collection(engineDb, "deleted_products")).catch(() => null);
+    if (tombSnap && !tombSnap.empty) {
+      tombSnap.docs.forEach((d) => {
+        if (d.id) {
+          cachedDeletedPdfIds.add(d.id);
+          set.add(d.id);
+        }
+      });
+    }
+  } catch (e) {
+    console.warn("[PDF Deleted IDs] Firestore sync notice:", e);
+  }
+  return set;
+}
+
 export function recordDeletedPdfId(id: string) {
   ensurePdfDirectories();
+  cachedDeletedPdfIds.add(id);
   const set = getDeletedPdfIds();
   set.add(id);
-  fs.writeFileSync(DELETED_PDF_FILE, JSON.stringify(Array.from(set), null, 2), "utf-8");
+  if (cachedPdfCatalog) {
+    cachedPdfCatalog = cachedPdfCatalog.filter((p) => p.id !== id);
+  }
 
-  // Permanently sync deleted PDF ID to Cloud Firestore
+  // Permanently sync deleted PDF ID to Cloud Firestore (single source of truth)
   if (engineDb) {
     try {
       setDoc(doc(engineDb, "app_settings", "deleted_pdf_products"), {
         ids: Array.from(set),
         updatedAt: new Date().toISOString()
+      }, { merge: true }).catch(() => {});
+      setDoc(doc(engineDb, "deleted_products", id), {
+        id,
+        type: "printable_pdf",
+        deletedAt: new Date().toISOString()
       }, { merge: true }).catch(() => {});
     } catch {}
   }
@@ -90,27 +133,28 @@ export const DEFAULT_DELETED_PDF_IDS = [
 // No default seed products - only admin uploaded products are shown on the platform
 export const INITIAL_PDF_PRODUCTS: PrintablePdfProduct[] = [];
 
-// Read/write catalog
+// Read in-memory/Firestore-synced catalog (read-only seed fallback from disk if present)
 export function getPdfProducts(): PrintablePdfProduct[] {
   ensurePdfDirectories();
   const deletedIds = getDeletedPdfIds();
+  if (cachedPdfCatalog !== null) {
+    return cachedPdfCatalog.filter((p) => !deletedIds.has(p.id));
+  }
   if (fs.existsSync(CATALOG_FILE)) {
     try {
       const raw = fs.readFileSync(CATALOG_FILE, "utf-8").trim();
       if (raw) {
         const data = JSON.parse(raw);
         if (Array.isArray(data) && data.length > 0) {
-          return data.filter((p) => !deletedIds.has(p.id));
+          cachedPdfCatalog = data.filter((p) => p?.id && !deletedIds.has(p.id));
+          return cachedPdfCatalog;
         }
       }
     } catch (e) {
       console.warn("[PDF Catalog] Error reading JSON catalog:", e);
     }
   }
-  // Initialize with seed products excluding permanently deleted products
-  const initial = INITIAL_PDF_PRODUCTS.filter((p) => !deletedIds.has(p.id));
-  fs.writeFileSync(CATALOG_FILE, JSON.stringify(initial, null, 2), "utf-8");
-  return initial;
+  return INITIAL_PDF_PRODUCTS.filter((p) => !deletedIds.has(p.id));
 }
 
 // 450,000 characters of base64 = ~337 KB binary data, guaranteed safe under Firestore 1MB doc limit
@@ -187,24 +231,10 @@ export async function persistPdfFileToFirestore(
  * newly posted PDF products and files survive 100% permanently.
  */
 export async function syncPdfProductsFromFirestore(allowCloudWrites: boolean = false): Promise<PrintablePdfProduct[]> {
-  const local = getPdfProducts();
-  if (!engineDb) return local;
+  if (!engineDb) return getPdfProducts();
 
   try {
-    const deletedIds = getDeletedPdfIds();
-    // Also sync deleted IDs from Firestore
-    try {
-      const delSnap = await getDoc(doc(engineDb, "app_settings", "deleted_pdf_products"));
-      if (delSnap.exists()) {
-        const dData = delSnap.data();
-        if (Array.isArray(dData?.ids)) {
-          dData.ids.forEach((id: string) => {
-            deletedIds.add(id);
-            recordDeletedPdfId(id);
-          });
-        }
-      }
-    } catch {}
+    const deletedIds = await fetchDeletedPdfIdsFromFirestore();
 
     // Purge default deleted products from Firestore only when authorized write context is enabled
     if (allowCloudWrites) {
@@ -216,54 +246,45 @@ export async function syncPdfProductsFromFirestore(allowCloudWrites: boolean = f
     }
 
     const snap = await getDocs(collection(engineDb, "printable_pdf_products"));
-    if (!snap.empty) {
-      const firestoreMap = new Map<string, PrintablePdfProduct>();
-      // Seed initial products first
-      local.forEach(p => firestoreMap.set(p.id, p));
-      
-      snap.docs.forEach(d => {
-        const p = d.data() as PrintablePdfProduct;
-        if (p && p.id && !deletedIds.has(p.id) && !(p as any).isDeleted) {
-          firestoreMap.set(p.id, { ...p, id: p.id });
-        } else if (allowCloudWrites && p && p.id && deletedIds.has(p.id)) {
-          deleteDoc(doc(engineDb, "printable_pdf_products", p.id)).catch(() => {});
-        }
-      });
-
-      const merged = Array.from(firestoreMap.values()).filter(p => !deletedIds.has(p.id));
-      savePdfProducts(merged, allowCloudWrites);
-
-      // Proactively ensure master templates exist for all active products
-      for (const prod of merged) {
-        if (prod.masterPdfFilename) {
-          recoverMasterPdfIfNeeded(prod.masterPdfFilename).catch(() => {});
-        }
+    const firestoreList: PrintablePdfProduct[] = [];
+    snap.docs.forEach((d) => {
+      const p = d.data() as PrintablePdfProduct;
+      const docId = p?.id || d.id;
+      if (docId && !deletedIds.has(docId) && !(p as any).isDeleted) {
+        firestoreList.push({ ...p, id: docId });
+      } else if (allowCloudWrites && docId && deletedIds.has(docId)) {
+        deleteDoc(doc(engineDb, "printable_pdf_products", docId)).catch(() => {});
       }
+    });
 
-      return merged;
-    } else if (allowCloudWrites) {
-      // Seed catalog into Firestore only when explicitly allowed
-      for (const prod of local) {
-        if (prod && prod.id && !deletedIds.has(prod.id)) {
-          setDoc(doc(engineDb, "printable_pdf_products", prod.id), prod, { merge: true }).catch(() => {});
-        }
+    cachedPdfCatalog = firestoreList;
+
+    // Proactively ensure master templates exist for all active products
+    for (const prod of firestoreList) {
+      if (prod.masterPdfFilename) {
+        recoverMasterPdfIfNeeded(prod.masterPdfFilename).catch(() => {});
       }
     }
+
+    return firestoreList;
   } catch (err) {
     console.warn("[PDF Engine] Firestore products sync notice:", err);
   }
-  return local;
+  return getPdfProducts();
 }
 
 export function savePdfProducts(products: PrintablePdfProduct[], persistToCloud: boolean = true) {
   ensurePdfDirectories();
-  fs.writeFileSync(CATALOG_FILE, JSON.stringify(products, null, 2), "utf-8");
+  const deletedIds = getDeletedPdfIds();
+  cachedPdfCatalog = Array.isArray(products)
+    ? products.filter((p) => p?.id && !deletedIds.has(p.id))
+    : [];
 
-  // Asynchronously persist all products to Cloud Firestore when enabled
+  // Persist all products to Cloud Firestore (no ephemeral disk JSON writes)
   if (persistToCloud && engineDb && Array.isArray(products)) {
     try {
       products.forEach(p => {
-        if (p && p.id) {
+        if (p && p.id && !deletedIds.has(p.id)) {
           setDoc(doc(engineDb, "printable_pdf_products", p.id), p, { merge: true }).catch(() => {});
         }
       });

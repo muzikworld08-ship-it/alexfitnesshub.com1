@@ -110,10 +110,82 @@ export function saveCompletionCardioDraft(
   }
 }
 
-export type LocationPermissionState = "granted" | "prompt" | "denied" | "unavailable";
+export type LocationPermissionState =
+  | "granted"
+  | "prompt"
+  | "denied"
+  | "unavailable"
+  | "timeout";
+
+export interface LocationPermissionResult {
+  granted: boolean;
+  state: LocationPermissionState;
+  unavailable?: boolean;
+  timedOut?: boolean;
+  errorCode?: 1 | 2 | 3;
+  isIframeBlocked?: boolean;
+  message?: string;
+}
+
+export function isEmbeddedIframe(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export function subscribeLocationPermissionChange(
+  onChange: (state: LocationPermissionState) => void
+): () => void {
+  if (
+    isCapacitorNative() ||
+    typeof navigator === "undefined" ||
+    !navigator.permissions ||
+    typeof navigator.permissions.query !== "function"
+  ) {
+    return () => {};
+  }
+
+  let active = true;
+  let permStatusRef: PermissionStatus | null = null;
+  const handleChange = () => {
+    if (!active || !permStatusRef) return;
+    if (permStatusRef.state === "granted") onChange("granted");
+    else if (permStatusRef.state === "denied") onChange("denied");
+    else onChange("prompt");
+  };
+
+  void navigator.permissions
+    .query({ name: "geolocation" as PermissionName })
+    .then((permStatus) => {
+      if (!active) return;
+      permStatusRef = permStatus;
+      permStatus.addEventListener?.("change", handleChange);
+      if (!permStatus.addEventListener) {
+        permStatus.onchange = handleChange;
+      }
+    })
+    .catch(() => {
+      // Ignore unsupported browsers
+    });
+
+  return () => {
+    active = false;
+    if (permStatusRef) {
+      permStatusRef.removeEventListener?.("change", handleChange);
+      if (permStatusRef.onchange === handleChange) {
+        permStatusRef.onchange = null;
+      }
+      permStatusRef = null;
+    }
+  };
+}
 
 export async function checkLocationPermissionStatus(): Promise<{
   state: LocationPermissionState;
+  isIframeBlocked?: boolean;
   message?: string;
 }> {
   if (isCapacitorNative()) {
@@ -145,6 +217,8 @@ export async function checkLocationPermissionStatus(): Promise<{
     };
   }
 
+  const inIframe = isEmbeddedIframe();
+
   try {
     if (navigator.permissions && typeof navigator.permissions.query === "function") {
       const permStatus = await navigator.permissions.query({
@@ -154,8 +228,10 @@ export async function checkLocationPermissionStatus(): Promise<{
       if (permStatus.state === "denied") {
         return {
           state: "denied",
-          message:
-            "Location permission is blocked in your browser. Enable Location for this site and tap Try again."
+          isIframeBlocked: inIframe,
+          message: inIframe
+            ? "Location access appears blocked inside this embedded preview. Open the app in a new browser tab or enable Location for this site."
+            : "Location permission is blocked in your browser. Enable Location for this site and tap Try again."
         };
       }
       return { state: "prompt" };
@@ -167,12 +243,19 @@ export async function checkLocationPermissionStatus(): Promise<{
   return { state: "prompt" };
 }
 
-export async function requestLocationPermission(): Promise<{
-  granted: boolean;
-  state: LocationPermissionState;
-  unavailable?: boolean;
-  message?: string;
-}> {
+function getCurrentPositionOnce(
+  options: PositionOptions
+): Promise<{ ok: true } | { ok: false; code: number; message: string }> {
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      () => resolve({ ok: true }),
+      (err) => resolve({ ok: false, code: err.code, message: err.message }),
+      options
+    );
+  });
+}
+
+export async function requestLocationPermission(): Promise<LocationPermissionResult> {
   if (isCapacitorNative()) {
     try {
       const current = await Geolocation.checkPermissions();
@@ -192,6 +275,7 @@ export async function requestLocationPermission(): Promise<{
         : {
             granted: false,
             state: "denied",
+            errorCode: 1,
             message:
               "Location access was denied. Enable Always / While Using Location in device settings to map your route."
           };
@@ -200,6 +284,7 @@ export async function requestLocationPermission(): Promise<{
         granted: false,
         state: "unavailable",
         unavailable: true,
+        errorCode: 2,
         message: err?.message || "Unable to verify native location permissions."
       };
     }
@@ -210,37 +295,59 @@ export async function requestLocationPermission(): Promise<{
       granted: false,
       state: "unavailable",
       unavailable: true,
+      errorCode: 2,
       message: "GPS geolocation is unavailable on this browser/device."
     };
   }
 
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      () => resolve({ granted: true, state: "granted" }),
-      (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          resolve({
-            granted: false,
-            state: "denied",
-            message:
-              "Location permission blocked. Allow location access in your browser settings or log an indoor workout."
-          });
-        } else if (err.code === err.POSITION_UNAVAILABLE) {
-          resolve({
-            granted: false,
-            state: "unavailable",
-            unavailable: true,
-            message:
-              "Device location (GPS) appears turned off or unavailable. Turn on device location and tap I turned it on."
-          });
-        } else {
-          // Timeout while permission was granted means prompt was accepted; tracker will continue waiting for GPS lock
-          resolve({ granted: true, state: "granted" });
-        }
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
-  });
+  const inIframe = isEmbeddedIframe();
+  const posOptions: PositionOptions = {
+    enableHighAccuracy: true,
+    timeout: 20000,
+    maximumAge: 0
+  };
+
+  let attempt = await getCurrentPositionOnce(posOptions);
+  // Retry once automatically on timeout (code 3) before surfacing an error
+  if (attempt.ok === false && attempt.code === 3) {
+    attempt = await getCurrentPositionOnce(posOptions);
+  }
+
+  if (attempt.ok === true) {
+    return { granted: true, state: "granted" };
+  }
+
+  if (attempt.code === 1) {
+    return {
+      granted: false,
+      state: "denied",
+      errorCode: 1,
+      isIframeBlocked: inIframe,
+      message: inIframe
+        ? "Location permission was blocked inside the embedded frame. Open ALEXFITNESSHUB in a new tab or allow Location for this site."
+        : "Location permission blocked. Allow location access in your browser settings or log an indoor workout."
+    };
+  }
+
+  if (attempt.code === 2) {
+    return {
+      granted: false,
+      state: "unavailable",
+      unavailable: true,
+      errorCode: 2,
+      message:
+        "Device location (GPS) is turned off or unavailable. Turn on device location and tap I turned it on."
+    };
+  }
+
+  return {
+    granted: false,
+    state: "timeout",
+    timedOut: true,
+    errorCode: 3,
+    message:
+      "GPS signal timed out after retrying (20s). Step toward clear sky or a window and tap Try again, or log an indoor workout."
+  };
 }
 
 export async function openNativeLocationSettings(): Promise<void> {
@@ -367,13 +474,13 @@ export async function startRealtimeGpsTracking(callbacks: {
             "Device location (GPS) is turned off or unavailable."
           );
         } else {
-          callbacks.onStatus("weak", "Waiting for stronger GPS signal...");
+          callbacks.onStatus("weak", "GPS lock timed out (20s) — retrying automatically...");
         }
       },
       {
         enableHighAccuracy: true,
         maximumAge: 0,
-        timeout: 15000
+        timeout: 20000
       }
     );
   } else {

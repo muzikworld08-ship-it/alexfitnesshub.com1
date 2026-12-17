@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useApp } from "../context/AppContext";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { 
   Award, BookOpen, Brain, CheckCircle2, ChevronRight, Clock, Coffee, 
   Flame, Heart, Lock, Play, RotateCcw, Shield, Sparkles, Dumbbell, 
@@ -650,12 +651,12 @@ export default function LifestyleFitnessAcademy() {
     if (hasAutoLedRef.current) return;
     if (activeChallengeId) {
       const ch = LIFESTYLE_CHALLENGES.find(c => c.id === activeChallengeId);
-      const isPrem = Boolean(user && (user.subscriptionStatus === "premium" || user.role === "admin"));
-      if (ch && (ch.isFree || isPrem)) {
+      const isPrem = hasPaidAccess(user);
+      if (ch && isPrem) {
         hasAutoLedRef.current = true;
         setActiveTab("workout");
         scrollToGifPlayer("academy-gif-player-stage");
-      } else if (ch && !ch.isFree && !isPrem) {
+      } else if (ch && !isPrem) {
         setActiveChallengeId(null);
       }
     }
@@ -689,11 +690,8 @@ export default function LifestyleFitnessAcademy() {
 
   // Check if premium logic and open straight into Workout GIF player
   const handleChallengeClick = (challenge: ChallengeData) => {
-    const isPremiumUser = user && (user.subscriptionStatus === "premium" || user.role === "admin");
-    if (!challenge.isFree && !isPremiumUser) {
-      setShowSubscriptionAlert(
-        `"${challenge.title}" is a Premium-Only Course. Upgrading unlocks access to all 10 specialized lifestyle challenges with personalized daily plans, adaptive workouts, and posture alignments.`
-      );
+    if (!hasPaidAccess(user)) {
+      redirectToUpgradePricing(challenge.title, setView);
       return;
     }
     setActiveChallengeId(challenge.id);
@@ -719,9 +717,9 @@ export default function LifestyleFitnessAcademy() {
   };
 
   // Total Academy Progress Metrics
-  const totalCoursesUnlocked = user && (user.subscriptionStatus === "premium" || user.role === "admin") ? 10 : 2;
+  const totalCoursesUnlocked = hasPaidAccess(user) ? 10 : 0;
   const totalTasksCompleted = Object.values(progress).filter(Boolean).length;
-  const calculatedProgressPercentage = Math.min(100, Math.round((totalTasksCompleted / (totalCoursesUnlocked * 8)) * 100)) || 0;
+  const calculatedProgressPercentage = totalCoursesUnlocked > 0 ? Math.min(100, Math.round((totalTasksCompleted / (totalCoursesUnlocked * 8)) * 100)) || 0 : 0;
 
   const { programs: catalogPrograms } = useProgramCatalog(false);
   const academyCatalogEntry = catalogPrograms.find((p) => p.id === "lifestyle_academy");
@@ -877,7 +875,7 @@ export default function LifestyleFitnessAcademy() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {LIFESTYLE_CHALLENGES.map((challenge) => {
-                const isPremiumLocked = !challenge.isFree && !(user && (user.subscriptionStatus === "premium" || user.role === "admin"));
+                const isPremiumLocked = !hasPaidAccess(user);
                 const challengeProgress = Object.keys(progress)
                   .filter(key => key.startsWith(`c${challenge.id}_`))
                   .filter(key => progress[key]).length;
@@ -897,7 +895,7 @@ export default function LifestyleFitnessAcademy() {
                         {isPremiumLocked ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-[#8A6D12] dark:text-[#F4D06F] text-[9px] font-black uppercase tracking-wider rounded-full">
                             <Lock className="w-3 h-3" />
-                            PREMIUM
+                            Members only
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase tracking-wider rounded-full">

@@ -7,8 +7,6 @@ import {
 import { PrintablePdfProduct } from "../../types/printablePdf";
 import { printablePdfService } from "../../services/printablePdfService";
 import { PdfPreviewModal } from "./PdfPreviewModal";
-import { db } from "../../lib/firebase";
-import { collection, doc, onSnapshot } from "firebase/firestore";
 
 interface PrintablePdfStoreViewProps {
   onSelectProduct: (productId: string) => void;
@@ -45,19 +43,9 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
     };
     window.addEventListener("fit-pdf-catalog-changed", handleCatalogChanged);
 
-    let unsubProducts: () => void = () => {};
-    if (db) {
-      try {
-        unsubProducts = onSnapshot(collection(db, "printable_pdf_products"), () => {
-          fetchCatalog();
-        });
-      } catch {}
-    }
-
     return () => {
       isMounted = false;
       window.removeEventListener("fit-pdf-catalog-changed", handleCatalogChanged);
-      unsubProducts();
     };
   }, []);
 
@@ -182,12 +170,24 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
               className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-xs hover:border-[#D4D4D4] dark:hover:border-neutral-600 transition-all duration-300 overflow-hidden flex flex-col group"
             >
               {/* Cover Showcase */}
-              <div className="relative bg-[#F7F7F7] dark:bg-[#18181D] aspect-[4/3] overflow-hidden">
-                <img
-                  src={product.coverImage}
-                  alt={product.title}
-                  className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-300 select-none"
-                />
+              <div className="relative bg-[#141418] aspect-[4/3] overflow-hidden">
+                {product.images?.[0] || product.coverImage ? (
+                  <img
+                    src={product.images?.[0] || product.coverImage}
+                    alt={product.title}
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = "none";
+                    }}
+                    className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-300 select-none"
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-[#141418] text-neutral-500 p-4 text-center">
+                    <FileText className="w-8 h-8 mb-1.5 opacity-60" />
+                    <span className="text-[11px] font-bold text-neutral-400 line-clamp-2">{product.title}</span>
+                  </div>
+                )}
 
                 {/* Category & Personalization Tags */}
                 <div className="absolute top-3 left-3 flex flex-col gap-1.5">

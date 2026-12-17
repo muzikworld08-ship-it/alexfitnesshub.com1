@@ -39,7 +39,7 @@ export async function uploadAdminMedia(
       const ext = cleanPath.includes(".") ? cleanPath.split(".").pop() : (contentType.includes("gif") ? "gif" : "png");
       const storageKey = sha256 ? `${MEDIA_BUCKET_NAME}/shared/sha256_${sha256.slice(0, 24)}.${ext}` : `${MEDIA_BUCKET_NAME}/${cleanPath}`;
       const storageRef = ref(storage, storageKey);
-      await uploadBytes(storageRef, file, { contentType });
+      await uploadBytes(storageRef, file, { contentType, cacheControl: "public,max-age=31536000" });
       const url = await getDownloadURL(storageRef);
       if (sha256 && url) {
         AssetManifestService.recordHashMapping(sha256, url);

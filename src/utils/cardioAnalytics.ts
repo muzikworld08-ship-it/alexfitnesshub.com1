@@ -374,20 +374,129 @@ export function computeCaloriesBurned(
   return Math.max(0, Math.round(cfg.met * safeWeight * hours));
 }
 
+export const MIN_PACE_DISTANCE_METERS = 20;
+export const ROLLING_PACE_WINDOW_MS = 15000;
+export const ROLLING_PACE_MIN_METERS = 30;
+export const MAX_DISPLAY_PACE_SEC_PER_KM = 1800; // 30:00 /km
+export const AUTO_PAUSE_SPEED_THRESHOLD_MS = 0.5;
+export const AUTO_PAUSE_HOLD_MS = 5000;
+export const AUTO_PAUSE_MAX_ACCURACY_M = 20;
+
+export function isSpeedMovingForAutoPause(
+  chipSpeedMs: number | null | undefined,
+  derivedSpeedMs: number,
+  accuracyM?: number | null
+): boolean {
+  const effectiveSpeedMs =
+    typeof chipSpeedMs === "number" && Number.isFinite(chipSpeedMs) && chipSpeedMs >= 0
+      ? chipSpeedMs
+      : derivedSpeedMs;
+  if (typeof accuracyM === "number" && accuracyM <= AUTO_PAUSE_MAX_ACCURACY_M) {
+    return effectiveSpeedMs >= AUTO_PAUSE_SPEED_THRESHOLD_MS;
+  }
+  // When accuracy > 20m, don't falsely keep motion stale if derived motion clearly indicates movement
+  return effectiveSpeedMs >= AUTO_PAUSE_SPEED_THRESHOLD_MS || derivedSpeedMs >= 0.8;
+}
+
+/**
+ * Computes rolling current pace (sec/km) using a ~15s / 30m window from recent non-paused points.
+ * Returns 0 (displayed as "--:--") when total distance < 20m or pace is slower than 30:00/km.
+ */
+export function computeRollingCurrentPaceSecPerKm(
+  points: GpsRoutePoint[],
+  options?: {
+    windowMs?: number;
+    minRollingMeters?: number;
+    minTotalMeters?: number;
+    maxPaceSecPerKm?: number;
+  }
+): number {
+  if (!points || points.length < 2) return 0;
+
+  const windowMs = options?.windowMs ?? ROLLING_PACE_WINDOW_MS;
+  const minRollingMeters = options?.minRollingMeters ?? ROLLING_PACE_MIN_METERS;
+  const minTotalMeters = options?.minTotalMeters ?? MIN_PACE_DISTANCE_METERS;
+  const maxPaceSecPerKm = options?.maxPaceSecPerKm ?? MAX_DISPLAY_PACE_SEC_PER_KM;
+
+  let totalMeters = 0;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    if (curr.paused) continue;
+    const d = haversineDistanceMeters(prev.lat, prev.lng, curr.lat, curr.lng);
+    const dtSec = Math.max(0.5, (curr.timestamp - prev.timestamp) / 1000);
+    if ((d / dtSec) * 3.6 <= 95) {
+      totalMeters += d;
+    }
+  }
+
+  if (totalMeters < minTotalMeters) {
+    return 0;
+  }
+
+  let rollingDistM = 0;
+  let rollingDurationMs = 0;
+
+  for (let i = points.length - 1; i >= 1; i--) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    if (curr.paused) {
+      if (rollingDurationMs > 0) break;
+      continue;
+    }
+    const dtMs = curr.timestamp - prev.timestamp;
+    if (dtMs <= 0 || dtMs > 15000) {
+      if (rollingDurationMs > 0) break;
+      continue;
+    }
+    const d = haversineDistanceMeters(prev.lat, prev.lng, curr.lat, curr.lng);
+    if ((d / (dtMs / 1000)) * 3.6 > 95) continue;
+
+    rollingDistM += d;
+    rollingDurationMs += dtMs;
+
+    if (rollingDurationMs >= windowMs && rollingDistM >= minRollingMeters) {
+      break;
+    }
+    // Cap lookback at 30s once at least 20m is accumulated so stale past segments don't linger
+    if (rollingDurationMs >= windowMs * 2 && rollingDistM >= minTotalMeters) {
+      break;
+    }
+  }
+
+  if (rollingDistM < minTotalMeters || rollingDurationMs <= 0) {
+    return 0;
+  }
+
+  const paceSecPerKm = Math.round((rollingDurationMs / 1000) / (rollingDistM / 1000));
+  if (!Number.isFinite(paceSecPerKm) || paceSecPerKm <= 0 || paceSecPerKm > maxPaceSecPerKm) {
+    return 0;
+  }
+  return paceSecPerKm;
+}
+
 export function computePaceAndSpeed(distanceKm: number, movingTimeSec: number): {
   avgPaceSecPerKm: number;
   avgSpeedKmh: number;
 } {
-  if (distanceKm <= 0.01 || movingTimeSec <= 0) {
+  if (distanceKm * 1000 < MIN_PACE_DISTANCE_METERS || movingTimeSec <= 0) {
     return { avgPaceSecPerKm: 0, avgSpeedKmh: 0 };
   }
   const avgPaceSecPerKm = Math.round(movingTimeSec / distanceKm);
   const avgSpeedKmh = Number((distanceKm / (movingTimeSec / 3600)).toFixed(1));
-  return { avgPaceSecPerKm, avgSpeedKmh };
+  return {
+    avgPaceSecPerKm: avgPaceSecPerKm > MAX_DISPLAY_PACE_SEC_PER_KM ? 0 : avgPaceSecPerKm,
+    avgSpeedKmh
+  };
 }
 
 export function formatPace(secPerKm: number): string {
-  if (!secPerKm || !Number.isFinite(secPerKm) || secPerKm <= 0 || secPerKm > 3600) {
+  if (
+    !secPerKm ||
+    !Number.isFinite(secPerKm) ||
+    secPerKm <= 0 ||
+    secPerKm > MAX_DISPLAY_PACE_SEC_PER_KM
+  ) {
     return "--:--";
   }
   const mins = Math.floor(secPerKm / 60);

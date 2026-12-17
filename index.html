@@ -124,7 +124,8 @@
     <link rel="preconnect" href="https://js.paystack.co" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500;700&display=swap" /></noscript>
     <title>AlexFitnessHub | Premium Fitness Training Platform</title>
     <meta name="description" content="A modern, premium, and fully functional fitness platform with custom workout libraries, AI coaching, secure payments, and progress tracking." />
     <meta name="keywords" content="fitness, workout planner, AI coaching, ALEXFITNESSHUB, muscle gain, fat loss, weight tracking, sports science" />
@@ -295,7 +296,7 @@
       html, body { background-color: #F7F7F7; color: #171717; margin: 0; }
       html.dark, html.dark body { background-color: #050505; color: #FFFFFF; }
       #afh-boot-shell { background: radial-gradient(circle at center, rgba(229, 57, 53, 0.14) 0%, #050505 58%); color: #FFFFFF; }
-      .tawk-bubble-container, .tawk-min-container, [id*="tawk-bubble"], iframe[title*="bubble" i] {
+      .tawk-bubble-container, .tawk-min-container, [id*="tawk-bubble"], iframe[title*="bubble" i], iframe[title*="tawk" i][style*="width: 6"], iframe[title*="chat widget" i][style*="60px"], body[data-afh-tawk-open="false"] .tawk-min-container {
         display: none !important;
         opacity: 0 !important;
         visibility: hidden !important;
@@ -353,13 +354,29 @@
     <script type="text/javascript">
       (function(){
         window.Tawk_API = window.Tawk_API || {};
+        window.__AFH_TAWK_OPEN = false;
         window.Tawk_API.onLoad = function() {
-          try { window.Tawk_API.hideWidget(); } catch (_) {}
+          try {
+            if (!window.__AFH_TAWK_OPEN) window.Tawk_API.hideWidget();
+          } catch (_) {}
+        };
+        window.Tawk_API.onStatusChange = function() {
+          try {
+            var maximized = typeof window.Tawk_API.isChatMaximized === 'function' && window.Tawk_API.isChatMaximized();
+            if (!maximized && !window.__AFH_TAWK_OPEN) {
+              window.Tawk_API.hideWidget();
+            }
+          } catch (_) {}
+        };
+        window.Tawk_API.onChatMaximized = function() {
+          window.__AFH_TAWK_OPEN = true;
         };
         window.Tawk_API.onChatMinimized = function() {
+          window.__AFH_TAWK_OPEN = false;
           try { window.Tawk_API.hideWidget(); } catch (_) {}
         };
         window.Tawk_API.onChatHidden = function() {
+          window.__AFH_TAWK_OPEN = false;
           try { window.Tawk_API.hideWidget(); } catch (_) {}
         };
         window.Tawk_API.onUnreadCountChanged = function(unreadCount) {

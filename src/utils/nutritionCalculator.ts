@@ -1,4 +1,22 @@
 import type { NutritionGoalKey, NutritionProfile, UserProfile } from "../types";
+import {
+  ACTIVITY_OPTIONS,
+  calculateNutritionTargets,
+  getActivityMultiplierForKey,
+  inferNutritionGoal,
+  resolveActivityKey,
+  type ActivityLevelKey,
+  type NutritionPaceKey,
+  type NutritionTargetsInput,
+} from "./nutritionTargets";
+
+export {
+  ACTIVITY_OPTIONS,
+  calculateNutritionTargets,
+  type ActivityLevelKey,
+  type NutritionPaceKey,
+  type NutritionTargetsInput,
+};
 
 export const NATURAL_STAPLE_FOODS: Array<{ id: string; label: string }> = [
   { id: "rice", label: "Rice" },
@@ -15,28 +33,16 @@ export const NATURAL_STAPLE_FOODS: Array<{ id: string; label: string }> = [
   { id: "fruits", label: "Fruits" },
   { id: "nuts", label: "Nuts" },
   { id: "milk", label: "Milk" },
-  { id: "yoghurt", label: "Yoghurt" }
+  { id: "yoghurt", label: "Yoghurt" },
 ];
 
 export function inferGoalFromFitnessGoals(fitnessGoals?: string): NutritionGoalKey {
-  const g = (fitnessGoals || "").toLowerCase();
-  if (g.includes("fat loss") || g.includes("weight loss") || g.includes("lose") || g.includes("shred") || g.includes("cut")) {
-    return "lose";
-  }
-  if (g.includes("weight gain") || g.includes("muscle gain") || g.includes("lean muscle") || g.includes("bulk") || g.includes("gain")) {
-    return "gain";
-  }
-  return "maintain";
+  return inferNutritionGoal(null, fitnessGoals) || "maintain";
 }
 
 export function resolveActivityMultiplier(activityLevel?: string): number {
-  const lvl = (activityLevel || "").toLowerCase();
-  if (lvl.includes("super")) return 1.9;
-  if (lvl.includes("very")) return 1.725;
-  if (lvl.includes("moderate")) return 1.55;
-  if (lvl.includes("light")) return 1.375;
-  if (lvl.includes("sedentary")) return 1.2;
-  return 1.55;
+  const key = resolveActivityKey(activityLevel);
+  return key ? getActivityMultiplierForKey(key) : 1.55;
 }
 
 export interface CalculateNutritionInput {
@@ -47,22 +53,57 @@ export interface CalculateNutritionInput {
   activityLevel?: string;
   goal?: NutritionGoalKey;
   fitnessGoals?: string;
+  pace?: NutritionPaceKey;
   stapleFoods?: string[];
   mealsPerDay?: number;
 }
 
 /**
+ * Returns strict targets if complete, or null if required fields are missing.
+ */
+export function calculateNutritionProfileOrNull(
+  input: CalculateNutritionInput
+): NutritionProfile | null {
+  return calculateNutritionTargets({
+    weightKg: input.weightKg,
+    heightCm: input.heightCm,
+    age: input.age,
+    gender: input.gender,
+    activityLevel: input.activityLevel,
+    goal: input.goal,
+    fitnessGoals: input.fitnessGoals,
+    pace: input.pace,
+    stapleFoods: input.stapleFoods,
+    mealsPerDay: input.mealsPerDay,
+  });
+}
+
+/**
  * Computes calorie, macro, and hydration targets using Mifflin-St Jeor BMR.
- * Protein = 1.8 g/kg, Fat = 25% of calories, Carbs = remainder.
- * Water = 35 ml/kg expressed in 250 ml glasses.
+ * Delegates to calculateNutritionTargets when inputs are complete.
+ * Protein = 1.8 g/kg, Fat = 25% of calories, Carbs = remainder, Water = 35 ml/kg.
  */
 export function calculateNutritionProfile(input: CalculateNutritionInput): NutritionProfile {
+  const exact = calculateNutritionTargets({
+    weightKg: input.weightKg,
+    heightCm: input.heightCm,
+    age: input.age,
+    gender: input.gender,
+    activityLevel: input.activityLevel || "moderate",
+    goal: input.goal || inferGoalFromFitnessGoals(input.fitnessGoals),
+    fitnessGoals: input.fitnessGoals,
+    pace: input.pace,
+    stapleFoods: input.stapleFoods,
+    mealsPerDay: input.mealsPerDay,
+  });
+  if (exact) return exact;
+
   const safeWeight =
     typeof input.weightKg === "number" && input.weightKg >= 30 && input.weightKg <= 250
       ? input.weightKg
       : 75;
   const safeHeight =
-    typeof input.heightCm === "number" && input.heightCm >= 100 && input.heightCm <= 250
+    typeof input.heightCm === "number" && input.heightCm >= 120 && input.heightCm <= 230
       ? input.heightCm
       : 175;
   const safeAge =
@@ -106,7 +147,7 @@ export function calculateNutritionProfile(input: CalculateNutritionInput): Nutri
     mealsPerDay,
     bmr,
     tdee,
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
   };
 }
 
@@ -116,6 +157,25 @@ export function recalculateNutritionProfileForUser(
   overrides?: Partial<CalculateNutritionInput>
 ): NutritionProfile {
   const existing = user.nutritionProfile;
+  const exact = calculateNutritionTargets({
+    weightKg: nextWeightKg ?? user.weight,
+    heightCm: overrides?.heightCm ?? user.height,
+    age: overrides?.age ?? user.age,
+    dateOfBirth: user.dateOfBirth,
+    gender: overrides?.gender ?? user.gender,
+    activityLevel: overrides?.activityLevel ?? user.activityLevel ?? "moderate",
+    goal:
+      overrides?.goal ??
+      existing?.goal ??
+      inferNutritionGoal(null, overrides?.fitnessGoals ?? user.fitnessGoals) ??
+      "maintain",
+    fitnessGoals: overrides?.fitnessGoals ?? user.fitnessGoals,
+    pace: overrides?.pace ?? user.goalPace,
+    stapleFoods: overrides?.stapleFoods ?? existing?.stapleFoods ?? [],
+    mealsPerDay: overrides?.mealsPerDay ?? existing?.mealsPerDay ?? 3,
+  });
+  if (exact) return exact;
+
   return calculateNutritionProfile({
     weightKg: nextWeightKg ?? user.weight ?? 75,
     heightCm: overrides?.heightCm ?? user.height ?? 175,
@@ -124,7 +184,8 @@ export function recalculateNutritionProfileForUser(
     activityLevel: overrides?.activityLevel ?? user.activityLevel,
     goal: overrides?.goal ?? existing?.goal ?? inferGoalFromFitnessGoals(overrides?.fitnessGoals ?? user.fitnessGoals),
     fitnessGoals: overrides?.fitnessGoals ?? user.fitnessGoals,
+    pace: overrides?.pace ?? user.goalPace,
     stapleFoods: overrides?.stapleFoods ?? existing?.stapleFoods ?? [],
-    mealsPerDay: overrides?.mealsPerDay ?? existing?.mealsPerDay ?? 3
+    mealsPerDay: overrides?.mealsPerDay ?? existing?.mealsPerDay ?? 3,
   });
 }

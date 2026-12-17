@@ -709,7 +709,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
 
         {/* Top 4 Summary Cards (100% Real Data) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Workouts (7d)</span>
               <Dumbbell className="w-4 h-4 text-[#E11D48]" />
@@ -724,7 +724,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             </div>
           </div>
 
-          <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Cardio (7d)</span>
               <Heart className="w-4 h-4 text-sky-600 dark:text-sky-400" />
@@ -739,7 +739,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             </div>
           </div>
 
-          <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Current Streak</span>
               <Flame className="w-4 h-4 text-amber-600 dark:text-[#D4AF37]" />
@@ -754,7 +754,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             </div>
           </div>
 
-          <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Hydration</span>
               <Droplets className="w-4 h-4 text-blue-600 dark:text-sky-400" />
@@ -782,7 +782,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                 className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap shrink-0 transition cursor-pointer border ${
                   active
                     ? "bg-[#E11D48] text-white border-[#E11D48] shadow-sm"
-                    : "bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white border-[#E5E5E5] dark:border-white/10"
+                    : "bg-white/95 dark:bg-[#111116] text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white border-[#E5E5E5] dark:border-white/10"
                 }`}
               >
                 {tab.label}
@@ -797,7 +797,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
         {activeTab === "overview" && (
           <div className="space-y-6">
             {/* Active Enrolled Programs Summary */}
-            <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-[#E5E5E5] dark:border-white/10">
                 <div>
                   <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
@@ -847,7 +847,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                           <button
                             type="button"
                             onClick={() => setView?.(prog.viewName!)}
-                            className="w-full min-h-[38px] rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md hover:bg-[#EAEAEA] dark:hover:bg-[#262626] border border-[#E5E5E5] dark:border-white/10 text-xs font-bold text-[#171717] dark:text-white flex items-center justify-center gap-1.5 transition cursor-pointer"
+                            className="w-full min-h-[38px] rounded-xl bg-white/95 dark:bg-[#111116] hover:bg-[#EAEAEA] dark:hover:bg-[#262626] border border-[#E5E5E5] dark:border-white/10 text-xs font-bold text-[#171717] dark:text-white flex items-center justify-center gap-1.5 transition cursor-pointer"
                           >
                             <Play className="w-3.5 h-3.5 text-[#E11D48]" />
                             <span>Continue Day {prog.currentDay || 1}</span>
@@ -885,7 +885,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Recent Workouts */}
-              <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] dark:border-white/10">
                   <h3 className="text-sm font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
                     <Dumbbell className="w-4 h-4 text-[#E11D48]" />
@@ -937,7 +937,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               </div>
 
               {/* Recent Cardio */}
-              <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] dark:border-white/10">
                   <h3 className="text-sm font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
                     <Heart className="w-4 h-4 text-blue-600 dark:text-sky-400" />
@@ -1000,7 +1000,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
         {activeTab === "activity" && (
           <div className="space-y-6">
             {/* Water Intake Counter */}
-            <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <div className="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-sky-400 border border-blue-500/30 flex items-center justify-center shrink-0">
                   <Droplets className="w-6 h-6" />
@@ -1038,7 +1038,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             </div>
 
             {/* Daily Sleep & Recovery Vitals */}
-            <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
               <h3 className="text-sm font-black uppercase tracking-tight text-[#171717] dark:text-white">
                 Sleep & Recovery Vitals
               </h3>
@@ -1081,7 +1081,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
 
             {/* Daily Meals & Macros Logger */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
                 <h3 className="text-sm font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
                   <Utensils className="w-4 h-4 text-[#D4AF37]" />
                   Log Meal
@@ -1159,7 +1159,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                 </form>
               </div>
 
-              <div className="lg:col-span-2 bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="lg:col-span-2 bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E5E5] dark:border-white/10">
                   <h3 className="text-sm font-black uppercase tracking-tight text-[#171717] dark:text-white">
                     Logged Meals
@@ -1220,7 +1220,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             SECTION C: STREAK TRACKER
            ============================================================ */}
         {activeTab === "streaks" && (
-          <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6">
+          <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-white/10">
               <div>
                 <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
@@ -1293,7 +1293,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             SECTION D: WORKOUT HISTORY
            ============================================================ */}
         {activeTab === "workouts" && (
-          <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E5E5] dark:border-white/10">
               <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                 <Dumbbell className="w-4 h-4 text-[#E11D48]" />
@@ -1370,7 +1370,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
            ============================================================ */}
         {activeTab === "cardio" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight">
                   E. Quick Cardio Log
@@ -1456,7 +1456,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               </form>
             </div>
 
-            <div className="lg:col-span-2 bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="lg:col-span-2 bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] dark:border-white/10">
                 <h3 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight">
                   Cardio History ({cardioLogs.length})
@@ -1521,7 +1521,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             SECTION F: INTERACTIVE TRAINING CALENDAR
            ============================================================ */}
         {activeTab === "calendar" && (
-          <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E5E5] dark:border-white/10">
               <div>
                 <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
@@ -1623,7 +1623,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                   {selectedDayWorkouts.map((w) => (
                     <div
                       key={w.id}
-                      className="p-3 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 flex items-center justify-between text-xs"
+                      className="p-3 rounded-xl bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 flex items-center justify-between text-xs"
                     >
                       <span className="font-bold text-[#171717] dark:text-white truncate">{w.exerciseName}</span>
                       <span className="font-mono text-[#E11D48] font-bold shrink-0">{w.reps || 12} reps</span>
@@ -1632,7 +1632,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                   {selectedDayCardio.map((c) => (
                     <div
                       key={c.id}
-                      className="p-3 rounded-xl bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 flex items-center justify-between text-xs"
+                      className="p-3 rounded-xl bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 flex items-center justify-between text-xs"
                     >
                       <span className="font-bold text-[#171717] dark:text-white truncate">{c.type}</span>
                       <span className="font-mono text-blue-600 dark:text-sky-400 font-bold shrink-0">
@@ -1651,7 +1651,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
            ============================================================ */}
         {activeTab === "measurements" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
               <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
                 <Ruler className="w-4 h-4 text-[#E11D48]" />
                 G. Log Body Stats
@@ -1744,7 +1744,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               </form>
             </div>
 
-            <div className="lg:col-span-2 bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="lg:col-span-2 bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] dark:border-white/10">
                 <h3 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
                   <Scale className="w-4 h-4 text-[#D4AF37]" />
@@ -1816,7 +1816,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
            ============================================================ */}
         {activeTab === "reports" && (
           <div className="space-y-6">
-            <div className="bg-white/95 dark:bg-white/[0.04] dark:backdrop-blur-md border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-white/10">
                 <div>
                   <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">

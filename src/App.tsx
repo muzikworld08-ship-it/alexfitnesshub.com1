@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { auth } from "./lib/firebase";
 import ErrorBoundary, { SectionErrorBoundary } from "./components/ErrorBoundary";
 import { AppProvider, useApp, checkIsUserPremium, isEmailAdmin } from "./context/AppContext";
+import { hasPaidAccess, PAID_GATED_PROGRAM_VIEWS, setUpgradeNoticeReason } from "./utils/accessControl";
 import Navbar from "./components/Navbar";
 import GlobalSkeletonLoader, { DashboardSkeleton, CardGridSkeleton, ListSkeleton } from "./components/SkeletonLoader";
 import { preloadCriticalFitnessAssets } from "./utils/imageCache";
@@ -240,7 +241,12 @@ function FitnessAppContent() {
       (currentUid && safeStorageGet(`fit_program_progress_${currentUid}`))
     );
     const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
-    const needsOnboarding = Boolean(user && user.onboarded === false && !isCompletedLocally && !isUserAdmin);
+    const needsOnboarding = Boolean(
+      user &&
+        (user.onboardingCompleted === false || user.onboarded === false) &&
+        !isCompletedLocally &&
+        !isUserAdmin
+    );
 
     if (isInitialMount.current) {
       isInitialMount.current = false;
@@ -300,7 +306,12 @@ function FitnessAppContent() {
       (user?.uid && safeStorageGet(`fit_program_progress_${user.uid}`))
     );
     const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
-    const needsOnboarding = Boolean(user && user.onboarded === false && !isCompletedLocally && !isUserAdmin);
+    const needsOnboarding = Boolean(
+      user &&
+        (user.onboardingCompleted === false || user.onboarded === false) &&
+        !isCompletedLocally &&
+        !isUserAdmin
+    );
 
     if (currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth") {
       if (user) {
@@ -360,19 +371,6 @@ function FitnessAppContent() {
         "payment-success",
       ]);
 
-      const PREMIUM_PROGRAMS: Record<string, string> = {
-        "challenge-engine": "Challenge Engine Hub",
-        "daily-plan": "My Daily Plan",
-        "coach": "AI Fitness Coach",
-        "dashboard": "Athlete Performance Desk",
-        "weight-trajectory": "Weight Trajectory Logs",
-        "daily-calibration-desk": "Biometric Calibration Desk",
-        "saved-exercises": "Saved Drills & Workouts",
-        "weekly-reports": "Weekly Progress Reports",
-        "handbook": "Athlete Handbook",
-        "workout-generator": "Workout Management Desk"
-      };
-
       if (!user && !GUEST_ALLOWED_VIEWS.has(currentView)) {
         safeStorageSet("fit_attempted_view", currentView);
         setView("home");
@@ -384,13 +382,12 @@ function FitnessAppContent() {
         return;
       }
 
-      // Check if user is signed in but on FREE tier trying to access a premium-only view directly
-      const isUserPrem = checkIsUserPremium(user);
-      if (user && !isUserPrem && PREMIUM_PROGRAMS[currentView]) {
-        const progName = PREMIUM_PROGRAMS[currentView];
-        safeStorageSet("fit_upgrade_reason", progName);
+      // Check if user is signed in without paid access trying to open a gated challenge/program/workout/drill view
+      const isPaidMember = hasPaidAccess(user);
+      if (user && !isPaidMember && PAID_GATED_PROGRAM_VIEWS[currentView]) {
+        const progName = PAID_GATED_PROGRAM_VIEWS[currentView];
+        setUpgradeNoticeReason(progName);
         setPremiumModalFeatureName(progName);
-        setIsPremiumModalOpen(true);
         setView("pricing");
       }
     }
@@ -724,28 +721,14 @@ function FitnessAppContent() {
       return;
     }
 
-    const PREMIUM_PROGRAMS_MAP: Record<string, string> = {
-      "challenge-engine": "Challenge Engine Hub",
-      "daily-plan": "My Daily Plan",
-      "coach": "AI Fitness Coach",
-      "dashboard": "Athlete Performance Desk",
-      "weight-trajectory": "Weight Trajectory Logs",
-      "daily-calibration-desk": "Biometric Calibration Desk",
-      "saved-exercises": "Saved Drills & Workouts",
-      "weekly-reports": "Weekly Progress Reports",
-      "handbook": "Athlete Handbook",
-      "workout-generator": "Workout Management Desk"
-    };
+    const gatedFeatureLabel = PAID_GATED_PROGRAM_VIEWS[resolvedView];
 
-    const progName = PREMIUM_PROGRAMS_MAP[resolvedView] || resolvedView;
-
-    // 2. Free-tier user trying to access premium program -> tell them to upgrade & direct to pricing
-    const isUserPrem = checkIsUserPremium(user);
-    if (user && !isUserPrem && PREMIUM_PROGRAMS_MAP[resolvedView]) {
-      safeStorageSet("fit_upgrade_reason", progName);
-      setPremiumModalFeatureName(progName);
-      setIsPremiumModalOpen(true);
+    // 2. Free-tier user trying to access any challenge, program, workout, drill, or daily plan -> redirect to pricing with inline message
+    if (user && !hasPaidAccess(user) && gatedFeatureLabel) {
+      setUpgradeNoticeReason(gatedFeatureLabel);
+      setPremiumModalFeatureName(gatedFeatureLabel);
       setView("pricing");
+      safeScrollToTop();
       return;
     }
 
@@ -1142,7 +1125,7 @@ function FitnessAppContent() {
       {/* Customer Reviews & Testimonial Popup (Omitted on Admin page to prevent overlapping admin desks and modals) */}
       {currentView !== "admin" && (
         <React.Suspense fallback={null}>
-          <TestimonialPopup />
+          <TestimonialPopup isAuthOpen={isAuthOpen} />
         </React.Suspense>
       )}
 

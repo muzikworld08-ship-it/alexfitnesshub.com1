@@ -19,11 +19,17 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
 
   if (!isOpen || !product) return null;
 
-  const pages = product.previewPages && product.previewPages.length > 0
-    ? product.previewPages
-    : [product.coverImage];
+  const rawPages =
+    product.images && product.images.length > 0
+      ? product.images
+      : product.previewPages && product.previewPages.length > 0
+        ? product.previewPages
+        : product.coverImage
+          ? [product.coverImage]
+          : [];
+  const pages = rawPages.filter(Boolean).slice(0, 6);
 
-  const currentPreview = pages[currentPageIndex] || product.coverImage;
+  const currentPreview = pages[currentPageIndex] || product.coverImage || "";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 dark:bg-black/85 backdrop-blur-xs animate-in fade-in duration-200" onClick={onClose}>
@@ -42,7 +48,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                 {product.title}
               </h3>
               <p className="text-xs text-[#555555] dark:text-neutral-400 font-mono">
-                Sample Preview • Page {currentPageIndex + 1} of {pages.length} ({product.pageCount} Total Pages)
+                Sample Preview • Page {Math.min(currentPageIndex + 1, Math.max(1, pages.length))} of {Math.max(1, pages.length)} ({product.pageCount} Total Pages)
               </p>
             </div>
           </div>
@@ -58,12 +64,21 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
 
         {/* Center Preview Display */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-center bg-[#F0F0F2] dark:bg-[#0B0B0F] min-h-[340px] sm:min-h-[460px]">
-          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden bg-white dark:bg-[#18181D] group">
-            <img
-              src={currentPreview}
-              alt={`Preview page ${currentPageIndex + 1}`}
-              className="w-full h-auto object-cover select-none"
-            />
+          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden bg-[#141418] group">
+            {currentPreview ? (
+              <img
+                src={currentPreview}
+                alt={`Preview page ${currentPageIndex + 1}`}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-auto object-cover select-none"
+              />
+            ) : (
+              <div className="aspect-[3/4] w-full flex flex-col items-center justify-center bg-[#141418] text-neutral-500 p-6 text-center">
+                <FileText className="w-10 h-10 mb-2 opacity-60" />
+                <span className="text-xs font-bold text-neutral-400">{product.title}</span>
+              </div>
+            )}
 
             {/* Professional Watermark Overlay for Digital Rights Protection */}
             <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center bg-black/10">

@@ -17,6 +17,8 @@ export interface PrintablePdfProduct {
   priceNGN: number;
   originalPriceNGN?: number;
   coverImage: string;
+  images?: string[];
+  imagePaths?: string[];
   pageCount: number;
   category: "Journal" | "Meal Planner" | "Nutrition" | "Workout" | "Guides";
   requiresPersonalization: boolean;

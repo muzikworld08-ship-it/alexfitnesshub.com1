@@ -67,7 +67,9 @@ import {
   isCustomExerciseId,
   hasCustomExPrefix,
   stripLegacyNonCustomExGifsFromSchedule,
-  findExistingExerciseByGif
+  findExistingExerciseByGif,
+  isActiveLibraryExercise,
+  formatWorkoutExistsError
 } from "./src/utils/exerciseHydration";
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
@@ -163,7 +165,7 @@ app.use(helmet({
 app.use((req, res, next) => {
   res.removeHeader("X-Frame-Options");
   res.removeHeader("Cross-Origin-Opener-Policy");
-  res.setHeader("Permissions-Policy", "camera=(self), fullscreen=(self)");
+  res.setHeader("Permissions-Policy", "camera=(self), geolocation=(self), fullscreen=(self)");
   next();
 });
 
@@ -4899,21 +4901,29 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
         }
       }
 
+      if (customMediaUrl && customMediaUrl.startsWith("blob:")) {
+        return res.status(400).json({
+          success: false,
+          error: "Temporary blob preview URLs cannot be saved directly to Firestore."
+        });
+      }
+
       // Enforce non-duplicate workout GIF across active non-tombstoned custom exercises
       const isTombstonedSave = buildTombstoneMatcher(getCachedDeletedList());
       const activeOverridesForGif = Object.values(overrides).filter((o: any) => {
-        if (!o || o.isDeleted === true) return false;
+        if (!isActiveLibraryExercise(o)) return false;
         const oId = String(o.id || o.exerciseId || "").trim();
         const oName = String(o.name || o.exerciseName || "").trim();
         return !isTombstonedSave(oId, oName);
       });
-      const dupMediaEx = findExistingExerciseByGif(activeOverridesForGif, customMediaUrl, exerciseId);
+      const candidateHash = typeof req.body?.gifHash === "string" ? req.body.gifHash : (typeof req.body?.sha256 === "string" ? req.body.sha256 : undefined);
+      const dupMediaEx = findExistingExerciseByGif(activeOverridesForGif, customMediaUrl, exerciseId, candidateHash);
       if (dupMediaEx) {
         return res.status(409).json({
           success: false,
           duplicateGif: true,
           existingExercise: dupMediaEx,
-          error: `Duplicate Workout GIF: This GIF already belongs to "${dupMediaEx.name || dupMediaEx.exerciseName || dupMediaEx.id}".`
+          error: formatWorkoutExistsError(dupMediaEx)
         });
       }
 
@@ -5183,22 +5193,30 @@ app.post("/api/exercises/update", requireAdmin, async (req: any, res) => {
   try {
     const overrides: Record<string, any> = { ...getCachedOverridesMap() };
 
-    const mediaVal = updates.customMediaUrl || updates.gifUrl || updates.imageUrl;
-    if (mediaVal) {
+    const rawMediaVal = updates.customMediaUrl || updates.gifUrl || updates.imageUrl;
+    if (typeof rawMediaVal === "string" && (rawMediaVal.trim().toLowerCase().startsWith("data:") || rawMediaVal.trim().toLowerCase().startsWith("blob:"))) {
+      return res.status(400).json({
+        success: false,
+        error: "Upload the GIF/video file to Cloud Storage instead of saving inline base64 or blob URLs to Firestore."
+      });
+    }
+    const mediaVal = rawMediaVal;
+    const candidateHash = typeof updates.gifHash === "string" ? updates.gifHash : (typeof updates.sha256 === "string" ? updates.sha256 : undefined);
+    if (mediaVal || candidateHash) {
       const isTombstonedUpdate = buildTombstoneMatcher(getCachedDeletedList());
       const activeOverridesForGif = Object.values(overrides).filter((o: any) => {
-        if (!o || o.isDeleted === true) return false;
+        if (!isActiveLibraryExercise(o)) return false;
         const oId = String(o.id || o.exerciseId || "").trim();
         const oName = String(o.name || o.exerciseName || "").trim();
         return !isTombstonedUpdate(oId, oName);
       });
-      const dupGifEx = findExistingExerciseByGif(activeOverridesForGif, mediaVal, exerciseId);
+      const dupGifEx = findExistingExerciseByGif(activeOverridesForGif, mediaVal, exerciseId, candidateHash);
       if (dupGifEx) {
         return res.status(409).json({
           success: false,
           duplicateGif: true,
           existingExercise: dupGifEx,
-          error: `Duplicate Workout GIF: This GIF already belongs to "${dupGifEx.name || dupGifEx.exerciseName || dupGifEx.id}".`
+          error: formatWorkoutExistsError(dupGifEx)
         });
       }
     }
@@ -5329,11 +5347,20 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
     });
     const isTombstonedCreate = buildTombstoneMatcher(tombstoneSet);
 
-    // 1. Ensure custom exercises always use custom_ex_ ID prefix
+    // 1. Ensure custom exercises always use custom_ex_ ID prefix and forbid inline data: base64 or blob: GIFs in Firestore
     const validExplicitGif = [workout.customMediaUrl, workout.gifUrl, workout.imageUrl].find(
       (u: any) => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
     ) || "";
+    if (validExplicitGif && (validExplicitGif.trim().toLowerCase().startsWith("data:") || validExplicitGif.trim().toLowerCase().startsWith("blob:"))) {
+      return res.status(400).json({
+        success: false,
+        error: "Upload the GIF/video file to Cloud Storage first. Base64 data URLs cannot be stored in Firestore."
+      });
+    }
     const resolvedGif = validExplicitGif || "";
+    const candidateHash = typeof workout.gifHash === "string"
+      ? workout.gifHash.trim().toLowerCase()
+      : (typeof workout.sha256 === "string" ? workout.sha256.trim().toLowerCase() : "");
 
     const rawNewId = String(workout.id || "").trim();
     const newId = isCustomExerciseId(rawNewId)
@@ -5352,18 +5379,20 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
       gifUrl: resolvedGif,
       imageUrl: resolvedGif,
       customMediaUrl: validExplicitGif,
+      ...(candidateHash ? { gifHash: candidateHash } : {}),
       createdAt: nowIso,
       createdBy: req.user?.email || "admin",
       isCustom: true,
       isDeleted: false,
       isMediaDeleted: false,
+      isSaving: false,
       updatedAt: nowIso
     };
 
-    // 2. Enforce non-duplicate workout GIF against active non-tombstoned exercises (never block on name when GIF is new)
+    // 2. Enforce non-duplicate workout GIF against active non-tombstoned exercises (never block on name/id/slug when GIF is new)
     const overrides: Record<string, any> = { ...getCachedOverridesMap() };
     const activeOverrides = Object.values(overrides).filter((o: any) => {
-      if (!o || o.isDeleted === true) return false;
+      if (!isActiveLibraryExercise(o)) return false;
       const oName = String(o.name || o.exerciseName || "").trim();
       const oId = String(o.id || o.exerciseId || "").trim().toLowerCase();
       if (isTombstonedCreate(oId, oName)) return false;
@@ -5372,42 +5401,37 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
       return hasExerciseFields;
     });
 
-    if (validExplicitGif && !workout.upsertIfExists) {
-      const duplicateGifOverride = findExistingExerciseByGif(activeOverrides, validExplicitGif, newId);
+    if ((validExplicitGif || candidateHash) && !workout.upsertIfExists) {
+      const duplicateGifOverride = findExistingExerciseByGif(activeOverrides, validExplicitGif, newId, candidateHash);
       if (duplicateGifOverride) {
         return res.status(409).json({
           success: false,
           duplicateGif: true,
           existingExercise: duplicateGifOverride,
-          error: `Duplicate Workout GIF: This GIF already belongs to "${duplicateGifOverride.name || duplicateGifOverride.exerciseName}" (${duplicateGifOverride.category || "Library"}).`
+          error: formatWorkoutExistsError(duplicateGifOverride)
         });
       }
     }
 
-    // 3. Persist to Cloud Firestore collections in parallel
-    const [exWrite, genWrite] = await Promise.all([
-      setServerFirestoreDoc("exercises", newId, fullWorkout, true, req.authToken),
-      setServerFirestoreDoc("generated_exercises", newId, fullWorkout, true, req.authToken)
-    ]);
+    // 3. Persist single authoritative document in Cloud Firestore exercises collection
+    const exWrite = await setServerFirestoreDoc("exercises", newId, fullWorkout, true, req.authToken);
 
     let firestoreOk = true;
     let quotaDegraded = false;
-    if (!exWrite.success && !genWrite.success) {
-      const errJoined = `${exWrite.error || ""} ${genWrite.error || ""}`;
+    if (!exWrite.success) {
+      const errJoined = `${exWrite.error || ""}`;
       if (isQuotaErrorText(errJoined) || isFirestoreQuotaBlocked()) {
         firestoreOk = false;
         quotaDegraded = true;
         console.warn(`[Firestore Create Quota Degraded] Saved new workout "${fullWorkout.name}" (${newId}) on server RAM/disk.`);
       } else {
-        console.error(`[Firestore Create Error for ${newId}]:`, exWrite.error || genWrite.error);
+        console.error(`[Firestore Create Error for ${newId}]:`, exWrite.error);
         return res.status(502).json({
           success: false,
           firestoreOk: false,
           error: "Cloud Firestore did not confirm workout creation."
         });
       }
-    } else if (!exWrite.success || !genWrite.success) {
-      console.warn(`[Firestore Create Secondary Mirror Warning for ${newId}]:`, exWrite.error || genWrite.error);
     }
 
     console.log(`[Create OK] Created new custom workout: ${fullWorkout.name} (${newId})`);
@@ -5958,15 +5982,37 @@ app.post("/api/admin/exercises/purge-imported", requireAdmin, async (req: any, r
 // ADMIN STORE PRODUCTS PERMANENT DELETION ENDPOINTS
 // ============================================================================
 
-// GET all permanently deleted store product IDs
-app.get("/api/store/products/deleted-ids", (req, res) => {
+// GET all permanently deleted store product IDs (Firestore-backed, no ephemeral disk reliance)
+app.get("/api/store/products/deleted-ids", async (req, res) => {
   try {
-    let deletedList: string[] = [];
+    const deletedSet = new Set<string>();
     if (fs.existsSync(STORE_DELETED_PRODUCTS_PATH)) {
-      const raw = fs.readFileSync(STORE_DELETED_PRODUCTS_PATH, "utf-8").trim();
-      if (raw) deletedList = JSON.parse(raw);
+      try {
+        const raw = fs.readFileSync(STORE_DELETED_PRODUCTS_PATH, "utf-8").trim();
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) parsed.forEach((id: string) => id && deletedSet.add(id));
+        }
+      } catch {}
     }
-    res.json({ success: true, deletedProductIds: deletedList });
+
+    const [tombDocs, metaDoc] = await Promise.all([
+      getServerFirestoreCollection("deleted_products").catch(() => []),
+      getServerFirestoreDoc("store_meta", "deleted_products").catch(() => null)
+    ]);
+
+    if (Array.isArray(tombDocs)) {
+      tombDocs.forEach((d: any) => {
+        if (d?.id) deletedSet.add(String(d.id));
+      });
+    }
+    if (Array.isArray(metaDoc?.ids)) {
+      metaDoc.ids.forEach((id: string) => {
+        if (id) deletedSet.add(String(id));
+      });
+    }
+
+    res.json({ success: true, deletedProductIds: Array.from(deletedSet) });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message, deletedProductIds: [] });
   }
@@ -5979,28 +6025,44 @@ app.post("/api/store/products/delete", requireAdmin, async (req: any, res) => {
     return res.status(400).json({ success: false, error: "productId is required." });
   }
 
+  const userToken = typeof req.headers?.authorization === "string" && req.headers.authorization.startsWith("Bearer ")
+    ? req.headers.authorization.slice(7).trim()
+    : undefined;
+
   try {
-    let deletedList: string[] = [];
-    if (fs.existsSync(STORE_DELETED_PRODUCTS_PATH)) {
-      try {
-        const raw = fs.readFileSync(STORE_DELETED_PRODUCTS_PATH, "utf-8").trim();
-        if (raw) deletedList = JSON.parse(raw);
-      } catch (err) {}
+    // Delete product doc and any fallback images subcollection in Firestore
+    try {
+      const subImages = await getServerFirestoreCollection(`products/${productId}/images`, userToken).catch(() => []);
+      if (Array.isArray(subImages) && subImages.length > 0) {
+        await Promise.all(
+          subImages.map((imgDoc: any) =>
+            imgDoc?.id ? deleteServerFirestoreDoc(`products/${productId}/images`, imgDoc.id, userToken).catch(() => {}) : Promise.resolve()
+          )
+        );
+      }
+      await deleteServerFirestoreDoc("products", productId, userToken).catch(() => {});
+    } catch (delErr) {
+      console.warn(`[Firestore Store Product Delete Notice for ${productId}]:`, delErr);
     }
 
-    if (!deletedList.includes(productId)) {
-      deletedList.push(productId);
-      fs.writeFileSync(STORE_DELETED_PRODUCTS_PATH, JSON.stringify(deletedList, null, 2), "utf-8");
-    }
-
-    // Mark as deleted in Firestore
+    // Mark tombstone in Firestore (single source of truth across restarts)
     try {
       await setServerFirestoreDoc("deleted_products", productId, {
         id: productId,
+        type: "store_product",
         deletedAt: new Date().toISOString(),
         deletedBy: req.user?.email || "admin",
         source: "server_permanent_deletion"
-      }, true);
+      }, true, userToken);
+
+      const metaDoc = await getServerFirestoreDoc("store_meta", "deleted_products", userToken).catch(() => null);
+      const existingIds = Array.isArray(metaDoc?.ids) ? metaDoc.ids : [];
+      if (!existingIds.includes(productId)) {
+        await setServerFirestoreDoc("store_meta", "deleted_products", {
+          ids: [...existingIds, productId],
+          updatedAt: new Date().toISOString()
+        }, true, userToken);
+      }
     } catch (dbErr) {
       console.warn(`[Firestore Store Delete Warning for ${productId}]:`, dbErr);
     }

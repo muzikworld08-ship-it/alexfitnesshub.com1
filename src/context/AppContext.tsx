@@ -13,7 +13,7 @@ import {
   signInWithRedirect,
   getRedirectResult
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, deleteDoc, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, deleteDoc, onSnapshot, limit } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
 import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, clearFirebaseIdToken, getVerifiedFirebaseUid } from "../lib/firebase";
 import { AssetManifestService } from "../services/AssetManifestService";
@@ -23,6 +23,7 @@ import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
 import { signInWithNativeGoogle, signInWithNativeApple, signOutNative } from "../platform/nativeAuth";
 import { purchaseNativePlan, restoreNativeIapPurchases, type NativeBillingPlan } from "../platform/nativeBilling";
 import { markNextNavigationReplace, triggerAppBack } from "../utils/backNavigation";
+import { hasPaidAccess, isAdminEmailAddress } from "../utils/accessControl";
 import {
   ThemePreference,
   ResolvedTheme,
@@ -73,6 +74,7 @@ import {
   stripMediaFields,
   stripLegacyNonCustomExGifsFromSchedule,
   findExistingExerciseByGif,
+  formatWorkoutExistsError,
   normalizeGifUrlForComparison
 } from "../utils/exerciseHydration";
 import { fetchAllExerciseMediaFromDatabase } from "../utils/mediaStorageService";
@@ -248,7 +250,23 @@ interface AppContextType {
   logout: () => Promise<void>;
   
   // Profile Update Functions
-  updateProfileDetails: (details: { weight?: number; height?: number; gender?: string; fitnessGoals?: string; username?: string; usernameLower?: string; displayName?: string; nutritionProfile?: NutritionProfile }) => Promise<void>;
+  updateProfileDetails: (details: {
+    weight?: number;
+    targetWeight?: number;
+    height?: number;
+    age?: number;
+    dateOfBirth?: string;
+    gender?: string;
+    activityLevel?: string;
+    fitnessGoals?: string;
+    goalPace?: "gentle" | "steady" | "focused";
+    username?: string;
+    usernameLower?: string;
+    displayName?: string;
+    nutritionProfile?: NutritionProfile;
+    onboardingCompleted?: boolean;
+    onboarded?: boolean;
+  }) => Promise<void>;
   completeOnboarding: (onboardingData: Partial<UserProfile>) => Promise<void>;
   updateAbsWorkoutPreference: (pref: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive") => Promise<void>;
   
@@ -303,6 +321,8 @@ interface AppContextType {
   addExerciseToLibrary: (workout: Exercise) => Promise<void>;
   editExercise: (exerciseId: string, updates: Partial<Exercise>) => Promise<boolean>;
   addWorkout: (workout: Partial<Exercise> & { reuseIfExists?: boolean }) => Promise<Exercise>;
+  setOptimisticExercise: (exercise: Exercise) => void;
+  removeOptimisticExercise: (exerciseId: string) => void;
   deleteWorkout: (exerciseId: string, optionalName?: string) => Promise<boolean>;
   restoreDeletedExercise: (exerciseIdOrDocId: string, optionalName?: string) => Promise<{ success: boolean; exercise?: Exercise; error?: string }>;
   purgeImportedExercises: () => Promise<{ success: boolean; removedOverrides: number; deletedFirestoreDocs: number; deletedStorageFiles: number; preservedCustomCount: number; error?: string }>;
@@ -369,6 +389,29 @@ const AppContext: React.Context<AppContextType | undefined> =
   (globalThis as any)[GLOBAL_APP_CONTEXT_KEY] ||
   ((globalThis as any)[GLOBAL_APP_CONTEXT_KEY] = createContext<AppContextType | undefined>(undefined));
 
+interface AppAuthContextValue {
+  user: UserProfile | null;
+  loading: boolean;
+}
+const GLOBAL_APP_AUTH_KEY = "__AFH_APP_AUTH_CONTEXT__";
+const AppAuthContext: React.Context<AppAuthContextValue | undefined> =
+  (globalThis as any)[GLOBAL_APP_AUTH_KEY] ||
+  ((globalThis as any)[GLOBAL_APP_AUTH_KEY] = createContext<AppAuthContextValue | undefined>(undefined));
+
+interface AppNavContextValue {
+  currentView: string;
+  setView: (view: string) => void;
+  replaceView: (view: string, direction?: 1 | -1) => void;
+  goBack: () => void;
+  theme: "light" | "dark";
+  themeMode: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+}
+const GLOBAL_APP_NAV_KEY = "__AFH_APP_NAV_CONTEXT__";
+const AppNavContext: React.Context<AppNavContextValue | undefined> =
+  (globalThis as any)[GLOBAL_APP_NAV_KEY] ||
+  ((globalThis as any)[GLOBAL_APP_NAV_KEY] = createContext<AppNavContextValue | undefined>(undefined));
+
 const safeSetItem = (key: string, value: string): void => {
   try {
     localStorage.setItem(key, value);
@@ -419,35 +462,11 @@ const ADMIN_EMAILS = [
   "coach@alexfitness.com"
 ];
 
-export const isEmailAdmin = (email?: string) => {
-  if (!email) return false;
-  const clean = email.toLowerCase().trim();
-  return ADMIN_EMAILS.includes(clean);
-};
+export const isEmailAdmin = (email?: string) => isAdminEmailAddress(email);
 
-export const checkIsUserPremium = (u?: UserProfile | null): boolean => {
-  if (!u) return false;
-  if (u.role === "admin" || (u.email && isEmailAdmin(u.email))) return true;
-  const isPremStatus = 
-    u.subscriptionStatus === "premium" || 
-    (u.subscriptionStatus as string) === "active" || 
-    u.subscription === "premium" || 
-    (u.subscription as string) === "active" || 
-    u.isPremium === true || 
-    u.premiumAccess === true || 
-    (u as any).paymentStatus === "paid";
-  
-  if (!isPremStatus) return false;
-  
-  // If subscriptionExpiry is present, ensure it hasn't expired
-  if (u.subscriptionExpiry) {
-    const expiryDate = new Date(u.subscriptionExpiry);
-    if (!isNaN(expiryDate.getTime()) && expiryDate < new Date()) {
-      return false; // Subscription has reached end of term
-    }
-  }
-  return true;
-};
+export { hasPaidAccess };
+
+export const checkIsUserPremium = (u?: UserProfile | null): boolean => hasPaidAccess(u);
 
 export const normalizeExerciseId = (id: string): string => {
   if (!id) return id;
@@ -496,7 +515,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
               const isCompletedLocally = parsed.uid ? localStorage.getItem(`fit_onboarding_completed_${parsed.uid}`) === "true" : false;
               const isUserAdmin = Boolean(parsed.role === "admin" || (parsed.email && isEmailAdmin(parsed.email)));
-              return (parsed.onboarded === false && !isCompletedLocally && !isUserAdmin) ? "onboarding" : "dashboard";
+              const isIncomplete = parsed.onboardingCompleted === false || parsed.onboarded === false;
+              return (isIncomplete && !isCompletedLocally && !isUserAdmin) ? "onboarding" : "progress-tracker";
             }
           }
         } catch (e) {}
@@ -1394,12 +1414,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
+    const isAdminCatalogLive =
+      Boolean(user && (user.role === "admin" || (user.email && isEmailAdmin(user.email)))) ||
+      currentView === "admin" ||
+      currentView === "workout-generator";
+
     let cleanupListeners: (() => void) | null = null;
     const attachTimer = setTimeout(() => {
       if (cancelled || isFirestoreQuotaExhausted()) return;
       try {
-      // 1. Exercise & generated_exercises collection listeners (real-time sync for admin & public site)
-      const handleCollectionSnapshot = (snap: any, forceCustom = false) => {
+      // 1. Exercise & generated_exercises snapshot processor
+      const handleCollectionSnapshot = (snap: any, _forceCustom = false) => {
         if (snap.empty) return;
         const firestoreMap: Record<string, Partial<Exercise>> = {};
         const deletedInSnap = new Set<string>();
@@ -1508,7 +1533,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return ex;
           });
 
-          // Add newly discovered custom_ex_* exercises from Firestore (deduplicate by ID or lowercase name + normalized GIF)
           for (const newEx of newExercises) {
             const newNorm = newEx.name.toLowerCase().trim();
             const newGifNorm = normalizeGifUrlForComparison(newEx.customMediaUrl || newEx.gifUrl || newEx.imageUrl);
@@ -1529,18 +1553,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       };
 
-      const unsub = onSnapshot(collection(db, "exercises"), (snap) => handleCollectionSnapshot(snap, false), (err) => {
-        console.warn("Real-time Firestore exercise listener notice:", err?.message || err);
-      });
-      const unsubGenerated = onSnapshot(collection(db, "generated_exercises"), (snap) => handleCollectionSnapshot(snap, true), (err) => {
-        console.warn("Real-time Firestore generated_exercises listener notice:", err?.message || err);
-      });
-
-      // 2. Real-time listener for 'assets_manifest' collection (custom_ex_* only)
-      const manifestUnsub = onSnapshot(collection(db, "assets_manifest"), (snap) => {
+      const applyAssetsManifestSnap = (snap: any) => {
         if (snap.empty) return;
         const manifestMap: Record<string, { mediaUrl: string; mediaType: "image" | "video" }> = {};
-        snap.docs.forEach(docSnap => {
+        snap.docs.forEach((docSnap: any) => {
           const d = docSnap.data();
           const assetId = String(d.assetId || docSnap.id || "").trim();
           if (!isCustomExerciseId(assetId)) return;
@@ -1577,15 +1593,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return prev;
           });
         }
-      }, (err) => {
-        console.warn("Real-time Firestore assets_manifest listener notice:", err?.message || err);
-      });
+      };
 
-      // 3. Real-time listener for 'challenges' collection
-      const challengesUnsub = onSnapshot(collection(db, "challenges"), (snap) => {
+      const applyChallengesSnap = (snap: any) => {
         if (snap.empty) return;
         const loaded: PremiumChallenge[] = [];
-        snap.docs.forEach(docSnap => {
+        snap.docs.forEach((docSnap: any) => {
           const d = docSnap.data();
           if (d && !d.isDeleted) {
             loaded.push({
@@ -1611,15 +1624,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setCustomChallenges(loaded);
           safeSetItem("fit_custom_challenges", JSON.stringify(loaded));
         }
-      }, (err) => {
-        console.warn("Real-time Firestore challenges listener notice:", err?.message || err);
-      });
+      };
 
-      // 4. Real-time listener for 'deleted_exercises' collection (ensures deletes on mobile manifest on desktop instantly)
-      const deletedUnsub = onSnapshot(collection(db, "deleted_exercises"), (delSnap) => {
+      const applyDeletedSnap = (delSnap: any) => {
         if (delSnap.empty) return;
         const delSet = new Set<string>();
-        delSnap.docs.forEach(d => {
+        delSnap.docs.forEach((d: any) => {
           const data = d.data();
           if (data?.id) {
             delSet.add(data.id);
@@ -1633,7 +1643,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
 
         if (delSet.size > 0) {
-          // Immediately purge from exercisesState
           setExercisesState(prev => {
             const next = prev.filter(e => !delSet.has(e.id) && !delSet.has(e.name?.toLowerCase().trim()));
             if (next.length !== prev.length) {
@@ -1643,7 +1652,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return prev;
           });
 
-          // Immediately purge from customChallenges
           setCustomChallenges(prev => {
             let changed = false;
             const updated = prev.map(c => {
@@ -1663,7 +1671,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return prev;
           });
 
-          // Update cached deleted exercises
           try {
             const cached = localStorage.getItem("fit_deleted_exercises");
             const arr: string[] = cached ? JSON.parse(cached) : [];
@@ -1671,15 +1678,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem("fit_deleted_exercises", JSON.stringify(merged));
           } catch {}
         }
-      }, (err) => {
-        console.warn("Real-time deleted_exercises listener notice:", err?.message || err);
-      });
+      };
 
-      // 5. Real-time per-program listener for 'program_schedules' collection
-      const progSchedulesUnsub = onSnapshot(collection(db, "program_schedules"), (snap) => {
+      const applyProgramSchedulesSnap = (snap: any) => {
         if (snap.empty) return;
         const cloudOverrides: Record<string, any> = {};
-        snap.docs.forEach(docSnap => {
+        snap.docs.forEach((docSnap: any) => {
           if (docSnap.id === "overrides") return;
           const data = docSnap.data();
           if (data && data.schedule && typeof data.schedule === "object") {
@@ -1694,12 +1698,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (Object.keys(cloudOverrides).length > 0) {
           setScheduleOverridesFromRemote(stripLegacyNonCustomExGifsFromSchedule(cloudOverrides, false));
         }
-      }, (err) => {
-        console.warn("Real-time program_schedules collection listener notice:", err?.message || err);
-      });
+      };
 
-      // 6. Real-time canonical listener for program schedule overrides system settings
-      const sysSettingsUnsub = onSnapshot(doc(db, "system_settings", "program_schedule_overrides"), (snap) => {
+      const applySysSettingsSnap = (snap: any) => {
         if (snap.exists()) {
           const data = snap.data();
           if (data && typeof data === "object") {
@@ -1708,21 +1709,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setScheduleOverridesFromRemote(stripLegacyNonCustomExGifsFromSchedule(payload, false), _updatedAt);
           }
         }
-      }, (err) => {
-        console.warn("Real-time program_schedule_overrides listener notice:", err?.message || err);
-      });
-
-      cleanupListeners = () => {
-        unsub();
-        unsubGenerated();
-        manifestUnsub();
-        challengesUnsub();
-        deletedUnsub();
-        progSchedulesUnsub();
-        sysSettingsUnsub();
       };
+
+      if (isAdminCatalogLive) {
+        const unsub = onSnapshot(collection(db, "exercises"), (snap) => handleCollectionSnapshot(snap, false), (err) => {
+          console.warn("Real-time Firestore exercise listener notice:", err?.message || err);
+        });
+        const unsubGenerated = onSnapshot(collection(db, "generated_exercises"), (snap) => handleCollectionSnapshot(snap, true), (err) => {
+          console.warn("Real-time Firestore generated_exercises listener notice:", err?.message || err);
+        });
+        const manifestUnsub = onSnapshot(collection(db, "assets_manifest"), applyAssetsManifestSnap, (err) => {
+          console.warn("Real-time Firestore assets_manifest listener notice:", err?.message || err);
+        });
+        const challengesUnsub = onSnapshot(collection(db, "challenges"), applyChallengesSnap, (err) => {
+          console.warn("Real-time Firestore challenges listener notice:", err?.message || err);
+        });
+        const deletedUnsub = onSnapshot(collection(db, "deleted_exercises"), applyDeletedSnap, (err) => {
+          console.warn("Real-time deleted_exercises listener notice:", err?.message || err);
+        });
+        const progSchedulesUnsub = onSnapshot(collection(db, "program_schedules"), applyProgramSchedulesSnap, (err) => {
+          console.warn("Real-time program_schedules collection listener notice:", err?.message || err);
+        });
+        const sysSettingsUnsub = onSnapshot(doc(db, "system_settings", "program_schedule_overrides"), applySysSettingsSnap, (err) => {
+          console.warn("Real-time program_schedule_overrides listener notice:", err?.message || err);
+        });
+
+        cleanupListeners = () => {
+          unsub();
+          unsubGenerated();
+          manifestUnsub();
+          challengesUnsub();
+          deletedUnsub();
+          progSchedulesUnsub();
+          sysSettingsUnsub();
+        };
+      } else {
+        // Non-admin / guest members: single bounded cached fetch (3-min TTL) instead of 7 open real-time listeners
+        const CATALOG_SYNC_TS_KEY = "afh_catalog_one_shot_ts";
+        let shouldSync = true;
+        try {
+          const lastSync = Number(sessionStorage.getItem(CATALOG_SYNC_TS_KEY) || "0");
+          if (lastSync > 0 && Date.now() - lastSync < 3 * 60 * 1000) {
+            shouldSync = false;
+          }
+        } catch {}
+
+        if (shouldSync) {
+          try {
+            sessionStorage.setItem(CATALOG_SYNC_TS_KEY, String(Date.now()));
+          } catch {}
+          void Promise.allSettled([
+            getDocs(query(collection(db, "exercises"), limit(300))).then((snap) => !cancelled && handleCollectionSnapshot(snap, false)),
+            getDocs(query(collection(db, "generated_exercises"), limit(300))).then((snap) => !cancelled && handleCollectionSnapshot(snap, true)),
+            getDocs(query(collection(db, "assets_manifest"), limit(300))).then((snap) => !cancelled && applyAssetsManifestSnap(snap)),
+            getDocs(query(collection(db, "challenges"), limit(60))).then((snap) => !cancelled && applyChallengesSnap(snap)),
+            getDocs(query(collection(db, "deleted_exercises"), limit(300))).then((snap) => !cancelled && applyDeletedSnap(snap)),
+            getDocs(query(collection(db, "program_schedules"), limit(40))).then((snap) => !cancelled && applyProgramSchedulesSnap(snap)),
+            getDoc(doc(db, "system_settings", "program_schedule_overrides")).then((snap) => !cancelled && applySysSettingsSnap(snap))
+          ]);
+        }
+      }
     } catch (e) {
-      console.warn("Could not set up real-time exercise/asset/challenge listeners:", e);
+      console.warn("Could not set up exercise/asset/challenge sync:", e);
     }
     }, 1200);
 
@@ -1731,7 +1779,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(attachTimer);
       if (cleanupListeners) cleanupListeners();
     };
-  }, [isMockFirebase]);
+  }, [isMockFirebase, user?.role, user?.email, currentView === "admin" || currentView === "workout-generator"]);
 
   // --- UNIFIED AUTHENTICATION SERVICES AND UTILITIES ---
 
@@ -1888,6 +1936,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       freeTrialDaysRemaining: isAdmin ? 0 : 7,
       createdAt: new Date().toISOString(),
       onboarded: !isNewUser,
+      onboardingCompleted: !isNewUser,
       fitnessLevel: initialFitnessLevel,
       workoutExperience: initialFitnessLevel,
       ...profile, // overlay cached attributes if any
@@ -1895,6 +1944,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (isNewUser) {
       baseProfile.onboarded = false;
+      baseProfile.onboardingCompleted = false;
     }
 
     // Keep state updated immediately to trigger immediate UI reactivity
@@ -1945,7 +1995,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             premiumAccess: isUserPremium,
             accountType: isUserPremium ? (userIsAdmin ? "Admin Athlete" : "Premium Athlete") : "Free Athlete",
             badge: isUserPremium ? (userIsAdmin ? "Admin Athlete" : "Premium Athlete") : "Free Athlete",
-            onboarded: fetchedData.onboarded === true || isCompletedLocally || (fetchedData.onboarded !== false && !isNewUser)
+            onboarded: fetchedData.onboardingCompleted === true || fetchedData.onboarded === true || isCompletedLocally || (fetchedData.onboarded !== false && !isNewUser),
+            onboardingCompleted: fetchedData.onboardingCompleted === true || fetchedData.onboarded === true || isCompletedLocally || (fetchedData.onboarded !== false && !isNewUser)
           };
         } else {
           profile = baseProfile;
@@ -2478,13 +2529,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Periodic and visibility-based subscription expiration monitor
+  // Periodic and visibility-based subscription expiration monitor (active only for paid non-admin members)
   useEffect(() => {
-    const checkExpiration = async () => {
-      if (!user || user.role === "admin" || user.subscriptionStatus !== "premium") return;
-      if (!user.subscriptionExpiry) return;
+    if (!user || user.role === "admin" || user.subscriptionStatus !== "premium" || !user.subscriptionExpiry) {
+      return;
+    }
 
-      const expiryDate = new Date(user.subscriptionExpiry);
+    const checkExpiration = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const expiryDate = new Date(user.subscriptionExpiry!);
       if (!isNaN(expiryDate.getTime()) && expiryDate < new Date()) {
         console.log(`[Subscription Monitor] Premium subscription for ${user.uid} expired on ${user.subscriptionExpiry}. Transitioning to Free Athlete.`);
         const expiredUser: UserProfile = {
@@ -2502,7 +2555,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const interval = setInterval(checkExpiration, 30000); // Check every 30 seconds
+    const interval = setInterval(checkExpiration, 30000); // Check every 30 seconds while visible
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         checkExpiration();
@@ -4200,13 +4253,20 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
 
   const updateProfileDetails = async (details: {
     weight?: number;
+    targetWeight?: number;
     height?: number;
+    age?: number;
+    dateOfBirth?: string;
     gender?: string;
+    activityLevel?: string;
     fitnessGoals?: string;
+    goalPace?: "gentle" | "steady" | "focused";
     username?: string;
     usernameLower?: string;
     displayName?: string;
     nutritionProfile?: NutritionProfile;
+    onboardingCompleted?: boolean;
+    onboarded?: boolean;
   }) => {
     if (!user) return;
     const cleanUsername = details.username !== undefined ? details.username.trim().replace(/^@+/, "") : undefined;
@@ -4236,16 +4296,33 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     const biometricsChanged =
       details.weight !== undefined ||
       details.height !== undefined ||
+      details.age !== undefined ||
+      details.dateOfBirth !== undefined ||
       details.gender !== undefined ||
+      details.activityLevel !== undefined ||
+      details.goalPace !== undefined ||
       details.fitnessGoals !== undefined;
     const computedNutrition =
       details.nutritionProfile ||
       (biometricsChanged
-        ? recalculateNutritionProfileForUser(user, details.weight ?? user.weight, {
-            heightCm: details.height,
-            gender: details.gender,
-            fitnessGoals: details.fitnessGoals
-          })
+        ? recalculateNutritionProfileForUser(
+            {
+              ...user,
+              age: details.age ?? user.age,
+              dateOfBirth: details.dateOfBirth ?? user.dateOfBirth,
+              activityLevel: details.activityLevel ?? user.activityLevel,
+              goalPace: details.goalPace ?? user.goalPace,
+            },
+            details.weight ?? user.weight,
+            {
+              heightCm: details.height,
+              age: details.age,
+              gender: details.gender,
+              activityLevel: details.activityLevel,
+              fitnessGoals: details.fitnessGoals,
+              pace: details.goalPace,
+            }
+          )
         : user.nutritionProfile);
 
     const updated: UserProfile = {
@@ -4413,15 +4490,15 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     let serverMediaOk = false;
     let firestoreMediaOk = false;
 
-    if (finalMediaUrl && finalMediaUrl.startsWith("data:") && finalMediaUrl.length > 500000) {
-      throw new Error("Large inline data URLs cannot be saved directly. Upload the GIF/video file to cloud storage first.");
+    if (finalMediaUrl && (finalMediaUrl.startsWith("data:") || finalMediaUrl.startsWith("blob:"))) {
+      throw new Error("Large inline data URLs or temporary blob URLs cannot be saved directly to Firestore. Upload the GIF/video file to cloud storage first.");
     }
 
     const isInputCleared = !finalMediaUrl || ["none", "deleted", "null"].includes(finalMediaUrl.trim().toLowerCase());
     if (!isInputCleared) {
       const dupMatch = findExistingExerciseByGif(exercises, finalMediaUrl, exerciseId);
       if (dupMatch) {
-        throw new Error(`Duplicate Workout GIF: This GIF already belongs to "${dupMatch.name}" (${dupMatch.category}).`);
+        throw new Error(formatWorkoutExistsError(dupMatch));
       }
     }
 
@@ -4447,7 +4524,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         data = { success: false, error: textErr || `Server returned status ${res.status}` };
       }
       if (res.status === 409 || data?.duplicateGif) {
-        throw new Error(data.error || "Duplicate Workout GIF: This GIF already belongs to another workout.");
+        throw new Error(data.error || formatWorkoutExistsError(data?.existingExercise));
       }
       if (!res.ok || !data.success) {
         console.warn("Server custom media save notice:", data.error);
@@ -4459,7 +4536,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         }
       }
     } catch (err: any) {
-      if (err?.message && err.message.includes("Duplicate Workout GIF")) {
+      if (err?.message && (err.message.includes("Workout already exists:") || err.message.includes("Duplicate Workout GIF"))) {
         throw err;
       }
       console.warn("Notice: custom media server save:", err);
@@ -5105,9 +5182,33 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       }
 
       const safeUser = currentUser;
+      const rawUsername = onboardingData.username !== undefined ? onboardingData.username.trim().replace(/^@+/, "") : safeUser.username;
+      const nextLower = rawUsername ? (onboardingData.usernameLower || rawUsername).toLowerCase() : undefined;
+      const prevLower = safeUser.usernameLower || (safeUser.username ? safeUser.username.trim().replace(/^@+/, "").toLowerCase() : undefined);
+
+      if (nextLower && db && getVerifiedFirebaseUid(safeUser.uid)) {
+        const targetRef = doc(db, "usernames", nextLower);
+        const existingSnap = await getDoc(targetRef);
+        if (existingSnap.exists() && existingSnap.data()?.uid !== safeUser.uid) {
+          throw new Error(`Username @${rawUsername} is already taken.`);
+        }
+        await setDoc(targetRef, {
+          uid: safeUser.uid,
+          username: nextLower,
+          createdAt: new Date().toISOString()
+        });
+        if (prevLower && prevLower !== nextLower) {
+          const oldRef = doc(db, "usernames", prevLower);
+          const oldSnap = await getDoc(oldRef).catch(() => null);
+          if (oldSnap?.exists() && oldSnap.data()?.uid === safeUser.uid) {
+            await deleteDoc(oldRef).catch(() => {});
+          }
+        }
+      }
+
       const userWeight = onboardingData.weight || safeUser.weight || 75;
       let baseGoal = userWeight * 35;
-      if (onboardingData.activityLevel?.includes("Very") || onboardingData.activityLevel?.includes("Super")) {
+      if (onboardingData.activityLevel?.includes("Very") || onboardingData.activityLevel?.includes("Super") || onboardingData.activityLevel?.includes("Extra")) {
         baseGoal += 500;
       }
       const resolvedNutritionProfile =
@@ -5118,7 +5219,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           age: onboardingData.age ?? safeUser.age ?? 25,
           gender: onboardingData.gender ?? safeUser.gender ?? "Male",
           activityLevel: onboardingData.activityLevel ?? safeUser.activityLevel,
-          fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals
+          fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals,
+          pace: onboardingData.goalPace ?? safeUser.goalPace
         });
       const finalWaterGoal = resolvedNutritionProfile.waterTargetMl || Math.round(baseGoal);
 
@@ -5128,10 +5230,12 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       const updated: UserProfile = {
         ...safeUser,
         ...onboardingData,
+        ...(rawUsername ? { username: rawUsername, usernameLower: nextLower } : {}),
         nutritionProfile: resolvedNutritionProfile,
         fitnessLevel: resolvedLevel,
         workoutExperience: resolvedLevel,
         onboarded: true,
+        onboardingCompleted: true,
         subscriptionStatus: safeUser.subscriptionStatus === "premium" ? "premium" : "free",
         subscriptionTier: safeUser.subscriptionTier || "none",
         isFreeTrial: safeUser.role === "admin" ? false : true,
@@ -5149,13 +5253,17 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       await syncUserToStorageAndPlatform(updated).catch(e => {
         console.warn("Background user sync warning during onboarding:", e);
       });
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.message?.includes("already taken")) {
+        throw err;
+      }
       console.warn("Soft handling completeOnboarding fallback:", err);
       if (user) {
         const softUpdated: UserProfile = {
           ...user,
           ...onboardingData,
           onboarded: true,
+          onboardingCompleted: true,
           subscriptionStatus: (user.subscriptionStatus === "premium" ? "premium" : "free")
         };
         setUser(softUpdated);
@@ -5505,12 +5613,17 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
   const editExercise = async (exerciseId: string, updates: Partial<Exercise>): Promise<boolean> => {
     try {
       const mediaVal = updates.customMediaUrl || updates.gifUrl || updates.imageUrl;
+      if (typeof mediaVal === "string" && (mediaVal.trim().toLowerCase().startsWith("data:") || mediaVal.trim().toLowerCase().startsWith("blob:"))) {
+        throw new Error("Inline base64 or blob URLs cannot be saved directly to Firestore. Upload the file to Cloud Storage first.");
+      }
+      const candidateHash = updates.gifHash || updates.sha256;
       const normalizedUpdates: Partial<Exercise> = {
         ...updates,
         ...(updates.formInstructions !== undefined
           ? { formInstructions: sanitizeFormInstructions(updates.formInstructions) }
           : {}),
-        ...(mediaVal ? { customMediaUrl: mediaVal, gifUrl: mediaVal, imageUrl: mediaVal } : {})
+        ...(mediaVal ? { customMediaUrl: mediaVal, gifUrl: mediaVal, imageUrl: mediaVal } : {}),
+        isSaving: false
       };
 
       const targetNameLower = (normalizedUpdates.name || "").toLowerCase().trim();
@@ -5519,10 +5632,10 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         (targetNameLower ? exercises.find(e => (e.name || "").toLowerCase().trim() === targetNameLower) : undefined);
       const resolvedId = targetEx?.id || exerciseId;
 
-      if (mediaVal) {
-        const dupGifMatch = findExistingExerciseByGif(exercises, mediaVal, resolvedId);
+      if (mediaVal || candidateHash) {
+        const dupGifMatch = findExistingExerciseByGif(exercises, mediaVal, resolvedId, candidateHash);
         if (dupGifMatch) {
-          throw new Error(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}).`);
+          throw new Error(formatWorkoutExistsError(dupGifMatch));
         }
       }
 
@@ -5605,7 +5718,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         }
         const resData = await res.json().catch(() => ({}));
         if (res.status === 409 || resData?.duplicateGif) {
-          throw new Error(resData?.error || "Duplicate Workout GIF: This GIF already belongs to another workout.");
+          throw new Error(resData?.error || formatWorkoutExistsError(resData?.existingExercise));
         }
         if (res.ok && resData?.success) {
           serverOk = true;
@@ -5616,7 +5729,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           serverErrorMsg = resData?.error || "";
         }
       } catch (e: any) {
-        if (e?.message && e.message.includes("Duplicate Workout GIF")) {
+        if (e?.message && (e.message.includes("Workout already exists:") || e.message.includes("Duplicate Workout GIF"))) {
           throw e;
         }
         console.warn("Server exercise update notice:", e);
@@ -5670,7 +5783,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       void logAdminAction("EDIT_WORKOUT", `Edited workout ${resolvedId} (Name: ${updates.name || 'same'}, Sets: ${updates.recommendedSets || 'same'}, Reps: ${updates.recommendedReps || 'same'})`, { exerciseId: resolvedId, updates });
       return true;
     } catch (err: any) {
-      if (err?.message && err.message.includes("Duplicate Workout GIF")) {
+      if (err?.message && (err.message.includes("Workout already exists:") || err.message.includes("Duplicate Workout GIF"))) {
         throw err;
       }
       console.warn("Notice: Failed to edit exercise:", err);
@@ -5678,25 +5791,43 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     }
   };
 
+  const setOptimisticExercise = useCallback((exercise: Exercise) => {
+    setExercisesState(prev => [exercise, ...prev.filter(e => e.id !== exercise.id)]);
+  }, []);
+
+  const removeOptimisticExercise = useCallback((exerciseId: string) => {
+    setExercisesState(prev => prev.filter(e => e.id !== exerciseId));
+  }, []);
+
   const addWorkout = async (workoutData: Partial<Exercise> & { reuseIfExists?: boolean }): Promise<Exercise> => {
     const workoutName = (workoutData.name || "").trim();
     const cleanInputMedia = [workoutData.customMediaUrl, workoutData.gifUrl, workoutData.imageUrl].find(
       u => typeof u === "string" && u.trim() && !["none", "deleted", "null"].includes(u.trim().toLowerCase())
     ) || "";
 
-    // Enforce non-duplicate workout GIF (only block if the GIF URL already belongs to an active workout)
-    if (cleanInputMedia) {
-      const duplicateGifEx = findExistingExerciseByGif(exercises, cleanInputMedia);
-      if (duplicateGifEx) {
-        if (workoutData.reuseIfExists) {
-          return duplicateGifEx;
-        }
-        throw new Error(`Duplicate Workout GIF: This GIF already belongs to "${duplicateGifEx.name}" (${duplicateGifEx.category}).`);
-      }
+    if (cleanInputMedia && (cleanInputMedia.trim().toLowerCase().startsWith("data:") || cleanInputMedia.trim().toLowerCase().startsWith("blob:"))) {
+      throw new Error("Upload the GIF/video file to Cloud Storage first. Base64 data URLs cannot be stored in Firestore.");
     }
 
     const rawId = workoutData.id || `custom_ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const candidateHash = workoutData.gifHash || workoutData.sha256;
+
+    // Enforce non-duplicate workout GIF against active library items (exclude own optimistic placeholder ID)
+    if (cleanInputMedia || candidateHash) {
+      const duplicateGifEx = findExistingExerciseByGif(
+        exercises.filter(e => !e.isSaving),
+        cleanInputMedia,
+        safeId,
+        candidateHash
+      );
+      if (duplicateGifEx) {
+        if (workoutData.reuseIfExists) {
+          return duplicateGifEx;
+        }
+        throw new Error(formatWorkoutExistsError(duplicateGifEx));
+      }
+    }
     const sets = workoutData.recommendedSets || "3";
     const reps = workoutData.recommendedReps || "10-12";
     const setsReps = workoutData.recommendedSetsReps || `${sets} Sets x ${reps} Reps`;
@@ -5747,6 +5878,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       gifUrl: exactCanonicalGif,
       imageUrl: exactCanonicalGif,
       customMediaUrl: cleanInputMedia,
+      ...(candidateHash ? { gifHash: candidateHash } : {}),
+      isSaving: false,
       isCustom: true
     };
 
@@ -5818,15 +5951,12 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       console.warn("Server workout creation notice:", e);
     }
 
-    // Confirm write directly via client Firestore SDK ONLY if server did not already confirm Firestore persistence
+    // Confirm single authoritative document write directly via client Firestore SDK ONLY if server did not confirm Firestore persistence
     if (!isMockFirebase && !firestoreOk) {
       try {
-        const [exOk, genOk] = await Promise.race([
-          Promise.all([
-            safeFirestoreSetDoc(doc(db, "exercises", safeId), sanitizedExercise, { merge: false }, true),
-            safeFirestoreSetDoc(doc(db, "generated_exercises", safeId), sanitizedExercise, { merge: false }, true)
-          ]),
-          new Promise<[boolean, boolean]>((_, reject) => setTimeout(() => reject(new Error("Firestore write timeout")), 10000))
+        const exOk = await Promise.race([
+          safeFirestoreSetDoc(doc(db, "exercises", safeId), sanitizedExercise, { merge: false }, true),
+          new Promise<boolean>((_, reject) => setTimeout(() => reject(new Error("Firestore write timeout")), 10000))
         ]);
         void Promise.all([
           safeFirestoreDeleteDoc(doc(db, "deleted_exercises", safeId)).catch(() => {}),
@@ -5834,7 +5964,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
             ? safeFirestoreDeleteDoc(doc(db, "deleted_exercises", cleanNameDoc)).catch(() => {})
             : Promise.resolve()
         ]);
-        firestoreOk = Boolean(exOk || genOk);
+        firestoreOk = Boolean(exOk);
       } catch (dbErr: any) {
         persistError = persistError || dbErr?.message || "Firestore write failed";
         console.warn("Firestore workout creation notice:", dbErr);
@@ -6437,6 +6567,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     addExerciseToLibrary,
     editExercise,
     addWorkout,
+    setOptimisticExercise,
+    removeOptimisticExercise,
     deleteWorkout,
     restoreDeletedExercise,
     purgeImportedExercises,
@@ -6537,6 +6669,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     addExerciseToLibrary,
     editExercise,
     addWorkout,
+    setOptimisticExercise,
+    removeOptimisticExercise,
     deleteWorkout,
     restoreDeletedExercise,
     purgeImportedExercises,
@@ -6561,11 +6695,54 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     resetAllSettings
   ]);
 
+  const authContextValue = React.useMemo<AppAuthContextValue>(() => ({
+    user,
+    loading
+  }), [user, loading]);
+
+  const navContextValue = React.useMemo<AppNavContextValue>(() => ({
+    currentView,
+    setView,
+    replaceView,
+    goBack,
+    theme,
+    themeMode,
+    resolvedTheme
+  }), [currentView, setView, replaceView, goBack, theme, themeMode, resolvedTheme]);
+
   return (
-    <AppContext.Provider value={contextValue}>
-      {children}
-    </AppContext.Provider>
+    <AppAuthContext.Provider value={authContextValue}>
+      <AppNavContext.Provider value={navContextValue}>
+        <AppContext.Provider value={contextValue}>
+          {children}
+        </AppContext.Provider>
+      </AppNavContext.Provider>
+    </AppAuthContext.Provider>
   );
+}
+
+export function useAuthUser(): AppAuthContextValue {
+  const ctx = useContext(AppAuthContext);
+  if (ctx) return ctx;
+  const full = useContext(AppContext);
+  if (!full) throw new Error("useAuthUser must be inside AppProvider");
+  return { user: full.user, loading: full.loading };
+}
+
+export function useAppNavigation(): AppNavContextValue {
+  const ctx = useContext(AppNavContext);
+  if (ctx) return ctx;
+  const full = useContext(AppContext);
+  if (!full) throw new Error("useAppNavigation must be inside AppProvider");
+  return {
+    currentView: full.currentView,
+    setView: full.setView,
+    replaceView: full.replaceView,
+    goBack: full.goBack,
+    theme: full.theme,
+    themeMode: full.themeMode,
+    resolvedTheme: full.resolvedTheme
+  };
 }
 
 export function useApp() {

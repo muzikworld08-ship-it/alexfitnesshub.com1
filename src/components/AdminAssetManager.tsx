@@ -13,7 +13,7 @@ import { Exercise } from "../data/exercises";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../utils/mediaStorageService";
 import { uploadAdminMedia, getAdminMediaUrl, resolveAdminMediaUrl } from "../lib/mediaStorage";
-import { findExistingExerciseByGif } from "../utils/exerciseHydration";
+import { findExistingExerciseByGif, formatWorkoutExistsError } from "../utils/exerciseHydration";
 
 export const AdminAssetManager: React.FC = () => {
   const { user, uploadExerciseMedia } = useApp();
@@ -178,7 +178,7 @@ export const AdminAssetManager: React.FC = () => {
 
       const dupMatch = findExistingExerciseByGif(exercises, finalMediaUrl, exerciseId);
       if (dupMatch) {
-        setUploadErrorMsg(`Duplicate Workout GIF: That GIF is already assigned to "${dupMatch.name}" (${dupMatch.category}).`);
+        setUploadErrorMsg(formatWorkoutExistsError(dupMatch));
         return;
       }
 

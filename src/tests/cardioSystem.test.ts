@@ -2,17 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   computeCaloriesBurned,
+  computeRollingCurrentPaceSecPerKm,
   computeRouteDistanceAndElevation,
   createElevationSmootherState,
   evaluateGpsStep,
+  formatPace,
   haversineDistanceMeters,
+  isSpeedMovingForAutoPause,
   pushSmoothedElevationSample,
   smoothGpsPointKalman
 } from "../utils/cardioAnalytics.ts";
 import type { GpsRoutePoint } from "../types/cardio.ts";
 
 test("haversineDistanceMeters measures 100m track displacement within 1%", () => {
-  // 100 meters north along prime meridian at equator (~100 / 111194.9266 deg lat)
   const earthRadius = 6371008.8;
   const deltaLatDeg = (100 / earthRadius) * (180 / Math.PI);
   const measured = haversineDistanceMeters(6.5244, 3.3792, 6.5244 + deltaLatDeg, 3.3792);
@@ -28,7 +30,6 @@ test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (
     timestamp: 100000
   };
 
-  // Poor GPS accuracy (> 30m) must be rejected
   const poorFix = evaluateGpsStep(
     origin,
     {
@@ -42,7 +43,6 @@ test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (
   );
   assert.equal(poorFix.accepted, false);
 
-  // Stationary jitter ~1.5m with speed <= 1 m/s must be ignored
   const jitterLatDelta = (1.5 / 6371008.8) * (180 / Math.PI);
   const stationaryJitter = evaluateGpsStep(
     origin,
@@ -58,7 +58,6 @@ test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (
   assert.equal(stationaryJitter.accepted, false);
   assert.equal(stationaryJitter.deltaMeters, 0);
 
-  // Genuine running step (> 3m) with good accuracy must be accepted
   const runLatDelta = (8 / 6371008.8) * (180 / Math.PI);
   const validStep = evaluateGpsStep(
     origin,
@@ -82,7 +81,6 @@ test("evaluateGpsStep rejects impossible GPS teleportation jumps", () => {
     accuracy: 6,
     timestamp: 100000
   };
-  // 500m jump in 1s (~1800 km/h)
   const jump = evaluateGpsStep(
     origin,
     {
@@ -100,7 +98,6 @@ test("smoothGpsPointKalman reduces noisy lateral zigzag distance drift", () => {
   const points: GpsRoutePoint[] = [];
   const baseLat = 6.5244;
   const baseLng = 3.3792;
-  // Walk straight north 60m with oscillating +/-0.00008 deg lng noise
   for (let i = 0; i < 12; i++) {
     const northM = i * 5;
     const latOffset = (northM / 6371008.8) * (180 / Math.PI);
@@ -132,13 +129,11 @@ test("smoothGpsPointKalman reduces noisy lateral zigzag distance drift", () => {
 
 test("5-point moving average elevation gain accumulates only climb > 3m", () => {
   const elevState = createElevationSmootherState();
-  // Small barometric ripples (+1m/-1m) should register 0m climb
   for (const alt of [100, 101.2, 99.8, 101.0, 100.3, 101.5]) {
     pushSmoothedElevationSample(elevState, alt);
   }
   assert.equal(elevState.totalGainM, 0);
 
-  // Sustained +10m hill climb
   for (const alt of [104, 107, 110, 112, 112, 112]) {
     pushSmoothedElevationSample(elevState, alt);
   }
@@ -146,7 +141,39 @@ test("5-point moving average elevation gain accumulates only climb > 3m", () => 
 });
 
 test("computeCaloriesBurned computes MET * weight * hours", () => {
-  // Running MET = 9.8, weight = 70kg, duration = 3600s -> ~686 kcal
   const kcal = computeCaloriesBurned("running", 3600, 70);
   assert.equal(kcal, Math.round(9.8 * 70 * 1));
 });
+
+test("computeRollingCurrentPaceSecPerKm hides < 20m & > 30:00/km and measures 15s/30m rolling pace", () => {
+  const earthRadius = 6371008.8;
+  const degPerMeter = 180 / (Math.PI * earthRadius);
+
+  // Under 20m total -> returns 0 ("--:--")
+  const shortRun: GpsRoutePoint[] = [
+    { lat: 6.5244, lng: 3.3792, accuracy: 8, timestamp: 100000 },
+    { lat: 6.5244 + 12 * degPerMeter, lng: 3.3792, accuracy: 8, timestamp: 104000 }
+  ];
+  assert.equal(computeRollingCurrentPaceSecPerKm(shortRun), 0);
+  assert.equal(formatPace(1805), "--:--");
+
+  // 16s at ~3.0 m/s = 48m -> ~333 sec/km (5:33/km)
+  const steadyRun: GpsRoutePoint[] = [];
+  for (let s = 0; s <= 16; s += 2) {
+    steadyRun.push({
+      lat: 6.5244 + s * 3 * degPerMeter,
+      lng: 3.3792,
+      accuracy: 6,
+      timestamp: 100000 + s * 1000
+    });
+  }
+  const pace = computeRollingCurrentPaceSecPerKm(steadyRun);
+  assert.ok(pace >= 325 && pace <= 340, `Expected ~333 sec/km, got ${pace}`);
+});
+
+test("isSpeedMovingForAutoPause pauses below 0.5 m/s when accuracy <= 20m", () => {
+  assert.equal(isSpeedMovingForAutoPause(0.3, 0.2, 12), false);
+  assert.equal(isSpeedMovingForAutoPause(0.6, 0.6, 12), true);
+  assert.equal(isSpeedMovingForAutoPause(2.5, 2.5, 10), true);
+});
+

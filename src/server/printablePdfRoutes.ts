@@ -17,6 +17,7 @@ import {
   ensurePdfDirectories,
   recordDeletedPdfId,
   getDeletedPdfIds,
+  fetchDeletedPdfIdsFromFirestore,
   recoverMasterPdfIfNeeded,
   persistPdfFileToFirestore,
   setEngineDb
@@ -118,9 +119,9 @@ export function registerPrintablePdfRoutes(
   });
 
   // 1.5. GET /api/printable-pdfs/deleted-ids - List all deleted PDF IDs
-  app.get("/api/printable-pdfs/deleted-ids", (req: Request, res: Response) => {
+  app.get("/api/printable-pdfs/deleted-ids", async (req: Request, res: Response) => {
     try {
-      const deletedIds = getDeletedPdfIds();
+      const deletedIds = await fetchDeletedPdfIdsFromFirestore();
       res.json({ success: true, deletedIds: Array.from(deletedIds) });
     } catch (err: any) {
       res.status(500).json({ success: false, deletedIds: [] });
@@ -517,6 +518,7 @@ export function registerPrintablePdfRoutes(
   app.post("/api/admin/printable-pdfs", requireAdmin, async (req: Request, res: Response) => {
     try {
       const {
+        id: requestedId,
         title,
         shortDescription,
         fullDescription,
@@ -524,6 +526,9 @@ export function registerPrintablePdfRoutes(
         priceNGN,
         originalPriceNGN,
         coverImage,
+        images,
+        imagePaths,
+        previewPages,
         pageCount,
         category,
         requiresPersonalization,
@@ -536,21 +541,31 @@ export function registerPrintablePdfRoutes(
         return res.status(400).json({ success: false, error: "title and priceNGN are required." });
       }
 
+      const normalizedImages: string[] = Array.isArray(images)
+        ? images.filter((u: unknown) => typeof u === "string" && u.trim().length > 0).slice(0, 6)
+        : (typeof coverImage === "string" && coverImage.trim().length > 0 ? [coverImage.trim()] : []);
+      const resolvedCover = normalizedImages[0] || (typeof coverImage === "string" ? coverImage.trim() : "");
+      const resolvedPreview = Array.isArray(previewPages) && previewPages.length > 0
+        ? previewPages.filter((u: unknown) => typeof u === "string" && u.trim().length > 0).slice(0, 6)
+        : normalizedImages;
+
       const products = await syncPdfProductsFromFirestore();
       const newProduct: PrintablePdfProduct = {
-        id: `pdf_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+        id: (typeof requestedId === "string" && requestedId.trim()) ? requestedId.trim() : `pdf_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
         title: title.trim(),
         shortDescription: shortDescription || "",
         fullDescription: fullDescription || "",
         benefits: Array.isArray(benefits) ? benefits : [],
         priceNGN: Number(priceNGN),
         originalPriceNGN: originalPriceNGN ? Number(originalPriceNGN) : undefined,
-        coverImage: coverImage || "https://images.unsplash.com/photo-1544717305-2782549b5136?w=900&auto=format&fit=crop&q=80",
+        coverImage: resolvedCover,
+        images: normalizedImages,
+        imagePaths: Array.isArray(imagePaths) ? imagePaths.slice(0, 6) : [],
         pageCount: Number(pageCount) || 50,
         category: category || "Journal",
         requiresPersonalization: !!requiresPersonalization,
         personalizationConfig: requiresPersonalization ? personalizationConfig : undefined,
-        previewPages: [coverImage || "https://images.unsplash.com/photo-1544717305-2782549b5136?w=900&auto=format&fit=crop&q=80"],
+        previewPages: resolvedPreview,
         masterPdfFilename,
         isActive: isActive !== false,
         salesCount: 0,
@@ -584,9 +599,18 @@ export function registerPrintablePdfRoutes(
         return res.status(404).json({ success: false, error: "Product not found" });
       }
 
+      const incomingImages = Array.isArray(req.body.images)
+        ? req.body.images.filter((u: unknown) => typeof u === "string" && u.trim().length > 0).slice(0, 6)
+        : products[idx].images;
+      const resolvedCover = typeof req.body.coverImage === "string"
+        ? req.body.coverImage
+        : (incomingImages && incomingImages[0]) || products[idx].coverImage || "";
+
       const updated: PrintablePdfProduct = {
         ...products[idx],
         ...req.body,
+        coverImage: resolvedCover,
+        images: incomingImages,
         id: products[idx].id,
         updatedAt: new Date().toISOString()
       };
@@ -630,6 +654,10 @@ export function registerPrintablePdfRoutes(
 
       if (routeDb) {
         try {
+          const imgSubSnap = await getDocs(collection(routeDb, "printable_pdf_products", prodId, "images")).catch(() => null);
+          if (imgSubSnap && !imgSubSnap.empty) {
+            await Promise.all(imgSubSnap.docs.map((imgDoc) => deleteDoc(imgDoc.ref).catch(() => {})));
+          }
           await deleteDoc(doc(routeDb, "printable_pdf_products", prodId));
         } catch (e) {}
       }

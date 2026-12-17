@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, getDocs, limit, onSnapshot, query } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import {
   CORE_PROGRAM_CATALOG_UI,
   normalizeProgramCatalogKey,
   type ProgramCatalogEntry,
 } from "../constants/programCatalog";
+
+const CATALOG_CACHE_TTL_MS = 3 * 60 * 1000;
+let cachedProgramsDocs: Record<string, any> | null = null;
+let cachedChallengesDocs: Record<string, any> | null = null;
+let catalogCacheFetchedAt = 0;
 
 export interface UseProgramCatalogResult {
   programs: ProgramCatalogEntry[];
@@ -16,19 +21,19 @@ export interface UseProgramCatalogResult {
 }
 
 /**
- * Real-time catalog hook merging Firestore `programs` + `challenges` documents
- * with the canonical 5 flagship programs (`CORE_PROGRAM_CATALOG_UI`).
- * Preserves Admin-uploaded images, titles, durations, difficulty, publish flags,
- * sort order, and custom Admin-created challenges.
+ * Real-time / TTL-cached catalog hook merging Firestore `programs` + `challenges`
+ * documents with the canonical 5 flagship programs (`CORE_PROGRAM_CATALOG_UI`).
+ * Uses bounded 3-min cached getDocs on public/member views and real-time listeners for Admin.
  */
 export function useProgramCatalog(includeUnpublished: boolean = false): UseProgramCatalogResult {
-  const [programsDocs, setProgramsDocs] = useState<Record<string, any>>({});
-  const [challengesDocs, setChallengesDocs] = useState<Record<string, any>>({});
-  const [loading, setLoading] = useState<boolean>(Boolean(db));
+  const [programsDocs, setProgramsDocs] = useState<Record<string, any>>(() => cachedProgramsDocs || {});
+  const [challengesDocs, setChallengesDocs] = useState<Record<string, any>>(() => cachedChallengesDocs || {});
+  const [loading, setLoading] = useState<boolean>(Boolean(db) && (includeUnpublished || !cachedProgramsDocs));
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   const retry = useCallback(() => {
+    catalogCacheFetchedAt = 0;
     setError(null);
     setLoading(Boolean(db));
     setReloadNonce((n) => n + 1);
@@ -38,6 +43,54 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
     if (!db) {
       setLoading(false);
       return;
+    }
+
+    if (!includeUnpublished) {
+      if (
+        cachedProgramsDocs &&
+        cachedChallengesDocs &&
+        Date.now() - catalogCacheFetchedAt < CATALOG_CACHE_TTL_MS
+      ) {
+        setProgramsDocs(cachedProgramsDocs);
+        setChallengesDocs(cachedChallengesDocs);
+        setLoading(false);
+        return;
+      }
+
+      let cancelled = false;
+      Promise.all([
+        getDocs(query(collection(db, "programs"), limit(60))),
+        getDocs(query(collection(db, "challenges"), limit(60))).catch(() => null),
+      ])
+        .then(([progSnap, chalSnap]) => {
+          if (cancelled) return;
+          const nextPrograms: Record<string, any> = {};
+          progSnap.forEach((docSnap) => {
+            nextPrograms[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
+          });
+          const nextChallenges: Record<string, any> = {};
+          if (chalSnap) {
+            chalSnap.forEach((docSnap) => {
+              nextChallenges[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
+            });
+          }
+          cachedProgramsDocs = nextPrograms;
+          cachedChallengesDocs = nextChallenges;
+          catalogCacheFetchedAt = Date.now();
+          setProgramsDocs(nextPrograms);
+          setChallengesDocs(nextChallenges);
+          setError(null);
+          setLoading(false);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setError(err?.message || "Failed to load programs catalog from Cloud Firestore.");
+          setLoading(false);
+        });
+
+      return () => {
+        cancelled = true;
+      };
     }
 
     let programsSettled = false;
@@ -50,12 +103,14 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
     };
 
     const unsubPrograms = onSnapshot(
-      collection(db, "programs"),
+      query(collection(db, "programs"), limit(80)),
       (snap) => {
         const next: Record<string, any> = {};
         snap.forEach((docSnap) => {
           next[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
         });
+        cachedProgramsDocs = next;
+        catalogCacheFetchedAt = Date.now();
         setProgramsDocs(next);
         setError(null);
         programsSettled = true;
@@ -69,19 +124,19 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
     );
 
     const unsubChallenges = onSnapshot(
-      collection(db, "challenges"),
+      query(collection(db, "challenges"), limit(80)),
       (snap) => {
         const next: Record<string, any> = {};
         snap.forEach((docSnap) => {
           next[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
         });
+        cachedChallengesDocs = next;
         setChallengesDocs(next);
         challengesSettled = true;
         markSettled();
       },
       (err) => {
         challengesSettled = true;
-        // Challenges collection is secondary; surface warning only if primary failed
         console.warn("[useProgramCatalog] challenges subscription warning:", err?.message || err);
         markSettled();
       }
@@ -91,7 +146,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
       unsubPrograms();
       unsubChallenges();
     };
-  }, [reloadNonce]);
+  }, [reloadNonce, includeUnpublished]);
 
   const allProgramsIncludingHidden = useMemo(() => {
     const mergedMap = new Map<string, ProgramCatalogEntry>();

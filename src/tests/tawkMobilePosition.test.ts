@@ -52,9 +52,10 @@ test("setupTawkHiddenBubbleHooks hides widget on load/minimize/hide and forwards
     assert.equal(hideCalls, 1);
 
     (api.onLoad as () => void)();
+    (api.onStatusChange as (s: string) => void)("online");
     (api.onChatMinimized as () => void)();
     (api.onChatHidden as () => void)();
-    assert.equal(hideCalls, 4);
+    assert.equal(hideCalls, 5);
 
     (api.onUnreadCountChanged as (n: number) => void)(3);
     assert.deepEqual(dispatchedEvents, [{ type: TAWK_UNREAD_EVENT, count: 3 }]);

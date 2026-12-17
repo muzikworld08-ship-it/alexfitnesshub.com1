@@ -1,336 +1,484 @@
 import React, { useState, useRef } from "react";
-import { 
-  Upload, Trash2, ArrowUp, ArrowDown, Star, Sparkles, 
-  Image as ImageIcon, Check, AlertCircle, RefreshCw, Eye 
+import {
+  Upload,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+  Star,
+  Image as ImageIcon,
+  AlertCircle,
+  RefreshCw,
+  Cloud,
+  Database,
+  Plus,
 } from "lucide-react";
-import { uploadAdminMedia } from "../../lib/mediaStorage";
+import {
+  MAX_PRODUCT_IMAGES,
+  ProductCollectionName,
+  ProductImageUploadMode,
+  deleteSingleProductMediaAsset,
+  getCachedFallbackImage,
+  toPersistedImageRef,
+  uploadProductImageFile,
+  validateProductImageFile,
+} from "../../utils/productImageUpload";
+
+interface UploadProgressItem {
+  key: string;
+  filename: string;
+  progress: number;
+}
 
 interface AdminProductGalleryManagerProps {
+  productId: string;
+  folder: "products" | "pdf-products";
+  firestoreCollection: ProductCollectionName;
   images: string[];
-  onChange: (images: string[]) => void;
+  imagePaths?: string[];
+  onChange: (images: string[], imagePaths: string[]) => void;
+  title?: string;
+  helperText?: string;
 }
 
 export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProps> = ({
+  productId,
+  folder,
+  firestoreCollection,
   images,
-  onChange
+  imagePaths = [],
+  onChange,
+  title = "Product Images (Device Upload)",
+  helperText = "Image 1 is the main cover shown on store cards. Choose up to 6 images directly from your device.",
 }) => {
-  // Ensure we always represent exactly 7 slots
-  const slots = [0, 1, 2, 3, 4, 5, 6];
-  const [activeSlotInput, setActiveSlotInput] = useState<number | null>(null);
-  const [urlInputVal, setUrlInputVal] = useState("");
-  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
+  const multiInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
+  const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
+  const [uploadingQueue, setUploadingQueue] = useState<UploadProgressItem[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [targetSlotForFile, setTargetSlotForFile] = useState<number | null>(null);
+  const [activeMode, setActiveMode] = useState<ProductImageUploadMode | null>(null);
 
-  // Normalize images array to ensure safe array
-  const currentImages = Array.isArray(images) ? [...images] : [];
+  const currentImages = Array.isArray(images)
+    ? images.filter((u) => typeof u === "string" && u.trim().length > 0).slice(0, MAX_PRODUCT_IMAGES)
+    : [];
+  const currentPaths = Array.isArray(imagePaths)
+    ? currentImages.map((img, i) => imagePaths[i] || toPersistedImageRef(img))
+    : currentImages.map((img) => toPersistedImageRef(img));
 
-  const handleSetSlotUrl = (slotIndex: number, url: string) => {
-    const trimmed = url.trim();
-    if (!trimmed) return;
-    const updated = [...currentImages];
-    updated[slotIndex] = trimmed;
-    // Clean up trailing empty slots if needed, but maintain order
-    onChange(updated);
-    setActiveSlotInput(null);
-    setUrlInputVal("");
+  const remainingSlots = Math.max(0, MAX_PRODUCT_IMAGES - currentImages.length);
+
+  const handleMultiFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    e.target.value = "";
+
     setErrorMsg(null);
-  };
 
-  const handleClearSlot = (slotIndex: number) => {
-    const updated = [...currentImages];
-    updated.splice(slotIndex, 1);
-    onChange(updated);
-  };
-
-  const handleMakePrimary = (slotIndex: number) => {
-    if (slotIndex === 0 || !currentImages[slotIndex]) return;
-    const updated = [...currentImages];
-    const [selected] = updated.splice(slotIndex, 1);
-    updated.unshift(selected);
-    onChange(updated);
-  };
-
-  const handleMove = (slotIndex: number, direction: "up" | "down") => {
-    const targetIndex = direction === "up" ? slotIndex - 1 : slotIndex + 1;
-    if (targetIndex < 0 || targetIndex >= 7 || !currentImages[slotIndex]) return;
-
-    const updated = [...currentImages];
-    const temp = updated[slotIndex];
-    updated[slotIndex] = updated[targetIndex] || "";
-    updated[targetIndex] = temp;
-    onChange(updated.filter(Boolean));
-  };
-
-  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || targetSlotForFile === null) return;
-
-    // Validate size (< 10MB)
-    if (file.size > 10 * 1024 * 1024) {
-      setErrorMsg("Image size exceeds 10MB limit. Please choose a smaller file.");
+    if (remainingSlots <= 0) {
+      setErrorMsg(`Maximum of ${MAX_PRODUCT_IMAGES} images reached. Remove an image to upload another.`);
       return;
     }
 
-    setUploadingSlot(targetSlotForFile);
+    const acceptedFiles = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      setErrorMsg(
+        `You selected ${files.length} images, but only ${remainingSlots} slot${remainingSlots === 1 ? " is" : "s are"} left (max ${MAX_PRODUCT_IMAGES}). Uploading the first ${acceptedFiles.length}.`
+      );
+    }
+
+    // Validate before starting uploads
+    const validFiles: File[] = [];
+    for (const f of acceptedFiles) {
+      const err = validateProductImageFile(f);
+      if (err) {
+        setErrorMsg((prev) => (prev ? `${prev} ${err}` : err));
+      } else {
+        validFiles.push(f);
+      }
+    }
+    if (validFiles.length === 0) return;
+
+    const queueItems: UploadProgressItem[] = validFiles.map((f, idx) => ({
+      key: `${Date.now()}_${idx}_${f.name}`,
+      filename: f.name,
+      progress: 0,
+    }));
+    setUploadingQueue(queueItems);
+
+    const nextImages = [...currentImages];
+    const nextPaths = [...currentPaths];
+
+    for (let i = 0; i < validFiles.length; i++) {
+      const file = validFiles[i];
+      const itemKey = queueItems[i].key;
+      const targetSlot = nextImages.length;
+
+      try {
+        const res = await uploadProductImageFile({
+          file,
+          folder,
+          firestoreCollection,
+          productId,
+          slotIndex: targetSlot,
+          onProgress: (pct) => {
+            setUploadingQueue((prev) =>
+              prev.map((q) => (q.key === itemKey ? { ...q, progress: pct } : q))
+            );
+          },
+        });
+        setActiveMode(res.mode);
+        nextImages.push(res.previewUrl);
+        nextPaths.push(res.storagePath);
+        onChange([...nextImages].slice(0, MAX_PRODUCT_IMAGES), [...nextPaths].slice(0, MAX_PRODUCT_IMAGES));
+      } catch (err: any) {
+        setErrorMsg(err?.message || `Failed to upload "${file.name}".`);
+      }
+    }
+
+    setUploadingQueue([]);
+  };
+
+  const handleReplaceFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetIdx = replaceIndex;
+    e.target.value = "";
+    setReplaceIndex(null);
+
+    if (!file || targetIdx === null) return;
     setErrorMsg(null);
 
-    try {
-      // Attempt Firebase Storage upload or fallback to base64 data URL
-      const path = `store/products/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-      let finalUrl = "";
-      try {
-        finalUrl = await uploadAdminMedia(file, path);
-      } catch (err) {
-        // Fallback to FileReader base64 for offline resiliency
-        finalUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-      }
+    const validationErr = validateProductImageFile(file);
+    if (validationErr) {
+      setErrorMsg(validationErr);
+      return;
+    }
 
-      handleSetSlotUrl(targetSlotForFile, finalUrl);
+    const itemKey = `replace_${Date.now()}`;
+    setUploadingQueue([{ key: itemKey, filename: file.name, progress: 5 }]);
+
+    try {
+      const oldPath = currentPaths[targetIdx];
+      const res = await uploadProductImageFile({
+        file,
+        folder,
+        firestoreCollection,
+        productId,
+        slotIndex: targetIdx,
+        onProgress: (pct) => {
+          setUploadingQueue((prev) =>
+            prev.map((q) => (q.key === itemKey ? { ...q, progress: pct } : q))
+          );
+        },
+      });
+      setActiveMode(res.mode);
+
+      const nextImages = [...currentImages];
+      const nextPaths = [...currentPaths];
+      nextImages[targetIdx] = res.previewUrl;
+      nextPaths[targetIdx] = res.storagePath;
+      onChange(nextImages, nextPaths);
+
+      if (oldPath && oldPath !== res.storagePath) {
+        deleteSingleProductMediaAsset({
+          storagePathOrRef: oldPath,
+          firestoreCollection,
+          productId,
+        }).catch(() => {});
+      }
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to upload image file.");
+      setErrorMsg(err?.message || `Failed to replace image with "${file.name}".`);
     } finally {
-      setUploadingSlot(null);
-      setTargetSlotForFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      setUploadingQueue([]);
     }
   };
 
-  const validCount = currentImages.filter(Boolean).length;
-  const isSatisfied = validCount >= 6 && validCount <= 7;
+  const handleRemove = (index: number) => {
+    const removedPath = currentPaths[index];
+    const nextImages = [...currentImages];
+    const nextPaths = [...currentPaths];
+    nextImages.splice(index, 1);
+    nextPaths.splice(index, 1);
+    onChange(nextImages, nextPaths);
+
+    if (removedPath) {
+      deleteSingleProductMediaAsset({
+        storagePathOrRef: removedPath,
+        firestoreCollection,
+        productId,
+      }).catch(() => {});
+    }
+  };
+
+  const handleSetCover = (index: number) => {
+    if (index === 0 || !currentImages[index]) return;
+    const nextImages = [...currentImages];
+    const nextPaths = [...currentPaths];
+    const [img] = nextImages.splice(index, 1);
+    const [p] = nextPaths.splice(index, 1);
+    nextImages.unshift(img);
+    nextPaths.unshift(p);
+    onChange(nextImages, nextPaths);
+  };
+
+  const handleMove = (index: number, direction: "left" | "right") => {
+    const target = direction === "left" ? index - 1 : index + 1;
+    if (target < 0 || target >= currentImages.length) return;
+    const nextImages = [...currentImages];
+    const nextPaths = [...currentPaths];
+    [nextImages[index], nextImages[target]] = [nextImages[target], nextImages[index]];
+    [nextPaths[index], nextPaths[target]] = [nextPaths[target], nextPaths[index]];
+    onChange(nextImages, nextPaths);
+  };
+
+  const isUploading = uploadingQueue.length > 0;
 
   return (
     <div className="space-y-4 bg-[#F7F7F7] dark:bg-[#18181D] p-4 sm:p-5 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
-      {/* Hidden File Input */}
+      {/* Hidden device file pickers (NO URL paste inputs) */}
       <input
+        ref={multiInputRef}
         type="file"
-        ref={fileInputRef}
-        onChange={handleFileSelected}
         accept="image/*"
+        multiple
+        onChange={handleMultiFilesSelected}
+        className="hidden"
+      />
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleReplaceFileSelected}
         className="hidden"
       />
 
-      {/* Gallery Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#E5E5E5] dark:border-neutral-800">
-        <div>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E5E5] dark:border-neutral-800">
+        <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h4 className="text-xs font-black text-[#171717] dark:text-white uppercase tracking-wider">
-              Product Image Gallery (7 Slots)
+              {title}
             </h4>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-              isSatisfied 
-                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"
-                : "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
-            }`}>
-              {validCount} of 7 Uploaded {isSatisfied ? "✓ Ready" : "(Recommend 6-7)"}
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black font-mono ${
+                currentImages.length > 0
+                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30"
+                  : "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
+              }`}
+            >
+              {currentImages.length} / {MAX_PRODUCT_IMAGES}
             </span>
+
+            {activeMode && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                  activeMode === "storage"
+                    ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30"
+                    : "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
+                }`}
+              >
+                {activeMode === "storage" ? (
+                  <>
+                    <Cloud className="w-3 h-3" />
+                    <span>Firebase Storage</span>
+                  </>
+                ) : (
+                  <>
+                    <Database className="w-3 h-3" />
+                    <span>Firestore Fallback (&le;150 KB/img)</span>
+                  </>
+                )}
+              </span>
+            )}
           </div>
-          <p className="text-[11px] text-[#555555] dark:text-neutral-400 mt-0.5">
-            <strong className="text-[#171717] dark:text-neutral-200">Image 1</strong> is the Primary catalog image. Upload between 6 and 7 high-resolution views.
-          </p>
+          <p className="text-[11px] text-[#555555] dark:text-neutral-400">{helperText}</p>
         </div>
 
-        {/* Quick Help */}
-        <div className="flex items-center gap-1.5 text-[11px] text-[#555555] dark:text-neutral-400">
-          <Sparkles className="w-3.5 h-3.5 text-[#9A7B1C] dark:text-[#F4D06F]" />
-          <span>Drag, reorder, or replace any slot</span>
-        </div>
+        <button
+          type="button"
+          disabled={isUploading || remainingSlots <= 0}
+          onClick={() => multiInputRef.current?.click()}
+          className="min-h-[40px] px-4 py-2 bg-[#E53935] hover:bg-[#C62828] disabled:opacity-45 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 shadow-xs"
+        >
+          {isUploading ? (
+            <>
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              <span>Uploading...</span>
+            </>
+          ) : (
+            <>
+              <Plus className="w-3.5 h-3.5" />
+              <span>
+                {remainingSlots === 0
+                  ? `Limit (${MAX_PRODUCT_IMAGES}/${MAX_PRODUCT_IMAGES})`
+                  : "Upload From Device"}
+              </span>
+            </>
+          )}
+        </button>
       </div>
 
-      {errorMsg && (
-        <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs border border-red-200 dark:border-red-500/30 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{errorMsg}</span>
+      {/* Per-image upload progress list */}
+      {uploadingQueue.length > 0 && (
+        <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800">
+          {uploadingQueue.map((item) => (
+            <div key={item.key} className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#171717] dark:text-neutral-200">
+                <span className="truncate max-w-[70%]">{item.filename}</span>
+                <span className="font-mono text-[#E53935]">{item.progress}%</span>
+              </div>
+              <div className="w-full h-1.5 bg-[#E5E5E5] dark:bg-neutral-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#E53935] transition-all duration-150"
+                  style={{ width: `${item.progress}%` }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* 7 SLOTS GRID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
-        {slots.map((index) => {
-          const slotNumber = index + 1;
-          const imageUrl = currentImages[index] || "";
-          const isPrimary = index === 0;
-          const isUploading = uploadingSlot === index;
-          const isInputActive = activeSlotInput === index;
+      {/* Error banner */}
+      {errorMsg && (
+        <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs border border-red-200 dark:border-red-500/30 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            className="text-[10px] font-black uppercase underline cursor-pointer shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
-          return (
-            <div
-              key={`slot-${index}`}
-              className={`relative flex flex-col justify-between rounded-xl border-2 transition-all p-2 bg-white dark:bg-[#121216] ${
-                isPrimary
-                  ? "border-[#E53935] ring-2 ring-[#E53935]/15 shadow-xs"
-                  : imageUrl
-                  ? "border-[#D4D4D4] dark:border-neutral-700 shadow-2xs"
-                  : "border-dashed border-[#D4D4D4] dark:border-neutral-700 bg-[#FAFAFA] dark:bg-[#0B0B0F]/60"
-              }`}
-            >
-              {/* Slot Tag */}
-              <div className="flex items-center justify-between mb-1.5">
-                <span className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded ${
-                  isPrimary 
-                    ? "bg-[#E53935] text-white" 
-                    : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border border-[#E5E5E5] dark:border-neutral-800"
-                }`}>
-                  Image {slotNumber}
-                </span>
+      {/* Uploaded Images Grid (up to 6) */}
+      {currentImages.length === 0 ? (
+        <button
+          type="button"
+          disabled={isUploading}
+          onClick={() => multiInputRef.current?.click()}
+          className="w-full py-8 px-4 border-2 border-dashed border-[#D4D4D4] dark:border-neutral-700 hover:border-[#E53935] dark:hover:border-[#E53935] rounded-2xl bg-white dark:bg-[#121216] flex flex-col items-center justify-center gap-2 text-center transition-colors cursor-pointer"
+        >
+          <div className="w-11 h-11 rounded-2xl bg-[#E53935]/10 text-[#E53935] flex items-center justify-center">
+            <ImageIcon className="w-5 h-5" />
+          </div>
+          <div className="text-xs font-black text-[#171717] dark:text-white uppercase">
+            Select up to {MAX_PRODUCT_IMAGES} images from your device
+          </div>
+          <div className="text-[11px] text-[#737373] dark:text-neutral-400">
+            Auto-compressed (1600px, max 10 MB input) &bull; PNG, JPG, WebP
+          </div>
+        </button>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {currentImages.map((rawUrl, idx) => {
+            const displayUrl = getCachedFallbackImage(rawUrl);
+            const isCover = idx === 0;
 
-                {isPrimary && (
-                  <span className="text-[9px] font-bold text-[#9A7B1C] dark:text-[#F4D06F] flex items-center gap-0.5">
-                    <Star className="w-2.5 h-2.5 fill-[#9A7B1C] dark:fill-[#F4D06F]" />
-                    Primary
+            return (
+              <div
+                key={`prod-img-${idx}-${rawUrl.slice(-16)}`}
+                className={`flex flex-col justify-between rounded-xl border-2 p-2 bg-white dark:bg-[#121216] transition-all ${
+                  isCover
+                    ? "border-[#E53935] ring-2 ring-[#E53935]/15"
+                    : "border-[#D4D4D4] dark:border-neutral-700"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span
+                    className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded ${
+                      isCover
+                        ? "bg-[#E53935] text-white"
+                        : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border border-[#E5E5E5] dark:border-neutral-800"
+                    }`}
+                  >
+                    {isCover ? "Cover" : `#${idx + 1}`}
                   </span>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(idx)}
+                    className="p-1 rounded-md text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                    title="Remove image"
+                    aria-label={`Remove image ${idx + 1}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
 
-              {/* Slot Visual / Preview */}
-              <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[#111] flex items-center justify-center border border-[#E5E5E5] dark:border-neutral-800">
-                {isUploading ? (
-                  <div className="flex flex-col items-center justify-center gap-1">
-                    <RefreshCw className="w-5 h-5 text-[#E53935] animate-spin" />
-                    <span className="text-[9px] text-neutral-400 font-bold">Uploading...</span>
-                  </div>
-                ) : imageUrl ? (
-                  <>
-                    <img
-                      src={imageUrl}
-                      alt={`Slot ${slotNumber}`}
-                      className="w-full h-full object-cover object-center"
-                      onError={(e) => {
-                        (e.target as HTMLElement).classList.add("opacity-40");
-                      }}
-                    />
-                    <div className="absolute inset-0 bg-black/60 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTargetSlotForFile(index);
-                          fileInputRef.current?.click();
-                        }}
-                        className="p-1.5 bg-[#121216] border border-neutral-700 text-white rounded-lg hover:bg-[#18181D] cursor-pointer shadow-xs"
-                        title="Replace Image"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleClearSlot(index)}
-                        className="p-1.5 bg-[#E53935] text-white rounded-lg hover:bg-[#C62828] cursor-pointer shadow-xs"
-                        title="Remove Image"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-center p-2">
-                    <ImageIcon className="w-6 h-6 text-neutral-500 mb-1" />
-                    <span className="text-[10px] text-neutral-400 font-medium">Empty Slot</span>
-                  </div>
-                )}
-              </div>
+                <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[#111] border border-[#E5E5E5] dark:border-neutral-800 group">
+                  <img
+                    src={displayUrl}
+                    alt={`Product view ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover object-center"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplaceIndex(idx);
+                      replaceInputRef.current?.click();
+                    }}
+                    disabled={isUploading}
+                    className="absolute bottom-1.5 right-1.5 px-2 py-1 rounded-md bg-black/80 hover:bg-black text-white text-[9px] font-bold flex items-center gap-1 cursor-pointer border border-white/15"
+                    title="Replace with another device image"
+                  >
+                    <Upload className="w-2.5 h-2.5" />
+                    <span>Replace</span>
+                  </button>
+                </div>
 
-              {/* Slot Controls */}
-              <div className="mt-2 space-y-1.5">
-                {imageUrl ? (
-                  <div className="flex items-center justify-between gap-1">
-                    {!isPrimary && (
+                <div className="mt-2 flex items-center justify-between gap-1">
+                  {!isCover ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSetCover(idx)}
+                      className="text-[9px] font-bold text-[#9A7B1C] dark:text-[#F4D06F] hover:underline cursor-pointer flex items-center gap-0.5"
+                      title="Set as main cover image"
+                    >
+                      <Star className="w-2.5 h-2.5" />
+                      <span>Set Cover</span>
+                    </button>
+                  ) : (
+                    <span className="text-[9px] font-bold text-[#9A7B1C] dark:text-[#F4D06F] flex items-center gap-0.5">
+                      <Star className="w-2.5 h-2.5 fill-current" />
+                      <span>Main</span>
+                    </span>
+                  )}
+
+                  <div className="flex items-center gap-0.5 ml-auto">
+                    {idx > 0 && (
                       <button
                         type="button"
-                        onClick={() => handleMakePrimary(index)}
-                        className="text-[9px] font-bold text-[#9A7B1C] dark:text-[#F4D06F] hover:underline cursor-pointer flex items-center gap-0.5"
-                        title="Make this the Primary Image"
+                        onClick={() => handleMove(idx, "left")}
+                        className="p-1 hover:bg-[#EAEAEA] dark:hover:bg-[#18181D] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded cursor-pointer"
+                        title="Move Left"
+                        aria-label="Move image left"
                       >
-                        <Star className="w-2.5 h-2.5" />
-                        Set Main
+                        <ArrowLeft className="w-3 h-3" />
                       </button>
                     )}
-
-                    <div className="flex items-center gap-0.5 ml-auto">
-                      {index > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleMove(index, "up")}
-                          className="p-1 hover:bg-[#EAEAEA] dark:hover:bg-[#18181D] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded cursor-pointer"
-                          title="Move Left/Up"
-                        >
-                          <ArrowUp className="w-3 h-3" />
-                        </button>
-                      )}
-                      {index < currentImages.length - 1 && index < 6 && (
-                        <button
-                          type="button"
-                          onClick={() => handleMove(index, "down")}
-                          className="p-1 hover:bg-[#EAEAEA] dark:hover:bg-[#18181D] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded cursor-pointer"
-                          title="Move Right/Down"
-                        >
-                          <ArrowDown className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
+                    {idx < currentImages.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleMove(idx, "right")}
+                        className="p-1 hover:bg-[#EAEAEA] dark:hover:bg-[#18181D] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white rounded cursor-pointer"
+                        title="Move Right"
+                        aria-label="Move image right"
+                      >
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTargetSlotForFile(index);
-                        fileInputRef.current?.click();
-                      }}
-                      className="w-full min-h-[32px] py-1 px-1.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <Upload className="w-2.5 h-2.5" />
-                      Upload
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSlotInput(isInputActive ? null : index);
-                        setUrlInputVal("");
-                      }}
-                      className="w-full py-0.5 text-[9px] text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white underline cursor-pointer"
-                    >
-                      {isInputActive ? "Cancel URL" : "Paste URL"}
-                    </button>
-                  </div>
-                )}
-
-                {/* Direct URL Input Popup for Slot */}
-                {isInputActive && (
-                  <div className="pt-1 border-t border-[#E5E5E5] dark:border-neutral-800">
-                    <input
-                      type="url"
-                      placeholder="https://..."
-                      value={urlInputVal}
-                      onChange={(e) => setUrlInputVal(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleSetSlotUrl(index, urlInputVal);
-                        }
-                      }}
-                      className="w-full text-[9px] font-mono px-2 py-1 rounded bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white placeholder-[#777777] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935] mb-1"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleSetSlotUrl(index, urlInputVal)}
-                      className="w-full py-0.5 bg-[#E53935] hover:bg-[#C62828] text-white text-[9px] font-bold rounded cursor-pointer"
-                    >
-                      Apply URL
-                    </button>
-                  </div>
-                )}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

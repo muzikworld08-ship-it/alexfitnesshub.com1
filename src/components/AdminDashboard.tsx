@@ -25,7 +25,7 @@ import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../utils/mediaS
 import { uploadAdminMedia, getAdminMediaUrl, resolveAdminMediaUrl } from "../lib/mediaStorage";
 import { sendEmail } from "../services/emailNotificationService";
 import { getSyncStatus, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
-import { findExistingExerciseByGif, normalizeGifUrlForComparison } from "../utils/exerciseHydration";
+import { findExistingExerciseByGif, formatWorkoutExistsError, normalizeGifUrlForComparison } from "../utils/exerciseHydration";
 import {
   FORM_INSTRUCTIONS_LABEL,
   FORM_INSTRUCTIONS_PLACEHOLDER,
@@ -161,7 +161,7 @@ export default function AdminDashboard() {
       const finalCloudUrl = await uploadMediaToCloud(file, exerciseId, isVideo ? "video" : "image");
       const dupMatch = findExistingExerciseByGif(exercises, finalCloudUrl, exerciseId);
       if (dupMatch) {
-        setMediaFeedback(`Duplicate Workout GIF: That GIF already belongs to "${dupMatch.name}" (${dupMatch.category}).`);
+        setMediaFeedback(formatWorkoutExistsError(dupMatch));
         return;
       }
       await saveExerciseMediaToDatabase(exerciseId, finalCloudUrl, isVideo ? "video" : "image");
@@ -184,7 +184,7 @@ export default function AdminDashboard() {
 
     const dupMatch = findExistingExerciseByGif(exercises, rawUrl, exerciseId);
     if (dupMatch) {
-      setMediaFeedback(`Duplicate Workout GIF: That URL already belongs to "${dupMatch.name}" (${dupMatch.category}).`);
+      setMediaFeedback(formatWorkoutExistsError(dupMatch));
       return;
     }
 

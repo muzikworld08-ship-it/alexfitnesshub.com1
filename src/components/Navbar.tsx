@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useApp, isEmailAdmin, checkIsUserPremium } from "../context/AppContext";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import {
   Menu, X, Shield, Lock, ChevronLeft, Calendar,
   Sparkles, BookOpen, Activity, Heart, Users, Video,
@@ -637,7 +638,13 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleCustomNav("challenges")}
+                  onClick={() => {
+                    if (!hasPaidAccess(user)) {
+                      redirectToUpgradePricing("Guided Workouts & Challenges", handleCustomNav);
+                      return;
+                    }
+                    handleCustomNav("challenges");
+                  }}
                   className="flex-1 min-h-[44px] rounded-xl afh-btn-red-glow text-xs font-bold uppercase tracking-wider text-white cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Trophy className="w-3.5 h-3.5" />

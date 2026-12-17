@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useAuthUser } from "../context/AppContext";
 import {
   CAMERA_ACTIVE_EVENT,
   CARDIO_LIVE_EVENT,
@@ -29,8 +29,8 @@ const AUTH_AND_HIDDEN_VIEWS = new Set([
   "admin"
 ]);
 
-export default function ChatEdgeTab({ currentView }: ChatEdgeTabProps) {
-  const { user } = useApp();
+function ChatEdgeTab({ currentView }: ChatEdgeTabProps) {
+  const { user } = useAuthUser();
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isWorkoutActive, setIsWorkoutActive] = useState<boolean>(() => isWorkoutFocusActive());
   const [isCardioLive, setIsCardioLive] = useState<boolean>(() => isCardioLiveActive());
@@ -91,3 +91,5 @@ export default function ChatEdgeTab({ currentView }: ChatEdgeTabProps) {
     </button>
   );
 }
+
+export default React.memo(ChatEdgeTab);

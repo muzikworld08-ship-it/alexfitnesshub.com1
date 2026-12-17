@@ -202,7 +202,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
           width={width}
           height={height}
           loading={effectiveLoading}
-          decoding={isGifMedia ? "auto" : "async"}
+          decoding="async"
           {...({ fetchPriority: effectiveFetchPriority } as any)}
           referrerPolicy={referrerPolicy}
           onError={handleImageError}

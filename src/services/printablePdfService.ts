@@ -1,6 +1,13 @@
 import { PrintablePdfProduct, PrintablePdfOrder } from "../types/printablePdf";
-import { db, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken } from "../lib/firebase";
-import { doc, collection, getDocs, getDoc } from "firebase/firestore";
+import { db, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, cleanFirestoreData } from "../lib/firebase";
+import { doc, collection, getDocs, getDoc, arrayUnion } from "firebase/firestore";
+import {
+  MAX_PRODUCT_IMAGES,
+  deleteAllProductMediaAssets,
+  hydrateProductListImages,
+  hydrateProductRecordImages,
+  toPersistedImageRef,
+} from "../utils/productImageUpload";
 
 export interface InitializeOrderParams {
   productId: string;
@@ -86,71 +93,92 @@ class PrintablePdfService {
     return headers;
   }
 
+  private async getFirestoreDeletedPdfIds(): Promise<Set<string>> {
+    const deleted = getClientDeletedPdfIds();
+    if (!db) return deleted;
+    try {
+      const [delSettingSnap, delCollectionSnap] = await Promise.all([
+        getDoc(doc(db, "app_settings", "deleted_pdf_products")).catch(() => null),
+        getDocs(collection(db, "deleted_products")).catch(() => null),
+      ]);
+      if (delSettingSnap && delSettingSnap.exists()) {
+        const ids = delSettingSnap.data()?.ids;
+        if (Array.isArray(ids)) ids.forEach((id: string) => id && deleted.add(id));
+      }
+      if (delCollectionSnap && !delCollectionSnap.empty) {
+        delCollectionSnap.docs.forEach((d) => deleted.add(d.id));
+      }
+    } catch {}
+    return deleted;
+  }
+
   async getProducts(): Promise<PrintablePdfProduct[]> {
+    // Primary Single Source of Truth: Cloud Firestore
+    if (db) {
+      try {
+        const [snap, deletedIds] = await Promise.all([
+          getDocs(collection(db, "printable_pdf_products")),
+          this.getFirestoreDeletedPdfIds(),
+        ]);
+        const list: PrintablePdfProduct[] = [];
+        snap.docs.forEach((docSnap) => {
+          const p = docSnap.data() as PrintablePdfProduct & { isDeleted?: boolean };
+          const id = p?.id || docSnap.id;
+          if (id && !deletedIds.has(id) && !p?.isDeleted && p?.isActive !== false) {
+            list.push({ ...p, id });
+          }
+        });
+        if (list.length > 0) {
+          return await hydrateProductListImages("printable_pdf_products", list);
+        }
+      } catch (fbErr) {
+        console.warn("[PrintablePdfService] Firestore getProducts error, falling back to API:", fbErr);
+      }
+    }
+
     try {
       const res = await fetch("/api/printable-pdfs");
       if (res.ok) {
         const data = await res.json();
-        
-        // If server returned deleted IDs, merge into client storage
         if (Array.isArray(data.deletedIds)) {
           data.deletedIds.forEach((id: string) => {
             if (id) recordClientDeletedPdfId(id);
           });
         }
-
         const deletedIds = getClientDeletedPdfIds();
         const active = (data.products || []).filter((p: PrintablePdfProduct) => !deletedIds.has(p.id) && !(p as any).isDeleted);
-        if (active.length > 0) return active;
+        return await hydrateProductListImages("printable_pdf_products", active);
       }
     } catch (err) {
-      console.warn("[PrintablePdfService] getProducts API fetch error, checking Firestore fallback:", err);
-    }
-
-    // Direct Firestore fallback (preserves user's posted PDFs even during Render spin-down / reboot)
-    if (db) {
-      try {
-        const snap = await getDocs(collection(db, "printable_pdf_products"));
-        if (!snap.empty) {
-          const deletedIds = getClientDeletedPdfIds();
-          const fallbackList: PrintablePdfProduct[] = [];
-          snap.docs.forEach(docSnap => {
-            const p = docSnap.data() as PrintablePdfProduct;
-            if (p && p.id && !deletedIds.has(p.id) && !(p as any).isDeleted && p.isActive !== false) {
-              fallbackList.push({ ...p, id: p.id });
-            }
-          });
-          if (fallbackList.length > 0) return fallbackList;
-        }
-      } catch (fbErr) {
-        console.warn("[PrintablePdfService] Firestore fallback notice:", fbErr);
-      }
+      console.warn("[PrintablePdfService] getProducts API fallback error:", err);
     }
 
     return [];
   }
 
   async getProductById(id: string): Promise<PrintablePdfProduct | null> {
-    try {
-      const res = await fetch(`/api/printable-pdfs/${encodeURIComponent(id)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.product) return data.product;
-      }
-    } catch (err) {
-      console.warn("[PrintablePdfService] getProductById network error, checking Firestore:", err);
-    }
-
-    // Direct Firestore fallback
     if (db && id) {
       try {
         const docSnap = await getDoc(doc(db, "printable_pdf_products", id));
         if (docSnap.exists()) {
-          return { ...docSnap.data(), id: docSnap.id } as PrintablePdfProduct;
+          const prod = { ...docSnap.data(), id: docSnap.id } as PrintablePdfProduct;
+          return await hydrateProductRecordImages("printable_pdf_products", prod);
         }
       } catch (fbErr) {
         console.warn("[PrintablePdfService] Firestore getProductById error:", fbErr);
       }
+    }
+
+    try {
+      const res = await fetch(`/api/printable-pdfs/${encodeURIComponent(id)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.product) {
+          return await hydrateProductRecordImages("printable_pdf_products", data.product);
+        }
+      }
+    } catch (err) {
+      console.warn("[PrintablePdfService] getProductById network error:", err);
     }
 
     return null;
@@ -216,6 +244,26 @@ class PrintablePdfService {
   // --- Admin API Methods ---
 
   async getAdminProducts(): Promise<PrintablePdfProduct[]> {
+    if (db) {
+      try {
+        const [snap, deletedIds] = await Promise.all([
+          getDocs(collection(db, "printable_pdf_products")),
+          this.getFirestoreDeletedPdfIds(),
+        ]);
+        const list: PrintablePdfProduct[] = [];
+        snap.docs.forEach((docSnap) => {
+          const p = docSnap.data() as PrintablePdfProduct & { isDeleted?: boolean };
+          const id = p?.id || docSnap.id;
+          if (id && !deletedIds.has(id) && !p?.isDeleted) {
+            list.push({ ...p, id });
+          }
+        });
+        return await hydrateProductListImages("printable_pdf_products", list);
+      } catch (fbErr) {
+        console.warn("[PrintablePdfService] getAdminProducts Firestore notice:", fbErr);
+      }
+    }
+
     try {
       const res = await fetch("/api/admin/printable-pdfs", {
         headers: await this.getAuthHeaders()
@@ -224,68 +272,105 @@ class PrintablePdfService {
         const data = await res.json();
         const deletedIds = getClientDeletedPdfIds();
         const prods = (data.products || []).filter((p: PrintablePdfProduct) => !deletedIds.has(p.id));
-        if (prods.length > 0) return prods;
+        return await hydrateProductListImages("printable_pdf_products", prods);
       }
     } catch (apiErr) {
-      console.warn("[PrintablePdfService] getAdminProducts API notice, checking Firestore:", apiErr);
-    }
-
-    if (db) {
-      try {
-        const snap = await getDocs(collection(db, "printable_pdf_products"));
-        if (!snap.empty) {
-          const deletedIds = getClientDeletedPdfIds();
-          const list: PrintablePdfProduct[] = [];
-          snap.docs.forEach(docSnap => {
-            const p = docSnap.data() as PrintablePdfProduct;
-            if (p && p.id && !deletedIds.has(p.id)) {
-              list.push({ ...p, id: p.id });
-            }
-          });
-          if (list.length > 0) return list;
-        }
-      } catch (fbErr) {
-        console.warn("[PrintablePdfService] getAdminProducts Firestore notice:", fbErr);
-      }
+      console.warn("[PrintablePdfService] getAdminProducts API notice:", apiErr);
     }
 
     return [];
   }
 
-  async saveProduct(product: Partial<PrintablePdfProduct>): Promise<PrintablePdfProduct> {
-    const isEdit = !!product.id;
-    const url = isEdit ? `/api/admin/printable-pdfs/${product.id}` : "/api/admin/printable-pdfs";
-    const method = isEdit ? "PUT" : "POST";
+  async saveProduct(product: Partial<PrintablePdfProduct> & { isEdit?: boolean }): Promise<PrintablePdfProduct> {
+    const isEdit = product.isEdit !== undefined ? product.isEdit : Boolean(product.id);
+    const productId = product.id || `pdf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    const res = await fetch(url, {
-      method,
-      headers: await this.getAuthHeaders(),
-      body: JSON.stringify(product)
+    const rawImages = (Array.isArray(product.images) ? product.images : (product.coverImage ? [product.coverImage] : []))
+      .filter(Boolean)
+      .slice(0, MAX_PRODUCT_IMAGES);
+    const persistedImages = rawImages.map(toPersistedImageRef);
+    const persistedPaths = (Array.isArray(product.imagePaths) ? product.imagePaths : persistedImages)
+      .filter(Boolean)
+      .slice(0, MAX_PRODUCT_IMAGES);
+
+    const now = new Date().toISOString();
+    const persistedDoc: PrintablePdfProduct = cleanFirestoreData({
+      title: (product.title || "").trim(),
+      shortDescription: product.shortDescription || "",
+      fullDescription: product.fullDescription || "",
+      benefits: Array.isArray(product.benefits) ? product.benefits : [],
+      priceNGN: Number(product.priceNGN || 0),
+      originalPriceNGN: product.originalPriceNGN ? Number(product.originalPriceNGN) : undefined,
+      coverImage: persistedImages[0] || toPersistedImageRef(product.coverImage || "") || "",
+      images: persistedImages,
+      imagePaths: persistedPaths,
+      previewPages: persistedImages,
+      pageCount: Number(product.pageCount) || 50,
+      category: (product.category as any) || "Journal",
+      requiresPersonalization: Boolean(product.requiresPersonalization),
+      personalizationConfig: product.requiresPersonalization ? product.personalizationConfig : undefined,
+      masterPdfFilename: product.masterPdfFilename || undefined,
+      isActive: product.isActive !== false,
+      salesCount: product.salesCount || 0,
+      id: productId,
+      createdAt: product.createdAt || now,
+      updatedAt: now,
     });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.error || "Failed to save PDF product.");
-    }
 
-    if (db && data.product?.id) {
-      try {
-        await safeFirestoreSetDoc(doc(db, "printable_pdf_products", data.product.id), data.product, { merge: true });
-      } catch (fbErr) {
-        console.warn("[PDF Service] Firestore save notice:", fbErr);
+    // Primary Single Source of Truth: Write directly to Cloud Firestore
+    if (db) {
+      const ok = await safeFirestoreSetDoc(doc(db, "printable_pdf_products", productId), persistedDoc, { merge: true });
+      if (!ok) {
+        throw new Error("Failed to save PDF product to Firestore.");
       }
     }
 
-    return data.product;
+    // Best-effort sync to server memory/Firestore routes
+    try {
+      const url = isEdit ? `/api/admin/printable-pdfs/${encodeURIComponent(productId)}` : "/api/admin/printable-pdfs";
+      const method = isEdit ? "PUT" : "POST";
+      await fetch(url, {
+        method,
+        headers: await this.getAuthHeaders(),
+        body: JSON.stringify(persistedDoc)
+      });
+    } catch {}
+
+    return await hydrateProductRecordImages("printable_pdf_products", persistedDoc);
   }
 
-  async deleteProduct(id: string): Promise<boolean> {
+  async deleteProduct(id: string, imagePaths?: string[]): Promise<boolean> {
     recordClientDeletedPdfId(id);
 
+    // 1. Delete all Storage files in imagePaths[] & images subcollection docs
+    let pathsToDelete = Array.isArray(imagePaths) ? [...imagePaths] : [];
+    if (db && pathsToDelete.length === 0) {
+      try {
+        const snap = await getDoc(doc(db, "printable_pdf_products", id));
+        if (snap.exists()) {
+          const data = snap.data() as PrintablePdfProduct;
+          pathsToDelete = data.imagePaths || data.images || [];
+        }
+      } catch {}
+    }
+
+    await deleteAllProductMediaAssets({
+      firestoreCollection: "printable_pdf_products",
+      productId: id,
+      imagePaths: pathsToDelete,
+    }).catch(() => {});
+
+    // 2. Delete Firestore doc + record tombstone so seeds never return
     if (db) {
       try {
         await safeFirestoreDeleteDoc(doc(db, "printable_pdf_products", id));
+        await safeFirestoreSetDoc(doc(db, "deleted_products", id), {
+          id,
+          collection: "printable_pdf_products",
+          deletedAt: new Date().toISOString(),
+        }, { merge: true });
         await safeFirestoreSetDoc(doc(db, "app_settings", "deleted_pdf_products"), {
-          ids: Array.from(getClientDeletedPdfIds()),
+          ids: arrayUnion(id),
           updatedAt: new Date().toISOString()
         }, { merge: true });
       } catch (fbErr) {
@@ -293,14 +378,13 @@ class PrintablePdfService {
       }
     }
 
-    const res = await fetch(`/api/admin/printable-pdfs/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      headers: await this.getAuthHeaders()
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.error || "Failed to delete product.");
-    }
+    // 3. Notify backend endpoint (non-blocking if Firestore succeeded)
+    try {
+      await fetch(`/api/admin/printable-pdfs/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: await this.getAuthHeaders()
+      });
+    } catch {}
     return true;
   }
 

@@ -8,6 +8,7 @@ import { useStore } from "../../context/StoreContext";
 import { Product, StoreOrder, ProductCategory, ProductColor } from "../../types";
 import { AdminProductGalleryManager } from "./AdminProductGalleryManager";
 import { ProductPermanentDeleteModal } from "../store/ProductPermanentDeleteModal";
+import { MAX_PRODUCT_IMAGES, toPersistedImageRef } from "../../utils/productImageUpload";
 
 export const AdminStoreManager: React.FC = () => {
   const { 
@@ -29,6 +30,7 @@ export const AdminStoreManager: React.FC = () => {
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
 
   // Form State for Add / Edit
+  const [formProductId, setFormProductId] = useState("");
   const [formName, setFormName] = useState("");
   const [formCategory, setFormCategory] = useState<ProductCategory>("Men");
   const [formPrice, setFormPrice] = useState<number>(18500);
@@ -36,6 +38,7 @@ export const AdminStoreManager: React.FC = () => {
   const [formFrontImage, setFormFrontImage] = useState("");
   const [formBackImage, setFormBackImage] = useState("");
   const [formImages, setFormImages] = useState<string[]>([]);
+  const [formImagePaths, setFormImagePaths] = useState<string[]>([]);
   const [formDescription, setFormDescription] = useState("");
   const [formSizes, setFormSizes] = useState<string[]>(["S", "M", "L", "XL"]);
   const [formColors, setFormColors] = useState<ProductColor[]>([
@@ -58,16 +61,24 @@ export const AdminStoreManager: React.FC = () => {
   // Populate form for Editing
   const openEditModal = (p: Product) => {
     setEditingProduct(p);
+    setFormProductId(p.id);
     setFormName(p.name);
     setFormCategory(p.category);
     setFormPrice(p.price);
     setFormOriginalPrice(p.originalPrice);
     setFormFrontImage(p.frontImage);
     setFormBackImage(p.backImage || "");
-    const initialImages = Array.isArray(p.images) && p.images.length > 0 
-      ? [...p.images] 
-      : [p.frontImage, p.backImage].filter(Boolean) as string[];
+    const initialImages = (
+      Array.isArray(p.images) && p.images.length > 0
+        ? [...p.images]
+        : ([p.frontImage, p.backImage].filter(Boolean) as string[])
+    ).slice(0, MAX_PRODUCT_IMAGES);
     setFormImages(initialImages);
+    setFormImagePaths(
+      Array.isArray(p.imagePaths)
+        ? p.imagePaths.slice(0, MAX_PRODUCT_IMAGES)
+        : initialImages.map((u) => toPersistedImageRef(u))
+    );
     setFormDescription(p.description);
     setFormSizes([...p.sizes]);
     setFormColors(p.colors ? [...p.colors] : [{ name: "Black", hex: "#111827" }]);
@@ -80,23 +91,17 @@ export const AdminStoreManager: React.FC = () => {
 
   // Reset form for Adding
   const openAddModal = () => {
+    const newId = `afh_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     setEditingProduct(null);
+    setFormProductId(newId);
     setFormName("");
     setFormCategory("Men");
     setFormPrice(18500);
     setFormOriginalPrice(22000);
-    const defaultSampleImages = [
-      "https://images.unsplash.com/photo-1581655353564-df123a1eb820?w=900&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=900&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=900&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=900&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=900&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=900&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=900&auto=format&fit=crop&q=80"
-    ];
-    setFormFrontImage(defaultSampleImages[0]);
-    setFormBackImage(defaultSampleImages[1]);
-    setFormImages(defaultSampleImages);
+    setFormFrontImage("");
+    setFormBackImage("");
+    setFormImages([]);
+    setFormImagePaths([]);
     setFormDescription("");
     setFormSizes(["S", "M", "L", "XL", "XXL"]);
     setFormColors([
@@ -113,23 +118,30 @@ export const AdminStoreManager: React.FC = () => {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    const validImages = formImages.map(s => (s || "").trim()).filter(Boolean);
+    const validImages = formImages.map(s => (s || "").trim()).filter(Boolean).slice(0, MAX_PRODUCT_IMAGES);
     const frontImg = validImages[0] || formFrontImage.trim();
     const backImg = validImages[1] || formBackImage.trim() || frontImg;
 
     if (!formName.trim() || !frontImg) {
-      setFormStatusMsg({ text: "Name and at least 1 Product Image are required.", isError: true });
+      setFormStatusMsg({ text: "Name and at least 1 uploaded Product Image are required.", isError: true });
       return;
     }
 
+    const persistedImages = validImages.map(toPersistedImageRef);
+    const persistedPaths = (formImagePaths.length > 0 ? formImagePaths : persistedImages)
+      .filter(Boolean)
+      .slice(0, MAX_PRODUCT_IMAGES);
+
     const payload = {
+      id: formProductId,
       name: formName.trim(),
       category: formCategory,
       price: Number(formPrice),
       originalPrice: formOriginalPrice ? Number(formOriginalPrice) : undefined,
-      frontImage: frontImg,
-      backImage: backImg,
-      images: validImages.length > 0 ? validImages : [frontImg, backImg],
+      frontImage: toPersistedImageRef(frontImg),
+      backImage: backImg ? toPersistedImageRef(backImg) : undefined,
+      images: persistedImages.length > 0 ? persistedImages : [toPersistedImageRef(frontImg)],
+      imagePaths: persistedPaths,
       description: formDescription.trim(),
       sizes: formSizes,
       colors: formColors,
@@ -688,14 +700,19 @@ export const AdminStoreManager: React.FC = () => {
                 </div>
               </div>
 
-              {/* Product Image Gallery Manager (Up to 7 Images) */}
+              {/* Product Image Gallery Manager (Up to 6 Device-Uploaded Images) */}
               <div className="space-y-1">
                 <AdminProductGalleryManager
+                  productId={formProductId || `afh_${Date.now()}`}
+                  folder="products"
+                  firestoreCollection="products"
                   images={formImages}
-                  onChange={(newImgs) => {
+                  imagePaths={formImagePaths}
+                  onChange={(newImgs, newPaths) => {
                     setFormImages(newImgs);
-                    if (newImgs[0]) setFormFrontImage(newImgs[0]);
-                    if (newImgs[1]) setFormBackImage(newImgs[1]);
+                    setFormImagePaths(newPaths);
+                    setFormFrontImage(newImgs[0] || "");
+                    setFormBackImage(newImgs[1] || "");
                   }}
                 />
               </div>

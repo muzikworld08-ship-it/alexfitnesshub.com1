@@ -45,9 +45,19 @@ export async function uploadMediaToCloud(
   mediaType: "image" | "video" = "image",
   onProgress?: (pct: number, status: string) => void
 ): Promise<string> {
+  const res = await uploadMediaToCloudWithHash(input, exerciseId, mediaType, onProgress);
+  return res.url;
+}
+
+export async function uploadMediaToCloudWithHash(
+  input: File | Blob | string,
+  exerciseId: string,
+  mediaType: "image" | "video" = "image",
+  onProgress?: (pct: number, status: string) => void
+): Promise<{ url: string; sha256: string }> {
   if (typeof input === "string") {
     if (input.startsWith("http://") || input.startsWith("https://")) {
-      return input;
+      return { url: input, sha256: "" };
     }
   }
 
@@ -72,7 +82,7 @@ export async function uploadMediaToCloud(
       fileBlob = new Blob([u8arr], { type: mime });
     } catch (e) {
       console.warn("[MediaStorage] Failed to convert data URL to Blob:", e);
-      return input;
+      return { url: input, sha256: "" };
     }
   } else if (input instanceof File || input instanceof Blob) {
     fileBlob = input;
@@ -96,7 +106,7 @@ export async function uploadMediaToCloud(
     const existingUrl = await checkDuplicateMediaByHash(sha256);
     if (existingUrl) {
       if (onProgress) onProgress(100, "Reusing existing deduplicated cloud media!");
-      return existingUrl;
+      return { url: existingUrl, sha256 };
     }
   }
 
@@ -108,9 +118,13 @@ export async function uploadMediaToCloud(
   if (storage) {
     try {
       if (onProgress) onProgress(10, "Uploading directly to Firebase Cloud Storage...");
+      const contentType = fileBlob.type || (ext === "gif" ? "image/gif" : ext === "mp4" ? "video/mp4" : "image/png");
       const storagePath = sha256 ? `exercises/shared/${deterministicName}` : `exercises/${cleanId}/${deterministicName}`;
       const storageRef = ref(storage, storagePath);
-      const uploadTask = uploadBytesResumable(storageRef, fileBlob);
+      const uploadTask = uploadBytesResumable(storageRef, fileBlob, {
+        contentType,
+        cacheControl: "public,max-age=31536000"
+      });
 
       const downloadURL = await new Promise<string>((resolve, reject) => {
         uploadTask.on(
@@ -139,7 +153,7 @@ export async function uploadMediaToCloud(
             body: JSON.stringify({ sha256, url: downloadURL, exerciseId: cleanId })
           }).catch(() => {});
         }
-        return downloadURL;
+        return { url: downloadURL, sha256: sha256 || "" };
       }
     } catch (fbErr) {
       console.warn("[MediaStorage] Firebase Storage direct upload failed, attempting authenticated server upload:", fbErr);
@@ -171,7 +185,7 @@ export async function uploadMediaToCloud(
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.success && data.url && (data.url.startsWith("http://") || data.url.startsWith("https://") || data.url.startsWith("/assets/"))) {
       if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
-      return data.url;
+      return { url: data.url, sha256: sha256 || "" };
     }
     serverUploadError = data?.error || `Upload endpoint returned HTTP ${res.status}`;
   } catch (srvErr: any) {
@@ -200,7 +214,11 @@ export async function saveExerciseMediaToDatabase(
     try {
       const mediaDocRef = doc(db, "exercise_media", exerciseId);
       const exDocRef = doc(db, "exercises", exerciseId);
-      const cleanMediaUrl = mediaUrl && !["none", "deleted", "null"].includes(mediaUrl.trim().toLowerCase()) ? mediaUrl.trim() : "";
+      const trimmedMedia = mediaUrl ? mediaUrl.trim() : "";
+      if (trimmedMedia.toLowerCase().startsWith("data:") || trimmedMedia.toLowerCase().startsWith("blob:")) {
+        return { success: false, finalUrl: null, error: "Inline base64 or blob preview URLs cannot be stored directly in Firestore." };
+      }
+      const cleanMediaUrl = trimmedMedia && !["none", "deleted", "null"].includes(trimmedMedia.toLowerCase()) ? trimmedMedia : "";
 
       if (cleanMediaUrl) {
         const [mOk, eOk] = await Promise.all([

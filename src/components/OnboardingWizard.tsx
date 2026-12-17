@@ -1,150 +1,432 @@
-import React, { useState } from "react";
-import { useApp } from "../context/AppContext";
-import { 
-  Dumbbell, CheckCircle2, ChevronRight, ChevronLeft, Target, Scale, Ruler, 
-  MapPin, Calendar, Compass, User, Clock, ShieldAlert, Heart, Settings
-} from "lucide-react";
-import { formatAthleteHandle } from "../utils/username";
+import React, { useEffect, useMemo, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
 import {
-  calculateNutritionProfile,
-  inferGoalFromFitnessGoals,
-  NATURAL_STAPLE_FOODS
-} from "../utils/nutritionCalculator";
+  Activity,
+  AlertCircle,
+  AtSign,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Droplets,
+  Dumbbell,
+  Flame,
+  Heart,
+  HelpCircle,
+  Ruler,
+  Scale,
+  Sparkles,
+  Target,
+  User,
+  Utensils
+} from "lucide-react";
+import { useApp } from "../context/AppContext";
+import { db } from "../lib/firebase";
 import type { NutritionGoalKey } from "../types";
+import { NATURAL_STAPLE_FOODS } from "../utils/nutritionCalculator";
+import {
+  ACTIVITY_OPTIONS,
+  calculateNutritionTargets,
+  cmToFeetInches,
+  computeAgeFromDob,
+  feetInchesToCm,
+  kgToLbs,
+  lbsToKg,
+  type ActivityLevelKey,
+  type NutritionPaceKey
+} from "../utils/nutritionTargets";
+import { normalizeUsername, sanitizeUsernameInput, validateUsername } from "../utils/username";
+
+type UnitSystem = "metric" | "imperial";
+type AgeInputMode = "age" | "dob";
+
+const GOAL_OPTIONS: Array<{
+  key: NutritionGoalKey;
+  fitnessGoalLabel: string;
+  title: string;
+  subtitle: string;
+}> = [
+  {
+    key: "lose",
+    fitnessGoalLabel: "Fat Loss",
+    title: "Fat Loss & Waist Trim",
+    subtitle: "Calorie deficit with high protein retention and metabolic conditioning"
+  },
+  {
+    key: "maintain",
+    fitnessGoalLabel: "Body Recomposition",
+    title: "Maintain & Recompose",
+    subtitle: "Maintenance calories to build firmness, stamina, and steady strength"
+  },
+  {
+    key: "gain",
+    fitnessGoalLabel: "Muscle Gain",
+    title: "Build Muscle & Strength",
+    subtitle: "Controlled calorie surplus focused on lean mass and progressive overload"
+  }
+];
+
+const PACE_OPTIONS: Array<{
+  key: NutritionPaceKey;
+  label: string;
+  loseHint: string;
+  gainHint: string;
+  maintainHint: string;
+}> = [
+  {
+    key: "gentle",
+    label: "Gentle",
+    loseHint: "-250 kcal/day · Easy adherence",
+    gainHint: "+200 kcal/day · Ultra-lean gain",
+    maintainHint: "0 kcal/day · Subtle recomposition"
+  },
+  {
+    key: "steady",
+    label: "Steady",
+    loseHint: "-500 kcal/day · ~0.45 kg/wk",
+    gainHint: "+300 kcal/day · Clean muscle focus",
+    maintainHint: "0 kcal/day · Balanced maintenance"
+  },
+  {
+    key: "focused",
+    label: "Focused",
+    loseHint: "-750 kcal/day · Faster fat loss",
+    gainHint: "+450 kcal/day · Maximum growth",
+    maintainHint: "0 kcal/day · Performance fueling"
+  }
+];
+
+const EQUIPMENT_OPTIONS = [
+  { value: "Bodyweight Only", label: "Bodyweight Only", desc: "Zero gear needed" },
+  { value: "Resistance Bands", label: "Resistance Bands", desc: "Light home resistance" },
+  { value: "Dumbbells Only", label: "Dumbbells & Bench", desc: "Home free-weight setup" },
+  { value: "Full Gym", label: "Full Commercial Gym", desc: "Barbells, cables & machines" }
+];
+
+const EXPERIENCE_OPTIONS = [
+  { value: "Beginner", label: "Beginner", desc: "New or returning (< 1 year)" },
+  { value: "Intermediate", label: "Intermediate", desc: "Consistent 1–3 years" },
+  { value: "Advanced", label: "Advanced", desc: "Structured lifting 3+ years" }
+];
+
+const DIETARY_OPTIONS = [
+  "Nigerian/African",
+  "Standard Mixed",
+  "High Protein",
+  "Low-Carb / Keto",
+  "Vegetarian",
+  "Vegan"
+];
 
 export default function OnboardingWizard() {
   const { user, completeOnboarding, replaceView } = useApp();
   const [step, setStep] = useState(1);
   const totalSteps = 6;
 
-  // Scroll to top smoothly whenever onboarding step changes
-  React.useEffect(() => {
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
 
-  // Onboarding states
-  const [gender, setGender] = useState("Male");
-  const [age, setAge] = useState("25");
-  const [fitnessGoals, setFitnessGoals] = useState("Body Recomposition");
-  const [weight, setWeight] = useState("80");
-  const [targetWeight, setTargetWeight] = useState("72");
-  const [height, setHeight] = useState("175");
-  const [activityLevel, setActivityLevel] = useState("Moderately Active");
-  const [workoutExperience, setWorkoutExperience] = useState("Beginner");
-  const [availableEquipment, setAvailableEquipment] = useState("Full Gym");
-  const [dietaryPreference, setDietaryPreference] = useState("Nigerian/African");
-  const [foodAllergies, setFoodAllergies] = useState("None");
-  const [healthRestrictions, setHealthRestrictions] = useState("None");
-  const [dailySchedule, setDailySchedule] = useState("Desk Job");
-  const [wakeUpTime, setWakeUpTime] = useState("06:00 AM");
-  const [bedTime, setBedTime] = useState("10:00 PM");
-  const [countryRegion, setCountryRegion] = useState("Nigeria");
-  const [availableDays, setAvailableDays] = useState(4);
-  const [trainingLocation, setTrainingLocation] = useState<"Home" | "Gym">("Gym");
-  const [absWorkoutPreference, setAbsWorkoutPreference] = useState<"dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive">("smart_adaptive");
-  const [stapleFoods, setStapleFoods] = useState<string[]>(["rice", "beans", "eggs", "chicken", "vegetables"]);
-  const [mealsPerDay, setMealsPerDay] = useState<number>(3);
-  const [nutritionGoalOverride, setNutritionGoalOverride] = useState<NutritionGoalKey | null>(null);
-
-  const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  const liveNutritionProfile = React.useMemo(
-    () =>
-      calculateNutritionProfile({
-        weightKg: parseFloat(weight) || 75,
-        heightCm: parseFloat(height) || 175,
-        age: parseInt(age, 10) || 25,
-        gender,
-        activityLevel,
-        goal: nutritionGoalOverride || inferGoalFromFitnessGoals(fitnessGoals),
-        fitnessGoals,
-        stapleFoods,
-        mealsPerDay
-      }),
-    [weight, height, age, gender, activityLevel, nutritionGoalOverride, fitnessGoals, stapleFoods, mealsPerDay]
+  // Page 1: Username, Gender, Age / DOB
+  const [username, setUsername] = useState<string>(() =>
+    user?.username ? sanitizeUsernameInput(user.username) : ""
   );
+  const [usernameStatus, setUsernameStatus] = useState<
+    "idle" | "checking" | "available" | "taken" | "invalid"
+  >(() => (user?.username && !validateUsername(user.username) ? "available" : "idle"));
+  const [usernameMessage, setUsernameMessage] = useState<string>("");
+  const [gender, setGender] = useState<"" | "Male" | "Female" | "Non-Binary">("");
+  const [ageMode, setAgeMode] = useState<AgeInputMode>("age");
+  const [ageInput, setAgeInput] = useState<string>("");
+  const [dobInput, setDobInput] = useState<string>("");
+
+  // Page 2: Body measurements (no pre-filled defaults)
+  const [unitSystem, setUnitSystem] = useState<UnitSystem>("metric");
+  const [heightCmInput, setHeightCmInput] = useState<string>("");
+  const [heightFtInput, setHeightFtInput] = useState<string>("");
+  const [heightInInput, setHeightInInput] = useState<string>("");
+  const [weightInput, setWeightInput] = useState<string>("");
+  const [targetWeightInput, setTargetWeightInput] = useState<string>("");
+
+  // Page 3: Goal, Pace & Training setup
+  const [goal, setGoal] = useState<NutritionGoalKey | "">("");
+  const [pace, setPace] = useState<NutritionPaceKey | "">("");
+  const [trainingLocation, setTrainingLocation] = useState<"Home" | "Gym" | "">("");
+  const [availableEquipment, setAvailableEquipment] = useState<string>("");
+
+  // Page 4: Activity level, sessions/week & experience
+  const [activityLevel, setActivityLevel] = useState<ActivityLevelKey | "">("");
+  const [availableDays, setAvailableDays] = useState<number | null>(null);
+  const [workoutExperience, setWorkoutExperience] = useState<string>("");
+  const [healthRestrictions, setHealthRestrictions] = useState<string>("");
+
+  // Page 5: Natural foods, meals/day & diet preference
+  const [stapleFoods, setStapleFoods] = useState<string[]>([]);
+  const [mealsPerDay, setMealsPerDay] = useState<number | null>(null);
+  const [dietaryPreference, setDietaryPreference] = useState<string>("");
+  const [foodAllergies, setFoodAllergies] = useState<string>("");
+
+  // Page 6 UI state
+  const [showEquation, setShowEquation] = useState<boolean>(false);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string>("");
+
+  // Live Firestore username uniqueness validation
+  useEffect(() => {
+    const clean = sanitizeUsernameInput(username).trim();
+    if (!clean) {
+      setUsernameStatus("idle");
+      setUsernameMessage("");
+      return;
+    }
+
+    const formatErr = validateUsername(clean);
+    if (formatErr) {
+      setUsernameStatus("invalid");
+      setUsernameMessage(formatErr);
+      return;
+    }
+
+    const lower = normalizeUsername(clean);
+    if (user?.username && normalizeUsername(user.username) === lower) {
+      setUsernameStatus("available");
+      setUsernameMessage(`@${clean} is yours.`);
+      return;
+    }
+
+    if (!db) {
+      setUsernameStatus("available");
+      setUsernameMessage(`@${clean} looks good.`);
+      return;
+    }
+
+    let cancelled = false;
+    setUsernameStatus("checking");
+    setUsernameMessage("Checking availability...");
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const snap = await getDoc(doc(db, "usernames", lower));
+        if (cancelled) return;
+        if (!snap.exists()) {
+          setUsernameStatus("available");
+          setUsernameMessage(`@${clean} is available.`);
+          return;
+        }
+        const ownerUid = snap.data()?.uid;
+        if (ownerUid && user?.uid && ownerUid === user.uid) {
+          setUsernameStatus("available");
+          setUsernameMessage(`@${clean} is reserved for your account.`);
+        } else {
+          setUsernameStatus("taken");
+          setUsernameMessage(`@${clean} is already taken. Try another handle.`);
+        }
+      } catch {
+        if (cancelled) return;
+        // If rules/offline temporarily block lookup, allow valid format and reserve on submit
+        setUsernameStatus("available");
+        setUsernameMessage(`@${clean} ready to claim.`);
+      }
+    }, 320);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [username, user?.uid, user?.username]);
+
+  // Derived numeric metrics
+  const resolvedAge = useMemo<number | null>(() => {
+    if (ageMode === "dob") {
+      return computeAgeFromDob(dobInput);
+    }
+    if (!ageInput.trim()) return null;
+    const parsed = Math.floor(Number(ageInput));
+    if (!Number.isFinite(parsed) || parsed < 12 || parsed > 100) return null;
+    return parsed;
+  }, [ageMode, ageInput, dobInput]);
+
+  const resolvedHeightCm = useMemo<number | null>(() => {
+    if (unitSystem === "metric") {
+      if (!heightCmInput.trim()) return null;
+      const val = Number(heightCmInput);
+      if (!Number.isFinite(val) || val < 120 || val > 230) return null;
+      return Math.round(val * 10) / 10;
+    }
+    if (!heightFtInput.trim()) return null;
+    const ft = Math.floor(Number(heightFtInput));
+    const inches = heightInInput.trim() ? Number(heightInInput) : 0;
+    if (!Number.isFinite(ft) || !Number.isFinite(inches) || inches < 0 || inches >= 12) {
+      return null;
+    }
+    const cm = feetInchesToCm(ft, inches);
+    if (cm < 120 || cm > 230) return null;
+    return cm;
+  }, [unitSystem, heightCmInput, heightFtInput, heightInInput]);
+
+  const resolvedWeightKg = useMemo<number | null>(() => {
+    if (!weightInput.trim()) return null;
+    const raw = Number(weightInput);
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    const kg = unitSystem === "metric" ? raw : lbsToKg(raw);
+    if (kg < 30 || kg > 250) return null;
+    return Math.round(kg * 10) / 10;
+  }, [unitSystem, weightInput]);
+
+  const resolvedTargetWeightKg = useMemo<number | null>(() => {
+    if (!targetWeightInput.trim()) return null;
+    const raw = Number(targetWeightInput);
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    const kg = unitSystem === "metric" ? raw : lbsToKg(raw);
+    if (kg < 30 || kg > 250) return null;
+    return Math.round(kg * 10) / 10;
+  }, [unitSystem, targetWeightInput]);
+
+  // Unit switch preserves any entered valid numbers without fabricating defaults
+  const handleUnitSwitch = (nextUnit: UnitSystem) => {
+    if (nextUnit === unitSystem) return;
+    if (nextUnit === "imperial") {
+      if (heightCmInput.trim()) {
+        const cm = Number(heightCmInput);
+        if (Number.isFinite(cm) && cm >= 100 && cm <= 250) {
+          const { feet, inches } = cmToFeetInches(cm);
+          setHeightFtInput(String(feet));
+          setHeightInInput(String(inches));
+        }
+      }
+      if (weightInput.trim()) {
+        const kg = Number(weightInput);
+        if (Number.isFinite(kg) && kg > 0) setWeightInput(String(kgToLbs(kg)));
+      }
+      if (targetWeightInput.trim()) {
+        const kg = Number(targetWeightInput);
+        if (Number.isFinite(kg) && kg > 0) setTargetWeightInput(String(kgToLbs(kg)));
+      }
+    } else {
+      if (heightFtInput.trim()) {
+        const ft = Number(heightFtInput);
+        const inc = heightInInput.trim() ? Number(heightInInput) : 0;
+        if (Number.isFinite(ft) && Number.isFinite(inc)) {
+          setHeightCmInput(String(feetInchesToCm(ft, inc)));
+        }
+      }
+      if (weightInput.trim()) {
+        const lbs = Number(weightInput);
+        if (Number.isFinite(lbs) && lbs > 0) setWeightInput(String(lbsToKg(lbs)));
+      }
+      if (targetWeightInput.trim()) {
+        const lbs = Number(targetWeightInput);
+        if (Number.isFinite(lbs) && lbs > 0) setTargetWeightInput(String(lbsToKg(lbs)));
+      }
+    }
+    setUnitSystem(nextUnit);
+  };
 
   const toggleStapleFood = (foodId: string) => {
     setStapleFoods((prev) =>
-      prev.includes(foodId) ? prev.filter((item) => item !== foodId) : [...prev, foodId]
+      prev.includes(foodId) ? prev.filter((id) => id !== foodId) : [...prev, foodId]
     );
   };
 
-  const validateStep = (currentStep: number): boolean => {
-    const newErrors: Record<string, string> = { ...errors };
+  const selectedGoalMeta = useMemo(
+    () => GOAL_OPTIONS.find((g) => g.key === goal) || null,
+    [goal]
+  );
 
-    if (currentStep === 1) {
-      const parsedAge = parseInt(age);
-      if (!age || isNaN(parsedAge) || parsedAge < 12 || parsedAge > 100) {
-        newErrors.age = "Age must be between 12 and 100.";
-      } else {
-        delete newErrors.age;
-      }
-      if (!countryRegion.trim()) {
-        newErrors.countryRegion = "Country/Region is required.";
-      } else {
-        delete newErrors.countryRegion;
-      }
+  // Page validation — strictly prevents empty or invalid progression
+  const isPageValid = (pageNum: number): boolean => {
+    if (pageNum === 1) {
+      const usernameOk =
+        !validateUsername(username) &&
+        usernameStatus !== "taken" &&
+        usernameStatus !== "checking" &&
+        usernameStatus !== "invalid";
+      return Boolean(usernameOk && gender && resolvedAge !== null);
     }
-
-    if (currentStep === 3) {
-      const parsedWeight = parseFloat(weight);
-      const parsedTargetWeight = parseFloat(targetWeight);
-      const parsedHeight = parseFloat(height);
-
-      if (!weight || isNaN(parsedWeight) || parsedWeight < 30 || parsedWeight > 250) {
-        newErrors.weight = "Weight must be 30-250 kg.";
-      } else {
-        delete newErrors.weight;
-      }
-      if (!targetWeight || isNaN(parsedTargetWeight) || parsedTargetWeight < 30 || parsedTargetWeight > 250) {
-        newErrors.targetWeight = "Target weight must be 30-250 kg.";
-      } else {
-        delete newErrors.targetWeight;
-      }
-      if (!height || isNaN(parsedHeight) || parsedHeight < 100 || parsedHeight > 250) {
-        newErrors.height = "Height must be 100-250 cm.";
-      } else {
-        delete newErrors.height;
-      }
+    if (pageNum === 2) {
+      return (
+        resolvedHeightCm !== null &&
+        resolvedWeightKg !== null &&
+        resolvedTargetWeightKg !== null
+      );
     }
-
-    if (currentStep === 5) {
-      if (!wakeUpTime.trim()) {
-        newErrors.wakeUpTime = "Wake up time is required.";
-      } else {
-        delete newErrors.wakeUpTime;
-      }
-      if (!bedTime.trim()) {
-        newErrors.bedTime = "Bed time is required.";
-      } else {
-        delete newErrors.bedTime;
-      }
+    if (pageNum === 3) {
+      return Boolean(goal && pace && trainingLocation && availableEquipment);
     }
-
-    setErrors(newErrors);
-    
-    // Check if there are any errors for the fields in this step
-    if (currentStep === 1 && (newErrors.age || newErrors.countryRegion)) return false;
-    if (currentStep === 3 && (newErrors.weight || newErrors.targetWeight || newErrors.height)) return false;
-    if (currentStep === 5 && (newErrors.wakeUpTime || newErrors.bedTime)) return false;
-
-    return true;
+    if (pageNum === 4) {
+      return Boolean(activityLevel && availableDays !== null && workoutExperience);
+    }
+    if (pageNum === 5) {
+      return Boolean(stapleFoods.length >= 1 && mealsPerDay !== null && dietaryPreference);
+    }
+    if (pageNum === 6) {
+      return calculatedTargets !== null;
+    }
+    return false;
   };
 
+  const calculatedTargets = useMemo(() => {
+    if (
+      resolvedWeightKg === null ||
+      resolvedHeightCm === null ||
+      resolvedAge === null ||
+      !gender ||
+      !activityLevel ||
+      !goal ||
+      !pace
+    ) {
+      return null;
+    }
+    return calculateNutritionTargets({
+      weightKg: resolvedWeightKg,
+      heightCm: resolvedHeightCm,
+      age: resolvedAge,
+      dateOfBirth: ageMode === "dob" ? dobInput : undefined,
+      gender,
+      activityLevel,
+      goal,
+      fitnessGoals: selectedGoalMeta?.fitnessGoalLabel,
+      pace,
+      stapleFoods,
+      mealsPerDay: mealsPerDay ?? 3
+    });
+  }, [
+    resolvedWeightKg,
+    resolvedHeightCm,
+    resolvedAge,
+    ageMode,
+    dobInput,
+    gender,
+    activityLevel,
+    goal,
+    pace,
+    selectedGoalMeta,
+    stapleFoods,
+    mealsPerDay
+  ]);
+
   const handleNext = () => {
-    if (validateStep(step)) {
-      if (step < totalSteps) setStep(prev => prev + 1);
+    if (!isPageValid(step)) return;
+    if (step < totalSteps) {
+      setStep((prev) => prev + 1);
     }
   };
 
   const handleBack = () => {
-    if (step > 1) setStep(prev => prev - 1);
+    if (step > 1) {
+      setStep((prev) => prev - 1);
+    }
   };
 
-  const handleSubmit = async () => {
+  const handleFinish = async () => {
+    if (!calculatedTargets || resolvedWeightKg === null || resolvedHeightCm === null || resolvedAge === null || !goal || !pace) {
+      return;
+    }
+    setSubmitError("");
     setSaving(true);
+    const cleanUsername = sanitizeUsernameInput(username).trim();
     try {
       try {
         localStorage.setItem("fit_athlete_fitness_level", workoutExperience.toLowerCase());
@@ -153,879 +435,816 @@ export default function OnboardingWizard() {
         if (user?.uid) {
           localStorage.setItem(`fit_onboarding_completed_${user.uid}`, "true");
         }
-      } catch (e) {}
+      } catch {
+        // Ignore restricted storage mode
+      }
+
       await completeOnboarding({
+        username: cleanUsername,
+        usernameLower: normalizeUsername(cleanUsername),
         gender,
-        age: parseInt(age) || 25,
-        fitnessGoals: fitnessGoals || "Fat Loss & Definition",
-        weight: weight ? parseFloat(weight) : 75,
-        targetWeight: targetWeight ? parseFloat(targetWeight) : undefined,
-        height: height ? parseFloat(height) : 175,
+        age: resolvedAge,
+        dateOfBirth: ageMode === "dob" && dobInput ? dobInput : undefined,
+        weight: resolvedWeightKg,
+        targetWeight: resolvedTargetWeightKg ?? undefined,
+        height: resolvedHeightCm,
+        fitnessGoals: selectedGoalMeta?.fitnessGoalLabel || "Body Recomposition",
+        goalPace: pace,
         activityLevel,
         workoutExperience,
-        fitnessLevel: workoutExperience as any,
+        fitnessLevel: workoutExperience as "Beginner" | "Intermediate" | "Advanced",
+        availableDays: availableDays ?? 4,
+        trainingLocation: (trainingLocation || "Home") as "Home" | "Gym",
         availableEquipment,
+        healthRestrictions: healthRestrictions.trim() || "None",
         dietaryPreference,
-        foodAllergies,
-        healthRestrictions,
-        dailySchedule,
-        wakeUpTime,
-        bedTime,
-        countryRegion,
-        availableDays,
-        trainingLocation,
-        absWorkoutPreference,
-        nutritionProfile: liveNutritionProfile
+        foodAllergies: foodAllergies.trim() || "None",
+        onboardingCompleted: true,
+        onboarded: true,
+        nutritionProfile: calculatedTargets
       });
       replaceView("challenges");
-    } catch (err) {
-      console.warn("Onboarding sync completed with local cache, proceeding to Challenges Hub:", err);
-      replaceView("challenges");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not save your profile right now. Please try again.";
+      setSubmitError(msg);
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleSkipOnboarding = async () => {
-    setSaving(true);
-    try {
-      try {
-        localStorage.setItem("fit_onboarding_completed_any", "true");
-        if (user?.uid) {
-          localStorage.setItem(`fit_onboarding_completed_${user.uid}`, "true");
-        }
-      } catch (e) {}
-      await completeOnboarding({
-        gender,
-        workoutExperience,
-        fitnessLevel: workoutExperience as any,
-        trainingLocation,
-        absWorkoutPreference,
-        nutritionProfile: liveNutritionProfile
-      });
-    } catch (err) {
-      console.warn("Skip onboarding soft save:", err);
-    } finally {
-      setSaving(false);
-      replaceView("challenges");
     }
   };
 
   const progressPercent = (step / totalSteps) * 100;
+  const pageValid = isPageValid(step);
 
   return (
-    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white flex flex-col justify-center items-center px-4 py-8">
-      
-      {/* Container Card */}
-      <div id="onboarding_wizard_container" className="max-w-xl w-full bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-5 sm:p-8 shadow-xl dark:shadow-2xl relative overflow-hidden transition-all duration-300">
-        
-        {/* Background Ambient Glow */}
-        <div id="glow_effects" className="absolute -top-32 -left-32 w-64 h-64 bg-[#E53935]/10 dark:bg-[#E53935]/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-32 -right-32 w-64 h-64 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Progress Header */}
-        <div className="flex flex-wrap justify-between items-center gap-2 mb-6">
+    <div className="min-h-screen bg-transparent text-[#171717] dark:text-white flex flex-col justify-center items-center px-3 sm:px-4 py-6">
+      <div
+        id="onboarding_wizard_container"
+        className="max-w-xl w-full bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-5 sm:p-8 shadow-xl dark:shadow-2xl relative overflow-hidden"
+      >
+        {/* Header & Progress Bar */}
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
           <div className="flex items-center gap-2">
             <Dumbbell className="w-5 h-5 text-[#E53935]" />
-            <span className="text-sm font-black text-[#171717] dark:text-white uppercase font-mono tracking-wider">
-              ALEXFITNESSHUB ONBOARDING
+            <span className="text-xs sm:text-sm font-black text-[#171717] dark:text-white uppercase font-mono tracking-wider">
+              ALEXFITNESSHUB SETUP
             </span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-mono font-bold text-[#8A6D12] dark:text-[#F4D06F]">
-              STEP {step} OF {totalSteps}
-            </span>
-            <button
-              type="button"
-              onClick={handleSkipOnboarding}
-              disabled={saving}
-              className="text-[11px] font-mono font-bold text-[#555555] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white transition-colors uppercase tracking-wider underline cursor-pointer disabled:opacity-50 py-1"
-            >
-              Skip to Dashboard
-            </button>
-          </div>
+          <span className="text-xs font-mono font-bold text-[#8A6D12] dark:text-[#F4D06F]">
+            STEP {step} OF {totalSteps}
+          </span>
         </div>
 
-        {/* Progress bar */}
-        <div className="w-full h-1.5 bg-[#EAEAEA] dark:bg-[#18181D] rounded-full mb-8 overflow-hidden">
-          <div 
-            className="h-full bg-gradient-to-r from-[#E53935] to-[#D4AF37] rounded-full transition-all duration-300" 
+        <div className="w-full h-1.5 bg-[#EAEAEA] dark:bg-[#18181D] rounded-full mb-6 overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-r from-[#E53935] to-[#D4AF37] rounded-full transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
 
-        {/* Step Contents */}
-        <div className="min-h-[340px] flex flex-col justify-center">
-          
-          {/* STEP 1: GENDER, AGE, REGION, SCHEDULE */}
+        {/* Step Body */}
+        <div className="min-h-[340px]">
+          {/* PAGE 1: USERNAME, GENDER, AGE OR DOB */}
           {step === 1 && (
-            <div id="onboarding_step_1" className="space-y-5 animate-fade-in text-left">
-              <div className="space-y-2">
-                {user && (
-                  <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E53935]">
-                    Welcome, {formatAthleteHandle(user)}
-                  </p>
-                )}
-                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
-                  <User className="w-5 h-5 text-[#E53935]" /> Tell Us About Yourself
-                </h2>
-                <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed">
-                  We collect this basic biochemical info to customize your baseline resting energy budgets and regional food plans.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Gender</label>
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value)}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white focus:ring-1 focus:ring-[#E53935] focus:outline-none font-bold"
-                    >
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Non-Binary">Non-Binary</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label htmlFor="onboarding-age-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Age (years)</label>
-                    <div className="relative">
-                      <input
-                        id="onboarding-age-input"
-                        type="number"
-                        min="12"
-                        max="100"
-                        value={age}
-                        onChange={(e) => {
-                          setAge(e.target.value);
-                          const parsed = parseInt(e.target.value);
-                          if (!e.target.value || isNaN(parsed) || parsed < 12 || parsed > 100) {
-                            setErrors(prev => ({ ...prev, age: "Age must be between 12 and 100." }));
-                          } else {
-                            setErrors(prev => {
-                              const copy = { ...prev };
-                              delete copy.age;
-                              return copy;
-                            });
-                          }
-                        }}
-                        aria-invalid={!!errors.age}
-                        aria-describedby={errors.age ? "onboarding-age-error" : undefined}
-                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
-                          errors.age
-                            ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
-                            : age && parseInt(age) >= 12 && parseInt(age) <= 100
-                            ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
-                        }`}
-                        placeholder="25"
-                      />
-                      {age && parseInt(age) >= 12 && parseInt(age) <= 100 && !errors.age && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                      )}
-                    </div>
-                    {errors.age && (
-                      <p id="onboarding-age-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.age}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-                  <div>
-                    <label htmlFor="onboarding-country-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Country / Region</label>
-                    <div className="relative">
-                      <input
-                        id="onboarding-country-input"
-                        type="text"
-                        value={countryRegion}
-                        onChange={(e) => {
-                          setCountryRegion(e.target.value);
-                          if (!e.target.value.trim()) {
-                            setErrors(prev => ({ ...prev, countryRegion: "Country/Region is required." }));
-                          } else {
-                            setErrors(prev => {
-                              const copy = { ...prev };
-                              delete copy.countryRegion;
-                              return copy;
-                            });
-                          }
-                        }}
-                        aria-invalid={!!errors.countryRegion}
-                        aria-describedby={errors.countryRegion ? "onboarding-country-error" : undefined}
-                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-bold focus:outline-none transition ${
-                          errors.countryRegion
-                            ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
-                            : countryRegion.trim()
-                            ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
-                        }`}
-                        placeholder="Nigeria"
-                      />
-                      {countryRegion.trim() && !errors.countryRegion && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                      )}
-                    </div>
-                    {errors.countryRegion && (
-                      <p id="onboarding-country-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.countryRegion}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2">Daily Work Schedule</label>
-                    <select
-                      value={dailySchedule}
-                      onChange={(e) => setDailySchedule(e.target.value)}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:ring-1 focus:ring-[#E53935] focus:outline-none"
-                    >
-                      <option value="Desk Job">Desk Job (Sedentary)</option>
-                      <option value="Active Job">Active Job (On Feet)</option>
-                      <option value="Heavy Labor">Heavy Labor (Severe Strain)</option>
-                      <option value="Shift Work">Shift Work / Student</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: STAGE-GOALS & OBJECTIVES */}
-          {step === 2 && (
-            <div id="onboarding_step_2" className="space-y-4 animate-fade-in text-left">
+            <div id="onboarding_step_1" className="space-y-5 text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
-                  <Target className="w-5 h-5 text-[#E53935]" /> Select Your Core Objective
+                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <User className="w-5 h-5 text-[#E53935]" /> Athlete Identity &amp; Age
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Choose from our list of supported goal models. Weekly routines are engineered around this target.
+                  Pick your handle and baseline info so we can calculate your true daily energy needs.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-                {[
-                  { tag: "Fat Loss", label: "Fat Loss", desc: "Aggressive calorie deficits and high cardio prioritization." },
-                  { tag: "Weight Loss", label: "Weight Loss", desc: "Safe, progressive drop in scale metrics." },
-                  { tag: "Weight Gain", label: "Weight Gain", desc: "Calorie surplus focusing on size and skeletal force." },
-                  { tag: "Muscle Gain", label: "Muscle Gain", desc: "For hypertrophic focus on targeted muscular tissues." },
-                  { tag: "Lean Muscle Building", label: "Lean Muscle Building", desc: "Clean bulking protocols to minimize fat accumulation." },
-                  { tag: "Body Recomposition", label: "Body Recomposition", desc: "Simultaneous fat reduction and muscle amplification." },
-                  { tag: "Strength Building", label: "Strength Building", desc: "High intensity compound sets & long rest frames." },
-                  { tag: "Endurance Improvement", label: "Endurance Improvement", desc: "Cardiovascular thresholds, lactate threshold expansion." },
-                  { tag: "General Fitness", label: "General Fitness", desc: "Consistent general physical health and heart safety." }
-                ].map(item => (
-                  <button
-                    key={item.tag}
-                    type="button"
-                    onClick={() => setFitnessGoals(item.tag)}
-                    className={`min-h-[48px] p-2.5 text-left rounded-xl border transition-all text-xs cursor-pointer ${
-                      fitnessGoals === item.tag
-                        ? "border-[#E53935] bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#171717] dark:text-white font-extrabold"
-                        : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 hover:border-[#D4D4D4] dark:hover:border-neutral-700"
+              {/* Username */}
+              <div>
+                <label
+                  htmlFor="onboarding-username-input"
+                  className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5"
+                >
+                  Username (Unique Handle)
+                </label>
+                <div className="relative">
+                  <AtSign className="w-4 h-4 text-[#E53935] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="onboarding-username-input"
+                    type="text"
+                    value={username}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    maxLength={20}
+                    placeholder="e.g. alex_lifts"
+                    onChange={(e) => setUsername(sanitizeUsernameInput(e.target.value))}
+                    className={`w-full min-h-[44px] pl-9 pr-3 rounded-xl text-sm font-semibold bg-[#F7F7F7] dark:bg-[#18181D] border focus:outline-none ${
+                      usernameStatus === "taken" || usernameStatus === "invalid"
+                        ? "border-rose-500"
+                        : usernameStatus === "available"
+                          ? "border-emerald-500/80"
+                          : "border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935]"
+                    }`}
+                  />
+                </div>
+                {usernameMessage && (
+                  <p
+                    className={`mt-1 text-[11px] font-semibold ${
+                      usernameStatus === "taken" || usernameStatus === "invalid"
+                        ? "text-rose-500"
+                        : usernameStatus === "checking"
+                          ? "text-neutral-400"
+                          : "text-emerald-500"
                     }`}
                   >
-                    <div className="font-bold">{item.label}</div>
-                    <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5 leading-snug">{item.desc}</div>
+                    {usernameMessage}
+                  </p>
+                )}
+              </div>
+
+              {/* Gender */}
+              <div>
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                  Biological Sex / Gender
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["Male", "Female", "Non-Binary"] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setGender(opt)}
+                      className={`min-h-[44px] rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        gender === opt
+                          ? "bg-[#E53935] text-white border-[#E53935]"
+                          : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Age or DOB */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
+                    {ageMode === "age" ? "Age (12–100 years)" : "Date of Birth"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setAgeMode((prev) => (prev === "age" ? "dob" : "age"))}
+                    className="text-[11px] font-bold text-[#E53935] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    {ageMode === "age" ? "Use Date of Birth instead" : "Enter Age directly"}
                   </button>
-                ))}
+                </div>
+
+                {ageMode === "age" ? (
+                  <input
+                    id="onboarding-age-input"
+                    type="number"
+                    inputMode="numeric"
+                    min={12}
+                    max={100}
+                    value={ageInput}
+                    placeholder="Enter your age (e.g. 28)"
+                    onChange={(e) => setAgeInput(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl text-sm font-mono bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  />
+                ) : (
+                  <div className="space-y-1.5">
+                    <input
+                      id="onboarding-dob-input"
+                      type="date"
+                      value={dobInput}
+                      onChange={(e) => setDobInput(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 rounded-xl text-sm font-mono bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                    />
+                    {dobInput && (
+                      <p
+                        className={`text-[11px] font-semibold ${
+                          resolvedAge !== null ? "text-emerald-500" : "text-rose-500"
+                        }`}
+                      >
+                        {resolvedAge !== null
+                          ? `Calculated age: ${resolvedAge} years`
+                          : "Please select a valid birth date (ages 12–100)."}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
 
-          {/* STEP 3: METRIC ANTHROPOMETRY */}
-          {step === 3 && (
-            <div id="onboarding_step_3" className="space-y-5 animate-fade-in text-left">
-              <div className="space-y-1">
-                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
-                  <Scale className="w-5 h-5 text-[#E53935]" /> Body Metrics Definition
-                </h2>
-                <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  We use weight and heights to establish metabolic coefficients and targets.
-                </p>
+          {/* PAGE 2: MEASUREMENTS (METRIC OR IMPERIAL) */}
+          {step === 2 && (
+            <div id="onboarding_step_2" className="space-y-5 text-left">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <Scale className="w-5 h-5 text-[#E53935]" /> Body Measurements
+                  </h2>
+                  <p className="text-xs text-[#555555] dark:text-neutral-400">
+                    Enter your actual height and weights. Zero numbers are pre-filled.
+                  </p>
+                </div>
+
+                <div className="inline-flex p-1 rounded-xl bg-[#F0F0F0] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800">
+                  <button
+                    type="button"
+                    onClick={() => handleUnitSwitch("metric")}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      unitSystem === "metric"
+                        ? "bg-[#E53935] text-white"
+                        : "text-[#555555] dark:text-neutral-400"
+                    }`}
+                  >
+                    cm / kg
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUnitSwitch("imperial")}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      unitSystem === "imperial"
+                        ? "bg-[#E53935] text-white"
+                        : "text-[#555555] dark:text-neutral-400"
+                    }`}
+                  >
+                    ft+in / lbs
+                  </button>
+                </div>
               </div>
 
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="onboarding-weight-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                      <Scale className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Weight (KG)
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="onboarding-weight-input"
-                        type="number"
-                        step="0.1"
-                        value={weight}
-                        onChange={(e) => {
-                          setWeight(e.target.value);
-                          const parsed = parseFloat(e.target.value);
-                          if (!e.target.value || isNaN(parsed) || parsed < 30 || parsed > 250) {
-                            setErrors(prev => ({ ...prev, weight: "Weight must be 30-250 kg." }));
-                          } else {
-                            setErrors(prev => {
-                              const copy = { ...prev };
-                              delete copy.weight;
-                              return copy;
-                            });
-                          }
-                        }}
-                        aria-invalid={!!errors.weight}
-                        aria-describedby={errors.weight ? "onboarding-weight-error" : undefined}
-                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
-                          errors.weight
-                            ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
-                            : weight && parseFloat(weight) >= 30 && parseFloat(weight) <= 250
-                            ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
-                        }`}
-                      />
-                      {weight && parseFloat(weight) >= 30 && parseFloat(weight) <= 250 && !errors.weight && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                      )}
-                    </div>
-                    {errors.weight && (
-                      <p id="onboarding-weight-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.weight}</p>
-                    )}
+              {/* Height */}
+              <div>
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                  <Ruler className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  {unitSystem === "metric" ? "Height (120–230 cm)" : "Height (Feet & Inches)"}
+                </label>
+                {unitSystem === "metric" ? (
+                  <input
+                    id="onboarding-height-input"
+                    type="number"
+                    inputMode="decimal"
+                    min={120}
+                    max={230}
+                    value={heightCmInput}
+                    placeholder="e.g. 176"
+                    onChange={(e) => setHeightCmInput(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl text-sm font-mono bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={3}
+                      max={7}
+                      value={heightFtInput}
+                      placeholder="Feet (e.g. 5)"
+                      onChange={(e) => setHeightFtInput(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 rounded-xl text-sm font-mono bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={11}
+                      value={heightInInput}
+                      placeholder="Inches (0–11)"
+                      onChange={(e) => setHeightInInput(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 rounded-xl text-sm font-mono bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                    />
                   </div>
+                )}
+                {(heightCmInput || heightFtInput) && resolvedHeightCm === null && (
+                  <p className="mt-1 text-[11px] text-rose-500 font-semibold">
+                    Height must be between 120 cm and 230 cm (3&apos;11&quot; – 7&apos;6&quot;).
+                  </p>
+                )}
+              </div>
 
-                  <div>
-                    <label htmlFor="onboarding-target-weight-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                      <Target className="w-3.5 h-3.5 text-[#E53935]" /> Target Weight (KG)
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="onboarding-target-weight-input"
-                        type="number"
-                        step="0.1"
-                        value={targetWeight}
-                        onChange={(e) => {
-                          setTargetWeight(e.target.value);
-                          const parsed = parseFloat(e.target.value);
-                          if (!e.target.value || isNaN(parsed) || parsed < 30 || parsed > 250) {
-                            setErrors(prev => ({ ...prev, targetWeight: "Target weight must be 30-250 kg." }));
-                          } else {
-                            setErrors(prev => {
-                              const copy = { ...prev };
-                              delete copy.targetWeight;
-                              return copy;
-                            });
-                          }
-                        }}
-                        aria-invalid={!!errors.targetWeight}
-                        aria-describedby={errors.targetWeight ? "onboarding-target-weight-error" : undefined}
-                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
-                          errors.targetWeight
-                            ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
-                            : targetWeight && parseFloat(targetWeight) >= 30 && parseFloat(targetWeight) <= 250
-                            ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
-                        }`}
-                      />
-                      {targetWeight && parseFloat(targetWeight) >= 30 && parseFloat(targetWeight) <= 250 && !errors.targetWeight && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                      )}
-                    </div>
-                    {errors.targetWeight && (
-                      <p id="onboarding-target-weight-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.targetWeight}</p>
-                    )}
-                  </div>
+              {/* Current & Target Weight */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="onboarding-weight-input"
+                    className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5"
+                  >
+                    Current Weight ({unitSystem === "metric" ? "30–250 kg" : "66–551 lbs"})
+                  </label>
+                  <input
+                    id="onboarding-weight-input"
+                    type="number"
+                    step="0.1"
+                    inputMode="decimal"
+                    value={weightInput}
+                    placeholder={unitSystem === "metric" ? "e.g. 82" : "e.g. 180"}
+                    onChange={(e) => setWeightInput(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl text-sm font-mono bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  />
+                  {weightInput && resolvedWeightKg === null && (
+                    <p className="mt-1 text-[11px] text-rose-500 font-semibold">
+                      Must equal 30–250 kg.
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label htmlFor="onboarding-height-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-2 flex items-center gap-1">
-                    <Ruler className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Standing Height (CM)
+                  <label
+                    htmlFor="onboarding-target-weight-input"
+                    className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5"
+                  >
+                    Target Weight ({unitSystem === "metric" ? "kg" : "lbs"})
                   </label>
-                  <div className="relative">
-                    <input
-                      id="onboarding-height-input"
-                      type="number"
-                      value={height}
-                      onChange={(e) => {
-                        setHeight(e.target.value);
-                        const parsed = parseFloat(e.target.value);
-                        if (!e.target.value || isNaN(parsed) || parsed < 100 || parsed > 250) {
-                          setErrors(prev => ({ ...prev, height: "Height must be 100-250 cm." }));
-                        } else {
-                          setErrors(prev => {
-                            const copy = { ...prev };
-                            delete copy.height;
-                            return copy;
-                          });
-                        }
-                      }}
-                      aria-invalid={!!errors.height}
-                      aria-describedby={errors.height ? "onboarding-height-error" : undefined}
-                      className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
-                        errors.height
-                          ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
-                          : height && parseFloat(height) >= 100 && parseFloat(height) <= 250
-                          ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                          : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
-                      }`}
-                    />
-                    {height && parseFloat(height) >= 100 && parseFloat(height) <= 250 && !errors.height && (
-                      <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                    )}
-                  </div>
-                  {errors.height && (
-                    <p id="onboarding-height-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.height}</p>
+                  <input
+                    id="onboarding-target-weight-input"
+                    type="number"
+                    step="0.1"
+                    inputMode="decimal"
+                    value={targetWeightInput}
+                    placeholder={unitSystem === "metric" ? "e.g. 74" : "e.g. 163"}
+                    onChange={(e) => setTargetWeightInput(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl text-sm font-mono bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  />
+                  {targetWeightInput && resolvedTargetWeightKg === null && (
+                    <p className="mt-1 text-[11px] text-rose-500 font-semibold">
+                      Must equal 30–250 kg.
+                    </p>
                   )}
                 </div>
               </div>
             </div>
           )}
 
-          {/* STEP 4: EXPERIENCE, GEAR & INJURIES */}
-          {step === 4 && (
-            <div id="onboarding_step_4" className="space-y-4 animate-fade-in text-left">
+          {/* PAGE 3: GOAL, PACE & TRAINING GEAR */}
+          {step === 3 && (
+            <div id="onboarding_step_3" className="space-y-4 text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
-                  <Compass className="w-5 h-5 text-[#E53935]" /> Training & Restrictions Setup
+                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <Target className="w-5 h-5 text-[#E53935]" /> Goal, Pace &amp; Setup
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Tailors physical lift mechanics block according to available equipment and health triggers.
+                  Sets your calorie deficit/surplus and matches routines to your training environment.
                 </p>
               </div>
 
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Experience Level</label>
-                    <select
-                      value={workoutExperience}
-                      onChange={(e) => setWorkoutExperience(e.target.value)}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
+              {/* Goal */}
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
+                  Primary Goal
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {GOAL_OPTIONS.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setGoal(item.key)}
+                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                        goal === item.key
+                          ? "border-[#E53935] bg-[#E53935]/12 text-[#171717] dark:text-white ring-1 ring-[#E53935]"
+                          : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300"
+                      }`}
                     >
-                      <option value="Beginner">Beginner (&lt; 1 Year)</option>
-                      <option value="Intermediate">Intermediate (1-3 Years)</option>
-                      <option value="Advanced">Advanced (3+ Years)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Available Equipment</label>
-                    <select
-                      value={availableEquipment}
-                      onChange={(e) => setAvailableEquipment(e.target.value)}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
-                    >
-                      <option value="Full Gym">Full Loaded Gym (Barbell, Cables, Lats)</option>
-                      <option value="Dumbbells Only">Dumbbells & Bench Only</option>
-                      <option value="Resistance Bands">Resistance Bands Only</option>
-                      <option value="Bodyweight Only">Bodyweight Only / Calisthenics</option>
-                    </select>
-                  </div>
+                      <div className="text-xs font-black">{item.title}</div>
+                      <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5 leading-snug">
+                        {item.subtitle}
+                      </div>
+                    </button>
+                  ))}
                 </div>
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Training Location</label>
-                    <select
-                      value={trainingLocation}
-                      // @ts-ignore
-                      onChange={(e) => setTrainingLocation(e.target.value)}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
-                    >
-                      <option value="Gym">Gym</option>
-                      <option value="Home">Home Space</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Available Sessions</label>
-                    <select
-                      value={availableDays}
-                      onChange={(e) => setAvailableDays(Number(e.target.value))}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
-                    >
-                      <option value="2">2 Days per Week</option>
-                      <option value="3">3 Days per Week</option>
-                      <option value="4">4 Days per Week</option>
-                      <option value="5">5 Days per Week</option>
-                      <option value="6">6 Days per Week</option>
-                    </select>
-                  </div>
+              {/* Pace */}
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
+                  Target Pace
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {PACE_OPTIONS.map((p) => {
+                    const hint =
+                      goal === "gain"
+                        ? p.gainHint
+                        : goal === "maintain"
+                          ? p.maintainHint
+                          : p.loseHint;
+                    return (
+                      <button
+                        key={p.key}
+                        type="button"
+                        onClick={() => setPace(p.key)}
+                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                          pace === p.key
+                            ? "border-[#E53935] bg-[#E53935]/12 ring-1 ring-[#E53935]"
+                            : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D]"
+                        }`}
+                      >
+                        <div className="text-xs font-black">{p.label}</div>
+                        <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5">
+                          {hint}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
 
+              {/* Location & Equipment */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="block text-[10px] font-black hover:text-rose-500 transition text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                    <ShieldAlert className="w-3.5 h-3.5 text-[#E53935]" /> Health Restrictions & Injuries
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Training Location
                   </label>
-                  <input
-                    type="text"
-                    value={healthRestrictions}
-                    onChange={(e) => setHealthRestrictions(e.target.value)}
-                    className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] focus:outline-none"
-                    placeholder="None, Knee pain, Shoulder injury, Asthma, lower back pain..."
-                  />
-                </div>
-
-                {/* Abdominal & Core Training Strategy */}
-                <div className="pt-2 border-t border-[#E5E5E5] dark:border-neutral-800">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-[10px] font-black text-[#333333] dark:text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <Target className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" />
-                      Abdominal & Core Workout Strategy
-                    </label>
-                    <span className="text-[9px] font-mono text-[#8A6D12] dark:text-[#F4D06F] font-bold bg-[#D4AF37]/15 px-2 py-0.5 rounded-md border border-[#D4AF37]/30">
-                      Personalized Schedule
-                    </span>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {[
-                      {
-                        id: "dedicated_day",
-                        label: "Specific Abs Day",
-                        desc: "Dedicated weekly day focused purely on six-pack & core compression",
-                        tag: "Isolated Day"
-                      },
-                      {
-                        id: "cardio_abs",
-                        label: "Cardio & Abs Together",
-                        desc: "Cardio stamina & high-density abdominal circuit in the same workout",
-                        tag: "Cardio Combo"
-                      },
-                      {
-                        id: "leg_day",
-                        label: "Leg Days + Abs Finisher",
-                        desc: "On leg days, complete core stabilization & abs drills as a post-leg finisher",
-                        tag: "Legs + Abs"
-                      },
-                      {
-                        id: "smart_adaptive",
-                        label: "Smart Adaptive (Auto)",
-                        desc: "Dynamically adjusted according to your primary goal & body biometrics",
-                        tag: "Recommended"
-                      }
-                    ].map(opt => {
-                      const isSelected = absWorkoutPreference === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setAbsWorkoutPreference(opt.id as any)}
-                          className={`min-h-[48px] p-2.5 text-left rounded-xl border transition-all text-xs cursor-pointer flex flex-col justify-between ${
-                            isSelected
-                              ? "border-[#E53935] bg-[#E53935]/10 dark:bg-[#E53935]/15 text-[#171717] dark:text-white shadow-2xs font-extrabold ring-1 ring-[#E53935]"
-                              : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 hover:border-[#D4D4D4] dark:hover:border-neutral-700"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1 mb-1">
-                            <span className="font-bold text-[11px]">{opt.label}</span>
-                            <span className={`text-[8px] font-mono px-1.5 py-0.5 rounded-md ${
-                              isSelected ? "bg-[#E53935] text-white font-bold" : "bg-white dark:bg-[#121216] text-[#555555] dark:text-neutral-400 border border-[#E5E5E5] dark:border-neutral-800 font-semibold"
-                            }`}>
-                              {opt.tag}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-[#555555] dark:text-neutral-400 leading-snug">{opt.desc}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 5: DIET PREFERENCE, ALLERGIES, WAKE UP & BED TIMES */}
-          {step === 5 && (
-            <div id="onboarding_step_5" className="space-y-4 animate-fade-in text-left">
-              <div className="space-y-1">
-                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
-                  <Heart className="w-5 h-5 text-[#E53935]" /> Nutrition & Circadian Schedule
-                </h2>
-                <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Defines food schedules, sleep targets, and allergen blocks.
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Dietary Preference</label>
-                    <select
-                      value={dietaryPreference}
-                      onChange={(e) => setDietaryPreference(e.target.value)}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
-                    >
-                      <option value="Nigerian/African">Nigerian & African</option>
-                      <option value="Standard Mixed">International / Standard</option>
-                      <option value="Keto">Keto (Low-Carb High-Fat)</option>
-                      <option value="Vegan">Vegan (Plant-based)</option>
-                      <option value="Vegetarian">Vegetarian (Egg/Dairy OK)</option>
-                      <option value="High Protein">High Protein / Hypertrophy</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">Food Allergies</label>
-                    <input
-                      type="text"
-                      value={foodAllergies}
-                      onChange={(e) => setFoodAllergies(e.target.value)}
-                      className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:ring-1 focus:ring-[#E53935] focus:outline-none"
-                      placeholder="None, Nuts, Lactose, Gluten..."
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="onboarding-wakeup-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Average Wake Up Time
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="onboarding-wakeup-input"
-                        type="text"
-                        value={wakeUpTime}
-                        onChange={(e) => {
-                          setWakeUpTime(e.target.value);
-                          if (!e.target.value.trim()) {
-                            setErrors(prev => ({ ...prev, wakeUpTime: "Wake up time is required." }));
-                          } else {
-                            setErrors(prev => {
-                              const copy = { ...prev };
-                              delete copy.wakeUpTime;
-                              return copy;
-                            });
-                          }
-                        }}
-                        aria-invalid={!!errors.wakeUpTime}
-                        aria-describedby={errors.wakeUpTime ? "onboarding-wakeup-error" : undefined}
-                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
-                          errors.wakeUpTime
-                            ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
-                            : wakeUpTime.trim()
-                            ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["Home", "Gym"] as const).map((loc) => (
+                      <button
+                        key={loc}
+                        type="button"
+                        onClick={() => setTrainingLocation(loc)}
+                        className={`min-h-[42px] rounded-xl text-xs font-bold border cursor-pointer ${
+                          trainingLocation === loc
+                            ? "bg-[#E53935] text-white border-[#E53935]"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] border-[#D4D4D4] dark:border-neutral-800"
                         }`}
-                        placeholder="06:00 AM"
-                      />
-                      {wakeUpTime.trim() && !errors.wakeUpTime && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                      )}
-                    </div>
-                    {errors.wakeUpTime && (
-                      <p id="onboarding-wakeup-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.wakeUpTime}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label htmlFor="onboarding-bedtime-input" className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#8A6D12] dark:text-[#D4AF37]" /> Average Bed Time
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="onboarding-bedtime-input"
-                        type="text"
-                        value={bedTime}
-                        onChange={(e) => {
-                          setBedTime(e.target.value);
-                          if (!e.target.value.trim()) {
-                            setErrors(prev => ({ ...prev, bedTime: "Bed time is required." }));
-                          } else {
-                            setErrors(prev => {
-                              const copy = { ...prev };
-                              delete copy.bedTime;
-                              return copy;
-                            });
-                          }
-                        }}
-                        aria-invalid={!!errors.bedTime}
-                        aria-describedby={errors.bedTime ? "onboarding-bedtime-error" : undefined}
-                        className={`w-full min-h-[44px] p-2.5 pr-8 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border text-[#171717] dark:text-white font-mono focus:outline-none transition ${
-                          errors.bedTime
-                            ? "border-rose-500 focus:ring-1 focus:ring-rose-500"
-                            : bedTime.trim()
-                            ? "border-emerald-500/70 focus:ring-1 focus:ring-emerald-500"
-                            : "border-[#D4D4D4] dark:border-neutral-800 focus:ring-1 focus:ring-[#E53935]"
-                        }`}
-                        placeholder="10:00 PM"
-                      />
-                      {bedTime.trim() && !errors.bedTime && (
-                        <span className="absolute inset-y-0 right-3 flex items-center text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                      )}
-                    </div>
-                    {errors.bedTime && (
-                      <p id="onboarding-bedtime-error" className="mt-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold" aria-live="polite">{errors.bedTime}</p>
-                    )}
+                      >
+                        {loc}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">Consistency Activity Target Level</label>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Equipment
+                  </label>
                   <select
-                    value={activityLevel}
-                    onChange={(e) => setActivityLevel(e.target.value)}
-                    className="w-full min-h-[44px] p-2.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[#171717] dark:text-white font-bold focus:outline-none focus:border-[#E53935]"
+                    value={availableEquipment}
+                    onChange={(e) => setAvailableEquipment(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
                   >
-                    <option value="Sedentary">Sedentary (desk job, minimal walk)</option>
-                    <option value="Lightly Active">Lightly Active (active errands, 5k steps)</option>
-                    <option value="Moderately Active">Moderately Active (exercises 3-4x weekly, 8k steps)</option>
-                    <option value="Very Active">Very Active (heavy drills 5x weekly, 12k steps)</option>
-                    <option value="Super Active">Super Active (Professional Athlete physical load)</option>
+                    <option value="">Select equipment...</option>
+                    {EQUIPMENT_OPTIONS.map((eq) => (
+                      <option key={eq.value} value={eq.value}>
+                        {eq.label} ({eq.desc})
+                      </option>
+                    ))}
                   </select>
                 </div>
-
-                {/* Natural Whole Foods Calibration */}
-                <div className="pt-2 border-t border-[#E5E5E5] dark:border-neutral-800 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="block text-[10px] font-black text-[#333333] dark:text-neutral-300 uppercase tracking-wider">
-                      Which natural foods do you eat most?
-                    </label>
-                    <span className="text-[10px] font-mono text-neutral-400">
-                      {stapleFoods.length} selected
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {NATURAL_STAPLE_FOODS.map((food) => {
-                      const active = stapleFoods.includes(food.id);
-                      return (
-                        <button
-                          key={food.id}
-                          type="button"
-                          onClick={() => toggleStapleFood(food.id)}
-                          className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                            active
-                              ? "bg-[#E53935] text-white border-[#E53935]"
-                              : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#444444] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800 hover:border-[#E53935]/50"
-                          }`}
-                        >
-                          {food.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
-                      Meals Per Day
-                    </label>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {[2, 3, 4, 5].map((count) => (
-                        <button
-                          key={count}
-                          type="button"
-                          onClick={() => setMealsPerDay(count)}
-                          className={`min-h-[40px] rounded-xl text-xs font-black border cursor-pointer ${
-                            mealsPerDay === count
-                              ? "bg-[#E53935] text-white border-[#E53935]"
-                              : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
-                          }`}
-                        >
-                          {count}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
-                      Calorie Focus
-                    </label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {([
-                        { id: "lose", label: "Lose" },
-                        { id: "maintain", label: "Maintain" },
-                        { id: "gain", label: "Gain" }
-                      ] as const).map((g) => {
-                        const active = liveNutritionProfile.goal === g.id;
-                        return (
-                          <button
-                            key={g.id}
-                            type="button"
-                            onClick={() => setNutritionGoalOverride(g.id)}
-                            className={`min-h-[40px] rounded-xl text-[11px] font-black border cursor-pointer ${
-                              active
-                                ? "bg-[#E53935] text-white border-[#E53935]"
-                                : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
-                            }`}
-                          >
-                            {g.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live Calorie, Macro & Hydration Goal Preview */}
-                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                  <div>
-                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
-                      Daily Target
-                    </span>
-                    <span className="text-sm font-black font-mono text-[#E53935]">
-                      {liveNutritionProfile.calorieTarget} kcal
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
-                      Protein
-                    </span>
-                    <span className="text-sm font-black font-mono">
-                      {liveNutritionProfile.proteinTargetG}g
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
-                      Carbs / Fat
-                    </span>
-                    <span className="text-xs font-black font-mono">
-                      {liveNutritionProfile.carbsTargetG}g / {liveNutritionProfile.fatTargetG}g
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[9px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
-                      Water Goal
-                    </span>
-                    <span className="text-xs font-black font-mono text-sky-500">
-                      {liveNutritionProfile.waterTargetGlasses} glasses
-                    </span>
-                  </div>
-                </div>
               </div>
             </div>
           )}
 
-          {/* STEP 6: AI-PLAN GENERATION COMMENCEMENT */}
-          {step === 6 && (
-            <div id="onboarding_step_6" className="space-y-5 animate-fade-in text-left">
+          {/* PAGE 4: ACTIVITY LEVEL, SCHEDULE & EXPERIENCE */}
+          {step === 4 && (
+            <div id="onboarding_step_4" className="space-y-4 text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-[#8A6D12] dark:text-[#D4AF37]" /> Assemble Smart Coach Model
+                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-[#E53935]" /> Activity &amp; Training Rhythm
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Ready to trigger our server-side engine to construct your customized daily plans, water scheduler and athletic routines!
+                  Determines your TDEE multiplier and weekly workout workload.
                 </p>
               </div>
 
-              <div id="summary_metrics_box" className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-2.5 text-xs">
-                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">FITNESS TARGET:</span><strong className="text-[#8A6D12] dark:text-[#F4D06F] uppercase font-black text-right">{fitnessGoals}</strong></div>
-                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">BIOMETRICS:</span><strong className="text-[#171717] dark:text-white text-right">{weight} KG &bull; {height} CM (Target: {targetWeight} KG)</strong></div>
-                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">EQUIPMENT & SPACE:</span><strong className="text-[#171717] dark:text-white text-right">{availableEquipment} ({trainingLocation})</strong></div>
-                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">DAILY NUTRITION:</span><strong className="text-[#E53935] font-mono text-right">{liveNutritionProfile.calorieTarget} kcal · P {liveNutritionProfile.proteinTargetG}g · {liveNutritionProfile.waterTargetGlasses} glasses</strong></div>
-                <div className="flex justify-between gap-2 border-b border-[#E5E5E5] dark:border-neutral-800 pb-1.5"><span className="text-[#555555] dark:text-neutral-400 font-mono">STAPLE FOODS ({mealsPerDay} MEALS/DAY):</span><strong className="text-[#171717] dark:text-white text-right capitalize">{stapleFoods.slice(0, 5).join(", ")}{stapleFoods.length > 5 ? ` +${stapleFoods.length - 5}` : ""}</strong></div>
-                <div className="flex justify-between gap-2"><span className="text-[#555555] dark:text-neutral-400 font-mono">DAILY REST FRAME:</span><strong className="text-[#E53935] font-mono text-right">{wakeUpTime} - {bedTime}</strong></div>
+              <div className="space-y-2">
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
+                  Daily Activity Level
+                </label>
+                <div className="space-y-1.5">
+                  {ACTIVITY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setActivityLevel(opt.key)}
+                      className={`w-full p-2.5 rounded-xl border text-left transition flex items-center justify-between gap-2 cursor-pointer ${
+                        activityLevel === opt.key
+                          ? "border-[#E53935] bg-[#E53935]/12 ring-1 ring-[#E53935]"
+                          : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-black">{opt.label}</div>
+                        <div className="text-[11px] text-[#555555] dark:text-neutral-400 truncate">
+                          {opt.description}
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-white/80 dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shrink-0">
+                        ×{opt.multiplier}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Workouts Per Week
+                  </label>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[2, 3, 4, 5, 6].map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => setAvailableDays(days)}
+                        className={`min-h-[40px] rounded-xl text-xs font-black border cursor-pointer ${
+                          availableDays === days
+                            ? "bg-[#E53935] text-white border-[#E53935]"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] border-[#D4D4D4] dark:border-neutral-800"
+                        }`}
+                      >
+                        {days}d
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Experience Level
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {EXPERIENCE_OPTIONS.map((exp) => (
+                      <button
+                        key={exp.value}
+                        type="button"
+                        onClick={() => setWorkoutExperience(exp.value)}
+                        className={`min-h-[40px] px-1.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
+                          workoutExperience === exp.value
+                            ? "bg-[#E53935] text-white border-[#E53935]"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] border-[#D4D4D4] dark:border-neutral-800"
+                        }`}
+                      >
+                        {exp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                  Injuries or Movement Limits (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={healthRestrictions}
+                  onChange={(e) => setHealthRestrictions(e.target.value)}
+                  placeholder="Optional — e.g. knee sensitivity, shoulder mobility"
+                  className="w-full min-h-[42px] px-3.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                />
               </div>
             </div>
           )}
 
+          {/* PAGE 5: STAPLE FOODS, MEALS/DAY & DIET PREFERENCE */}
+          {step === 5 && (
+            <div id="onboarding_step_5" className="space-y-4 text-left">
+              <div className="space-y-1">
+                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <Heart className="w-5 h-5 text-[#E53935]" /> Foods &amp; Meal Pattern
+                </h2>
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
+                  Pick the natural whole foods you eat regularly and how many meals you prefer daily.
+                </p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
+                    Favorite Staple Foods (Pick at least 1)
+                  </label>
+                  <span className="text-[11px] font-mono font-bold text-[#E53935]">
+                    {stapleFoods.length} selected
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {NATURAL_STAPLE_FOODS.map((food) => {
+                    const active = stapleFoods.includes(food.id);
+                    return (
+                      <button
+                        key={food.id}
+                        type="button"
+                        onClick={() => toggleStapleFood(food.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                          active
+                            ? "bg-[#E53935] text-white border-[#E53935]"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
+                        }`}
+                      >
+                        {food.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Meals Per Day
+                  </label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[2, 3, 4, 5].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => setMealsPerDay(count)}
+                        className={`min-h-[42px] rounded-xl text-xs font-black border cursor-pointer ${
+                          mealsPerDay === count
+                            ? "bg-[#E53935] text-white border-[#E53935]"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] border-[#D4D4D4] dark:border-neutral-800"
+                        }`}
+                      >
+                        {count}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Dietary Preference
+                  </label>
+                  <select
+                    value={dietaryPreference}
+                    onChange={(e) => setDietaryPreference(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  >
+                    <option value="">Select diet style...</option>
+                    {DIETARY_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                  Allergies / Food Restrictions (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={foodAllergies}
+                  onChange={(e) => setFoodAllergies(e.target.value)}
+                  placeholder="Optional — e.g. peanuts, shellfish, dairy"
+                  className="w-full min-h-[42px] px-3.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* PAGE 6: CALCULATED SUMMARY & EQUATION TRANSPARENCY */}
+          {step === 6 && calculatedTargets && (
+            <div id="onboarding_step_6" className="space-y-4 text-left">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-[#D4AF37]" /> Your Daily Targets
+                  </h2>
+                  <p className="text-xs text-[#555555] dark:text-neutral-400">
+                    Tailored from your exact biometrics for @{sanitizeUsernameInput(username)}.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="px-3 py-1.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 text-[11px] font-bold hover:border-[#E53935] cursor-pointer"
+                >
+                  Edit Answers
+                </button>
+              </div>
+
+              {/* Main Calorie Hero */}
+              <div className="p-4 rounded-2xl bg-[#151519] text-white border border-[#E53935]/35 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#F4D06F] flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5 text-[#E53935]" /> Daily Calorie Target
+                  </span>
+                  <div className="text-3xl font-black font-mono text-white mt-0.5 tabular-nums">
+                    {calculatedTargets.calorieTarget.toLocaleString()} kcal
+                  </div>
+                </div>
+                <div className="flex gap-4 text-xs font-mono">
+                  <div>
+                    <span className="text-[10px] text-neutral-400 block">BMR</span>
+                    <strong>{calculatedTargets.bmr} kcal</strong>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-neutral-400 block">TDEE</span>
+                    <strong>{calculatedTargets.tdee} kcal</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Macro & Hydration Breakdown */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                  <span className="text-[10px] font-mono uppercase text-[#E53935] font-bold block">
+                    Protein
+                  </span>
+                  <strong className="text-base font-mono font-black">
+                    {calculatedTargets.proteinTargetG}g
+                  </strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                  <span className="text-[10px] font-mono uppercase text-[#8A6D12] dark:text-[#F4D06F] font-bold block">
+                    Carbs
+                  </span>
+                  <strong className="text-base font-mono font-black">
+                    {calculatedTargets.carbsTargetG}g
+                  </strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                  <span className="text-[10px] font-mono uppercase text-sky-500 font-bold block">
+                    Fats
+                  </span>
+                  <strong className="text-base font-mono font-black">
+                    {calculatedTargets.fatTargetG}g
+                  </strong>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                  <span className="text-[10px] font-mono uppercase text-cyan-500 font-bold flex items-center gap-1">
+                    <Droplets className="w-3 h-3" /> Water
+                  </span>
+                  <strong className="text-sm font-mono font-black">
+                    {calculatedTargets.waterTargetMl} ml
+                  </strong>
+                  <span className="block text-[10px] text-[#555555] dark:text-neutral-400">
+                    {calculatedTargets.waterTargetGlasses} glasses
+                  </span>
+                </div>
+              </div>
+
+              {/* Compact Profile Recap */}
+              <div
+                id="summary_metrics_box"
+                className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-1.5 text-xs"
+              >
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#555555] dark:text-neutral-400 flex items-center gap-1">
+                    <Compass className="w-3.5 h-3.5 text-[#E53935]" /> Training Plan
+                  </span>
+                  <strong className="text-right">
+                    {availableDays}d/wk · {trainingLocation} ({availableEquipment})
+                  </strong>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#555555] dark:text-neutral-400 flex items-center gap-1">
+                    <Utensils className="w-3.5 h-3.5 text-[#D4AF37]" /> Meals &amp; Diet
+                  </span>
+                  <strong className="text-right">
+                    {mealsPerDay} meals/day · {dietaryPreference}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Expandable "How we calculated this" */}
+              <div className="rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowEquation((prev) => !prev)}
+                  className="w-full px-4 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] flex items-center justify-between text-xs font-bold cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <HelpCircle className="w-4 h-4 text-[#E53935]" />
+                    How we calculated this
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${showEquation ? "rotate-180" : ""}`}
+                  />
+                </button>
+                {showEquation && (
+                  <div className="px-4 py-3 text-[11px] leading-relaxed font-mono text-[#444444] dark:text-neutral-300 bg-white dark:bg-[#121216] border-t border-[#E5E5E5] dark:border-neutral-800">
+                    {calculatedTargets.equationSummary}
+                  </div>
+                )}
+              </div>
+
+              {submitError && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs font-semibold text-rose-500 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Buttons Nav Footer */}
-        <div className="flex gap-3 sm:gap-4 mt-8 pt-6 border-t border-[#E5E5E5] dark:border-neutral-800">
+        {/* Footer Buttons */}
+        <div className="flex gap-3 mt-6 pt-5 border-t border-[#E5E5E5] dark:border-neutral-800">
           {step > 1 && (
             <button
               id="onboarding_btn_back"
+              type="button"
               onClick={handleBack}
               disabled={saving}
-              className="min-h-[44px] py-3 px-5 border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 rounded-xl hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-xs font-bold font-mono uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+              className="min-h-[44px] py-2.5 px-4 border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 rounded-xl text-xs font-bold font-mono uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <ChevronLeft className="w-4 h-4" />
               BACK
@@ -1035,25 +1254,27 @@ export default function OnboardingWizard() {
           {step < totalSteps ? (
             <button
               id="onboarding_btn_next"
+              type="button"
               onClick={handleNext}
-              className="flex-1 min-h-[44px] py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all shadow cursor-pointer"
+              disabled={!pageValid}
+              className="flex-1 min-h-[44px] py-2.5 bg-[#E53935] hover:bg-[#D32F2F] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
-              CONTINUE
+              NEXT
               <ChevronRight className="w-4 h-4" />
             </button>
           ) : (
             <button
               id="onboarding_btn_submit"
-              onClick={handleSubmit}
-              disabled={saving}
-              className="flex-1 min-h-[44px] py-3 bg-[#E53935] hover:bg-[#D32F2F] text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all shadow-md shadow-red-950/20 cursor-pointer"
+              type="button"
+              onClick={handleFinish}
+              disabled={saving || !pageValid}
+              className="flex-1 min-h-[44px] py-2.5 bg-[#E53935] hover:bg-[#D32F2F] disabled:opacity-45 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
-              {saving ? "GENERATING COACH BLUEPRINT..." : "LAUNCH PERSONAL FITNESS COACH"}
+              <span>{saving ? "SAVING BLUEPRINT..." : "FINISH & START TRAINING"}</span>
               <CheckCircle2 className="w-4 h-4 text-[#F4D06F]" />
             </button>
           )}
         </div>
-
       </div>
     </div>
   );

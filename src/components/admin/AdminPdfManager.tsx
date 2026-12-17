@@ -8,6 +8,8 @@ import { PrintablePdfProduct, PrintablePdfOrder, PersonalizationConfig } from ".
 import { printablePdfService } from "../../services/printablePdfService";
 import { db } from "../../lib/firebase";
 import { collection, doc, onSnapshot } from "firebase/firestore";
+import { AdminProductGalleryManager } from "./AdminProductGalleryManager";
+import { MAX_PRODUCT_IMAGES, toPersistedImageRef } from "../../utils/productImageUpload";
 
 export const AdminPdfManager: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<"products" | "orders">("products");
@@ -28,6 +30,7 @@ export const AdminPdfManager: React.FC = () => {
   const [productToDelete, setProductToDelete] = useState<PrintablePdfProduct | null>(null);
 
   // Form State
+  const [formProductId, setFormProductId] = useState("");
   const [formTitle, setFormTitle] = useState("");
   const [formCategory, setFormCategory] = useState<any>("Journal");
   const [formPrice, setFormPrice] = useState<number>(4500);
@@ -36,6 +39,8 @@ export const AdminPdfManager: React.FC = () => {
   const [formShortDesc, setFormShortDesc] = useState("");
   const [formFullDesc, setFormFullDesc] = useState("");
   const [formCoverImage, setFormCoverImage] = useState("");
+  const [formImages, setFormImages] = useState<string[]>([]);
+  const [formImagePaths, setFormImagePaths] = useState<string[]>([]);
   const [formBenefits, setFormBenefits] = useState<string[]>([]);
   const [benefitInput, setBenefitInput] = useState("");
   const [formRequiresPersonalization, setFormRequiresPersonalization] = useState(false);
@@ -51,9 +56,7 @@ export const AdminPdfManager: React.FC = () => {
   // Master PDF upload state
   const [masterPdfFilename, setMasterPdfFilename] = useState("");
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
-  const [isUploadingCover, setIsUploadingCover] = useState(false);
 
-  const coverFileInputRef = useRef<HTMLInputElement>(null);
   const pdfFileInputRef = useRef<HTMLInputElement>(null);
 
   const loadData = async () => {
@@ -116,7 +119,9 @@ export const AdminPdfManager: React.FC = () => {
   }, []);
 
   const openAddModal = () => {
+    const newId = `pdf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     setEditingProduct(null);
+    setFormProductId(newId);
     setFormTitle("");
     setFormCategory("Journal");
     setFormPrice(4500);
@@ -124,7 +129,9 @@ export const AdminPdfManager: React.FC = () => {
     setFormPageCount(60);
     setFormShortDesc("");
     setFormFullDesc("");
-    setFormCoverImage("https://images.unsplash.com/photo-1544717305-2782549b5136?w=900&auto=format&fit=crop&q=80");
+    setFormCoverImage("");
+    setFormImages([]);
+    setFormImagePaths([]);
     setFormBenefits([
       "High-resolution vector printable design",
       "Comprehensive daily habit and workout tracking matrix",
@@ -143,6 +150,7 @@ export const AdminPdfManager: React.FC = () => {
 
   const openEditModal = (p: PrintablePdfProduct) => {
     setEditingProduct(p);
+    setFormProductId(p.id);
     setFormTitle(p.title);
     setFormCategory(p.category);
     setFormPrice(p.priceNGN);
@@ -150,7 +158,22 @@ export const AdminPdfManager: React.FC = () => {
     setFormPageCount(p.pageCount);
     setFormShortDesc(p.shortDescription);
     setFormFullDesc(p.fullDescription);
-    setFormCoverImage(p.coverImage);
+    const existingImgs = (
+      Array.isArray(p.images) && p.images.length > 0
+        ? p.images
+        : p.coverImage
+          ? [p.coverImage]
+          : []
+    )
+      .filter((u) => typeof u === "string" && u.trim().length > 0)
+      .slice(0, MAX_PRODUCT_IMAGES);
+    setFormCoverImage(existingImgs[0] || "");
+    setFormImages(existingImgs);
+    setFormImagePaths(
+      Array.isArray(p.imagePaths) && p.imagePaths.length > 0
+        ? p.imagePaths.slice(0, MAX_PRODUCT_IMAGES)
+        : existingImgs.map((u) => toPersistedImageRef(u))
+    );
     setFormBenefits(p.benefits || []);
     setFormRequiresPersonalization(p.requiresPersonalization);
     setFormIsActive(p.isActive !== false);
@@ -180,10 +203,18 @@ export const AdminPdfManager: React.FC = () => {
       return;
     }
 
+    const validImages = formImages.map((s) => (s || "").trim()).filter(Boolean).slice(0, MAX_PRODUCT_IMAGES);
+    const persistedImages = validImages.map(toPersistedImageRef);
+    const persistedPaths = (formImagePaths.length > 0 ? formImagePaths : persistedImages)
+      .filter(Boolean)
+      .slice(0, MAX_PRODUCT_IMAGES);
+    const persistedCover = persistedImages[0] || toPersistedImageRef(formCoverImage.trim()) || "";
+
     setActionLoading(true);
     try {
       const payload: Partial<PrintablePdfProduct> = {
-        ...(editingProduct ? { id: editingProduct.id } : {}),
+        id: editingProduct ? editingProduct.id : formProductId,
+        isEdit: Boolean(editingProduct),
         title: formTitle.trim(),
         category: formCategory,
         priceNGN: Number(formPrice),
@@ -191,7 +222,10 @@ export const AdminPdfManager: React.FC = () => {
         pageCount: Number(formPageCount),
         shortDescription: formShortDesc.trim(),
         fullDescription: formFullDesc.trim(),
-        coverImage: formCoverImage.trim(),
+        coverImage: persistedCover,
+        images: persistedImages,
+        imagePaths: persistedPaths,
+        previewPages: persistedImages,
         benefits: formBenefits,
         requiresPersonalization: formRequiresPersonalization,
         isActive: formIsActive,
@@ -203,11 +237,11 @@ export const AdminPdfManager: React.FC = () => {
           width: Number(photoWidth),
           height: Number(photoHeight),
         } : undefined,
-      };
+      } as any;
 
       await printablePdfService.saveProduct(payload);
       window.dispatchEvent(new CustomEvent("fit-pdf-catalog-changed"));
-      setMessage({ text: "Product saved successfully! Master template and details are securely preserved.", isError: false });
+      setMessage({ text: "Product saved successfully! Master template and images are synced to Cloud Firestore.", isError: false });
       setIsModalOpen(false);
       await loadData();
     } catch (err: any) {
@@ -221,9 +255,9 @@ export const AdminPdfManager: React.FC = () => {
     if (!productToDelete) return;
     setActionLoading(true);
     try {
-      await printablePdfService.deleteProduct(productToDelete.id);
+      await printablePdfService.deleteProduct(productToDelete.id, productToDelete.imagePaths);
       window.dispatchEvent(new CustomEvent("fit-pdf-catalog-changed"));
-      setMessage({ text: `Product "${productToDelete.title}" deleted.`, isError: false });
+      setMessage({ text: `Product "${productToDelete.title}" permanently deleted.`, isError: false });
       setProductToDelete(null);
       await loadData();
     } catch (err: any) {
@@ -244,32 +278,6 @@ export const AdminPdfManager: React.FC = () => {
     } catch (err: any) {
       setMessage({ text: err.message || "Failed to toggle status.", isError: true });
     }
-  };
-
-  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = "";
-
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        setIsUploadingCover(true);
-        const res = await printablePdfService.uploadAsset(
-          reader.result as string,
-          file.name,
-          file.type,
-          "cover"
-        );
-        setFormCoverImage(res.url);
-        setMessage({ text: "Cover image uploaded and mirrored to cloud storage.", isError: false });
-      } catch (err: any) {
-        setMessage({ text: err.message || "Failed to upload cover.", isError: true });
-      } finally {
-        setIsUploadingCover(false);
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleMasterPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -503,11 +511,19 @@ export const AdminPdfManager: React.FC = () => {
                     <tr key={p.id} className="hover:bg-[#FAFAFA] dark:hover:bg-[#18181D] transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={p.coverImage}
-                            alt={p.title}
-                            className="w-10 h-12 object-cover rounded-lg border border-[#E5E5E5] dark:border-neutral-800 bg-[#111] shrink-0"
-                          />
+                          {p.coverImage || p.images?.[0] ? (
+                            <img
+                              src={p.images?.[0] || p.coverImage}
+                              alt={p.title}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-10 h-12 object-cover rounded-lg border border-[#E5E5E5] dark:border-neutral-800 bg-[#111] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-12 rounded-lg border border-[#E5E5E5] dark:border-neutral-800 bg-[#141418] flex items-center justify-center shrink-0">
+                              <FileText className="w-4 h-4 text-neutral-500" />
+                            </div>
+                          )}
                           <div className="min-w-0">
                             <span className="font-black text-[#171717] dark:text-white block truncate max-w-xs">
                               {p.title}
@@ -764,40 +780,21 @@ export const AdminPdfManager: React.FC = () => {
                 </div>
               </div>
 
-              {/* Cover Image & Upload */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 uppercase">Product Cover Image</label>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <input
-                    type="text"
-                    value={formCoverImage}
-                    onChange={(e) => setFormCoverImage(e.target.value)}
-                    placeholder="Cover image URL or upload below..."
-                    className="flex-1 min-h-[42px] px-3.5 py-2 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 rounded-xl text-xs font-medium text-[#171717] dark:text-white placeholder-[#737373] dark:placeholder-neutral-500 focus:outline-none focus:border-[#E53935]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => coverFileInputRef.current?.click()}
-                    disabled={isUploadingCover}
-                    className="min-h-[42px] py-2 px-3 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#E5E5E5] dark:hover:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 text-[#171717] dark:text-white rounded-xl text-xs font-bold uppercase transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{isUploadingCover ? "Uploading..." : "Upload Cover"}</span>
-                  </button>
-                  <input
-                    ref={coverFileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleCoverUpload}
-                    className="hidden"
-                  />
-                </div>
-                {formCoverImage && (
-                  <div className="w-20 h-24 rounded-lg overflow-hidden border border-[#E5E5E5] dark:border-neutral-800 bg-[#111] mt-1">
-                    <img src={formCoverImage} alt="Cover preview" className="w-full h-full object-cover" />
-                  </div>
-                )}
-              </div>
+              {/* Product Image Gallery (Up to 6 Device-Uploaded Images, Zero URL Inputs) */}
+              <AdminProductGalleryManager
+                productId={formProductId || `pdf_${Date.now()}`}
+                folder="pdf-products"
+                firestoreCollection="printable_pdf_products"
+                images={formImages}
+                imagePaths={formImagePaths}
+                title="PDF Journal Gallery & Preview Images"
+                helperText="Image 1 is the cover thumbnail. Up to 6 images from your device become the swipeable preview gallery."
+                onChange={(newImgs, newPaths) => {
+                  setFormImages(newImgs);
+                  setFormImagePaths(newPaths);
+                  setFormCoverImage(newImgs[0] || "");
+                }}
+              />
 
               {/* Master PDF File Upload */}
               <div className="space-y-2 p-4 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl">

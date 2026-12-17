@@ -4,9 +4,11 @@ import {
   AtSign,
   Bell,
   Check,
+  Flame,
   Mail,
   Palette,
   RotateCcw,
+  Scale,
   ShieldCheck,
   Sliders,
   Volume2,
@@ -31,6 +33,7 @@ import {
   sanitizeUsernameInput,
   validateUsername
 } from "../utils/username";
+import { calculateNutritionTargets } from "../utils/nutritionTargets";
 
 interface SettingsViewProps {
   setView: (view: string) => void;
@@ -332,6 +335,58 @@ export default function SettingsView({ setView }: SettingsViewProps) {
           </form>
         </section>
       )}
+
+      {/* Body Profile & Calorie Calibration */}
+      {user && (() => {
+        const computedTargets = calculateNutritionTargets(user);
+        const displayCalories =
+          user.nutritionProfile?.calorieTarget || computedTargets?.calorieTarget;
+        return (
+          <section
+            aria-labelledby="settings-biometrics-heading"
+            className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
+                  <Scale className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2
+                    id="settings-biometrics-heading"
+                    className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+                  >
+                    Body Profile &amp; Calorie Calibration
+                  </h2>
+                  {computedTargets ? (
+                    <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5 flex flex-wrap items-center gap-2">
+                      <span>
+                        {user.weight} kg · {user.height} cm · {user.age} yrs
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-bold text-[#E10600]">
+                        <Flame className="w-3.5 h-3.5" />
+                        {displayCalories?.toLocaleString()} kcal/day
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                      Complete your body profile so daily calorie and macro targets match your body.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setView(computedTargets ? "calculator" : "onboarding")}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {computedTargets ? "Recalculate Targets" : "Complete your profile"}
+              </button>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Section 1: App Appearance */}
       <section

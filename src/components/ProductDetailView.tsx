@@ -74,9 +74,10 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
     );
   }
 
-  const currentImage = activeView === "front" 
-    ? product.frontImage 
-    : (product.backImage || product.frontImage);
+  const fallbackImg = product.images?.[0] || product.frontImage || "";
+  const currentImage = activeView === "front"
+    ? fallbackImg
+    : (product.images?.[1] || product.backImage || fallbackImg);
 
   const selectedColorObj = product.colors.find(c => c.name === selectedColor) || product.colors[0];
   const sizeStockCount = product.sizeStock?.[selectedSize] ?? product.stock ?? 20;
@@ -768,12 +769,18 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
                     }}
                     className="group bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#ECECEF] dark:hover:bg-[#1E1E24] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50 p-3 transition-all cursor-pointer flex flex-col justify-between"
                   >
-                    <div className="aspect-square w-full rounded-xl overflow-hidden bg-white dark:bg-[#0B0B0F] mb-2.5">
-                      <img
-                        src={relProduct.frontImage}
-                        alt={relProduct.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
+                    <div className="aspect-square w-full rounded-xl overflow-hidden bg-[#121216] mb-2.5 flex items-center justify-center">
+                      {(relProduct.images?.[0] || relProduct.frontImage) ? (
+                        <img
+                          src={relProduct.images?.[0] || relProduct.frontImage}
+                          alt={relProduct.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      ) : (
+                        <Package className="w-6 h-6 text-neutral-600" />
+                      )}
                     </div>
                     <div className="space-y-1">
                       <h4 className="text-xs font-black text-[#171717] dark:text-white line-clamp-1 group-hover:text-[#E53935] dark:group-hover:text-[#F4D06F] transition-colors">
@@ -805,12 +812,18 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
           
           {/* Left: Product Thumbnail & Live Selected Specs */}
           <div className="flex items-center gap-3 min-w-0">
-            <div className="relative w-11 h-13 sm:w-13 sm:h-15 rounded-xl overflow-hidden bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 shrink-0">
-              <img
-                src={currentImage}
-                alt={product.name}
-                className="w-full h-full object-cover"
-              />
+            <div className="relative w-11 h-13 sm:w-13 sm:h-15 rounded-xl overflow-hidden bg-[#18181D] border border-neutral-800 shrink-0 flex items-center justify-center">
+              {currentImage ? (
+                <img
+                  src={currentImage}
+                  alt={product.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Package className="w-5 h-5 text-neutral-600" />
+              )}
             </div>
             
             <div className="min-w-0">

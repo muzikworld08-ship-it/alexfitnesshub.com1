@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useDeferredValue } from "react";
 import { useApp } from "../../context/AppContext";
 import { Exercise } from "../../data/exercises";
-import { findExistingExerciseByGif, normalizeGifUrlForComparison } from "../../utils/exerciseHydration";
+import { findExistingExerciseByGif, formatWorkoutExistsError, normalizeGifUrlForComparison } from "../../utils/exerciseHydration";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { 
   Plus, Edit3, Trash2, Search, Filter, Check, X, Dumbbell, 
@@ -11,7 +11,7 @@ import {
   SlidersHorizontal, Upload, ExternalLink, RotateCcw, Heart, Users, Repeat
 } from "lucide-react";
 import AdminWorkoutChallengeEngine from "./AdminWorkoutChallengeEngine";
-import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../../utils/mediaStorageService";
+import { uploadMediaToCloudWithHash } from "../../utils/mediaStorageService";
 import { AssetManifestService } from "../../services/AssetManifestService";
 import { purgeRestrictedHomeWorkouts, PurgeRestrictedHomeResult } from "../../utils/adminWorkoutCleaner";
 import DeleteWorkoutConfirmModal, { DeleteWorkoutTarget } from "./DeleteWorkoutConfirmModal";
@@ -90,7 +90,18 @@ const PROGRAM_OPTIONS = [
 ];
 
 export default function AdminWorkoutEditor() {
-  const { exercises, allChallenges, editExercise, addWorkout, deleteWorkout, restoreDeletedExercise, uploadExerciseMedia, getAdminHeaders } = useApp();
+  const {
+    exercises,
+    allChallenges,
+    editExercise,
+    addWorkout,
+    setOptimisticExercise,
+    removeOptimisticExercise,
+    deleteWorkout,
+    restoreDeletedExercise,
+    uploadExerciseMedia,
+    getAdminHeaders
+  } = useApp();
 
   const availableProgramOptions = useMemo(() => {
     const customTitles = (allChallenges || [])
@@ -336,28 +347,48 @@ export default function AdminWorkoutEditor() {
     formInstructions: "",
     safetyTips: ["Maintain neutral spine and controlled breathing."]
   };
+  interface PendingMediaSelection {
+    file: File;
+    previewUrl: string;
+    sha256: string;
+    mediaType: "image" | "video";
+  }
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newWorkout, setNewWorkout] = useState<Partial<Exercise>>(INITIAL_NEW_WORKOUT);
   const [newMediaInput, setNewMediaInput] = useState("");
-  const [isSavingNew, setIsSavingNew] = useState(false);
+  const [pendingNewFile, setPendingNewFile] = useState<PendingMediaSelection | null>(null);
+  const isSavingNew = false;
 
   const handleOpenAddModal = () => {
+    if (pendingNewFile?.previewUrl) {
+      URL.revokeObjectURL(pendingNewFile.previewUrl);
+    }
+    setPendingNewFile(null);
     setNewWorkout({ ...INITIAL_NEW_WORKOUT });
     setNewMediaInput("");
     setCloudErrorMsg(null);
     setIsAddModalOpen(true);
   };
 
-  const handleCloseAddModal = () => {
+  const handleCloseAddModal = (preserveBlobUrlOrEvent?: boolean | unknown) => {
+    const preserveBlobUrl = preserveBlobUrlOrEvent === true;
     setIsAddModalOpen(false);
+    if (!preserveBlobUrl && pendingNewFile?.previewUrl) {
+      URL.revokeObjectURL(pendingNewFile.previewUrl);
+    }
+    setPendingNewFile(null);
     setNewWorkout({ ...INITIAL_NEW_WORKOUT });
     setNewMediaInput("");
-    setCloudErrorMsg(null);
+    if (!preserveBlobUrl) {
+      setCloudErrorMsg(null);
+    }
   };
 
   // Edit Modal State
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
   const [editForm, setEditForm] = useState<Partial<Exercise>>({});
+  const [pendingEditFile, setPendingEditFile] = useState<PendingMediaSelection | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [editSuccessMsg, setEditSuccessMsg] = useState("");
 
@@ -435,6 +466,8 @@ export default function AdminWorkoutEditor() {
     });
 
     return list.sort((a, b) => {
+      if (a.isSaving && !b.isSaving) return -1;
+      if (!a.isSaving && b.isSaving) return 1;
       let comparison = 0;
       if (sortBy === "name") {
         comparison = a.name.localeCompare(b.name);
@@ -456,19 +489,23 @@ export default function AdminWorkoutEditor() {
     [filteredExercises, visibleCount]
   );
 
-  // Live duplicate-GIF detection for Create & Edit modals (checks normalized GIF URL against active exercises)
+  // Live duplicate-GIF detection for Create & Edit modals (checks normalized GIF URL & SHA-256 hash against active exercises)
   const newModalMediaUrl = (newMediaInput || newWorkout.customMediaUrl || "").trim();
   const newModalDuplicateGifMatch = useMemo(
-    () => findExistingExerciseByGif(exercises, newModalMediaUrl),
-    [exercises, newModalMediaUrl]
+    () => findExistingExerciseByGif(exercises, newModalMediaUrl, undefined, pendingNewFile?.sha256),
+    [exercises, newModalMediaUrl, pendingNewFile?.sha256]
   );
   const editModalDuplicateGifMatch = useMemo(
-    () => (editingExercise ? findExistingExerciseByGif(exercises, editForm.customMediaUrl || "", editingExercise.id) : null),
-    [exercises, editForm.customMediaUrl, editingExercise]
+    () => (editingExercise ? findExistingExerciseByGif(exercises, editForm.customMediaUrl || "", editingExercise.id, pendingEditFile?.sha256) : null),
+    [exercises, editForm.customMediaUrl, editingExercise, pendingEditFile?.sha256]
   );
 
   // Open Edit Modal
   const handleOpenEdit = (ex: Exercise) => {
+    if (pendingEditFile?.previewUrl) {
+      URL.revokeObjectURL(pendingEditFile.previewUrl);
+    }
+    setPendingEditFile(null);
     setCloudErrorMsg(null);
     setEditingExercise(ex);
     setEditForm({
@@ -495,7 +532,7 @@ export default function AdminWorkoutEditor() {
     setEditSuccessMsg("");
   };
 
-  // Save Edit
+  // Save Edit (with optimistic background file upload when a new local file is attached)
   const handleSaveEdit = async () => {
     if (!editingExercise) return;
     if (!editForm.name?.trim()) {
@@ -503,28 +540,89 @@ export default function AdminWorkoutEditor() {
       return;
     }
 
-    const dupGifMatch = findExistingExerciseByGif(exercises, editForm.customMediaUrl || "", editingExercise.id);
+    const dupGifMatch = findExistingExerciseByGif(
+      exercises,
+      editForm.customMediaUrl || "",
+      editingExercise.id,
+      pendingEditFile?.sha256
+    );
     if (dupGifMatch) {
-      setCloudErrorMsg(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}). Each workout must use a unique GIF.`);
+      setCloudErrorMsg(formatWorkoutExistsError(dupGifMatch));
+      return;
+    }
+
+    const updatedForm: Partial<Exercise> = { ...editForm };
+    let muscles = Array.isArray(updatedForm.muscleGroups) ? [...updatedForm.muscleGroups] : [];
+    const cat = (updatedForm.category || "").trim();
+    if (cat === "Biceps" && !muscles.includes("Biceps")) muscles.push("Biceps");
+    if (cat === "Triceps" && !muscles.includes("Triceps")) muscles.push("Triceps");
+    if (cat === "Chest" && !muscles.includes("Chest")) muscles.push("Chest");
+    if (cat === "Back" && !muscles.includes("Back")) muscles.push("Back");
+    if (cat === "Legs" && !muscles.includes("Legs")) muscles.push("Legs");
+    if (cat === "Shoulders" && !muscles.includes("Shoulders")) muscles.push("Shoulders");
+    if (cat === "Core" && !muscles.includes("Core")) muscles.push("Core");
+    updatedForm.muscleGroups = muscles;
+    updatedForm.categories = Array.from(new Set([cat, ...(updatedForm.categories || [])]));
+    updatedForm.formInstructions = sanitizeFormInstructions(updatedForm.formInstructions);
+
+    // Fast optimistic path when a device file is queued
+    if (pendingEditFile) {
+      const targetSnapshot = { ...editingExercise };
+      const fileJob = { ...pendingEditFile };
+      setEditingExercise(null);
+      setPendingEditFile(null);
+      setEditSuccessMsg("");
+      setCloudErrorMsg(null);
+
+      setOptimisticExercise({
+        ...targetSnapshot,
+        ...updatedForm,
+        customMediaUrl: fileJob.previewUrl,
+        gifUrl: fileJob.previewUrl,
+        imageUrl: fileJob.previewUrl,
+        customMediaType: fileJob.mediaType,
+        gifHash: fileJob.sha256 || targetSnapshot.gifHash,
+        isSaving: true
+      } as Exercise);
+
+      void (async () => {
+        try {
+          const uploadRes = await uploadMediaToCloudWithHash(fileJob.file, targetSnapshot.id, fileJob.mediaType);
+          const resolvedHash = uploadRes.sha256 || fileJob.sha256 || "";
+          const asyncDup = findExistingExerciseByGif(
+            exercises.filter(e => !e.isSaving),
+            uploadRes.url,
+            targetSnapshot.id,
+            resolvedHash
+          );
+          if (asyncDup) {
+            throw new Error(formatWorkoutExistsError(asyncDup));
+          }
+          const ok = await editExercise(targetSnapshot.id, {
+            ...updatedForm,
+            customMediaUrl: uploadRes.url,
+            gifUrl: uploadRes.url,
+            imageUrl: uploadRes.url,
+            customMediaType: fileJob.mediaType,
+            ...(resolvedHash ? { gifHash: resolvedHash } : {}),
+            isSaving: false
+          });
+          if (!ok) {
+            throw new Error("Could not confirm changes in Cloud Firestore.");
+          }
+          URL.revokeObjectURL(fileJob.previewUrl);
+        } catch (err: any) {
+          console.error(err);
+          URL.revokeObjectURL(fileJob.previewUrl);
+          setOptimisticExercise({ ...targetSnapshot, isSaving: false });
+          setCloudErrorMsg(err?.message || "Failed to save edited workout.");
+        }
+      })();
       return;
     }
 
     setIsSavingEdit(true);
     try {
-      const updatedForm = { ...editForm };
-      let muscles = Array.isArray(updatedForm.muscleGroups) ? [...updatedForm.muscleGroups] : [];
-      const cat = (updatedForm.category || "").trim();
-      if (cat === "Biceps" && !muscles.includes("Biceps")) muscles.push("Biceps");
-      if (cat === "Triceps" && !muscles.includes("Triceps")) muscles.push("Triceps");
-      if (cat === "Chest" && !muscles.includes("Chest")) muscles.push("Chest");
-      if (cat === "Back" && !muscles.includes("Back")) muscles.push("Back");
-      if (cat === "Legs" && !muscles.includes("Legs")) muscles.push("Legs");
-      if (cat === "Shoulders" && !muscles.includes("Shoulders")) muscles.push("Shoulders");
-      if (cat === "Core" && !muscles.includes("Core")) muscles.push("Core");
-      updatedForm.muscleGroups = muscles;
-      updatedForm.categories = Array.from(new Set([cat, ...(updatedForm.categories || [])]));
-      updatedForm.formInstructions = sanitizeFormInstructions(updatedForm.formInstructions);
-
       const ok = await editExercise(editingExercise.id, updatedForm);
       if (!ok) {
         setCloudErrorMsg("Could not confirm changes in Cloud Firestore. Please check your connection/permissions.");
@@ -574,7 +672,7 @@ export default function AdminWorkoutEditor() {
     }
   };
 
-  // Save New Workout
+  // Save New Workout — instantaneous optimistic UI with parallel hash/Storage upload
   const handleSaveNewWorkout = async () => {
     setCloudErrorMsg(null);
     const rawName = (newWorkout.name || "").trim();
@@ -583,41 +681,113 @@ export default function AdminWorkoutEditor() {
       return;
     }
 
-    const mediaUrl = (newMediaInput.trim() || newWorkout.customMediaUrl || "").trim();
-    // Enforce non-duplicate workout GIF (only blocks if this exact GIF already exists in the active workout library)
-    const duplicateGifEx = findExistingExerciseByGif(exercises, mediaUrl);
+    const rawMediaUrl = (newMediaInput.trim() || newWorkout.customMediaUrl || "").trim();
+    const isBlobPreview = rawMediaUrl.toLowerCase().startsWith("blob:");
+    const nonBlobUrl = isBlobPreview ? "" : rawMediaUrl;
+
+    // 1. Synchronous duplicate check against active library items by real URL or SHA-256 hash
+    const duplicateGifEx = findExistingExerciseByGif(
+      exercises,
+      nonBlobUrl,
+      undefined,
+      pendingNewFile?.sha256
+    );
     if (duplicateGifEx) {
-      setCloudErrorMsg(`Duplicate Workout GIF: This GIF already belongs to "${duplicateGifEx.name}" (${duplicateGifEx.category}). Please use a new GIF or edit the existing workout.`);
+      setCloudErrorMsg(formatWorkoutExistsError(duplicateGifEx));
       return;
     }
 
-    setIsSavingNew(true);
-    try {
-      const lowerMedia = mediaUrl.toLowerCase();
-      const isVideo = lowerMedia.endsWith(".mp4") || lowerMedia.endsWith(".webm");
+    const fileJob = pendingNewFile ? { ...pendingNewFile } : null;
+    const newId = `custom_ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const snapshotWorkout: Partial<Exercise> = {
+      ...newWorkout,
+      name: rawName,
+      formInstructions: sanitizeFormInstructions(newWorkout.formInstructions)
+    };
+    const lowerMedia = (fileJob ? fileJob.mediaType : nonBlobUrl).toLowerCase();
+    const isVideo = fileJob ? fileJob.mediaType === "video" : (lowerMedia.endsWith(".mp4") || lowerMedia.endsWith(".webm"));
+    const previewDisplayUrl = fileJob?.previewUrl || nonBlobUrl;
 
-      await addWorkout({
-        ...newWorkout,
-        formInstructions: sanitizeFormInstructions(newWorkout.formInstructions),
-        customMediaUrl: mediaUrl,
-        customMediaType: isVideo ? "video" : "image",
-        gifUrl: mediaUrl,
-        imageUrl: mediaUrl
-      });
+    // 2. Close modal immediately & insert optimistic Saving item into state
+    handleCloseAddModal(Boolean(fileJob));
 
-      setCloudErrorMsg(null);
-      setIsAddModalOpen(false);
-      setNewWorkout({ ...INITIAL_NEW_WORKOUT });
-      setNewMediaInput("");
-    } catch (err: any) {
-      console.error(err);
-      setCloudErrorMsg(err?.message || "Failed to create workout.");
-    } finally {
-      setIsSavingNew(false);
-    }
+    const optimisticItem: Exercise = {
+      id: newId,
+      name: rawName,
+      muscleGroups: snapshotWorkout.muscleGroups?.length ? snapshotWorkout.muscleGroups : [snapshotWorkout.category || "Gym Workouts"],
+      difficulty: snapshotWorkout.difficulty || "Intermediate",
+      instructions: snapshotWorkout.instructions?.length ? snapshotWorkout.instructions : ["Execute controlled movement through full range of motion."],
+      formInstructions: snapshotWorkout.formInstructions || "",
+      equipment: snapshotWorkout.equipment?.length ? snapshotWorkout.equipment : ["Dumbbells"],
+      category: snapshotWorkout.category || "Gym Workouts",
+      categories: snapshotWorkout.categories?.length ? snapshotWorkout.categories : [snapshotWorkout.category || "Gym Workouts"],
+      isPremium: snapshotWorkout.isPremium !== undefined ? snapshotWorkout.isPremium : true,
+      gifUrl: previewDisplayUrl,
+      imageUrl: previewDisplayUrl,
+      customMediaUrl: previewDisplayUrl,
+      customMediaType: isVideo ? "video" : "image",
+      recommendedSets: snapshotWorkout.recommendedSets || "3-4",
+      recommendedReps: snapshotWorkout.recommendedReps || "10-12",
+      durationMinutes: snapshotWorkout.durationMinutes || 10,
+      locationSuitability: snapshotWorkout.locationSuitability,
+      goals: snapshotWorkout.goals,
+      womenCategories: snapshotWorkout.womenCategories,
+      programAssignments: snapshotWorkout.programAssignments,
+      genderSuitability: snapshotWorkout.genderSuitability,
+      gifHash: fileJob?.sha256,
+      isCustom: true,
+      isSaving: true
+    };
+    setOptimisticExercise(optimisticItem);
+
+    // 3. Background upload (if file selected) + single Firestore write; swap blob URL silently & revoke
+    void (async () => {
+      try {
+        let finalMediaUrl = nonBlobUrl;
+        let finalHash = fileJob?.sha256 || "";
+
+        if (fileJob) {
+          const uploadRes = await uploadMediaToCloudWithHash(fileJob.file, newId, fileJob.mediaType);
+          finalMediaUrl = uploadRes.url;
+          finalHash = uploadRes.sha256 || finalHash;
+        }
+
+        const asyncDup = findExistingExerciseByGif(
+          exercises.filter(e => !e.isSaving),
+          finalMediaUrl,
+          newId,
+          finalHash
+        );
+        if (asyncDup) {
+          throw new Error(formatWorkoutExistsError(asyncDup));
+        }
+
+        await addWorkout({
+          ...snapshotWorkout,
+          id: newId,
+          customMediaUrl: finalMediaUrl,
+          customMediaType: isVideo ? "video" : "image",
+          gifUrl: finalMediaUrl,
+          imageUrl: finalMediaUrl,
+          ...(finalHash ? { gifHash: finalHash } : {}),
+          isSaving: false
+        });
+
+        if (fileJob?.previewUrl) {
+          URL.revokeObjectURL(fileJob.previewUrl);
+        }
+      } catch (err: any) {
+        console.error(err);
+        removeOptimisticExercise(newId);
+        if (fileJob?.previewUrl) {
+          URL.revokeObjectURL(fileJob.previewUrl);
+        }
+        setCloudErrorMsg(err?.message || "Failed to create workout.");
+      }
+    })();
   };
 
-  // Handle File upload inside modals
+  // Handle File selection inside modals: instant local preview + fast SHA-256 duplicate check (no blocking upload in modal)
   const handleModalFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, isNew: boolean) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -628,30 +798,39 @@ export default function AdminWorkoutEditor() {
     }
 
     const isVideo = file.type.startsWith("video/");
-    try {
-      const tempId = isNew ? `temp_new_${Date.now()}` : (editingExercise?.id || `ex_${Date.now()}`);
-      const cloudUrl = await uploadMediaToCloud(file, tempId, isVideo ? "video" : "image");
+    const mediaType: "image" | "video" = isVideo ? "video" : "image";
+    const previewUrl = URL.createObjectURL(file);
 
+    try {
+      const sha256 = await AssetManifestService.computeBlobSha256(file);
       const dupGifMatch = findExistingExerciseByGif(
         exercises,
-        cloudUrl,
-        isNew ? undefined : editingExercise?.id
+        "",
+        isNew ? undefined : editingExercise?.id,
+        sha256
       );
       if (dupGifMatch) {
-        setCloudErrorMsg(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}). Upload a different GIF.`);
+        URL.revokeObjectURL(previewUrl);
+        setCloudErrorMsg(formatWorkoutExistsError(dupGifMatch));
         return;
       }
 
+      const selection: PendingMediaSelection = { file, previewUrl, sha256, mediaType };
       if (isNew) {
-        setNewWorkout(prev => ({ ...prev, customMediaUrl: cloudUrl, customMediaType: isVideo ? "video" : "image" }));
-        setNewMediaInput(cloudUrl);
+        if (pendingNewFile?.previewUrl) URL.revokeObjectURL(pendingNewFile.previewUrl);
+        setPendingNewFile(selection);
+        setNewWorkout(prev => ({ ...prev, customMediaUrl: previewUrl, customMediaType: mediaType }));
+        setNewMediaInput(previewUrl);
       } else {
-        setEditForm(prev => ({ ...prev, customMediaUrl: cloudUrl, customMediaType: isVideo ? "video" : "image" }));
+        if (pendingEditFile?.previewUrl) URL.revokeObjectURL(pendingEditFile.previewUrl);
+        setPendingEditFile(selection);
+        setEditForm(prev => ({ ...prev, customMediaUrl: previewUrl, customMediaType: mediaType }));
       }
       setCloudErrorMsg(null);
     } catch (err: any) {
-      console.error("Cloud upload error:", err);
-      setCloudErrorMsg(err?.message || "Failed to upload image/video. You can also paste an HTTPS media URL.");
+      URL.revokeObjectURL(previewUrl);
+      console.error("File preview error:", err);
+      setCloudErrorMsg(err?.message || "Failed to prepare file preview.");
     }
   };
 
@@ -1123,7 +1302,7 @@ export default function AdminWorkoutEditor() {
                                 exerciseName={exercise.name}
                                 mediaUrl={exercise.customMediaUrl || exercise.gifUrl || exercise.imageUrl}
                                 fitContainer={true}
-                                priority={true}
+                                priority={index < 6}
                                 className="w-full h-full object-contain"
                               />
                             </div>
@@ -1255,7 +1434,11 @@ export default function AdminWorkoutEditor() {
 
                         {/* Media Status */}
                         <td className="py-3 px-4 min-w-[120px]">
-                          {exercise.customMediaUrl ? (
+                          {exercise.isSaving ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-md border border-amber-200 dark:border-amber-500/30">
+                              <RefreshCw className="w-3 h-3 animate-spin" /> Saving...
+                            </span>
+                          ) : exercise.customMediaUrl ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-500/30">
                               <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Custom
                             </span>
@@ -1350,7 +1533,7 @@ export default function AdminWorkoutEditor() {
       {viewMode === "grid" && (
         <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {displayedExercises.map((exercise) => {
+          {displayedExercises.map((exercise, index) => {
             const isQuickEditing = quickEditId === exercise.id;
 
             return (
@@ -1366,13 +1549,18 @@ export default function AdminWorkoutEditor() {
                       exerciseName={exercise.name}
                       mediaUrl={exercise.customMediaUrl || exercise.gifUrl || exercise.imageUrl}
                       fitContainer={true}
-                      priority={true}
+                      priority={index < 6}
                       className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute top-2.5 left-2.5 flex gap-1.5 flex-wrap">
                       <span className="bg-black/80 backdrop-blur-xs text-white border border-neutral-700 font-mono text-[9px] font-black uppercase px-2 py-0.5 rounded-md">
                         {exercise.category}
                       </span>
+                      {exercise.isSaving && (
+                        <span className="bg-amber-500 text-black font-black text-[9px] uppercase px-2 py-0.5 rounded-md flex items-center gap-1">
+                          <RefreshCw className="w-2.5 h-2.5 animate-spin" /> Saving...
+                        </span>
+                      )}
                       {exercise.isPremium ? (
                         <span className="bg-[#D4AF37] text-black font-black text-[9px] uppercase px-2 py-0.5 rounded-md flex items-center gap-1">
                           <Sparkles className="w-2.5 h-2.5" /> Premium
@@ -2006,7 +2194,7 @@ export default function AdminWorkoutEditor() {
                   <div className="mt-2 p-3 bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-[#E53935]/40 rounded-xl text-xs text-red-800 dark:text-red-200 flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
                     <div>
-                      <strong className="font-bold text-red-700 dark:text-red-300">Duplicate Workout GIF:</strong> This GIF already belongs to &quot;{editModalDuplicateGifMatch.name}&quot; ({editModalDuplicateGifMatch.category}). Each workout must have a unique GIF.
+                      <strong className="font-bold text-red-700 dark:text-red-300">{formatWorkoutExistsError(editModalDuplicateGifMatch)}.</strong> Each workout must have a unique GIF.
                     </div>
                   </div>
                 )}
@@ -2557,7 +2745,7 @@ export default function AdminWorkoutEditor() {
                     <div className="flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 text-[#E53935] shrink-0 mt-0.5" />
                       <div>
-                        <strong className="font-bold text-red-700 dark:text-red-300">Duplicate Workout GIF:</strong> This GIF already exists in the file under &quot;{newModalDuplicateGifMatch.name}&quot; ({newModalDuplicateGifMatch.category}). Only non-duplicate workout GIFs can be added.
+                        <strong className="font-bold text-red-700 dark:text-red-300">{formatWorkoutExistsError(newModalDuplicateGifMatch)}.</strong> Only non-duplicate workout GIFs can be added.
                       </div>
                     </div>
                     <button

@@ -29,9 +29,12 @@ export interface UserProfile {
 
   // Onboarding & Personalization Details
   onboarded?: boolean;
+  onboardingCompleted?: boolean;
   age?: number;
+  dateOfBirth?: string;
   targetWeight?: number;
   activityLevel?: string;
+  goalPace?: "gentle" | "steady" | "focused";
   workoutExperience?: string;
   fitnessLevel?: "Beginner" | "Intermediate" | "Advanced" | string;
   workoutPreference?: string;
@@ -168,6 +171,13 @@ export interface Testimonial {
   createdAt: string; // ISO string
 }
 
+export type PopupMessageType =
+  | "joined"
+  | "workout_completed"
+  | "milestone"
+  | "upgrade"
+  | "review";
+
 export interface PopupTestimonial {
   id: string;
   name: string;
@@ -180,6 +190,7 @@ export interface PopupTestimonial {
   status: "enabled" | "disabled";
   action?: string;
   timeText?: string;
+  messageType?: PopupMessageType;
 }
 
 export interface CustomProgram {
@@ -334,7 +345,8 @@ export interface Product {
   originalPrice?: number; // optional strike-through price
   frontImage: string; // primary main product image
   backImage?: string;
-  images: string[]; // array of up to 7 image URLs (index 0 is primary)
+  images: string[]; // array of up to 6 image URLs (index 0 is primary)
+  imagePaths?: string[]; // Firebase Storage paths or subcollection refs for cleanup on delete
   gallery?: ProductImage[]; // dedicated structured relationship
   sizes: string[]; // e.g. ["S", "M", "L", "XL", "XXL"]
   colors: ProductColor[];

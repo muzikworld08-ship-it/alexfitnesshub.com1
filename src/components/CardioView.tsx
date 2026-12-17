@@ -56,12 +56,14 @@ import {
 } from "../utils/cardioAnalytics";
 import {
   checkLocationPermissionStatus,
+  isEmbeddedIframe,
   loadActiveCardioDraft,
   loadCompletionCardioDraft,
   openNativeLocationSettings,
   requestLocationPermission,
   saveActiveCardioDraft,
-  saveCompletionCardioDraft
+  saveCompletionCardioDraft,
+  subscribeLocationPermissionChange
 } from "../platform/nativeLocation";
 import {
   deleteCardioActivityById,
@@ -113,6 +115,7 @@ type PermissionGateModalState =
   | { type: "prompt"; sport: CardioActivityType }
   | { type: "denied"; sport: CardioActivityType; message: string }
   | { type: "gps_off"; sport: CardioActivityType; message: string }
+  | { type: "timeout"; sport: CardioActivityType; message: string }
   | null;
 
 const PRIMARY_SPORT_CARDS: Array<{
@@ -288,10 +291,30 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
 
   useEffect(() => {
     if (!permModal) return;
-    return registerOverlayBackHandler("cardio-perm-gate", () => {
+    const unsubBack = registerOverlayBackHandler("cardio-perm-gate", () => {
       setPermModal(null);
       return true;
     });
+    const unsubPerm = subscribeLocationPermissionChange((nextState) => {
+      if (nextState === "granted" && permModal.type !== "prompt") {
+        setSelectedActivityType(permModal.sport);
+        setLiveInitialDraft(null);
+        setPermModal(null);
+        setMoreSportsOpen(false);
+        setLiveTrackerOpen(true);
+      } else if (nextState === "denied" && permModal.type === "prompt") {
+        setPermModal({
+          type: "denied",
+          sport: permModal.sport,
+          message:
+            "Location permission is blocked in your browser. Enable Location for this site and tap Try again."
+        });
+      }
+    });
+    return () => {
+      unsubBack();
+      unsubPerm();
+    };
   }, [permModal]);
 
   useEffect(() => {
@@ -463,6 +486,16 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
     const res = await requestLocationPermission();
     if (res.granted) {
       openTrackerDirectly(sport);
+      return;
+    }
+    if (res.timedOut) {
+      setPermModal({
+        type: "timeout",
+        sport,
+        message:
+          res.message ||
+          "GPS timed out after retrying (20s). Step near a window or outdoors and tap Try again."
+      });
       return;
     }
     if (res.unavailable) {
@@ -1597,6 +1630,16 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               </div>
             </div>
             <div className="flex flex-col gap-2">
+              {isEmbeddedIframe() && typeof window !== "undefined" && (
+                <a
+                  href={window.location.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-[44px] rounded-full bg-white text-black text-xs font-black uppercase flex items-center justify-center"
+                >
+                  Open in a new tab
+                </a>
+              )}
               {isCapacitorNative() && (
                 <button
                   type="button"
@@ -1646,6 +1689,40 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                 className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
               >
                 I turned it on
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchModalToIndoor(permModal.sport)}
+                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+              >
+                Log indoor workout
+              </button>
+              <button
+                type="button"
+                onClick={() => setPermModal(null)}
+                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {permModal?.type === "timeout" && (
+        <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+            <h3 className="text-lg font-black uppercase tracking-tight">
+              GPS Signal Timed Out
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">{permModal.message}</p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void handlePermissionModalAllow(permModal.sport)}
+                className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Try again
               </button>
               <button
                 type="button"

@@ -4,7 +4,9 @@ import App from './App.tsx';
 import './index.css';
 import { installNativeFetchInterceptor } from './platform/apiClient';
 import { initializeNativeBridge } from './platform/nativeBridge';
+import { initPerformanceTier } from './utils/perfMonitor';
 
+initPerformanceTier();
 installNativeFetchInterceptor();
 void initializeNativeBridge();
 

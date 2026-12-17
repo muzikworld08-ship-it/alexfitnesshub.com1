@@ -9,6 +9,7 @@ import { PdfPreviewModal } from "./PdfPreviewModal";
 import { printablePdfService } from "../../services/printablePdfService";
 import { launchPaystackCheckout } from "../../utils/paystackCheckout";
 import { useApp } from "../../context/AppContext";
+import { ProductImageGallery } from "../store/ProductImageGallery";
 
 interface PdfProductDetailViewProps {
   productId: string;
@@ -174,36 +175,33 @@ export const PdfProductDetailView: React.FC<PdfProductDetailViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-        {/* Left Column: Cover & Preview Showcase (5 Cols) */}
+        {/* Left Column: Swipeable 6-Image Gallery & Preview Showcase (5 Cols) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="relative rounded-3xl overflow-hidden bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-xl group">
-            <img
-              src={product.coverImage}
-              alt={product.title}
-              className="w-full h-auto object-cover group-hover:scale-102 transition-transform duration-300"
+          <div className="relative rounded-3xl p-2 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-xl">
+            <ProductImageGallery
+              product={{
+                id: product.id,
+                name: product.title,
+                images:
+                  Array.isArray(product.images) && product.images.length > 0
+                    ? product.images
+                    : product.previewPages && product.previewPages.length > 0
+                      ? product.previewPages
+                      : product.coverImage
+                        ? [product.coverImage]
+                        : [],
+                coverImage: product.coverImage,
+              }}
             />
-
-            {/* Badges */}
-            <div className="absolute top-4 left-4 flex flex-col gap-2">
-              <span className="bg-[#E53935] text-white text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-md">
-                {product.category}
-              </span>
-              {product.requiresPersonalization && (
-                <span className="bg-black/90 text-[#F4D06F] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full backdrop-blur-xs flex items-center gap-1 shadow-md">
-                  <Sparkles className="w-3 h-3 text-[#F4D06F]" />
-                  Personalized With Your Photo
-                </span>
-              )}
-            </div>
 
             {/* Preview trigger button */}
             <button
               type="button"
               onClick={() => setIsPreviewModalOpen(true)}
-              className="min-h-[40px] absolute bottom-4 right-4 bg-black/85 hover:bg-black text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg border border-white/15 flex items-center gap-1.5 transition-all cursor-pointer backdrop-blur-xs"
+              className="mt-3 w-full min-h-[40px] bg-black/85 hover:bg-black text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-md border border-white/15 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <Eye className="w-4 h-4 text-[#F4D06F]" />
-              <span>Preview Pages</span>
+              <span>Open Watermarked Preview</span>
             </button>
           </div>
 

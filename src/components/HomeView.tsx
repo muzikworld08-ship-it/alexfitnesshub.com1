@@ -1,22 +1,310 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect, Suspense } from "react";
 import { useApp } from "../context/AppContext";
 import {
   ArrowRight, Activity, Sparkles, Dumbbell,
-  ChevronRight, ShoppingBag, FileText, Play, Trophy
+  ChevronRight, ShoppingBag, FileText, Play, Trophy, Lock
 } from "lucide-react";
 import MorningWorkoutBanner from "./MorningWorkoutBanner";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { formatAthleteHandle } from "../utils/username";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import Logo from "./Logo";
-import LoginVideoBackground from "./auth/LoginVideoBackground";
-import AuthSlideUpSheet from "./auth/AuthSlideUpSheet";
+import type { ProgramProgressItem } from "../types";
+
+const LoginVideoBackground = React.lazy(() => import("./auth/LoginVideoBackground"));
+const AuthSlideUpSheet = React.lazy(() => import("./auth/AuthSlideUpSheet"));
 
 interface HomeViewProps {
   setView: (view: string) => void;
   onOpenAuth: () => void;
 }
 
-export default function HomeView({ setView }: HomeViewProps) {
+const AthleteGreetingCard = React.memo(function AthleteGreetingCard({
+  athleteHandle,
+  fitnessGoals,
+  photoURL,
+  avatarInitial,
+  isPrem,
+  onOpenProfile,
+}: {
+  athleteHandle: string;
+  fitnessGoals?: string;
+  photoURL?: string | null;
+  avatarInitial: string;
+  isPrem: boolean;
+  onOpenProfile: () => void;
+}) {
+  return (
+    <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div className="min-w-0 space-y-0.5">
+        <h1 className="text-[20px] font-bold tracking-tight text-white truncate">
+          Welcome back, {athleteHandle}
+        </h1>
+        <p className="text-xs text-[#A3A3A3] truncate">
+          {fitnessGoals || "Ready for today's focused training session."}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpenProfile}
+        aria-label="Open athlete profile"
+        className="shrink-0 flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-white/[0.06] border border-white/12 hover:border-[#E53935]/60 transition cursor-pointer"
+      >
+        {photoURL ? (
+          <img
+            src={photoURL}
+            alt={athleteHandle}
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="w-10 h-10 rounded-xl object-cover border border-[#E53935]"
+          />
+        ) : (
+          <div className="w-10 h-10 rounded-xl bg-[#E53935] text-white flex items-center justify-center font-black text-sm uppercase">
+            {avatarInitial}
+          </div>
+        )}
+        <div className="hidden sm:block text-left">
+          <span className="text-xs font-bold text-white block leading-tight">
+            Profile
+          </span>
+          <span className="text-[10px] text-[#A3A3A3] block leading-tight">
+            {isPrem ? "Premium" : "Free Tier"}
+          </span>
+        </div>
+      </button>
+    </section>
+  );
+});
+
+const TodaysWorkoutCard = React.memo(function TodaysWorkoutCard({
+  todayProgramLabel,
+  todayTargetTitle,
+  primaryActiveProgram,
+  isPrem,
+  onContinue,
+}: {
+  todayProgramLabel: string;
+  todayTargetTitle: string;
+  primaryActiveProgram: ProgramProgressItem | null;
+  isPrem: boolean;
+  onContinue: () => void;
+}) {
+  return (
+    <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#E53935]">
+            Today&apos;s Workout
+          </span>
+          <h2 className="text-lg font-bold tracking-tight text-white truncate">
+            {todayProgramLabel}
+          </h2>
+          <p className="text-xs text-[#A3A3A3] truncate">
+            {todayTargetTitle}
+            {primaryActiveProgram ? ` · Day ${primaryActiveProgram.currentDay || 1}` : ""}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onContinue}
+          className="afh-btn-red-glow min-h-[46px] px-5 py-2.5 rounded-xl text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
+        >
+          {!isPrem ? (
+            <Lock className="w-4 h-4" />
+          ) : (
+            <Play className="w-4 h-4 fill-white" />
+          )}
+          <span>Continue Workout</span>
+        </button>
+      </div>
+
+      {primaryActiveProgram && (
+        <div className="space-y-1.5 pt-2 border-t border-white/10">
+          <div className="flex items-center justify-between text-xs font-mono">
+            <span className="text-[#A3A3A3] font-semibold">
+              Active Challenge Progress
+            </span>
+            <span className="font-black text-white tabular-nums">
+              {Math.round(primaryActiveProgram.progressPercent || 0)}%
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full bg-[#E53935] rounded-full transition-all duration-300"
+              style={{ width: `${Math.min(100, Math.max(4, primaryActiveProgram.progressPercent || 0))}%` }}
+            />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+});
+
+const StatsSummaryRow = React.memo(function StatsSummaryRow({
+  totalLoggedWorkouts,
+  recentCardioCount,
+  latestWeight,
+  setView,
+}: {
+  totalLoggedWorkouts: number;
+  recentCardioCount: number;
+  latestWeight?: number | string | null;
+  setView: (v: string) => void;
+}) {
+  return (
+    <section className="grid grid-cols-3 gap-3">
+      <button
+        type="button"
+        onClick={() => setView("progress-tracker")}
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
+      >
+        <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
+          Completed Drills
+        </span>
+        <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
+          {totalLoggedWorkouts}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setView("cardio")}
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
+      >
+        <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
+          Cardio Logs
+        </span>
+        <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
+          {recentCardioCount}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setView("progress-tracker")}
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
+      >
+        <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
+          Current Weight
+        </span>
+        <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
+          {latestWeight ? `${latestWeight} kg` : "—"}
+        </span>
+      </button>
+    </section>
+  );
+});
+
+const QUICK_ACTION_ITEMS = [
+  {
+    title: "Challenges Hub",
+    subtitle: "90-Day & active splits",
+    icon: Trophy,
+    target: "challenges"
+  },
+  {
+    title: "Cardio Center",
+    subtitle: "Run, Walk, Ride GPS",
+    icon: Activity,
+    target: "cardio"
+  },
+  {
+    title: "Workout Library",
+    subtitle: "Muscle & GIF directory",
+    icon: Dumbbell,
+    target: "library"
+  },
+  {
+    title: "AI Coach",
+    subtitle: "Form & meal advice",
+    icon: Sparkles,
+    target: "coach"
+  }
+];
+
+const QuickActionsGrid = React.memo(function QuickActionsGrid({
+  setView,
+}: {
+  setView: (v: string) => void;
+}) {
+  return (
+    <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {QUICK_ACTION_ITEMS.map((card) => {
+        const IconComp = card.icon;
+        return (
+          <button
+            key={card.target}
+            type="button"
+            onClick={() => setView(card.target)}
+            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/60 text-left space-y-2 transition cursor-pointer"
+          >
+            <span className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/12 text-[#E53935] flex items-center justify-center">
+              <IconComp className="w-4 h-4" />
+            </span>
+            <div>
+              <div className="text-xs font-bold uppercase text-white">
+                {card.title}
+              </div>
+              <div className="text-[11px] text-[#A3A3A3] mt-0.5">
+                {card.subtitle}
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </section>
+  );
+});
+
+const ResourceShortcutsRow = React.memo(function ResourceShortcutsRow({
+  setView,
+}: {
+  setView: (v: string) => void;
+}) {
+  return (
+    <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4">
+      <button
+        type="button"
+        onClick={() => setView("daily-plan")}
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
+      >
+        <div>
+          <div className="text-xs font-bold uppercase text-white">My Daily Plan</div>
+          <div className="text-[11px] text-[#A3A3A3]">Today&apos;s personalized drills</div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-[#E53935] shrink-0" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setView("store")}
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
+      >
+        <div>
+          <div className="text-xs font-bold uppercase text-white">Official Gear Store</div>
+          <div className="text-[11px] text-[#A3A3A3]">Apparel &amp; pump covers</div>
+        </div>
+        <ShoppingBag className="w-4 h-4 text-[#E53935] shrink-0" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setView("printable-pdfs")}
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
+      >
+        <div>
+          <div className="text-xs font-bold uppercase text-white">Printable PDFs</div>
+          <div className="text-[11px] text-[#A3A3A3]">Training &amp; meal journals</div>
+        </div>
+        <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
+      </button>
+    </section>
+  );
+});
+
+function HomeView({ setView }: HomeViewProps) {
   const {
     user,
     weightLogs,
@@ -43,16 +331,18 @@ export default function HomeView({ setView }: HomeViewProps) {
     };
   }, [user]);
 
-  const activeJoinedPrograms = (getActiveEnrolledPrograms ? getActiveEnrolledPrograms() : []).filter((p) =>
-    Boolean(
-      p &&
-        p.enrolled &&
-        (p.hasJoined ||
-          p.enrolledByUser ||
-          (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) ||
-          (p.progressPercent && p.progressPercent > 0))
-    )
-  );
+  const activeJoinedPrograms = useMemo(() => {
+    return (getActiveEnrolledPrograms ? getActiveEnrolledPrograms() : []).filter((p) =>
+      Boolean(
+        p &&
+          p.enrolled &&
+          (p.hasJoined ||
+            p.enrolledByUser ||
+            (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) ||
+            (p.progressPercent && p.progressPercent > 0))
+      )
+    );
+  }, [getActiveEnrolledPrograms]);
 
   const primaryActiveProgram = activeJoinedPrograms[0] || null;
   const athleteHandle = formatAthleteHandle(user, "Athlete");
@@ -76,7 +366,7 @@ export default function HomeView({ setView }: HomeViewProps) {
   }, [user?.uid]);
 
   if (user) {
-    const isPrem = user.subscriptionStatus === "premium" || user.role === "admin" || Boolean(user.isPremium);
+    const isPrem = hasPaidAccess(user);
     const todayTargetTitle = primaryActiveProgram
       ? primaryActiveProgram.lastStoppedWorkoutName || `Day ${primaryActiveProgram.currentDay || 1}`
       : "Today's Scheduled Training";
@@ -101,229 +391,42 @@ export default function HomeView({ setView }: HomeViewProps) {
           }}
         />
 
-        {/* 1. Personalized Greeting + Profile Shortcut */}
-        <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <h1 className="text-[20px] font-bold tracking-tight text-white truncate">
-              Welcome back, {athleteHandle}
-            </h1>
-            <p className="text-xs text-[#A3A3A3] truncate">
-              {user.fitnessGoals || "Ready for today's focused training session."}
-            </p>
-          </div>
+        <AthleteGreetingCard
+          athleteHandle={athleteHandle}
+          fitnessGoals={user.fitnessGoals}
+          photoURL={user.photoURL}
+          avatarInitial={avatarInitial}
+          isPrem={isPrem}
+          onOpenProfile={() => setView("profile")}
+        />
 
-          <button
-            type="button"
-            onClick={() => setView("profile")}
-            aria-label="Open athlete profile"
-            className="shrink-0 flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-white/[0.06] border border-white/12 hover:border-[#E53935]/60 transition cursor-pointer"
-          >
-            {user.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={athleteHandle}
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-xl object-cover border border-[#E53935]"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-xl bg-[#E53935] text-white flex items-center justify-center font-black text-sm uppercase">
-                {avatarInitial}
-              </div>
-            )}
-            <div className="hidden sm:block text-left">
-              <span className="text-xs font-bold text-white block leading-tight">
-                Profile
-              </span>
-              <span className="text-[10px] text-[#A3A3A3] block leading-tight">
-                {isPrem ? "Premium" : "Free Tier"}
-              </span>
-            </div>
-          </button>
-        </section>
-
-        {/* 2. Today's Assigned Activity + Direct Continue Workout Action */}
-        <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#E53935]">
-                Today&apos;s Workout
-              </span>
-              <h2 className="text-lg font-bold tracking-tight text-white truncate">
-                {todayProgramLabel}
-              </h2>
-              <p className="text-xs text-[#A3A3A3] truncate">
-                {todayTargetTitle}
-                {primaryActiveProgram ? ` · Day ${primaryActiveProgram.currentDay || 1}` : ""}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  window.sessionStorage.setItem("afh_focus_gif_player", "1");
-                } catch {}
-                setView(continueView);
-              }}
-              className="afh-btn-red-glow min-h-[46px] px-5 py-2.5 rounded-xl text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
-            >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Continue Workout</span>
-            </button>
-          </div>
-
-          {primaryActiveProgram && (
-            <div className="space-y-1.5 pt-2 border-t border-white/10">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-[#A3A3A3] font-semibold">
-                  Active Challenge Progress
-                </span>
-                <span className="font-black text-white tabular-nums">
-                  {Math.round(primaryActiveProgram.progressPercent || 0)}%
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-                <div
-                  className="h-full bg-[#E53935] rounded-full transition-all duration-300"
-                  style={{ width: `${Math.min(100, Math.max(4, primaryActiveProgram.progressPercent || 0))}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* 3. Transformation Progress Indicator (Real Data Only) */}
-        <section className="grid grid-cols-3 gap-3">
-          <button
-            type="button"
-            onClick={() => setView("progress-tracker")}
-            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
-          >
-            <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
-              Completed Drills
-            </span>
-            <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
-              {totalLoggedWorkouts}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setView("cardio")}
-            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
-          >
-            <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
-              Cardio Logs
-            </span>
-            <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
-              {recentCardioCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setView("progress-tracker")}
-            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
-          >
-            <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
-              Current Weight
-            </span>
-            <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
-              {latestWeight ? `${latestWeight} kg` : "—"}
-            </span>
-          </button>
-        </section>
-
-        {/* 4. Focused Quick Actions */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            {
-              title: "Challenges Hub",
-              subtitle: "90-Day & active splits",
-              icon: Trophy,
-              target: "challenges"
-            },
-            {
-              title: "Cardio Center",
-              subtitle: "Run, Walk, Ride GPS",
-              icon: Activity,
-              target: "cardio"
-            },
-            {
-              title: "Workout Library",
-              subtitle: "Muscle & GIF directory",
-              icon: Dumbbell,
-              target: "library"
-            },
-            {
-              title: "AI Coach",
-              subtitle: "Form & meal advice",
-              icon: Sparkles,
-              target: "coach"
+        <TodaysWorkoutCard
+          todayProgramLabel={todayProgramLabel}
+          todayTargetTitle={todayTargetTitle}
+          primaryActiveProgram={primaryActiveProgram}
+          isPrem={isPrem}
+          onContinue={() => {
+            if (!isPrem) {
+              redirectToUpgradePricing(todayProgramLabel, setView);
+              return;
             }
-          ].map((card) => {
-            const IconComp = card.icon;
-            return (
-              <button
-                key={card.target}
-                type="button"
-                onClick={() => setView(card.target)}
-                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/60 text-left space-y-2 transition cursor-pointer"
-              >
-                <span className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/12 text-[#E53935] flex items-center justify-center">
-                  <IconComp className="w-4 h-4" />
-                </span>
-                <div>
-                  <div className="text-xs font-bold uppercase text-white">
-                    {card.title}
-                  </div>
-                  <div className="text-[11px] text-[#A3A3A3] mt-0.5">
-                    {card.subtitle}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </section>
+            try {
+              window.sessionStorage.setItem("afh_focus_gif_player", "1");
+            } catch {}
+            setView(continueView);
+          }}
+        />
 
-        {/* 5. Store, Printable PDFs & Daily Plan Shortcuts */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4">
-          <button
-            type="button"
-            onClick={() => setView("daily-plan")}
-            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
-          >
-            <div>
-              <div className="text-xs font-bold uppercase text-white">My Daily Plan</div>
-              <div className="text-[11px] text-[#A3A3A3]">Today&apos;s personalized drills</div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[#E53935] shrink-0" />
-          </button>
+        <StatsSummaryRow
+          totalLoggedWorkouts={totalLoggedWorkouts}
+          recentCardioCount={recentCardioCount}
+          latestWeight={latestWeight}
+          setView={setView}
+        />
 
-          <button
-            type="button"
-            onClick={() => setView("store")}
-            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
-          >
-            <div>
-              <div className="text-xs font-bold uppercase text-white">Official Gear Store</div>
-              <div className="text-[11px] text-[#A3A3A3]">Apparel &amp; pump covers</div>
-            </div>
-            <ShoppingBag className="w-4 h-4 text-[#E53935] shrink-0" />
-          </button>
+        <QuickActionsGrid setView={setView} />
 
-          <button
-            type="button"
-            onClick={() => setView("printable-pdfs")}
-            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
-          >
-            <div>
-              <div className="text-xs font-bold uppercase text-white">Printable PDFs</div>
-              <div className="text-[11px] text-[#A3A3A3]">Training &amp; meal journals</div>
-            </div>
-            <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
-          </button>
-        </section>
+        <ResourceShortcutsRow setView={setView} />
       </div>
     );
   }
@@ -334,7 +437,9 @@ export default function HomeView({ setView }: HomeViewProps) {
       id="home-view-root"
       className="relative h-[100dvh] w-full overflow-hidden overscroll-none bg-[#050505] text-white flex flex-col justify-between select-none font-sans"
     >
-      <LoginVideoBackground />
+      <Suspense fallback={<div className="absolute inset-0 bg-[#050505]" aria-hidden="true" />}>
+        <LoginVideoBackground />
+      </Suspense>
 
       {/* Top: Centered Logo + ALEXFITNESSHUB (no Menu, no Sign In, no Settings) */}
       <header
@@ -393,6 +498,7 @@ export default function HomeView({ setView }: HomeViewProps) {
               <img
                 src="/images/get-started-store-icon.jpg"
                 alt="ALEXFITNESSHUB Store"
+                decoding="async"
                 className="w-full h-full object-cover"
                 loading="eager"
               />
@@ -414,6 +520,7 @@ export default function HomeView({ setView }: HomeViewProps) {
               <img
                 src="/images/get-started-journal-icon.jpg"
                 alt="ALEXFITNESSHUB PDF Journal"
+                decoding="async"
                 className="w-full h-full object-cover"
                 loading="eager"
               />
@@ -429,11 +536,17 @@ export default function HomeView({ setView }: HomeViewProps) {
       </div>
 
       {/* Embedded Auth Bottom Sheet (LOG IN / CREATE ACCOUNT with looping video behind) */}
-      <AuthSlideUpSheet
-        isOpen={isAuthSheetOpen}
-        onClose={() => setIsAuthSheetOpen(false)}
-        initialMode={authSheetMode}
-      />
+      {isAuthSheetOpen && (
+        <Suspense fallback={null}>
+          <AuthSlideUpSheet
+            isOpen={isAuthSheetOpen}
+            onClose={() => setIsAuthSheetOpen(false)}
+            initialMode={authSheetMode}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
+
+export default React.memo(HomeView);

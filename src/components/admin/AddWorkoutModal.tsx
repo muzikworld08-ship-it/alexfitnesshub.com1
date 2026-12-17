@@ -4,7 +4,7 @@ import { Exercise, getExerciseGifUrl } from "../../data/exercises";
 import { ChallengeExerciseItem } from "../../types/challengeEngine";
 import UnifiedExerciseMedia from "../UnifiedExerciseMedia";
 import { uploadAdminMedia } from "../../lib/mediaStorage";
-import { findExistingExerciseByGif } from "../../utils/exerciseHydration";
+import { findExistingExerciseByGif, formatWorkoutExistsError } from "../../utils/exerciseHydration";
 import {
   FORM_INSTRUCTIONS_LABEL,
   FORM_INSTRUCTIONS_PLACEHOLDER,
@@ -249,7 +249,7 @@ export default function AddWorkoutModal({
       const cloudUrl = await uploadAdminMedia(file, `drill_custom_${safeSlug}_${Date.now()}${ext}`);
       const dupGifMatch = findExistingExerciseByGif(libraryExercises, cloudUrl);
       if (dupGifMatch) {
-        setCustomGifUploadError(`Duplicate Workout GIF: This GIF already belongs to "${dupGifMatch.name}" (${dupGifMatch.category}).`);
+        setCustomGifUploadError(formatWorkoutExistsError(dupGifMatch));
         return;
       }
       setCustomGifUrl(cloudUrl);
@@ -272,7 +272,7 @@ export default function AddWorkoutModal({
     if (duplicateGifLib) {
       setFormNotice({
         type: "info",
-        text: `This GIF already exists in the file under "${duplicateGifLib.name}" (${duplicateGifLib.category}). Add that workout directly to Day ${dayNumber} or use a new GIF.`,
+        text: `${formatWorkoutExistsError(duplicateGifLib)}. Add that workout directly to Day ${dayNumber} or use a new GIF.`,
         existingExercise: duplicateGifLib
       });
       return;
@@ -589,7 +589,7 @@ export default function AddWorkoutModal({
             {/* List */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-2.5 bg-[#FAFAFA] dark:bg-transparent">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {filteredExercises.map(ex => {
+                {filteredExercises.map((ex, index) => {
                   return (
                     <div
                       key={ex.id}
@@ -602,7 +602,7 @@ export default function AddWorkoutModal({
                             exerciseName={ex.name}
                             mediaUrl={ex.customMediaUrl || ex.gifUrl || ex.imageUrl}
                             fitContainer={true}
-                            priority={true}
+                            priority={index < 6}
                             className="w-full h-full object-contain"
                           />
                         </div>

@@ -59,6 +59,21 @@ export interface Exercise {
   womenCategories?: string[];
   homeCategories?: string[];
   durationMinutes?: number;
+
+  // Duplicate prevention & lifecycle metadata
+  gifHash?: string;
+  sha256?: string;
+  isSaving?: boolean;
+  isHidden?: boolean;
+  hidden?: boolean;
+  isArchived?: boolean;
+  archived?: boolean;
+  isDeleted?: boolean;
+  deleted?: boolean;
+  isGenerated?: boolean;
+  generated?: boolean;
+  status?: string;
+  source?: string;
 }
 
 import { resolveAuthenticExercise } from "./authoritativeExerciseMap";

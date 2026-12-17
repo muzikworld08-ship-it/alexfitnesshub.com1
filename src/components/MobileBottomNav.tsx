@@ -10,7 +10,7 @@ import {
   Trophy,
   User as UserIcon
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useAuthUser } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
 import { safeScrollToTop } from "../utils/iosCompat";
 import {
@@ -128,8 +128,8 @@ const JOURNAL_VIEWS = new Set([
   "printable-pdf-detail"
 ]);
 
-export default function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
-  const { user } = useApp();
+function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
+  const { user } = useAuthUser();
   const [isWorkoutActive, setIsWorkoutActive] = useState<boolean>(() => isWorkoutFocusActive());
   const [isCameraOpen, setIsCameraOpen] = useState<boolean>(() => isCameraActive());
 
@@ -434,3 +434,5 @@ export default function MobileBottomNav({ currentView, setView }: MobileBottomNa
     </nav>
   );
 }
+
+export default React.memo(MobileBottomNav);

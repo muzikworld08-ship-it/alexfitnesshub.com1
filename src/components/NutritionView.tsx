@@ -37,6 +37,7 @@ import { isCapacitorNative } from "../platform/apiClient";
 import { captureNativePhoto } from "../platform/nativeMedia";
 import type { NutritionGoalKey, NutritionProfile } from "../types";
 import { recalculateNutritionProfileForUser } from "../utils/nutritionCalculator";
+import { calculateNutritionTargets } from "../utils/nutritionTargets";
 import { setCameraActive } from "../utils/workoutFocusSignal";
 import AppPageHeader from "./AppPageHeader";
 import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
@@ -143,7 +144,7 @@ function SemicircleGauge({
 }
 
 export default function NutritionView() {
-  const { user, updateProfileDetails, addWeightLogAction } = useApp();
+  const { user, setView, updateProfileDetails, addWeightLogAction } = useApp();
   const uid = user?.uid || auth?.currentUser?.uid || "guest";
   const todayKey = getLocalDateKey();
 
@@ -214,13 +215,19 @@ export default function NutritionView() {
   const [weightKgInput, setWeightKgInput] = useState(() => String(user?.weight || 75));
   const [weightNotesInput, setWeightNotesInput] = useState("");
 
-  // Derived active targets from user.nutritionProfile or calculator
+  // Derived strict targets & active fallback for gauge rendering
+  const strictTargets = useMemo(() => calculateNutritionTargets(user), [user]);
+  const hasCompleteProfile = strictTargets !== null;
+
   const activeProfile: NutritionProfile = useMemo(() => {
     if (user?.nutritionProfile && user.nutritionProfile.calorieTarget > 0) {
       return user.nutritionProfile;
     }
+    if (strictTargets) {
+      return strictTargets;
+    }
     return recalculateNutritionProfileForUser(user || {});
-  }, [user]);
+  }, [user, strictTargets]);
 
   const [targetForm, setTargetForm] = useState<{
     goal: NutritionGoalKey;
@@ -615,6 +622,9 @@ export default function NutritionView() {
       notes: weightNotesInput.trim() || undefined
     });
     setRangeEntries((prev) => [saved.entry, ...prev]);
+    if (updateProfileDetails && user) {
+      await updateProfileDetails({ weight: w }).catch(() => {});
+    }
     if (addWeightLogAction && user) {
       await addWeightLogAction(w).catch(() => {});
     }
@@ -1103,6 +1113,35 @@ export default function NutritionView() {
             >
               <X className="w-3.5 h-3.5" />
             </button>
+          </div>
+        )}
+
+        {!hasCompleteProfile && (
+          <div className="p-3.5 rounded-2xl bg-[#E10600]/12 border border-[#E10600]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-white">
+                Complete your profile for accurate calorie targets
+              </p>
+              <p className="text-[11px] text-neutral-300 mt-0.5">
+                Add your height, weight, age, and activity level so your calorie budget matches your body.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setView("onboarding")}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold cursor-pointer"
+              >
+                Complete Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("calculator")}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold cursor-pointer"
+              >
+                Calculator
+              </button>
+            </div>
           </div>
         )}
 

@@ -392,8 +392,8 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
             format={resolvedMediaUrl?.toLowerCase()?.includes(".gif") ? "origin" : "webp"}
             fallbackType={fallbackType}
             aspectRatio={aspectRatio}
-            priority={priority || useFitContainer}
-            loading={priority || useFitContainer ? "eager" : "lazy"}
+            priority={priority}
+            loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : "auto"}
             onLoad={() => setIsLoaded(true)}
             onError={handleMediaError}
