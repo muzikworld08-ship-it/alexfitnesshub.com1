@@ -26,6 +26,7 @@ import {
   CardioActivityDraft,
   CardioActivityType,
   CardioCompletionDraft,
+  CardioWorkoutContext,
   GpsRoutePoint,
   GpsSignalStatus
 } from "../../types/cardio";
@@ -68,6 +69,7 @@ interface LiveCardioTrackerModalProps {
   userWeightKg?: number;
   initialActivityType: CardioActivityType;
   initialDraft?: CardioActivityDraft | null;
+  workoutContext?: CardioWorkoutContext;
   onFinishSession: (completionDraft: CardioCompletionDraft) => void;
   onDiscard: () => void;
 }
@@ -86,6 +88,7 @@ export default function LiveCardioTrackerModal({
   userWeightKg = 72,
   initialActivityType,
   initialDraft,
+  workoutContext,
   onFinishSession,
   onDiscard
 }: LiveCardioTrackerModalProps) {
@@ -459,6 +462,7 @@ export default function LiveCardioTrackerModal({
   // Continuous local draft persistence once recording has started
   useEffect(() => {
     if (gatePhase !== "recording") return;
+    const resolvedContext = workoutContext || initialDraft?.workoutContext;
     const draft: CardioActivityDraft = {
       id: sessionId,
       activityType: actType,
@@ -473,7 +477,8 @@ export default function LiveCardioTrackerModal({
       elevationGainM,
       maxSpeedKmh,
       manualDistanceKm: config.usesGps ? undefined : distanceKm,
-      heartRateSamples: hrSamples
+      heartRateSamples: hrSamples,
+      ...(resolvedContext ? { workoutContext: resolvedContext } : {})
     };
     saveActiveCardioDraft(uid, draft);
   }, [
@@ -491,7 +496,9 @@ export default function LiveCardioTrackerModal({
     elevationGainM,
     maxSpeedKmh,
     hrSamples,
-    config.usesGps
+    config.usesGps,
+    workoutContext,
+    initialDraft?.workoutContext
   ]);
 
   useEffect(() => {
@@ -613,6 +620,7 @@ export default function LiveCardioTrackerModal({
       : undefined;
     const heartRateMax = hasHeartRate ? Math.max(...hrSamples) : undefined;
 
+    const resolvedContext = workoutContext || initialDraft?.workoutContext;
     const completion: CardioCompletionDraft = {
       id: sessionId,
       activityType: actType,
@@ -627,7 +635,8 @@ export default function LiveCardioTrackerModal({
       heartRateAvg,
       heartRateMax,
       hasHeartRate,
-      isManualOrIndoor: !config.usesGps
+      isManualOrIndoor: !config.usesGps,
+      ...(resolvedContext ? { workoutContext: resolvedContext } : {})
     };
     saveCompletionCardioDraft(uid, completion);
     onFinishSession(completion);

@@ -40,6 +40,7 @@ import CardioRouteMap from "./CardioRouteMap";
 interface ActivityCompletionSheetProps {
   uid: string;
   userDisplayName: string;
+  userUsername?: string;
   userPhotoUrl?: string;
   userWeightKg?: number;
   draft: CardioCompletionDraft;
@@ -55,6 +56,7 @@ interface ActivityCompletionSheetProps {
 export default function ActivityCompletionSheet({
   uid,
   userDisplayName,
+  userUsername,
   userPhotoUrl,
   userWeightKg = 72,
   draft,
@@ -66,11 +68,14 @@ export default function ActivityCompletionSheet({
   const cfg = getActivityConfig(draft.activityType);
 
   const defaultTitle = useMemo(() => {
+    if (draft.workoutContext?.exerciseName) {
+      return draft.workoutContext.exerciseName;
+    }
     const hr = new Date(draft.startTimeIso).getHours();
     const part =
       hr < 11 ? "Morning" : hr < 15 ? "Midday" : hr < 19 ? "Evening" : "Night";
     return `${part} ${cfg.label}`;
-  }, [draft.startTimeIso, cfg.label]);
+  }, [draft.startTimeIso, draft.workoutContext?.exerciseName, cfg.label]);
 
   const [title, setTitle] = useState<string>(defaultTitle);
   const [description, setDescription] = useState<string>("");
@@ -144,15 +149,22 @@ export default function ActivityCompletionSheet({
     );
   }, [hasHeartRate, resolvedHrAvg, draft.points, draft.movingTimeSec, paceProfile.maxHrBpm]);
 
-  const previewRecord: CardioActivityRecord = useMemo(
-    () => ({
+  const previewRecord: CardioActivityRecord = useMemo(() => {
+    const cleanHandle = (userUsername || "").trim().replace(/^@+/, "");
+    const safePhoto =
+      userPhotoUrl && userPhotoUrl.length <= 1000 ? userPhotoUrl : undefined;
+    return {
       id: draft.id,
       userId: uid,
-      userDisplayName: userDisplayName || "ALEXFITNESSHUB Athlete",
-      userPhotoUrl,
+      userDisplayName: userDisplayName || (cleanHandle ? `@${cleanHandle}` : "ALEXFITNESSHUB Athlete"),
+      ...(cleanHandle ? { userUsername: cleanHandle } : {}),
+      ...(safePhoto ? { userPhotoUrl: safePhoto } : {}),
       activityType: draft.activityType,
       title: title.trim() || defaultTitle,
       description: description.trim() || undefined,
+      ...(draft.workoutContext?.workoutId ? { workoutId: draft.workoutContext.workoutId } : {}),
+      ...(draft.workoutContext?.programId ? { programId: draft.workoutContext.programId } : {}),
+      ...(draft.workoutContext?.dayId ? { dayId: draft.workoutContext.dayId } : {}),
       date: draft.endTimeIso,
       startTime: draft.startTimeIso,
       endTime: draft.endTimeIso,
@@ -183,11 +195,12 @@ export default function ActivityCompletionSheet({
       isManualOrIndoor: draft.isManualOrIndoor,
       createdAt: draft.endTimeIso,
       updatedAt: new Date().toISOString()
-    }),
-    [
+    };
+  }, [
       draft,
       uid,
       userDisplayName,
+      userUsername,
       userPhotoUrl,
       title,
       defaultTitle,
@@ -204,8 +217,7 @@ export default function ActivityCompletionSheet({
       hasHeartRate,
       photos,
       visibility
-    ]
-  );
+    ]);
 
   const intelligence = useMemo(
     () => generateActivityIntelligence(previewRecord, existingHistory),

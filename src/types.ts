@@ -34,13 +34,15 @@ export interface UserProfile {
   dateOfBirth?: string;
   targetWeight?: number;
   activityLevel?: string;
-  goalPace?: "gentle" | "steady" | "focused";
+  goalPace?: "slow" | "steady" | "fast" | "gentle" | "focused";
   workoutExperience?: string;
   fitnessLevel?: "Beginner" | "Intermediate" | "Advanced" | string;
   workoutPreference?: string;
+  cardioPreference?: "run" | "walk" | "ride" | "none";
   dietaryPreference?: string;
   availableDays?: number;
   trainingLocation?: "Home" | "Gym";
+  timeZone?: string;
   absWorkoutPreference?: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive";
 
   // Detailed AI Coach Onboarding Fields
@@ -78,6 +80,7 @@ export interface NutritionProfile {
   mealsPerDay: number;
   bmr: number;
   tdee: number;
+  pace?: string;
   updatedAt: string;
 }
 
@@ -139,6 +142,8 @@ export interface CommunityPost {
   id: string;
   userId: string;
   userDisplayName: string;
+  userUsername?: string;
+  userPhotoUrl?: string;
   userEmail: string;
   content: string;
   category: "Progress Picture" | "Workout Result" | "Transformation Story" | "Achievement" | "General Discussion" | "Challenge";
@@ -148,6 +153,8 @@ export interface CommunityPost {
     id: string;
     userId: string;
     userDisplayName: string;
+    userUsername?: string;
+    userPhotoUrl?: string;
     content: string;
     createdAt: string;
   }[];

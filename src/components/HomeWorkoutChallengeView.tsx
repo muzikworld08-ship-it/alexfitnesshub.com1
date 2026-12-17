@@ -1846,6 +1846,15 @@ export default function HomeWorkoutChallengeView() {
                       }}
                       completeWorkoutLabel={`Finish Day ${selectedDayNumber} Workout`}
                       isWorkoutCompleted={state.completedDays.includes(selectedDayNumber) || isDayCompleted}
+                      dayId={`day_${selectedDayNumber}`}
+                      onCardioExerciseCompleted={(item, exIdx) => {
+                        const rawEx = item.rawExercise;
+                        const drillKey = `${selectedDayNumber}_${rawEx.id || rawEx.name}_${exIdx}`;
+                        const isDone = !!completedDrills[drillKey] || completedExerciseIdSet.has(String(rawEx.id || drillKey));
+                        if (!isDone) {
+                          toggleDrillComplete(drillKey, { id: rawEx.id || drillKey, name: rawEx.name });
+                        }
+                      }}
                       onReturnToSummary={() => {
                         setActiveExerciseIndex(0);
                         setIsWorkoutExecutionMode(false);

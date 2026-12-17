@@ -84,14 +84,27 @@ export interface CardioIntelligenceReport {
   recommendations: string[];
 }
 
+export interface CardioWorkoutContext {
+  workoutId?: string;
+  programId?: string;
+  dayId?: string;
+  exerciseName?: string;
+  plannedMinutes?: number;
+  plannedDistanceKm?: number;
+}
+
 export interface CardioActivityRecord {
   id: string;
   userId: string;
   userDisplayName: string;
+  userUsername?: string;
   userPhotoUrl?: string;
   activityType: CardioActivityType;
   title: string;
   description?: string;
+  workoutId?: string;
+  programId?: string;
+  dayId?: string;
   date: string; // ISO
   startTime: string; // ISO
   endTime: string; // ISO
@@ -140,6 +153,7 @@ export interface CardioActivityDraft {
   maxSpeedKmh: number;
   manualDistanceKm?: number;
   heartRateSamples: number[];
+  workoutContext?: CardioWorkoutContext;
 }
 
 export interface CardioCompletionDraft {
@@ -157,6 +171,7 @@ export interface CardioCompletionDraft {
   heartRateMax?: number;
   hasHeartRate: boolean;
   isManualOrIndoor: boolean;
+  workoutContext?: CardioWorkoutContext;
 }
 
 export interface CardioGoal {
@@ -224,8 +239,11 @@ export interface CardioComment {
 }
 
 export interface CardioPublicProfile {
+  uid?: string;
   userId: string;
+  username?: string;
   displayName: string;
+  avatarUrl?: string;
   photoURL?: string;
   bio?: string;
   totalPublicDistanceKm: number;

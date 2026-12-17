@@ -28,6 +28,7 @@ import { checkAndTriggerSevenDayProgressReminder } from "../utils/pushNotificati
 import ProgressTrendGraph from "./ProgressTrendGraph";
 import AppleHealthSyncCard from "./AppleHealthSyncCard";
 import { GymPageBackdrop } from "./GymBackgroundStage";
+import { loadUserCardioActivitiesPage } from "../services/cardioService";
 
 export interface CardioLog {
   id: string;
@@ -176,8 +177,30 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
 
     syncFromStorage();
     window.addEventListener("afh:cardio-updated", syncFromStorage);
-    return () => window.removeEventListener("afh:cardio-updated", syncFromStorage);
+    window.addEventListener("afh:workout-cardio-completed", syncFromStorage);
+    return () => {
+      window.removeEventListener("afh:cardio-updated", syncFromStorage);
+      window.removeEventListener("afh:workout-cardio-completed", syncFromStorage);
+    };
   }, [cardioStorageKey, mealStorageKey, measurementsStorageKey]);
+
+  // Hydrate Firestore cardio_activities on mount / account change
+  useEffect(() => {
+    if (!user?.uid) return;
+    let active = true;
+    loadUserCardioActivitiesPage(user.uid, 50)
+      .then((res) => {
+        if (!active || !res.items.length) return;
+        try {
+          const savedCardio = localStorage.getItem(cardioStorageKey);
+          if (savedCardio) setCardioLogs(JSON.parse(savedCardio));
+        } catch {}
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.uid, cardioStorageKey]);
 
   const persistCardioLogs = (next: CardioLog[]) => {
     setCardioLogs(next);
@@ -427,6 +450,11 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
 
   const totalCardioMinutes7Days = useMemo(
     () => cardio7Days.reduce((sum, c) => sum + (c.durationMinutes || 0), 0),
+    [cardio7Days]
+  );
+
+  const totalCardioDistance7Days = useMemo(
+    () => cardio7Days.reduce((sum, c) => sum + (Number(c.distanceKm) || 0), 0),
     [cardio7Days]
   );
 
@@ -733,8 +761,8 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               <div className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white tabular-nums">
                 {totalCardioMinutes7Days} <span className="text-xs font-semibold text-[#666666] dark:text-[#BDBDBD]">mins</span>
               </div>
-              <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-0.5">
-                {cardioLogs.length} session(s) recorded
+              <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-0.5 tabular-nums">
+                {totalCardioDistance7Days.toFixed(1)} km • {cardio7Days.length} session(s)
               </p>
             </div>
           </div>

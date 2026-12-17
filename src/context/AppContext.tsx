@@ -259,10 +259,13 @@ interface AppContextType {
     gender?: string;
     activityLevel?: string;
     fitnessGoals?: string;
-    goalPace?: "gentle" | "steady" | "focused";
+    goalPace?: "slow" | "steady" | "fast" | "gentle" | "focused";
     username?: string;
     usernameLower?: string;
     displayName?: string;
+    photoURL?: string;
+    cardioPreference?: "run" | "walk" | "ride" | "none";
+    timeZone?: string;
     nutritionProfile?: NutritionProfile;
     onboardingCompleted?: boolean;
     onboarded?: boolean;
@@ -3920,6 +3923,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       photoURL
     };
     await syncUserToStorageAndPlatform(updated);
+    updatePublicAthleteProfileSummary(
+      updated.uid,
+      updated.displayName,
+      updated.photoURL,
+      updated.username
+    ).catch(() => {});
   };
 
   // --- WEEKLY REPORTS HANDLERS ---
@@ -4260,10 +4269,13 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     gender?: string;
     activityLevel?: string;
     fitnessGoals?: string;
-    goalPace?: "gentle" | "steady" | "focused";
+    goalPace?: "slow" | "steady" | "fast" | "gentle" | "focused";
     username?: string;
     usernameLower?: string;
     displayName?: string;
+    photoURL?: string;
+    cardioPreference?: "run" | "walk" | "ride" | "none";
+    timeZone?: string;
     nutritionProfile?: NutritionProfile;
     onboardingCompleted?: boolean;
     onboarded?: boolean;
@@ -4339,6 +4351,18 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         : {})
     };
     await syncUserToStorageAndPlatform(updated);
+    if (
+      cleanUsername !== undefined ||
+      details.displayName !== undefined ||
+      details.photoURL !== undefined
+    ) {
+      updatePublicAthleteProfileSummary(
+        updated.uid,
+        updated.displayName,
+        updated.photoURL,
+        updated.username
+      ).catch(() => {});
+    }
   };
 
   // --- COACH AI ASSISTANT CHAT LINK ---
@@ -5303,6 +5327,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       id: Math.random().toString(36).substring(7),
       userId: user.uid,
       userDisplayName: user.displayName,
+      ...(user.username ? { userUsername: user.username } : {}),
+      ...(user.photoURL ? { userPhotoUrl: user.photoURL } : {}),
       userEmail: user.email,
       content,
       category,
@@ -5355,6 +5381,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       id: Math.random().toString(36).substring(7),
       userId: user.uid,
       userDisplayName: user.displayName,
+      ...(user.username ? { userUsername: user.username } : {}),
+      ...(user.photoURL ? { userPhotoUrl: user.photoURL } : {}),
       content: commentContent,
       createdAt: new Date().toISOString()
     };

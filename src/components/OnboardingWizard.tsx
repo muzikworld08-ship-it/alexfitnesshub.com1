@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import {
   Activity,
   AlertCircle,
   AtSign,
   Calendar,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -13,17 +14,21 @@ import {
   Droplets,
   Dumbbell,
   Flame,
+  Footprints,
   Heart,
   HelpCircle,
   Ruler,
   Scale,
   Sparkles,
   Target,
+  Trash2,
   User,
   Utensils
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { db } from "../lib/firebase";
+import { uploadMediaToCloud } from "../utils/mediaStorageService";
+import { compressAvatarToJpeg, type CompressedAvatarResult } from "../utils/avatarUpload";
 import type { NutritionGoalKey } from "../types";
 import { NATURAL_STAPLE_FOODS } from "../utils/nutritionCalculator";
 import {
@@ -41,60 +46,93 @@ import { normalizeUsername, sanitizeUsernameInput, validateUsername } from "../u
 
 type UnitSystem = "metric" | "imperial";
 type AgeInputMode = "age" | "dob";
+type AchievementOptionId =
+  | "lose_fat"
+  | "build_muscle"
+  | "maintain"
+  | "endurance_cardio"
+  | "posture"
+  | "general_health";
+type CardioPreference = "run" | "walk" | "ride" | "none";
 
-const GOAL_OPTIONS: Array<{
-  key: NutritionGoalKey;
+const ACHIEVEMENT_OPTIONS: Array<{
+  id: AchievementOptionId;
+  goalKey: NutritionGoalKey;
   fitnessGoalLabel: string;
   title: string;
   subtitle: string;
 }> = [
   {
-    key: "lose",
-    fitnessGoalLabel: "Fat Loss",
-    title: "Fat Loss & Waist Trim",
-    subtitle: "Calorie deficit with high protein retention and metabolic conditioning"
+    id: "lose_fat",
+    goalKey: "lose",
+    fitnessGoalLabel: "Lose Fat",
+    title: "Lose Fat",
+    subtitle: "Controlled calorie deficit (-500 kcal at steady) with high protein"
   },
   {
-    key: "maintain",
-    fitnessGoalLabel: "Body Recomposition",
-    title: "Maintain & Recompose",
-    subtitle: "Maintenance calories to build firmness, stamina, and steady strength"
+    id: "build_muscle",
+    goalKey: "gain",
+    fitnessGoalLabel: "Build Muscle",
+    title: "Build Muscle",
+    subtitle: "Controlled surplus (+300 kcal at steady) for lean strength & size"
   },
   {
-    key: "gain",
-    fitnessGoalLabel: "Muscle Gain",
-    title: "Build Muscle & Strength",
-    subtitle: "Controlled calorie surplus focused on lean mass and progressive overload"
+    id: "maintain",
+    goalKey: "maintain",
+    fitnessGoalLabel: "Maintain",
+    title: "Maintain",
+    subtitle: "Maintenance calories to hold weight while tightening body composition"
+  },
+  {
+    id: "endurance_cardio",
+    goalKey: "maintain",
+    fitnessGoalLabel: "Endurance & Cardio",
+    title: "Endurance & Cardio",
+    subtitle: "Maintenance energy fueling stamina, pace & aerobic recovery"
+  },
+  {
+    id: "posture",
+    goalKey: "maintain",
+    fitnessGoalLabel: "Posture",
+    title: "Posture",
+    subtitle: "Balanced fueling paired with spinal alignment & core control"
+  },
+  {
+    id: "general_health",
+    goalKey: "maintain",
+    fitnessGoalLabel: "General Health",
+    title: "General Health",
+    subtitle: "Sustainable daily habits for energy, mobility & longevity"
   }
 ];
 
 const PACE_OPTIONS: Array<{
-  key: NutritionPaceKey;
+  key: Extract<NutritionPaceKey, "slow" | "steady" | "fast">;
   label: string;
   loseHint: string;
   gainHint: string;
   maintainHint: string;
 }> = [
   {
-    key: "gentle",
-    label: "Gentle",
-    loseHint: "-250 kcal/day · Easy adherence",
+    key: "slow",
+    label: "Slow",
+    loseHint: "-250 kcal/day · Gentle pace",
     gainHint: "+200 kcal/day · Ultra-lean gain",
-    maintainHint: "0 kcal/day · Subtle recomposition"
+    maintainHint: "0 kcal/day · Gradual pacing"
   },
   {
     key: "steady",
     label: "Steady",
     loseHint: "-500 kcal/day · ~0.45 kg/wk",
-    gainHint: "+300 kcal/day · Clean muscle focus",
-    maintainHint: "0 kcal/day · Balanced maintenance"
+    gainHint: "+300 kcal/day · Clean growth",
+    maintainHint: "0 kcal/day · Maintenance"
   },
   {
-    key: "focused",
-    label: "Focused",
-    loseHint: "-750 kcal/day · Faster fat loss",
-    gainHint: "+450 kcal/day · Maximum growth",
-    maintainHint: "0 kcal/day · Performance fueling"
+    key: "fast",
+    label: "Fast",
+    loseHint: "-750 kcal/day · Focused cut",
+    gainHint: "+450 kcal/day · High surplus",
+    maintainHint: "0 kcal/day · Performance fuel"
   }
 ];
 
@@ -106,9 +144,20 @@ const EQUIPMENT_OPTIONS = [
 ];
 
 const EXPERIENCE_OPTIONS = [
-  { value: "Beginner", label: "Beginner", desc: "New or returning (< 1 year)" },
-  { value: "Intermediate", label: "Intermediate", desc: "Consistent 1–3 years" },
-  { value: "Advanced", label: "Advanced", desc: "Structured lifting 3+ years" }
+  { value: "Beginner", label: "Beginner", desc: "New or returning (< 1 yr)" },
+  { value: "Intermediate", label: "Intermediate", desc: "Consistent 1–3 yrs" },
+  { value: "Advanced", label: "Advanced", desc: "Structured 3+ yrs" }
+];
+
+const CARDIO_PREFERENCES: Array<{
+  value: CardioPreference;
+  label: string;
+  hint: string;
+}> = [
+  { value: "run", label: "Run", hint: "Road or treadmill" },
+  { value: "walk", label: "Walk", hint: "Daily steps & incline" },
+  { value: "ride", label: "Ride", hint: "Outdoor or spin bike" },
+  { value: "none", label: "None", hint: "Strength only for now" }
 ];
 
 const DIETARY_OPTIONS = [
@@ -123,13 +172,19 @@ const DIETARY_OPTIONS = [
 export default function OnboardingWizard() {
   const { user, completeOnboarding, replaceView } = useApp();
   const [step, setStep] = useState(1);
-  const totalSteps = 6;
+  const totalSteps = 5;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
 
-  // Page 1: Username, Gender, Age / DOB
+  // Page 1 (About you): Optional compressed photo, @username, gender, age/DOB
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [avatarCompressed, setAvatarCompressed] = useState<CompressedAvatarResult | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>(() => user?.photoURL || "");
+  const [avatarProcessing, setAvatarProcessing] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+
   const [username, setUsername] = useState<string>(() =>
     user?.username ? sanitizeUsernameInput(user.username) : ""
   );
@@ -142,7 +197,7 @@ export default function OnboardingWizard() {
   const [ageInput, setAgeInput] = useState<string>("");
   const [dobInput, setDobInput] = useState<string>("");
 
-  // Page 2: Body measurements (no pre-filled defaults)
+  // Page 2 (Body): Metric/imperial measurements (zero pre-filled numbers)
   const [unitSystem, setUnitSystem] = useState<UnitSystem>("metric");
   const [heightCmInput, setHeightCmInput] = useState<string>("");
   const [heightFtInput, setHeightFtInput] = useState<string>("");
@@ -150,28 +205,44 @@ export default function OnboardingWizard() {
   const [weightInput, setWeightInput] = useState<string>("");
   const [targetWeightInput, setTargetWeightInput] = useState<string>("");
 
-  // Page 3: Goal, Pace & Training setup
-  const [goal, setGoal] = useState<NutritionGoalKey | "">("");
-  const [pace, setPace] = useState<NutritionPaceKey | "">("");
-  const [trainingLocation, setTrainingLocation] = useState<"Home" | "Gym" | "">("");
-  const [availableEquipment, setAvailableEquipment] = useState<string>("");
-
-  // Page 4: Activity level, sessions/week & experience
+  // Page 3 (Activity and training): Activity level, workouts/week, experience, location, cardio pref
   const [activityLevel, setActivityLevel] = useState<ActivityLevelKey | "">("");
   const [availableDays, setAvailableDays] = useState<number | null>(null);
   const [workoutExperience, setWorkoutExperience] = useState<string>("");
+  const [trainingLocation, setTrainingLocation] = useState<"Home" | "Gym" | "">("");
+  const [availableEquipment, setAvailableEquipment] = useState<string>("");
+  const [cardioPreference, setCardioPreference] = useState<CardioPreference | "">("");
   const [healthRestrictions, setHealthRestrictions] = useState<string>("");
 
-  // Page 5: Natural foods, meals/day & diet preference
+  // Page 4 (Food): Natural foods, diet preference, meals per day, allergies
   const [stapleFoods, setStapleFoods] = useState<string[]>([]);
-  const [mealsPerDay, setMealsPerDay] = useState<number | null>(null);
   const [dietaryPreference, setDietaryPreference] = useState<string>("");
+  const [mealsPerDay, setMealsPerDay] = useState<number | null>(null);
   const [foodAllergies, setFoodAllergies] = useState<string>("");
 
-  // Page 6 UI state
+  // Page 5 (Goals and result): Achievement goal, pace, live target summary, calculation toggle
+  const [achievementId, setAchievementId] = useState<AchievementOptionId | "">("");
+  const [pace, setPace] = useState<"slow" | "steady" | "fast" | "">("");
   const [showEquation, setShowEquation] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string>("");
+
+  const handleAvatarFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setAvatarError("");
+    setAvatarProcessing(true);
+    try {
+      const compressed = await compressAvatarToJpeg(file, 256, 40 * 1024);
+      setAvatarCompressed(compressed);
+      setAvatarPreviewUrl(compressed.dataUrl);
+    } catch (err: any) {
+      setAvatarError(err?.message || "Could not process selected photo.");
+    } finally {
+      setAvatarProcessing(false);
+    }
+  };
 
   // Live Firestore username uniqueness validation
   useEffect(() => {
@@ -225,7 +296,6 @@ export default function OnboardingWizard() {
         }
       } catch {
         if (cancelled) return;
-        // If rules/offline temporarily block lookup, allow valid format and reserve on submit
         setUsernameStatus("available");
         setUsernameMessage(`@${clean} ready to claim.`);
       }
@@ -284,7 +354,6 @@ export default function OnboardingWizard() {
     return Math.round(kg * 10) / 10;
   }, [unitSystem, targetWeightInput]);
 
-  // Unit switch preserves any entered valid numbers without fabricating defaults
   const handleUnitSwitch = (nextUnit: UnitSystem) => {
     if (nextUnit === unitSystem) return;
     if (nextUnit === "imperial") {
@@ -331,41 +400,9 @@ export default function OnboardingWizard() {
   };
 
   const selectedGoalMeta = useMemo(
-    () => GOAL_OPTIONS.find((g) => g.key === goal) || null,
-    [goal]
+    () => ACHIEVEMENT_OPTIONS.find((g) => g.id === achievementId) || null,
+    [achievementId]
   );
-
-  // Page validation — strictly prevents empty or invalid progression
-  const isPageValid = (pageNum: number): boolean => {
-    if (pageNum === 1) {
-      const usernameOk =
-        !validateUsername(username) &&
-        usernameStatus !== "taken" &&
-        usernameStatus !== "checking" &&
-        usernameStatus !== "invalid";
-      return Boolean(usernameOk && gender && resolvedAge !== null);
-    }
-    if (pageNum === 2) {
-      return (
-        resolvedHeightCm !== null &&
-        resolvedWeightKg !== null &&
-        resolvedTargetWeightKg !== null
-      );
-    }
-    if (pageNum === 3) {
-      return Boolean(goal && pace && trainingLocation && availableEquipment);
-    }
-    if (pageNum === 4) {
-      return Boolean(activityLevel && availableDays !== null && workoutExperience);
-    }
-    if (pageNum === 5) {
-      return Boolean(stapleFoods.length >= 1 && mealsPerDay !== null && dietaryPreference);
-    }
-    if (pageNum === 6) {
-      return calculatedTargets !== null;
-    }
-    return false;
-  };
 
   const calculatedTargets = useMemo(() => {
     if (
@@ -374,7 +411,7 @@ export default function OnboardingWizard() {
       resolvedAge === null ||
       !gender ||
       !activityLevel ||
-      !goal ||
+      !selectedGoalMeta ||
       !pace
     ) {
       return null;
@@ -386,8 +423,8 @@ export default function OnboardingWizard() {
       dateOfBirth: ageMode === "dob" ? dobInput : undefined,
       gender,
       activityLevel,
-      goal,
-      fitnessGoals: selectedGoalMeta?.fitnessGoalLabel,
+      goal: selectedGoalMeta.goalKey,
+      fitnessGoals: selectedGoalMeta.fitnessGoalLabel,
       pace,
       stapleFoods,
       mealsPerDay: mealsPerDay ?? 3
@@ -400,12 +437,45 @@ export default function OnboardingWizard() {
     dobInput,
     gender,
     activityLevel,
-    goal,
-    pace,
     selectedGoalMeta,
+    pace,
     stapleFoods,
     mealsPerDay
   ]);
+
+  const isPageValid = (pageNum: number): boolean => {
+    if (pageNum === 1) {
+      const usernameOk =
+        !validateUsername(username) &&
+        usernameStatus !== "taken" &&
+        usernameStatus !== "checking" &&
+        usernameStatus !== "invalid";
+      return Boolean(usernameOk && gender && resolvedAge !== null && !avatarProcessing);
+    }
+    if (pageNum === 2) {
+      return (
+        resolvedHeightCm !== null &&
+        resolvedWeightKg !== null &&
+        resolvedTargetWeightKg !== null
+      );
+    }
+    if (pageNum === 3) {
+      return Boolean(
+        activityLevel &&
+          availableDays !== null &&
+          workoutExperience &&
+          trainingLocation &&
+          cardioPreference
+      );
+    }
+    if (pageNum === 4) {
+      return Boolean(stapleFoods.length >= 1 && dietaryPreference && mealsPerDay !== null);
+    }
+    if (pageNum === 5) {
+      return Boolean(selectedGoalMeta && pace && calculatedTargets !== null);
+    }
+    return false;
+  };
 
   const handleNext = () => {
     if (!isPageValid(step)) return;
@@ -421,17 +491,52 @@ export default function OnboardingWizard() {
   };
 
   const handleFinish = async () => {
-    if (!calculatedTargets || resolvedWeightKg === null || resolvedHeightCm === null || resolvedAge === null || !goal || !pace) {
+    if (
+      !calculatedTargets ||
+      resolvedWeightKg === null ||
+      resolvedHeightCm === null ||
+      resolvedAge === null ||
+      !selectedGoalMeta ||
+      !pace
+    ) {
       return;
     }
     setSubmitError("");
     setSaving(true);
     const cleanUsername = sanitizeUsernameInput(username).trim();
+
+    let resolvedPhotoUrl = user?.photoURL;
+    if (avatarCompressed) {
+      resolvedPhotoUrl = avatarCompressed.dataUrl;
+      try {
+        const uploadedUrl = await Promise.race([
+          uploadMediaToCloud(avatarCompressed.file, `avatar_${user?.uid || "athlete"}`, "image"),
+          new Promise<string>((_, reject) =>
+            setTimeout(() => reject(new Error("Avatar upload timeout")), 5500)
+          )
+        ]);
+        if (uploadedUrl && uploadedUrl.startsWith("http")) {
+          resolvedPhotoUrl = uploadedUrl;
+        }
+      } catch {
+        // Keep compact <=40KB JPEG dataUrl fallback
+      }
+    } else if (!avatarPreviewUrl) {
+      resolvedPhotoUrl = undefined;
+    }
+
+    const detectedTimeZone = (() => {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      } catch {
+        return "UTC";
+      }
+    })();
+
     try {
       try {
         localStorage.setItem("fit_athlete_fitness_level", workoutExperience.toLowerCase());
         localStorage.setItem("fit_user_fitness_level", workoutExperience.toLowerCase());
-        localStorage.setItem("fit_onboarding_completed_any", "true");
         if (user?.uid) {
           localStorage.setItem(`fit_onboarding_completed_${user.uid}`, "true");
         }
@@ -442,23 +547,27 @@ export default function OnboardingWizard() {
       await completeOnboarding({
         username: cleanUsername,
         usernameLower: normalizeUsername(cleanUsername),
+        ...(resolvedPhotoUrl ? { photoURL: resolvedPhotoUrl } : {}),
         gender,
         age: resolvedAge,
         dateOfBirth: ageMode === "dob" && dobInput ? dobInput : undefined,
         weight: resolvedWeightKg,
         targetWeight: resolvedTargetWeightKg ?? undefined,
         height: resolvedHeightCm,
-        fitnessGoals: selectedGoalMeta?.fitnessGoalLabel || "Body Recomposition",
+        fitnessGoals: selectedGoalMeta.fitnessGoalLabel,
         goalPace: pace,
         activityLevel,
         workoutExperience,
         fitnessLevel: workoutExperience as "Beginner" | "Intermediate" | "Advanced",
         availableDays: availableDays ?? 4,
         trainingLocation: (trainingLocation || "Home") as "Home" | "Gym",
-        availableEquipment,
+        availableEquipment:
+          availableEquipment || (trainingLocation === "Gym" ? "Full Gym" : "Bodyweight Only"),
+        cardioPreference: (cardioPreference || "none") as CardioPreference,
         healthRestrictions: healthRestrictions.trim() || "None",
         dietaryPreference,
         foodAllergies: foodAllergies.trim() || "None",
+        timeZone: detectedTimeZone,
         onboardingCompleted: true,
         onboarded: true,
         nutritionProfile: calculatedTargets
@@ -493,7 +602,7 @@ export default function OnboardingWizard() {
             </span>
           </div>
           <span className="text-xs font-mono font-bold text-[#8A6D12] dark:text-[#F4D06F]">
-            STEP {step} OF {totalSteps}
+            PAGE {step} OF {totalSteps}
           </span>
         </div>
 
@@ -506,16 +615,78 @@ export default function OnboardingWizard() {
 
         {/* Step Body */}
         <div className="min-h-[340px]">
-          {/* PAGE 1: USERNAME, GENDER, AGE OR DOB */}
+          {/* PAGE 1: ABOUT YOU (OPTIONAL PHOTO, USERNAME, GENDER, AGE/DOB) */}
           {step === 1 && (
-            <div id="onboarding_step_1" className="space-y-5 text-left">
+            <div id="onboarding_step_1" className="space-y-4 text-left">
               <div className="space-y-1">
                 <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                  <User className="w-5 h-5 text-[#E53935]" /> Athlete Identity &amp; Age
+                  <User className="w-5 h-5 text-[#E53935]" /> About You
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Pick your handle and baseline info so we can calculate your true daily energy needs.
+                  Add an optional profile photo, choose your @username, and enter your age.
                 </p>
+              </div>
+
+              {/* Optional Profile Photo */}
+              <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarFileSelected}
+                  className="hidden"
+                />
+                {avatarPreviewUrl ? (
+                  <img
+                    src={avatarPreviewUrl}
+                    alt="Profile preview"
+                    className="w-14 h-14 rounded-2xl object-cover border-2 border-[#E53935] shrink-0"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-2xl bg-[#E53935]/12 border border-[#E53935]/30 text-[#E53935] flex items-center justify-center shrink-0">
+                    <Camera className="w-6 h-6" />
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-xs font-black uppercase tracking-wide">
+                    Profile Photo <span className="text-[#737373] font-normal">(Optional)</span>
+                  </div>
+                  <p className="text-[11px] text-[#666666] dark:text-neutral-400">
+                    {avatarCompressed
+                      ? `Optimized to ${avatarCompressed.width}×${avatarCompressed.height}px (${Math.round(avatarCompressed.byteLength / 1024)} KB JPEG)`
+                      : "Downscaled on device (≤ 256px, ≤ 40 KB JPEG)."}
+                  </p>
+                  {avatarError && <p className="text-[11px] text-rose-500 font-semibold">{avatarError}</p>}
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={avatarProcessing}
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-[#E53935] hover:bg-[#D32F2F] text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                    >
+                      {avatarProcessing
+                        ? "Optimizing..."
+                        : avatarPreviewUrl
+                          ? "Change Photo"
+                          : "Choose Photo"}
+                    </button>
+                    {avatarPreviewUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAvatarCompressed(null);
+                          setAvatarPreviewUrl("");
+                        }}
+                        aria-label="Remove photo"
+                        className="min-h-[34px] px-2.5 py-1 rounded-lg bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 text-[11px] font-bold text-[#666666] dark:text-neutral-300 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Username */}
@@ -565,7 +736,7 @@ export default function OnboardingWizard() {
               {/* Gender */}
               <div>
                 <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
-                  Biological Sex / Gender
+                  Gender
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["Male", "Female", "Non-Binary"] as const).map((opt) => (
@@ -639,16 +810,16 @@ export default function OnboardingWizard() {
             </div>
           )}
 
-          {/* PAGE 2: MEASUREMENTS (METRIC OR IMPERIAL) */}
+          {/* PAGE 2: BODY (HEIGHT, CURRENT WEIGHT, TARGET WEIGHT, METRIC/IMPERIAL) */}
           {step === 2 && (
             <div id="onboarding_step_2" className="space-y-5 text-left">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
                   <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                    <Scale className="w-5 h-5 text-[#E53935]" /> Body Measurements
+                    <Scale className="w-5 h-5 text-[#E53935]" /> Body
                   </h2>
                   <p className="text-xs text-[#555555] dark:text-neutral-400">
-                    Enter your actual height and weights. Zero numbers are pre-filled.
+                    Enter your actual height and weights. Nothing is pre-filled.
                   </p>
                 </div>
 
@@ -758,7 +929,7 @@ export default function OnboardingWizard() {
                     htmlFor="onboarding-target-weight-input"
                     className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5"
                   >
-                    Target Weight ({unitSystem === "metric" ? "kg" : "lbs"})
+                    Target Weight ({unitSystem === "metric" ? "30–250 kg" : "66–551 lbs"})
                   </label>
                   <input
                     id="onboarding-target-weight-input"
@@ -780,138 +951,21 @@ export default function OnboardingWizard() {
             </div>
           )}
 
-          {/* PAGE 3: GOAL, PACE & TRAINING GEAR */}
+          {/* PAGE 3: ACTIVITY AND TRAINING */}
           {step === 3 && (
             <div id="onboarding_step_3" className="space-y-4 text-left">
               <div className="space-y-1">
                 <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                  <Target className="w-5 h-5 text-[#E53935]" /> Goal, Pace &amp; Setup
+                  <Activity className="w-5 h-5 text-[#E53935]" /> Activity and Training
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Sets your calorie deficit/surplus and matches routines to your training environment.
-                </p>
-              </div>
-
-              {/* Goal */}
-              <div className="space-y-1.5">
-                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
-                  Primary Goal
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {GOAL_OPTIONS.map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => setGoal(item.key)}
-                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                        goal === item.key
-                          ? "border-[#E53935] bg-[#E53935]/12 text-[#171717] dark:text-white ring-1 ring-[#E53935]"
-                          : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300"
-                      }`}
-                    >
-                      <div className="text-xs font-black">{item.title}</div>
-                      <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5 leading-snug">
-                        {item.subtitle}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Pace */}
-              <div className="space-y-1.5">
-                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
-                  Target Pace
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {PACE_OPTIONS.map((p) => {
-                    const hint =
-                      goal === "gain"
-                        ? p.gainHint
-                        : goal === "maintain"
-                          ? p.maintainHint
-                          : p.loseHint;
-                    return (
-                      <button
-                        key={p.key}
-                        type="button"
-                        onClick={() => setPace(p.key)}
-                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
-                          pace === p.key
-                            ? "border-[#E53935] bg-[#E53935]/12 ring-1 ring-[#E53935]"
-                            : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D]"
-                        }`}
-                      >
-                        <div className="text-xs font-black">{p.label}</div>
-                        <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5">
-                          {hint}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Location & Equipment */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div>
-                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
-                    Training Location
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["Home", "Gym"] as const).map((loc) => (
-                      <button
-                        key={loc}
-                        type="button"
-                        onClick={() => setTrainingLocation(loc)}
-                        className={`min-h-[42px] rounded-xl text-xs font-bold border cursor-pointer ${
-                          trainingLocation === loc
-                            ? "bg-[#E53935] text-white border-[#E53935]"
-                            : "bg-[#F7F7F7] dark:bg-[#18181D] border-[#D4D4D4] dark:border-neutral-800"
-                        }`}
-                      >
-                        {loc}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
-                    Equipment
-                  </label>
-                  <select
-                    value={availableEquipment}
-                    onChange={(e) => setAvailableEquipment(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
-                  >
-                    <option value="">Select equipment...</option>
-                    {EQUIPMENT_OPTIONS.map((eq) => (
-                      <option key={eq.value} value={eq.value}>
-                        {eq.label} ({eq.desc})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* PAGE 4: ACTIVITY LEVEL, SCHEDULE & EXPERIENCE */}
-          {step === 4 && (
-            <div id="onboarding_step_4" className="space-y-4 text-left">
-              <div className="space-y-1">
-                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-[#E53935]" /> Activity &amp; Training Rhythm
-                </h2>
-                <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Determines your TDEE multiplier and weekly workout workload.
+                  Sets your daily activity multiplier, weekly rhythm, training location, and cardio focus.
                 </p>
               </div>
 
               <div className="space-y-2">
                 <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
-                  Daily Activity Level
+                  Activity Level
                 </label>
                 <div className="space-y-1.5">
                   {ACTIVITY_OPTIONS.map((opt) => (
@@ -985,6 +1039,85 @@ export default function OnboardingWizard() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Training Location
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["Gym", "Home"] as const).map((loc) => (
+                      <button
+                        key={loc}
+                        type="button"
+                        onClick={() => {
+                          setTrainingLocation(loc);
+                          if (!availableEquipment) {
+                            setAvailableEquipment(loc === "Gym" ? "Full Gym" : "Bodyweight Only");
+                          }
+                        }}
+                        className={`min-h-[42px] rounded-xl text-xs font-bold border cursor-pointer ${
+                          trainingLocation === loc
+                            ? "bg-[#E53935] text-white border-[#E53935]"
+                            : "bg-[#F7F7F7] dark:bg-[#18181D] border-[#D4D4D4] dark:border-neutral-800"
+                        }`}
+                      >
+                        {loc}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Equipment
+                  </label>
+                  <select
+                    value={availableEquipment}
+                    onChange={(e) => setAvailableEquipment(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  >
+                    <option value="">Select equipment...</option>
+                    {EQUIPMENT_OPTIONS.map((eq) => (
+                      <option key={eq.value} value={eq.value}>
+                        {eq.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                  <Footprints className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  Cardio Preference
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {CARDIO_PREFERENCES.map((cp) => (
+                    <button
+                      key={cp.value}
+                      type="button"
+                      onClick={() => setCardioPreference(cp.value)}
+                      className={`p-2 rounded-xl border text-left transition cursor-pointer ${
+                        cardioPreference === cp.value
+                          ? "bg-[#E53935] text-white border-[#E53935]"
+                          : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
+                      }`}
+                    >
+                      <div className="text-xs font-black">{cp.label}</div>
+                      <div
+                        className={`text-[10px] ${
+                          cardioPreference === cp.value
+                            ? "text-white/85"
+                            : "text-[#666666] dark:text-neutral-400"
+                        }`}
+                      >
+                        {cp.hint}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
                   Injuries or Movement Limits (Optional)
@@ -994,28 +1127,28 @@ export default function OnboardingWizard() {
                   value={healthRestrictions}
                   onChange={(e) => setHealthRestrictions(e.target.value)}
                   placeholder="Optional — e.g. knee sensitivity, shoulder mobility"
-                  className="w-full min-h-[42px] px-3.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  className="w-full min-h-[40px] px-3.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
-          {/* PAGE 5: STAPLE FOODS, MEALS/DAY & DIET PREFERENCE */}
-          {step === 5 && (
-            <div id="onboarding_step_5" className="space-y-4 text-left">
+          {/* PAGE 4: FOOD (NATURAL FOODS, DIET PREFERENCE, MEALS PER DAY, ALLERGIES) */}
+          {step === 4 && (
+            <div id="onboarding_step_4" className="space-y-4 text-left">
               <div className="space-y-1">
                 <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                  <Heart className="w-5 h-5 text-[#E53935]" /> Foods &amp; Meal Pattern
+                  <Heart className="w-5 h-5 text-[#E53935]" /> Food
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
-                  Pick the natural whole foods you eat regularly and how many meals you prefer daily.
+                  Choose the natural foods you eat, your diet style, daily meal count, and any allergies.
                 </p>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider">
-                    Favorite Staple Foods (Pick at least 1)
+                    Natural Foods You Eat (Pick at least 1)
                   </label>
                   <span className="text-[11px] font-mono font-bold text-[#E53935]">
                     {stapleFoods.length} selected
@@ -1045,6 +1178,24 @@ export default function OnboardingWizard() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                    Diet Preference
+                  </label>
+                  <select
+                    value={dietaryPreference}
+                    onChange={(e) => setDietaryPreference(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  >
+                    <option value="">Select diet style...</option>
+                    {DIETARY_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
                     Meals Per Day
                   </label>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -1064,29 +1215,11 @@ export default function OnboardingWizard() {
                     ))}
                   </div>
                 </div>
-
-                <div>
-                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
-                    Dietary Preference
-                  </label>
-                  <select
-                    value={dietaryPreference}
-                    onChange={(e) => setDietaryPreference(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
-                  >
-                    <option value="">Select diet style...</option>
-                    {DIETARY_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               </div>
 
               <div>
                 <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
-                  Allergies / Food Restrictions (Optional)
+                  Allergies (Optional)
                 </label>
                 <input
                   type="text"
@@ -1099,136 +1232,161 @@ export default function OnboardingWizard() {
             </div>
           )}
 
-          {/* PAGE 6: CALCULATED SUMMARY & EQUATION TRANSPARENCY */}
-          {step === 6 && calculatedTargets && (
-            <div id="onboarding_step_6" className="space-y-4 text-left">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="space-y-1">
-                  <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-[#D4AF37]" /> Your Daily Targets
-                  </h2>
-                  <p className="text-xs text-[#555555] dark:text-neutral-400">
-                    Tailored from your exact biometrics for @{sanitizeUsernameInput(username)}.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="px-3 py-1.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-700 text-[11px] font-bold hover:border-[#E53935] cursor-pointer"
-                >
-                  Edit Answers
-                </button>
+          {/* PAGE 5: GOALS AND RESULT */}
+          {step === 5 && (
+            <div id="onboarding_step_5" className="space-y-4 text-left">
+              <div className="space-y-1">
+                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <Target className="w-5 h-5 text-[#E53935]" /> Goals &amp; Daily Targets
+                </h2>
+                <p className="text-xs text-[#555555] dark:text-neutral-400">
+                  Pick your main outcome and pace to unlock your personalized calorie, macro, and hydration targets.
+                </p>
               </div>
 
-              {/* Main Calorie Hero */}
-              <div className="p-4 rounded-2xl bg-[#151519] text-white border border-[#E53935]/35 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#F4D06F] flex items-center gap-1">
-                    <Flame className="w-3.5 h-3.5 text-[#E53935]" /> Daily Calorie Target
-                  </span>
-                  <div className="text-3xl font-black font-mono text-white mt-0.5 tabular-nums">
-                    {calculatedTargets.calorieTarget.toLocaleString()} kcal
-                  </div>
-                </div>
-                <div className="flex gap-4 text-xs font-mono">
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">BMR</span>
-                    <strong>{calculatedTargets.bmr} kcal</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-neutral-400 block">TDEE</span>
-                    <strong>{calculatedTargets.tdee} kcal</strong>
-                  </div>
+              {/* 6 Achievement Options */}
+              <div>
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                  What You Want To Achieve
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {ACHIEVEMENT_OPTIONS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAchievementId(item.id)}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        achievementId === item.id
+                          ? "border-[#E53935] bg-[#E53935]/12 text-[#171717] dark:text-white ring-1 ring-[#E53935]"
+                          : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] text-[#333333] dark:text-neutral-300"
+                      }`}
+                    >
+                      <div className="text-xs font-black">{item.title}</div>
+                      <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5 leading-snug line-clamp-2">
+                        {item.subtitle}
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              {/* Macro & Hydration Breakdown */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
-                  <span className="text-[10px] font-mono uppercase text-[#E53935] font-bold block">
-                    Protein
-                  </span>
-                  <strong className="text-base font-mono font-black">
-                    {calculatedTargets.proteinTargetG}g
-                  </strong>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
-                  <span className="text-[10px] font-mono uppercase text-[#8A6D12] dark:text-[#F4D06F] font-bold block">
-                    Carbs
-                  </span>
-                  <strong className="text-base font-mono font-black">
-                    {calculatedTargets.carbsTargetG}g
-                  </strong>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
-                  <span className="text-[10px] font-mono uppercase text-sky-500 font-bold block">
-                    Fats
-                  </span>
-                  <strong className="text-base font-mono font-black">
-                    {calculatedTargets.fatTargetG}g
-                  </strong>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
-                  <span className="text-[10px] font-mono uppercase text-cyan-500 font-bold flex items-center gap-1">
-                    <Droplets className="w-3 h-3" /> Water
-                  </span>
-                  <strong className="text-sm font-mono font-black">
-                    {calculatedTargets.waterTargetMl} ml
-                  </strong>
-                  <span className="block text-[10px] text-[#555555] dark:text-neutral-400">
-                    {calculatedTargets.waterTargetGlasses} glasses
-                  </span>
+              {/* Pace: slow, steady, fast */}
+              <div>
+                <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1.5">
+                  Pace
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {PACE_OPTIONS.map((p) => {
+                    const goalKey = selectedGoalMeta?.goalKey || "maintain";
+                    const hint =
+                      goalKey === "gain"
+                        ? p.gainHint
+                        : goalKey === "lose"
+                          ? p.loseHint
+                          : p.maintainHint;
+                    return (
+                      <button
+                        key={p.key}
+                        type="button"
+                        onClick={() => setPace(p.key)}
+                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                          pace === p.key
+                            ? "border-[#E53935] bg-[#E53935]/12 ring-1 ring-[#E53935]"
+                            : "border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D]"
+                        }`}
+                      >
+                        <div className="text-xs font-black">{p.label}</div>
+                        <div className="text-[10px] text-[#555555] dark:text-neutral-400 mt-0.5">
+                          {hint}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Compact Profile Recap */}
-              <div
-                id="summary_metrics_box"
-                className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-1.5 text-xs"
-              >
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#555555] dark:text-neutral-400 flex items-center gap-1">
-                    <Compass className="w-3.5 h-3.5 text-[#E53935]" /> Training Plan
-                  </span>
-                  <strong className="text-right">
-                    {availableDays}d/wk · {trainingLocation} ({availableEquipment})
-                  </strong>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#555555] dark:text-neutral-400 flex items-center gap-1">
-                    <Utensils className="w-3.5 h-3.5 text-[#D4AF37]" /> Meals &amp; Diet
-                  </span>
-                  <strong className="text-right">
-                    {mealsPerDay} meals/day · {dietaryPreference}
-                  </strong>
-                </div>
-              </div>
+              {/* Calculated Targets Summary Card */}
+              {calculatedTargets ? (
+                <div className="space-y-3 pt-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <div className="col-span-2 sm:col-span-1 p-3 rounded-2xl bg-gradient-to-br from-[#E53935]/15 to-[#D4AF37]/10 border border-[#E53935]/30">
+                      <div className="flex items-center gap-1 text-[10px] font-mono uppercase text-[#E53935] font-bold">
+                        <Flame className="w-3.5 h-3.5" /> Calories
+                      </div>
+                      <div className="text-xl font-black mt-0.5 tabular-nums">
+                        {calculatedTargets.calorieTarget.toLocaleString()}
+                      </div>
+                      <div className="text-[10px] text-[#666666] dark:text-neutral-400">kcal / day</div>
+                    </div>
 
-              {/* Expandable "How we calculated this" */}
-              <div className="rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowEquation((prev) => !prev)}
-                  className="w-full px-4 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] flex items-center justify-between text-xs font-bold cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <HelpCircle className="w-4 h-4 text-[#E53935]" />
-                    How we calculated this
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 transition-transform ${showEquation ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {showEquation && (
-                  <div className="px-4 py-3 text-[11px] leading-relaxed font-mono text-[#444444] dark:text-neutral-300 bg-white dark:bg-[#121216] border-t border-[#E5E5E5] dark:border-neutral-800">
-                    {calculatedTargets.equationSummary}
+                    <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                      <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
+                        Protein
+                      </div>
+                      <div className="text-lg font-black mt-0.5 tabular-nums">
+                        {calculatedTargets.proteinTargetG}g
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                      <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
+                        Carbs
+                      </div>
+                      <div className="text-lg font-black mt-0.5 tabular-nums">
+                        {calculatedTargets.carbsTargetG}g
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                      <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
+                        Fat
+                      </div>
+                      <div className="text-lg font-black mt-0.5 tabular-nums">
+                        {calculatedTargets.fatTargetG}g
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800">
+                      <div className="flex items-center gap-1 text-[10px] font-mono uppercase text-sky-500">
+                        <Droplets className="w-3.5 h-3.5" /> Water
+                      </div>
+                      <div className="text-lg font-black mt-0.5 tabular-nums">
+                        {(calculatedTargets.waterTargetMl / 1000).toFixed(1)}L
+                      </div>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {/* How we calculated this toggle */}
+                  <div className="rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowEquation((v) => !v)}
+                      className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <HelpCircle className="w-4 h-4 text-[#D4AF37]" />
+                        How we calculated this
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform ${showEquation ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                    {showEquation && (
+                      <div className="px-3.5 pb-3 pt-1 text-[11px] leading-relaxed text-[#555555] dark:text-neutral-300 border-t border-[#E5E5E5] dark:border-neutral-800 font-mono">
+                        {calculatedTargets.equationSummary}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs text-[#666666] dark:text-neutral-400">
+                  Select your goal and pace above to preview your daily calorie, macro, and water targets.
+                </div>
+              )}
 
               {submitError && (
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs font-semibold text-rose-500 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 font-semibold flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{submitError}</span>
                 </div>
               )}
@@ -1236,42 +1394,40 @@ export default function OnboardingWizard() {
           )}
         </div>
 
-        {/* Footer Buttons */}
-        <div className="flex gap-3 mt-6 pt-5 border-t border-[#E5E5E5] dark:border-neutral-800">
-          {step > 1 && (
+        {/* Navigation Footer */}
+        <div className="mt-6 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 flex items-center justify-between gap-3">
+          {step > 1 ? (
             <button
-              id="onboarding_btn_back"
               type="button"
               onClick={handleBack}
-              disabled={saving}
-              className="min-h-[44px] py-2.5 px-4 border border-[#D4D4D4] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 rounded-xl text-xs font-bold font-mono uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
-              BACK
+              Back
             </button>
+          ) : (
+            <div />
           )}
 
           {step < totalSteps ? (
             <button
-              id="onboarding_btn_next"
               type="button"
-              onClick={handleNext}
               disabled={!pageValid}
-              className="flex-1 min-h-[44px] py-2.5 bg-[#E53935] hover:bg-[#D32F2F] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition cursor-pointer"
+              onClick={handleNext}
+              className="min-h-[44px] px-6 py-2 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition"
             >
-              NEXT
+              <span>Next</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           ) : (
             <button
-              id="onboarding_btn_submit"
               type="button"
+              disabled={saving || !calculatedTargets}
               onClick={handleFinish}
-              disabled={saving || !pageValid}
-              className="flex-1 min-h-[44px] py-2.5 bg-[#E53935] hover:bg-[#D32F2F] disabled:opacity-45 disabled:cursor-not-allowed text-white rounded-xl text-xs font-black font-mono uppercase tracking-widest flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="min-h-[46px] px-6 py-2 rounded-xl bg-gradient-to-r from-[#E53935] to-[#D4AF37] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-lg"
             >
-              <span>{saving ? "SAVING BLUEPRINT..." : "FINISH & START TRAINING"}</span>
-              <CheckCircle2 className="w-4 h-4 text-[#F4D06F]" />
+              <Sparkles className="w-4 h-4" />
+              <span>{saving ? "Saving Targets..." : "Finish"}</span>
             </button>
           )}
         </div>

@@ -136,19 +136,48 @@ export default function BodyStatsCalculatorView() {
     }
   }, [effectiveHeightCm, units]);
 
-  // 2. BMR (Mifflin-St Jeor equation)
+  const mappedActivityKey = useMemo(() => {
+    if (activityLevel === "heavy") return "very_active" as const;
+    if (activityLevel === "athlete") return "extra_active" as const;
+    return activityLevel;
+  }, [activityLevel]);
+
+  const mappedGoalAndPace = useMemo<{
+    goalKey: "lose" | "maintain" | "gain";
+    paceKey: "slow" | "steady" | "fast";
+  }>(() => {
+    if (goal === "rapid_fat_loss") return { goalKey: "lose", paceKey: "fast" };
+    if (goal === "fat_loss") return { goalKey: "lose", paceKey: "steady" };
+    if (goal === "lean_bulk") return { goalKey: "gain", paceKey: "steady" };
+    if (goal === "aggressive_bulk") return { goalKey: "gain", paceKey: "fast" };
+    return { goalKey: "maintain", paceKey: "steady" };
+  }, [goal]);
+
+  const sharedTargets = useMemo(() => {
+    return calculateNutritionTargets({
+      weightKg: effectiveWeightKg,
+      heightCm: effectiveHeightCm,
+      age,
+      gender: gender === "female" ? "Female" : "Male",
+      activityLevel: mappedActivityKey,
+      goal: mappedGoalAndPace.goalKey,
+      pace: mappedGoalAndPace.paceKey,
+      mealsPerDay,
+      stapleFoods: user?.nutritionProfile?.stapleFoods || [],
+    });
+  }, [effectiveWeightKg, effectiveHeightCm, age, gender, mappedActivityKey, mappedGoalAndPace, mealsPerDay, user?.nutritionProfile?.stapleFoods]);
+
+  // 2. BMR (Shared Mifflin-St Jeor, with optional Katch-McArdle body-fat precision toggle)
   const bmr = useMemo(() => {
     if (effectiveWeightKg <= 0 || effectiveHeightCm <= 0 || age <= 0) return 0;
     if (hasCustomBodyFat && bodyFatPercent > 5 && bodyFatPercent < 50) {
-      // Katch-McArdle Formula if body fat is specified
       const leanMassKg = effectiveWeightKg * (1 - bodyFatPercent / 100);
       return Math.round(370 + 21.6 * leanMassKg);
     }
-    // Standard Mifflin-St Jeor
-    let base = 10 * effectiveWeightKg + 6.25 * effectiveHeightCm - 5 * age;
-    base += gender === "male" ? 5 : -161;
-    return Math.round(base);
-  }, [effectiveWeightKg, effectiveHeightCm, age, gender, hasCustomBodyFat, bodyFatPercent]);
+    if (sharedTargets) return sharedTargets.bmr;
+    const sOffset = gender === "male" ? 5 : -161;
+    return Math.round(10 * effectiveWeightKg + 6.25 * effectiveHeightCm - 5 * age + sOffset);
+  }, [effectiveWeightKg, effectiveHeightCm, age, gender, hasCustomBodyFat, bodyFatPercent, sharedTargets]);
 
   // 3. Activity Multipliers & TDEE
   const activityMultiplierMap: Record<ActivityLevel, number> = {
@@ -160,61 +189,56 @@ export default function BodyStatsCalculatorView() {
   };
 
   const tdee = useMemo(() => {
+    if (!hasCustomBodyFat && sharedTargets) return sharedTargets.tdee;
     return Math.round(bmr * activityMultiplierMap[activityLevel]);
-  }, [bmr, activityLevel]);
+  }, [bmr, activityLevel, hasCustomBodyFat, sharedTargets]);
 
-  // 4. Target Caloric Intake based on Goal
-  const goalAdjustmentMap: Record<FitnessGoal, { multiplier: number; label: string; tag: string }> = {
-    rapid_fat_loss: { multiplier: 0.75, label: "Rapid Fat Deficit (-25%)", tag: "-25% Deficit" },
-    fat_loss: { multiplier: 0.85, label: "Moderate Fat Loss (-15%)", tag: "-15% Deficit" },
-    recomp: { multiplier: 1.0, label: "Maintenance & Recomposition", tag: "Maintenance (0%)" },
-    lean_bulk: { multiplier: 1.10, label: "Clean Muscle Gain (+10%)", tag: "+10% Surplus" },
-    aggressive_bulk: { multiplier: 1.18, label: "Aggressive Hypertrophy (+18%)", tag: "+18% Surplus" },
+  // 4. Target Caloric Intake based on Goal (aligned with shared calculateNutritionTargets)
+  const goalAdjustmentMap: Record<FitnessGoal, { delta: number; label: string; tag: string }> = {
+    rapid_fat_loss: { delta: -750, label: "Fast Fat Loss (-750 kcal)", tag: "-750 kcal Deficit" },
+    fat_loss: { delta: -500, label: "Steady Fat Loss (-500 kcal)", tag: "-500 kcal Deficit" },
+    recomp: { delta: 0, label: "Maintenance & Recomposition (0 kcal)", tag: "Maintenance (0 kcal)" },
+    lean_bulk: { delta: 300, label: "Steady Muscle Gain (+300 kcal)", tag: "+300 kcal Surplus" },
+    aggressive_bulk: { delta: 450, label: "Fast Muscle Gain (+450 kcal)", tag: "+450 kcal Surplus" },
   };
 
   const targetCalories = useMemo(() => {
-    return Math.round(tdee * goalAdjustmentMap[goal].multiplier);
-  }, [tdee, goal]);
+    if (!hasCustomBodyFat && sharedTargets) return sharedTargets.calorieTarget;
+    const floor = gender === "female" ? 1200 : 1500;
+    return Math.max(floor, Math.round(tdee + goalAdjustmentMap[goal].delta));
+  }, [tdee, goal, gender, hasCustomBodyFat, sharedTargets]);
 
-  // 5. Macronutrient Distribution Matrix
+  // 5. Macronutrient Distribution Matrix (shared 1.8g/kg protein, 25% fat, remainder carbs baseline)
   const macros = useMemo<MacroSplit>(() => {
-    const totalCal = targetCalories;
-    let proteinRatio = 0.35;
-    let carbRatio = 0.40;
-    let fatRatio = 0.25;
+    const totalCal = Math.max(1, targetCalories);
+    let proteinGrams =
+      !hasCustomBodyFat && sharedTargets
+        ? sharedTargets.proteinTargetG
+        : Math.round(1.8 * effectiveWeightKg);
+    let fatGrams =
+      !hasCustomBodyFat && sharedTargets
+        ? sharedTargets.fatTargetG
+        : Math.round((totalCal * 0.25) / 9);
+    let carbGrams =
+      !hasCustomBodyFat && sharedTargets
+        ? sharedTargets.carbsTargetG
+        : Math.max(50, Math.round((totalCal - proteinGrams * 4 - fatGrams * 9) / 4));
 
-    if (dietPreset === "high_protein") {
-      proteinRatio = 0.40;
-      carbRatio = 0.35;
-      fatRatio = 0.25;
-    } else if (dietPreset === "low_carb") {
-      proteinRatio = 0.40;
-      carbRatio = 0.20;
-      fatRatio = 0.40;
+    if (dietPreset === "low_carb") {
+      fatGrams = Math.round((totalCal * 0.38) / 9);
+      carbGrams = Math.max(50, Math.round((totalCal - proteinGrams * 4 - fatGrams * 9) / 4));
     } else if (dietPreset === "african_staples") {
-      proteinRatio = 0.35;
-      carbRatio = 0.45;
-      fatRatio = 0.20;
+      fatGrams = Math.round((totalCal * 0.22) / 9);
+      carbGrams = Math.max(50, Math.round((totalCal - proteinGrams * 4 - fatGrams * 9) / 4));
     }
 
-    // High protein minimum protection for athletes: at least 1.8g - 2.2g per kg
-    const minProteinGrams = Math.round(effectiveWeightKg * 2.0);
-    const calculatedProteinGrams = Math.round((totalCal * proteinRatio) / 4);
-    const proteinGrams = Math.max(minProteinGrams, calculatedProteinGrams);
     const proteinKcal = proteinGrams * 4;
-
-    const remainingKcal = Math.max(0, totalCal - proteinKcal);
-    const fatKcal = Math.round(remainingKcal * (fatRatio / (carbRatio + fatRatio)));
-    const fatGrams = Math.round(fatKcal / 9);
-
-    const carbKcal = Math.max(0, remainingKcal - fatKcal);
-    const carbGrams = Math.round(carbKcal / 4);
+    const fatKcal = fatGrams * 9;
+    const carbKcal = carbGrams * 4;
 
     const proteinPercent = Math.round((proteinKcal / totalCal) * 100) || 0;
     const carbPercent = Math.round((carbKcal / totalCal) * 100) || 0;
     const fatPercent = Math.round((fatKcal / totalCal) * 100) || 0;
-
-    // Fiber recommendation: 14g per 1000 kcal
     const fiberGrams = Math.round((totalCal / 1000) * 14);
 
     return {
@@ -229,18 +253,15 @@ export default function BodyStatsCalculatorView() {
       fatPercent,
       fiberGrams,
     };
-  }, [targetCalories, dietPreset, effectiveWeightKg]);
+  }, [targetCalories, dietPreset, effectiveWeightKg, hasCustomBodyFat, sharedTargets]);
 
-  // Recommended Daily Water Intake (in Liters & 250ml Glasses)
+  // Recommended Daily Water Intake (35 ml/kg matching shared nutritionTargets)
+  const waterTargetMl = sharedTargets?.waterTargetMl ?? Math.round(effectiveWeightKg * 35);
   const waterIntakeLiters = useMemo(() => {
-    // 35ml per kg base + 500ml for moderate activity + 1000ml for heavy
-    let baseMl = effectiveWeightKg * 35;
-    if (activityLevel === "moderate") baseMl += 500;
-    if (activityLevel === "heavy" || activityLevel === "athlete") baseMl += 1000;
-    return parseFloat((baseMl / 1000).toFixed(1));
-  }, [effectiveWeightKg, activityLevel]);
+    return parseFloat((waterTargetMl / 1000).toFixed(1));
+  }, [waterTargetMl]);
 
-  const waterGlasses = Math.round((waterIntakeLiters * 1000) / 250);
+  const waterGlasses = sharedTargets?.waterTargetGlasses ?? Math.max(6, Math.round(waterTargetMl / 250));
 
   // Per-Meal Macro Distribution
   const perMealMacros = useMemo(() => {
@@ -292,8 +313,7 @@ export default function BodyStatsCalculatorView() {
         : activityLevel === "athlete"
           ? "extra_active"
           : activityLevel;
-    const paceKey =
-      goal === "rapid_fat_loss" || goal === "aggressive_bulk" ? "focused" : "steady";
+    const paceKey = mappedGoalAndPace.paceKey;
 
     const computedTargets = calculateNutritionTargets({
       weightKg: roundedWeight,
@@ -336,12 +356,13 @@ export default function BodyStatsCalculatorView() {
             proteinTargetG: macros.proteinGrams,
             carbsTargetG: macros.carbGrams,
             fatTargetG: macros.fatGrams,
-            waterTargetMl: Math.round(waterIntakeLiters * 1000),
+            waterTargetMl: waterTargetMl,
             waterTargetGlasses: waterGlasses,
             stapleFoods: user?.nutritionProfile?.stapleFoods || [],
             mealsPerDay: Math.max(2, Math.min(5, mealsPerDay)),
             bmr: computedTargets?.bmr ?? bmr,
             tdee: computedTargets?.tdee ?? tdee,
+            pace: paceKey,
             updatedAt: new Date().toISOString()
           }
         });
@@ -503,7 +524,7 @@ export default function BodyStatsCalculatorView() {
                 Complete your profile for tailored targets
               </p>
               <p className="text-xs text-[#555555] dark:text-neutral-300 mt-0.5">
-                Adjust your real stats below and tap Save Targets, or run the 6-step setup wizard.
+                Adjust your real stats below and tap Save Targets, or run the 5-step setup wizard.
               </p>
             </div>
             <button
@@ -727,11 +748,11 @@ export default function BodyStatsCalculatorView() {
                   onChange={(e) => setGoal(e.target.value as FitnessGoal)}
                   className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-sans text-xs font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                 >
-                  <option value="rapid_fat_loss">Rapid Fat Loss & Visceral Melt (-25% Deficit)</option>
-                  <option value="fat_loss">Moderate Fat Loss & Definition (-15% Deficit)</option>
-                  <option value="recomp">Maintenance & Body Recomposition (0% Caloric Deficit)</option>
-                  <option value="lean_bulk">Lean Hypertrophy & Muscle Build (+10% Surplus)</option>
-                  <option value="aggressive_bulk">Aggressive Mass & Powerlifting (+18% Surplus)</option>
+                  <option value="rapid_fat_loss">Fast Fat Loss (-750 kcal Deficit)</option>
+                  <option value="fat_loss">Steady Fat Loss (-500 kcal Deficit)</option>
+                  <option value="recomp">Maintenance & Body Recomposition (0 kcal)</option>
+                  <option value="lean_bulk">Steady Muscle Gain (+300 kcal Surplus)</option>
+                  <option value="aggressive_bulk">Fast Muscle Gain (+450 kcal Surplus)</option>
                 </select>
               </div>
 
@@ -745,10 +766,10 @@ export default function BodyStatsCalculatorView() {
                   onChange={(e) => setDietPreset(e.target.value as DietPreset)}
                   className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-neutral-800 bg-[#F7F7F7] dark:bg-[#18181D] font-sans text-xs font-bold text-[#171717] dark:text-white focus:border-[#E53935] focus:outline-none transition-colors"
                 >
-                  <option value="high_protein">High Protein Bodybuilding (40% P / 35% C / 25% F)</option>
-                  <option value="balanced">Balanced Athletic Standard (35% P / 40% C / 25% F)</option>
-                  <option value="african_staples">African Whole Foods Matrix (Plantains, Beans, Fish, Egg Whites)</option>
-                  <option value="low_carb">Low-Carb Metabolic Shred (40% P / 20% C / 40% F)</option>
+                  <option value="high_protein">Standard Athlete (1.8g/kg Protein · 25% Fat · Carbs Remainder)</option>
+                  <option value="balanced">Balanced Athletic (1.8g/kg Protein · 25% Fat · Carbs Remainder)</option>
+                  <option value="african_staples">African Whole Foods Matrix (22% Fat · Higher Whole Carbs)</option>
+                  <option value="low_carb">Low-Carb Metabolic Shred (1.8g/kg Protein · 38% Fat)</option>
                 </select>
               </div>
 

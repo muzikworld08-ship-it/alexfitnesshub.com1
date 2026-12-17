@@ -892,6 +892,15 @@ export default function DailyPlanView() {
                       onCompleteWorkout={handleFinishDailyWorkout}
                       completeWorkoutLabel={`Finish Day ${resolvedSchedule.dayNumber} Workout`}
                       isWorkoutCompleted={isDayCompleted}
+                      dayId={`day_${resolvedSchedule.dayNumber}`}
+                      onCardioExerciseCompleted={(item, idx) => {
+                        const isChecked =
+                          !!completedExercises[item.name] ||
+                          completedExerciseIdSet.has(String(item.id));
+                        if (!isChecked) {
+                          toggleExerciseCheck(String(item.id), item.name, idx);
+                        }
+                      }}
                       renderHeaderActions={(item, idx) => {
                         const isChecked = !!completedExercises[item.name] || completedExerciseIdSet.has(String(item.id));
                         return (

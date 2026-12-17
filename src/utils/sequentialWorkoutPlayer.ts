@@ -27,6 +27,9 @@ export interface SequentialWorkoutExercise {
   recommendedLoad?: string;
   loadGuidance?: string;
   sectionLabel?: string;
+  category?: string;
+  exerciseType?: string;
+  duration?: string;
   isCompleted?: boolean;
 }
 

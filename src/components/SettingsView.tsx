@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   AtSign,
   Bell,
+  Camera,
   Check,
   Flame,
   Mail,
@@ -11,6 +12,7 @@ import {
   Scale,
   ShieldCheck,
   Sliders,
+  Upload,
   Volume2,
   VolumeX,
   X
@@ -34,6 +36,7 @@ import {
   validateUsername
 } from "../utils/username";
 import { calculateNutritionTargets } from "../utils/nutritionTargets";
+import { compressAndUploadAvatar } from "../utils/avatarUpload";
 
 interface SettingsViewProps {
   setView: (view: string) => void;
@@ -47,7 +50,7 @@ const LEAD_TIME_OPTIONS = [
 ];
 
 export default function SettingsView({ setView }: SettingsViewProps) {
-  const { user, themeMode, resolvedTheme, resetAllSettings, updateProfileDetails } = useApp();
+  const { user, themeMode, resolvedTheme, resetAllSettings, updateProfileDetails, updateProfilePicture } = useApp();
   const [schedule, setSchedule] = useState<WorkoutReminderSchedule>(() =>
     getSavedReminderSchedule()
   );
@@ -57,8 +60,11 @@ export default function SettingsView({ setView }: SettingsViewProps) {
   const [isResetting, setIsResetting] = useState(false);
   const [resetDoneNotice, setResetDoneNotice] = useState(false);
 
-  // Athlete Username editing & one-time prompt
+  // Athlete Username & Avatar editing
   const usernameInputRef = useRef<HTMLInputElement | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [usernameDraft, setUsernameDraft] = useState<string>(() => user?.username || "");
   const [usernameError, setUsernameError] = useState<string>("");
   const [savingUsername, setSavingUsername] = useState(false);
@@ -102,6 +108,24 @@ export default function SettingsView({ setView }: SettingsViewProps) {
   const handleDismissUsernamePrompt = () => {
     markUsernamePromptDismissed(user?.uid);
     setPromptDismissed(true);
+  };
+
+  const handleAvatarFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !user) return;
+    setAvatarError(null);
+    setAvatarUploading(true);
+    try {
+      const { url } = await compressAndUploadAvatar(file, user.uid);
+      await updateProfilePicture(url);
+      setUsernameToast("Profile photo updated");
+      window.setTimeout(() => setUsernameToast(null), 3000);
+    } catch (err: unknown) {
+      setAvatarError(err instanceof Error ? err.message : "Could not update photo.");
+    } finally {
+      setAvatarUploading(false);
+    }
   };
 
   useEffect(() => {
@@ -271,24 +295,67 @@ export default function SettingsView({ setView }: SettingsViewProps) {
           aria-labelledby="settings-username-heading"
           className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
         >
-          <div className="flex items-center gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
-            <div className="w-10 h-10 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
-              <AtSign className="w-5 h-5" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative shrink-0">
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={user.displayName || "Athlete"}
+                    referrerPolicy="no-referrer"
+                    className="w-12 h-12 rounded-full object-cover border-2 border-[#E10600]"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-[#E10600]/15 border border-[#E10600]/30 text-[#E10600] flex items-center justify-center font-black text-base uppercase">
+                    {(user.username || user.displayName || user.email || "A").charAt(0)}
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0">
+                <h2
+                  id="settings-username-heading"
+                  className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-1.5"
+                >
+                  <AtSign className="w-4 h-4 text-[#E10600] shrink-0" />
+                  <span className="truncate">Athlete Identity</span>
+                </h2>
+                <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5 truncate">
+                  {user.username
+                    ? `Active handle: @${user.username}`
+                    : "Set your athlete @username (3–20 letters, numbers, _ or .)."}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2
-                id="settings-username-heading"
-                className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarFileSelected}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={avatarUploading}
+                onClick={() => avatarInputRef.current?.click()}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:border-[#E10600]/60 border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold text-[#171717] dark:text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                Athlete Username
-              </h2>
-              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
-                {user.username
-                  ? `Active handle: @${user.username}`
-                  : "Set your athlete @username (3–20 letters, numbers, _ or .)."}
-              </p>
+                {avatarUploading ? (
+                  <span>Uploading...</span>
+                ) : (
+                  <>
+                    <Camera className="w-3.5 h-3.5 text-[#E10600]" />
+                    <span>{user.photoURL ? "Change Photo" : "Upload Photo"}</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
+
+          {avatarError && (
+            <p className="text-xs font-bold text-[#E10600]">{avatarError}</p>
+          )}
 
           <form onSubmit={handleSaveUsername} className="space-y-2">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">

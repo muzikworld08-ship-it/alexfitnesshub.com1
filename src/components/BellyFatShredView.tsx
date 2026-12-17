@@ -2294,6 +2294,13 @@ export default function BellyFatShredView() {
                       <SequentialWorkoutPlayer
                         workoutKey={`belly-guide-${progress.currentWeek}-${progress.currentDay}-${activeGuideStep}-${selectedTrack}`}
                         programId="belly_fat_shred"
+                        dayNumber={(progress.currentWeek - 1) * 7 + progress.currentDay}
+                        dayId={`week_${progress.currentWeek}_day_${progress.currentDay}`}
+                        onCardioExerciseCompleted={(ex) => {
+                          if (!completedGuideDrills[ex.drillId]) {
+                            handleToggleGuideDrill(ex.drillId, ex.name, ex.reps);
+                          }
+                        }}
                         timerCategory={
                           activeGuideStep === 0 ? "core_abs" :
                           activeGuideStep === 1 ? "cardio_intervals" :
@@ -3303,6 +3310,12 @@ export default function BellyFatShredView() {
                       `week_${progress.currentWeek}_day_${progress.currentDay}`
                     ) || isDayCompleted
                   }
+                  dayId={`week_${progress.currentWeek}_day_${progress.currentDay}`}
+                  onCardioExerciseCompleted={(ex) => {
+                    if (!completedGuideDrills[ex.drillId]) {
+                      handleToggleGuideDrill(ex.drillId, ex.name, ex.reps);
+                    }
+                  }}
                   onReturnToSummary={() => {
                     setWorkoutPlayerIndex(0);
                     setIsWorkoutExecutionMode(false);

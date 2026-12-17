@@ -7,7 +7,7 @@ export type ActivityLevelKey =
   | "very_active"
   | "extra_active";
 
-export type NutritionPaceKey = "gentle" | "steady" | "focused";
+export type NutritionPaceKey = "slow" | "steady" | "fast" | "gentle" | "focused";
 
 export interface ActivityOption {
   key: ActivityLevelKey;
@@ -131,6 +131,8 @@ export function inferNutritionGoal(
   if (
     g.includes("weight gain") ||
     g.includes("muscle gain") ||
+    g.includes("build muscle") ||
+    g.includes("build_muscle") ||
     g.includes("lean muscle") ||
     g.includes("bulk") ||
     g.includes("gain") ||
@@ -144,6 +146,9 @@ export function inferNutritionGoal(
     g.includes("recomp") ||
     g.includes("general") ||
     g.includes("endurance") ||
+    g.includes("cardio") ||
+    g.includes("posture") ||
+    g.includes("health") ||
     g.includes("tone")
   ) {
     return "maintain";
@@ -191,12 +196,19 @@ export function calculateNutritionTargets(
   const bmr = Math.round(10 * weightKg + 6.25 * heightCm - 5 * age + sOffset);
   const tdee = Math.round(bmr * activityMultiplier);
 
-  const pace = profile.pace ?? profile.goalPace ?? "steady";
+  const rawPace = profile.pace ?? profile.goalPace ?? "steady";
+  const normalizedPace =
+    rawPace === "slow" || rawPace === "gentle"
+      ? "slow"
+      : rawPace === "fast" || rawPace === "focused"
+      ? "fast"
+      : "steady";
+
   let goalDelta = 0;
   if (goal === "lose") {
-    goalDelta = pace === "gentle" ? -250 : pace === "focused" ? -750 : -500;
+    goalDelta = normalizedPace === "slow" ? -250 : normalizedPace === "fast" ? -750 : -500;
   } else if (goal === "gain") {
-    goalDelta = pace === "gentle" ? 200 : pace === "focused" ? 450 : 300;
+    goalDelta = normalizedPace === "slow" ? 200 : normalizedPace === "fast" ? 450 : 300;
   }
 
   const calorieFloor = isFemale ? 1200 : 1500;
@@ -236,6 +248,7 @@ export function calculateNutritionTargets(
     mealsPerDay,
     bmr,
     tdee,
+    pace: normalizedPace,
     updatedAt: new Date().toISOString(),
     activityKey,
     activityMultiplier,

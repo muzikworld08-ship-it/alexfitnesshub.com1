@@ -2026,6 +2026,17 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         }}
                                         completeWorkoutLabel={`Finish Day ${dbState.currentDay} Workout`}
                                         isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
+                                        dayId={`day_${activeDisplayDay}`}
+                                        onCardioExerciseCompleted={(item) => {
+                                          const exId = String(item.rawExercise?.id || item.name || "cardio_ex");
+                                          if (!completedExerciseIdSet.has(exId)) {
+                                            recordCompletedExercise({
+                                              id: exId,
+                                              name: item.name,
+                                              dayNumber: activeDisplayDay
+                                            });
+                                          }
+                                        }}
                                         onReturnToSummary={() => {
                                           setIsWorkoutExecutionMode(false);
                                           window.scrollTo({ top: 0, behavior: "smooth" });

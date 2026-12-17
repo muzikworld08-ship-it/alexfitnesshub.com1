@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   BarChart3,
@@ -9,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Dumbbell,
   Flame,
   Info,
@@ -24,6 +26,7 @@ import {
   Weight,
   Wrench
 } from "lucide-react";
+import { useApp } from "../context/AppContext";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import { normalizeCategoryId, resolveExerciseRestSeconds } from "../services/timerSettingsService";
 import type { TrainingCategoryId } from "../types/timer";
@@ -44,6 +47,17 @@ import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/
 import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
 import { registerOverlayBackHandler } from "../utils/backNavigation";
 import { resolveAdminMediaUrl } from "../lib/mediaStorage";
+import { inferCardioLaunchConfig, isCardioExercise } from "../utils/cardioExerciseDetection";
+import { buildDefaultPaceProfile, formatDurationClock } from "../utils/cardioAnalytics";
+import {
+  getCachedCardioActivities,
+  loadCardioPaceProfile,
+  saveCardioActivityIdempotent
+} from "../services/cardioService";
+import type { CardioActivityRecord, CardioCompletionDraft, CardioPaceProfile } from "../types/cardio";
+import { formatAthleteHandle } from "../utils/username";
+import LiveCardioTrackerModal from "./cardio/LiveCardioTrackerModal";
+import ActivityCompletionSheet from "./cardio/ActivityCompletionSheet";
 
 export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercise> {
   exercises: T[];
@@ -65,6 +79,14 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   timerCategory?: TrainingCategoryId | string;
   programId?: string;
   dayNumber?: number;
+  dayId?: string;
+  workoutId?: string;
+  onCardioExerciseCompleted?: (
+    exercise: T,
+    index: number,
+    activity: CardioActivityRecord
+  ) => void;
+  onWorkoutCardioLogged?: (activity: CardioActivityRecord) => void;
   onBackToChallenge?: () => void;
   backToChallengeLabel?: string;
   phaseLabel?: string;
@@ -95,6 +117,10 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   timerCategory,
   programId,
   dayNumber,
+  dayId,
+  workoutId,
+  onCardioExerciseCompleted,
+  onWorkoutCardioLogged,
   onBackToChallenge,
   backToChallengeLabel = "Back to Challenge",
   phaseLabel,
@@ -104,11 +130,32 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   estimatedDuration,
   estimatedCalories
 }: SequentialWorkoutPlayerProps<T>) {
+  const { user } = useApp();
   const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const safeExercises = Array.isArray(exercises) ? exercises : [];
   const totalExercises = safeExercises.length;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [cardioTrackerOpen, setCardioTrackerOpen] = useState(false);
+  const [cardioCompletionDraft, setCardioCompletionDraft] = useState<CardioCompletionDraft | null>(null);
+  const [loggedCardioByKey, setLoggedCardioByKey] = useState<Record<string, CardioActivityRecord>>({});
+  const [cardioPaceProfile, setCardioPaceProfile] = useState<CardioPaceProfile>(() =>
+    buildDefaultPaceProfile(user?.uid || "guest")
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!cardioTrackerOpen && !cardioCompletionDraft) return;
+    loadCardioPaceProfile(user?.uid)
+      .then((prof) => {
+        if (active) setCardioPaceProfile(prof);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.uid, cardioTrackerOpen, cardioCompletionDraft]);
 
   const [playerState, setPlayerState] = useState<WorkoutPlayerState>(() =>
     createWorkoutPlayerState(totalExercises, activeIndex ?? 0)
@@ -770,6 +817,69 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
           )}
 
+          {/* 6B. INTEGRATED CARDIO TRACKER CARD (for Cardio exercises inside Workouts/Challenges) */}
+          {isCardioExercise(currentExercise) && (() => {
+            const cardioCfg = inferCardioLaunchConfig(currentExercise);
+            const exerciseCardioKey = `${String(workoutKey || workoutTitle)}_${String(
+              currentExercise.id || displayName
+            )}_${currentIndex}`;
+            const loggedRecord = loggedCardioByKey[exerciseCardioKey];
+            return (
+              <div
+                data-testid="workout-cardio-launcher-card"
+                className="rounded-2xl bg-[#14141A] border border-[#E10600]/45 p-3.5 sm:p-4 space-y-2.5 shadow-lg"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#E10600]/15 border border-[#E10600]/40 text-[#E10600] flex items-center justify-center shrink-0">
+                      {cardioCfg.modeLabel === "Outdoor GPS" ? (
+                        <Compass className="w-4 h-4" />
+                      ) : (
+                        <Activity className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-mono font-black uppercase tracking-wider text-white truncate">
+                        {cardioCfg.sportLabel} · {cardioCfg.modeLabel}
+                      </div>
+                      <div className="text-[10px] font-mono text-neutral-400">
+                        {[
+                          cardioCfg.plannedMinutes ? `Target ${cardioCfg.plannedMinutes} min` : null,
+                          cardioCfg.plannedDistanceKm ? `${cardioCfg.plannedDistanceKm} km` : null,
+                          !cardioCfg.plannedMinutes && !cardioCfg.plannedDistanceKm
+                            ? "Live telemetry synced to Progress & Cardio"
+                            : null
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </div>
+                  </div>
+                  {loggedRecord && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600/20 border border-emerald-500/45 text-emerald-300 text-[10px] font-mono font-bold">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>
+                        {loggedRecord.distanceKm > 0
+                          ? `${loggedRecord.distanceKm.toFixed(2)} km · `
+                          : ""}
+                        {formatDurationClock(loggedRecord.movingTimeSec)}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCardioTrackerOpen(true)}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-md"
+                >
+                  <Activity className="w-4 h-4 shrink-0" />
+                  <span>{loggedRecord ? "Track Another Cardio Session" : "Start Cardio Tracker"}</span>
+                </button>
+              </div>
+            );
+          })()}
+
           {/* 7. FULL-WIDTH GUIDED TIMER & AUTO-REST CTA */}
           <button
             type="button"
@@ -1078,6 +1188,80 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           )}
         </div>
       </div>
+
+      {cardioTrackerOpen && (() => {
+        const launchCfg = inferCardioLaunchConfig(currentExercise);
+        const resolvedWorkoutId =
+          workoutId || String(workoutKey || currentExercise.id || "workout_cardio");
+        const resolvedDayId = dayId || (dayNumber ? `day_${dayNumber}` : undefined);
+        return (
+          <LiveCardioTrackerModal
+            uid={user?.uid}
+            userWeightKg={user?.weight || 72}
+            initialActivityType={launchCfg.activityType}
+            workoutContext={{
+              workoutId: resolvedWorkoutId,
+              programId,
+              dayId: resolvedDayId,
+              exerciseName: displayName,
+              plannedMinutes: launchCfg.plannedMinutes,
+              plannedDistanceKm: launchCfg.plannedDistanceKm
+            }}
+            onFinishSession={(completion) => {
+              setCardioTrackerOpen(false);
+              setCardioCompletionDraft(completion);
+            }}
+            onDiscard={() => {
+              setCardioTrackerOpen(false);
+            }}
+          />
+        );
+      })()}
+
+      {cardioCompletionDraft && (
+        <ActivityCompletionSheet
+          uid={user?.uid || "guest"}
+          userDisplayName={formatAthleteHandle(user, "ALEXFITNESSHUB Athlete")}
+          userUsername={user?.username}
+          userPhotoUrl={user?.photoURL}
+          userWeightKg={user?.weight || 72}
+          draft={cardioCompletionDraft}
+          paceProfile={cardioPaceProfile}
+          existingHistory={getCachedCardioActivities(user?.uid)}
+          onSaveActivity={async (record, routePoints) => {
+            const enrichedRecord: CardioActivityRecord = {
+              ...record,
+              workoutId:
+                record.workoutId ||
+                workoutId ||
+                String(workoutKey || currentExercise.id || "workout_cardio"),
+              programId: record.programId || programId,
+              dayId: record.dayId || dayId || (dayNumber ? `day_${dayNumber}` : undefined),
+              userUsername: record.userUsername || user?.username
+            };
+            const saveRes = await saveCardioActivityIdempotent(enrichedRecord, routePoints);
+            const saved = saveRes.record || enrichedRecord;
+            const exerciseCardioKey = `${String(workoutKey || workoutTitle)}_${String(
+              currentExercise.id || displayName
+            )}_${currentIndex}`;
+            setLoggedCardioByKey((prev) => ({
+              ...prev,
+              [exerciseCardioKey]: saved
+            }));
+            setCardioCompletionDraft(null);
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(
+                new CustomEvent("afh:workout-cardio-completed", { detail: saved })
+              );
+            }
+            onCardioExerciseCompleted?.(currentExercise, currentIndex, saved);
+            onWorkoutCardioLogged?.(saved);
+          }}
+          onCancelDiscard={() => {
+            setCardioCompletionDraft(null);
+          }}
+        />
+      )}
     </div>
   );
 }

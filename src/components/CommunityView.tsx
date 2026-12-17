@@ -269,24 +269,45 @@ export default function CommunityView() {
                 >
                   {/* Poster header */}
                   <div className="flex justify-between items-start gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-9 w-9 bg-[#E10600] text-white font-mono font-black rounded-xl flex items-center justify-center text-xs">
-                        {post.userDisplayName ? post.userDisplayName.substring(0,2).toUpperCase() : "AT"}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-[#171717] dark:text-white flex items-center gap-1.5 leading-none flex-wrap">
-                          {post.userDisplayName}
-                          <span className="text-[9px] font-mono uppercase bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] px-1.5 py-0.5 rounded text-[#9A7812] dark:text-[#F4D06F]">{post.category}</span>
-                        </div>
-                        <span className="text-[9px] text-[#666666] dark:text-neutral-500 font-mono mt-1 block">
-                          {new Date(post.createdAt).toLocaleDateString(undefined, { hour: "2-digit", minute:"2-digit" })}
-                        </span>
-                      </div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {(() => {
+                        const isOwnPost = user && post.userId === user.uid;
+                        const avatarSrc = isOwnPost ? (user.photoURL || post.userPhotoUrl) : post.userPhotoUrl;
+                        const handle = isOwnPost
+                          ? (user.username ? `@${user.username}` : post.userDisplayName)
+                          : (post.userUsername ? `@${post.userUsername}` : post.userDisplayName);
+                        const initial = (handle || "AT").replace(/^@+/, "").substring(0, 2).toUpperCase();
+                        return (
+                          <>
+                            <div className="h-9 w-9 bg-[#E10600] text-white font-mono font-black rounded-full overflow-hidden flex items-center justify-center text-xs shrink-0">
+                              {avatarSrc ? (
+                                <img
+                                  src={avatarSrc}
+                                  alt={handle}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                initial
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#171717] dark:text-white flex items-center gap-1.5 leading-none flex-wrap">
+                                <span className="truncate">{handle}</span>
+                                <span className="text-[9px] font-mono uppercase bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] px-1.5 py-0.5 rounded text-[#9A7812] dark:text-[#F4D06F]">{post.category}</span>
+                              </div>
+                              <span className="text-[9px] text-[#666666] dark:text-neutral-500 font-mono mt-1 block">
+                                {new Date(post.createdAt).toLocaleDateString(undefined, { hour: "2-digit", minute:"2-digit" })}
+                              </span>
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <button 
                       onClick={() => handleReport(post.id)}
-                      className="p-1.5 text-[#666666] dark:text-neutral-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition cursor-pointer"
+                      className="p-1.5 text-[#666666] dark:text-neutral-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition cursor-pointer shrink-0"
                       title="Report Post for review"
                     >
                       <AlertTriangle className="w-4 h-4" />
@@ -330,15 +351,21 @@ export default function CommunityView() {
 
                   {/* Comments Stack */}
                   <div className="space-y-2.5">
-                    {post.comments.map((comm) => (
-                      <div key={comm.id} className="p-3 bg-[#F7F7F7] dark:bg-[#141414] rounded-xl border border-[#E5E5E5] dark:border-[#303030] text-xs">
-                        <div className="flex justify-between items-center mb-1">
-                          <strong className="text-[#171717] dark:text-white text-[11px]">{comm.userDisplayName}</strong>
-                          <span className="text-[8px] font-mono text-[#666666] dark:text-neutral-500">{new Date(comm.createdAt).toLocaleDateString()}</span>
+                    {post.comments.map((comm) => {
+                      const isOwnComment = user && comm.userId === user.uid;
+                      const commHandle = isOwnComment
+                        ? (user.username ? `@${user.username}` : comm.userDisplayName)
+                        : (comm.userUsername ? `@${comm.userUsername}` : comm.userDisplayName);
+                      return (
+                        <div key={comm.id} className="p-3 bg-[#F7F7F7] dark:bg-[#141414] rounded-xl border border-[#E5E5E5] dark:border-[#303030] text-xs">
+                          <div className="flex justify-between items-center mb-1">
+                            <strong className="text-[#171717] dark:text-white text-[11px]">{commHandle}</strong>
+                            <span className="text-[8px] font-mono text-[#666666] dark:text-neutral-500">{new Date(comm.createdAt).toLocaleDateString()}</span>
+                          </div>
+                          <p className="text-[#171717] dark:text-neutral-300 font-sans break-words">{comm.content}</p>
                         </div>
-                        <p className="text-[#171717] dark:text-neutral-300 font-sans break-words">{comm.content}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
 
                     {/* Write comment input bar */}
                     <form 

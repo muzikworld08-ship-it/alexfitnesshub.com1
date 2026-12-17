@@ -17,7 +17,7 @@ import { ActivityLog, VitalsLog } from "../types";
 interface ProgressTrendGraphProps {
   activityLogs: ActivityLog[];
   vitalsLogs?: VitalsLog[];
-  cardioLogs?: Array<{ date: string; caloriesBurned: number; durationMinutes: number }>;
+  cardioLogs?: Array<{ date: string; caloriesBurned: number; durationMinutes: number; distanceKm?: number }>;
   userWeight?: number;
   todayWaterGlasses?: number;
 }
@@ -32,6 +32,7 @@ export default function ProgressTrendGraph({
   const [timeRange, setTimeRange] = useState<7 | 14 | 30>(7);
   const [showWater, setShowWater] = useState(true);
   const [showWorkouts, setShowWorkouts] = useState(true);
+  const [showCardio, setShowCardio] = useState(true);
   const [showCalories, setShowCalories] = useState(true);
   const [showWeight, setShowWeight] = useState(true);
 
@@ -53,10 +54,14 @@ export default function ProgressTrendGraph({
     });
 
     const cardioCaloriesByDate: Record<string, number> = {};
+    const cardioMinutesByDate: Record<string, number> = {};
+    const cardioKmByDate: Record<string, number> = {};
     (cardioLogs || []).forEach(log => {
       try {
         const d = new Date(log.date).toISOString().split("T")[0];
         cardioCaloriesByDate[d] = (cardioCaloriesByDate[d] || 0) + (log.caloriesBurned || 0);
+        cardioMinutesByDate[d] = (cardioMinutesByDate[d] || 0) + (log.durationMinutes || 0);
+        cardioKmByDate[d] = Number(((cardioKmByDate[d] || 0) + (Number(log.distanceKm) || 0)).toFixed(2));
       } catch {}
     });
 
@@ -84,6 +89,8 @@ export default function ProgressTrendGraph({
       });
 
       const dayWorkouts = workoutsByDate[dateKey] || 0;
+      const dayCardioMinutes = cardioMinutesByDate[dateKey] || 0;
+      const dayCardioKm = cardioKmByDate[dateKey] || 0;
       const totalCals = (workoutCaloriesByDate[dateKey] || 0) + (cardioCaloriesByDate[dateKey] || 0);
       const dayGlasses = waterByDate[dateKey] !== undefined ? waterByDate[dateKey] : 0;
       const waterLiters = parseFloat(((dayGlasses * 250) / 1000).toFixed(1));
@@ -94,6 +101,8 @@ export default function ProgressTrendGraph({
         waterLiters,
         waterGlasses: dayGlasses,
         workouts: dayWorkouts,
+        cardioMinutes: dayCardioMinutes,
+        cardioKm: dayCardioKm,
         calories: totalCals > 0 ? totalCals : (dayWorkouts > 0 ? dayWorkouts * 320 : 0),
         weight: parseFloat((userWeight || 0).toFixed(1))
       });
@@ -105,6 +114,14 @@ export default function ProgressTrendGraph({
   // Aggregate summary metrics
   const totalPeriodWorkouts = useMemo(() => {
     return chartData.reduce((acc, curr) => acc + curr.workouts, 0);
+  }, [chartData]);
+
+  const totalPeriodCardioMinutes = useMemo(() => {
+    return chartData.reduce((acc, curr) => acc + curr.cardioMinutes, 0);
+  }, [chartData]);
+
+  const totalPeriodCardioKm = useMemo(() => {
+    return Number(chartData.reduce((acc, curr) => acc + curr.cardioKm, 0).toFixed(1));
   }, [chartData]);
 
   const avgPeriodWater = useMemo(() => {
@@ -157,8 +174,8 @@ export default function ProgressTrendGraph({
         </div>
       </div>
 
-      {/* 4 Mini Summary Metric Badges */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* 5 Mini Summary Metric Badges */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-blue-500/20 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400 block">Avg Water</span>
@@ -175,6 +192,16 @@ export default function ProgressTrendGraph({
           <Dumbbell className="w-5 h-5 text-[#E11D48] shrink-0" />
         </div>
 
+        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-emerald-500/20 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500 block">Cardio ({timeRange}d)</span>
+            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">
+              {totalPeriodCardioMinutes} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">m · {totalPeriodCardioKm} km</span>
+            </span>
+          </div>
+          <Activity className="w-5 h-5 text-emerald-500 shrink-0" />
+        </div>
+
         <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-amber-500/25 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-[#D4AF37] block">Calories Burned</span>
@@ -183,7 +210,7 @@ export default function ProgressTrendGraph({
           <Flame className="w-5 h-5 text-amber-600 dark:text-[#D4AF37] shrink-0" />
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-between gap-2">
+        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-between gap-2 col-span-2 lg:col-span-1">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block">Weight</span>
             <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{latestWeight} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">kg</span></span>
@@ -219,6 +246,19 @@ export default function ProgressTrendGraph({
         >
           <Dumbbell className="w-3.5 h-3.5" />
           <span>Workouts</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowCardio(!showCardio)}
+          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+            showCardio
+              ? "bg-emerald-600 text-white border-emerald-500 shadow-sm"
+              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
+          }`}
+        >
+          <Activity className="w-3.5 h-3.5" />
+          <span>Cardio (min)</span>
         </button>
 
         <button
@@ -320,7 +360,21 @@ export default function ProgressTrendGraph({
               />
             )}
 
-            {/* 3. Calories Output Area/Line */}
+            {/* 3. Cardio Minutes Line */}
+            {showCardio && (
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="cardioMinutes"
+                name="Cardio (min)"
+                stroke="#10B981"
+                strokeWidth={2.5}
+                dot={{ r: 3, fill: "#10B981" }}
+                activeDot={{ r: 5 }}
+              />
+            )}
+
+            {/* 4. Calories Output Area/Line */}
             {showCalories && (
               <Line
                 yAxisId="right"
@@ -334,7 +388,7 @@ export default function ProgressTrendGraph({
               />
             )}
 
-            {/* 4. Body Stats (Weight Trend) */}
+            {/* 5. Body Stats (Weight Trend) */}
             {showWeight && (
               <Line
                 yAxisId="right"
@@ -377,6 +431,9 @@ function CustomTooltip({ active, payload, label }: any) {
           } else if (item.dataKey === "workouts") {
             icon = <Dumbbell className="w-3.5 h-3.5 text-red-400" />;
             unit = "sessions";
+          } else if (item.dataKey === "cardioMinutes") {
+            icon = <Activity className="w-3.5 h-3.5 text-emerald-400" />;
+            unit = "mins";
           } else if (item.dataKey === "calories") {
             icon = <Flame className="w-3.5 h-3.5 text-amber-400" />;
             unit = "kcal";

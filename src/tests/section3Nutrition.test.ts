@@ -103,3 +103,36 @@ test("imperial helpers convert accurately", () => {
   assert.equal(feetInchesToCm(5, 10), 178);
   assert.equal(Math.round(lbsToKg(176.4)), 80);
 });
+
+test("supports all 6 achievement goals and slow/steady/fast pace deltas", () => {
+  const base = {
+    weightKg: 80,
+    heightCm: 180,
+    age: 30,
+    gender: "Male",
+    activityLevel: "moderate",
+  };
+  const loseSlow = calculateNutritionTargets({ ...base, fitnessGoals: "Lose fat", pace: "slow" });
+  const loseSteady = calculateNutritionTargets({ ...base, fitnessGoals: "Lose fat", pace: "steady" });
+  const loseFast = calculateNutritionTargets({ ...base, fitnessGoals: "Lose fat", pace: "fast" });
+  assert.ok(loseSlow && loseSteady && loseFast);
+  assert.equal(loseSlow.goal, "lose");
+  assert.equal(loseSlow.calorieTarget, 2759 - 250);
+  assert.equal(loseSteady.calorieTarget, 2759 - 500);
+  assert.equal(loseFast.calorieTarget, 2759 - 750);
+
+  const gainSlow = calculateNutritionTargets({ ...base, fitnessGoals: "Build muscle", pace: "slow" });
+  const gainFast = calculateNutritionTargets({ ...base, fitnessGoals: "Build muscle", pace: "fast" });
+  assert.ok(gainSlow && gainFast);
+  assert.equal(gainSlow.goal, "gain");
+  assert.equal(gainSlow.calorieTarget, 2759 + 200);
+  assert.equal(gainFast.calorieTarget, 2759 + 450);
+
+  for (const label of ["Maintain", "Endurance and Cardio", "Posture", "General Health"]) {
+    const res = calculateNutritionTargets({ ...base, fitnessGoals: label, pace: "steady" });
+    assert.ok(res, `Expected targets for goal ${label}`);
+    assert.equal(res.goal, "maintain");
+    assert.equal(res.calorieTarget, 2759);
+  }
+});
+

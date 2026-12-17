@@ -515,6 +515,38 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                   )}
                 </button>
 
+                {/* Header Profile Chip (Avatar + @username, picture-only under 360px) */}
+                <button
+                  id="header-profile-chip"
+                  type="button"
+                  onClick={() => handleCustomNav("profile")}
+                  aria-label="Open Athlete Profile"
+                  title={user.username ? `@${user.username}` : user.displayName || "Profile"}
+                  className={`h-10 min-h-[40px] px-1.5 min-[360px]:pr-2.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer shrink-0 min-w-[40px] max-w-[140px] ${
+                    currentView === "profile"
+                      ? "bg-[#E53935]/15 border-[#E53935] text-[#E53935] dark:text-white"
+                      : isDarkForcedHeader
+                        ? "bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white"
+                        : "bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EFEFEF] dark:hover:bg-white/[0.1] border-[#E5E5E5] dark:border-white/12 text-[#171717] dark:text-white"
+                  }`}
+                >
+                  {user.photoURL && user.photoURL.trim() !== "" ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.username ? `@${user.username}` : user.displayName || "Athlete"}
+                      referrerPolicy="no-referrer"
+                      className="w-7 h-7 rounded-full object-cover border border-[#E53935]/70 shrink-0"
+                    />
+                  ) : (
+                    <span className="w-7 h-7 rounded-full bg-[#E53935] text-white text-[11px] font-black uppercase flex items-center justify-center shrink-0">
+                      {(user.username || user.displayName || user.email || "A").replace(/^@+/, "").charAt(0).toUpperCase() || "A"}
+                    </span>
+                  )}
+                  <span className="hidden min-[360px]:inline truncate max-w-[90px] text-[11px] font-bold tracking-tight">
+                    {user.username ? `@${user.username}` : (user.displayName || user.email?.split("@")[0] || "Profile")}
+                  </span>
+                </button>
+
                 {/* Compact MENU Button */}
                 <button
                   id="top-hamburger-menu-button"

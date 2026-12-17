@@ -1993,6 +1993,16 @@ export default function WomenConfidenceProgram() {
                     }}
                     completeWorkoutLabel={`Mark Day ${selectedDayNumber} Complete`}
                     isWorkoutCompleted={isSelectedDayCompleted || isUniversalDayCompleted}
+                    dayId={dayKey}
+                    onCardioExerciseCompleted={(item) => {
+                      const exId = String(item.rawExercise?.id || item.name || "cardio_ex");
+                      const alreadyDone =
+                        (progState.completedExercises[dayKey] || []).includes(exId) ||
+                        completedExerciseIdSet.has(exId);
+                      if (!alreadyDone) {
+                        handleToggleExercise(exId);
+                      }
+                    }}
                     onReturnToSummary={() => {
                       setActiveExerciseIndex(0);
                       setIsWorkoutExecutionMode(false);

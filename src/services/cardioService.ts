@@ -945,30 +945,51 @@ export async function toggleFollowAthlete(
 export async function updatePublicAthleteProfileSummary(
   uid: string,
   displayName: string,
-  photoURL?: string
+  photoURL?: string,
+  username?: string
 ): Promise<void> {
   if (!db || !uid) return;
   const verifiedUid = getVerifiedFirebaseUid(uid);
   if (!verifiedUid) return;
   try {
-    const pubSnap = await getDocs(
-      query(
-        collection(db, "cardio_activities"),
-        where("userId", "==", verifiedUid),
-        where("visibility", "==", "public"),
-        limit(100)
-      )
-    );
     let totalKm = 0;
-    pubSnap.forEach((d) => {
-      totalKm += Number(d.data()?.distanceKm || 0);
-    });
+    let totalSessions = 0;
+    try {
+      const pubSnap = await getDocs(
+        query(
+          collection(db, "cardio_activities"),
+          where("userId", "==", verifiedUid),
+          where("visibility", "==", "public"),
+          limit(100)
+        )
+      );
+      pubSnap.forEach((d) => {
+        totalKm += Number(d.data()?.distanceKm || 0);
+      });
+      totalSessions = pubSnap.size;
+    } catch {
+      // Proceed even if no activities or index yet
+    }
+
+    const cleanUsername = (username || "").trim().replace(/^@+/, "");
+    const safeAvatar =
+      photoURL && photoURL.trim()
+        ? photoURL.startsWith("data:")
+          ? photoURL.slice(0, 65000)
+          : photoURL.slice(0, 2000)
+        : undefined;
+
     const profile: CardioPublicProfile = {
+      uid: verifiedUid,
       userId: verifiedUid,
-      displayName: (displayName || "ALEXFITNESSHUB Athlete").slice(0, 120),
-      ...(photoURL ? { photoURL: photoURL.slice(0, 900) } : {}),
+      ...(cleanUsername ? { username: cleanUsername } : {}),
+      displayName: (
+        (cleanUsername ? `@${cleanUsername}` : displayName) ||
+        "ALEXFITNESSHUB Athlete"
+      ).slice(0, 120),
+      ...(safeAvatar ? { avatarUrl: safeAvatar, photoURL: safeAvatar } : {}),
       totalPublicDistanceKm: Number(totalKm.toFixed(2)),
-      totalPublicSessions: pubSnap.size,
+      totalPublicSessions: totalSessions,
       followerCount: 0,
       updatedAt: new Date().toISOString()
     };

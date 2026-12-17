@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import {
+  AtSign,
   Award,
   Bell,
   Bookmark,
@@ -20,14 +21,14 @@ import {
 } from "lucide-react";
 import { useApp, checkIsUserPremium, isEmailAdmin } from "../context/AppContext";
 import { db, isMockFirebase } from "../lib/firebase";
-import { uploadMediaToCloud } from "../utils/mediaStorageService";
+import { compressAndUploadAvatar } from "../utils/avatarUpload";
 import { isCapacitorNative } from "../platform/apiClient";
 import { captureNativePhoto } from "../platform/nativeMedia";
-import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
+import { CameraCaptureModal } from "./CameraCaptureModal";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import ThemeModeSelector from "./ThemeModeSelector";
 import PWAInstallButton from "./PWAInstallButton";
-import { formatAthleteHandle } from "../utils/username";
+import { formatAthleteHandle, sanitizeUsernameInput, validateUsername } from "../utils/username";
 
 interface ProfileViewProps {
   setView: (view: string) => void;
@@ -54,6 +55,8 @@ export default function ProfileView({ setView }: ProfileViewProps) {
 
   const [assignedCoach, setAssignedCoach] = useState<string | null>(null);
 
+  const [usernameInput, setUsernameInput] = useState<string>(() => user?.username || "");
+  const [usernameError, setUsernameError] = useState<string | null>(null);
   const [weight, setWeight] = useState<string>(() => (user?.weight ? String(user.weight) : ""));
   const [height, setHeight] = useState<string>(() => (user?.height ? String(user.height) : ""));
   const [gender, setGender] = useState<string>(() => user?.gender || "");
@@ -65,11 +68,12 @@ export default function ProfileView({ setView }: ProfileViewProps) {
   const [isResetting, setIsResetting] = useState(false);
 
   useEffect(() => {
+    setUsernameInput(user?.username || "");
     setWeight(user?.weight ? String(user.weight) : "");
     setHeight(user?.height ? String(user.height) : "");
     setGender(user?.gender || "");
     setFitnessGoals(user?.fitnessGoals || "");
-  }, [user?.weight, user?.height, user?.gender, user?.fitnessGoals]);
+  }, [user?.username, user?.weight, user?.height, user?.gender, user?.fitnessGoals]);
 
   useEffect(() => {
     let active = true;
@@ -142,13 +146,9 @@ export default function ProfileView({ setView }: ProfileViewProps) {
       setPhotoUploading(true);
       const captured = await captureNativePhoto("gallery", "avatar");
       if (!captured) return;
-      const cloudUrl = await uploadMediaToCloud(
-        captured.file,
-        `avatar_${user.uid}`,
-        "image"
-      );
-      if (cloudUrl) {
-        await updateProfilePicture(cloudUrl);
+      const { url } = await compressAndUploadAvatar(captured.file, user.uid);
+      if (url) {
+        await updateProfilePicture(url);
       }
     } catch (err: any) {
       setPhotoError(err?.message || "Could not update profile photo.");
@@ -164,10 +164,9 @@ export default function ProfileView({ setView }: ProfileViewProps) {
     setPhotoError(null);
     setPhotoUploading(true);
     try {
-      const compressed = await compressImageFile(file, 1024, 0.86);
-      const cloudUrl = await uploadMediaToCloud(compressed.file, `avatar_${user.uid}`, "image");
-      if (cloudUrl) {
-        await updateProfilePicture(cloudUrl);
+      const { url } = await compressAndUploadAvatar(file, user.uid);
+      if (url) {
+        await updateProfilePicture(url);
       }
     } catch (err: any) {
       setPhotoError(err?.message || "Failed to upload photo.");
@@ -178,10 +177,22 @@ export default function ProfileView({ setView }: ProfileViewProps) {
 
   const handleSaveStats = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedHandle = sanitizeUsernameInput(usernameInput).trim();
+    if (cleanedHandle) {
+      const err = validateUsername(cleanedHandle);
+      if (err) {
+        setUsernameError(err);
+        return;
+      }
+    }
+    setUsernameError(null);
     setSavingStats(true);
     setStatsNotice(null);
     try {
       await updateProfileDetails({
+        ...(cleanedHandle
+          ? { username: cleanedHandle, usernameLower: cleanedHandle.toLowerCase() }
+          : {}),
         weight: weight ? parseFloat(weight) : undefined,
         height: height ? parseFloat(height) : undefined,
         gender: gender || undefined,
@@ -329,12 +340,41 @@ export default function ProfileView({ setView }: ProfileViewProps) {
         >
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5E5E5] dark:border-[#303030]">
             <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white">
-              Personal Biometrics &amp; Goals
+              Identity, Biometrics &amp; Goals
             </h2>
             {statsNotice && (
               <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                 <Check className="w-3.5 h-3.5" /> {statsNotice}
               </span>
+            )}
+          </div>
+
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block mb-1.5">
+              Athlete Handle (@username)
+            </label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-mono font-black text-[#E10600]">
+                <AtSign className="w-4 h-4" />
+              </span>
+              <input
+                type="text"
+                maxLength={20}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                value={usernameInput}
+                onChange={(e) => {
+                  const clean = sanitizeUsernameInput(e.target.value);
+                  setUsernameInput(clean);
+                  if (usernameError) setUsernameError(validateUsername(clean));
+                }}
+                placeholder="alex.athlete"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm font-mono text-[#171717] dark:text-white focus:outline-none focus:border-[#E10600]"
+              />
+            </div>
+            {usernameError && (
+              <p className="text-xs font-bold text-[#E10600] mt-1">{usernameError}</p>
             )}
           </div>
 
@@ -569,7 +609,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
           setShowCameraModal(false);
           setPhotoUploading(true);
           try {
-            const url = await uploadMediaToCloud(captured.file, `avatar_${user.uid}`, "image");
+            const { url } = await compressAndUploadAvatar(captured.file, user.uid);
             if (url) {
               await updateProfilePicture(url);
             }
