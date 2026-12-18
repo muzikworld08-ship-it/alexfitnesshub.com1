@@ -5,6 +5,10 @@ import { collection, getDocs, query, where, doc } from "firebase/firestore";
 import { db, isMockFirebase, auth, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid } from "../lib/firebase";
 import PageHero from "./PageHero";
 import WorkoutVisual from "./WorkoutVisual";
+import PremiumPaywall from "./PremiumPaywall";
+import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
+import { triggerAppBack } from "../utils/backNavigation";
 
 interface InspirationItem {
   id: string;
@@ -15,10 +19,9 @@ interface InspirationItem {
 }
 
 export default function CoachView() {
-  const { user, chatMessages, sendCoachMessage, clearCoachChat, exercises } = useApp();
-  const [inputText, setInputText] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [activeTab, setActiveTab] = useState<"chat" | "lifestyle" | "art">("lifestyle"); // Default to the premium lifestyle hub to showcase this beautiful new feature!
+  const { user, setView, chatMessages, exercises } = useApp();
+  const [submitting] = useState(false);
+  const [activeTab, setActiveTab] = useState<"chat" | "lifestyle" | "art">("chat");
   
   // Keep position on activeTab change
   
@@ -194,112 +197,27 @@ export default function CoachView() {
     document.body.removeChild(link);
   };
 
-  // Warm-up Generator Toggle State
-  const [warmupGeneratorEnabled, setWarmupGeneratorEnabled] = useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem("afh_warmup_generator_enabled");
-      return stored !== null ? stored === "true" : true; // Default to ON as requested
-    } catch {
-      return true;
-    }
-  });
+  // Warm-up & Lifestyle Hub preserved alongside 24/7 AI Nutrition & Fitness Coach
 
-  const toggleWarmupGenerator = () => {
-    setWarmupGeneratorEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("afh_warmup_generator_enabled", String(next));
-      } catch {}
-      return next;
-    });
-  };
+  const isPremium = hasPaidAccess(user);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputText.trim()) return;
-    
-    const draftText = inputText;
-    setInputText("");
-    setSubmitting(true);
-    
-    try {
-      const isWorkoutRequest = /workout|routine|exercise|circuit|train|drill|hiit|reps|sets|split|chest|legs|back|abs/i.test(draftText);
-      let queryToSend = draftText;
-      if (warmupGeneratorEnabled && isWorkoutRequest && !draftText.toLowerCase().includes("warm-up") && !draftText.toLowerCase().includes("warmup")) {
-        queryToSend = `${draftText}\n\n[Warm-up Generator is Active: You MUST include a dedicated 5-Minute Dynamic Warm-Up Sequence (5 timed 60s progressive movements) before the workout routine]`;
-      }
-      await sendCoachMessage(queryToSend, { includeWarmup: warmupGeneratorEnabled });
-    } catch (err: any) {
-      console.error(err);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleQuickPrompt = async (prompt: string) => {
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      const isWorkoutRequest = /workout|routine|exercise|circuit|train|drill|hiit|reps|sets|split|chest|legs|back|abs/i.test(prompt);
-      let queryToSend = prompt;
-      if (warmupGeneratorEnabled && isWorkoutRequest && !prompt.toLowerCase().includes("warm-up") && !prompt.toLowerCase().includes("warmup")) {
-        queryToSend = `${prompt}\n\n[Warm-up Generator is Active: You MUST include a dedicated 5-Minute Dynamic Warm-Up Sequence (5 timed 60s progressive movements) before the workout routine]`;
-      }
-      await sendCoachMessage(queryToSend, { includeWarmup: warmupGeneratorEnabled });
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const isPremium = Boolean(user?.subscriptionStatus === "premium" || user?.role === "admin");
-
-  // 1. PREMIUM COACT PAYWALL BLOCK
+  // 1. PREMIUM COACH PAYWALL BLOCK
   if (!isPremium) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <div className="relative overflow-hidden p-8 rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] shadow-xl space-y-6">
-          <div className="absolute top-0 right-0 h-40 w-40 bg-radial-[circle_at_center,_rgba(225,6,0,0.08)_10%,_transparent_60%]" />
-          
-          <div className="h-14 w-14 bg-[#E10600]/10 dark:bg-[#E10600]/15 text-[#E10600] border border-[#E10600]/30 rounded-full flex items-center justify-center mx-auto">
-            <Sparkles className="w-7 h-7 animate-pulse" />
-          </div>
-
-          <div className="space-y-2">
-            <span className="text-[10px] font-bold font-mono text-[#B58F1D] dark:text-[#D4AF37] uppercase tracking-widest">Premium Only Access</span>
-            <h3 className="text-2xl font-black text-[#171717] dark:text-white tracking-tight">
-              Unlock Your Virtual Elite Diet Coach
-            </h3>
-            <p className="text-xs text-[#666666] dark:text-[#BDBDBD] max-w-md mx-auto leading-relaxed">
-              Unlock the advanced power-modules of <strong className="text-[#171717] dark:text-white">Gemini 3.5 Flash</strong> for deep conversational biomechanics consulting, individualized water indexes, macro formulas, and nutrition charts.
-            </p>
-          </div>
-
-          {/* Premium Checklist */}
-          <div className="p-4 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-left max-w-sm mx-auto space-y-2.5 text-xs text-[#171717] dark:text-neutral-200">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Full macronutrient calorie math templates</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Personalized fruit-based micro-recovery logs</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Step-by-step calisthenics forms coaching</span>
-            </div>
-          </div>
-
-          <div className="pt-2">
-            <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mb-2">Upgrade on the Membership Plans page to unlock coaching instantly.</p>
-            <div className="inline-block px-3 py-1 bg-[#D4AF37]/15 border border-[#D4AF37]/30 rounded font-mono text-[9px] text-[#9A7812] dark:text-[#F4D06F] uppercase tracking-wider">
-              Requires Monthly Alpha or Yearly Champion tier
-            </div>
-          </div>
-        </div>
-      </div>
+      <PremiumPaywall
+        title="Unlock 24/7 AI Nutrition & Fitness Coach"
+        subtitle="Get real-time answers tailored to your body metrics, country, budget, allergies, and active workout split."
+        badge="Premium AI Coaching"
+        benefits={[
+          "Personalized daily meals built around foods in your country and budget",
+          "Instant allergy & food dislike swaps",
+          "Sugar craving solutions & recovery strategies",
+          "Workout modifications tailored to your equipment and goals"
+        ]}
+        disclaimer="Educational guidance, not medical advice."
+        onSubscribe={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+        onMaybeLater={() => triggerAppBack()}
+      />
     );
   }
 
@@ -309,26 +227,15 @@ export default function CoachView() {
       
       {/* Top Coach Ribbon */}
       <PageHero
-        title="Coach Alex Premium AI"
-        subtitle="Gemini 3.5 Flash Cognitive Core"
-        description="Interact with Coach Alex, your direct kinesiologist and nutrition expert. Leverage custom biomechanics, rapid stance tuning, and real-time exercise feedback."
+        title="24/7 AI Nutrition & Fitness Coach"
+        subtitle="Personal Dietitian & Kinesiology Core"
+        description="Get instant food swaps, country-budget meal adjustments, sugar-craving help, and workout modifications calibrated to your exact profile."
         imageUrl="https://images.ctfassets.net/qw8ps43tg2ux/1LPfI8kPATAzojZMBalhli/7dbdddba786444110a762b75977a8fd8/how-it-works-issa-certified-personal-trainer.webp?fm=webp&w=1440&q=75"
         category="AI COGNITIVE COACH"
       />
 
       {/* Tab switcher */}
       <div className="flex border-b border-[#E5E5E5] dark:border-[#303030] mt-4 mb-2 shrink-0 overflow-x-auto">
-        <button
-          onClick={() => setActiveTab("lifestyle")}
-          className={`flex-1 py-3 px-2 text-center text-xs font-black uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
-            activeTab === "lifestyle"
-              ? "border-[#E10600] text-[#E10600] dark:text-white"
-              : "border-transparent text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
-          }`}
-        >
-          <Flame className="w-4 h-4 text-[#E10600]" />
-          Belly Fat Burn & Lifestyle Hub
-        </button>
         <button
           onClick={() => setActiveTab("chat")}
           className={`flex-1 py-3 px-2 text-center text-xs font-black uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
@@ -338,7 +245,18 @@ export default function CoachView() {
           }`}
         >
           <Cpu className="w-4 h-4 text-[#D4AF37]" />
-          Consult Coach Alex AI
+          24/7 AI Nutrition &amp; Fitness Coach
+        </button>
+        <button
+          onClick={() => setActiveTab("lifestyle")}
+          className={`flex-1 py-3 px-2 text-center text-xs font-black uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+            activeTab === "lifestyle"
+              ? "border-[#E10600] text-[#E10600] dark:text-white"
+              : "border-transparent text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
+          }`}
+        >
+          <Flame className="w-4 h-4 text-[#E10600]" />
+          Belly Fat Burn &amp; Lifestyle Hub
         </button>
         <button
           onClick={() => setActiveTab("art")}
@@ -349,7 +267,7 @@ export default function CoachView() {
           }`}
         >
           <ImageIcon className="w-4 h-4 text-[#E10600]" />
-          AI Athlete Art & Poster Lab
+          AI Athlete Art &amp; Poster Lab
         </button>
       </div>
 
@@ -616,200 +534,13 @@ export default function CoachView() {
       )}
 
       {activeTab === "chat" && (
-        <>
-          {/* WARM-UP GENERATOR CONTROL PANEL */}
-          <div className="bg-white dark:bg-[#1C1C1C] border border-[#E10600]/30 rounded-2xl p-4 sm:p-5 shadow-xs mb-3 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-left">
-            <div className="space-y-1 max-w-xl">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="p-1.5 rounded-lg bg-[#E10600] text-white shadow-xs">
-                  <Flame className="w-4 h-4" />
-                </span>
-                <h3 className="text-sm font-black text-[#171717] dark:text-white uppercase tracking-tight">
-                  Warm-up Generator
-                </h3>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black uppercase tracking-wider ${
-                  warmupGeneratorEnabled ? "bg-emerald-600 text-white" : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-neutral-400 border border-[#E5E5E5] dark:border-[#303030]"
-                }`}>
-                  {warmupGeneratorEnabled ? "Active • 5-Min Dynamic Warm-Up" : "Disabled"}
-                </span>
-              </div>
-              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] font-medium leading-relaxed">
-                Automatically prepends a 5-minute dynamic warm-up sequence (Arm circles • Hip mobility • Air squats • Inchworms • Light skips) to any generated workout routine to prime neuromuscular pathways and prevent injury.
-              </p>
-            </div>
-
-            {/* Toggle switch */}
-            <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
-              <span className="text-xs font-bold text-[#171717] dark:text-neutral-200 font-sans">
-                {warmupGeneratorEnabled ? "Warm-up ON" : "Warm-up OFF"}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={warmupGeneratorEnabled}
-                onClick={toggleWarmupGenerator}
-                className={`relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#E10600] ${
-                  warmupGeneratorEnabled ? "bg-[#E10600]" : "bg-neutral-300 dark:bg-neutral-700"
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                    warmupGeneratorEnabled ? "translate-x-7" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
-
-          {chatMessages.length > 0 && (
-            <div className="flex justify-end px-2 shrink-0 my-2">
-              <button
-                onClick={clearCoachChat}
-                className="text-[10px] font-mono font-black text-[#E10600] hover:text-white bg-white dark:bg-[#1C1C1C] hover:bg-[#E10600] px-3 py-1.5 rounded-lg border border-[#E5E5E5] dark:border-[#303030] transition-all uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-sm"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Clear Chat History
-              </button>
-            </div>
-          )}
-          {/* CHAT LOG AREA */}
-          <div className="flex-1 overflow-y-auto my-4 py-4 space-y-4 px-1 scrollbar-thin">
-            
-            {chatMessages.length === 0 ? (
-              <div className="space-y-6 max-w-xl mx-auto py-12 text-center text-[#666666] dark:text-neutral-400">
-                <div className="h-12 w-12 bg-[#E10600]/10 dark:bg-[#E10600]/15 text-[#E10600] border border-[#E10600]/30 rounded-full flex items-center justify-center mx-auto mb-2">
-                  <Sparkles className="w-6 h-6 animate-pulse" />
-                </div>
-                
-                <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-[#171717] dark:text-white">Start your Premium Fitness Consultation</h4>
-                  <p className="text-xs max-w-sm mx-auto text-[#666666] dark:text-[#BDBDBD] font-sans">
-                    Hi! I am Alex, your Premium Personal Trainer. Ask me specialized questions regarding target weights, metabolic calorie guide formulas, fat-recomposition splits, and recovery templates.
-                  </p>
-                </div>
-
-                {/* Quick Suggestions grid */}
-                <div className="grid sm:grid-cols-2 gap-3 pt-4 text-left">
-                  {[
-                    "Suggest a customized routine to assist in abdominal fat-loss",
-                    "Suggest a calculated daily calorie guide for body recomposition",
-                    "What minerals & fruits should I eat to decrease workout soreness?",
-                    "How can I transition standard bench pressing into bodyweight pushups?"
-                  ].map((prompt, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => handleQuickPrompt(prompt)}
-                      className="p-3 text-xs bg-white dark:bg-[#1C1C1C] hover:bg-[#F7F7F7] dark:hover:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-xl text-[#171717] dark:text-neutral-200 hover:border-[#E10600] transition text-left cursor-pointer font-sans"
-                    >
-                      "{prompt}"
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4 font-sans">
-                {chatMessages.map((msg) => {
-                  const isUser = msg.role === "user";
-                  return (
-                    <div 
-                      key={msg.id}
-                      className={`flex items-start gap-3 max-w-4xl ${isUser ? "justify-end ml-auto" : "mr-auto"}`}
-                    >
-                      {!isUser && (
-                        <div className="h-8 w-8 bg-[#E10600] text-white rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow">
-                          A
-                        </div>
-                      )}
-
-                      <div className={`p-4 rounded-2xl text-xs leading-relaxed ${
-                        isUser 
-                          ? "bg-[#E10600] text-white rounded-tr-none px-4 shadow text-left" 
-                          : "bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-tl-none whitespace-pre-wrap font-sans text-[#171717] dark:text-neutral-200 text-left"
-                      }`}>
-                        <div className="max-w-none">
-                          {msg.message.split("\n").map((para, i) => {
-                            if (para.startsWith("### ")) {
-                              return <h4 key={i} className="text-xs font-black text-[#B58F1D] dark:text-[#F4D06F] mt-3 mb-1 uppercase tracking-wide">{para.replace("### ", "")}</h4>;
-                            }
-                            if (para.startsWith("#### ")) {
-                              return <h5 key={i} className="text-[11px] font-black text-[#171717] dark:text-white mt-2 mb-1 uppercase">{para.replace("#### ", "")}</h5>;
-                            }
-                            if (para.startsWith("- ") || para.startsWith("* ")) {
-                              return <li key={i} className={`ml-3 mt-1 list-disc list-inside ${isUser ? "text-white" : "text-[#171717] dark:text-neutral-200"}`}>{para.substring(2)}</li>;
-                            }
-                            return <p key={i} className={`mt-1 leading-normal ${isUser ? "text-white" : "text-[#171717] dark:text-neutral-200"}`}>{para}</p>;
-                          })}
-                        </div>
-                        
-                        <span className={`block text-[8px] text-right mt-2 font-mono ${isUser ? "text-red-100" : "text-[#666666] dark:text-neutral-500"}`}>
-                          {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-
-                      {isUser && (
-                        <div className="h-8 w-8 bg-[#F7F7F7] dark:bg-[#141414] text-[#171717] dark:text-white rounded-full flex items-center justify-center font-bold text-xs shrink-0 border border-[#E5E5E5] dark:border-[#303030]">
-                          U
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Dynamic AI Generation loading pulse */}
-            {submitting && (
-              <div className="flex items-start gap-3 max-w-xl mr-auto">
-                <div className="h-8 w-8 bg-[#E10600] text-white rounded-full flex items-center justify-center font-bold text-xs shrink-0 animate-pulse" />
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-tl-none flex items-center gap-2 shadow-sm">
-                  <span className="w-1.5 h-1.5 bg-[#E10600] rounded-full animate-bounce" />
-                  <span className="w-1.5 h-1.5 bg-[#E10600] rounded-full animate-bounce delay-100" />
-                  <span className="w-1.5 h-1.5 bg-[#E10600] rounded-full animate-bounce delay-200" />
-                  <span className="text-[10px] uppercase font-mono font-bold text-[#B58F1D] dark:text-[#F4D06F] tracking-wider ml-1">Alex Coach is generating Calorie indexes...</span>
-                </div>
-              </div>
-            )}
-
-            <div ref={bottomRef} />
-          </div>
-
-          {/* INPUT CONTROLLER BLOCK */}
-          <div className="flex items-center justify-between px-2 mb-1.5">
-            <button
-              type="button"
-              onClick={toggleWarmupGenerator}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono font-black uppercase tracking-wider transition-all cursor-pointer ${
-                warmupGeneratorEnabled
-                  ? "bg-[#E10600]/15 text-[#E10600] border border-[#E10600]/30"
-                  : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-neutral-400 border border-[#E5E5E5] dark:border-[#303030]"
-              }`}
-            >
-              <Flame className={`w-3 h-3 ${warmupGeneratorEnabled ? "text-[#E10600] animate-pulse" : "text-[#666666] dark:text-neutral-500"}`} />
-              <span>Warm-up Generator: {warmupGeneratorEnabled ? "ON (5-Min Sequence)" : "OFF"}</span>
-            </button>
-            <span className="text-[10px] text-[#666666] dark:text-[#BDBDBD] font-sans hidden sm:inline">
-              {warmupGeneratorEnabled ? "Any generated workout will include a 5-min dynamic warm-up sequence" : "Click to activate dynamic warm-up"}
-            </span>
-          </div>
-
-          <form onSubmit={handleSend} className="p-3 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] flex gap-2 shrink-0 shadow-xs">
-            <input
-              type="text"
-              disabled={submitting}
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder={submitting ? "Alex is computing calories..." : "Ask Coach Alex: e.g. Suggest a fat-recomposting nutrition outline..."}
-              className="flex-1 bg-transparent px-3 py-2 text-xs text-[#171717] dark:text-white placeholder:text-[#666666] dark:placeholder:text-neutral-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={submitting || !inputText.trim()}
-              className="p-2.5 rounded-xl bg-[#E10600] text-white hover:bg-[#B80500] disabled:bg-[#E5E5E5] dark:disabled:bg-neutral-800 disabled:text-[#666666] dark:disabled:text-neutral-500 transition flex items-center justify-center shadow cursor-pointer"
-            >
-              <Send className="w-4 h-4" />
-            </button>
-          </form>
-        </>
+        <div className="my-4">
+          <AiCoachChatPanel
+            uid={user?.uid || auth?.currentUser?.uid || "guest"}
+            user={user}
+            onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+          />
+        </div>
       )}
 
       {activeTab === "art" && (

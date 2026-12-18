@@ -23,7 +23,12 @@ import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
 import { signInWithNativeGoogle, signInWithNativeApple, signOutNative } from "../platform/nativeAuth";
 import { purchaseNativePlan, restoreNativeIapPurchases, type NativeBillingPlan } from "../platform/nativeBilling";
 import { markNextNavigationReplace, triggerAppBack } from "../utils/backNavigation";
-import { hasPaidAccess, isAdminEmailAddress } from "../utils/accessControl";
+import {
+  hasPaidAccess,
+  isAdminEmailAddress,
+  resolveAndConsumeAttemptedView,
+  resolveGuardedNavigation,
+} from "../utils/accessControl";
 import {
   ThemePreference,
   ResolvedTheme,
@@ -252,26 +257,7 @@ interface AppContextType {
   logout: () => Promise<void>;
   
   // Profile Update Functions
-  updateProfileDetails: (details: {
-    weight?: number;
-    targetWeight?: number;
-    height?: number;
-    age?: number;
-    dateOfBirth?: string;
-    gender?: string;
-    activityLevel?: string;
-    fitnessGoals?: string;
-    goalPace?: "slow" | "steady" | "fast" | "gentle" | "focused";
-    username?: string;
-    usernameLower?: string;
-    displayName?: string;
-    photoURL?: string;
-    cardioPreference?: "run" | "walk" | "ride" | "none";
-    timeZone?: string;
-    nutritionProfile?: NutritionProfile;
-    onboardingCompleted?: boolean;
-    onboarded?: boolean;
-  }) => Promise<void>;
+  updateProfileDetails: (details: Partial<UserProfile>) => Promise<void>;
   completeOnboarding: (onboardingData: Partial<UserProfile>) => Promise<void>;
   updateAbsWorkoutPreference: (pref: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive") => Promise<void>;
   
@@ -516,7 +502,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             if (pathname === "/" || pathname === "/home" || pathname === "/login" || pathname === "/signin" || pathname === "/signup" || pathname === "/register") {
               const attempted = localStorage.getItem("fit_attempted_view");
               if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-                return attempted;
+                return resolveGuardedNavigation(attempted, parsed, { allowPaywallTab: true }).targetView;
               }
               const isCompletedLocally = parsed.uid ? localStorage.getItem(`fit_onboarding_completed_${parsed.uid}`) === "true" : false;
               const isUserAdmin = Boolean(parsed.role === "admin" || (parsed.email && isEmailAdmin(parsed.email)));
@@ -546,6 +532,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       "/daily-plan": "daily-plan",
       "/premium/daily-plan": "daily-plan",
       "/challenges": "challenges",
+      "/free-workout": "free-workout",
       "/premium/challenges": "challenges",
       "/community": "community",
       "/premium/community": "community",
@@ -1969,8 +1956,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } else {
       const attempted = localStorage.getItem("fit_attempted_view");
       if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-        localStorage.removeItem("fit_attempted_view");
-        replaceView(attempted);
+        replaceView(resolveAndConsumeAttemptedView(baseProfile, "progress-tracker"));
       } else if (currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView) {
         replaceView("progress-tracker");
       }
@@ -4263,26 +4249,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     await syncUserToStorageAndPlatform(updated);
   };
 
-  const updateProfileDetails = async (details: {
-    weight?: number;
-    targetWeight?: number;
-    height?: number;
-    age?: number;
-    dateOfBirth?: string;
-    gender?: string;
-    activityLevel?: string;
-    fitnessGoals?: string;
-    goalPace?: "slow" | "steady" | "fast" | "gentle" | "focused";
-    username?: string;
-    usernameLower?: string;
-    displayName?: string;
-    photoURL?: string;
-    cardioPreference?: "run" | "walk" | "ride" | "none";
-    timeZone?: string;
-    nutritionProfile?: NutritionProfile;
-    onboardingCompleted?: boolean;
-    onboarded?: boolean;
-  }) => {
+  const updateProfileDetails = async (details: Partial<UserProfile>) => {
     if (!user) return;
     const cleanUsername = details.username !== undefined ? details.username.trim().replace(/^@+/, "") : undefined;
     const nextLower = cleanUsername !== undefined ? (details.usernameLower || cleanUsername).toLowerCase() : undefined;
@@ -4397,7 +4364,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         body: JSON.stringify({
           goal: user.fitnessGoals || "General body improvement",
           currentWeight: user.weight,
-          targetWeight: user.height ? Number(user.height) - 105 : 75, // intelligent math
+          targetWeight: user.height ? Number(user.height) - 105 : undefined,
           query: messageText,
           history: chatMessages.slice(-8), // send last 8 turns of context
           userEmail: user.email,
@@ -5233,23 +5200,28 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         }
       }
 
-      const userWeight = onboardingData.weight || safeUser.weight || 75;
-      let baseGoal = userWeight * 35;
+      const userWeight = Number(onboardingData.weight ?? safeUser.weight ?? 0);
+      const userHeight = Number(onboardingData.height ?? safeUser.height ?? 0);
+      const userAge = Number(onboardingData.age ?? safeUser.age ?? 0);
+      let baseGoal = userWeight > 0 ? userWeight * 35 : 2200;
       if (onboardingData.activityLevel?.includes("Very") || onboardingData.activityLevel?.includes("Super") || onboardingData.activityLevel?.includes("Extra")) {
         baseGoal += 500;
       }
+      const hasFullBiometrics = userWeight > 0 && userHeight > 0 && userAge > 0;
       const resolvedNutritionProfile =
         onboardingData.nutritionProfile ||
-        calculateNutritionProfile({
-          weightKg: userWeight,
-          heightCm: onboardingData.height ?? safeUser.height ?? 175,
-          age: onboardingData.age ?? safeUser.age ?? 25,
-          gender: onboardingData.gender ?? safeUser.gender ?? "Male",
-          activityLevel: onboardingData.activityLevel ?? safeUser.activityLevel,
-          fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals,
-          pace: onboardingData.goalPace ?? safeUser.goalPace
-        });
-      const finalWaterGoal = resolvedNutritionProfile.waterTargetMl || Math.round(baseGoal);
+        (hasFullBiometrics
+          ? calculateNutritionProfile({
+              weightKg: userWeight,
+              heightCm: userHeight,
+              age: userAge,
+              gender: onboardingData.gender ?? safeUser.gender ?? "Male",
+              activityLevel: onboardingData.activityLevel ?? safeUser.activityLevel,
+              fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals,
+              pace: onboardingData.goalPace ?? safeUser.goalPace
+            })
+          : safeUser.nutritionProfile);
+      const finalWaterGoal = resolvedNutritionProfile?.waterTargetMl || Math.round(baseGoal);
 
       const resolvedLevel = onboardingData.workoutExperience || (onboardingData as any).fitnessLevel || safeUser.fitnessLevel || "Beginner";
       persistAthleteTier(resolveAthleteTier({ fitnessLevel: resolvedLevel }));

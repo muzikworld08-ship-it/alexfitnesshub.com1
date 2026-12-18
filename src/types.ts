@@ -45,9 +45,18 @@ export interface UserProfile {
   timeZone?: string;
   absWorkoutPreference?: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive";
 
-  // Detailed AI Coach Onboarding Fields
+  // Detailed AI Coach & Nutrition Planning Fields
   availableEquipment?: string;
   foodAllergies?: string;
+  foodDislikes?: string;
+  country?: string;
+  currency?: string;
+  foodBudget?: string;
+  cookingTimeMin?: number;
+  cravings?: string[];
+  sugarMode?: "limit" | "cut";
+  dailySugarBudgetG?: number;
+  nutritionChallengesJoined?: string[];
   healthRestrictions?: string;
   dailySchedule?: string;
   wakeUpTime?: string;

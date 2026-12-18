@@ -5,6 +5,7 @@ import {
   ArrowRight, ShieldCheck, Dumbbell, Sparkles, KeyRound, HelpCircle, Check
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { resolveAndConsumeAttemptedView } from "../utils/accessControl";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -41,14 +42,8 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const handleSuccessfulAuth = (isNewUser: boolean = false) => {
     if (isNewUser) {
       setView("onboarding");
-    } else {
-      const attempted = localStorage.getItem("fit_attempted_view");
-      if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-        localStorage.removeItem("fit_attempted_view");
-        setView(attempted);
-      } else {
-        setView("dashboard");
-      }
+    } else if (user) {
+      setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
     }
     onClose();
   };

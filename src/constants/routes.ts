@@ -48,7 +48,8 @@ export type AppView =
   | "success-stories"
   | "settings"
   | "cardio"
-  | "profile";
+  | "profile"
+  | "free-workout";
 
 /**
  * 1:1 Canonical View -> Path mapping
@@ -67,6 +68,7 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   challenges: "/challenges",
   "immortal-90": "/immortal-90",
   "custom-program": "/program-detail",
+  "free-workout": "/free-workout",
   community: "/community",
   "weekly-reports": "/weekly-reports",
   "daily-habit-tracker": "/daily-habit-tracker",
@@ -134,6 +136,7 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/premium/immortal": "immortal-90",
   "/premium/immortal-90": "immortal-90",
   "/program-detail": "custom-program",
+  "/free-workout": "free-workout",
   "/challenge-engine": "immortal-90",
   "/premium/challenge-engine": "immortal-90",
   "/workout-engine": "immortal-90",

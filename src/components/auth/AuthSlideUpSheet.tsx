@@ -20,6 +20,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { registerOverlayBackHandler } from "../../utils/backNavigation";
 import { sanitizeUsernameInput, validateUsername } from "../../utils/username";
+import { resolveAndConsumeAttemptedView } from "../../utils/accessControl";
 
 export interface AuthSlideUpSheetProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ export default function AuthSlideUpSheet({
   showReturnHomeLink = false,
 }: AuthSlideUpSheetProps) {
   const {
+    user,
     loginEmail,
     signUpEmail,
     loginWithGoogle,
@@ -235,19 +237,8 @@ export default function AuthSlideUpSheet({
       replaceView("onboarding");
       return;
     }
-    const attempted = localStorage.getItem("fit_attempted_view");
-    if (
-      attempted &&
-      attempted !== "home" &&
-      attempted !== "login" &&
-      attempted !== "signin" &&
-      attempted !== "signup" &&
-      attempted !== "register"
-    ) {
-      localStorage.removeItem("fit_attempted_view");
-      replaceView(attempted);
-    } else {
-      replaceView("progress-tracker");
+    if (user) {
+      replaceView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
     }
   };
 

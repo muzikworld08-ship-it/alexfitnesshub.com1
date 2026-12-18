@@ -27,7 +27,7 @@ export default function ProgressTrendGraph({
   activityLogs = [],
   vitalsLogs = [],
   cardioLogs = [],
-  userWeight = 75,
+  userWeight,
   todayWaterGlasses = 0
 }: ProgressTrendGraphProps) {
   const [timeRange, setTimeRange] = useState<7 | 14 | 30>(7);
@@ -107,7 +107,10 @@ export default function ProgressTrendGraph({
         cardioMinutes: dayCardioMinutes,
         cardioKm: dayCardioKm,
         calories: totalCals > 0 ? totalCals : (dayWorkouts > 0 ? dayWorkouts * 320 : 0),
-        weight: parseFloat((userWeight || 0).toFixed(1))
+        weight:
+          typeof userWeight === "number" && Number.isFinite(userWeight) && userWeight > 0
+            ? parseFloat(userWeight.toFixed(1))
+            : null
       });
     }
 
@@ -138,7 +141,11 @@ export default function ProgressTrendGraph({
     return chartData.reduce((acc, curr) => acc + curr.calories, 0);
   }, [chartData]);
 
-  const latestWeight = chartData[chartData.length - 1]?.weight || userWeight;
+  const latestWeight =
+    chartData[chartData.length - 1]?.weight ??
+    (typeof userWeight === "number" && Number.isFinite(userWeight) && userWeight > 0
+      ? Number(userWeight.toFixed(1))
+      : null);
 
   return (
     <div className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-7 shadow-sm space-y-6 text-[#171717] dark:text-white">
@@ -216,7 +223,11 @@ export default function ProgressTrendGraph({
         <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-between gap-2 col-span-2 lg:col-span-1">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block">Weight</span>
-            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{latestWeight} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">kg</span></span>
+            {latestWeight !== null ? (
+              <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{latestWeight} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">kg</span></span>
+            ) : (
+              <span className="text-sm font-bold text-[#666666] dark:text-[#BDBDBD]">— <span className="text-[10px] font-normal">Add weight</span></span>
+            )}
           </div>
           <Scale className="w-5 h-5 text-[#666666] dark:text-[#BDBDBD] shrink-0" />
         </div>
@@ -392,7 +403,7 @@ export default function ProgressTrendGraph({
             )}
 
             {/* 5. Body Stats (Weight Trend) */}
-            {showWeight && (
+            {showWeight && latestWeight !== null && (
               <Line
                 yAxisId="right"
                 type="monotone"

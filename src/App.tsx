@@ -2,7 +2,12 @@ import React, { useState, useEffect } from "react";
 import { auth } from "./lib/firebase";
 import ErrorBoundary, { SectionErrorBoundary } from "./components/ErrorBoundary";
 import { AppProvider, useApp, checkIsUserPremium, isEmailAdmin } from "./context/AppContext";
-import { hasPaidAccess, PAID_GATED_PROGRAM_VIEWS, setUpgradeNoticeReason } from "./utils/accessControl";
+import {
+  getPostOnboardingDestination,
+  resolveAndConsumeAttemptedView,
+  resolveGuardedNavigation,
+  setUpgradeNoticeReason,
+} from "./utils/accessControl";
 import Navbar from "./components/Navbar";
 import GlobalSkeletonLoader, { DashboardSkeleton, CardGridSkeleton, ListSkeleton } from "./components/SkeletonLoader";
 import { preloadCriticalFitnessAssets } from "./utils/imageCache";
@@ -265,13 +270,7 @@ function FitnessAppContent() {
         if (needsOnboarding && (currentView === "home" || isAuthEntryView)) {
           setView("onboarding");
         } else if (isAuthEntryView) {
-          const attempted = safeStorageGet("fit_attempted_view");
-          if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-            safeStorageRemove("fit_attempted_view");
-            setView(attempted);
-          } else {
-            setView("progress-tracker");
-          }
+          setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
         }
       }
       return;
@@ -287,15 +286,9 @@ function FitnessAppContent() {
       if (needsOnboarding && isEntryOrAuthView) {
         setView("onboarding");
       } else if (isEntryOrAuthView) {
-        const attempted = safeStorageGet("fit_attempted_view");
-        if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-          safeStorageRemove("fit_attempted_view");
-          console.log(`[DevOps Auth Sync] Redirecting to attempted view: ${attempted}`);
-          setView(attempted);
-        } else {
-          console.log("[DevOps Auth Sync] Successfully authenticated. Navigating to Progress Tracker.");
-          setView("progress-tracker");
-        }
+        const nextView = resolveAndConsumeAttemptedView(user, "progress-tracker");
+        console.log(`[DevOps Auth Sync] Navigating after auth to: ${nextView}`);
+        setView(nextView);
       }
     } else if (!currentUid && previousUid) {
       // Transition: Logged in -> Logged out
@@ -323,21 +316,13 @@ function FitnessAppContent() {
 
     if (currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth") {
       if (user) {
-        // If logged in, route to onboarding only if brand-new/incomplete, otherwise Progress Tracker
         setIsAuthOpen(false);
         if (needsOnboarding) {
           setView("onboarding");
         } else {
-          const attempted = safeStorageGet("fit_attempted_view");
-          if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-            safeStorageRemove("fit_attempted_view");
-            setView(attempted);
-          } else {
-            setView("progress-tracker");
-          }
+          setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
         }
       } else {
-        // Close modal so full-page AuthView renders cleanly without popup obstruction
         setIsAuthOpen(false);
       }
     } else if (currentView === "onboarding") {
@@ -350,54 +335,31 @@ function FitnessAppContent() {
           }, 40);
         }
       } else if (!needsOnboarding) {
-        setView("challenges");
+        setView(getPostOnboardingDestination(user));
       }
     }
   }, [currentView, user, loading, setView]);
 
-  // General Guard to catch any unauthorized entries to protected views for unauthenticated guests or free-tier users
+  // Shared Route Guard for guests and free-tier users
   React.useEffect(() => {
-    if (!loading) {
-      const GUEST_ALLOWED_VIEWS = new Set([
-        "home",
-        "login",
-        "signin",
-        "signup",
-        "register",
-        "auth",
-        "store",
-        "product-detail",
-        "printable-pdfs",
-        "printable",
-        "printables",
-        "pdf",
-        "pdfs",
-        "journals",
-        "printable-pdf-detail",
-        "printable-pdf-success",
-        "printable-pdfs/success",
-        "payment-success",
-      ]);
+    if (loading) return;
+    const decision = resolveGuardedNavigation(currentView, user, { allowPaywallTab: true });
 
-      if (!user && !GUEST_ALLOWED_VIEWS.has(currentView)) {
-        safeStorageSet("fit_attempted_view", currentView);
-        setView("home");
-        if (typeof window !== "undefined") {
-          window.setTimeout(() => {
-            window.dispatchEvent(new CustomEvent("afh:open-get-started-auth", { detail: { mode: "signin" } }));
-          }, 40);
-        }
-        return;
+    if (decision.redirectedToAuth) {
+      safeStorageSet("fit_attempted_view", currentView);
+      setView("home");
+      if (typeof window !== "undefined") {
+        window.setTimeout(() => {
+          window.dispatchEvent(new CustomEvent("afh:open-get-started-auth", { detail: { mode: "signin" } }));
+        }, 40);
       }
+      return;
+    }
 
-      // Check if user is signed in without paid access trying to open a gated challenge/program/workout/drill view
-      const isPaidMember = hasPaidAccess(user);
-      if (user && !isPaidMember && PAID_GATED_PROGRAM_VIEWS[currentView]) {
-        const progName = PAID_GATED_PROGRAM_VIEWS[currentView];
-        setUpgradeNoticeReason(progName);
-        setPremiumModalFeatureName(progName);
-        setView("pricing");
-      }
+    if (decision.redirectedToPricing && decision.gatedFeatureLabel) {
+      setUpgradeNoticeReason(decision.gatedFeatureLabel);
+      setPremiumModalFeatureName(decision.gatedFeatureLabel);
+      setView("pricing");
     }
   }, [user, currentView, loading, setView]);
 
@@ -688,29 +650,16 @@ function FitnessAppContent() {
       resolvedView = PATH_TO_VIEW_MAP[targetView] || targetView.replace(/^\/premium\//, "").replace(/^\//, "");
     }
 
-    const GUEST_ALLOWED_VIEWS = new Set([
-      "home",
-      "login",
-      "signin",
-      "signup",
-      "register",
-      "auth",
-      "store",
-      "product-detail",
-      "printable-pdfs",
-      "printable",
-      "printables",
-      "pdf",
-      "pdfs",
-      "journals",
-      "printable-pdf-detail",
-      "printable-pdf-success",
-      "printable-pdfs/success",
-      "payment-success",
-    ]);
+    if (resolvedView === "pricing") {
+      setIsPremiumModalOpen(false);
+      setView("pricing");
+      safeScrollToTop();
+      return;
+    }
 
-    // 1. Unauthenticated guest trying to access any gated view -> Get Started + open login sheet
-    if (!user && !GUEST_ALLOWED_VIEWS.has(resolvedView)) {
+    const decision = resolveGuardedNavigation(resolvedView, user, { allowPaywallTab: true });
+
+    if (decision.redirectedToAuth) {
       safeStorageSet("fit_attempted_view", resolvedView);
       setIsAuthOpen(false);
       setView("home");
@@ -723,24 +672,15 @@ function FitnessAppContent() {
       return;
     }
 
-    if (resolvedView === "pricing") {
-      setIsPremiumModalOpen(false);
-      setView("pricing");
-      return;
-    }
-
-    const gatedFeatureLabel = PAID_GATED_PROGRAM_VIEWS[resolvedView];
-
-    // 2. Free-tier user trying to access any challenge, program, workout, drill, or daily plan -> redirect to pricing with inline message
-    if (user && !hasPaidAccess(user) && gatedFeatureLabel) {
-      setUpgradeNoticeReason(gatedFeatureLabel);
-      setPremiumModalFeatureName(gatedFeatureLabel);
+    if (decision.redirectedToPricing && decision.gatedFeatureLabel) {
+      setUpgradeNoticeReason(decision.gatedFeatureLabel);
+      setPremiumModalFeatureName(decision.gatedFeatureLabel);
       setView("pricing");
       safeScrollToTop();
       return;
     }
 
-    setView(resolvedView);
+    setView(decision.targetView);
     safeScrollToTop();
   }, [user, setView]);
 
@@ -1021,6 +961,9 @@ function FitnessAppContent() {
               )}
               {currentView === "custom-program" && (
                 <CustomProgramDetailView setView={handleSetView} />
+              )}
+              {currentView === "free-workout" && (
+                <CustomProgramDetailView setView={handleSetView} forcedProgramId="free_foundation_workout" />
               )}
               {["immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90", "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture"].includes(currentView) && (
                 <FitnessChallenges initialChallengeId={currentView.includes("posture") ? "posture_vitality" : "immortal_90"} />

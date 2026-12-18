@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Dumbbell, Lock, Play, Sparkles, AlertCircle, RefreshCw } from "lucide-react";
-import { useApp, checkIsUserPremium } from "../context/AppContext";
+import { useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import { ProgramHeroSkeleton } from "./SkeletonLoader";
@@ -8,10 +8,16 @@ import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import type { SequentialWorkoutExercise } from "../utils/sequentialWorkoutPlayer";
+import { hasPaidAccess, isFreeProgramId, redirectToUpgradePricing } from "../utils/accessControl";
+import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
+import { triggerAppBack } from "../utils/backNavigation";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
-export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v: string) => void } = {}) {
+export function CustomProgramDetailView({
+  setView: propSetView,
+  forcedProgramId,
+}: { setView?: (v: string) => void; forcedProgramId?: string } = {}) {
   const {
     user,
     setView: ctxSetView,
@@ -27,8 +33,20 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
   const [actionError, setActionError] = useState<string | null>(null);
   const [completingDayId, setCompletingDayId] = useState<string | null>(null);
   const [activeWorkoutSessionId, setActiveWorkoutSessionId] = useState<string | null>(null);
+  const [scheduleOverrides, setScheduleOverrides] = useState<Record<string, any>>(() =>
+    getScheduleOverrides()
+  );
+
+  React.useEffect(() => {
+    return subscribeScheduleOverrides((updated) => {
+      if (updated && typeof updated === "object") {
+        setScheduleOverrides(updated);
+      }
+    });
+  }, []);
 
   const selectedProgramId = useMemo(() => {
+    if (forcedProgramId && forcedProgramId.trim()) return forcedProgramId.trim();
     try {
       const fromUrl = new URLSearchParams(window.location.search).get("id");
       if (fromUrl && fromUrl.trim()) return fromUrl.trim();
@@ -40,7 +58,7 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
     } catch {
       return "";
     }
-  }, []);
+  }, [forcedProgramId]);
 
   const entry = useMemo(() => {
     if (!selectedProgramId) {
@@ -56,12 +74,34 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
     ? programProgress?.[entry.progressKey] || programProgress?.[entry.id]
     : undefined;
 
-  const isPremiumUser = checkIsUserPremium(user);
-  const isLocked = Boolean(entry?.isPremium && !isPremiumUser);
+  const isPaidMember = hasPaidAccess(user);
+  const isFreeEntry = Boolean(entry && isFreeProgramId(entry.id));
+  const isLocked = Boolean(entry && !isFreeEntry && entry.isPremium && !isPaidMember);
   const completedIds = progress?.completedWorkoutIds || [];
 
   const workoutItems = useMemo(() => {
     if (!entry) return [];
+    const overrideEntry = scheduleOverrides?.[entry.id] || scheduleOverrides?.[entry.programId];
+    if (overrideEntry && typeof overrideEntry === "object") {
+      const overrideKeys = Object.keys(overrideEntry)
+        .filter((k) => overrideEntry[k] && Array.isArray(overrideEntry[k].exercises) && overrideEntry[k].exercises.length > 0)
+        .sort((a, b) => Number(a.replace(/\D/g, "") || 0) - Number(b.replace(/\D/g, "") || 0));
+      if (overrideKeys.length > 0) {
+        return overrideKeys.map((k, idx) => {
+          const item = overrideEntry[k];
+          const dayNum = Number(item.dayNumber || k.replace(/\D/g, "") || idx + 1);
+          return {
+            id: String(item.id || `${entry.id}_day_${dayNum}`),
+            dayNumber: dayNum,
+            title: String(item.dayTitle || item.title || `Day ${dayNum} Training Session`),
+            focus: String(item.focus || entry.category || "Full Body"),
+            duration: String(item.estimatedMinutes ? `${item.estimatedMinutes} min` : item.duration || "30 min"),
+            exercises: Array.isArray(item.exercises) ? item.exercises : [],
+            notes: String(item.notes || ""),
+          };
+        });
+      }
+    }
     if (Array.isArray(entry.customWorkouts) && entry.customWorkouts.length > 0) {
       return entry.customWorkouts.map((w: any, idx: number) => ({
         id: String(w.id || `${entry.id}_day_${idx + 1}`),
@@ -75,7 +115,15 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
     }
     // Strict Empty Initial Policy: never synthesize dummy sessions when admin has not assigned workouts
     return [];
-  }, [entry]);
+  }, [entry, scheduleOverrides]);
+
+  const handleBackNavigation = () => {
+    if (isFreeEntry && !isPaidMember) {
+      triggerAppBack();
+      return;
+    }
+    setView("challenges");
+  };
 
   const handlePrimaryCta = async () => {
     if (!entry) return;
@@ -85,8 +133,8 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
       setView("login");
       return;
     }
-    if (entry.isPremium && !isPremiumUser) {
-      setView("pricing");
+    if (isLocked) {
+      redirectToUpgradePricing(entry.title, setView);
       return;
     }
 
@@ -283,11 +331,11 @@ export function CustomProgramDetailView({ setView: propSetView }: { setView?: (v
         fallbackImageUrl={entry.thumbnailUrl || ""}
         duration={entry.duration}
         difficulty={entry.difficulty}
-        isPremium={entry.isPremium}
+        isPremium={!isFreeEntry && entry.isPremium}
         enrolled={Boolean(progress?.enrolled)}
         currentDay={progress?.currentDay || 1}
         progressPercent={progress?.progressPercent || 0}
-        onBackToChallenges={() => setView("challenges")}
+        onBackToChallenges={handleBackNavigation}
         onPrimaryCta={handlePrimaryCta}
         primaryCtaLabel={progress?.enrolled && workoutItems.some((s) => s.exercises.length > 0) ? "Start Workout" : undefined}
         ctaLoading={enrolling}

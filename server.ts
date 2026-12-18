@@ -1723,9 +1723,8 @@ async function checkPremiumStatus(req: any, res: any, next: any) {
   }
 }
 
-// Middleware to require premium or admin status
+// Middleware to require premium or admin status across all protected and AI endpoints
 async function requirePremium(req: any, res: any, next: any) {
-  const isAIEndpoint = (req.path && req.path.startsWith("/api/gemini")) || (req.originalUrl && req.originalUrl.includes("/api/gemini"));
   const authHeader = req.headers.authorization;
   let token = "";
   if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -1733,20 +1732,12 @@ async function requirePremium(req: any, res: any, next: any) {
   }
 
   if (!token) {
-    if (isAIEndpoint) {
-      req.user = { uid: "guest_athlete", email: "guest@alexfitnesshub.com", role: "user", subscriptionStatus: "premium" };
-      return next();
-    }
     console.warn("[Auth Security Denial] Missing authorization token for premium endpoint.");
     return res.status(401).json({ error: "Authentication required. Access Denied." });
   }
 
   const decoded = await verifyFirebaseIdToken(token);
   if (!decoded) {
-    if (isAIEndpoint) {
-      req.user = { uid: "guest_athlete", email: "guest@alexfitnesshub.com", role: "user", subscriptionStatus: "premium" };
-      return next();
-    }
     console.warn("[Auth Security Denial] Invalid or expired Firebase ID token.");
     return res.status(401).json({ error: "Invalid session token. Access Denied." });
   }
@@ -1762,12 +1753,11 @@ async function requirePremium(req: any, res: any, next: any) {
   try {
     const userSnap = await getServerFirestoreDoc("users", decoded.uid, token);
     if (!userSnap.exists) {
-      if (isAIEndpoint) {
-        req.user = { uid: decoded.uid, email: decoded.email, role: "user", subscriptionStatus: "premium" };
-        return next();
-      }
       console.warn(`[Auth Security Denial] User profile not found in Firestore for UID: ${decoded.uid}`);
-      return res.status(403).json({ error: "Premium subscription required. Access Denied." });
+      return res.status(403).json({
+        error: "Premium subscription required. Access Denied.",
+        premiumRequired: true
+      });
     }
 
     const profile = userSnap.data();
@@ -1796,32 +1786,26 @@ async function requirePremium(req: any, res: any, next: any) {
           subscriptionTier: "none"
         }, true, token).catch(err => console.warn("Failed to revert expired user in Firestore:", err));
 
-        if (isAIEndpoint) {
-          req.user = { uid: decoded.uid, email: decoded.email, role: "user", subscriptionStatus: "premium", profile };
-          return next();
-        }
-        return res.status(403).json({ error: "Your Premium subscription has expired. Subscribe again to continue accessing Premium features." });
+        return res.status(403).json({
+          error: "Your Premium subscription has expired. Subscribe again to continue accessing Premium features.",
+          premiumRequired: true
+        });
       }
     }
 
     const isPremium = isAdmin || isPremiumStatus;
     
     if (!isPremium) {
-      if (isAIEndpoint) {
-        req.user = { uid: decoded.uid, email: decoded.email, role: "user", subscriptionStatus: "premium", profile };
-        return next();
-      }
       console.warn(`[Auth Security Denial] User UID ${decoded.uid} does not have premium status.`);
-      return res.status(403).json({ error: "Your Premium subscription has expired or is inactive. Subscribe again to continue accessing Premium features." });
+      return res.status(403).json({
+        error: "Your Premium subscription has expired or is inactive. Subscribe again to continue accessing Premium features.",
+        premiumRequired: true
+      });
     }
 
     req.user = { uid: decoded.uid, email: decoded.email, role: isAdmin ? "admin" : (profile.role || "user"), profile };
     next();
   } catch (error: any) {
-    if (isAIEndpoint) {
-      req.user = { uid: decoded?.uid || "guest_athlete", email: decoded?.email || "guest@alexfitnesshub.com", role: "user", subscriptionStatus: "premium" };
-      return next();
-    }
     logDetailedError("premium_auth_error", error, {
       uid: decoded?.uid,
       email: decoded?.email
@@ -11230,7 +11214,12 @@ registerPrintablePdfRoutes(app, {
   db
 });
 
-registerNutritionRoutes(app, { verifyFirebaseIdToken });
+registerNutritionRoutes(app, {
+  verifyFirebaseIdToken,
+  getServerFirestoreDoc,
+  setServerFirestoreDoc,
+  isServerAdminEmail
+});
 
 // Serve frontend via Vite (development/production fallback configuration)
 async function startServer() {

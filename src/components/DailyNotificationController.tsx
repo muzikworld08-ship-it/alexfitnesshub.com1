@@ -19,6 +19,7 @@ import {
 import { isIOSDevice, isStandalonePWA, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import WorkoutReminderModal from "./WorkoutReminderModal";
 import { createVisibilityAwareInterval } from "../utils/perfMonitor";
+import { hasPaidAccess } from "../utils/accessControl";
 
 export default function DailyNotificationController() {
   const { user, setView, activityLogs, vitalsLogs } = useApp();
@@ -49,30 +50,27 @@ export default function DailyNotificationController() {
     return () => window.removeEventListener(REMINDER_SCHEDULE_EVENT, handleScheduleUpdate);
   }, []);
 
-  // Listen for Notification click events to navigate directly to workout view
+  // Listen for Notification click events to navigate directly to allowed workout view
   useEffect(() => {
-    const handleNav = (e: any) => {
-      const data = e.detail;
-      const url = data?.url || "";
-      if (url.includes("challenges")) {
-        setView("challenges");
-      } else if (url.includes("daily-plan")) {
+    const navigateFromNotification = (url: string) => {
+      if (!hasPaidAccess(user)) {
+        setView("free-workout");
+        return;
+      }
+      if (url.includes("daily-plan")) {
         setView("daily-plan");
       } else {
         setView("challenges");
       }
     };
 
+    const handleNav = (e: any) => {
+      navigateFromNotification(e?.detail?.url || "");
+    };
+
     const handleSWMessage = (event: MessageEvent) => {
       if (event.data?.type === "ALEXFIT_NOTIFICATION_CLICKED") {
-        const url = event.data.url || "";
-        if (url.includes("challenges")) {
-          setView("challenges");
-        } else if (url.includes("daily-plan")) {
-          setView("daily-plan");
-        } else {
-          setView("challenges");
-        }
+        navigateFromNotification(event.data.url || "");
       }
     };
 
@@ -87,7 +85,7 @@ export default function DailyNotificationController() {
         navigator.serviceWorker.removeEventListener("message", handleSWMessage);
       }
     };
-  }, [setView]);
+  }, [setView, user]);
 
   // Periodic check loop for scheduled workout push notifications (runs every 30s when visible)
   useEffect(() => {
@@ -115,7 +113,7 @@ export default function DailyNotificationController() {
       const recentVitals = (vitalsLogs || []).filter(l => new Date(l.date) >= sevenDaysAgo);
       const waterCompliance = recentVitals.length > 0 
         ? Math.min(100, Math.round((recentVitals.reduce((acc, v) => acc + (v.hydrationGlasses || 0), 0) / (recentVitals.length * 8)) * 100))
-        : 70;
+        : 0;
 
       checkAndTriggerSevenDayProgressReminder(
         user.displayName || "Athlete",

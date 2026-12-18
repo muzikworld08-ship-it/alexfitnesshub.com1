@@ -213,6 +213,11 @@ const PROGRAM_CANONICAL_SPLITS: Record<string, Record<number, { title: string; f
     5: { title: "Day 5 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
     6: { title: "Day 6 Cycle", focus: "Custom Split", muscles: [], isCardio: false },
     7: { title: "Sunday: Recovery", focus: "Recovery", muscles: ["Recovery"], isCardio: false }
+  },
+  free_foundation_workout: {
+    1: { title: "Day 1: Full Body Strength Primer", focus: "Full Body Fundamentals", muscles: ["Full Body", "Chest", "Legs"], isCardio: false },
+    2: { title: "Day 2: Core Control & Posture Flow", focus: "Core & Posture", muscles: ["Core", "Abs", "Mobility"], isCardio: false },
+    3: { title: "Day 3: Metabolic Sweat & Recovery", focus: "Conditioning & Stamina", muscles: ["Full Body", "Conditioning"], isCardio: false }
   }
 };
 
@@ -2187,7 +2192,8 @@ export default function AdminWorkoutChallengeEngine() {
       { id: "six_pack_core", label: "90 Day Six Pack & Core Challenge (90 Days)" },
       { id: "gym_hypertrophy", label: "Gym Hypertrophy & Muscle Density (90 Days)" },
       { id: "cardio_calisthenics", label: "Cardio, Calisthenics & Military (30 Days)" },
-      { id: "lifestyle_academy", label: "Alex Lifestyle Academy (60 Days)" }
+      { id: "lifestyle_academy", label: "Alex Lifestyle Academy (60 Days)" },
+      { id: "free_foundation_workout", label: "Free Foundation Workout (Free Tier • 3 Days)" }
     ];
 
     const customs = (allChallenges || [])

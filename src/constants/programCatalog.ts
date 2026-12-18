@@ -55,7 +55,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 180,
     difficulty: "Beginner–Advanced",
     category: "Home Bodyweight",
-    isPremium: false,
+    isPremium: true,
     published: true,
     sortOrder: 2,
     thumbnailUrl: "/assets/programs/home-workout-180-day.jpg",
@@ -76,7 +76,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 180,
     difficulty: "All Levels",
     category: "Strength & Tone",
-    isPremium: false,
+    isPremium: true,
     published: true,
     sortOrder: 3,
     thumbnailUrl: "/assets/programs/women-confidence.jpg",
@@ -138,7 +138,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 30,
     difficulty: "All Levels",
     category: "Custom Challenge",
-    isPremium: false,
+    isPremium: true,
     published: false,
     sortOrder: 6,
     thumbnailUrl: "",
@@ -160,7 +160,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 84,
     difficulty: "All Levels",
     category: "Education & Technique",
-    isPremium: false,
+    isPremium: true,
     published: true,
     sortOrder: 99,
     thumbnailUrl: "/assets/programs/programs-academy.jpg",
@@ -168,6 +168,70 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     routeView: "lifestyle-academy",
     isCoreFlagship: true,
     catalogGroup: "academy",
+  },
+  {
+    id: "free_foundation_workout",
+    programId: "free_foundation_workout",
+    progressKey: "free_foundation_workout",
+    title: "Free Foundation Workout",
+    shortDescription: "Complimentary full-body bodyweight sessions open to every member.",
+    description:
+      "Start building consistency with guided bodyweight sessions engineered for zero-equipment home or outdoor training.",
+    duration: "7-Day Cycle",
+    totalDays: 7,
+    difficulty: "Beginner",
+    category: "Free Bodyweight Foundation",
+    isPremium: false,
+    published: true,
+    sortOrder: 100,
+    thumbnailUrl: "/assets/programs/home-workout-180-day.jpg",
+    heroImageUrl: "/assets/programs/home-workout-180-day.jpg",
+    routeView: "free-workout",
+    isCoreFlagship: false,
+    catalogGroup: "academy",
+    customWorkouts: [
+      {
+        id: "free_day_1",
+        dayNumber: 1,
+        title: "Day 1: Full-Body Bodyweight Ignition",
+        focus: "Full Body & Core",
+        duration: "25 min",
+        notes: "Focus on clean form and steady breathing throughout every rep.",
+        exercises: [
+          { id: "free_ex_jumping_jacks", name: "Jumping Jacks", sets: "3 Sets", reps: "40 sec", restTime: "30s", targetMuscle: "Full Body" },
+          { id: "free_ex_bodyweight_squats", name: "Bodyweight Squats", sets: "3 Sets", reps: "15 reps", restTime: "45s", targetMuscle: "Legs" },
+          { id: "free_ex_pushups", name: "Incline or Knee Push-Ups", sets: "3 Sets", reps: "10-12 reps", restTime: "45s", targetMuscle: "Chest" },
+          { id: "free_ex_plank", name: "Forearm Plank Hold", sets: "3 Sets", reps: "30 sec", restTime: "45s", targetMuscle: "Core" }
+        ]
+      },
+      {
+        id: "free_day_2",
+        dayNumber: 2,
+        title: "Day 2: Mobility & Core Control",
+        focus: "Core & Posture",
+        duration: "20 min",
+        notes: "Pair this session with a 20-minute outdoor brisk walk in the Cardio Center.",
+        exercises: [
+          { id: "free_ex_glute_bridge", name: "Glute Bridges", sets: "3 Sets", reps: "15 reps", restTime: "40s", targetMuscle: "Glutes" },
+          { id: "free_ex_bird_dog", name: "Bird-Dog Hold", sets: "3 Sets", reps: "10/side", restTime: "40s", targetMuscle: "Back" },
+          { id: "free_ex_dead_bug", name: "Dead Bug Core Bracing", sets: "3 Sets", reps: "12 reps", restTime: "40s", targetMuscle: "Abs" },
+          { id: "free_ex_cat_cow", name: "Cat-Cow Thoracic Mobility", sets: "2 Sets", reps: "60 sec", restTime: "30s", targetMuscle: "Mobility" }
+        ]
+      },
+      {
+        id: "free_day_3",
+        dayNumber: 3,
+        title: "Day 3: Lower Body & Stamina Builder",
+        focus: "Legs & Conditioning",
+        duration: "25 min",
+        notes: "Keep your chest lifted and control every descent.",
+        exercises: [
+          { id: "free_ex_reverse_lunge", name: "Alternating Reverse Lunges", sets: "3 Sets", reps: "10/leg", restTime: "45s", targetMuscle: "Legs" },
+          { id: "free_ex_calf_raises", name: "Standing Calf Raises", sets: "3 Sets", reps: "20 reps", restTime: "30s", targetMuscle: "Calves" },
+          { id: "free_ex_mountain_climbers", name: "Controlled Mountain Climbers", sets: "3 Sets", reps: "30 sec", restTime: "45s", targetMuscle: "Core" }
+        ]
+      }
+    ],
   },
 ];
 
@@ -193,6 +257,8 @@ const CORE_ALIAS_MAP: Record<string, string> = {
   "lifestyle_academy": "lifestyle_academy",
   "lifestyle-academy": "lifestyle_academy",
   "programs_academy": "lifestyle_academy",
+  "free_foundation_workout": "free_foundation_workout",
+  "free-workout": "free_foundation_workout",
 };
 
 export function normalizeProgramCatalogKey(rawId?: string): string {

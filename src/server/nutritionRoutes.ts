@@ -5,6 +5,19 @@ export interface NutritionRouteDeps {
   verifyFirebaseIdToken: (
     token: string
   ) => Promise<{ uid: string; email?: string; email_verified?: boolean; premium?: boolean } | null>;
+  getServerFirestoreDoc?: (
+    collectionName: string,
+    docId: string,
+    userToken?: string
+  ) => Promise<{ exists: boolean; data: () => any }>;
+  setServerFirestoreDoc?: (
+    collectionName: string,
+    docId: string,
+    data: any,
+    merge?: boolean,
+    userToken?: string
+  ) => Promise<{ success: boolean; error?: string; status?: number }>;
+  isServerAdminEmail?: (email: string) => boolean;
 }
 
 export interface SanitizedMealAnalysis {
@@ -18,8 +31,150 @@ export interface SanitizedMealAnalysis {
   confidence: number;
 }
 
+export interface PlannedMealItem {
+  id: string;
+  slot: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  dishName: string;
+  localNote: string;
+  ingredients: string[];
+  estimatedCost: string;
+  prepMinutes: number;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  calorieSource: "Estimated" | "Verified";
+}
+
+export interface CountryMealPlanResult {
+  dateKey: string;
+  country: string;
+  currency: string;
+  budget: string;
+  calorieSource: "Estimated" | "Verified";
+  safetyNote: string;
+  generatedAt: string;
+  meals: PlannedMealItem[];
+}
+
+export const COACH_DAILY_MESSAGE_LIMIT = 40;
+const coachDailyUsageMemory = new Map<string, number>();
+
 const MAX_IMAGE_BYTES = 400 * 1024;
 const MAX_NOTES_LENGTH = 400;
+
+const ALLERGY_SYNONYMS: Record<string, string[]> = {
+  peanut: ["peanut", "peanuts", "groundnut", "groundnuts", "epa", "gyada"],
+  groundnut: ["peanut", "peanuts", "groundnut", "groundnuts", "epa", "gyada"],
+  treenut: ["almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "brazil nut", "pistachio", "hazelnut", "pecan", "macadamia"],
+  nut: ["peanut", "peanuts", "groundnut", "groundnuts", "almond", "cashew", "walnut", "pistachio", "brazil nut", "tiger nut", "tigernut"],
+  dairy: ["milk", "cheese", "yoghurt", "yogurt", "butter", "cream", "whey", "casein", "ghee", "wara"],
+  milk: ["milk", "cheese", "yoghurt", "yogurt", "butter", "cream", "whey", "casein", "wara"],
+  shellfish: ["shellfish", "shrimp", "prawn", "prawns", "crab", "lobster", "crayfish", "oyster", "clam", "mussel"],
+  crayfish: ["crayfish", "shrimp", "prawn", "shellfish"],
+  egg: ["egg", "eggs", "omelette", "frittata"],
+  soy: ["soy", "soya", "soybean", "soybeans", "tofu", "edamame", "tempeh", "awara"],
+  fish: ["fish", "salmon", "tuna", "tilapia", "mackerel", "titus", "catfish", "croaker", "sardine", "cod", "stockfish"],
+  gluten: ["wheat", "bread", "pasta", "spaghetti", "couscous", "semolina", "flour", "barley", "rye", "noodles"],
+  sesame: ["sesame", "benne", "tahini", "ridi"],
+};
+
+export function hasPremiumSubscriptionProfile(
+  profile: any,
+  email?: string,
+  isAdminEmailFn?: (email: string) => boolean
+): boolean {
+  if (email && isAdminEmailFn?.(email)) return true;
+  if (!profile || typeof profile !== "object") return false;
+  if (profile.role === "admin") return true;
+
+  const isPremiumStatus =
+    profile.subscriptionStatus === "premium" ||
+    profile.subscriptionStatus === "active" ||
+    profile.subscription === "premium" ||
+    profile.subscription === "active" ||
+    profile.isPremium === true ||
+    profile.premiumAccess === true ||
+    profile.isFreeTrial === true ||
+    profile.freeTrialStatus === "active" ||
+    profile.subscriptionTier === "trial" ||
+    profile.paymentStatus === "paid";
+
+  if (!isPremiumStatus) return false;
+  if (profile.subscriptionExpiry) {
+    const expiryDate = new Date(profile.subscriptionExpiry);
+    if (!Number.isNaN(expiryDate.getTime()) && expiryDate < new Date()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function parseExclusionTerms(raw?: string): string[] {
+  if (!raw || typeof raw !== "string") return [];
+  return raw
+    .split(/[,;\n/|]+|\band\b/i)
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.length >= 2 && s !== "none" && s !== "n/a" && s !== "nil" && s !== "no");
+}
+
+function expandSafetyTokens(terms: string[]): string[] {
+  const expanded = new Set<string>();
+  for (const term of terms) {
+    expanded.add(term);
+    if (term.endsWith("s") && term.length > 3) {
+      expanded.add(term.slice(0, -1));
+    }
+    const compact = term.replace(/\s+/g, "");
+    for (const [key, list] of Object.entries(ALLERGY_SYNONYMS)) {
+      if (term.includes(key) || compact.includes(key)) {
+        list.forEach((syn) => expanded.add(syn));
+      }
+    }
+  }
+  return Array.from(expanded);
+}
+
+function matchesSafetyToken(haystack: string, token: string): boolean {
+  const normalized = haystack.toLowerCase();
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const boundaryRe = new RegExp(`(^|[^a-z0-9])${escaped}s?($|[^a-z0-9])`, "i");
+  return boundaryRe.test(normalized) || normalized.includes(token);
+}
+
+export function filterPlanMealsForSafety(
+  meals: PlannedMealItem[],
+  opts: { allergies?: string; dislikes?: string }
+): {
+  safeMeals: PlannedMealItem[];
+  flaggedMeals: PlannedMealItem[];
+  flaggedReasons: string[];
+} {
+  const allergyTerms = parseExclusionTerms(opts.allergies);
+  const dislikeTerms = parseExclusionTerms(opts.dislikes);
+  const forbiddenTokens = expandSafetyTokens([...allergyTerms, ...dislikeTerms]);
+
+  if (forbiddenTokens.length === 0) {
+    return { safeMeals: meals, flaggedMeals: [], flaggedReasons: [] };
+  }
+
+  const safeMeals: PlannedMealItem[] = [];
+  const flaggedMeals: PlannedMealItem[] = [];
+  const flaggedReasons: string[] = [];
+
+  for (const meal of meals) {
+    const searchable = [meal.dishName, meal.localNote, ...(meal.ingredients || [])].join(" | ");
+    const hit = forbiddenTokens.find((tok) => matchesSafetyToken(searchable, tok));
+    if (hit) {
+      flaggedMeals.push(meal);
+      flaggedReasons.push(`${meal.dishName} matched "${hit}"`);
+    } else {
+      safeMeals.push(meal);
+    }
+  }
+
+  return { safeMeals, flaggedMeals, flaggedReasons };
+}
 
 function stripDataUrlPrefix(raw: string): string {
   return raw.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/i, "").replace(/\s+/g, "");
@@ -67,6 +222,213 @@ export function sanitizeMealAnalysisOutput(raw: any): SanitizedMealAnalysis {
   };
 }
 
+function normalizePlannedSlot(slot: unknown, idx: number): "Breakfast" | "Lunch" | "Dinner" | "Snack" {
+  const s = String(slot || "").toLowerCase();
+  if (s.includes("break")) return "Breakfast";
+  if (s.includes("lunch")) return "Lunch";
+  if (s.includes("din")) return "Dinner";
+  if (s.includes("snack")) return "Snack";
+  return idx === 0 ? "Breakfast" : idx === 1 ? "Lunch" : idx === 2 ? "Dinner" : "Snack";
+}
+
+function sanitizePlannedMeals(rawMeals: any[]): PlannedMealItem[] {
+  if (!Array.isArray(rawMeals)) return [];
+  return rawMeals.slice(0, 6).map((m, idx) => ({
+    id: `plan_meal_${Date.now()}_${idx}`,
+    slot: normalizePlannedSlot(m?.slot, idx),
+    dishName: String(m?.dishName || `Whole-Food Meal ${idx + 1}`).trim().slice(0, 120),
+    localNote: String(m?.localNote || "Balanced whole-food preparation").trim().slice(0, 200),
+    ingredients: Array.isArray(m?.ingredients)
+      ? m.ingredients.map((i: unknown) => String(i || "").trim().slice(0, 60)).filter(Boolean).slice(0, 12)
+      : [],
+    estimatedCost: String(m?.estimatedCost || "Budget friendly").trim().slice(0, 48),
+    prepMinutes: clampInt(m?.prepMinutes, 5, 120, 25),
+    calories: clampInt(m?.calories, 80, 2000, 450),
+    proteinG: clampInt(m?.proteinG, 2, 180, 25),
+    carbsG: clampInt(m?.carbsG, 2, 250, 45),
+    fatG: clampInt(m?.fatG, 1, 120, 14),
+    calorieSource: "Estimated"
+  }));
+}
+
+export function buildFallbackCountryMealPlan(params: {
+  country: string;
+  currency: string;
+  budget?: string;
+  mealsPerDay?: number;
+  allergies?: string;
+  dislikes?: string;
+  targetCalories?: number;
+}): CountryMealPlanResult {
+  const isNigeria = /nigeria|ngn|lagos|abuja/i.test(`${params.country} ${params.currency}`);
+  const mealsCount = Math.max(2, Math.min(5, Math.round(Number(params.mealsPerDay) || 3)));
+  const scale = params.targetCalories && params.targetCalories > 0 ? params.targetCalories / 2100 : 1;
+
+  const baseCandidates: PlannedMealItem[] = isNigeria
+    ? [
+        {
+          id: "fb_ng_1",
+          slot: "Breakfast",
+          dishName: "Boiled Honey Beans with Roasted Plantain (Boli)",
+          localNote: "Slow-burning Nigerian protein & potassium combo using zero refined sugar",
+          ingredients: ["honey beans", "ripe plantain", "onions", "bell pepper", "palm oil glaze"],
+          estimatedCost: "1,200 NGN",
+          prepMinutes: 25,
+          calories: Math.round(520 * scale),
+          proteinG: Math.round(24 * scale),
+          carbsG: Math.round(78 * scale),
+          fatG: Math.round(11 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_ng_2",
+          slot: "Lunch",
+          dishName: "Ofada Rice with Steamed Ugwu & Grilled Chicken Breast",
+          localNote: "Unpolished whole-grain rice with iron-rich leafy greens",
+          ingredients: ["ofada brown rice", "chicken breast", "ugwu leaves", "tomatoes", "ginger"],
+          estimatedCost: "2,200 NGN",
+          prepMinutes: 30,
+          calories: Math.round(640 * scale),
+          proteinG: Math.round(46 * scale),
+          carbsG: Math.round(68 * scale),
+          fatG: Math.round(16 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_ng_3",
+          slot: "Dinner",
+          dishName: "Peppered Titus Mackerel with Boiled Sweet Potato & Okra",
+          localNote: "Omega-3 rich grilled fish paired with clean root carbs and okra fiber",
+          ingredients: ["mackerel fish", "sweet potato", "fresh okra", "garlic", "scotch bonnet"],
+          estimatedCost: "1,900 NGN",
+          prepMinutes: 25,
+          calories: Math.round(560 * scale),
+          proteinG: Math.round(38 * scale),
+          carbsG: Math.round(54 * scale),
+          fatG: Math.round(18 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_ng_4",
+          slot: "Snack",
+          dishName: "Fresh Pawpaw & Cucumber Bowl with Tiger Nuts",
+          localNote: "Hydrating vitamin-C enzymes and natural fiber crunch",
+          ingredients: ["pawpaw", "cucumber", "soaked tiger nuts", "fresh lime"],
+          estimatedCost: "700 NGN",
+          prepMinutes: 5,
+          calories: Math.round(240 * scale),
+          proteinG: Math.round(4 * scale),
+          carbsG: Math.round(36 * scale),
+          fatG: Math.round(8 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_ng_5",
+          slot: "Snack",
+          dishName: "Garden Eggs & Roasted Sunflower Seed Dip",
+          localNote: "Light crunchy fruit-veggie snack rich in vitamin E",
+          ingredients: ["garden eggs", "sunflower seeds", "tomato", "lemon juice"],
+          estimatedCost: "600 NGN",
+          prepMinutes: 5,
+          calories: Math.round(190 * scale),
+          proteinG: Math.round(7 * scale),
+          carbsG: Math.round(14 * scale),
+          fatG: Math.round(12 * scale),
+          calorieSource: "Estimated"
+        }
+      ]
+    : [
+        {
+          id: "fb_gen_1",
+          slot: "Breakfast",
+          dishName: "Rolled Oats with Chia Seeds, Strawberries & Warm Cinnamon",
+          localNote: "Soluble beta-glucan fiber porridge without added white sugar",
+          ingredients: ["rolled oats", "chia seeds", "strawberries", "cinnamon", "water"],
+          estimatedCost: `3.00 ${params.currency || "USD"}`,
+          prepMinutes: 10,
+          calories: Math.round(440 * scale),
+          proteinG: Math.round(16 * scale),
+          carbsG: Math.round(64 * scale),
+          fatG: Math.round(12 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_gen_2",
+          slot: "Lunch",
+          dishName: "Herb Grilled Chicken Breast, Quinoa & Steamed Broccoli Bowl",
+          localNote: "High-protein satiety lunch with clean whole grain fuel",
+          ingredients: ["chicken breast", "quinoa", "broccoli", "olive oil", "lemon"],
+          estimatedCost: `5.50 ${params.currency || "USD"}`,
+          prepMinutes: 25,
+          calories: Math.round(620 * scale),
+          proteinG: Math.round(48 * scale),
+          carbsG: Math.round(52 * scale),
+          fatG: Math.round(20 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_gen_3",
+          slot: "Dinner",
+          dishName: "Baked Herb Sweet Potato, Brown Lentils & Spinach Stew",
+          localNote: "Plant-powered recovery dinner with high magnesium and iron",
+          ingredients: ["sweet potato", "brown lentils", "spinach", "garlic", "olive oil"],
+          estimatedCost: `4.50 ${params.currency || "USD"}`,
+          prepMinutes: 25,
+          calories: Math.round(560 * scale),
+          proteinG: Math.round(26 * scale),
+          carbsG: Math.round(86 * scale),
+          fatG: Math.round(10 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_gen_4",
+          slot: "Snack",
+          dishName: "Crisp Apple & Roasted Pumpkin Seeds",
+          localNote: "Balanced sweet-and-crunchy snack free of nut & dairy allergens",
+          ingredients: ["apple", "pumpkin seeds", "cinnamon"],
+          estimatedCost: `1.80 ${params.currency || "USD"}`,
+          prepMinutes: 5,
+          calories: Math.round(240 * scale),
+          proteinG: Math.round(9 * scale),
+          carbsG: Math.round(27 * scale),
+          fatG: Math.round(12 * scale),
+          calorieSource: "Estimated"
+        },
+        {
+          id: "fb_gen_5",
+          slot: "Snack",
+          dishName: "Fresh Mango, Watermelon & Lime Mint Cooler",
+          localNote: "Natural potassium hydration bowl with zero added sugar",
+          ingredients: ["mango", "watermelon", "fresh lime", "mint leaves"],
+          estimatedCost: `2.00 ${params.currency || "USD"}`,
+          prepMinutes: 5,
+          calories: Math.round(180 * scale),
+          proteinG: Math.round(3 * scale),
+          carbsG: Math.round(44 * scale),
+          fatG: Math.round(1 * scale),
+          calorieSource: "Estimated"
+        }
+      ];
+
+  const { safeMeals } = filterPlanMealsForSafety(baseCandidates, {
+    allergies: params.allergies,
+    dislikes: params.dislikes
+  });
+
+  const selected = (safeMeals.length > 0 ? safeMeals : baseCandidates.filter((m) => m.slot === "Snack")).slice(0, mealsCount);
+
+  return {
+    dateKey: new Date().toISOString().slice(0, 10),
+    country: params.country || (isNigeria ? "Nigeria" : "International"),
+    currency: params.currency || (isNigeria ? "NGN" : "USD"),
+    budget: params.budget || "Budget friendly",
+    calorieSource: "Estimated",
+    safetyNote: "Starter whole-food plan filtered for your stated allergies and dislikes. Educational guidance, not medical advice.",
+    generatedAt: new Date().toISOString(),
+    meals: selected
+  };
+}
+
 export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps): void {
   let cachedAi: GoogleGenAI | null = null;
 
@@ -88,18 +450,73 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
     return cachedAi;
   };
 
+  async function requireVerifiedPremiumUser(req: Request, res: Response): Promise<{
+    uid: string;
+    email?: string;
+    token: string;
+    profile: any;
+  } | null> {
+    const authHeader = String(req.headers.authorization || "");
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (!token) {
+      res.status(401).json({ error: "Authentication required." });
+      return null;
+    }
+
+    const decoded = await deps.verifyFirebaseIdToken(token);
+    if (!decoded?.uid) {
+      res.status(401).json({ error: "Invalid or expired authentication session." });
+      return null;
+    }
+
+    if (decoded.email && deps.isServerAdminEmail?.(decoded.email)) {
+      const adminSnap = deps.getServerFirestoreDoc
+        ? await deps.getServerFirestoreDoc("users", decoded.uid, token).catch(() => ({ exists: false, data: () => ({}) }))
+        : { exists: false, data: () => ({}) };
+      return {
+        uid: decoded.uid,
+        email: decoded.email,
+        token,
+        profile: adminSnap?.exists ? adminSnap.data() : { role: "admin" }
+      };
+    }
+
+    if (!deps.getServerFirestoreDoc) {
+      res.status(403).json({
+        error: "Active Premium subscription required.",
+        premiumRequired: true
+      });
+      return null;
+    }
+
+    const snap = await deps.getServerFirestoreDoc("users", decoded.uid, token).catch(() => ({
+      exists: false,
+      data: () => null
+    }));
+
+    const profile = snap.exists ? snap.data() : null;
+    const isPaid = hasPremiumSubscriptionProfile(profile, decoded.email, deps.isServerAdminEmail);
+    if (!isPaid) {
+      res.status(403).json({
+        error: "Active Premium subscription required to use this feature.",
+        premiumRequired: true
+      });
+      return null;
+    }
+
+    return {
+      uid: decoded.uid,
+      email: decoded.email,
+      token,
+      profile
+    };
+  }
+
+  // 1. Meal photo analyzer
   app.post("/api/nutrition/analyze", async (req: Request, res: Response) => {
     try {
-      const authHeader = String(req.headers.authorization || "");
-      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-      if (!token) {
-        return res.status(401).json({ error: "Authentication required to analyze meals." });
-      }
-
-      const decoded = await deps.verifyFirebaseIdToken(token);
-      if (!decoded?.uid) {
-        return res.status(401).json({ error: "Invalid or expired authentication session." });
-      }
+      const verified = await requireVerifiedPremiumUser(req, res);
+      if (!verified) return;
 
       const rawNotes = typeof req.body?.notes === "string" ? req.body.notes.trim() : "";
       const notes = rawNotes.slice(0, MAX_NOTES_LENGTH);
@@ -198,6 +615,321 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       return res.status(502).json({
         error: "Could not analyze meal right now. Enter calories & macros manually.",
         fallback: true
+      });
+    }
+  });
+
+  // 2. Country- & budget-aware daily meal plan generator (cached daily in users/{uid}/meal_plans/{dateKey})
+  app.post("/api/nutrition/meal-plan", async (req: Request, res: Response) => {
+    try {
+      const verified = await requireVerifiedPremiumUser(req, res);
+      if (!verified) return;
+
+      const dateKey =
+        typeof req.body?.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dateKey)
+          ? req.body.dateKey
+          : new Date().toISOString().slice(0, 10);
+      const forceRegenerate = Boolean(req.body?.forceRegenerate);
+
+      const profile = verified.profile || {};
+      const country = String(req.body?.country || profile.country || profile.countryRegion || "Nigeria").trim().slice(0, 64);
+      const currency = String(req.body?.currency || profile.currency || (/nigeria/i.test(country) ? "NGN" : "USD")).trim().slice(0, 12);
+      const budget = String(req.body?.budget || profile.foodBudget || "Moderate daily budget").trim().slice(0, 80);
+      const allergies = String(req.body?.allergies ?? profile.foodAllergies ?? "None").trim().slice(0, 240);
+      const dislikes = String(req.body?.dislikes ?? profile.foodDislikes ?? "").trim().slice(0, 240);
+      const availableFoods = Array.isArray(req.body?.availableFoods)
+        ? req.body.availableFoods.map((f: unknown) => String(f).trim()).filter(Boolean).slice(0, 20)
+        : Array.isArray(profile.nutritionProfile?.stapleFoods)
+          ? profile.nutritionProfile.stapleFoods
+          : [];
+      const dietaryRestrictions = String(req.body?.dietaryRestrictions || profile.dietaryPreference || "Standard Mixed").slice(0, 80);
+      const mealsPerDay = clampInt(req.body?.mealsPerDay ?? profile.nutritionProfile?.mealsPerDay, 2, 5, 3);
+      const cookingTime = clampInt(req.body?.cookingTime ?? profile.cookingTimeMin, 10, 120, 30);
+      const cravings = Array.isArray(req.body?.cravings)
+        ? req.body.cravings.map((c: unknown) => String(c).trim()).filter(Boolean).slice(0, 8)
+        : Array.isArray(profile.cravings)
+          ? profile.cravings
+          : [];
+      const targets = req.body?.targets || profile.nutritionProfile || {};
+      const targetCalories = clampInt(targets?.calorieTarget, 1100, 5000, 0);
+
+      // Return cached plan for today if available and not forcing regeneration
+      if (!forceRegenerate && deps.getServerFirestoreDoc) {
+        const cachedDoc = await deps
+          .getServerFirestoreDoc(`users/${encodeURIComponent(verified.uid)}/meal_plans`, dateKey, verified.token)
+          .catch(() => ({ exists: false, data: () => null }));
+        if (cachedDoc.exists && Array.isArray(cachedDoc.data()?.meals) && cachedDoc.data().meals.length > 0) {
+          const cached = cachedDoc.data();
+          const safetyCheck = filterPlanMealsForSafety(cached.meals, { allergies, dislikes });
+          if (safetyCheck.flaggedMeals.length === 0) {
+            return res.json({ success: true, cached: true, plan: cached });
+          }
+        }
+      }
+
+      const ai = getAi();
+      let planResult: CountryMealPlanResult | null = null;
+
+      if (ai) {
+        const generateWithGemini = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
+          const interaction = await ai.interactions.create({
+            model: "gemini-4-hydrogen",
+            system_instruction:
+              "You are a sports nutritionist creating affordable, realistic whole-food meal plans using real foods commonly sold in markets and stores in the user's country. STRICTLY avoid every allergen and disliked food listed. Never fabricate unsafe prescriptions.",
+            input: `Create a ${mealsPerDay}-meal daily plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}).
+Targets: ${targetCalories > 0 ? `${targetCalories} kcal/day, Protein ${targets?.proteinTargetG || ""}g, Carbs ${targets?.carbsTargetG || ""}g, Fat ${targets?.fatTargetG || ""}g` : "Balanced daily maintenance macros"}.
+Diet style: ${dietaryRestrictions}. Max cooking time: ${cookingTime} mins.
+Staple foods they eat: ${availableFoods.join(", ") || "local whole grains, beans, chicken, fish, eggs, vegetables, fruits"}.
+Cravings to help control naturally: ${cravings.join(", ") || "none specified"}.
+STRICT ALLERGIES TO EXCLUDE COMPLETELY: ${allergies || "None"}.
+FOODS THEY DISLIKE TO EXCLUDE COMPLETELY: ${dislikes || "None"}.
+${extraExclusionWarning}`,
+            store: false,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: {
+                type: "object",
+                properties: {
+                  meals: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        slot: { type: "string" },
+                        dishName: { type: "string" },
+                        localNote: { type: "string" },
+                        ingredients: { type: "array", items: { type: "string" } },
+                        estimatedCost: { type: "string" },
+                        prepMinutes: { type: "number" },
+                        calories: { type: "number" },
+                        proteinG: { type: "number" },
+                        carbsG: { type: "number" },
+                        fatG: { type: "number" }
+                      },
+                      required: ["slot", "dishName", "ingredients", "calories", "proteinG", "carbsG", "fatG"]
+                    }
+                  }
+                },
+                required: ["meals"]
+              }
+            }
+          });
+          const parsed = JSON.parse(interaction.output_text?.trim() || "{}");
+          return sanitizePlannedMeals(parsed?.meals || []);
+        };
+
+        try {
+          let candidateMeals = await generateWithGemini();
+          let safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
+
+          // If any generated meal contains an allergen or dislike, regenerate ONCE explicitly forbidding them
+          if (safety.flaggedMeals.length > 0) {
+            candidateMeals = await generateWithGemini(
+              `CRITICAL RE-CHECK: Your previous draft violated exclusions (${safety.flaggedReasons.join("; ")}). Do NOT use ANY of those ingredients or derivatives.`
+            );
+            safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
+          }
+
+          // Deterministic final drop guard
+          const finalSafeMeals = safety.safeMeals;
+          if (finalSafeMeals.length > 0) {
+            planResult = {
+              dateKey,
+              country,
+              currency,
+              budget,
+              calorieSource: "Estimated",
+              safetyNote:
+                safety.flaggedMeals.length > 0
+                  ? `Filtered out ${safety.flaggedMeals.length} item(s) matching your exclusions. Educational guidance, not medical advice.`
+                  : "Personalized using local foods in your country & budget. Educational guidance, not medical advice.",
+              generatedAt: new Date().toISOString(),
+              meals: finalSafeMeals
+            };
+          }
+        } catch (aiErr: any) {
+          console.warn("[Meal Plan AI Fallback Notice]:", aiErr?.message || aiErr);
+        }
+      }
+
+      if (!planResult) {
+        planResult = buildFallbackCountryMealPlan({
+          country,
+          currency,
+          budget,
+          mealsPerDay,
+          allergies,
+          dislikes,
+          targetCalories
+        });
+        planResult.dateKey = dateKey;
+      }
+
+      if (deps.setServerFirestoreDoc) {
+        await deps
+          .setServerFirestoreDoc(
+            `users/${encodeURIComponent(verified.uid)}/meal_plans`,
+            dateKey,
+            {
+              userId: verified.uid,
+              ...planResult
+            },
+            false,
+            verified.token
+          )
+          .catch(() => {});
+      }
+
+      return res.json({
+        success: true,
+        cached: false,
+        plan: planResult
+      });
+    } catch (err: any) {
+      console.error("[Meal Plan Endpoint Error]:", err?.message || err);
+      return res.status(500).json({ error: "Could not build today's meal plan. Please try again." });
+    }
+  });
+
+  // 3. 24/7 AI Nutrition & Fitness Coach endpoint (Stage 8 — Premium gated + 40/day limit)
+  app.post("/api/coach/chat", async (req: Request, res: Response) => {
+    try {
+      const verified = await requireVerifiedPremiumUser(req, res);
+      if (!verified) return;
+
+      const userMessage = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 2000) : "";
+      if (!userMessage) {
+        return res.status(400).json({ error: "Please enter a question for the coach." });
+      }
+
+      const dateKey =
+        typeof req.body?.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dateKey)
+          ? req.body.dateKey
+          : new Date().toISOString().slice(0, 10);
+
+      const memKey = `${verified.uid}:${dateKey}`;
+      let usedToday = coachDailyUsageMemory.get(memKey) || 0;
+
+      if (deps.getServerFirestoreDoc) {
+        const usageSnap = await deps
+          .getServerFirestoreDoc(`users/${encodeURIComponent(verified.uid)}/coach_usage`, dateKey, verified.token)
+          .catch(() => ({ exists: false, data: () => null }));
+        if (usageSnap.exists && typeof usageSnap.data()?.count === "number") {
+          usedToday = Math.max(usedToday, Math.round(usageSnap.data().count));
+        }
+      }
+
+      if (usedToday >= COACH_DAILY_MESSAGE_LIMIT) {
+        return res.status(429).json({
+          error: `Daily AI coach message limit reached (${COACH_DAILY_MESSAGE_LIMIT}/${COACH_DAILY_MESSAGE_LIMIT}). Resets tomorrow.`,
+          limitReached: true,
+          used: usedToday,
+          remaining: 0,
+          limit: COACH_DAILY_MESSAGE_LIMIT
+        });
+      }
+
+      const ai = getAi();
+      if (!ai) {
+        return res.status(503).json({
+          error: "AI Coach service is temporarily unconfigured on the server. Try again later."
+        });
+      }
+
+      const clientProfile = req.body?.userProfile && typeof req.body.userProfile === "object" ? req.body.userProfile : {};
+      const mergedProfile = { ...(verified.profile || {}), ...clientProfile };
+      const ageNum = Number(mergedProfile.age);
+      const isMinor = Number.isFinite(ageNum) && ageNum > 0 && ageNum < 18;
+      const targets = mergedProfile.nutritionProfile || {};
+
+      const historyList = Array.isArray(req.body?.history)
+        ? req.body.history
+            .slice(-8)
+            .map((h: any) => `${h?.role === "user" ? "User" : "Coach"}: ${String(h?.message || h?.content || "").slice(0, 500)}`)
+            .join("\n")
+        : "";
+
+      const systemInstruction = `You are the 24/7 AI Nutrition & Fitness Coach inside AlexFitnessHub.
+Give practical, encouraging, actionable advice grounded in exercise science and natural whole foods.
+CRITICAL SAFETY RULES:
+1. NEVER recommend or mention eating foods listed under the user's allergies (${mergedProfile.foodAllergies || "None"}) or dislikes (${mergedProfile.foodDislikes || "None"}).
+2. Respect budget (${mergedProfile.foodBudget || "affordable"}), country (${mergedProfile.country || mergedProfile.countryRegion || "Nigeria"}), currency (${mergedProfile.currency || "NGN"}), training location (${mergedProfile.trainingLocation || "Home"}), and equipment (${mergedProfile.availableEquipment || "Bodyweight"}).
+${isMinor ? "3. AGE SAFETY (<18): User is under 18. NEVER promote crash diets, steep calorie deficits, or rigid weight-loss restriction. Focus on nourishing natural foods, hydration, joyful movement, and healthy strength." : "3. Keep nutritional guidance realistic and sustainable."}
+4. Do NOT diagnose or treat medical conditions; remind briefly when relevant that guidance is educational, not medical advice.
+5. Keep replies scannable with crisp bullet points or short headings (###).`;
+
+      const profileSummary = [
+        `Name: ${mergedProfile.displayName || "Athlete"}`,
+        ageNum ? `Age: ${ageNum}` : "",
+        mergedProfile.gender ? `Gender: ${mergedProfile.gender}` : "",
+        mergedProfile.weight ? `Weight: ${mergedProfile.weight} kg` : "",
+        mergedProfile.height ? `Height: ${mergedProfile.height} cm` : "",
+        targets?.calorieTarget
+          ? `Daily Targets: ${targets.calorieTarget} kcal (${targets.proteinTargetG}g P / ${targets.carbsTargetG}g C / ${targets.fatTargetG}g F, ${targets.waterTargetMl} ml water)`
+          : "",
+        mergedProfile.fitnessGoals ? `Primary Goal: ${mergedProfile.fitnessGoals}` : "",
+        mergedProfile.country ? `Country & Currency: ${mergedProfile.country} (${mergedProfile.currency || "NGN"})` : "",
+        mergedProfile.foodBudget ? `Budget: ${mergedProfile.foodBudget}` : "",
+        mergedProfile.foodAllergies ? `Allergies: ${mergedProfile.foodAllergies}` : "",
+        mergedProfile.foodDislikes ? `Dislikes: ${mergedProfile.foodDislikes}` : "",
+        Array.isArray(mergedProfile.cravings) && mergedProfile.cravings.length
+          ? `Cravings: ${mergedProfile.cravings.join(", ")}`
+          : "",
+        mergedProfile.sugarMode ? `Sugar Focus: ${mergedProfile.sugarMode}` : "",
+        mergedProfile.trainingLocation ? `Training: ${mergedProfile.trainingLocation} (${mergedProfile.availableEquipment || "Bodyweight"})` : "",
+        mergedProfile.healthRestrictions ? `Injury/Movement notes: ${mergedProfile.healthRestrictions}` : ""
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const promptInput = `${profileSummary ? `[ATHLETE PROFILE]\n${profileSummary}\n\n` : ""}${
+        historyList ? `[RECENT CHAT]\n${historyList}\n\n` : ""
+      }[USER MESSAGE]\n${userMessage}`;
+
+      const interaction = await ai.interactions.create({
+        model: "gemini-4-hydrogen",
+        system_instruction: systemInstruction,
+        input: promptInput,
+        store: false
+      });
+
+      const replyText =
+        interaction.output_text?.trim() ||
+        "Let's adjust that together. Share your meal or training question and we will tailor it to your goals. (Educational guidance, not medical advice.)";
+
+      const nextCount = usedToday + 1;
+      coachDailyUsageMemory.set(memKey, nextCount);
+
+      if (deps.setServerFirestoreDoc) {
+        await deps
+          .setServerFirestoreDoc(
+            `users/${encodeURIComponent(verified.uid)}/coach_usage`,
+            dateKey,
+            {
+              userId: verified.uid,
+              dateKey,
+              count: nextCount,
+              updatedAt: new Date().toISOString()
+            },
+            true,
+            verified.token
+          )
+          .catch(() => {});
+      }
+
+      return res.json({
+        success: true,
+        reply: replyText,
+        used: nextCount,
+        remaining: Math.max(0, COACH_DAILY_MESSAGE_LIMIT - nextCount),
+        limit: COACH_DAILY_MESSAGE_LIMIT
+      });
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : String(err || "Coach request failed");
+      console.warn("[Coach Chat Error]:", msg);
+      return res.status(502).json({
+        error: "Could not reach the 24/7 AI Coach right now. Please tap Retry."
       });
     }
   });

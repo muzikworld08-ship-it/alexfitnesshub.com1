@@ -905,7 +905,13 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               activityLogs={activityLogs || []}
               vitalsLogs={vitalsLogs || []}
               cardioLogs={cardioLogs}
-              userWeight={user?.weight || 75}
+              userWeight={
+                typeof user?.weight === "number" && user.weight > 0
+                  ? user.weight
+                  : combinedWeightHistory.length > 0
+                    ? combinedWeightHistory[combinedWeightHistory.length - 1].weightKg
+                    : undefined
+              }
               todayWaterGlasses={liveWaterGlasses}
             />
 

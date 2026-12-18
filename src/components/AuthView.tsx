@@ -9,6 +9,7 @@ import Logo from "./Logo";
 import LoginVideoBackground from "./auth/LoginVideoBackground";
 import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { sanitizeUsernameInput, validateUsername } from "../utils/username";
+import { resolveAndConsumeAttemptedView } from "../utils/accessControl";
 
 interface AuthViewProps {
   initialMode?: "signin" | "signup" | "forgot";
@@ -141,13 +142,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
         replaceView("onboarding");
         return;
       }
-      const attempted = localStorage.getItem("fit_attempted_view");
-      if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-        localStorage.removeItem("fit_attempted_view");
-        replaceView(attempted);
-      } else {
-        replaceView("progress-tracker");
-      }
+      replaceView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
     }
   }, [user, replaceView]);
 
@@ -266,12 +261,8 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
       replaceView("onboarding");
       return;
     }
-    const attempted = localStorage.getItem("fit_attempted_view");
-    if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-      localStorage.removeItem("fit_attempted_view");
-      replaceView(attempted);
-    } else {
-      replaceView("progress-tracker");
+    if (user) {
+      replaceView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
     }
   };
 

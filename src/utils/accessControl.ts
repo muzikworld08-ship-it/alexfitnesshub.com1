@@ -1,5 +1,5 @@
 import type { UserProfile } from "../types";
-import { safeStorageGet, safeStorageSet } from "./iosCompat";
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from "./iosCompat";
 
 export const ADMIN_EMAILS = [
   "alexfitnesshub@gmail.com",
@@ -16,8 +16,8 @@ export function isAdminEmailAddress(email?: string): boolean {
 
 /**
  * Unified paid-membership gate.
- * Both Elite (monthly/multi-month) and VIP (annual) active plans grant full equal access,
- * as do admins. Expired or free accounts return false.
+ * Returns true if user has active paid subscription OR is an admin.
+ * Expired or free accounts return false.
  */
 export function hasPaidAccess(u?: UserProfile | null): boolean {
   if (!u) return false;
@@ -58,10 +58,48 @@ export function hasPaidAccess(u?: UserProfile | null): boolean {
   return true;
 }
 
+/** Free-access program IDs always start with `free_`. */
+export function isFreeProgramId(programId?: string | null): boolean {
+  return String(programId || "").trim().toLowerCase().startsWith("free_");
+}
+
+export const GUEST_ALLOWED_VIEWS = new Set([
+  "home",
+  "login",
+  "signin",
+  "signup",
+  "register",
+  "auth",
+  "education",
+  "store",
+  "product-detail",
+  "printable-pdfs",
+  "printable",
+  "printables",
+  "pdf",
+  "pdfs",
+  "journals",
+  "printable-pdf-detail",
+  "printable-pdf-success",
+  "printable-pdfs/success",
+  "payment-success"
+]);
+
+/**
+ * Tab views that remain navigable for free users so they see the dedicated
+ * reusable PremiumPaywall inline instead of hard-bouncing directly off the tab.
+ */
+export const PAYWALL_TAB_VIEWS = new Set([
+  "challenges",
+  "nutrition"
+]);
+
 export const PAID_GATED_PROGRAM_VIEWS: Record<string, string> = {
   "challenge-engine": "Challenge Engine Hub",
   "daily-plan": "My Daily Plan",
-  "coach": "AI Fitness Coach",
+  "coach": "24/7 AI Nutrition & Fitness Coach",
+  "nutrition": "Premium Nutrition Hub",
+  "challenges": "Challenge Hub & Programs",
   "dashboard": "Athlete Performance Desk",
   "weight-trajectory": "Weight Trajectory Logs",
   "daily-calibration-desk": "Biometric Calibration Desk",
@@ -95,8 +133,162 @@ export const PAID_GATED_PROGRAM_VIEWS: Record<string, string> = {
   "lifestyle-academy": "Programs & Lifestyle Academy"
 };
 
-export function getGatedFeatureName(view: string): string | null {
+export function getGatedFeatureName(view: string, selectedProgramId?: string | null): string | null {
+  if (view === "free-workout") return null;
+  if (view === "custom-program" && isFreeProgramId(selectedProgramId)) {
+    return null;
+  }
   return PAID_GATED_PROGRAM_VIEWS[view] || null;
+}
+
+export function getSelectedCustomProgramId(): string {
+  try {
+    if (typeof window !== "undefined") {
+      const fromUrl = new URLSearchParams(window.location.search).get("id");
+      if (fromUrl && fromUrl.trim()) return fromUrl.trim();
+      return (
+        window.sessionStorage.getItem("afh_selected_custom_program_id") ||
+        safeStorageGet("afh_selected_custom_program_id") ||
+        ""
+      );
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return "";
+}
+
+export interface GuardDecision {
+  allowed: boolean;
+  targetView: string;
+  redirectedToAuth: boolean;
+  redirectedToPricing: boolean;
+  gatedFeatureLabel: string | null;
+}
+
+/**
+ * Single shared navigation & route guard used by App.tsx, buttons,
+ * saved attempted views, and notification links.
+ */
+export function resolveGuardedNavigation(
+  rawTargetView: string,
+  user?: UserProfile | null,
+  options?: { selectedProgramId?: string | null; allowPaywallTab?: boolean }
+): GuardDecision {
+  const view = String(rawTargetView || "home").trim() || "home";
+  const allowPaywallTab = options?.allowPaywallTab !== false;
+
+  if (!user) {
+    if (GUEST_ALLOWED_VIEWS.has(view)) {
+      return {
+        allowed: true,
+        targetView: view,
+        redirectedToAuth: false,
+        redirectedToPricing: false,
+        gatedFeatureLabel: null
+      };
+    }
+    return {
+      allowed: false,
+      targetView: "home",
+      redirectedToAuth: true,
+      redirectedToPricing: false,
+      gatedFeatureLabel: null
+    };
+  }
+
+  if (view === "free-workout") {
+    return {
+      allowed: true,
+      targetView: "free-workout",
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: null
+    };
+  }
+
+  const progId = options?.selectedProgramId ?? getSelectedCustomProgramId();
+  if (view === "custom-program" && isFreeProgramId(progId)) {
+    return {
+      allowed: true,
+      targetView: "custom-program",
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: null
+    };
+  }
+
+  if (hasPaidAccess(user)) {
+    return {
+      allowed: true,
+      targetView: view,
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: null
+    };
+  }
+
+  if (allowPaywallTab && PAYWALL_TAB_VIEWS.has(view)) {
+    return {
+      allowed: true,
+      targetView: view,
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: null
+    };
+  }
+
+  const featureLabel = getGatedFeatureName(view, progId);
+  if (featureLabel) {
+    return {
+      allowed: false,
+      targetView: "pricing",
+      redirectedToAuth: false,
+      redirectedToPricing: true,
+      gatedFeatureLabel: featureLabel
+    };
+  }
+
+  return {
+    allowed: true,
+    targetView: view,
+    redirectedToAuth: false,
+    redirectedToPricing: false,
+    gatedFeatureLabel: null
+  };
+}
+
+export function getPostOnboardingDestination(user?: UserProfile | null): "nutrition" | "free-workout" {
+  return hasPaidAccess(user) ? "nutrition" : "free-workout";
+}
+
+/**
+ * Consume saved `fit_attempted_view` safely through the shared guard.
+ */
+export function resolveAndConsumeAttemptedView(
+  user?: UserProfile | null,
+  fallbackView: string = "progress-tracker"
+): string {
+  const attempted = safeStorageGet("fit_attempted_view");
+  if (
+    !attempted ||
+    attempted === "home" ||
+    attempted === "login" ||
+    attempted === "signin" ||
+    attempted === "signup" ||
+    attempted === "register" ||
+    attempted === "auth"
+  ) {
+    if (attempted) safeStorageRemove("fit_attempted_view");
+    return fallbackView;
+  }
+
+  safeStorageRemove("fit_attempted_view");
+  const decision = resolveGuardedNavigation(attempted, user, { allowPaywallTab: true });
+  if (decision.redirectedToPricing && decision.gatedFeatureLabel) {
+    setUpgradeNoticeReason(decision.gatedFeatureLabel);
+  }
+  return decision.targetView;
 }
 
 export function setUpgradeNoticeReason(featureLabel: string): void {

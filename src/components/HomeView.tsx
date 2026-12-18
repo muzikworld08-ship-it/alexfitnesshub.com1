@@ -111,12 +111,8 @@ const TodaysWorkoutCard = React.memo(function TodaysWorkoutCard({
           onClick={onContinue}
           className="afh-btn-red-glow min-h-[46px] px-5 py-2.5 rounded-xl text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
         >
-          {!isPrem ? (
-            <Lock className="w-4 h-4" />
-          ) : (
-            <Play className="w-4 h-4 fill-white" />
-          )}
-          <span>Continue Workout</span>
+          <Play className="w-4 h-4 fill-white" />
+          <span>{isPrem ? "Continue Workout" : "Start Free Workout"}</span>
         </button>
       </div>
 
@@ -260,19 +256,25 @@ const QuickActionsGrid = React.memo(function QuickActionsGrid({
 
 const ResourceShortcutsRow = React.memo(function ResourceShortcutsRow({
   setView,
+  isPrem,
 }: {
   setView: (v: string) => void;
+  isPrem: boolean;
 }) {
   return (
     <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4">
       <button
         type="button"
-        onClick={() => setView("daily-plan")}
+        onClick={() => setView(isPrem ? "daily-plan" : "free-workout")}
         className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
       >
         <div>
-          <div className="text-xs font-bold uppercase text-white">My Daily Plan</div>
-          <div className="text-[11px] text-[#A3A3A3]">Today&apos;s personalized drills</div>
+          <div className="text-xs font-bold uppercase text-white">
+            {isPrem ? "My Daily Plan" : "Free Foundation Workout"}
+          </div>
+          <div className="text-[11px] text-[#A3A3A3]">
+            {isPrem ? "Today's personalized drills" : "3 full bodyweight sessions · Free"}
+          </div>
         </div>
         <ChevronRight className="w-4 h-4 text-[#E53935] shrink-0" />
       </button>
@@ -367,13 +369,17 @@ function HomeView({ setView }: HomeViewProps) {
 
   if (user) {
     const isPrem = hasPaidAccess(user);
-    const todayTargetTitle = primaryActiveProgram
+    const todayTargetTitle = !isPrem
+      ? "Bodyweight Fundamentals · Day 1"
+      : primaryActiveProgram
       ? primaryActiveProgram.lastStoppedWorkoutName || `Day ${primaryActiveProgram.currentDay || 1}`
       : "Today's Scheduled Training";
-    const todayProgramLabel = primaryActiveProgram
+    const todayProgramLabel = !isPrem
+      ? "Free Foundation Workout"
+      : primaryActiveProgram
       ? primaryActiveProgram.programTitle
       : "My Daily Plan";
-    const continueView = primaryActiveProgram?.viewName || "daily-plan";
+    const continueView = !isPrem ? "free-workout" : (primaryActiveProgram?.viewName || "daily-plan");
 
     return (
       <div
@@ -384,6 +390,10 @@ function HomeView({ setView }: HomeViewProps) {
 
         <MorningWorkoutBanner
           onNavigateToProgram={(progId) => {
+            if (!isPrem) {
+              setView("free-workout");
+              return;
+            }
             if (progId === "belly_fat_shred") setView("belly-fat-shred");
             else if (progId === "lifestyle_academy") setView("lifestyle-academy");
             else if (progId === "women_confidence_180") setView("women-confidence");
@@ -403,13 +413,9 @@ function HomeView({ setView }: HomeViewProps) {
         <TodaysWorkoutCard
           todayProgramLabel={todayProgramLabel}
           todayTargetTitle={todayTargetTitle}
-          primaryActiveProgram={primaryActiveProgram}
+          primaryActiveProgram={isPrem ? primaryActiveProgram : null}
           isPrem={isPrem}
           onContinue={() => {
-            if (!isPrem) {
-              redirectToUpgradePricing(todayProgramLabel, setView);
-              return;
-            }
             try {
               window.sessionStorage.setItem("afh_focus_gif_player", "1");
             } catch {}
@@ -426,7 +432,7 @@ function HomeView({ setView }: HomeViewProps) {
 
         <QuickActionsGrid setView={setView} />
 
-        <ResourceShortcutsRow setView={setView} />
+        <ResourceShortcutsRow setView={setView} isPrem={isPrem} />
       </div>
     );
   }

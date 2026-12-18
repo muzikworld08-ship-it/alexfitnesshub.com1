@@ -8,6 +8,8 @@ import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ChallengeListSkeleton } from "./SkeletonLoader";
 import { safeStorageSet } from "../utils/iosCompat";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
+import PremiumPaywall from "./PremiumPaywall";
+import { triggerAppBack } from "../utils/backNavigation";
 
 export interface ChallengesHubViewProps {
   setView?: (view: string) => void;
@@ -19,11 +21,30 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
   const { programs, loading, error, retry } = useProgramCatalog(false);
   const isPaidMember = hasPaidAccess(user);
 
+  if (!isPaidMember) {
+    return (
+      <PremiumPaywall
+        title="Unlock All Challenges & Programs"
+        subtitle="Upgrade to Premium to unlock every multi-month challenge, workout library drill, and personalized daily training plan."
+        badge="Premium Training Access"
+        benefits={[
+          "Immortal 90-Day, 180-Day Home & Belly Fat Shred challenges",
+          "Women Confidence, Hybrid Warrior 180 & Lifestyle Academy",
+          "Full Workout Library & animated exercise form drills",
+          "Personalized Daily Plan synced to your schedule",
+          "Complete Premium Nutrition Hub & 24/7 AI Coach"
+        ]}
+        onSubscribe={() => redirectToUpgradePricing("Challenges Hub & Programs", navigate)}
+        onMaybeLater={() => triggerAppBack()}
+        secondaryAction={{
+          label: "Start Free Foundation Workout",
+          onClick: () => navigate("free-workout")
+        }}
+      />
+    );
+  }
+
   const handleOpenProgram = (entry: ProgramCatalogEntry) => {
-    if (!isPaidMember) {
-      redirectToUpgradePricing(entry.title, navigate);
-      return;
-    }
     if (!entry.isCoreFlagship || entry.routeView.startsWith("custom-program:")) {
       safeStorageSet("afh_selected_custom_program_id", entry.id);
       navigate("custom-program");

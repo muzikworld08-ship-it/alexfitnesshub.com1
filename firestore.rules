@@ -228,6 +228,36 @@ service cloud.firestore {
           && request.resource.data.keys().size() <= 20;
         allow delete: if isOwner(userId) || isAdmin();
       }
+
+      // 24/7 AI Coach chat messages history
+      match /coach_messages/{messageId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(messageId)
+          && request.resource.data.keys().size() <= 15;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Cached personalized daily meal plans
+      match /meal_plans/{dateKey} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(dateKey)
+          && request.resource.data.keys().size() <= 20;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Daily 24/7 AI Coach message quota counter (max 40/day)
+      match /coach_usage/{dateKey} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(dateKey)
+          && request.resource.data.count is number
+          && request.resource.data.count >= 0
+          && request.resource.data.count <= 40
+          && request.resource.data.keys().size() <= 10;
+        allow delete: if isAdmin();
+      }
     }
 
     // User-keyed program progress & preferences (doc ID == uid)
@@ -708,16 +738,23 @@ service cloud.firestore {
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // Nutrition Diary, Water, Exercise, Weight & Targets (owner-only)
+    // Public starter & admin-managed nutrition challenges
+    match /nutrition_challenges/{challengeId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Nutrition Diary, Water, Exercise, Weight, Sugar, Challenge Check-Ins & Targets (owner-only)
     match /nutrition_entries/{entryId} {
       allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.keys().size() <= 20
-        && request.resource.data.type in ['food', 'water', 'exercise', 'weight', 'targets']);
+        && request.resource.data.type in ['food', 'water', 'exercise', 'weight', 'sugar', 'challenge', 'targets']);
       allow update: if isAdmin() || (isSignedIn()
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == resource.data.userId
+        && request.resource.data.type in ['food', 'water', 'exercise', 'weight', 'sugar', 'challenge', 'targets']
         && request.resource.data.keys().size() <= 20);
     }
 

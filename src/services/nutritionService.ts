@@ -23,7 +23,14 @@ import {
 } from "../lib/firebase";
 import type { NutritionGoalKey } from "../types";
 
-export type NutritionEntryType = "food" | "water" | "exercise" | "weight" | "targets";
+export type NutritionEntryType =
+  | "food"
+  | "water"
+  | "exercise"
+  | "weight"
+  | "sugar"
+  | "challenge"
+  | "targets";
 export type MealSlot = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 
 export interface NutritionEntry {
@@ -52,6 +59,17 @@ export interface NutritionEntry {
   durationMin?: number;
   // Weight fields
   weightKg?: number;
+  // Sugar tracker fields
+  sugarGrams?: number;
+  sugarCategory?: string;
+  sugarMode?: "limit" | "cut";
+  cravingTrigger?: string;
+  swapChosen?: string;
+  // Challenge check-in fields
+  challengeId?: string;
+  challengeTitle?: string;
+  dayCompleted?: number;
+  taskChecked?: string;
   // Targets snapshot fields
   calorieTarget?: number;
   proteinTargetG?: number;
@@ -62,6 +80,102 @@ export interface NutritionEntry {
   // Shared optional note
   notes?: string;
 }
+
+export interface NutritionChallengeDef {
+  id: string;
+  title: string;
+  durationDays: number;
+  subtitle: string;
+  dailyTasks: string[];
+  badge: string;
+}
+
+export interface PlannedMealItem {
+  id: string;
+  slot: MealSlot;
+  dishName: string;
+  localNote: string;
+  ingredients: string[];
+  estimatedCost: string;
+  prepMinutes: number;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  calorieSource: "Estimated" | "Verified";
+}
+
+export interface CountryMealPlan {
+  dateKey: string;
+  country: string;
+  currency: string;
+  budget: string;
+  calorieSource: "Estimated" | "Verified";
+  safetyNote: string;
+  generatedAt: string;
+  meals: PlannedMealItem[];
+}
+
+export const NUTRITION_CHALLENGES_SEED: NutritionChallengeDef[] = [
+  {
+    id: "7-day-sugar-reset",
+    title: "7-Day Sugar Reset",
+    durationDays: 7,
+    subtitle: "Eliminate sugary drinks and replace sweets with whole fruit swaps for 7 days.",
+    badge: "Zero Added Drink",
+    dailyTasks: [
+      "Replace any soda or packaged juice with water + lime/mint",
+      "Pair afternoon craving with whole fruit or nuts",
+      "Log your added sugar status in the Sugar tab"
+    ]
+  },
+  {
+    id: "14-day-natural-foods",
+    title: "14-Day Natural Foods",
+    durationDays: 14,
+    subtitle: "Build 80%+ of meals from unrefined grains, tubers, beans, eggs, fish, seeds, and fresh produce.",
+    badge: "Whole-Food Pro",
+    dailyTasks: [
+      "Eat 2 servings of colorful vegetables today",
+      "Choose whole tuber or unrefined grain over pastry",
+      "Snap or log your main whole-food meal"
+    ]
+  },
+  {
+    id: "7-day-hydration",
+    title: "7-Day Hydration",
+    durationDays: 7,
+    subtitle: "Hit your daily water bottle goal consistently to sharpen recovery and appetite control.",
+    badge: "Hydration Streak",
+    dailyTasks: [
+      "Drink 1 glass (250 ml) immediately upon waking",
+      "Drink 1 glass 20 mins before lunch & dinner",
+      "Hit 100% of your daily water glass target"
+    ]
+  },
+  {
+    id: "nuts-and-seeds-week",
+    title: "Nuts and Seeds Week",
+    durationDays: 7,
+    subtitle: "Add a daily portion-controlled serving of mineral-rich seeds or safe nuts.",
+    badge: "Mineral Boost",
+    dailyTasks: [
+      "Include 1 measured serving (28 g / 2 tbsp) of seeds or safe nuts",
+      "Choose roasted/raw unsweetened instead of glazed snacks"
+    ]
+  },
+  {
+    id: "21-day-fruit-variety",
+    title: "21-Day Fruit Variety",
+    durationDays: 21,
+    subtitle: "Rotate seasonal fruits across colors to boost potassium, enzymes, and gut diversity.",
+    badge: "Rainbow Fuel",
+    dailyTasks: [
+      "Eat at least 2 different whole fruits today",
+      "Choose whole fruit instead of strained juice"
+    ]
+  }
+];
 
 export interface MealAnalysisResult {
   mealName: string;
@@ -275,6 +389,19 @@ function sanitizeEntryForFirestore(entry: NutritionEntry): Record<string, any> {
     if (entry.notes) allowedBase.notes = String(entry.notes).slice(0, 400);
   } else if (entry.type === "weight") {
     allowedBase.weightKg = Math.round((Number(entry.weightKg) || 0) * 10) / 10;
+    if (entry.notes) allowedBase.notes = String(entry.notes).slice(0, 400);
+  } else if (entry.type === "sugar") {
+    allowedBase.sugarGrams = Math.max(0, Math.min(400, Math.round(Number(entry.sugarGrams) || 0)));
+    if (entry.sugarCategory) allowedBase.sugarCategory = String(entry.sugarCategory).slice(0, 60);
+    if (entry.sugarMode) allowedBase.sugarMode = entry.sugarMode === "cut" ? "cut" : "limit";
+    if (entry.cravingTrigger) allowedBase.cravingTrigger = String(entry.cravingTrigger).slice(0, 60);
+    if (entry.swapChosen) allowedBase.swapChosen = String(entry.swapChosen).slice(0, 80);
+    if (entry.notes) allowedBase.notes = String(entry.notes).slice(0, 400);
+  } else if (entry.type === "challenge") {
+    if (entry.challengeId) allowedBase.challengeId = String(entry.challengeId).slice(0, 80);
+    if (entry.challengeTitle) allowedBase.challengeTitle = String(entry.challengeTitle).slice(0, 100);
+    if (entry.dayCompleted !== undefined) allowedBase.dayCompleted = Math.max(1, Math.round(Number(entry.dayCompleted) || 1));
+    if (entry.taskChecked) allowedBase.taskChecked = String(entry.taskChecked).slice(0, 140);
     if (entry.notes) allowedBase.notes = String(entry.notes).slice(0, 400);
   } else if (entry.type === "targets") {
     if (entry.calorieTarget !== undefined) allowedBase.calorieTarget = Math.round(Number(entry.calorieTarget) || 2000);
@@ -534,7 +661,14 @@ export async function analyzeMealPhotoWithServer(payload: {
 export function computeLoggingStreak(entries: NutritionEntry[], referenceDateKey: string = getLocalDateKey()): number {
   const loggedDates = new Set<string>();
   entries.forEach((e) => {
-    if (e.type === "food" || e.type === "water" || e.type === "exercise" || e.type === "weight") {
+    if (
+      e.type === "food" ||
+      e.type === "water" ||
+      e.type === "exercise" ||
+      e.type === "weight" ||
+      e.type === "sugar" ||
+      e.type === "challenge"
+    ) {
       loggedDates.add(e.date);
     }
   });
@@ -550,4 +684,263 @@ export function computeLoggingStreak(entries: NutritionEntry[], referenceDateKey
     cursor = addDaysToDateKey(cursor, -1);
   }
   return streak;
+}
+
+export async function loadNutritionChallenges(): Promise<NutritionChallengeDef[]> {
+  if (!db) return NUTRITION_CHALLENGES_SEED;
+  try {
+    const q = query(collection(db, "nutrition_challenges"), limit(20));
+    const snap = await getDocs(q);
+    if (snap.empty) return NUTRITION_CHALLENGES_SEED;
+    const map = new Map<string, NutritionChallengeDef>();
+    NUTRITION_CHALLENGES_SEED.forEach((c) => map.set(c.id, c));
+    snap.forEach((d) => {
+      const data = d.data() as any;
+      if (data?.id || d.id) {
+        const id = String(data.id || d.id);
+        map.set(id, {
+          id,
+          title: String(data.title || "Nutrition Challenge"),
+          durationDays: Number(data.durationDays) || 7,
+          subtitle: String(data.subtitle || ""),
+          dailyTasks: Array.isArray(data.dailyTasks) ? data.dailyTasks.map(String) : [],
+          badge: String(data.badge || "Habit Streak")
+        });
+      }
+    });
+    return Array.from(map.values());
+  } catch {
+    return NUTRITION_CHALLENGES_SEED;
+  }
+}
+
+const MEAL_PLAN_CACHE_PREFIX = "afh_meal_plan_v1_";
+
+export function readCachedMealPlanLocal(uid: string, dateKey: string): CountryMealPlan | null {
+  try {
+    if (typeof localStorage === "undefined" || !uid) return null;
+    const raw = localStorage.getItem(`${MEAL_PLAN_CACHE_PREFIX}${uid}_${dateKey}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as CountryMealPlan;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedMealPlanLocal(uid: string, plan: CountryMealPlan): void {
+  try {
+    if (typeof localStorage === "undefined" || !uid || !plan?.dateKey) return;
+    localStorage.setItem(`${MEAL_PLAN_CACHE_PREFIX}${uid}_${plan.dateKey}`, JSON.stringify(plan));
+  } catch {}
+}
+
+export async function requestCountryMealPlan(
+  uid: string,
+  payload: {
+    country?: string;
+    currency?: string;
+    budget?: string;
+    availableFoods?: string[];
+    dislikes?: string;
+    allergies?: string;
+    targets?: Record<string, any> | null;
+    mealsPerDay?: number;
+    cookingTime?: number;
+    cravings?: string[];
+    dietaryRestrictions?: string;
+    dateKey?: string;
+    forceRegenerate?: boolean;
+  }
+): Promise<{ ok: boolean; plan?: CountryMealPlan; premiumRequired?: boolean; error?: string }> {
+  const dateKey = payload.dateKey || getLocalDateKey();
+  if (!payload.forceRegenerate) {
+    const localHit = readCachedMealPlanLocal(uid, dateKey);
+    if (localHit && Array.isArray(localHit.meals) && localHit.meals.length > 0) {
+      return { ok: true, plan: localHit };
+    }
+  }
+
+  try {
+    const res = await fetchWithFirebaseAuth("/api/nutrition/meal-plan", {
+      method: "POST",
+      body: JSON.stringify({ ...payload, dateKey })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && data?.premiumRequired) {
+      return { ok: false, premiumRequired: true, error: data?.error || "Premium subscription required." };
+    }
+    if (!res.ok || !data?.plan) {
+      return { ok: false, error: data?.error || "Could not load today's meal plan." };
+    }
+    writeCachedMealPlanLocal(uid, data.plan as CountryMealPlan);
+    return { ok: true, plan: data.plan as CountryMealPlan };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || "Network unavailable while loading meal plan." };
+  }
+}
+
+export interface CoachChatMessageRecord {
+  id: string;
+  role: "user" | "assistant";
+  message: string;
+  createdAt: string;
+}
+
+const COACH_LOCAL_MSGS_PREFIX = "afh_coach_msgs_v1_";
+const COACH_LOCAL_QUOTA_PREFIX = "afh_coach_quota_v1_";
+
+export function readCoachLocalMessages(uid: string): CoachChatMessageRecord[] {
+  try {
+    if (typeof localStorage === "undefined" || !uid) return [];
+    const raw = localStorage.getItem(`${COACH_LOCAL_MSGS_PREFIX}${uid}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeCoachLocalMessages(uid: string, msgs: CoachChatMessageRecord[]): void {
+  try {
+    if (typeof localStorage === "undefined" || !uid) return;
+    localStorage.setItem(`${COACH_LOCAL_MSGS_PREFIX}${uid}`, JSON.stringify(msgs.slice(-80)));
+  } catch {}
+}
+
+export async function loadCoachMessages(uid: string): Promise<CoachChatMessageRecord[]> {
+  const cached = readCoachLocalMessages(uid);
+  if (!db || !uid || isFirestoreQuotaExhausted()) return cached;
+  try {
+    const q = query(
+      collection(db, "users", uid, "coach_messages"),
+      orderBy("createdAt", "asc"),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return cached;
+    const remote: CoachChatMessageRecord[] = snap.docs.map((d) => {
+      const data = d.data() as any;
+      return {
+        id: String(data.id || d.id),
+        role: data.role === "user" ? "user" : "assistant",
+        message: String(data.message || ""),
+        createdAt: String(data.createdAt || new Date().toISOString())
+      };
+    });
+    writeCoachLocalMessages(uid, remote);
+    return remote;
+  } catch {
+    return cached;
+  }
+}
+
+export async function saveCoachMessageRecord(
+  uid: string,
+  msg: CoachChatMessageRecord
+): Promise<void> {
+  const existing = readCoachLocalMessages(uid);
+  const next = [...existing.filter((m) => m.id !== msg.id), msg].slice(-80);
+  writeCoachLocalMessages(uid, next);
+  if (!db || !uid || isFirestoreQuotaExhausted()) return;
+  try {
+    await setDoc(
+      doc(db, "users", uid, "coach_messages", msg.id),
+      cleanFirestoreData({
+        id: msg.id,
+        userId: uid,
+        role: msg.role,
+        message: msg.message.slice(0, 6000),
+        createdAt: msg.createdAt
+      })
+    );
+  } catch (err: any) {
+    const classified = classifyFirestoreError(err, `users/${uid}/coach_messages`);
+    if (classified.isQuota) markFirestoreQuotaExhausted();
+  }
+}
+
+export async function clearCoachMessagesRemote(uid: string): Promise<void> {
+  writeCoachLocalMessages(uid, []);
+  if (!db || !uid || isFirestoreQuotaExhausted()) return;
+  try {
+    const snap = await getDocs(query(collection(db, "users", uid, "coach_messages"), limit(100)));
+    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+  } catch {}
+}
+
+export function getLocalCoachQuota(uid: string, dateKey: string = getLocalDateKey()): number {
+  try {
+    if (typeof localStorage === "undefined" || !uid) return 0;
+    const raw = localStorage.getItem(`${COACH_LOCAL_QUOTA_PREFIX}${uid}_${dateKey}`);
+    return Math.max(0, Math.min(40, Math.round(Number(raw) || 0)));
+  } catch {
+    return 0;
+  }
+}
+
+export function setLocalCoachQuota(uid: string, count: number, dateKey: string = getLocalDateKey()): void {
+  try {
+    if (typeof localStorage === "undefined" || !uid) return;
+    localStorage.setItem(`${COACH_LOCAL_QUOTA_PREFIX}${uid}_${dateKey}`, String(Math.max(0, Math.min(40, count))));
+  } catch {}
+}
+
+export async function sendCoachChatMessage(params: {
+  uid: string;
+  message: string;
+  history: CoachChatMessageRecord[];
+  userProfile?: Record<string, any> | null;
+  dateKey?: string;
+}): Promise<{
+  ok: boolean;
+  reply?: string;
+  used?: number;
+  remaining?: number;
+  limit?: number;
+  limitReached?: boolean;
+  premiumRequired?: boolean;
+  error?: string;
+}> {
+  const dateKey = params.dateKey || getLocalDateKey();
+  try {
+    const res = await fetchWithFirebaseAuth("/api/coach/chat", {
+      method: "POST",
+      body: JSON.stringify({
+        message: params.message,
+        history: params.history.slice(-8),
+        userProfile: params.userProfile || undefined,
+        dateKey
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (typeof data?.used === "number") {
+      setLocalCoachQuota(params.uid, data.used, dateKey);
+    }
+    if (res.status === 403 && data?.premiumRequired) {
+      return { ok: false, premiumRequired: true, error: data?.error || "Premium subscription required." };
+    }
+    if (res.status === 429 || data?.limitReached) {
+      setLocalCoachQuota(params.uid, 40, dateKey);
+      return {
+        ok: false,
+        limitReached: true,
+        used: 40,
+        remaining: 0,
+        limit: 40,
+        error: data?.error || "Daily AI coach limit reached (40/40 messages)."
+      };
+    }
+    if (!res.ok || !data?.reply) {
+      return { ok: false, error: data?.error || "Coach response failed. Tap Retry." };
+    }
+    return {
+      ok: true,
+      reply: String(data.reply),
+      used: Number(data.used ?? 1),
+      remaining: Number(data.remaining ?? 39),
+      limit: Number(data.limit ?? 40)
+    };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || "Connection lost. Tap Retry." };
+  }
 }

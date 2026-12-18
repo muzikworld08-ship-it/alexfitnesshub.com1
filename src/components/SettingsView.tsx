@@ -1,14 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   AtSign,
   Bell,
   Camera,
   Check,
+  ExternalLink,
   Flame,
   Globe,
   Mail,
+  MapPin,
+  Navigation,
   Palette,
+  RefreshCw,
   RotateCcw,
   Scale,
   ShieldCheck,
@@ -47,6 +52,15 @@ import {
   setStoredTimeZone
 } from "../utils/timezone";
 import { formatRemainingTime } from "../utils/programWaitManager";
+import {
+  checkLocationPermissionStatus,
+  isEmbeddedIframe,
+  openNativeLocationSettings,
+  subscribeLocationPermissionChange,
+  type LocationPermissionState
+} from "../platform/nativeLocation";
+import { isCapacitorNative } from "../platform/apiClient";
+import { Geolocation } from "@capacitor/geolocation";
 
 interface SettingsViewProps {
   setView: (view: string) => void;
@@ -88,10 +102,155 @@ export default function SettingsView({ setView }: SettingsViewProps) {
   const [savingTimeZone, setSavingTimeZone] = useState(false);
   const [clockNow, setClockNow] = useState<number>(() => Date.now());
 
+  // Location Check diagnostic state
+  const [locPermState, setLocPermState] = useState<LocationPermissionState>("prompt");
+  const [locIframeBlocked, setLocIframeBlocked] = useState<boolean>(false);
+  const [locTesting, setLocTesting] = useState<boolean>(false);
+  const [locTestResult, setLocTestResult] = useState<{
+    status: "ok" | "denied" | "unavailable" | "timeout";
+    message: string;
+    accuracyM?: number;
+    coordsLabel?: string;
+    checkedAt?: string;
+  } | null>(null);
+
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void checkLocationPermissionStatus().then((res) => {
+      if (!active) return;
+      setLocPermState(res.state);
+      setLocIframeBlocked(Boolean(res.isIframeBlocked));
+    });
+    const unsub = subscribeLocationPermissionChange((next) => {
+      if (!active) return;
+      setLocPermState(next);
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
+  const handleTestGps = async () => {
+    if (locTesting) return;
+    setLocTesting(true);
+    setLocTestResult(null);
+
+    if (isCapacitorNative()) {
+      try {
+        const perm = await Geolocation.checkPermissions();
+        if (perm.location !== "granted" && perm.coarseLocation !== "granted") {
+          const req = await Geolocation.requestPermissions({
+            permissions: ["location", "coarseLocation"]
+          });
+          if (req.location !== "granted" && req.coarseLocation !== "granted") {
+            setLocPermState("denied");
+            setLocTestResult({
+              status: "denied",
+              message: "Location permission denied. Open App Settings to allow Location."
+            });
+            setLocTesting(false);
+            return;
+          }
+        }
+        const pos = await Geolocation.getCurrentPosition({
+          enableHighAccuracy: true,
+          timeout: 15000
+        });
+        setLocPermState("granted");
+        setLocTestResult({
+          status: "ok",
+          message: "GPS fix acquired.",
+          accuracyM: Math.round(pos.coords.accuracy || 0),
+          coordsLabel: `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`,
+          checkedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        });
+      } catch (err: any) {
+        const msg = String(err?.message || "").toLowerCase();
+        if (msg.includes("denied") || msg.includes("permission")) {
+          setLocPermState("denied");
+          setLocTestResult({
+            status: "denied",
+            message: "Location permission denied on device."
+          });
+        } else if (msg.includes("timeout")) {
+          setLocPermState("timeout");
+          setLocTestResult({
+            status: "timeout",
+            message: "GPS fix timed out (15s). Move outdoors or near a window and try again."
+          });
+        } else {
+          setLocPermState("unavailable");
+          setLocTestResult({
+            status: "unavailable",
+            message: err?.message || "Device location (GPS) is turned off or unavailable."
+          });
+        }
+      } finally {
+        setLocTesting(false);
+      }
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocPermState("unavailable");
+      setLocTestResult({
+        status: "unavailable",
+        message: "Geolocation is not supported in this browser."
+      });
+      setLocTesting(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocPermState("granted");
+        setLocTestResult({
+          status: "ok",
+          message: "GPS fix acquired.",
+          accuracyM: Math.round(pos.coords.accuracy || 0),
+          coordsLabel: `${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`,
+          checkedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        });
+        setLocTesting(false);
+      },
+      (err) => {
+        if (err.code === 1) {
+          setLocPermState("denied");
+          setLocTestResult({
+            status: "denied",
+            message: isEmbeddedIframe()
+              ? "Location permission blocked inside this embedded frame. Open in a new tab or allow Location for this site."
+              : "Location permission blocked in browser settings."
+          });
+        } else if (err.code === 2) {
+          setLocPermState("unavailable");
+          setLocTestResult({
+            status: "unavailable",
+            message: "Device location (GPS) is turned off or unavailable."
+          });
+        } else {
+          // Never mark timeout (code 3) as granted
+          setLocPermState("timeout");
+          setLocTestResult({
+            status: "timeout",
+            message: "GPS lock timed out (15s). Step toward clear sky and tap Test GPS again."
+          });
+        }
+        setLocTesting(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+      }
+    );
+  };
 
   useEffect(() => {
     setUsernameDraft(user?.username || "");
@@ -687,6 +846,168 @@ export default function SettingsView({ setView }: SettingsViewProps) {
                   <option value={selectedTimeZone}>{selectedTimeZone}</option>
                 )}
             </select>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2C: Location Check & GPS Diagnostics */}
+      <section
+        aria-labelledby="settings-location-heading"
+        className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
+              <MapPin className="w-5 h-5" />
+            </div>
+            <div>
+              <h2
+                id="settings-location-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+              >
+                Location Check (Cardio GPS)
+              </h2>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                Verify browser, HTTPS, and device GPS readiness before starting outdoor routes.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={locTesting}
+            onClick={() => void handleTestGps()}
+            className="min-h-[42px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {locTesting ? (
+              <>
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <span>Testing GPS...</span>
+              </>
+            ) : (
+              <>
+                <Navigation className="w-3.5 h-3.5" />
+                <span>Test GPS</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
+            <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
+              Permission State
+            </div>
+            <div
+              className={`text-xs font-black uppercase mt-1 ${
+                locPermState === "granted"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : locPermState === "denied" || locPermState === "unavailable"
+                    ? "text-[#E10600]"
+                    : "text-amber-600 dark:text-[#D4AF37]"
+              }`}
+            >
+              {locPermState === "granted"
+                ? "Granted"
+                : locPermState === "denied"
+                  ? "Blocked / Denied"
+                  : locPermState === "unavailable"
+                    ? "GPS Unavailable / Off"
+                    : locPermState === "timeout"
+                      ? "Timed Out (Retry)"
+                      : "Prompt Required"}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
+            <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
+              Secure Context
+            </div>
+            <div
+              className={`text-xs font-black uppercase mt-1 ${
+                typeof window !== "undefined" && window.isSecureContext
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-[#E10600]"
+              }`}
+            >
+              {typeof window !== "undefined" && window.isSecureContext
+                ? "HTTPS / Secure"
+                : "Insecure (HTTPS needed)"}
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
+            <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
+              Frame Context
+            </div>
+            <div className="text-xs font-black uppercase mt-1 text-[#171717] dark:text-white">
+              {isEmbeddedIframe() ? "Embedded Preview" : "Standalone Tab"}
+            </div>
+          </div>
+        </div>
+
+        {(isEmbeddedIframe() || locIframeBlocked) && typeof window !== "undefined" && (
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="text-xs text-[#171717] dark:text-amber-100">
+              Embedded previews often block browser GPS prompts. Open in a full browser tab for reliable GPS testing.
+            </div>
+            <a
+              href={window.location.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white text-black border border-black/15 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0"
+            >
+              <span>Open in a new tab</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        )}
+
+        {isCapacitorNative() && locPermState === "denied" && (
+          <button
+            type="button"
+            onClick={() => void openNativeLocationSettings()}
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-white text-black text-xs font-black uppercase tracking-wider cursor-pointer"
+          >
+            Open App Settings
+          </button>
+        )}
+
+        {locTestResult && (
+          <div
+            className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
+              locTestResult.status === "ok"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                : locTestResult.status === "timeout"
+                  ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-200"
+                  : "bg-red-500/10 border-red-500/30 text-[#E10600] dark:text-red-300"
+            }`}
+          >
+            <div className="font-bold flex items-center gap-1.5">
+              {locTestResult.status === "ok" ? (
+                <Check className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+              )}
+              <span>{locTestResult.message}</span>
+            </div>
+            {locTestResult.status === "ok" && (
+              <div className="font-mono text-[11px] opacity-90">
+                Accuracy: ±{locTestResult.accuracyM}m · Coords: {locTestResult.coordsLabel} · Checked {locTestResult.checkedAt}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] p-3.5 space-y-1.5 text-[11px] text-[#555555] dark:text-neutral-300">
+          <div>
+            <strong className="text-[#171717] dark:text-white">Android Chrome:</strong> Tap the tune/lock icon in the address bar → Permissions → Location → Allow.
+          </div>
+          <div>
+            <strong className="text-[#171717] dark:text-white">iPhone Safari:</strong> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using the App.
+          </div>
+          <div>
+            <strong className="text-[#171717] dark:text-white">Installed App (APK / IPA):</strong> Phone Settings → Apps → ALEXFITNESSHUB → Permissions → Location → Allow all the time / While using.
           </div>
         </div>
       </section>

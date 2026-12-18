@@ -1001,6 +1001,22 @@
     "users/{userId}/calibrationGoals/{goalId}": {
       "schema": "CalibrationGoals",
       "description": "Per-user hydration and sleep calibration goal subcollection."
+    },
+    "users/{userId}/coach_messages/{messageId}": {
+      "schema": "GenericStateDocument",
+      "description": "Persisted 24/7 AI Nutrition & Fitness Coach conversation messages per user."
+    },
+    "users/{userId}/meal_plans/{dateKey}": {
+      "schema": "GenericStateDocument",
+      "description": "Cached daily personalized country & budget meal plan per user."
+    },
+    "users/{userId}/coach_usage/{dateKey}": {
+      "schema": "GenericStateDocument",
+      "description": "Daily AI coach usage counter enforcing 40 messages/user/day limit."
+    },
+    "nutrition_challenges/{challengeId}": {
+      "schema": "GenericStateDocument",
+      "description": "Starter and admin-managed nutrition habit challenges."
     }
   }
 }

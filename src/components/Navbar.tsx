@@ -152,6 +152,8 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
       "hybrid_warrior_180",
       "hybrid-warrior",
       "custom-program",
+      "free-workout",
+      "nutrition",
       "lifestyle-academy",
       "daily-plan",
       "workout-engine",
@@ -254,6 +256,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   // Canonical grouped menu items (keeps Challenges shortcut in MENU sheet per section 4.5)
   const drawerMenuItems: DrawerMenuItem[] = useMemo(() => [
     // 1. Workout Library & Programs
+    { id: "free-workout", label: "Free Foundation Workout", desc: "3 full bodyweight sessions included free", icon: Dumbbell, category: "workout-library", isHighlight: true },
     { id: "challenges", label: "Challenges Hub", desc: "90-Day Immortal, 180-Day Home & active challenges", icon: Trophy, category: "workout-library", isHighlight: true },
     { id: "library", label: "Workout Library & Drills", desc: "Full exercise directory with kinetic specs", icon: Activity, category: "workout-library" },
     { id: "lifestyle-academy", label: "Programs & Academy", desc: "Structured fitness courses, posture & daily habits", icon: BookOpen, category: "workout-library" },
@@ -271,7 +274,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     { id: "cardio", label: "Cardio Center & GPS Tracker", desc: "Live GPS routes, pace zones, personal records & sharing", icon: Footprints, category: "cardio-daily" },
     { id: "daily-plan", label: "My Daily Plan", desc: "Personalized daily schedule & drills", icon: Calendar, category: "cardio-daily" },
     { id: "nutrition", label: "Nutrition & Meal Matrix", desc: "Macro calibrator & localized diet plans", icon: Heart, category: "cardio-daily" },
-    { id: "coach", label: "AI Fitness Coach", desc: "Personalized Gemini AI consultations", icon: Sparkles, category: "cardio-daily" },
+    { id: "coach", label: "24/7 AI Nutrition & Fitness Coach", desc: "Personalized AI meal, allergy & workout advice", icon: Sparkles, category: "cardio-daily" },
 
     // 5. Community and Transformation
     { id: "home", label: "Home Page", desc: "Personalized dashboard & platform overview", icon: Home, category: "community-stories" },
@@ -326,6 +329,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
 
   const SHORT_TILE_LABELS: Record<string, string> = useMemo(
     () => ({
+      "free-workout": "Free Workout",
       challenges: "Challenges",
       library: "Workouts",
       "lifestyle-academy": "Programs",
@@ -671,16 +675,12 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                 <button
                   type="button"
                   onClick={() => {
-                    if (!hasPaidAccess(user)) {
-                      redirectToUpgradePricing("Guided Workouts & Challenges", handleCustomNav);
-                      return;
-                    }
-                    handleCustomNav("challenges");
+                    handleCustomNav(hasPaidAccess(user) ? "challenges" : "free-workout");
                   }}
                   className="flex-1 min-h-[44px] rounded-xl afh-btn-red-glow text-xs font-bold uppercase tracking-wider text-white cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Trophy className="w-3.5 h-3.5" />
-                  <span>Start Workout</span>
+                  <span>{hasPaidAccess(user) ? "Start Workout" : "Free Workout"}</span>
                 </button>
               </div>
             </motion.div>

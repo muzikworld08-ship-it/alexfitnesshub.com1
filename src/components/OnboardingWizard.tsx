@@ -43,6 +43,7 @@ import {
   type NutritionPaceKey
 } from "../utils/nutritionTargets";
 import { normalizeUsername, sanitizeUsernameInput, validateUsername } from "../utils/username";
+import { getPostOnboardingDestination } from "../utils/accessControl";
 
 type UnitSystem = "metric" | "imperial";
 type AgeInputMode = "age" | "dob";
@@ -169,9 +170,102 @@ const DIETARY_OPTIONS = [
   "Vegan"
 ];
 
+const COUNTRY_CURRENCY_OPTIONS: Array<{ country: string; currency: string }> = [
+  { country: "Nigeria", currency: "NGN" },
+  { country: "Ghana", currency: "GHS" },
+  { country: "Kenya", currency: "KES" },
+  { country: "South Africa", currency: "ZAR" },
+  { country: "United Kingdom", currency: "GBP" },
+  { country: "United States", currency: "USD" },
+  { country: "Canada", currency: "CAD" },
+  { country: "European Union", currency: "EUR" },
+  { country: "India", currency: "INR" }
+];
+
+const CRAVING_OPTIONS = [
+  "Sweet drinks",
+  "Pastries & snacks",
+  "Fried foods",
+  "Late-night eating",
+  "Soda / juice"
+];
+
+export interface OnboardingDraftState {
+  step: number;
+  username?: string;
+  gender?: "" | "Male" | "Female" | "Non-Binary";
+  ageMode?: AgeInputMode;
+  ageInput?: string;
+  dobInput?: string;
+  unitSystem?: UnitSystem;
+  heightCmInput?: string;
+  heightFtInput?: string;
+  heightInInput?: string;
+  weightInput?: string;
+  targetWeightInput?: string;
+  activityLevel?: ActivityLevelKey | "";
+  availableDays?: number | null;
+  workoutExperience?: string;
+  trainingLocation?: "Home" | "Gym" | "";
+  availableEquipment?: string;
+  cardioPreference?: CardioPreference | "";
+  healthRestrictions?: string;
+  stapleFoods?: string[];
+  dietaryPreference?: string;
+  mealsPerDay?: number | null;
+  foodAllergies?: string;
+  foodDislikes?: string;
+  country?: string;
+  currency?: string;
+  foodBudget?: string;
+  cookingTimeMin?: number | null;
+  cravings?: string[];
+  achievementId?: AchievementOptionId | "";
+  pace?: "slow" | "steady" | "fast" | "";
+  updatedAt?: string;
+}
+
+export function getOnboardingDraftKey(uid?: string | null): string {
+  return `afh_onboarding_draft_${uid || "guest"}`;
+}
+
+export function loadOnboardingDraft(uid?: string | null): OnboardingDraftState | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(getOnboardingDraftKey(uid));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed as OnboardingDraftState;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOnboardingDraft(uid: string | null | undefined, draft: OnboardingDraftState): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(
+      getOnboardingDraftKey(uid),
+      JSON.stringify({ ...draft, updatedAt: new Date().toISOString() })
+    );
+  } catch {}
+}
+
+export function clearOnboardingDraft(uid?: string | null): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.removeItem(getOnboardingDraftKey(uid));
+  } catch {}
+}
+
 export default function OnboardingWizard() {
   const { user, completeOnboarding, replaceView } = useApp();
-  const [step, setStep] = useState(1);
+  const initialDraft = useMemo(() => loadOnboardingDraft(user?.uid), [user?.uid]);
+  const [step, setStep] = useState<number>(() => {
+    const s = Number(initialDraft?.step);
+    return Number.isFinite(s) && s >= 1 && s <= 5 ? s : 1;
+  });
   const totalSteps = 5;
 
   useEffect(() => {
@@ -186,46 +280,164 @@ export default function OnboardingWizard() {
   const [avatarError, setAvatarError] = useState("");
 
   const [username, setUsername] = useState<string>(() =>
-    user?.username ? sanitizeUsernameInput(user.username) : ""
+    initialDraft?.username
+      ? sanitizeUsernameInput(initialDraft.username)
+      : user?.username
+        ? sanitizeUsernameInput(user.username)
+        : ""
   );
   const [usernameStatus, setUsernameStatus] = useState<
     "idle" | "checking" | "available" | "taken" | "invalid"
   >(() => (user?.username && !validateUsername(user.username) ? "available" : "idle"));
   const [usernameMessage, setUsernameMessage] = useState<string>("");
-  const [gender, setGender] = useState<"" | "Male" | "Female" | "Non-Binary">("");
-  const [ageMode, setAgeMode] = useState<AgeInputMode>("age");
-  const [ageInput, setAgeInput] = useState<string>("");
-  const [dobInput, setDobInput] = useState<string>("");
+  const [gender, setGender] = useState<"" | "Male" | "Female" | "Non-Binary">(
+    () => initialDraft?.gender || ""
+  );
+  const [ageMode, setAgeMode] = useState<AgeInputMode>(() => initialDraft?.ageMode || "age");
+  const [ageInput, setAgeInput] = useState<string>(() => initialDraft?.ageInput || "");
+  const [dobInput, setDobInput] = useState<string>(() => initialDraft?.dobInput || "");
 
-  // Page 2 (Body): Metric/imperial measurements (zero pre-filled numbers)
-  const [unitSystem, setUnitSystem] = useState<UnitSystem>("metric");
-  const [heightCmInput, setHeightCmInput] = useState<string>("");
-  const [heightFtInput, setHeightFtInput] = useState<string>("");
-  const [heightInInput, setHeightInInput] = useState<string>("");
-  const [weightInput, setWeightInput] = useState<string>("");
-  const [targetWeightInput, setTargetWeightInput] = useState<string>("");
+  // Page 2 (Body): Metric/imperial measurements (zero pre-filled numbers unless resumed from user draft)
+  const [unitSystem, setUnitSystem] = useState<UnitSystem>(() => initialDraft?.unitSystem || "metric");
+  const [heightCmInput, setHeightCmInput] = useState<string>(() => initialDraft?.heightCmInput || "");
+  const [heightFtInput, setHeightFtInput] = useState<string>(() => initialDraft?.heightFtInput || "");
+  const [heightInInput, setHeightInInput] = useState<string>(() => initialDraft?.heightInInput || "");
+  const [weightInput, setWeightInput] = useState<string>(() => initialDraft?.weightInput || "");
+  const [targetWeightInput, setTargetWeightInput] = useState<string>(() => initialDraft?.targetWeightInput || "");
 
   // Page 3 (Activity and training): Activity level, workouts/week, experience, location, cardio pref
-  const [activityLevel, setActivityLevel] = useState<ActivityLevelKey | "">("");
-  const [availableDays, setAvailableDays] = useState<number | null>(null);
-  const [workoutExperience, setWorkoutExperience] = useState<string>("");
-  const [trainingLocation, setTrainingLocation] = useState<"Home" | "Gym" | "">("");
-  const [availableEquipment, setAvailableEquipment] = useState<string>("");
-  const [cardioPreference, setCardioPreference] = useState<CardioPreference | "">("");
-  const [healthRestrictions, setHealthRestrictions] = useState<string>("");
+  const [activityLevel, setActivityLevel] = useState<ActivityLevelKey | "">(
+    () => initialDraft?.activityLevel || ""
+  );
+  const [availableDays, setAvailableDays] = useState<number | null>(
+    () => initialDraft?.availableDays ?? null
+  );
+  const [workoutExperience, setWorkoutExperience] = useState<string>(
+    () => initialDraft?.workoutExperience || ""
+  );
+  const [trainingLocation, setTrainingLocation] = useState<"Home" | "Gym" | "">(
+    () => initialDraft?.trainingLocation || ""
+  );
+  const [availableEquipment, setAvailableEquipment] = useState<string>(
+    () => initialDraft?.availableEquipment || ""
+  );
+  const [cardioPreference, setCardioPreference] = useState<CardioPreference | "">(
+    () => initialDraft?.cardioPreference || ""
+  );
+  const [healthRestrictions, setHealthRestrictions] = useState<string>(
+    () => initialDraft?.healthRestrictions || ""
+  );
 
-  // Page 4 (Food): Natural foods, diet preference, meals per day, allergies
-  const [stapleFoods, setStapleFoods] = useState<string[]>([]);
-  const [dietaryPreference, setDietaryPreference] = useState<string>("");
-  const [mealsPerDay, setMealsPerDay] = useState<number | null>(null);
-  const [foodAllergies, setFoodAllergies] = useState<string>("");
+  // Page 4 (Food): Natural foods, diet preference, meals per day, allergies, country, currency, budget, dislikes, cooking time, cravings
+  const [stapleFoods, setStapleFoods] = useState<string[]>(() => initialDraft?.stapleFoods || []);
+  const [dietaryPreference, setDietaryPreference] = useState<string>(
+    () => initialDraft?.dietaryPreference || ""
+  );
+  const [mealsPerDay, setMealsPerDay] = useState<number | null>(() => initialDraft?.mealsPerDay ?? null);
+  const [foodAllergies, setFoodAllergies] = useState<string>(() => initialDraft?.foodAllergies || "");
+  const [foodDislikes, setFoodDislikes] = useState<string>(
+    () => initialDraft?.foodDislikes || user?.foodDislikes || ""
+  );
+  const [country, setCountry] = useState<string>(
+    () => initialDraft?.country || user?.country || "Nigeria"
+  );
+  const [currency, setCurrency] = useState<string>(
+    () => initialDraft?.currency || user?.currency || "NGN"
+  );
+  const [foodBudget, setFoodBudget] = useState<string>(
+    () => initialDraft?.foodBudget || user?.foodBudget || ""
+  );
+  const [cookingTimeMin, setCookingTimeMin] = useState<number | null>(
+    () => initialDraft?.cookingTimeMin ?? user?.cookingTimeMin ?? 30
+  );
+  const [cravings, setCravings] = useState<string[]>(
+    () => initialDraft?.cravings || user?.cravings || []
+  );
 
   // Page 5 (Goals and result): Achievement goal, pace, live target summary, calculation toggle
-  const [achievementId, setAchievementId] = useState<AchievementOptionId | "">("");
-  const [pace, setPace] = useState<"slow" | "steady" | "fast" | "">("");
+  const [achievementId, setAchievementId] = useState<AchievementOptionId | "">(
+    () => initialDraft?.achievementId || ""
+  );
+  const [pace, setPace] = useState<"slow" | "steady" | "fast" | "">(() => initialDraft?.pace || "");
   const [showEquation, setShowEquation] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string>("");
+
+  const toggleCraving = (craving: string) => {
+    setCravings((prev) =>
+      prev.includes(craving) ? prev.filter((item) => item !== craving) : [...prev, craving]
+    );
+  };
+
+  // Persist onboarding draft per UID whenever user progresses or edits fields
+  useEffect(() => {
+    saveOnboardingDraft(user?.uid, {
+      step,
+      username,
+      gender,
+      ageMode,
+      ageInput,
+      dobInput,
+      unitSystem,
+      heightCmInput,
+      heightFtInput,
+      heightInInput,
+      weightInput,
+      targetWeightInput,
+      activityLevel,
+      availableDays,
+      workoutExperience,
+      trainingLocation,
+      availableEquipment,
+      cardioPreference,
+      healthRestrictions,
+      stapleFoods,
+      dietaryPreference,
+      mealsPerDay,
+      foodAllergies,
+      foodDislikes,
+      country,
+      currency,
+      foodBudget,
+      cookingTimeMin,
+      cravings,
+      achievementId,
+      pace
+    });
+  }, [
+    user?.uid,
+    step,
+    username,
+    gender,
+    ageMode,
+    ageInput,
+    dobInput,
+    unitSystem,
+    heightCmInput,
+    heightFtInput,
+    heightInInput,
+    weightInput,
+    targetWeightInput,
+    activityLevel,
+    availableDays,
+    workoutExperience,
+    trainingLocation,
+    availableEquipment,
+    cardioPreference,
+    healthRestrictions,
+    stapleFoods,
+    dietaryPreference,
+    mealsPerDay,
+    foodAllergies,
+    foodDislikes,
+    country,
+    currency,
+    foodBudget,
+    cookingTimeMin,
+    cravings,
+    achievementId,
+    pace
+  ]);
 
   const handleAvatarFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -567,12 +779,20 @@ export default function OnboardingWizard() {
         healthRestrictions: healthRestrictions.trim() || "None",
         dietaryPreference,
         foodAllergies: foodAllergies.trim() || "None",
+        foodDislikes: foodDislikes.trim() || undefined,
+        country: country.trim() || "Nigeria",
+        countryRegion: country.trim() || "Nigeria",
+        currency: currency.trim() || "NGN",
+        foodBudget: foodBudget.trim() || undefined,
+        cookingTimeMin: cookingTimeMin ?? 30,
+        cravings,
         timeZone: detectedTimeZone,
         onboardingCompleted: true,
         onboarded: true,
         nutritionProfile: calculatedTargets
       });
-      replaceView("challenges");
+      clearOnboardingDraft(user?.uid);
+      replaceView(getPostOnboardingDestination(user));
     } catch (err: unknown) {
       const msg =
         err instanceof Error && err.message
@@ -1228,6 +1448,99 @@ export default function OnboardingWizard() {
                   placeholder="Optional — e.g. peanuts, shellfish, dairy"
                   className="w-full min-h-[42px] px-3.5 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
                 />
+              </div>
+
+              {/* Country, Currency, Budget & Dislikes */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                    Country
+                  </label>
+                  <select
+                    value={country}
+                    onChange={(e) => {
+                      const nextCountry = e.target.value;
+                      setCountry(nextCountry);
+                      const matched = COUNTRY_CURRENCY_OPTIONS.find((c) => c.country === nextCountry);
+                      if (matched) setCurrency(matched.currency);
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  >
+                    {COUNTRY_CURRENCY_OPTIONS.map((c) => (
+                      <option key={c.country} value={c.country}>
+                        {c.country} ({c.currency})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                    Food Budget (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={foodBudget}
+                    onChange={(e) => setFoodBudget(e.target.value)}
+                    placeholder={`e.g. 5000 ${currency}/day`}
+                    className="w-full min-h-[40px] px-3 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                    Cooking Time
+                  </label>
+                  <select
+                    value={String(cookingTimeMin ?? 30)}
+                    onChange={(e) => setCookingTimeMin(Number(e.target.value) || 30)}
+                    className="w-full min-h-[40px] px-3 rounded-xl text-xs font-bold bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  >
+                    <option value="15">Quick (15 mins)</option>
+                    <option value="30">Moderate (30 mins)</option>
+                    <option value="45">Full Prep (45 mins)</option>
+                    <option value="60">Batch Cook (60 mins)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                    Foods You Dislike (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={foodDislikes}
+                    onChange={(e) => setFoodDislikes(e.target.value)}
+                    placeholder="e.g. liver, mushrooms, okra"
+                    className="w-full min-h-[40px] px-3 rounded-xl text-xs bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 focus:border-[#E53935] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black text-[#555555] dark:text-neutral-400 uppercase tracking-wider mb-1">
+                    Cravings to Tackle (Optional)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CRAVING_OPTIONS.map((item) => {
+                      const picked = cravings.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => toggleCraving(item)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                            picked
+                              ? "bg-[#E53935] text-white border-[#E53935]"
+                              : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#444] dark:text-neutral-300 border-[#D4D4D4] dark:border-neutral-800"
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </div>
           )}

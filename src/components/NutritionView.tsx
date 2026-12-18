@@ -16,6 +16,8 @@ import {
   Flame,
   Home,
   Image as ImageIcon,
+  Leaf,
+  MessageCircle,
   Pencil,
   Plus,
   PlusCircle,
@@ -39,7 +41,14 @@ import type { NutritionGoalKey, NutritionProfile } from "../types";
 import { recalculateNutritionProfileForUser } from "../utils/nutritionCalculator";
 import { calculateNutritionTargets } from "../utils/nutritionTargets";
 import { setCameraActive } from "../utils/workoutFocusSignal";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
+import { triggerAppBack } from "../utils/backNavigation";
 import AppPageHeader from "./AppPageHeader";
+import PremiumPaywall from "./PremiumPaywall";
+import TodayMealPlanSection from "./nutrition/TodayMealPlanSection";
+import NutritionGuideTab from "./nutrition/NutritionGuideTab";
+import SugarTrackerTab from "./nutrition/SugarTrackerTab";
+import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
 import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
 import {
   addDaysToDateKey,
@@ -70,7 +79,7 @@ interface SeedMeal {
   ingredients: string[];
 }
 
-type NutritionSubTab = "home" | "diary" | "charts";
+type NutritionSubTab = "home" | "diary" | "charts" | "guide" | "sugar" | "coach";
 
 const MEAL_SLOTS: MealSlot[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -212,12 +221,13 @@ export default function NutritionView() {
   const [exerciseCaloriesInput, setExerciseCaloriesInput] = useState("250");
   const [exerciseDurationInput, setExerciseDurationInput] = useState("30");
   const [exerciseNotesInput, setExerciseNotesInput] = useState("");
-  const [weightKgInput, setWeightKgInput] = useState(() => String(user?.weight || 75));
+  const [weightKgInput, setWeightKgInput] = useState(() => (user?.weight ? String(user.weight) : ""));
   const [weightNotesInput, setWeightNotesInput] = useState("");
 
-  // Derived strict targets & active fallback for gauge rendering
+  // Derived strict targets: never fabricate placeholder targets when user biometric profile is incomplete
   const strictTargets = useMemo(() => calculateNutritionTargets(user), [user]);
-  const hasCompleteProfile = strictTargets !== null;
+  const hasCompleteProfile =
+    strictTargets !== null || Boolean(user?.nutritionProfile && user.nutritionProfile.calorieTarget > 0);
 
   const activeProfile: NutritionProfile = useMemo(() => {
     if (user?.nutritionProfile && user.nutritionProfile.calorieTarget > 0) {
@@ -1071,6 +1081,31 @@ export default function NutritionView() {
     showToast(`Logged "${meal.name}" to ${meal.type}`);
   };
 
+  const isPaidMember = hasPaidAccess(user);
+
+  if (!isPaidMember) {
+    return (
+      <PremiumPaywall
+        title="Unlock Premium Nutrition Hub"
+        subtitle="Fuel your training with individualized targets, local budget meals, whole-food guidance, and 24/7 AI coaching."
+        badge="Premium Nutrition & Coaching"
+        benefits={[
+          "Personal calorie and macro targets from your profile",
+          "AI meal plans built from foods in your country and your budget",
+          "A full professional nutrition guide",
+          "A natural foods list (seeds, nuts, fruits, vegetables, tubers, legumes, whole grains)",
+          "Photo food diary & nutrition charts",
+          "Sugar cut/limit tracker",
+          "Nutrition challenges",
+          "24/7 AI nutrition & fitness coach"
+        ]}
+        disclaimer="Educational guidance, not medical advice."
+        onSubscribe={() => redirectToUpgradePricing("Premium Nutrition Hub", setView)}
+        onMaybeLater={() => triggerAppBack()}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#050505] text-white pb-28">
       <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 space-y-4">
@@ -1136,7 +1171,7 @@ export default function NutritionView() {
               </button>
               <button
                 type="button"
-                onClick={() => setView("calculator")}
+                onClick={() => setView("bmiCalculator")}
                 className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold cursor-pointer"
               >
                 Calculator
@@ -1256,16 +1291,31 @@ export default function NutritionView() {
                 </div>
               </div>
 
-              {gaugeSlide === 0 && (
-                <div className="space-y-4">
-                  <SemicircleGauge
-                    value={dayTotals.netCalories}
-                    max={activeProfile.calorieTarget}
-                    color={dayTotals.netCalories > activeProfile.calorieTarget ? "#F43F5E" : "#E10600"}
-                    centerLabel="Remaining"
-                    centerValue={`${dayTotals.remainingCalories}`}
-                    subLabel={`kcal of ${activeProfile.calorieTarget} goal`}
-                  />
+              {!hasCompleteProfile ? (
+                <div className="py-6 text-center space-y-3">
+                  <p className="text-xs font-bold text-white">
+                    Complete your profile to see your daily calorie, macro, and hydration targets.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setView("onboarding")}
+                    className="min-h-[40px] px-5 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    Complete Your Profile
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {gaugeSlide === 0 && (
+                    <div className="space-y-4">
+                      <SemicircleGauge
+                        value={dayTotals.netCalories}
+                        max={activeProfile.calorieTarget}
+                        color={dayTotals.netCalories > activeProfile.calorieTarget ? "#F43F5E" : "#E10600"}
+                        centerLabel="Remaining"
+                        centerValue={`${dayTotals.remainingCalories}`}
+                        subLabel={`kcal of ${activeProfile.calorieTarget} goal`}
+                      />
 
                   <div className="grid grid-cols-4 gap-2 pt-2 border-t border-white/10 text-center">
                     <div className="p-2 rounded-xl bg-white/[0.03]">
@@ -1385,20 +1435,22 @@ export default function NutritionView() {
                 </div>
               )}
 
-              {/* Carousel Dots */}
-              <div className="flex items-center justify-center gap-2 mt-4">
-                {[0, 1, 2].map((idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    aria-label={`Show slide ${idx + 1}`}
-                    onClick={() => setGaugeSlide(idx as 0 | 1 | 2)}
-                    className={`h-2 rounded-full transition-all cursor-pointer ${
-                      gaugeSlide === idx ? "w-6 bg-[#E10600]" : "w-2 bg-white/25 hover:bg-white/40"
-                    }`}
-                  />
-                ))}
-              </div>
+                  {/* Carousel Dots */}
+                  <div className="flex items-center justify-center gap-2 mt-4">
+                    {[0, 1, 2].map((idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        aria-label={`Show slide ${idx + 1}`}
+                        onClick={() => setGaugeSlide(idx as 0 | 1 | 2)}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                          gaugeSlide === idx ? "w-6 bg-[#E10600]" : "w-2 bg-white/25 hover:bg-white/40"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Active Burn & Weight Check-In Strip */}
@@ -1536,6 +1588,17 @@ export default function NutritionView() {
               })}
             </div>
 
+            {/* Personalized Country & Budget Daily Meal Plan */}
+            <TodayMealPlanSection
+              uid={uid}
+              user={user}
+              targets={hasCompleteProfile ? activeProfile : null}
+              dateKey={selectedDate}
+              onUpdateUserProfile={updateProfileDetails}
+              onMealLogged={refreshRangeEntries}
+              onToast={showToast}
+            />
+
             {/* Preserved Legacy Meal Plans & Calculators Entry Card */}
             <div className="bg-[#111116] border border-white/10 rounded-2xl overflow-hidden">
               <button
@@ -1564,24 +1627,30 @@ export default function NutritionView() {
               {showLegacySuite && (
                 <div className="p-4 pt-0 border-t border-white/10 space-y-6">
                   {/* Basal Calibration Metrics */}
-                  <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                      <div className="text-[10px] font-mono text-neutral-400">BMR</div>
-                      <div className="text-base font-black text-white">{activeProfile.bmr} kcal</div>
+                  {hasCompleteProfile ? (
+                    <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                      <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                        <div className="text-[10px] font-mono text-neutral-400">BMR</div>
+                        <div className="text-base font-black text-white">{activeProfile.bmr} kcal</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                        <div className="text-[10px] font-mono text-neutral-400">TDEE</div>
+                        <div className="text-base font-black text-white">{activeProfile.tdee} kcal</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                        <div className="text-[10px] font-mono text-neutral-400">TARGET</div>
+                        <div className="text-base font-black text-emerald-400">{activeProfile.calorieTarget} kcal</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                        <div className="text-[10px] font-mono text-neutral-400">WATER</div>
+                        <div className="text-base font-black text-sky-400">{activeProfile.waterTargetMl} ml</div>
+                      </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                      <div className="text-[10px] font-mono text-neutral-400">TDEE</div>
-                      <div className="text-base font-black text-white">{activeProfile.tdee} kcal</div>
+                  ) : (
+                    <div className="pt-4 text-center text-xs text-neutral-400">
+                      Complete your profile in Setup to unlock BMR, TDEE, and calorie targets.
                     </div>
-                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                      <div className="text-[10px] font-mono text-neutral-400">TARGET</div>
-                      <div className="text-base font-black text-emerald-400">{activeProfile.calorieTarget} kcal</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                      <div className="text-[10px] font-mono text-neutral-400">WATER</div>
-                      <div className="text-base font-black text-sky-400">{activeProfile.waterTargetMl} ml</div>
-                    </div>
-                  </div>
+                  )}
 
                   {/* Preserved AI Food Snap & Calorie Analyzer */}
                   <div className="p-4 rounded-2xl bg-[#16161C] border border-white/10 space-y-3">
@@ -1968,7 +2037,7 @@ export default function NutritionView() {
               <div className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 text-center">
                 <div className="text-[10px] font-mono uppercase text-neutral-400">Daily Goal</div>
                 <div className="text-xl font-black text-emerald-400 mt-1 tabular-nums">
-                  {activeProfile.calorieTarget}
+                  {hasCompleteProfile ? activeProfile.calorieTarget : "—"}
                 </div>
               </div>
             </div>
@@ -2016,16 +2085,18 @@ export default function NutritionView() {
 
               <div className="relative h-56 pt-6 pb-7">
                 {/* Horizontal Goal Line */}
-                <div
-                  className="absolute inset-x-0 border-t border-dashed border-white/35 pointer-events-none flex justify-end"
-                  style={{
-                    bottom: `${28 + Math.min(180, (activeProfile.calorieTarget / weeklyChartData.maxScale) * 180)}px`
-                  }}
-                >
-                  <span className="text-[9px] font-mono text-neutral-300 bg-[#111116] px-1 -mt-2.5">
-                    Goal {activeProfile.calorieTarget}
-                  </span>
-                </div>
+                {hasCompleteProfile && (
+                  <div
+                    className="absolute inset-x-0 border-t border-dashed border-white/35 pointer-events-none flex justify-end"
+                    style={{
+                      bottom: `${28 + Math.min(180, (activeProfile.calorieTarget / weeklyChartData.maxScale) * 180)}px`
+                    }}
+                  >
+                    <span className="text-[9px] font-mono text-neutral-300 bg-[#111116] px-1 -mt-2.5">
+                      Goal {activeProfile.calorieTarget}
+                    </span>
+                  </div>
+                )}
 
                 <div className="h-full grid grid-cols-8 gap-2 items-end">
                   {[
@@ -2083,59 +2154,89 @@ export default function NutritionView() {
             </div>
           </div>
         )}
+
+        {/* ======================= TAB 4: GUIDE (PILLARS + NATURAL FOODS + CHALLENGES) ======================= */}
+        {subTab === "guide" && (
+          <NutritionGuideTab
+            uid={uid}
+            entries={rangeEntries}
+            joinedChallengeIds={user?.nutritionChallengesJoined || []}
+            onToggleJoinChallenge={async (chId) => {
+              const current = user?.nutritionChallengesJoined || [];
+              const next = current.includes(chId)
+                ? current.filter((id) => id !== chId)
+                : [...current, chId];
+              await updateProfileDetails({ nutritionChallengesJoined: next }).catch(() => {});
+            }}
+            onFoodLogged={refreshRangeEntries}
+            onToast={showToast}
+          />
+        )}
+
+        {/* ======================= TAB 5: SUGAR TRACKER ======================= */}
+        {subTab === "sugar" && (
+          <SugarTrackerTab
+            uid={uid}
+            user={user}
+            entries={rangeEntries}
+            onUpdateUserProfile={updateProfileDetails}
+            onEntriesChanged={refreshRangeEntries}
+            onToast={showToast}
+          />
+        )}
+
+        {/* ======================= TAB 6: 24/7 AI COACH ======================= */}
+        {subTab === "coach" && (
+          <AiCoachChatPanel
+            uid={uid}
+            user={user}
+            onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+          />
+        )}
       </div>
 
-      {/* ======================= NUTRITION OWN BOTTOM BAR ======================= */}
+      {/* Floating Quick-Log + Button Positioned Cleanly Above Bottom Nav */}
+      <button
+        type="button"
+        onClick={() => setShowAddMenu(true)}
+        aria-label="Add nutrition log"
+        className="fixed right-4 bottom-20 z-40 w-13 h-13 rounded-full bg-[#E10600] hover:bg-red-600 text-white shadow-[0_8px_24px_rgba(225,6,0,0.5)] border-2 border-white/20 flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+      >
+        <Plus className="w-6 h-6" />
+      </button>
+
+      {/* ======================= NUTRITION 6-TAB BOTTOM BAR ======================= */}
       <nav
         aria-label="Nutrition Navigation"
         className="fixed inset-x-0 bottom-0 z-40 bg-[#0A0A0D]/95 backdrop-blur-xl border-t border-white/10"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        <div className="max-w-lg mx-auto h-[64px] px-4 grid grid-cols-4 items-center">
-          <button
-            type="button"
-            onClick={() => setSubTab("home")}
-            className={`min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-              subTab === "home" ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
-            }`}
-          >
-            <Home className="w-5 h-5" />
-            <span className="text-[10px] font-bold">Home</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSubTab("diary")}
-            className={`min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-              subTab === "diary" ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
-            }`}
-          >
-            <BookOpen className="w-5 h-5" />
-            <span className="text-[10px] font-bold">Diary</span>
-          </button>
-
-          {/* Raised Center Crimson + Button */}
-          <div className="flex items-center justify-center">
-            <button
-              type="button"
-              onClick={() => setShowAddMenu(true)}
-              aria-label="Add nutrition log"
-              className="-mt-6 w-14 h-14 rounded-full bg-[#E10600] hover:bg-red-600 text-white shadow-[0_8px_24px_rgba(225,6,0,0.5)] border-4 border-[#050505] flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
-            >
-              <Plus className="w-7 h-7" />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setSubTab("charts")}
-            className={`min-h-[48px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-              subTab === "charts" ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
-            }`}
-          >
-            <BarChart3 className="w-5 h-5" />
-            <span className="text-[10px] font-bold">Charts</span>
-          </button>
+        <div className="max-w-lg mx-auto h-[62px] px-1 grid grid-cols-6 items-center">
+          {(
+            [
+              { key: "home", label: "Today", Icon: Home },
+              { key: "diary", label: "Diary", Icon: BookOpen },
+              { key: "charts", label: "Charts", Icon: BarChart3 },
+              { key: "guide", label: "Guide", Icon: Leaf },
+              { key: "sugar", label: "Sugar", Icon: Sparkles },
+              { key: "coach", label: "Coach", Icon: MessageCircle }
+            ] as const
+          ).map(({ key, label, Icon }) => {
+            const active = subTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSubTab(key)}
+                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                  active ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span className="text-[10px] font-bold leading-tight">{label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 
@@ -2781,9 +2882,12 @@ export default function NutritionView() {
                 <input
                   type="number"
                   step="0.1"
-                  value={editingEntry.weightKg ?? 75}
+                  value={editingEntry.weightKg ?? ""}
                   onChange={(e) =>
-                    setEditingEntry({ ...editingEntry, weightKg: Number(e.target.value) || 75 })
+                    setEditingEntry({
+                      ...editingEntry,
+                      weightKg: e.target.value ? Number(e.target.value) : undefined
+                    })
                   }
                   className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
                 />

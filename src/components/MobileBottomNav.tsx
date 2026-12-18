@@ -85,6 +85,7 @@ const WORKOUT_VIEWS = new Set([
   "hybrid_warrior_180",
   "hybrid-warrior",
   "custom-program",
+  "free-workout",
   "lifestyle-academy",
   "daily-plan"
 ]);
