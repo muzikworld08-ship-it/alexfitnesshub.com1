@@ -18,7 +18,8 @@ import {
   formatDurationClock,
   formatPace,
   generateActivityIntelligence,
-  getActivityConfig
+  getActivityConfig,
+  redactRouteEndpoints
 } from "../../utils/cardioAnalytics";
 import { loadActivityRoutePoints } from "../../services/cardioService";
 import CardioRouteMap from "./CardioRouteMap";
@@ -68,7 +69,7 @@ export default function CardioActivityDetailModal({
     loadActivityRoutePoints(activity.id)
       .then((pts) => {
         if (active && pts.length > 0) {
-          setRoutePoints(pts);
+          setRoutePoints(isOwner ? pts : redactRouteEndpoints(pts, 150));
         }
       })
       .finally(() => {
@@ -77,7 +78,7 @@ export default function CardioActivityDetailModal({
     return () => {
       active = false;
     };
-  }, [activity.id]);
+  }, [activity.id, isOwner]);
 
   const intelligence = useMemo(
     () => generateActivityIntelligence(activity, allActivities),

@@ -29,7 +29,8 @@ import {
   formatDurationClock,
   formatPace,
   generateActivityIntelligence,
-  getActivityConfig
+  getActivityConfig,
+  redactRouteEndpoints
 } from "../../utils/cardioAnalytics";
 import { captureNativePhoto } from "../../platform/nativeMedia";
 import { isCapacitorNative } from "../../platform/apiClient";
@@ -185,7 +186,12 @@ export default function ActivityCompletionSheet({
       heartRateMax: draft.heartRateMax || resolvedHrAvg,
       heartRateZones: hrZones,
       hasHeartRate,
-      routePreview: buildRoutePreview(draft.points, 40),
+      routePreview: buildRoutePreview(
+        visibility === "public"
+          ? redactRouteEndpoints(draft.points, 150)
+          : draft.points,
+        40
+      ),
       routePointCount: draft.points.length,
       photos,
       visibility,
@@ -447,6 +453,11 @@ export default function ActivityCompletionSheet({
                     <span>Public Feed</span>
                   </button>
                 </div>
+                {visibility === "public" && (
+                  <p className="text-[10px] text-[#666666] dark:text-neutral-400">
+                    Privacy guard active: first &amp; last 150m of your GPS route are hidden on public previews.
+                  </p>
+                )}
               </div>
             </div>
           </div>

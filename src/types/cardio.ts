@@ -233,6 +233,7 @@ export interface CardioComment {
   activityId: string;
   userId: string;
   userDisplayName: string;
+  userUsername?: string;
   userPhotoUrl?: string;
   text: string;
   createdAt: string;

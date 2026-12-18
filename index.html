@@ -357,7 +357,12 @@
         window.__AFH_TAWK_OPEN = false;
         window.Tawk_API.onLoad = function() {
           try {
-            if (!window.__AFH_TAWK_OPEN) window.Tawk_API.hideWidget();
+            if (window.__AFH_TAWK_OPEN) {
+              window.Tawk_API.showWidget && window.Tawk_API.showWidget();
+              window.Tawk_API.maximize && window.Tawk_API.maximize();
+            } else {
+              window.Tawk_API.hideWidget && window.Tawk_API.hideWidget();
+            }
           } catch (_) {}
         };
         window.Tawk_API.onStatusChange = function() {
@@ -394,7 +399,7 @@
           s1.src = 'https://embed.tawk.to/6a967a9e19d20834439c4ed8/1k1dstuuo';
           s1.charset = 'UTF-8';
           s1.setAttribute('crossorigin','*');
-          s1.onerror = function() {};
+          s1.onerror = function() { tawkLoaded = false; };
           if (s0 && s0.parentNode) {
             s0.parentNode.insertBefore(s1, s0);
           } else {
@@ -402,16 +407,6 @@
           }
         }
         window.__afhLoadTawk = loadTawk;
-
-        if ('requestIdleCallback' in window) {
-          window.requestIdleCallback(function() { setTimeout(loadTawk, 2500); }, { timeout: 4000 });
-        } else {
-          setTimeout(loadTawk, 3000);
-        }
-
-        window.addEventListener('scroll', loadTawk, { once: true, passive: true });
-        window.addEventListener('click', loadTawk, { once: true, passive: true });
-        window.addEventListener('touchstart', loadTawk, { once: true, passive: true });
       })();
     </script>
     <!--End of Tawk.to Script-->

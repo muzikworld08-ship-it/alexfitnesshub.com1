@@ -10,6 +10,7 @@ import {
   haversineDistanceMeters,
   isSpeedMovingForAutoPause,
   pushSmoothedElevationSample,
+  redactRouteEndpoints,
   smoothGpsPointKalman
 } from "../utils/cardioAnalytics.ts";
 import type { GpsRoutePoint } from "../types/cardio.ts";
@@ -175,5 +176,41 @@ test("isSpeedMovingForAutoPause pauses below 0.5 m/s when accuracy <= 20m", () =
   assert.equal(isSpeedMovingForAutoPause(0.3, 0.2, 12), false);
   assert.equal(isSpeedMovingForAutoPause(0.6, 0.6, 12), true);
   assert.equal(isSpeedMovingForAutoPause(2.5, 2.5, 10), true);
+});
+
+test("redactRouteEndpoints trims start and end GPS coordinates to protect home addresses", () => {
+  const earthRadius = 6371008.8;
+  const degPerMeter = 180 / (Math.PI * earthRadius);
+
+  // Build 1km straight run in 50m steps (21 points total: 0m..1000m)
+  const kmPoints: GpsRoutePoint[] = [];
+  for (let m = 0; m <= 1000; m += 50) {
+    kmPoints.push({
+      lat: 6.5244 + m * degPerMeter,
+      lng: 3.3792,
+      accuracy: 5,
+      timestamp: 100000 + m * 200
+    });
+  }
+  const redacted = redactRouteEndpoints(kmPoints, 150);
+  assert.ok(redacted.length >= 2 && redacted.length < kmPoints.length);
+  const startTrimDist = haversineDistanceMeters(
+    kmPoints[0].lat,
+    kmPoints[0].lng,
+    redacted[0].lat,
+    redacted[0].lng
+  );
+  const endTrimDist = haversineDistanceMeters(
+    kmPoints[kmPoints.length - 1].lat,
+    kmPoints[kmPoints.length - 1].lng,
+    redacted[redacted.length - 1].lat,
+    redacted[redacted.length - 1].lng
+  );
+  assert.ok(startTrimDist >= 149, `Start point should be >= 150m away, got ${startTrimDist}`);
+  assert.ok(endTrimDist >= 149, `End point should be >= 150m away, got ${endTrimDist}`);
+
+  // Short 200m route is completely redacted rather than exposing start/end address
+  const shortPoints = kmPoints.slice(0, 5);
+  assert.deepEqual(redactRouteEndpoints(shortPoints, 150), []);
 });
 

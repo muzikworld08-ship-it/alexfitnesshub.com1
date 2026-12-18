@@ -784,6 +784,41 @@ export function computeHeartRateZoneBreakdown(
   });
 }
 
+/**
+ * Redacts the start and end segments of a GPS route (default 150m from each end)
+ * so public feed shares do not reveal a runner's home or exact starting/ending address.
+ */
+export function redactRouteEndpoints(
+  points: GpsRoutePoint[],
+  trimMeters: number = 150
+): GpsRoutePoint[] {
+  if (!points || points.length < 3) return trimMeters > 0 ? [] : (points || []);
+  if (trimMeters <= 0) return points;
+
+  const cumDist: number[] = [0];
+  for (let i = 1; i < points.length; i++) {
+    const step = haversineDistanceMeters(
+      points[i - 1].lat,
+      points[i - 1].lng,
+      points[i].lat,
+      points[i].lng
+    );
+    cumDist.push(cumDist[i - 1] + step);
+  }
+  const totalDist = cumDist[cumDist.length - 1];
+  if (totalDist < trimMeters * 2 + 50) {
+    return [];
+  }
+
+  const trimmed = points.filter((_, idx) => {
+    const fromStart = cumDist[idx];
+    const fromEnd = totalDist - cumDist[idx];
+    return fromStart >= trimMeters && fromEnd >= trimMeters;
+  });
+
+  return trimmed.length >= 2 ? trimmed : [];
+}
+
 export function buildRoutePreview(
   points: GpsRoutePoint[],
   maxPoints: number = 40

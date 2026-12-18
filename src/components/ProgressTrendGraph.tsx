@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { Droplets, Dumbbell, Flame, TrendingUp, Scale, Calendar, Eye, Activity } from "lucide-react";
 import { ActivityLog, VitalsLog } from "../types";
+import { getLocalDateKey, resolveUserTimeZone } from "../utils/timezone";
 
 interface ProgressTrendGraphProps {
   activityLogs: ActivityLog[];
@@ -42,12 +43,13 @@ export default function ProgressTrendGraph({
     const now = new Date();
     now.setHours(23, 59, 59, 999);
 
-    // Map logs by YYYY-MM-DD
+    // Map logs by YYYY-MM-DD in the user's active timezone
+    const tz = resolveUserTimeZone();
     const workoutsByDate: Record<string, number> = {};
     const workoutCaloriesByDate: Record<string, number> = {};
     (activityLogs || []).forEach(log => {
       try {
-        const d = new Date(log.date).toISOString().split("T")[0];
+        const d = getLocalDateKey(log.date, tz);
         workoutsByDate[d] = (workoutsByDate[d] || 0) + 1;
         workoutCaloriesByDate[d] = (workoutCaloriesByDate[d] || 0) + 320;
       } catch {}
@@ -58,7 +60,7 @@ export default function ProgressTrendGraph({
     const cardioKmByDate: Record<string, number> = {};
     (cardioLogs || []).forEach(log => {
       try {
-        const d = new Date(log.date).toISOString().split("T")[0];
+        const d = getLocalDateKey(log.date, tz);
         cardioCaloriesByDate[d] = (cardioCaloriesByDate[d] || 0) + (log.caloriesBurned || 0);
         cardioMinutesByDate[d] = (cardioMinutesByDate[d] || 0) + (log.durationMinutes || 0);
         cardioKmByDate[d] = Number(((cardioKmByDate[d] || 0) + (Number(log.distanceKm) || 0)).toFixed(2));
@@ -72,7 +74,7 @@ export default function ProgressTrendGraph({
       }
     });
 
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateKey(new Date(), tz);
     if (waterByDate[todayStr] === undefined) {
       waterByDate[todayStr] = todayWaterGlasses;
     }
@@ -81,8 +83,9 @@ export default function ProgressTrendGraph({
     for (let i = timeRange - 1; i >= 0; i--) {
       const targetDate = new Date();
       targetDate.setDate(targetDate.getDate() - i);
-      const dateKey = targetDate.toISOString().split("T")[0];
+      const dateKey = getLocalDateKey(targetDate, tz);
       const dayLabel = targetDate.toLocaleDateString(undefined, {
+        timeZone: tz,
         weekday: timeRange <= 7 ? "short" : undefined,
         month: "short",
         day: "numeric"

@@ -100,8 +100,8 @@ export default function DailyPlanView() {
   const [activeNotification, setActiveNotification] = useState<string | null>(null);
   const [notificationType, setNotificationType] = useState<string>("");
 
-  // 5-Hour Recovery Cooldown Manager for Daily Plan
-  const [cooldownState, setCooldownState] = useState(() => getProgramWaitState("daily_plan"));
+  // Local-midnight unlock cooldown manager for Daily Plan
+  const [cooldownState, setCooldownState] = useState(() => getProgramWaitState("daily_plan", user?.timeZone));
   const [currentPlanDay, setCurrentPlanDay] = useState<number>(() => {
     const saved = localStorage.getItem("fit_daily_plan_current_day");
     return saved ? parseInt(saved, 10) : 1;
@@ -127,12 +127,12 @@ export default function DailyPlanView() {
   });
 
   useEffect(() => {
-    syncCooldownWithBackend("daily_plan", user?.email || undefined)
+    syncCooldownWithBackend("daily_plan", user?.email || undefined, user?.timeZone)
       .then((synced) => {
         setCooldownState(synced);
       })
       .catch(() => {});
-  }, [user?.email]);
+  }, [user?.email, user?.timeZone]);
 
   useEffect(() => {
     if (!plan || cooldownState.isWaiting) return;
@@ -145,7 +145,7 @@ export default function DailyPlanView() {
   useEffect(() => {
     if (!cooldownState.isWaiting) return;
     const interval = setInterval(() => {
-      const nextState = getProgramWaitState("daily_plan");
+      const nextState = getProgramWaitState("daily_plan", user?.timeZone);
       setCooldownState(nextState);
       if (!nextState.isWaiting) {
         const nextDay = currentPlanDay + 1;
@@ -156,7 +156,7 @@ export default function DailyPlanView() {
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [cooldownState.isWaiting, currentPlanDay]);
+  }, [cooldownState.isWaiting, currentPlanDay, user?.timeZone]);
 
   const handleFinishDailyWorkout = async () => {
     const completedIds = Object.entries(completedExercises)
@@ -176,12 +176,13 @@ export default function DailyPlanView() {
         programId: "daily_plan",
         completedDay: currentPlanDay,
         caloriesBurned: 320,
-        userEmail: user?.email || undefined
+        userEmail: user?.email || undefined,
+        timeZone: user?.timeZone
       });
-      setCooldownState(getProgramWaitState("daily_plan"));
+      setCooldownState(getProgramWaitState("daily_plan", user?.timeZone));
     } catch (e) {
-      recordDailyWorkoutCompletion("daily_plan", currentPlanDay);
-      setCooldownState(getProgramWaitState("daily_plan"));
+      recordDailyWorkoutCompletion("daily_plan", currentPlanDay, user?.timeZone);
+      setCooldownState(getProgramWaitState("daily_plan", user?.timeZone));
     }
 
     if (user?.email) {
@@ -199,7 +200,7 @@ export default function DailyPlanView() {
 
   const handleBypassDailyCooldown = () => {
     clearProgramWaitState("daily_plan");
-    setCooldownState(getProgramWaitState("daily_plan"));
+    setCooldownState(getProgramWaitState("daily_plan", user?.timeZone));
     const nextDay = currentPlanDay + 1;
     setCurrentPlanDay(nextDay);
     localStorage.setItem("fit_daily_plan_current_day", nextDay.toString());

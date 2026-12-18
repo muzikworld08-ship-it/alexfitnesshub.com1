@@ -30,6 +30,7 @@ import {
 import { resolveAthleteTier } from "../utils/athleteContext";
 import { getDeletedExerciseIds, subscribeDeletedExerciseIds } from "../utils/deletedExercisesStore";
 import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
+import { resolveUserTimeZone } from "../utils/timezone";
 
 export interface UseUniversalProgramScheduleOptions {
   programId: string;
@@ -194,12 +195,17 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     return undefined;
   }, [options.track, canonicalId, user?.gender]);
 
+  const effectiveTimeZone = useMemo(
+    () => resolveUserTimeZone(user?.timeZone),
+    [user?.timeZone]
+  );
+
   const resolvedSchedule: ResolvedDailySchedule = useMemo(() => {
     return resolveDailySchedule({
       programId: canonicalId === "home_180_women" ? "home_180" : canonicalId,
       dayNumber: options.dayNumber,
       targetDate: options.targetDate,
-      timeZone: getBrowserTimeZone(),
+      timeZone: effectiveTimeZone,
       track: effectiveTrack,
       tier: effectiveTier,
       allExercises: exercises,
@@ -214,6 +220,7 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     canonicalId,
     options.dayNumber,
     options.targetDate,
+    effectiveTimeZone,
     effectiveTrack,
     effectiveTier,
     exercises,
@@ -255,7 +262,7 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
 
       setSavingPreferences(true);
       try {
-        const tz = input.timeZone || getBrowserTimeZone();
+        const tz = input.timeZone || effectiveTimeZone || getBrowserTimeZone();
         const startDateKey =
           input.startDateKey ||
           memberState.enrollment?.startDateKey ||
@@ -350,10 +357,10 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
         caloriesBurned: opts?.caloriesBurned ?? 320,
         durationMinutes: opts?.durationMinutes ?? 45,
         completedExerciseIds: opts?.completedExerciseIds || Array.from(completedExerciseIdSet),
-        timeZone: getBrowserTimeZone()
+        timeZone: effectiveTimeZone
       });
     },
-    [user?.uid, firestoreProgramKey, resolvedSchedule, completedExerciseIdSet]
+    [user?.uid, firestoreProgramKey, resolvedSchedule, completedExerciseIdSet, effectiveTimeZone]
   );
 
   // Explicit per-exercise completion action — NEVER invoke on mount

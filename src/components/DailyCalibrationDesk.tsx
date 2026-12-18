@@ -21,6 +21,7 @@ import {
   AreaChart
 } from "recharts";
 import { calculateReadinessScore, ReadinessCalculationResult } from "../utils/readiness";
+import { getLocalDateKey, resolveUserTimeZone } from "../utils/timezone";
 import { VitalsLog, CalibrationGoals } from "../types";
 
 export default function DailyCalibrationDesk() {
@@ -39,7 +40,7 @@ export default function DailyCalibrationDesk() {
   const [liveGlasses, setLiveGlasses] = useState(() => parseInt(localStorage.getItem("alexfit_hydration_today") || "8", 10));
 
   // Form State for Vitals Checkpoint
-  const [logDate, setLogDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [logDate, setLogDate] = useState(() => getLocalDateKey(new Date(), resolveUserTimeZone(user?.timeZone)));
   const [sleepHours, setSleepHours] = useState<number | string>(7.5);
   const [hydrationInput, setHydrationInput] = useState<number | string>(8);
   const [heartRateInput, setHeartRateInput] = useState<number | string>("");
@@ -75,7 +76,10 @@ export default function DailyCalibrationDesk() {
   const [timeRange, setTimeRange] = useState<"7" | "14" | "30" | "all">("14");
 
   // Today's Date representation
-  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const todayStr = useMemo(
+    () => getLocalDateKey(new Date(), resolveUserTimeZone(user?.timeZone)),
+    [user?.timeZone]
+  );
 
   // Today's logged record (or latest fallback)
   const todayLog = useMemo<VitalsLog | null>(() => {

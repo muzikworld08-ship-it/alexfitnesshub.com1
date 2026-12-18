@@ -14,6 +14,7 @@ import {
   RotateCcw
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { getLocalDateKey, getLocalTimeParts } from "../utils/timezone";
 
 export interface DailyLifestyleHabits {
   walkAfterMeals: boolean;
@@ -33,21 +34,21 @@ interface DailyLifestyleChecklistProps {
 }
 
 export const DailyLifestyleChecklist: React.FC<DailyLifestyleChecklistProps> = ({
-  dateStr = new Date().toISOString().split("T")[0],
+  dateStr = getLocalDateKey(),
   data,
   onToggle,
   className = "",
   isCompact = false
 }) => {
-  const [currentHour, setCurrentHour] = useState<number>(() => new Date().getHours());
-  const [currentMinute, setCurrentMinute] = useState<number>(() => new Date().getMinutes());
+  const [currentHour, setCurrentHour] = useState<number>(() => getLocalTimeParts().hour);
+  const [currentMinute, setCurrentMinute] = useState<number>(() => getLocalTimeParts().minute);
 
-  // Track real-time clock for the 7:30 PM cutoff notice
+  // Track real-time clock in user's timezone for the 7:30 PM cutoff notice
   useEffect(() => {
     const timer = setInterval(() => {
-      const now = new Date();
-      setCurrentHour(now.getHours());
-      setCurrentMinute(now.getMinutes());
+      const parts = getLocalTimeParts();
+      setCurrentHour(parts.hour);
+      setCurrentMinute(parts.minute);
     }, 60000);
     return () => clearInterval(timer);
   }, []);

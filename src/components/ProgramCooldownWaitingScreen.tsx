@@ -1,20 +1,19 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { 
-  Clock, 
-  Sparkles, 
-  Ban, 
-  Moon, 
-  Trophy, 
-  Calendar, 
-  ArrowRight, 
-  CheckCircle2, 
+import {
+  Clock,
+  Sparkles,
+  Ban,
+  Moon,
+  ArrowRight,
+  CheckCircle2,
   RotateCcw,
-  Flame,
   ShieldCheck,
   Zap
 } from "lucide-react";
 import { formatRemainingTime, clearProgramWaitState } from "../utils/programWaitManager";
+import { resolveUserTimeZone } from "../utils/timezone";
+import { useApp } from "../context/AppContext";
 import ResendEmailWidget from "./ResendEmailWidget";
 
 interface ProgramCooldownWaitingScreenProps {
@@ -38,23 +37,51 @@ export default function ProgramCooldownWaitingScreen({
   onPreviewNextWorkout,
   onUnlocked
 }: ProgramCooldownWaitingScreenProps) {
+  const { user } = useApp();
+  const activeTimeZone = resolveUserTimeZone(user?.timeZone);
   const [remainingMs, setRemainingMs] = useState<number>(() => Math.max(0, nextUnlockAt - Date.now()));
-  const waitHours = programId === "immortal_90" ? 7 : 5;
+  const [unlocked, setUnlocked] = useState<boolean>(() => Date.now() >= nextUnlockAt);
 
   useEffect(() => {
-    const interval = setInterval(() => {
+    const checkUnlock = () => {
       const diff = Math.max(0, nextUnlockAt - Date.now());
       setRemainingMs(diff);
       if (diff <= 0) {
-        clearInterval(interval);
+        setUnlocked(true);
+        clearProgramWaitState(programId);
         if (onUnlocked) onUnlocked();
+        return true;
+      }
+      return false;
+    };
+
+    if (checkUnlock()) return;
+
+    const interval = setInterval(() => {
+      if (checkUnlock()) {
+        clearInterval(interval);
       }
     }, 1000);
 
-    return () => clearInterval(interval);
-  }, [nextUnlockAt, onUnlocked]);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        checkUnlock();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [programId, nextUnlockAt, onUnlocked]);
+
+  if (unlocked || remainingMs <= 0) {
+    return null;
+  }
 
   const handleBypassForTesting = () => {
+    setUnlocked(true);
     clearProgramWaitState(programId);
     fetch("/api/workout/reset-cooldown", {
       method: "POST",
@@ -65,11 +92,11 @@ export default function ProgramCooldownWaitingScreen({
   };
 
   return (
-    <div 
+    <div
       id="program-cooldown-waiting-screen"
       className="w-full max-w-4xl mx-auto my-3 sm:my-6 px-3 sm:px-6"
     >
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         className="relative bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-[#171717] dark:text-white shadow-lg dark:shadow-2xl overflow-hidden"
@@ -81,26 +108,26 @@ export default function ProgramCooldownWaitingScreen({
         <div className="relative text-center space-y-2 mb-5 sm:mb-7">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[10px] sm:text-xs font-mono font-bold tracking-wider uppercase">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Day {completedDay} Completed &bull; Recovery Lock Active</span>
+            <span>Day {completedDay} Completed &bull; Unlocks at Midnight</span>
           </div>
 
           <h2 className="text-xl sm:text-3xl font-black font-sans uppercase tracking-tight text-[#171717] dark:text-white">
             Congratulations On Crushing Today&apos;s Workout!
           </h2>
-          
+
           <p className="text-xs sm:text-sm text-[#666666] dark:text-[#BDBDBD] max-w-2xl mx-auto leading-relaxed">
-            You pushed through today&apos;s challenge in <strong className="text-[#171717] dark:text-white">{programName}</strong>. 
-            Your next session is locked for a <strong>{waitHours}-hour recovery window</strong>.
+            You pushed through today&apos;s challenge in <strong className="text-[#171717] dark:text-white">{programName}</strong>.
+            Your next session unlocks automatically at <strong>12:00 AM midnight ({activeTimeZone})</strong>.
           </p>
         </div>
 
         {/* Countdown Card */}
         <div className="bg-[#F7F7F7] dark:bg-[#141414] border border-amber-500/40 rounded-2xl p-4 sm:p-6 text-center mb-5 sm:mb-6 shadow-inner relative overflow-hidden">
           <div className="absolute -top-10 -right-10 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
-          
+
           <div className="inline-flex items-center gap-2 text-amber-600 dark:text-amber-400 text-[11px] font-mono font-bold uppercase tracking-wider mb-1">
             <Clock className="w-3.5 h-3.5" />
-            <span>{waitHours}-Hour System Cooldown in Progress</span>
+            <span>Time Until Local Midnight Unlock</span>
           </div>
 
           <div className="text-3xl sm:text-5xl font-black font-mono tracking-tight text-[#171717] dark:text-white my-2 drop-shadow-xs">
@@ -108,17 +135,18 @@ export default function ProgramCooldownWaitingScreen({
           </div>
 
           <p className="text-xs text-[#666666] dark:text-amber-200/90 max-w-lg mx-auto font-medium">
-            Tomorrow morning at 5:00 AM (or when this {waitHours}-hour rest window finishes), <strong>Day {nextDay}</strong> unlocks automatically.
+            At <strong>12:00 AM midnight</strong> in <strong>{activeTimeZone}</strong>,{" "}
+            <strong>Day {nextDay}</strong> unlocks automatically so your body recovers before tomorrow&apos;s training.
           </p>
 
-          <div className="mt-4 pt-4 border-t border-[#E5E5E5] dark:border-[#303030] flex items-center justify-center gap-6 text-xs text-[#666666] dark:text-neutral-400 font-mono">
+          <div className="mt-4 pt-4 border-t border-[#E5E5E5] dark:border-[#303030] flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-[#666666] dark:text-neutral-400 font-mono">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               Progress Saved to Cloud
             </span>
             <span className="flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-[#D4AF37]" />
-              Day {nextDay} Queued (5:00 AM Alert)
+              Day {nextDay} Unlocks at 00:00
             </span>
           </div>
         </div>
@@ -127,7 +155,7 @@ export default function ProgramCooldownWaitingScreen({
         <div className="mb-8">
           <div className="flex items-center gap-2 mb-4 text-xs font-mono font-bold uppercase tracking-wider text-[#E10600]">
             <Sparkles className="w-4 h-4" />
-            <span>Coach Alex's Mandatory Post-Workout Directives</span>
+            <span>Coach Alex&apos;s Mandatory Post-Workout Directives</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -205,7 +233,7 @@ export default function ProgramCooldownWaitingScreen({
               type="button"
               onClick={handleBypassForTesting}
               className="text-[11px] font-mono text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white underline cursor-pointer"
-              title="Instantly bypass the 5-hour wait period for testing"
+              title="Unlock the next workout day immediately for testing"
             >
               [Admin / Test Bypass: Unlock Next Day Now]
             </button>

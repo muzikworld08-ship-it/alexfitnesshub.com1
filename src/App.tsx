@@ -202,6 +202,14 @@ function FitnessAppContent() {
   }, [loading]);
 
   useEffect(() => {
+    if (!isInitialBootLoader) return;
+    const safetyTimer = window.setTimeout(() => {
+      setIsInitialBootLoader(false);
+    }, 2500);
+    return () => window.clearTimeout(safetyTimer);
+  }, [isInitialBootLoader]);
+
+  useEffect(() => {
     const prev = prevMajorViewRef.current;
     prevMajorViewRef.current = currentView;
     if (prev !== currentView && MAJOR_PROGRAM_VIEWS.has(currentView)) {

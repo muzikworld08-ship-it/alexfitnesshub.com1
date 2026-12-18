@@ -83,6 +83,8 @@ import { queueWelcomeEmail, queueWorkoutSummaryEmail, queueBellyFatShredReminder
 import { sendEmail } from "../services/emailNotificationService";
 import { isRestrictedHomeWorkout } from "../utils/adminWorkoutCleaner";
 import { sanitizeFormInstructions } from "../utils/formInstructions";
+import { updatePublicAthleteProfileSummary } from "../services/cardioService";
+import { getLocalDateKey, resolveUserTimeZone, setStoredTimeZone } from "../utils/timezone";
 
 export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
   "90_day_immortal": {
@@ -3392,6 +3394,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const syncUserToStorageAndPlatform = async (updated: UserProfile) => {
+    setStoredTimeZone(updated.timeZone);
     setUser(updated);
     if (updated.uid) {
       safeSetItem(`fit_user_${updated.uid}`, JSON.stringify(updated));
@@ -3774,7 +3777,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     const newLog: WeightGoalLog = {
       id: "wgt_" + Math.random().toString(36).substring(7),
-      date: new Date().toISOString().split("T")[0],
+      date: getLocalDateKey(new Date(), resolveUserTimeZone(user.timeZone)),
       weight,
       bodyFat
     };
@@ -3826,7 +3829,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let restingHeartRate: number | undefined = undefined;
     let energyLevel: number | undefined = undefined;
     let notes: string | undefined = undefined;
-    let logDate = new Date().toISOString().split("T")[0];
+    let logDate = getLocalDateKey(new Date(), resolveUserTimeZone(user.timeZone));
 
     if (typeof vitalsDataOrRhr === "object" && vitalsDataOrRhr !== null) {
       sleepDuration = vitalsDataOrRhr.sleepDuration;
@@ -5266,7 +5269,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         freeTrialStatus: safeUser.role === "admin" ? "none" : "active",
         waterGoal: finalWaterGoal,
         waterIntakeToday: 0,
-        waterLastLogged: new Date().toISOString().split("T")[0]
+        waterLastLogged: getLocalDateKey(new Date(), resolveUserTimeZone(safeUser.timeZone || onboardingData.timeZone))
       };
 
       setUser(updated);
@@ -5309,7 +5312,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
 
   const updateWaterIntake = async (amountMl: number) => {
     if (!user) return;
-    const today = new Date().toISOString().split("T")[0];
+    const today = getLocalDateKey(new Date(), resolveUserTimeZone(user.timeZone));
     const isNewDay = user.waterLastLogged !== today;
     
     const currIntake = isNewDay ? 0 : (user.waterIntakeToday || 0);

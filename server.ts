@@ -3847,9 +3847,61 @@ function saveScheduledReminders(data: any[]) {
   }
 }
 
+function computeServerNextLocalMidnightMs(
+  nowMs: number,
+  timeZone?: string,
+  timezoneOffsetMin?: number
+): { nextUnlockAt: number; tzUsed: string } {
+  const cleanTz = typeof timeZone === "string" ? timeZone.trim() : "";
+  if (cleanTz) {
+    try {
+      const fmt = new Intl.DateTimeFormat("en-US", {
+        timeZone: cleanTz,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+      const getDateKey = (ms: number) => {
+        const parts = fmt.formatToParts(new Date(ms));
+        const g = (t: string) => parts.find((p) => p.type === t)?.value || "00";
+        return `${g("year")}-${g("month")}-${g("day")}`;
+      };
+      const parts = fmt.formatToParts(new Date(nowMs));
+      const gp = (t: string) => Number(parts.find((p) => p.type === t)?.value || 0);
+      const hr = gp("hour") === 24 ? 0 : gp("hour");
+      const todayKey = getDateKey(nowMs);
+      const dUtc = new Date(Date.UTC(gp("year"), gp("month") - 1, gp("day") + 1, 12, 0, 0));
+      const tomorrowKey = `${dUtc.getUTCFullYear()}-${String(dUtc.getUTCMonth() + 1).padStart(2, "0")}-${String(dUtc.getUTCDate()).padStart(2, "0")}`;
+      const approxLeftSec = (23 - hr) * 3600 + (59 - gp("minute")) * 60 + (60 - gp("second"));
+      const approxMs = Math.floor(nowMs / 1000) * 1000 + approxLeftSec * 1000;
+      let loSec = Math.floor((approxMs - 2 * 3600 * 1000) / 1000);
+      let hiSec = Math.ceil((approxMs + 2 * 3600 * 1000) / 1000);
+      while (getDateKey(loSec * 1000) >= tomorrowKey) loSec -= 3600;
+      while (getDateKey(hiSec * 1000) < tomorrowKey) hiSec += 3600;
+      while (loSec < hiSec) {
+        const mid = Math.floor((loSec + hiSec) / 2);
+        if (getDateKey(mid * 1000) >= tomorrowKey) hiSec = mid;
+        else loSec = mid + 1;
+      }
+      return { nextUnlockAt: Math.max(nowMs + 1000, loSec * 1000), tzUsed: cleanTz };
+    } catch {
+      // Fallback to numeric offset
+    }
+  }
+  const offsetMs = (Number(timezoneOffsetMin) || 0) * 60 * 1000;
+  const localNow = new Date(nowMs - offsetMs);
+  const nextLocalMidnight = new Date(localNow.getTime());
+  nextLocalMidnight.setUTCHours(24, 0, 0, 0);
+  return { nextUnlockAt: nextLocalMidnight.getTime() + offsetMs, tzUsed: "UTC" };
+}
+
 // GET /api/workout/cooldown-status
 app.get("/api/workout/cooldown-status", (req: any, res: any) => {
-  const { programId = "immortal_90", userEmail = "" } = req.query;
+  const { programId = "immortal_90", userEmail = "", timeZone = "" } = req.query;
   const userKey = (userEmail || req.headers["x-user-email"] || req.user?.email || "default_athlete").toLowerCase().trim();
   const cooldownKey = `${userKey}_${programId}`;
 
@@ -3858,16 +3910,20 @@ app.get("/api/workout/cooldown-status", (req: any, res: any) => {
   const now = Date.now();
 
   const waitHours = programId === "immortal_90" ? 7 : 5;
+  const effectiveUnlockAt =
+    record?.completedAt && typeof timeZone === "string" && timeZone.trim()
+      ? computeServerNextLocalMidnightMs(record.completedAt, timeZone).nextUnlockAt
+      : record?.nextUnlockAt;
 
-  if (record && record.nextUnlockAt && record.nextUnlockAt > now) {
-    const remainingMs = record.nextUnlockAt - now;
+  if (record && effectiveUnlockAt && effectiveUnlockAt > now) {
+    const remainingMs = effectiveUnlockAt - now;
     return res.json({
       isWaiting: true,
       programId,
       userKey,
       completedDay: record.completedDay || 1,
       nextDay: record.nextDay || (record.completedDay + 1),
-      nextUnlockAt: record.nextUnlockAt,
+      nextUnlockAt: effectiveUnlockAt,
       remainingMs,
       waitDurationHours: record.waitDurationHours || waitHours,
       completedAt: record.completedAt
@@ -3895,6 +3951,7 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
     caloriesBurned = 450,
     durationMinutes = 45,
     timezoneOffset = 0,
+    timeZone = "",
     userEmail = ""
   } = req.body;
 
@@ -3906,25 +3963,24 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
   const completedDayNum = Math.max(1, Number(completedDay) || 1);
   const nextDayNum = completedDayNum + 1;
 
-  // Strict 7-hour wait for Immortal 90; 5 hours for all other programs
   const waitHours = programId === "immortal_90" ? 7 : 5;
-  const waitDurationMs = waitHours * 3600 * 1000;
+  const { nextUnlockAt, tzUsed } = computeServerNextLocalMidnightMs(now, timeZone, timezoneOffset);
+  const waitDurationMs = Math.max(0, nextUnlockAt - now);
 
-  // Check duplicate completion: if active cooldown exists for the SAME completedDay, reject duplicate
+  // Check duplicate completion: if active lock exists for the SAME completedDay, reject duplicate
   const existing = allCooldowns[cooldownKey];
   if (existing && existing.nextUnlockAt > now && existing.completedDay === completedDayNum) {
     const remainingMs = existing.nextUnlockAt - now;
     return res.status(409).json({
       success: false,
       isDuplicate: true,
-      message: `Workout for Day ${completedDayNum} is already completed. Mandatory ${waitHours}-hour recovery window in progress.`,
+      message: `Workout for Day ${completedDayNum} is already completed. Day ${nextDayNum} unlocks at midnight (${tzUsed}).`,
       remainingMs,
       nextUnlockAt: existing.nextUnlockAt,
       waitDurationHours: waitHours
     });
   }
 
-  const nextUnlockAt = now + waitDurationMs;
   const cooldownRecord = {
     userKey,
     userEmail: userKey,
@@ -3933,6 +3989,7 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
     nextDay: nextDayNum,
     completedAt: now,
     nextUnlockAt,
+    timeZone: tzUsed,
     waitDurationHours: waitHours,
     durationMinutes,
     caloriesBurned,
@@ -3952,14 +4009,10 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
   }
 
   // Calculate 5:00 AM local time for tomorrow
-  // timezoneOffset is minutes between UTC and local time (e.g., standard browser getTimezoneOffset())
+  const scheduledTimeMs = nextUnlockAt + 5 * 3600 * 1000;
   const offsetMs = (Number(timezoneOffset) || 0) * 60 * 1000;
-  const userLocalNow = new Date(now - offsetMs);
-  const tomorrowLocalDate = new Date(userLocalNow.getTime() + 24 * 3600 * 1000);
-  tomorrowLocalDate.setUTCHours(5, 0, 0, 0); // 5:00 AM local day
-  const scheduledTimeMs = tomorrowLocalDate.getTime() + offsetMs;
-
-  const targetDateStr = tomorrowLocalDate.toISOString().split("T")[0];
+  const userLocalTomorrow = new Date(nextUnlockAt + 12 * 3600 * 1000 - offsetMs);
+  const targetDateStr = userLocalTomorrow.toISOString().split("T")[0];
   const dedupKey = `${userKey}_${programId}_d${nextDayNum}_${targetDateStr}`;
 
   const programTitles: Record<string, string> = {

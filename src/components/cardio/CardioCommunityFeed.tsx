@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Flag,
   Flame,
   Loader2,
   MessageCircle,
+  RefreshCw,
   Send,
   ThumbsUp,
+  Trash2,
   Trophy,
   UserCheck,
   UserPlus,
@@ -19,6 +22,7 @@ import {
 } from "../../types/cardio";
 import {
   addCardioComment,
+  deleteCardioComment,
   joinCardioChallenge,
   loadCardioChallenges,
   loadCardioComments,
@@ -26,6 +30,7 @@ import {
   loadPublicAthleteProfileAndActivities,
   loadPublicCardioFeed,
   loadUserKudoedActivityIds,
+  reportCardioActivity,
   toggleCardioKudo,
   toggleFollowAthlete
 } from "../../services/cardioService";
@@ -35,13 +40,63 @@ import CardioRouteMap from "./CardioRouteMap";
 interface CardioCommunityFeedProps {
   uid?: string | null;
   userDisplayName: string;
+  userUsername?: string;
   userPhotoUrl?: string;
   onInspectActivity: (activity: CardioActivityRecord) => void;
+}
+
+type FeedScope = "all" | "following";
+type SportFilter = "all" | "run" | "walk" | "ride" | "other";
+
+function matchesSportFilter(type: CardioActivityRecord["activityType"], filter: SportFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "run") {
+    return type === "running" || type === "trail_running" || type === "indoor_running";
+  }
+  if (filter === "walk") {
+    return type === "walking" || type === "hiking";
+  }
+  if (filter === "ride") {
+    return type === "cycling" || type === "indoor_cycling";
+  }
+  return type === "jump_rope" || type === "cardio_intervals" || type === "other_cardio";
+}
+
+function AvatarBadge({
+  photoUrl,
+  label,
+  sizeClass = "w-10 h-10"
+}: {
+  photoUrl?: string;
+  label: string;
+  sizeClass?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  const initial = (label || "A").replace(/^@/, "").charAt(0).toUpperCase() || "A";
+
+  return (
+    <div
+      className={`${sizeClass} rounded-full bg-[#E10600] text-white font-black flex items-center justify-center overflow-hidden shrink-0`}
+    >
+      {photoUrl && !broken ? (
+        <img
+          src={photoUrl}
+          alt={label}
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(true)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        initial
+      )}
+    </div>
+  );
 }
 
 export default function CardioCommunityFeed({
   uid,
   userDisplayName,
+  userUsername,
   userPhotoUrl,
   onInspectActivity
 }: CardioCommunityFeedProps) {
@@ -51,12 +106,24 @@ export default function CardioCommunityFeed({
   const [kudoedIds, setKudoedIds] = useState<Set<string>>(new Set());
   const [followedIds, setFollowedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [feedNotice, setFeedNotice] = useState<string | null>(null);
 
-  // Comments Drawer
+  // Filters
+  const [scope, setScope] = useState<FeedScope>("all");
+  const [sportFilter, setSportFilter] = useState<SportFilter>("all");
+
+  // Comments Drawer (per-activity input state)
   const [expandedCommentsId, setExpandedCommentsId] = useState<string | null>(null);
   const [commentsMap, setCommentsMap] = useState<Record<string, CardioComment[]>>({});
-  const [commentInput, setCommentInput] = useState<string>("");
-  const [postingComment, setPostingComment] = useState<boolean>(false);
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [postingCommentId, setPostingCommentId] = useState<string | null>(null);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
+
+  // Moderation / Report confirmation state
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [submittingReportId, setSubmittingReportId] = useState<string | null>(null);
 
   // Public Athlete Profile Modal
   const [athleteModal, setAthleteModal] = useState<{
@@ -65,33 +132,82 @@ export default function CardioCommunityFeed({
     activities: CardioActivityRecord[];
   } | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    Promise.all([
-      loadPublicCardioFeed(30),
-      loadCardioChallenges(),
-      uid ? loadUserKudoedActivityIds(uid) : Promise.resolve(new Set<string>()),
-      uid ? loadFollowedAthleteIds(uid) : Promise.resolve(new Set<string>())
-    ])
-      .then(([pubFeed, chList, kudosSet, followSet]) => {
-        if (!active) return;
+  const fetchFeedData = useCallback(
+    async (isManualRefresh: boolean = false) => {
+      if (isManualRefresh) setRefreshing(true);
+      else setLoading(true);
+      setFeedError(null);
+      try {
+        const [pubFeed, chList, kudosSet, followSet] = await Promise.all([
+          loadPublicCardioFeed(40),
+          loadCardioChallenges(),
+          uid ? loadUserKudoedActivityIds(uid) : Promise.resolve(new Set<string>()),
+          uid ? loadFollowedAthleteIds(uid) : Promise.resolve(new Set<string>())
+        ]);
         setFeed(pubFeed);
         setChallenges(chList);
         setKudoedIds(kudosSet);
         setFollowedIds(followSet);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [uid]);
+      } catch (err: any) {
+        setFeedError(err?.message || "Could not load public cardio feed.");
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [uid]
+  );
+
+  useEffect(() => {
+    void fetchFeedData(false);
+  }, [fetchFeedData]);
+
+  const filteredFeed = useMemo(() => {
+    return feed.filter((act) => {
+      if (scope === "following" && act.userId !== uid && !followedIds.has(act.userId)) {
+        return false;
+      }
+      return matchesSportFilter(act.activityType, sportFilter);
+    });
+  }, [feed, scope, sportFilter, uid, followedIds]);
 
   const handleToggleKudo = async (act: CardioActivityRecord) => {
-    if (!uid) return;
+    if (!uid) {
+      setFeedError("Sign in to give kudos to fellow athletes.");
+      return;
+    }
+    setFeedError(null);
+    const wasKudoed = kudoedIds.has(act.id);
+    const prevCount = act.kudosCount || 0;
+    const optimisticCount = wasKudoed ? Math.max(0, prevCount - 1) : prevCount + 1;
+
+    // Optimistic update
+    setKudoedIds((prev) => {
+      const next = new Set(prev);
+      if (wasKudoed) next.delete(act.id);
+      else next.add(act.id);
+      return next;
+    });
+    setFeed((prev) =>
+      prev.map((item) => (item.id === act.id ? { ...item, kudosCount: optimisticCount } : item))
+    );
+
     const res = await toggleCardioKudo(act, uid, userDisplayName);
+    if (!res.ok) {
+      // Rollback optimistic change on failure
+      setKudoedIds((prev) => {
+        const next = new Set(prev);
+        if (wasKudoed) next.add(act.id);
+        else next.delete(act.id);
+        return next;
+      });
+      setFeed((prev) =>
+        prev.map((item) => (item.id === act.id ? { ...item, kudosCount: prevCount } : item))
+      );
+      if (res.error) setFeedError(res.error);
+      return;
+    }
+
     setKudoedIds((prev) => {
       const next = new Set(prev);
       if (res.hasKudo) next.add(act.id);
@@ -105,6 +221,7 @@ export default function CardioCommunityFeed({
 
   const handleToggleFollow = async (targetUserId: string, targetName: string) => {
     if (!uid || targetUserId === uid) return;
+    setFeedError(null);
     const nowFollowing = await toggleFollowAthlete(uid, userDisplayName, targetUserId, targetName);
     setFollowedIds((prev) => {
       const next = new Set(prev);
@@ -127,15 +244,18 @@ export default function CardioCommunityFeed({
   };
 
   const handlePostComment = async (act: CardioActivityRecord) => {
-    if (!uid || !commentInput.trim()) return;
-    setPostingComment(true);
+    const draft = (commentDrafts[act.id] || "").trim();
+    if (!uid || !draft) return;
+    setPostingCommentId(act.id);
+    setFeedError(null);
     try {
       const added = await addCardioComment(
         act,
         uid,
         userDisplayName,
         userPhotoUrl,
-        commentInput.trim()
+        draft,
+        userUsername
       );
       if (added) {
         setCommentsMap((prev) => ({
@@ -149,10 +269,53 @@ export default function CardioCommunityFeed({
               : item
           )
         );
-        setCommentInput("");
+        setCommentDrafts((prev) => ({ ...prev, [act.id]: "" }));
+      } else {
+        setFeedError("Could not post comment. Please try again.");
       }
     } finally {
-      setPostingComment(false);
+      setPostingCommentId(null);
+    }
+  };
+
+  const handleDeleteComment = async (act: CardioActivityRecord, commentId: string) => {
+    if (!uid) return;
+    setDeletingCommentId(commentId);
+    setFeedError(null);
+    try {
+      const res = await deleteCardioComment(act, commentId, uid);
+      if (res.ok) {
+        setCommentsMap((prev) => ({
+          ...prev,
+          [act.id]: (prev[act.id] || []).filter((c) => c.id !== commentId)
+        }));
+        setFeed((prev) =>
+          prev.map((item) =>
+            item.id === act.id ? { ...item, commentCount: res.newCount } : item
+          )
+        );
+      } else if (res.error) {
+        setFeedError(res.error);
+      }
+    } finally {
+      setDeletingCommentId(null);
+    }
+  };
+
+  const handleConfirmReport = async (activityId: string) => {
+    setSubmittingReportId(activityId);
+    setFeedError(null);
+    try {
+      const res = await reportCardioActivity(activityId);
+      if (res.ok) {
+        setFeed((prev) => prev.filter((item) => item.id !== activityId));
+        setReportingId(null);
+        setFeedNotice("Activity reported to moderators and removed from your feed.");
+      } else {
+        setFeedError(res.error || "Could not submit report.");
+      }
+    } finally {
+      setSubmittingReportId(null);
     }
   };
 
@@ -171,6 +334,9 @@ export default function CardioCommunityFeed({
     const ok = await joinCardioChallenge(challengeId, uid, userDisplayName);
     if (ok) {
       setJoinedChallengeIds((prev) => new Set(prev).add(challengeId));
+      setFeedNotice("Joined challenge! Your public workouts count toward your distance goal.");
+    } else {
+      setFeedError("Unable to join challenge right now.");
     }
   };
 
@@ -187,6 +353,34 @@ export default function CardioCommunityFeed({
 
   return (
     <div className="space-y-6">
+      {feedError && (
+        <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/40 text-red-500 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{feedError}</span>
+          <button
+            type="button"
+            onClick={() => setFeedError(null)}
+            className="p-1 hover:opacity-75 cursor-pointer"
+            aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {feedNotice && (
+        <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-500 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{feedNotice}</span>
+          <button
+            type="button"
+            onClick={() => setFeedNotice(null)}
+            className="p-1 hover:opacity-75 cursor-pointer"
+            aria-label="Dismiss notice"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Platform Cardio Challenges */}
       {challenges.length > 0 && (
         <div className="space-y-3">
@@ -232,31 +426,104 @@ export default function CardioCommunityFeed({
 
       {/* Public Athlete Activities Feed */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#E10600]" />
-            <span>Public Athlete Activities</span>
-          </h3>
-          <span className="text-[11px] font-mono text-[#666666] dark:text-neutral-400">
-            Private activities remain 100% hidden
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#E10600]" />
+              <span>Public Athlete Activities</span>
+            </h3>
+            <span className="text-[11px] font-mono text-[#666666] dark:text-neutral-400">
+              Private activities &amp; home route endpoints stay hidden
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void fetchFeedData(true)}
+            disabled={refreshing}
+            className="min-h-[36px] px-3 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:border-[#E10600]"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#E10600]" : ""}`} />
+            <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+          </button>
         </div>
 
-        {feed.length === 0 ? (
+        {/* Scope & Sport Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030]">
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: "All Public" },
+                { id: "following", label: "Following" }
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setScope(tab.id)}
+                className={`min-h-[34px] px-3 rounded-xl text-xs font-black uppercase cursor-pointer transition-colors ${
+                  scope === tab.id
+                    ? "bg-[#E10600] text-white"
+                    : "bg-[#F7F7F7] dark:bg-[#141414] text-[#525252] dark:text-neutral-300"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: "All Sports" },
+                { id: "run", label: "Run" },
+                { id: "walk", label: "Walk" },
+                { id: "ride", label: "Ride" },
+                { id: "other", label: "Other" }
+              ] as const
+            ).map((sf) => (
+              <button
+                key={sf.id}
+                type="button"
+                onClick={() => setSportFilter(sf.id)}
+                className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                  sportFilter === sf.id
+                    ? "border-[#E10600] bg-[#E10600]/15 text-[#E10600]"
+                    : "border-transparent bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-neutral-400"
+                }`}
+              >
+                {sf.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredFeed.length === 0 ? (
           <div className="p-8 text-center rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] space-y-2">
-            <p className="text-sm font-bold">No public cardio activities shared yet</p>
+            <p className="text-sm font-bold">
+              {scope === "following"
+                ? "No activities from followed athletes yet"
+                : "No public cardio activities match this filter"}
+            </p>
             <p className="text-xs text-[#666666] dark:text-neutral-400">
-              Complete a run, ride, or walk and set visibility to Public Feed to motivate fellow ALEXFITNESSHUB athletes.
+              {scope === "following"
+                ? "Follow athletes on the All Public tab to curate your training circle."
+                : "Complete a run, ride, or walk and set visibility to Public Feed to motivate fellow ALEXFITNESSHUB athletes."}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {feed.map((act) => {
+            {filteredFeed.map((act) => {
               const cfg = getActivityConfig(act.activityType);
               const isSelf = act.userId === uid;
               const isFollowing = followedIds.has(act.userId);
               const hasKudo = kudoedIds.has(act.id);
               const comments = commentsMap[act.id] || [];
+              const handleLabel = act.userUsername
+                ? `@${act.userUsername.replace(/^@+/, "")}`
+                : null;
+              const primaryName = handleLabel || act.userDisplayName || "ALEXFITNESSHUB Athlete";
+              const commentText = commentDrafts[act.id] || "";
 
               return (
                 <article
@@ -264,26 +531,27 @@ export default function CardioCommunityFeed({
                   className="rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] p-4 sm:p-5 space-y-4"
                 >
                   {/* Author Row */}
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => void handleOpenAthleteProfile(act.userId)}
-                      className="flex items-center gap-3 text-left cursor-pointer group"
+                      className="flex items-center gap-3 text-left cursor-pointer group min-w-0"
                     >
-                      <div className="w-10 h-10 rounded-full bg-[#E10600] text-white font-black flex items-center justify-center overflow-hidden shrink-0">
-                        {act.userPhotoUrl ? (
-                          <img
-                            src={act.userPhotoUrl}
-                            alt={act.userDisplayName}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          (act.userDisplayName || "A").charAt(0).toUpperCase()
-                        )}
-                      </div>
-                      <div>
-                        <div className="text-sm font-black group-hover:text-[#E10600] transition-colors">
-                          {act.userDisplayName || "ALEXFITNESSHUB Athlete"}
+                      <AvatarBadge
+                        photoUrl={act.userPhotoUrl}
+                        label={primaryName}
+                        sizeClass="w-10 h-10"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-black group-hover:text-[#E10600] transition-colors truncate flex items-center gap-1.5">
+                          <span className="truncate">{primaryName}</span>
+                          {handleLabel &&
+                            act.userDisplayName &&
+                            act.userDisplayName !== handleLabel && (
+                              <span className="text-[11px] font-medium text-[#666666] dark:text-neutral-400 truncate">
+                                · {act.userDisplayName}
+                              </span>
+                            )}
                         </div>
                         <div className="text-[11px] font-mono text-[#666666] dark:text-neutral-400">
                           {cfg.label} · {new Date(act.date).toLocaleDateString()}
@@ -291,27 +559,69 @@ export default function CardioCommunityFeed({
                       </div>
                     </button>
 
-                    {!isSelf && uid && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleToggleFollow(act.userId, act.userDisplayName || "Athlete")
-                        }
-                        className={`min-h-[36px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${
-                          isFollowing
-                            ? "bg-emerald-600/15 border-emerald-500/40 text-emerald-500"
-                            : "bg-[#F7F7F7] dark:bg-[#141414] border-[#E5E5E5] dark:border-[#303030]"
-                        }`}
-                      >
-                        {isFollowing ? (
-                          <UserCheck className="w-3.5 h-3.5" />
-                        ) : (
-                          <UserPlus className="w-3.5 h-3.5" />
-                        )}
-                        <span>{isFollowing ? "Following" : "Follow"}</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!isSelf && uid && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleToggleFollow(act.userId, primaryName)
+                          }
+                          className={`min-h-[36px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${
+                            isFollowing
+                              ? "bg-emerald-600/15 border-emerald-500/40 text-emerald-500"
+                              : "bg-[#F7F7F7] dark:bg-[#141414] border-[#E5E5E5] dark:border-[#303030]"
+                          }`}
+                        >
+                          {isFollowing ? (
+                            <UserCheck className="w-3.5 h-3.5" />
+                          ) : (
+                            <UserPlus className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isFollowing ? "Following" : "Follow"}</span>
+                        </button>
+                      )}
+
+                      {!isSelf && uid && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportingId((prev) => (prev === act.id ? null : act.id))
+                          }
+                          aria-label="Report activity"
+                          title="Report activity"
+                          className="w-9 h-9 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-center text-[#666666] dark:text-neutral-400 hover:text-amber-500 cursor-pointer"
+                        >
+                          <Flag className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {/* Inline Report Confirmation */}
+                  {reportingId === act.id && (
+                    <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-amber-500">
+                        Report this post for moderator review?
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setReportingId(null)}
+                          className="px-3 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] text-xs font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submittingReportId === act.id}
+                          onClick={() => void handleConfirmReport(act.id)}
+                          className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {submittingReportId === act.id ? "Reporting..." : "Confirm Report"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Title & Metrics */}
                   <div
@@ -327,7 +637,7 @@ export default function CardioCommunityFeed({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-4 gap-2 text-center p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
                       <div>
                         <span className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400 block">
                           Dist
@@ -374,13 +684,13 @@ export default function CardioCommunityFeed({
                   </div>
 
                   {/* Kudos & Comments Bar */}
-                  <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] dark:border-[#303030]">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5E5E5] dark:border-[#303030]">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={!uid}
                         onClick={() => void handleToggleKudo(act)}
-                        className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                        className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                           hasKudo
                             ? "bg-[#E10600] text-white"
                             : "bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]"
@@ -393,7 +703,7 @@ export default function CardioCommunityFeed({
                       <button
                         type="button"
                         onClick={() => void handleOpenComments(act.id)}
-                        className="min-h-[38px] px-3.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[38px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>Comments ({act.commentCount || 0})</span>
@@ -418,43 +728,70 @@ export default function CardioCommunityFeed({
                             No comments yet. Drop encouragement below!
                           </p>
                         ) : (
-                          comments.map((c) => (
-                            <div
-                              key={c.id}
-                              className="p-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] text-xs space-y-0.5"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-bold">{c.userDisplayName}</span>
-                                <span className="text-[10px] font-mono text-neutral-400">
-                                  {new Date(c.createdAt).toLocaleDateString()}
-                                </span>
+                          comments.map((c) => {
+                            const cAuthor = c.userUsername
+                              ? `@${c.userUsername.replace(/^@+/, "")}`
+                              : c.userDisplayName;
+                            return (
+                              <div
+                                key={c.id}
+                                className="p-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] text-xs space-y-0.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold truncate">{cAuthor}</span>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <span className="text-[10px] font-mono text-neutral-400">
+                                      {new Date(c.createdAt).toLocaleDateString()}
+                                    </span>
+                                    {uid && c.userId === uid && (
+                                      <button
+                                        type="button"
+                                        disabled={deletingCommentId === c.id}
+                                        onClick={() => void handleDeleteComment(act, c.id)}
+                                        aria-label="Delete comment"
+                                        className="text-neutral-400 hover:text-red-500 cursor-pointer disabled:opacity-40"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                <p className="text-[#525252] dark:text-neutral-300 break-words">
+                                  {c.text}
+                                </p>
                               </div>
-                              <p className="text-[#525252] dark:text-neutral-300">{c.text}</p>
-                            </div>
-                          ))
+                            );
+                          })
                         )}
                       </div>
 
                       {uid && (
-                        <div className="flex gap-2">
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handlePostComment(act);
+                          }}
+                          className="flex gap-2"
+                        >
                           <input
                             type="text"
                             maxLength={500}
-                            value={commentInput}
-                            onChange={(e) => setCommentInput(e.target.value)}
+                            value={commentText}
+                            onChange={(e) =>
+                              setCommentDrafts((prev) => ({ ...prev, [act.id]: e.target.value }))
+                            }
                             placeholder="Write encouraging feedback..."
-                            className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-xs"
+                            className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-xs"
                           />
                           <button
-                            type="button"
-                            disabled={postingComment || !commentInput.trim()}
-                            onClick={() => void handlePostComment(act)}
-                            className="min-h-[40px] px-4 rounded-xl bg-[#E10600] text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            type="submit"
+                            disabled={postingCommentId === act.id || !commentText.trim()}
+                            className="min-h-[40px] px-4 rounded-xl bg-[#E10600] text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
                           >
                             <Send className="w-3.5 h-3.5" />
                             <span>Post</span>
                           </button>
-                        </div>
+                        </form>
                       )}
                     </div>
                   )}
@@ -487,21 +824,17 @@ export default function CardioCommunityFeed({
             ) : athleteModal.profile ? (
               <>
                 <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#1C1C1F] flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-[#E10600] text-white font-black flex items-center justify-center overflow-hidden">
-                      {athleteModal.profile.photoURL ? (
-                        <img
-                          src={athleteModal.profile.photoURL}
-                          alt={athleteModal.profile.displayName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        athleteModal.profile.displayName.charAt(0).toUpperCase()
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-base font-black">
-                        {athleteModal.profile.displayName}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AvatarBadge
+                      photoUrl={athleteModal.profile.photoURL || athleteModal.profile.avatarUrl}
+                      label={athleteModal.profile.username ? `@${athleteModal.profile.username}` : athleteModal.profile.displayName}
+                      sizeClass="w-12 h-12"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-base font-black truncate">
+                        {athleteModal.profile.username
+                          ? `@${athleteModal.profile.username.replace(/^@+/, "")}`
+                          : athleteModal.profile.displayName}
                       </div>
                       <div className="text-xs font-mono text-[#666666] dark:text-neutral-400">
                         {athleteModal.profile.totalPublicDistanceKm.toFixed(1)} KM ·{" "}
@@ -509,6 +842,32 @@ export default function CardioCommunityFeed({
                       </div>
                     </div>
                   </div>
+
+                  {uid && athleteModal.profile.userId !== uid && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleToggleFollow(
+                          athleteModal.profile!.userId,
+                          athleteModal.profile!.displayName
+                        )
+                      }
+                      className={`min-h-[36px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer shrink-0 ${
+                        followedIds.has(athleteModal.profile.userId)
+                          ? "bg-emerald-600/15 border-emerald-500/40 text-emerald-500"
+                          : "bg-white dark:bg-[#141414] border-[#E5E5E5] dark:border-[#303030]"
+                      }`}
+                    >
+                      {followedIds.has(athleteModal.profile.userId) ? (
+                        <UserCheck className="w-3.5 h-3.5" />
+                      ) : (
+                        <UserPlus className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {followedIds.has(athleteModal.profile.userId) ? "Following" : "Follow"}
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-2">

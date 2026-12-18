@@ -3,6 +3,7 @@ import { getWorkoutForProgramAndDay, resolveProgramOverridesObject } from "../da
 import { ChallengeExerciseItem } from "../types/challengeEngine";
 import { buildDynamicDayPlan, PROGRAM_SPLIT_DEFINITIONS } from "../utils/dynamicWorkoutEngine";
 import { sanitizeFormInstructions } from "../utils/formInstructions";
+import { resolveUserTimeZone } from "../utils/timezone";
 import {
   ActivityType,
   MemberEnrollmentDoc,
@@ -140,11 +141,7 @@ export function normalizeCoreProgramId(rawProgramId?: string): string {
 }
 
 export function getBrowserTimeZone(): string {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz) return tz;
-  } catch {}
-  return "UTC";
+  return resolveUserTimeZone();
 }
 
 /**

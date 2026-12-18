@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   Flame,
+  Globe,
   Mail,
   Palette,
   RotateCcw,
@@ -37,6 +38,15 @@ import {
 } from "../utils/username";
 import { calculateNutritionTargets } from "../utils/nutritionTargets";
 import { compressAndUploadAvatar } from "../utils/avatarUpload";
+import {
+  COMMON_TIMEZONES,
+  formatTimeZoneClockPreview,
+  getDeviceTimeZone,
+  getMsUntilLocalMidnight,
+  resolveUserTimeZone,
+  setStoredTimeZone
+} from "../utils/timezone";
+import { formatRemainingTime } from "../utils/programWaitManager";
 
 interface SettingsViewProps {
   setView: (view: string) => void;
@@ -72,11 +82,44 @@ export default function SettingsView({ setView }: SettingsViewProps) {
   const [promptDismissed, setPromptDismissed] = useState<boolean>(() =>
     isUsernamePromptDismissed(user?.uid)
   );
+  const [selectedTimeZone, setSelectedTimeZone] = useState<string>(
+    () => user?.timeZone || "auto"
+  );
+  const [savingTimeZone, setSavingTimeZone] = useState(false);
+  const [clockNow, setClockNow] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     setUsernameDraft(user?.username || "");
     setPromptDismissed(isUsernamePromptDismissed(user?.uid));
-  }, [user?.uid, user?.username]);
+    setSelectedTimeZone(user?.timeZone || "auto");
+  }, [user?.uid, user?.username, user?.timeZone]);
+
+  const handleTimeZoneChange = async (nextTzValue: string) => {
+    setSelectedTimeZone(nextTzValue);
+    const resolved = nextTzValue === "auto" ? undefined : nextTzValue;
+    setStoredTimeZone(resolved);
+    if (!user) {
+      setUsernameToast(`Time zone set to ${resolveUserTimeZone(resolved)}`);
+      window.setTimeout(() => setUsernameToast(null), 3000);
+      return;
+    }
+    setSavingTimeZone(true);
+    try {
+      await updateProfileDetails({ timeZone: resolved });
+      setUsernameToast(`Time zone updated to ${resolveUserTimeZone(resolved)}`);
+      window.setTimeout(() => setUsernameToast(null), 3000);
+    } catch {
+      setUsernameToast("Saved locally; cloud sync will retry.");
+      window.setTimeout(() => setUsernameToast(null), 3000);
+    } finally {
+      setSavingTimeZone(false);
+    }
+  };
 
   const handleSaveUsername = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -583,6 +626,67 @@ export default function SettingsView({ setView }: SettingsViewProps) {
             >
               Preview Alert Chime
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2B: Time Zone & Midnight Unlock */}
+      <section
+        aria-labelledby="settings-timezone-heading"
+        className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
+              <Globe className="w-5 h-5" />
+            </div>
+            <div>
+              <h2
+                id="settings-timezone-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
+              >
+                Time Zone &amp; Midnight Unlock
+              </h2>
+              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                Next workout day unlocks automatically at 12:00 AM midnight in this time zone.
+              </p>
+            </div>
+          </div>
+          <div className="text-left sm:text-right shrink-0">
+            <div className="text-[11px] font-mono font-bold text-[#E10600]">
+              Local time: {formatTimeZoneClockPreview(selectedTimeZone === "auto" ? undefined : selectedTimeZone, clockNow)}
+            </div>
+            <div className="text-[10px] font-mono text-[#666666] dark:text-neutral-400">
+              Unlocks in {formatRemainingTime(getMsUntilLocalMidnight(clockNow, selectedTimeZone === "auto" ? undefined : selectedTimeZone))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <label htmlFor="timezone-select" className="text-[11px] font-mono uppercase text-[#666666] dark:text-neutral-400 block mb-1.5">
+              Active Training Time Zone
+            </label>
+            <select
+              id="timezone-select"
+              value={selectedTimeZone}
+              disabled={savingTimeZone}
+              onChange={(e) => void handleTimeZoneChange(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] text-sm font-semibold text-[#171717] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E10600]"
+            >
+              <option value="auto">
+                Auto-Detect Device Time Zone ({getDeviceTimeZone()})
+              </option>
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz.id} value={tz.id}>
+                  {tz.label} — {tz.id}
+                </option>
+              ))}
+              {selectedTimeZone !== "auto" &&
+                !COMMON_TIMEZONES.some((t) => t.id === selectedTimeZone) && (
+                  <option value={selectedTimeZone}>{selectedTimeZone}</option>
+                )}
+            </select>
           </div>
         </div>
       </section>

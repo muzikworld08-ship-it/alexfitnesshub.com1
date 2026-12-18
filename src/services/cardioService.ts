@@ -39,7 +39,11 @@ import {
   CardioPublicProfile,
   GpsRoutePoint
 } from "../types/cardio";
-import { buildDefaultPaceProfile } from "../utils/cardioAnalytics";
+import {
+  buildDefaultPaceProfile,
+  buildRoutePreview,
+  redactRouteEndpoints
+} from "../utils/cardioAnalytics";
 
 const ROUTE_CHUNK_SIZE = 500;
 const LOCAL_HISTORY_LIMIT = 80;
@@ -303,7 +307,12 @@ export function validateCardioPayload(raw: Record<string, any>): {
     ...(typeof cleaned.userDisplayName === "string"
       ? { userDisplayName: cleaned.userDisplayName.slice(0, 120) }
       : {}),
-    ...(typeof cleaned.userPhotoUrl === "string"
+    ...(typeof cleaned.userUsername === "string" && cleaned.userUsername.trim()
+      ? { userUsername: cleaned.userUsername.trim().replace(/^@+/, "").slice(0, 60) }
+      : {}),
+    ...(typeof cleaned.userPhotoUrl === "string" &&
+    cleaned.userPhotoUrl.trim() &&
+    (!cleaned.userPhotoUrl.startsWith("data:") || cleaned.userPhotoUrl.length <= 950)
       ? { userPhotoUrl: cleaned.userPhotoUrl.slice(0, 1000) }
       : {}),
     date,
@@ -415,7 +424,7 @@ async function persistActivityAndChunksToFirestore(
 
   // Sync strictly non-PII public profile stats when user shares public workouts
   if (validation.sanitized.visibility === "public") {
-    void updatePublicAthleteProfileSummary(verifiedUid, activity.userDisplayName, activity.userPhotoUrl);
+    void updatePublicAthleteProfileSummary(verifiedUid, activity.userDisplayName, activity.userPhotoUrl, activity.userUsername);
   }
 
   return { ok: true, docPath: summaryDocPath };
@@ -620,11 +629,31 @@ export async function updateCardioActivityMetadata(
   updates: Partial<Pick<CardioActivityRecord, "title" | "description" | "visibility" | "photos">>
 ): Promise<boolean> {
   const cached = getCachedCardioActivities(uid);
-  const next = cached.map((item) =>
-    item.id === activityId
-      ? { ...item, ...updates, updatedAt: new Date().toISOString() }
-      : item
-  );
+  const localRoute = readJson<GpsRoutePoint[]>(`alexfit_cardio_route_${activityId}`, []);
+  const next = cached.map((item) => {
+    if (item.id !== activityId) return item;
+    const nextVis = updates.visibility ?? item.visibility;
+    let nextPreview = item.routePreview;
+    if (updates.visibility && localRoute.length >= 2) {
+      nextPreview =
+        nextVis === "public"
+          ? buildRoutePreview(redactRouteEndpoints(localRoute, 150), 40)
+          : buildRoutePreview(localRoute, 40);
+    } else if (updates.visibility === "public" && item.routePreview.length >= 3) {
+      const asPts: GpsRoutePoint[] = item.routePreview.map((p, i) => ({
+        lat: p.lat,
+        lng: p.lng,
+        timestamp: i * 1000
+      }));
+      nextPreview = buildRoutePreview(redactRouteEndpoints(asPts, 150), 40);
+    }
+    return {
+      ...item,
+      ...updates,
+      routePreview: nextPreview,
+      updatedAt: new Date().toISOString()
+    };
+  });
   saveCachedCardioActivities(uid, next);
 
   if (!db) return false;
@@ -642,6 +671,14 @@ export async function updateCardioActivityMetadata(
     validation.sanitized,
     { merge: true }
   );
+  if (res.ok && target.visibility === "public") {
+    void updatePublicAthleteProfileSummary(
+      target.userId,
+      target.userDisplayName,
+      target.userPhotoUrl,
+      target.userUsername
+    );
+  }
   return res.ok;
 }
 
@@ -792,10 +829,14 @@ export async function toggleCardioKudo(
   activity: CardioActivityRecord,
   uid: string,
   displayName: string
-): Promise<{ hasKudo: boolean; newCount: number }> {
-  if (!db) return { hasKudo: false, newCount: activity.kudosCount || 0 };
+): Promise<{ ok: boolean; hasKudo: boolean; newCount: number; error?: string }> {
+  if (!db) {
+    return { ok: false, hasKudo: false, newCount: activity.kudosCount || 0, error: "Offline — sign in & reconnect to send kudos." };
+  }
   const verifiedUid = getVerifiedFirebaseUid(uid);
-  if (!verifiedUid) return { hasKudo: false, newCount: activity.kudosCount || 0 };
+  if (!verifiedUid) {
+    return { ok: false, hasKudo: false, newCount: activity.kudosCount || 0, error: "Sign in required to give kudos." };
+  }
 
   const kudoId = `${activity.id}_${verifiedUid}`;
   const kudoRef = doc(db, "cardio_kudos", kudoId);
@@ -808,7 +849,7 @@ export async function toggleCardioKudo(
       await deleteDoc(kudoRef);
       const nextCount = Math.max(0, (activity.kudosCount || 1) - 1);
       await updateDoc(actRef, { kudosCount: nextCount, updatedAt: nowIso });
-      return { hasKudo: false, newCount: nextCount };
+      return { ok: true, hasKudo: false, newCount: nextCount };
     } else {
       await setDoc(kudoRef, {
         activityId: activity.id,
@@ -818,11 +859,16 @@ export async function toggleCardioKudo(
       });
       const nextCount = (activity.kudosCount || 0) + 1;
       await updateDoc(actRef, { kudosCount: nextCount, updatedAt: nowIso });
-      return { hasKudo: true, newCount: nextCount };
+      return { ok: true, hasKudo: true, newCount: nextCount };
     }
-  } catch (err) {
+  } catch (err: any) {
     handleFirestoreError(err, OperationType.WRITE, `cardio_kudos/${kudoId}`);
-    return { hasKudo: false, newCount: activity.kudosCount || 0 };
+    return {
+      ok: false,
+      hasKudo: false,
+      newCount: activity.kudosCount || 0,
+      error: err?.message || "Unable to update kudos right now."
+    };
   }
 }
 
@@ -865,7 +911,8 @@ export async function addCardioComment(
   uid: string,
   displayName: string,
   photoUrl: string | undefined,
-  text: string
+  text: string,
+  username?: string
 ): Promise<CardioComment | null> {
   if (!db || !text.trim()) return null;
   const verifiedUid = getVerifiedFirebaseUid(uid);
@@ -873,12 +920,18 @@ export async function addCardioComment(
 
   const commentId = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString();
+  const cleanUsername = (username || "").trim().replace(/^@+/, "");
+  const safePhoto =
+    photoUrl && photoUrl.trim() && (!photoUrl.startsWith("data:") || photoUrl.length <= 900)
+      ? photoUrl.slice(0, 900)
+      : undefined;
   const comment: CardioComment = {
     id: commentId,
     activityId: activity.id,
     userId: verifiedUid,
     userDisplayName: displayName.slice(0, 120),
-    ...(photoUrl ? { userPhotoUrl: photoUrl.slice(0, 900) } : {}),
+    ...(cleanUsername ? { userUsername: cleanUsername.slice(0, 60) } : {}),
+    ...(safePhoto ? { userPhotoUrl: safePhoto } : {}),
     text: text.trim().slice(0, 800),
     createdAt: nowIso
   };
@@ -893,6 +946,54 @@ export async function addCardioComment(
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `cardio_comments/${commentId}`);
     return null;
+  }
+}
+
+export async function deleteCardioComment(
+  activity: CardioActivityRecord,
+  commentId: string,
+  uid: string
+): Promise<{ ok: boolean; newCount: number; error?: string }> {
+  if (!db || !uid) {
+    return { ok: false, newCount: activity.commentCount || 0, error: "Sign in required." };
+  }
+  const verifiedUid = getVerifiedFirebaseUid(uid);
+  if (!verifiedUid) {
+    return { ok: false, newCount: activity.commentCount || 0, error: "Sign in required." };
+  }
+  try {
+    await deleteDoc(doc(db, "cardio_comments", commentId));
+    const nextCount = Math.max(0, (activity.commentCount || 1) - 1);
+    await updateDoc(doc(db, "cardio_activities", activity.id), {
+      commentCount: nextCount,
+      updatedAt: new Date().toISOString()
+    });
+    return { ok: true, newCount: nextCount };
+  } catch (err: any) {
+    handleFirestoreError(err, OperationType.DELETE, `cardio_comments/${commentId}`);
+    return {
+      ok: false,
+      newCount: activity.commentCount || 0,
+      error: err?.message || "Failed deleting comment."
+    };
+  }
+}
+
+export async function reportCardioActivity(
+  activityId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!db) return { ok: false, error: "Cloud connection required." };
+  const verifiedUid = getVerifiedFirebaseUid();
+  if (!verifiedUid) return { ok: false, error: "Sign in required to report content." };
+  try {
+    await updateDoc(doc(db, "cardio_activities", activityId), {
+      moderationStatus: "reported",
+      updatedAt: new Date().toISOString()
+    });
+    return { ok: true };
+  } catch (err: any) {
+    handleFirestoreError(err, OperationType.UPDATE, `cardio_activities/${activityId}`);
+    return { ok: false, error: err?.message || "Failed submitting report." };
   }
 }
 

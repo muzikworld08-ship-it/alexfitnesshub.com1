@@ -79,3 +79,12 @@ test("ChatEdgeTab uses thin half-circle edge handle sizing and hides on Get Star
   assert.match(src, /isWorkoutActive/);
   assert.match(src, /isCameraOpen/);
 });
+
+test("No document.body MutationObserver or auto-loading Tawk timers exist (prevents live-site freeze)", () => {
+  const tawkSrc = fs.readFileSync(path.join(process.cwd(), "src", "utils", "tawkMobilePosition.ts"), "utf8");
+  const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+  assert.equal(/MutationObserver/.test(tawkSrc), false);
+  assert.equal(/setTimeout\s*\(\s*loadTawk/.test(html), false);
+  assert.equal(/addEventListener\s*\(\s*['"](?:scroll|click|touchstart)['"]\s*,\s*loadTawk/.test(html), false);
+});
+

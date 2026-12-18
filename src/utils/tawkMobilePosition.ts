@@ -121,7 +121,19 @@ export function openTawkSupportChat(): void {
   if (typeof window === "undefined") return;
   const win = window as TawkWin;
   win.__AFH_TAWK_OPEN = true;
+  if (typeof document !== "undefined" && document.body) {
+    document.body.setAttribute("data-afh-tawk-open", "true");
+  }
   enforceHiddenLauncherDomNodes();
+
+  const tryOpen = () => {
+    const api = getTawkApi();
+    if (!api) return;
+    try {
+      api.showWidget?.();
+      api.maximize?.();
+    } catch {}
+  };
 
   if (typeof win.__afhLoadTawk === "function") {
     win.__afhLoadTawk();
@@ -135,12 +147,12 @@ export function openTawkSupportChat(): void {
     const prevOnLoad = api.onLoad;
     api.onLoad = () => {
       if (typeof prevOnLoad === "function") prevOnLoad();
-      try {
-        win.__AFH_TAWK_OPEN = true;
-        enforceHiddenLauncherDomNodes();
-        api.showWidget?.();
-        api.maximize?.();
-      } catch {}
+      win.__AFH_TAWK_OPEN = true;
+      if (typeof document !== "undefined" && document.body) {
+        document.body.setAttribute("data-afh-tawk-open", "true");
+      }
+      enforceHiddenLauncherDomNodes();
+      tryOpen();
     };
   }
 }
@@ -168,7 +180,12 @@ export function setupTawkHiddenBubbleHooks(): () => void {
 
   const handleLoad = () => {
     if (typeof prevOnLoad === "function") prevOnLoad();
-    if (!win.__AFH_TAWK_OPEN) {
+    if (win.__AFH_TAWK_OPEN) {
+      try {
+        api.showWidget?.();
+        api.maximize?.();
+      } catch {}
+    } else {
       hideNow();
     }
   };
@@ -214,21 +231,7 @@ export function setupTawkHiddenBubbleHooks(): () => void {
 
   hideDefaultTawkLauncher();
 
-  let observer: MutationObserver | null = null;
-  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.body) {
-    observer = new MutationObserver(() => {
-      if (!isChatOpen()) {
-        enforceHiddenLauncherDomNodes();
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-  }
-
   return () => {
-    if (observer) {
-      observer.disconnect();
-      observer = null;
-    }
     if (api.onLoad === handleLoad) api.onLoad = prevOnLoad;
     if (api.onStatusChange === handleStatusChange) api.onStatusChange = prevOnStatus;
     if (api.onChatMaximized === handleMax) api.onChatMaximized = prevOnMax;

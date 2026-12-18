@@ -1,22 +1,25 @@
 /**
  * Program Wait Manager
- * Manages the mandatory recovery waiting period after completing each day's workout:
- * - 7-hour waiting period for Immortal 90 Day Challenge (immortal_90)
- * - 5-hour waiting period for:
- *   1. 180 Day Home Workout Challenge (home_180_challenge / home_180)
- *   2. Women Confidence Program (women_confidence)
- *   3. Belly Fat Shred System (belly_fat_shred)
- *   4. Lifestyle & Academy Splits (lifestyle_academy / programs_academy)
- * 
+ * Unlocks each completed daily challenge/program workout automatically at 00:00 midnight
+ * in the member's configured or device local timezone.
+ *
  * Enforced both locally and authoritatively via the backend (/api/workout/*)
- * so users cannot bypass it by refreshing the page or logging out.
+ * so users stay aligned across page refreshes, logouts, and travel timezones.
  */
 
 import { recordWorkoutCompletion } from "./streakManager";
+import {
+  getLocalDateKey,
+  getMsUntilLocalMidnight,
+  getNextLocalMidnightMs,
+  hasLocalMidnightPassed,
+  resolveUserTimeZone
+} from "./timezone";
 
-export const IMMORTAL_WAIT_MS = 7 * 60 * 60 * 1000; // 7 hours in milliseconds
-export const STANDARD_WAIT_MS = 5 * 60 * 60 * 1000; // 5 hours in milliseconds
+export const IMMORTAL_WAIT_MS = 7 * 60 * 60 * 1000;
+export const STANDARD_WAIT_MS = 5 * 60 * 60 * 1000;
 export const WAIT_PERIOD_MS = STANDARD_WAIT_MS;
+export const PROGRAM_UNLOCKED_EVENT = "afh-program-unlocked";
 
 export function getWaitDurationMs(programId: string): number {
   return programId === "immortal_90" ? IMMORTAL_WAIT_MS : STANDARD_WAIT_MS;
@@ -30,14 +33,18 @@ export interface ProgramWaitState {
   programId: string;
   completedDay: number;
   completedAt: number; // Unix timestamp ms
-  nextUnlockAt: number; // Unix timestamp ms
+  nextUnlockAt: number; // Unix timestamp ms (local midnight 00:00 in user timezone)
   completedDateStr: string;
   waitDurationHours: number;
+  timeZone?: string;
 }
 
 const STORAGE_PREFIX = "fit_program_cooldown_";
 
-export function getProgramWaitState(programId: string): {
+export function getProgramWaitState(
+  programId: string,
+  preferredTimeZone?: string | null
+): {
   isWaiting: boolean;
   completedDay: number;
   nextDay: number;
@@ -45,8 +52,10 @@ export function getProgramWaitState(programId: string): {
   remainingMs: number;
   remainingFormatted: string;
   waitDurationHours: number;
+  timeZone: string;
 } {
   const waitDurationHours = getWaitDurationHours(programId);
+  const tz = resolveUserTimeZone(preferredTimeZone);
   try {
     const raw = localStorage.getItem(`${STORAGE_PREFIX}${programId}`);
     if (!raw) {
@@ -57,23 +66,46 @@ export function getProgramWaitState(programId: string): {
         nextUnlockAt: 0,
         remainingMs: 0,
         remainingFormatted: "00h 00m 00s",
-        waitDurationHours
+        waitDurationHours,
+        timeZone: tz
       };
     }
 
     const data: ProgramWaitState = JSON.parse(raw);
     const now = Date.now();
-    const remainingMs = Math.max(0, data.nextUnlockAt - now);
+    const completionMarker = data.completedAt || data.completedDateStr;
+    const midnightPassed = completionMarker
+      ? hasLocalMidnightPassed(completionMarker, now, tz)
+      : data.nextUnlockAt <= now;
+
+    if (midnightPassed) {
+      return {
+        isWaiting: false,
+        completedDay: data.completedDay,
+        nextDay: data.completedDay + 1,
+        nextUnlockAt: 0,
+        remainingMs: 0,
+        remainingFormatted: "00h 00m 00s",
+        waitDurationHours: data.waitDurationHours || waitDurationHours,
+        timeZone: tz
+      };
+    }
+
+    const nextUnlockAt = data.completedAt
+      ? getNextLocalMidnightMs(data.completedAt, tz)
+      : data.nextUnlockAt;
+    const remainingMs = Math.max(0, nextUnlockAt - now);
     const isWaiting = remainingMs > 0;
 
     return {
       isWaiting,
       completedDay: data.completedDay,
       nextDay: data.completedDay + 1,
-      nextUnlockAt: data.nextUnlockAt,
+      nextUnlockAt,
       remainingMs,
       remainingFormatted: formatRemainingTime(remainingMs),
-      waitDurationHours: data.waitDurationHours || waitDurationHours
+      waitDurationHours: data.waitDurationHours || waitDurationHours,
+      timeZone: tz
     };
   } catch (e) {
     console.warn("Failed to parse program wait state:", e);
@@ -84,16 +116,21 @@ export function getProgramWaitState(programId: string): {
       nextUnlockAt: 0,
       remainingMs: 0,
       remainingFormatted: "00h 00m 00s",
-      waitDurationHours
+      waitDurationHours,
+      timeZone: tz
     };
   }
 }
 
 /**
  * Sync cooldown status from backend server.
- * Ensures page refreshes or cross-device logins cannot bypass the timer.
+ * Ensures page refreshes or cross-device logins stay aligned with local midnight unlock.
  */
-export async function syncCooldownWithBackend(programId: string, userEmail?: string): Promise<{
+export async function syncCooldownWithBackend(
+  programId: string,
+  userEmail?: string,
+  preferredTimeZone?: string | null
+): Promise<{
   isWaiting: boolean;
   completedDay: number;
   nextDay: number;
@@ -101,21 +138,36 @@ export async function syncCooldownWithBackend(programId: string, userEmail?: str
   remainingMs: number;
   remainingFormatted: string;
   waitDurationHours: number;
+  timeZone: string;
 }> {
   const waitDurationHours = getWaitDurationHours(programId);
+  const tz = resolveUserTimeZone(preferredTimeZone);
   try {
-    const res = await fetch(`/api/workout/cooldown-status?programId=${encodeURIComponent(programId)}&userEmail=${encodeURIComponent(userEmail || "")}`);
+    const res = await fetch(
+      `/api/workout/cooldown-status?programId=${encodeURIComponent(
+        programId
+      )}&userEmail=${encodeURIComponent(userEmail || "")}&timeZone=${encodeURIComponent(tz)}`
+    );
     if (res.ok) {
       const data = await res.json();
       if (data && typeof data.isWaiting === "boolean") {
         if (data.isWaiting && data.nextUnlockAt) {
+          const completedAtMs = data.completedAt || Date.now();
+          if (hasLocalMidnightPassed(completedAtMs, Date.now(), tz)) {
+            localStorage.removeItem(`${STORAGE_PREFIX}${programId}`);
+            return getProgramWaitState(programId, tz);
+          }
+
+          const midnightUnlockAt = getNextLocalMidnightMs(completedAtMs, tz);
+          const remainingMs = Math.max(0, midnightUnlockAt - Date.now());
           const state: ProgramWaitState = {
             programId,
             completedDay: data.completedDay,
-            completedAt: data.completedAt || Date.now(),
-            nextUnlockAt: data.nextUnlockAt,
-            completedDateStr: new Date(data.nextUnlockAt).toISOString().split("T")[0],
-            waitDurationHours: data.waitDurationHours || waitDurationHours
+            completedAt: completedAtMs,
+            nextUnlockAt: midnightUnlockAt,
+            completedDateStr: getLocalDateKey(completedAtMs, tz),
+            waitDurationHours: data.waitDurationHours || waitDurationHours,
+            timeZone: tz
           };
           localStorage.setItem(`${STORAGE_PREFIX}${programId}`, JSON.stringify(state));
           const allRaw = localStorage.getItem("fit_programs_wait_all") || "{}";
@@ -124,16 +176,16 @@ export async function syncCooldownWithBackend(programId: string, userEmail?: str
           localStorage.setItem("fit_programs_wait_all", JSON.stringify(all));
 
           return {
-            isWaiting: true,
+            isWaiting: remainingMs > 0,
             completedDay: data.completedDay,
             nextDay: data.nextDay,
-            nextUnlockAt: data.nextUnlockAt,
-            remainingMs: Math.max(0, data.remainingMs),
-            remainingFormatted: formatRemainingTime(Math.max(0, data.remainingMs)),
-            waitDurationHours: data.waitDurationHours || waitDurationHours
+            nextUnlockAt: midnightUnlockAt,
+            remainingMs,
+            remainingFormatted: formatRemainingTime(remainingMs),
+            waitDurationHours: data.waitDurationHours || waitDurationHours,
+            timeZone: tz
           };
         } else if (!data.isWaiting) {
-          // If server says cooldown expired, clear local storage lock
           localStorage.removeItem(`${STORAGE_PREFIX}${programId}`);
         }
       }
@@ -142,12 +194,12 @@ export async function syncCooldownWithBackend(programId: string, userEmail?: str
     console.warn("[Cooldown Sync Warning] Could not sync with server, using local state:", err);
   }
 
-  return getProgramWaitState(programId);
+  return getProgramWaitState(programId, tz);
 }
 
 /**
  * Record workout completion both locally and to backend.
- * Returns the recorded state and schedules tomorrow's 5 AM reminder email.
+ * Unlocks next day at local midnight (00:00) in the user's timezone.
  */
 export async function recordDailyWorkoutCompletionAsync(options: {
   programId: string;
@@ -156,6 +208,7 @@ export async function recordDailyWorkoutCompletionAsync(options: {
   durationMinutes?: number;
   distanceKm?: number;
   userEmail?: string;
+  timeZone?: string;
 }): Promise<{
   success: boolean;
   syncPending?: boolean;
@@ -170,21 +223,24 @@ export async function recordDailyWorkoutCompletionAsync(options: {
     caloriesBurned = 450,
     durationMinutes = 45,
     distanceKm = 0,
-    userEmail = ""
+    userEmail = "",
+    timeZone
   } = options;
 
+  const tz = resolveUserTimeZone(timeZone);
   const waitHours = getWaitDurationHours(programId);
-  const waitMs = getWaitDurationMs(programId);
   const now = Date.now();
-  const nextUnlockAt = now + waitMs;
+  const nextUnlockAt = getNextLocalMidnightMs(now, tz);
+  const localDateKey = getLocalDateKey(now, tz);
 
   const localState: ProgramWaitState = {
     programId,
     completedDay,
     completedAt: now,
     nextUnlockAt,
-    completedDateStr: new Date(now).toISOString().split("T")[0],
-    waitDurationHours: waitHours
+    completedDateStr: localDateKey,
+    waitDurationHours: waitHours,
+    timeZone: tz
   };
 
   // Immediate local cache
@@ -200,7 +256,7 @@ export async function recordDailyWorkoutCompletionAsync(options: {
       programId,
       dayNumber: completedDay,
       completedAt: now,
-      completedDateStr: localState.completedDateStr,
+      completedDateStr: localDateKey,
       source: "program"
     });
   } catch (e) {
@@ -220,6 +276,7 @@ export async function recordDailyWorkoutCompletionAsync(options: {
         durationMinutes,
         distanceKm,
         timezoneOffset,
+        timeZone: tz,
         userEmail
       })
     });
@@ -252,16 +309,16 @@ export async function recordDailyWorkoutCompletionAsync(options: {
       success: true,
       syncPending: false,
       state: localState,
-      message: `Congratulations! Day ${completedDay} completed. Mandatory ${waitHours}-hour cooldown active.`
+      message: `Congratulations! Day ${completedDay} completed. Day ${completedDay + 1} unlocks at midnight (${tz}).`
     };
   } catch (serverErr: any) {
-    console.warn("Backend completion dispatch failed, local cooldown maintained:", serverErr);
+    console.warn("Backend completion dispatch failed, local midnight unlock maintained:", serverErr);
     return {
       success: false,
       syncPending: true,
       error: serverErr?.message || "Network error during cloud completion sync",
       state: localState,
-      message: `Day ${completedDay} saved offline; awaiting cloud sync confirmation.`
+      message: `Day ${completedDay} saved offline; Day ${completedDay + 1} unlocks at local midnight.`
     };
   }
 }
@@ -269,19 +326,25 @@ export async function recordDailyWorkoutCompletionAsync(options: {
 /**
  * Synchronous backward-compatible signature
  */
-export function recordDailyWorkoutCompletion(programId: string, completedDay: number): ProgramWaitState {
+export function recordDailyWorkoutCompletion(
+  programId: string,
+  completedDay: number,
+  preferredTimeZone?: string | null
+): ProgramWaitState {
+  const tz = resolveUserTimeZone(preferredTimeZone);
   const waitHours = getWaitDurationHours(programId);
-  const waitMs = getWaitDurationMs(programId);
   const now = Date.now();
-  const nextUnlockAt = now + waitMs;
+  const nextUnlockAt = getNextLocalMidnightMs(now, tz);
+  const completedDateStr = getLocalDateKey(now, tz);
 
   const state: ProgramWaitState = {
     programId,
     completedDay,
     completedAt: now,
     nextUnlockAt,
-    completedDateStr: new Date(now).toISOString().split("T")[0],
-    waitDurationHours: waitHours
+    completedDateStr,
+    waitDurationHours: waitHours,
+    timeZone: tz
   };
 
   try {
@@ -295,7 +358,7 @@ export function recordDailyWorkoutCompletion(programId: string, completedDay: nu
       programId,
       dayNumber: completedDay,
       completedAt: now,
-      completedDateStr: state.completedDateStr,
+      completedDateStr,
       source: "program"
     });
   } catch (e) {
@@ -303,7 +366,7 @@ export function recordDailyWorkoutCompletion(programId: string, completedDay: nu
   }
 
   // Fire background backend sync
-  recordDailyWorkoutCompletionAsync({ programId, completedDay }).catch(() => {});
+  recordDailyWorkoutCompletionAsync({ programId, completedDay, timeZone: tz }).catch(() => {});
 
   return state;
 }
@@ -315,9 +378,18 @@ export function clearProgramWaitState(programId: string): void {
     const all = JSON.parse(allRaw);
     delete all[programId];
     localStorage.setItem("fit_programs_wait_all", JSON.stringify(all));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(PROGRAM_UNLOCKED_EVENT, { detail: { programId } })
+      );
+    }
   } catch (e) {
     console.warn("Failed to clear program wait state:", e);
   }
+}
+
+export function getTimeRemainingToMidnight(timeZone?: string | null): string {
+  return formatRemainingTime(getMsUntilLocalMidnight(Date.now(), timeZone));
 }
 
 export function formatRemainingTime(ms: number): string {

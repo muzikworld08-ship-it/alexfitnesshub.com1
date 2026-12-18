@@ -4,6 +4,7 @@ import { doc, updateDoc } from "firebase/firestore";
 import { LocalNotifications, type Weekday } from "@capacitor/local-notifications";
 import { db, getVerifiedFirebaseUid } from "../lib/firebase";
 import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
+import { getLocalDateKey } from "./timezone";
 
 export const STORAGE_KEY_REMINDER_SCHEDULE = "alexfit_workout_reminder_schedule";
 export const REMINDER_SCHEDULE_EVENT = "alexfit:workout_reminder_schedule_updated";
@@ -552,7 +553,7 @@ export async function checkAndTriggerScheduledReminder(
   }
 
   // 3. Prevent duplicate triggers on the exact same date and trigger time
-  const todayStr = now.toISOString().split("T")[0]; // YYYY-MM-DD
+  const todayStr = getLocalDateKey(now); // YYYY-MM-DD in user timezone
   const triggerKey = `${todayStr}_${currentHour}:${currentMinute}`;
   const lastFiredKey = localStorage.getItem("alexfit_last_reminder_fired_key");
 

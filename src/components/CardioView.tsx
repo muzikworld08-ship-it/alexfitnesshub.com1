@@ -1510,6 +1510,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
           <CardioCommunityFeed
             uid={user?.uid}
             userDisplayName={displayName}
+            userUsername={user?.username}
             userPhotoUrl={user?.photoURL}
             onInspectActivity={(act) => setDetailActivity(act)}
           />
@@ -1765,6 +1766,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         <ActivityCompletionSheet
           uid={uid}
           userDisplayName={displayName}
+          userUsername={user?.username}
           userPhotoUrl={user?.photoURL}
           userWeightKg={user?.weight || 72}
           draft={completionDraft}
