@@ -61,7 +61,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
 
   if (!product) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-16 text-center bg-transparent min-h-screen text-[#171717] dark:text-white">
+      <div className="max-w-5xl mx-auto px-4 py-16 text-center bg-transparent min-h-screen text-[#171717] dark:text-white">
         <h2 className="text-2xl font-black text-[#171717] dark:text-white uppercase">Product Not Found</h2>
         <p className="text-[#555555] dark:text-neutral-400 mt-2 text-sm">Please select a product from our official fitness store.</p>
         <button
@@ -118,7 +118,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
     <div className="w-full min-h-screen bg-[#050505] text-white pb-36">
       {/* Compact Dark App Bar */}
       <div className="bg-[#0B0B0F]/95 backdrop-blur-md border-b border-white/10 sticky top-[var(--afh-header-h,3.5rem)] lg:top-[var(--afh-header-h,5rem)] z-20">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -173,7 +173,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
       </div>
 
       {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         
         {/* Top Product Hero: 2-Column Showcase */}
         <div className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-sm overflow-hidden p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -808,7 +808,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
         =======================================================================
       */}
       <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0B0B0F]/95 backdrop-blur-md border-t border-[#E5E5E5] dark:border-neutral-800 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.45)] pb-safe">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-3">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-3">
           
           {/* Left: Product Thumbnail & Live Selected Specs */}
           <div className="flex items-center gap-3 min-w-0">

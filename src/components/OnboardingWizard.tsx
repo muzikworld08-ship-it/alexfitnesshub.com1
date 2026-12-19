@@ -44,6 +44,7 @@ import {
 } from "../utils/nutritionTargets";
 import { normalizeUsername, sanitizeUsernameInput, validateUsername } from "../utils/username";
 import { getPostOnboardingDestination } from "../utils/accessControl";
+import { saveOnboardingStep } from "../services/onboardingService";
 
 type UnitSystem = "metric" | "imperial";
 type AgeInputMode = "age" | "dob";
@@ -263,8 +264,12 @@ export default function OnboardingWizard() {
   const { user, completeOnboarding, replaceView } = useApp();
   const initialDraft = useMemo(() => loadOnboardingDraft(user?.uid), [user?.uid]);
   const [step, setStep] = useState<number>(() => {
-    const s = Number(initialDraft?.step);
-    return Number.isFinite(s) && s >= 1 && s <= 5 ? s : 1;
+    const serverStep = Number(user?.onboardingStep);
+    const draftStep = Number(initialDraft?.step);
+    const candidate = Number.isFinite(serverStep) && serverStep >= 1 && serverStep <= 5
+      ? serverStep
+      : draftStep;
+    return Number.isFinite(candidate) && candidate >= 1 && candidate <= 5 ? candidate : 1;
   });
   const totalSteps = 5;
 
@@ -692,13 +697,21 @@ export default function OnboardingWizard() {
   const handleNext = () => {
     if (!isPageValid(step)) return;
     if (step < totalSteps) {
-      setStep((prev) => prev + 1);
+      const nextStep = step + 1;
+      setStep(nextStep);
+      if (user?.uid) {
+        saveOnboardingStep(user.uid, nextStep).catch(() => {});
+      }
     }
   };
 
   const handleBack = () => {
     if (step > 1) {
-      setStep((prev) => prev - 1);
+      const prevStep = step - 1;
+      setStep(prevStep);
+      if (user?.uid) {
+        saveOnboardingStep(user.uid, prevStep).catch(() => {});
+      }
     }
   };
 
@@ -746,17 +759,7 @@ export default function OnboardingWizard() {
     })();
 
     try {
-      try {
-        localStorage.setItem("fit_athlete_fitness_level", workoutExperience.toLowerCase());
-        localStorage.setItem("fit_user_fitness_level", workoutExperience.toLowerCase());
-        if (user?.uid) {
-          localStorage.setItem(`fit_onboarding_completed_${user.uid}`, "true");
-        }
-      } catch {
-        // Ignore restricted storage mode
-      }
-
-      await completeOnboarding({
+      const savedProfile = await completeOnboarding({
         username: cleanUsername,
         usernameLower: normalizeUsername(cleanUsername),
         ...(resolvedPhotoUrl ? { photoURL: resolvedPhotoUrl } : {}),
@@ -788,16 +791,24 @@ export default function OnboardingWizard() {
         cravings,
         timeZone: detectedTimeZone,
         onboardingCompleted: true,
-        onboarded: true,
+        onboardingStep: 5,
         nutritionProfile: calculatedTargets
       });
-      clearOnboardingDraft(user?.uid);
-      replaceView(getPostOnboardingDestination(user));
+      try {
+        localStorage.setItem("fit_athlete_fitness_level", workoutExperience.toLowerCase());
+        localStorage.setItem("fit_user_fitness_level", workoutExperience.toLowerCase());
+      } catch {
+        // Ignore restricted storage mode
+      }
+      clearOnboardingDraft(savedProfile?.uid || user?.uid);
+      replaceView(getPostOnboardingDestination(savedProfile || user));
     } catch (err: unknown) {
-      const msg =
+      const errObj = err as { code?: string; message?: string } | null;
+      const baseMsg =
         err instanceof Error && err.message
           ? err.message
           : "Could not save your profile right now. Please try again.";
+      const msg = errObj?.code ? `${baseMsg} (${errObj.code})` : baseMsg;
       setSubmitError(msg);
     } finally {
       setSaving(false);
@@ -1698,9 +1709,19 @@ export default function OnboardingWizard() {
               )}
 
               {submitError && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 font-semibold flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{submitError}</span>
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/40 text-xs text-rose-500 font-semibold flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="break-words">{submitError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleFinish}
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    Retry
+                  </button>
                 </div>
               )}
             </div>

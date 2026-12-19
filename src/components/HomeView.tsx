@@ -2,13 +2,14 @@ import React, { useMemo, useState, useEffect, Suspense } from "react";
 import { useApp } from "../context/AppContext";
 import {
   ArrowRight, Activity, Sparkles, Dumbbell,
-  ChevronRight, ShoppingBag, FileText, Play, Trophy, Lock
+  ChevronRight, ShoppingBag, FileText, Play, Trophy, Lock, X
 } from "lucide-react";
 import MorningWorkoutBanner from "./MorningWorkoutBanner";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { formatAthleteHandle } from "../utils/username";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import Logo from "./Logo";
+import PWAInstallButton from "./PWAInstallButton";
 import type { ProgramProgressItem } from "../types";
 
 const LoginVideoBackground = React.lazy(() => import("./auth/LoginVideoBackground"));
@@ -316,6 +317,13 @@ function HomeView({ setView }: HomeViewProps) {
 
   const [isAuthSheetOpen, setIsAuthSheetOpen] = useState(false);
   const [authSheetMode, setAuthSheetMode] = useState<"signin" | "signup">("signin");
+  const [installCardDismissed, setInstallCardDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("afh_home_pwa_dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     if (user) {
@@ -429,6 +437,25 @@ function HomeView({ setView }: HomeViewProps) {
           latestWeight={latestWeight}
           setView={setView}
         />
+
+        {totalLoggedWorkouts >= 1 && !installCardDismissed && (
+          <div className="relative">
+            <PWAInstallButton variant="banner" />
+            <button
+              type="button"
+              onClick={() => {
+                setInstallCardDismissed(true);
+                try {
+                  localStorage.setItem("afh_home_pwa_dismissed", "1");
+                } catch {}
+              }}
+              aria-label="Dismiss install card"
+              className="absolute top-2 right-2 p-1 rounded-lg text-[#A3A3A3] hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         <QuickActionsGrid setView={setView} />
 

@@ -59,6 +59,8 @@ export interface CountryMealPlanResult {
 
 export const COACH_DAILY_MESSAGE_LIMIT = 40;
 const coachDailyUsageMemory = new Map<string, number>();
+const PREMIUM_CACHE_TTL_MS = 60_000;
+const premiumProfileCache = new Map<string, { expiresAt: number; isPaid: boolean; profile: any }>();
 
 const MAX_IMAGE_BYTES = 400 * 1024;
 const MAX_NOTES_LENGTH = 400;
@@ -489,13 +491,27 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       return null;
     }
 
-    const snap = await deps.getServerFirestoreDoc("users", decoded.uid, token).catch(() => ({
-      exists: false,
-      data: () => null
-    }));
+    const cached = premiumProfileCache.get(decoded.uid);
+    let profile: any = null;
+    let isPaid = false;
 
-    const profile = snap.exists ? snap.data() : null;
-    const isPaid = hasPremiumSubscriptionProfile(profile, decoded.email, deps.isServerAdminEmail);
+    if (cached && cached.expiresAt > Date.now()) {
+      profile = cached.profile;
+      isPaid = cached.isPaid;
+    } else {
+      const snap = await deps.getServerFirestoreDoc("users", decoded.uid, token).catch(() => ({
+        exists: false,
+        data: () => null
+      }));
+      profile = snap.exists ? snap.data() : null;
+      isPaid = hasPremiumSubscriptionProfile(profile, decoded.email, deps.isServerAdminEmail);
+      premiumProfileCache.set(decoded.uid, {
+        expiresAt: Date.now() + PREMIUM_CACHE_TTL_MS,
+        isPaid,
+        profile
+      });
+    }
+
     if (!isPaid) {
       res.status(403).json({
         error: "Active Premium subscription required to use this feature.",
@@ -792,15 +808,24 @@ ${extraExclusionWarning}`,
     }
   });
 
-  // 3. 24/7 AI Nutrition & Fitness Coach endpoint (Stage 8 — Premium gated + 40/day limit)
+  // 3. 24/7 AI Nutrition & Fitness Coach endpoint (Stage 8 — Premium gated + 40/day limit + SSE streaming)
   app.post("/api/coach/chat", async (req: Request, res: Response) => {
+    const reqStart = Date.now();
     try {
-      const verified = await requireVerifiedPremiumUser(req, res);
-      if (!verified) return;
-
       const userMessage = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 2000) : "";
       if (!userMessage) {
         return res.status(400).json({ error: "Please enter a question for the coach." });
+      }
+
+      const authHeader = String(req.headers.authorization || "");
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      if (!token) {
+        return res.status(401).json({ error: "Authentication required." });
+      }
+
+      const decoded = await deps.verifyFirebaseIdToken(token);
+      if (!decoded?.uid) {
+        return res.status(401).json({ error: "Invalid or expired authentication session." });
       }
 
       const dateKey =
@@ -808,16 +833,46 @@ ${extraExclusionWarning}`,
           ? req.body.dateKey
           : new Date().toISOString().slice(0, 10);
 
-      const memKey = `${verified.uid}:${dateKey}`;
-      let usedToday = coachDailyUsageMemory.get(memKey) || 0;
+      const memKey = `${decoded.uid}:${dateKey}`;
+      const cachedAuth = premiumProfileCache.get(decoded.uid);
+      const isAdminEmail = Boolean(decoded.email && deps.isServerAdminEmail?.(decoded.email));
 
-      if (deps.getServerFirestoreDoc) {
-        const usageSnap = await deps
-          .getServerFirestoreDoc(`users/${encodeURIComponent(verified.uid)}/coach_usage`, dateKey, verified.token)
-          .catch(() => ({ exists: false, data: () => null }));
-        if (usageSnap.exists && typeof usageSnap.data()?.count === "number") {
-          usedToday = Math.max(usedToday, Math.round(usageSnap.data().count));
-        }
+      // Load profile (using 60s cache) and daily usage in parallel
+      const [profileResult, usageSnap] = await Promise.all([
+        cachedAuth && cachedAuth.expiresAt > Date.now()
+          ? Promise.resolve({ profile: cachedAuth.profile, isPaid: cachedAuth.isPaid, fromCache: true })
+          : deps.getServerFirestoreDoc
+            ? deps
+                .getServerFirestoreDoc("users", decoded.uid, token)
+                .then((snap) => {
+                  const prof = snap?.exists ? snap.data() : isAdminEmail ? { role: "admin" } : null;
+                  const paid = isAdminEmail || hasPremiumSubscriptionProfile(prof, decoded.email, deps.isServerAdminEmail);
+                  premiumProfileCache.set(decoded.uid, {
+                    expiresAt: Date.now() + PREMIUM_CACHE_TTL_MS,
+                    isPaid: paid,
+                    profile: prof
+                  });
+                  return { profile: prof, isPaid: paid, fromCache: false };
+                })
+                .catch(() => ({ profile: isAdminEmail ? { role: "admin" } : null, isPaid: isAdminEmail, fromCache: false }))
+            : Promise.resolve({ profile: isAdminEmail ? { role: "admin" } : null, isPaid: isAdminEmail, fromCache: false }),
+        deps.getServerFirestoreDoc
+          ? deps
+              .getServerFirestoreDoc(`users/${encodeURIComponent(decoded.uid)}/coach_usage`, dateKey, token)
+              .catch(() => ({ exists: false, data: () => null }))
+          : Promise.resolve({ exists: false, data: () => null })
+      ]);
+
+      if (!profileResult.isPaid) {
+        return res.status(403).json({
+          error: "Active Premium subscription required to use this feature.",
+          premiumRequired: true
+        });
+      }
+
+      let usedToday = coachDailyUsageMemory.get(memKey) || 0;
+      if (usageSnap?.exists && typeof usageSnap.data()?.count === "number") {
+        usedToday = Math.max(usedToday, Math.round(usageSnap.data().count));
       }
 
       if (usedToday >= COACH_DAILY_MESSAGE_LIMIT) {
@@ -838,96 +893,167 @@ ${extraExclusionWarning}`,
       }
 
       const clientProfile = req.body?.userProfile && typeof req.body.userProfile === "object" ? req.body.userProfile : {};
-      const mergedProfile = { ...(verified.profile || {}), ...clientProfile };
+      const mergedProfile = { ...(profileResult.profile || {}), ...clientProfile };
       const ageNum = Number(mergedProfile.age);
       const isMinor = Number.isFinite(ageNum) && ageNum > 0 && ageNum < 18;
       const targets = mergedProfile.nutritionProfile || {};
 
       const historyList = Array.isArray(req.body?.history)
         ? req.body.history
-            .slice(-8)
-            .map((h: any) => `${h?.role === "user" ? "User" : "Coach"}: ${String(h?.message || h?.content || "").slice(0, 500)}`)
+            .slice(-6)
+            .map((h: any) => `${h?.role === "user" ? "User" : "Coach"}: ${String(h?.message || h?.content || "").slice(0, 350)}`)
             .join("\n")
         : "";
 
-      const systemInstruction = `You are the 24/7 AI Nutrition & Fitness Coach inside AlexFitnessHub.
-Give practical, encouraging, actionable advice grounded in exercise science and natural whole foods.
+      const systemInstruction = `You are the 24/7 AI Nutrition & Fitness Coach in AlexFitnessHub.
+Give crisp, practical advice grounded in exercise science and whole foods.
 CRITICAL SAFETY RULES:
-1. NEVER recommend or mention eating foods listed under the user's allergies (${mergedProfile.foodAllergies || "None"}) or dislikes (${mergedProfile.foodDislikes || "None"}).
-2. Respect budget (${mergedProfile.foodBudget || "affordable"}), country (${mergedProfile.country || mergedProfile.countryRegion || "Nigeria"}), currency (${mergedProfile.currency || "NGN"}), training location (${mergedProfile.trainingLocation || "Home"}), and equipment (${mergedProfile.availableEquipment || "Bodyweight"}).
-${isMinor ? "3. AGE SAFETY (<18): User is under 18. NEVER promote crash diets, steep calorie deficits, or rigid weight-loss restriction. Focus on nourishing natural foods, hydration, joyful movement, and healthy strength." : "3. Keep nutritional guidance realistic and sustainable."}
-4. Do NOT diagnose or treat medical conditions; remind briefly when relevant that guidance is educational, not medical advice.
-5. Keep replies scannable with crisp bullet points or short headings (###).`;
+1. NEVER recommend foods listed under allergies (${mergedProfile.foodAllergies || "None"}) or dislikes (${mergedProfile.foodDislikes || "None"}).
+2. Respect budget (${mergedProfile.foodBudget || "affordable"}), country (${mergedProfile.country || mergedProfile.countryRegion || "Nigeria"}), currency (${mergedProfile.currency || "NGN"}), training (${mergedProfile.trainingLocation || "Home"}, ${mergedProfile.availableEquipment || "Bodyweight"}).
+${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. Focus on nourishing whole foods, hydration, joyful movement, and healthy strength." : "3. Keep guidance realistic and sustainable."}
+4. Do NOT diagnose or treat medical conditions; note briefly when relevant that guidance is educational.
+5. Default length: 150 words or fewer using short bullets. Only expand if the user asks for more detail.`;
 
       const profileSummary = [
-        `Name: ${mergedProfile.displayName || "Athlete"}`,
+        mergedProfile.displayName ? `Name: ${mergedProfile.displayName}` : "",
         ageNum ? `Age: ${ageNum}` : "",
-        mergedProfile.gender ? `Gender: ${mergedProfile.gender}` : "",
-        mergedProfile.weight ? `Weight: ${mergedProfile.weight} kg` : "",
-        mergedProfile.height ? `Height: ${mergedProfile.height} cm` : "",
+        mergedProfile.weight ? `W: ${mergedProfile.weight}kg` : "",
+        mergedProfile.height ? `H: ${mergedProfile.height}cm` : "",
         targets?.calorieTarget
-          ? `Daily Targets: ${targets.calorieTarget} kcal (${targets.proteinTargetG}g P / ${targets.carbsTargetG}g C / ${targets.fatTargetG}g F, ${targets.waterTargetMl} ml water)`
+          ? `Targets: ${targets.calorieTarget}kcal (${targets.proteinTargetG}P/${targets.carbsTargetG}C/${targets.fatTargetG}F)`
           : "",
-        mergedProfile.fitnessGoals ? `Primary Goal: ${mergedProfile.fitnessGoals}` : "",
-        mergedProfile.country ? `Country & Currency: ${mergedProfile.country} (${mergedProfile.currency || "NGN"})` : "",
+        mergedProfile.fitnessGoals ? `Goal: ${mergedProfile.fitnessGoals}` : "",
+        mergedProfile.country ? `Loc: ${mergedProfile.country} (${mergedProfile.currency || "NGN"})` : "",
         mergedProfile.foodBudget ? `Budget: ${mergedProfile.foodBudget}` : "",
         mergedProfile.foodAllergies ? `Allergies: ${mergedProfile.foodAllergies}` : "",
         mergedProfile.foodDislikes ? `Dislikes: ${mergedProfile.foodDislikes}` : "",
-        Array.isArray(mergedProfile.cravings) && mergedProfile.cravings.length
-          ? `Cravings: ${mergedProfile.cravings.join(", ")}`
-          : "",
-        mergedProfile.sugarMode ? `Sugar Focus: ${mergedProfile.sugarMode}` : "",
-        mergedProfile.trainingLocation ? `Training: ${mergedProfile.trainingLocation} (${mergedProfile.availableEquipment || "Bodyweight"})` : "",
-        mergedProfile.healthRestrictions ? `Injury/Movement notes: ${mergedProfile.healthRestrictions}` : ""
+        mergedProfile.healthRestrictions ? `Notes: ${mergedProfile.healthRestrictions}` : ""
       ]
         .filter(Boolean)
-        .join("\n");
+        .join(" | ");
 
-      const promptInput = `${profileSummary ? `[ATHLETE PROFILE]\n${profileSummary}\n\n` : ""}${
-        historyList ? `[RECENT CHAT]\n${historyList}\n\n` : ""
-      }[USER MESSAGE]\n${userMessage}`;
-
-      const interaction = await ai.interactions.create({
-        model: "gemini-4-hydrogen",
-        system_instruction: systemInstruction,
-        input: promptInput,
-        store: false
-      });
-
-      const replyText =
-        interaction.output_text?.trim() ||
-        "Let's adjust that together. Share your meal or training question and we will tailor it to your goals. (Educational guidance, not medical advice.)";
+      const promptInput = `${profileSummary ? `[PROFILE] ${profileSummary}\n` : ""}${
+        historyList ? `[CHAT]\n${historyList}\n` : ""
+      }[USER] ${userMessage}`;
 
       const nextCount = usedToday + 1;
       coachDailyUsageMemory.set(memKey, nextCount);
 
-      if (deps.setServerFirestoreDoc) {
-        await deps
+      const persistUsageFireAndForget = () => {
+        if (!deps.setServerFirestoreDoc) return;
+        void deps
           .setServerFirestoreDoc(
-            `users/${encodeURIComponent(verified.uid)}/coach_usage`,
+            `users/${encodeURIComponent(decoded.uid)}/coach_usage`,
             dateKey,
             {
-              userId: verified.uid,
+              userId: decoded.uid,
               dateKey,
               count: nextCount,
               updatedAt: new Date().toISOString()
             },
             true,
-            verified.token
+            token
           )
           .catch(() => {});
+      };
+
+      const wantsStream =
+        req.body?.stream === true || String(req.headers.accept || "").includes("text/event-stream");
+      const authMs = Date.now() - reqStart;
+
+      if (wantsStream) {
+        res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache, no-transform");
+        res.setHeader("Connection", "keep-alive");
+        res.setHeader("X-Accel-Buffering", "no");
+        res.flushHeaders?.();
+
+        let clientClosed = false;
+        req.on("close", () => {
+          clientClosed = true;
+        });
+
+        // Fire-and-forget usage save once stream starts
+        persistUsageFireAndForget();
+
+        let fullText = "";
+        let firstTokenMs: number | null = null;
+        const stream = await ai.models.generateContentStream({
+          model: "gemini-3.8-flash",
+          contents: promptInput,
+          config: {
+            systemInstruction,
+            maxOutputTokens: 400,
+            thinkingConfig: { thinkingBudget: 0 }
+          }
+        });
+
+        for await (const chunk of stream) {
+          if (clientClosed) break;
+          const delta = typeof chunk?.text === "string" ? chunk.text : "";
+          if (delta) {
+            if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
+            fullText += delta;
+            res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+          }
+        }
+
+        if (!clientClosed) {
+          if (!fullText.trim()) {
+            const fallback = "Share your meal or training question and I'll tailor it to your goals.";
+            fullText = fallback;
+            res.write(`data: ${JSON.stringify({ delta: fallback })}\n\n`);
+          }
+          res.write(
+            `data: ${JSON.stringify({
+              done: true,
+              reply: fullText.trim(),
+              used: nextCount,
+              remaining: Math.max(0, COACH_DAILY_MESSAGE_LIMIT - nextCount),
+              limit: COACH_DAILY_MESSAGE_LIMIT,
+              timings: { authMs, firstTokenMs: firstTokenMs ?? Date.now() - reqStart, totalMs: Date.now() - reqStart }
+            })}\n\n`
+          );
+          res.end();
+        }
+        return;
       }
+
+      // Non-streaming fallback for callers requesting JSON
+      const response = await ai.models.generateContent({
+        model: "gemini-3.8-flash",
+        contents: promptInput,
+        config: {
+          systemInstruction,
+          maxOutputTokens: 400,
+          thinkingConfig: { thinkingBudget: 0 }
+        }
+      });
+
+      const replyText =
+        response?.text?.trim() ||
+        "Let's adjust that together. Share your meal or training question and we will tailor it to your goals. (Educational guidance, not medical advice.)";
+
+      persistUsageFireAndForget();
 
       return res.json({
         success: true,
         reply: replyText,
         used: nextCount,
         remaining: Math.max(0, COACH_DAILY_MESSAGE_LIMIT - nextCount),
-        limit: COACH_DAILY_MESSAGE_LIMIT
+        limit: COACH_DAILY_MESSAGE_LIMIT,
+        timings: { authMs, totalMs: Date.now() - reqStart }
       });
     } catch (err: any) {
       const msg = err instanceof Error ? err.message : String(err || "Coach request failed");
       console.warn("[Coach Chat Error]:", msg);
+      if (res.headersSent) {
+        try {
+          res.write(`data: ${JSON.stringify({ error: "Could not reach the 24/7 AI Coach right now. Please tap Retry." })}\n\n`);
+          res.end();
+        } catch {}
+        return;
+      }
       return res.status(502).json({
         error: "Could not reach the 24/7 AI Coach right now. Please tap Retry."
       });

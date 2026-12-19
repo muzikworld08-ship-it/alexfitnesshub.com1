@@ -18,7 +18,7 @@ export const StoreHeroBanner: React.FC<StoreHeroBannerProps> = ({
       <div className="absolute top-0 right-0 w-96 h-96 bg-[#E53935]/15 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
       <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           
           {/* Left Column: Brand & Atelier Pitch */}

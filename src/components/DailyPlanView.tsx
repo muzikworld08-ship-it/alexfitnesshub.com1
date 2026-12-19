@@ -520,7 +520,7 @@ export default function DailyPlanView() {
 
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
-      <div className="max-w-7xl mx-auto px-4 py-4 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-[#050505] text-white space-y-3">
+      <div className="max-w-5xl mx-auto px-4 py-4 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-[#050505] text-white space-y-3">
         <GymPageBackdrop tone="obsidian" />
 
       {/* Dynamic Alerts Banner */}

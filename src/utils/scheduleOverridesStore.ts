@@ -682,3 +682,42 @@ export function removeDrillFromProgramSchedule(opts: {
   setScheduleOverridesFromAdmin(next);
   return { updatedOverrides: next, removedCount };
 }
+
+export function resolveDayCardioAssignment(
+  programId?: string,
+  dayNumber?: number
+): {
+  enabled: boolean;
+  sport: "run" | "walk" | "ride" | "indoor";
+  targetMinutes: number;
+  targetDistanceKm?: number;
+  notes?: string;
+} | null {
+  if (!programId || !dayNumber || dayNumber < 1) return null;
+  const overrides = getScheduleOverrides();
+  const prog = overrides?.[programId];
+  if (!prog || typeof prog !== "object") return null;
+  const cycleDay = ((Math.floor(dayNumber) - 1) % 7) + 1;
+  const exact = prog[String(Math.floor(dayNumber))];
+  const cycle = prog[`cycle_${cycleDay}`];
+  const dayData = exact?.cardio ? exact : cycle?.cardio ? cycle : null;
+  const raw = dayData?.cardio;
+  if (!raw || typeof raw !== "object" || raw.enabled !== true) return null;
+  const sport =
+    raw.sport === "run" || raw.sport === "walk" || raw.sport === "ride" || raw.sport === "indoor"
+      ? raw.sport
+      : "walk";
+  const targetMinutes = Number(raw.targetMinutes) > 0 ? Number(raw.targetMinutes) : 20;
+  const targetDistanceKm =
+    raw.targetDistanceKm != null && Number(raw.targetDistanceKm) > 0
+      ? Number(raw.targetDistanceKm)
+      : undefined;
+  return {
+    enabled: true,
+    sport,
+    targetMinutes,
+    ...(targetDistanceKm !== undefined ? { targetDistanceKm } : {}),
+    notes: typeof raw.notes === "string" ? raw.notes : undefined
+  };
+}
+

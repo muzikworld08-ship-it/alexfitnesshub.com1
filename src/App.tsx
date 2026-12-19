@@ -47,6 +47,8 @@ const FloatingWorkoutTimerOverlay = lazyWithRetry(() => import("./components/Flo
 const MobileBottomNav = lazyWithRetry(() => import("./components/MobileBottomNav"), "MobileBottomNav");
 const ChatEdgeTab = lazyWithRetry(() => import("./components/ChatEdgeTab"), "ChatEdgeTab");
 const OfflineIndicator = lazyWithRetry(() => import("./components/OfflineIndicator").then(m => ({ default: m.OfflineIndicator })), "OfflineIndicator");
+const SwUpdateToast = lazyWithRetry(() => import("./components/SwUpdateToast").then(m => ({ default: m.SwUpdateToast })), "SwUpdateToast");
+import AppScreen from "./components/AppScreen";
 
 // Lazy-load heavy views with automatic retry to drastically reduce initial bundle size and prevent chunk-load errors
 const HomeView = lazyWithRetry(() => import("./components/HomeView"), "HomeView");
@@ -903,28 +905,11 @@ function FitnessAppContent() {
         }}
       >
         <AnimatePresence custom={navDirection} initial={false} mode="popLayout">
-          <motion.div
+          <AppScreen
             key={currentView}
-            custom={navDirection}
-            variants={{
-              enter: (dir: number) =>
-                shouldReduceMotion
-                  ? { opacity: 0 }
-                  : { x: dir >= 0 ? "100%" : "-32%", opacity: 0.45 },
-              center: { x: 0, opacity: 1 },
-              exit: (dir: number) =>
-                shouldReduceMotion
-                  ? { opacity: 0 }
-                  : { x: dir >= 0 ? "-32%" : "100%", opacity: 0 },
-            }}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{
-              duration: shouldReduceMotion ? 0.01 : 0.25,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip"
+            view={currentView}
+            direction={navDirection}
+            reducedMotion={Boolean(shouldReduceMotion)}
           >
             <React.Suspense fallback={renderSkeletonForView(currentView)}>
               <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Module Temporarily Unavailable">
@@ -1082,7 +1067,7 @@ function FitnessAppContent() {
               )}
               </SectionErrorBoundary>
             </React.Suspense>
-          </motion.div>
+          </AppScreen>
         </AnimatePresence>
       </main>
 
@@ -1180,6 +1165,7 @@ function FitnessAppContent() {
       {/* Network Connectivity & PWA Offline Status Indicator */}
       <React.Suspense fallback={null}>
         <OfflineIndicator />
+        <SwUpdateToast />
       </React.Suspense>
 
     </div>

@@ -169,7 +169,11 @@ service cloud.firestore {
       );
       allow update: if isAdmin() || (
         isOwner(userId) &&
-        (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)
+        (!('role' in request.resource.data) || (('role' in resource.data) && request.resource.data.role == resource.data.role)) &&
+        (!('onboardingCompleted' in request.resource.data) || request.resource.data.onboardingCompleted is bool) &&
+        (!('onboardingStep' in request.resource.data) || (request.resource.data.onboardingStep is number && request.resource.data.onboardingStep >= 1 && request.resource.data.onboardingStep <= 5)) &&
+        (!('onboardingCompletedAt' in request.resource.data) || request.resource.data.onboardingCompletedAt is timestamp || request.resource.data.onboardingCompletedAt is string) &&
+        (!('nutritionProfile' in request.resource.data) || request.resource.data.nutritionProfile is map)
       );
       allow delete: if isAdmin();
 

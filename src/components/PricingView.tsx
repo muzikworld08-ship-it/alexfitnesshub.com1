@@ -273,7 +273,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
   return (
     <div className="min-h-screen bg-[#050505] text-white pb-24">
       <GymPageBackdrop tone="obsidian" />
-      <div className="max-w-7xl mx-auto px-4 pt-4 pb-3 space-y-3">
+      <div className="max-w-5xl mx-auto px-4 pt-4 pb-3 space-y-3">
         <header className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-2">
           <h1 className="text-[20px] font-bold tracking-tight text-white">
             Membership Plans
@@ -303,7 +303,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
       </div>
 
       {/* Main Pricing Matrix Section */}
-      <div className="max-w-7xl mx-auto px-4 relative z-20">
+      <div className="max-w-5xl mx-auto px-4 relative z-20">
         
         {/* Dynamic Upgrade Reason Callout Banner for redirected users */}
         {upgradeReason && !isPremium && (

@@ -144,7 +144,7 @@ export default function GlobalSkeletonLoader() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
+      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
         <div className="h-60 rounded-3xl overflow-hidden relative border border-[#E5E5E5] dark:border-[#303030] bg-white dark:bg-[#1C1C1C] p-6 sm:p-8 flex flex-col justify-end gap-3 shadow-sm">
           <Skeleton className="h-3.5 w-32 rounded" />
           <Skeleton className="h-8 w-64 rounded" />

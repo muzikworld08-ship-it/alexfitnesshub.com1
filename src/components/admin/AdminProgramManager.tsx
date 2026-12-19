@@ -25,6 +25,7 @@ import { db, safeFirestoreSetDocWithResult, storage } from "../../lib/firebase";
 import { useProgramCatalog } from "../../hooks/useProgramCatalog";
 import { ProgramCatalogEntry } from "../../constants/programCatalog";
 import { ProgramThumbnailImage } from "../ProgramThumbnailImage";
+import type { DayCardioAssignment, CardioAssignmentSport } from "../../types/challengeEngine";
 
 interface AdminProgramManagerProps {
   onEditSchedule?: (programId: string) => void;
@@ -37,6 +38,7 @@ interface CustomWorkoutDraft {
   focus: string;
   duration: string;
   notes: string;
+  cardio?: DayCardioAssignment;
 }
 
 interface ProgramFormDraft {
@@ -136,6 +138,17 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
           focus: String(w.focus || entry.category || "Full Body"),
           duration: String(w.duration || "35 min"),
           notes: String(w.notes || w.description || ""),
+          cardio: w.cardio && typeof w.cardio === "object"
+            ? {
+                enabled: w.cardio.enabled === true,
+                sport: (w.cardio.sport || "walk") as CardioAssignmentSport,
+                targetMinutes: Number(w.cardio.targetMinutes) || 20,
+                ...(w.cardio.targetDistanceKm != null && Number(w.cardio.targetDistanceKm) > 0
+                  ? { targetDistanceKm: Number(w.cardio.targetDistanceKm) }
+                  : {}),
+                notes: typeof w.cardio.notes === "string" ? w.cardio.notes : "",
+              }
+            : { enabled: false, sport: "walk", targetMinutes: 20, notes: "" },
         }))
       : [],
   };
@@ -356,6 +369,17 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           focus: w.focus.trim() || editingDraft.category || "Full Body",
           duration: w.duration.trim() || "35 min",
           notes: w.notes.trim(),
+          cardio: w.cardio
+            ? {
+                enabled: w.cardio.enabled === true,
+                sport: w.cardio.sport || "walk",
+                targetMinutes: Number(w.cardio.targetMinutes) || 20,
+                ...(w.cardio.targetDistanceKm && Number(w.cardio.targetDistanceKm) > 0
+                  ? { targetDistanceKm: Number(w.cardio.targetDistanceKm) }
+                  : {}),
+                notes: (w.cardio.notes || "").trim(),
+              }
+            : { enabled: false, sport: "walk", targetMinutes: 20, notes: "" },
         }));
       }
 
@@ -914,6 +938,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                                 focus: prev.category || "Full Body",
                                 duration: "35 min",
                                 notes: "",
+                                cardio: { enabled: false, sport: "walk", targetMinutes: 20, notes: "" },
                               },
                             ],
                           }
@@ -1035,6 +1060,135 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                    </div>
+                    <div className="sm:col-span-12 pt-2 mt-1 border-t border-[#E5E5E5] dark:border-neutral-800 space-y-2">
+                      <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={session.cardio?.enabled === true}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setEditingDraft((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    customWorkouts: prev.customWorkouts.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            cardio: {
+                                              enabled: checked,
+                                              sport: item.cardio?.sport || "walk",
+                                              targetMinutes: item.cardio?.targetMinutes || 20,
+                                              targetDistanceKm: item.cardio?.targetDistanceKm,
+                                              notes: item.cardio?.notes || "",
+                                            },
+                                          }
+                                        : item
+                                    ),
+                                  }
+                                : prev
+                            );
+                          }}
+                          className="accent-[#E10600]"
+                        />
+                        <span>Cardio assigned for Day {session.dayNumber}</span>
+                      </label>
+                      {session.cardio?.enabled === true && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <select
+                            value={session.cardio.sport}
+                            onChange={(e) => {
+                              const sport = e.target.value as CardioAssignmentSport;
+                              setEditingDraft((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      customWorkouts: prev.customWorkouts.map((item, i) =>
+                                        i === idx && item.cardio
+                                          ? { ...item, cardio: { ...item.cardio, sport } }
+                                          : item
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
+                            className="min-h-[36px] px-2 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs"
+                          >
+                            <option value="run">Run</option>
+                            <option value="walk">Walk</option>
+                            <option value="ride">Ride</option>
+                            <option value="indoor">Indoor</option>
+                          </select>
+                          <input
+                            type="number"
+                            min={1}
+                            value={session.cardio.targetMinutes}
+                            placeholder="Minutes"
+                            onChange={(e) => {
+                              const targetMinutes = Math.max(1, Number(e.target.value) || 20);
+                              setEditingDraft((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      customWorkouts: prev.customWorkouts.map((item, i) =>
+                                        i === idx && item.cardio
+                                          ? { ...item, cardio: { ...item.cardio, targetMinutes } }
+                                          : item
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
+                            className="min-h-[36px] px-2 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs"
+                          />
+                          <input
+                            type="number"
+                            step="0.1"
+                            min={0}
+                            value={session.cardio.targetDistanceKm ?? ""}
+                            placeholder="km (optional)"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const targetDistanceKm = val === "" ? undefined : Number(val);
+                              setEditingDraft((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      customWorkouts: prev.customWorkouts.map((item, i) =>
+                                        i === idx && item.cardio
+                                          ? { ...item, cardio: { ...item.cardio, targetDistanceKm } }
+                                          : item
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
+                            className="min-h-[36px] px-2 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={session.cardio.notes || ""}
+                            placeholder="Cardio notes"
+                            onChange={(e) => {
+                              const notes = e.target.value;
+                              setEditingDraft((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      customWorkouts: prev.customWorkouts.map((item, i) =>
+                                        i === idx && item.cardio
+                                          ? { ...item, cardio: { ...item.cardio, notes } }
+                                          : item
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
+                            className="min-h-[36px] px-2 rounded-lg bg-[#F7F7F7] dark:bg-[#141414] border border-[#D4D4D4] dark:border-neutral-800 text-xs"
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

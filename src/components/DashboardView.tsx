@@ -190,7 +190,7 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
   }, [user?.uid, isPremium]);
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white w-full max-w-full overflow-x-hidden space-y-6 transition-colors duration-200">
+    <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 min-h-screen bg-[#F7F7F7] dark:bg-[#0A0A0A] text-[#171717] dark:text-white w-full max-w-full overflow-x-hidden space-y-6 transition-colors duration-200">
       {/* Athlete Profile Header Strip */}
       <div className="bg-white dark:bg-[#1C1C1C] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-[#303030] shadow-sm dark:shadow-lg flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">

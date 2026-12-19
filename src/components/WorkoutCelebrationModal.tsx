@@ -295,64 +295,14 @@ export default function WorkoutCelebrationModal({
                 </div>
               </div>
 
-              {/* TOMORROW'S PREVIEW ACCORDING TO PLAN */}
-              <div>
-                {isTomorrowRest ? (
-                  <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-500/30 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-blue-300 dark:border-blue-400/30 bg-slate-900">
-                      <img
-                        src="/images/rest-day.jpg"
-                        alt="Rest Day"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-1.5 text-blue-700 dark:text-blue-400 text-[11px] font-mono font-black uppercase">
-                        <Moon className="w-3 h-3 fill-current shrink-0" />
-                        <span className="truncate">Tomorrow: Day {nextDay} &bull; Rest Day</span>
-                      </div>
-                      <p className="text-[10px] text-blue-800 dark:text-blue-200/90 leading-tight line-clamp-2">
-                        Focus on hydration, mobility, and restorative deep sleep.
-                      </p>
-                    </div>
-                  </div>
-                ) : isTomorrowCardio ? (
-                  <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-emerald-300 dark:border-emerald-400/30 bg-slate-900">
-                      <img
-                        src="/images/cardio-day.jpg"
-                        alt="Cardio Day"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 text-[11px] font-mono font-black uppercase">
-                        <Footprints className="w-3 h-3 fill-current shrink-0" />
-                        <span className="truncate">Tomorrow: Day {nextDay} &bull; Cardio</span>
-                      </div>
-                      <p className="text-[10px] text-emerald-800 dark:text-emerald-200/90 leading-tight line-clamp-2">
-                        Aerobic endurance &amp; fat oxidation protocol.
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-2.5 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[#E10600]/10 border border-[#E10600]/30 flex items-center justify-center shrink-0 text-[#E10600]">
-                      <Dumbbell className="w-4 h-4 text-[#E10600]" />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="text-[#B58F1D] dark:text-amber-400 text-[11px] font-mono font-black uppercase truncate">
-                        Tomorrow: Day {nextDay} &bull; {tomorrowPlan?.meta?.category || "Strength Routine"}
-                      </div>
-                      <p className="text-[10px] text-[#666666] dark:text-neutral-300 leading-tight truncate">
-                        Focus: {tomorrowPlan?.meta?.targetMuscles?.join(", ") || "Full Body & Density"}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
+              <p className="text-center text-[11px] text-[#666666] dark:text-neutral-400 font-medium">
+                Next workout unlocks in{" "}
+                <span className="font-mono font-bold text-[#171717] dark:text-white tabular-nums">
+                  {remainingTime.hours.toString().padStart(2, "0")}:
+                  {remainingTime.minutes.toString().padStart(2, "0")}:
+                  {remainingTime.seconds.toString().padStart(2, "0")}
+                </span>
+              </p>
 
             </div>
           )}

@@ -1,10 +1,10 @@
 {
-  "id": "/",
+  "id": "/?source=pwa",
   "name": "ALEX FITNESS HUB",
   "short_name": "AFH",
-  "version": "2.6.0-20260902-RELEASE",
+  "version": "2.7.0-PWA-RESTORED",
   "description": "ALEX FITNESS HUB is a premium fitness platform offering personalized workout plans, AI coaching, nutrition guidance, progress tracking, and secure subscription management.",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -46,6 +46,29 @@
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today's Workout",
+      "short_name": "Workout",
+      "description": "Jump straight into today's scheduled session",
+      "url": "/?view=challenges&source=pwa-shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Cardio Center",
+      "short_name": "Cardio",
+      "description": "Track your run, walk, or ride",
+      "url": "/?view=cardio&source=pwa-shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Nutrition Hub",
+      "short_name": "Nutrition",
+      "description": "View your targets and meal guide",
+      "url": "/?view=nutrition&source=pwa-shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

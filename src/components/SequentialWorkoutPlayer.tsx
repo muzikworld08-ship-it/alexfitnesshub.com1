@@ -47,14 +47,15 @@ import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/
 import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
 import { registerOverlayBackHandler } from "../utils/backNavigation";
 import { resolveAdminMediaUrl } from "../lib/mediaStorage";
-import { inferCardioLaunchConfig, isCardioExercise } from "../utils/cardioExerciseDetection";
+import { resolveDayCardioAssignment } from "../utils/scheduleOverridesStore";
 import { buildDefaultPaceProfile, formatDurationClock } from "../utils/cardioAnalytics";
 import {
   getCachedCardioActivities,
   loadCardioPaceProfile,
   saveCardioActivityIdempotent
 } from "../services/cardioService";
-import type { CardioActivityRecord, CardioCompletionDraft, CardioPaceProfile } from "../types/cardio";
+import type { CardioActivityRecord, CardioActivityType, CardioCompletionDraft, CardioPaceProfile } from "../types/cardio";
+import type { DayCardioAssignment } from "../types/challengeEngine";
 import { formatAthleteHandle } from "../utils/username";
 import LiveCardioTrackerModal from "./cardio/LiveCardioTrackerModal";
 import ActivityCompletionSheet from "./cardio/ActivityCompletionSheet";
@@ -95,6 +96,7 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   workoutDescription?: string;
   estimatedDuration?: string;
   estimatedCalories?: string;
+  cardioAssignment?: DayCardioAssignment | null;
 }
 
 export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
@@ -128,8 +130,13 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   workoutFocus,
   workoutDescription,
   estimatedDuration,
-  estimatedCalories
+  estimatedCalories,
+  cardioAssignment
 }: SequentialWorkoutPlayerProps<T>) {
+  const effectiveCardioAssignment = useMemo(() => {
+    if (cardioAssignment !== undefined) return cardioAssignment;
+    return resolveDayCardioAssignment(programId, dayNumber);
+  }, [cardioAssignment, programId, dayNumber]);
   const { user } = useApp();
   const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const safeExercises = Array.isArray(exercises) ? exercises : [];
@@ -817,12 +824,16 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
           )}
 
-          {/* 6B. INTEGRATED CARDIO TRACKER CARD (for Cardio exercises inside Workouts/Challenges) */}
-          {isCardioExercise(currentExercise) && (() => {
-            const cardioCfg = inferCardioLaunchConfig(currentExercise);
-            const exerciseCardioKey = `${String(workoutKey || workoutTitle)}_${String(
-              currentExercise.id || displayName
-            )}_${currentIndex}`;
+          {/* 6B. INTEGRATED CARDIO TRACKER CARD (STRICTLY ONLY when admin assigns cardio.enabled === true for this day) */}
+          {effectiveCardioAssignment?.enabled === true && (() => {
+            const sportMap: Record<string, { activityType: CardioActivityType; sportLabel: string; modeLabel: "Outdoor GPS" | "Indoor Timer" }> = {
+              run: { activityType: "running", sportLabel: "Run", modeLabel: "Outdoor GPS" },
+              walk: { activityType: "walking", sportLabel: "Walk", modeLabel: "Outdoor GPS" },
+              ride: { activityType: "cycling", sportLabel: "Ride", modeLabel: "Outdoor GPS" },
+              indoor: { activityType: "cardio_intervals", sportLabel: "Indoor Cardio", modeLabel: "Indoor Timer" }
+            };
+            const mapped = sportMap[effectiveCardioAssignment.sport] || sportMap.walk;
+            const exerciseCardioKey = `${String(workoutKey || workoutTitle)}_day_cardio`;
             const loggedRecord = loggedCardioByKey[exerciseCardioKey];
             return (
               <div
@@ -832,7 +843,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-[#E10600]/15 border border-[#E10600]/40 text-[#E10600] flex items-center justify-center shrink-0">
-                      {cardioCfg.modeLabel === "Outdoor GPS" ? (
+                      {mapped.modeLabel === "Outdoor GPS" ? (
                         <Compass className="w-4 h-4" />
                       ) : (
                         <Activity className="w-4 h-4" />
@@ -840,18 +851,16 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                     </div>
                     <div className="min-w-0">
                       <div className="text-[11px] font-mono font-black uppercase tracking-wider text-white truncate">
-                        {cardioCfg.sportLabel} · {cardioCfg.modeLabel}
+                        {mapped.sportLabel} · {mapped.modeLabel}
                       </div>
                       <div className="text-[10px] font-mono text-neutral-400">
                         {[
-                          cardioCfg.plannedMinutes ? `Target ${cardioCfg.plannedMinutes} min` : null,
-                          cardioCfg.plannedDistanceKm ? `${cardioCfg.plannedDistanceKm} km` : null,
-                          !cardioCfg.plannedMinutes && !cardioCfg.plannedDistanceKm
-                            ? "Live telemetry synced to Progress & Cardio"
-                            : null
+                          effectiveCardioAssignment.targetMinutes ? `Target ${effectiveCardioAssignment.targetMinutes} min` : null,
+                          effectiveCardioAssignment.targetDistanceKm ? `${effectiveCardioAssignment.targetDistanceKm} km` : null,
+                          effectiveCardioAssignment.notes || null
                         ]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .join(" · ") || "Assigned day cardio synced to Progress"}
                       </div>
                     </div>
                   </div>
@@ -874,7 +883,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                   className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-md"
                 >
                   <Activity className="w-4 h-4 shrink-0" />
-                  <span>{loggedRecord ? "Track Another Cardio Session" : "Start Cardio Tracker"}</span>
+                  <span>{loggedRecord ? "Cardio Completed · Track Again" : "Start Cardio"}</span>
                 </button>
               </div>
             );
@@ -1189,8 +1198,13 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         </div>
       </div>
 
-      {cardioTrackerOpen && (() => {
-        const launchCfg = inferCardioLaunchConfig(currentExercise);
+      {cardioTrackerOpen && effectiveCardioAssignment?.enabled === true && (() => {
+        const sportToType: Record<string, CardioActivityType> = {
+          run: "running",
+          walk: "walking",
+          ride: "cycling",
+          indoor: "cardio_intervals"
+        };
         const resolvedWorkoutId =
           workoutId || String(workoutKey || currentExercise.id || "workout_cardio");
         const resolvedDayId = dayId || (dayNumber ? `day_${dayNumber}` : undefined);
@@ -1198,14 +1212,14 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           <LiveCardioTrackerModal
             uid={user?.uid}
             userWeightKg={user?.weight || 72}
-            initialActivityType={launchCfg.activityType}
+            initialActivityType={sportToType[effectiveCardioAssignment.sport] || "walking"}
             workoutContext={{
               workoutId: resolvedWorkoutId,
               programId,
               dayId: resolvedDayId,
-              exerciseName: displayName,
-              plannedMinutes: launchCfg.plannedMinutes,
-              plannedDistanceKm: launchCfg.plannedDistanceKm
+              exerciseName: effectiveCardioAssignment.notes || `${effectiveCardioAssignment.sport.toUpperCase()} Cardio`,
+              plannedMinutes: effectiveCardioAssignment.targetMinutes,
+              plannedDistanceKm: effectiveCardioAssignment.targetDistanceKm
             }}
             onFinishSession={(completion) => {
               setCardioTrackerOpen(false);
@@ -1241,9 +1255,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             };
             const saveRes = await saveCardioActivityIdempotent(enrichedRecord, routePoints);
             const saved = saveRes.record || enrichedRecord;
-            const exerciseCardioKey = `${String(workoutKey || workoutTitle)}_${String(
-              currentExercise.id || displayName
-            )}_${currentIndex}`;
+            const exerciseCardioKey = `${String(workoutKey || workoutTitle)}_day_cardio`;
             setLoggedCardioByKey((prev) => ({
               ...prev,
               [exerciseCardioKey]: saved

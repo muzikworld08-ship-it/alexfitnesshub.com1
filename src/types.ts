@@ -28,8 +28,10 @@ export interface UserProfile {
   createdAt?: string;
 
   // Onboarding & Personalization Details
-  onboarded?: boolean;
+  onboarded?: boolean; // Deprecated legacy field; read-only migration compatibility
   onboardingCompleted?: boolean;
+  onboardingCompletedAt?: unknown;
+  onboardingStep?: number;
   age?: number;
   dateOfBirth?: string;
   targetWeight?: number;

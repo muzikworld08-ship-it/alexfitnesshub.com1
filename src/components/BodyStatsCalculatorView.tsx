@@ -349,7 +349,6 @@ export default function BodyStatsCalculatorView() {
           goalPace: paceKey,
           fitnessGoals: goalAdjustmentMap[goal].label,
           onboardingCompleted: true,
-          onboarded: true,
           nutritionProfile: {
             goal: mappedGoalKey,
             calorieTarget: targetCalories,
@@ -467,7 +466,7 @@ export default function BodyStatsCalculatorView() {
         imageUrl="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=1200&auto=format&fit=crop"
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-10 space-y-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-10 space-y-8">
         
         {/* Mode Switcher Navigation */}
         <div className="bg-white dark:bg-[#121216] rounded-2xl p-2 border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex flex-wrap items-center justify-between gap-3">

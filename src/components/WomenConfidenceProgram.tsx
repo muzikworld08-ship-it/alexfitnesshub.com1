@@ -269,7 +269,8 @@ export default function WomenConfidenceProgram() {
             const isCompletedLocally =
               user?.uid ? localStorage.getItem(`fit_onboarding_completed_${user.uid}`) === "true" : false;
             const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
-            if (user && (user.onboarded !== false || isCompletedLocally || isUserAdmin)) {
+            const hasStats = Boolean(user && Number(user.age) > 0 && Number(user.height) > 0 && Number(user.weight) > 0);
+            if (user && (user.onboardingCompleted === true || hasStats || isCompletedLocally || isUserAdmin)) {
               const tier = resolveAthleteTier(user, loadedState);
               const autoProfile: WomenOnboardingProfile = {
                 age: Number((user as any).age) || onbAge,
@@ -1355,7 +1356,7 @@ export default function WomenConfidenceProgram() {
   const showExecutionMode = isWorkoutExecutionMode && activeTab === "workout";
 
   return (
-    <div className="min-h-screen bg-transparent text-white pb-20 pt-3 sm:pt-6 px-2 sm:px-6 max-w-7xl mx-auto w-full overflow-x-hidden space-y-5 sm:space-y-6">
+    <div className="min-h-screen bg-transparent text-white pb-20 pt-3 sm:pt-6 px-2 sm:px-6 max-w-5xl mx-auto w-full overflow-x-hidden space-y-5 sm:space-y-6">
       <GymPageBackdrop tone="obsidian" />
 
       {!showExecutionMode && (
@@ -1706,18 +1707,9 @@ export default function WomenConfidenceProgram() {
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-xs font-black text-[#8A6D12] dark:text-[#F4D06F] uppercase px-1">
+                  <span className="text-xs font-black text-[#8A6D12] dark:text-[#F4D06F] uppercase px-2">
                     Day {selectedDayNumber} of 180
                   </span>
-                  <button
-                    type="button"
-                    disabled={selectedDayNumber >= 180}
-                    onClick={() => setSelectedDayNumber(prev => Math.min(180, prev + 1))}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full text-[#333333] dark:text-neutral-300 hover:bg-[#E5E5E5] dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
-                    title="Next Day"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 text-xs font-mono font-bold">
                   {resolvedSchedule.weekdayLabel} • {resolvedSchedule.dateKey}

@@ -272,7 +272,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
       {/* FULLSCREEN LIGHTBOX MODAL */}
       {isLightboxOpen && rawImages.length > 0 && (
         <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 animate-fade-in">
-          <div className="flex items-center justify-between text-white max-w-7xl mx-auto w-full">
+          <div className="flex items-center justify-between text-white max-w-5xl mx-auto w-full">
             <div className="flex items-center gap-3">
               <span className="text-sm font-black uppercase tracking-wider text-white">
                 {product.name}

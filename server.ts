@@ -11261,6 +11261,9 @@ async function startServer() {
       maxAge: 0,
       setHeaders: (res, filePath) => {
         const lowerPath = filePath.toLowerCase();
+        if (lowerPath.endsWith("manifest.json")) {
+          res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+        }
         if (lowerPath.endsWith(".html") || filePath.includes("index.html") || lowerPath.endsWith("sw.js") || lowerPath.endsWith("service-worker.js") || lowerPath.endsWith("manifest.json")) {
           res.setHeader("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0, s-maxage=0");
           res.setHeader("CDN-Cache-Control", "no-store");

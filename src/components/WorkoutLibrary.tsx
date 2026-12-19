@@ -1905,7 +1905,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   return (
     <div id="workout-library-root" className="w-full max-w-full min-h-screen relative text-white bg-transparent transition-colors duration-200 overflow-x-hidden">
       <GymPageBackdrop tone="obsidian" />
-      <div className="max-w-7xl mx-auto px-4 py-4 w-full max-w-full min-w-0">
+      <div className="max-w-5xl mx-auto px-4 py-4 w-full max-w-full min-w-0">
       
       {/* Real-time Click Loading Overlay Simulation */}
       {isLiveLoading && (
@@ -4449,17 +4449,6 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         className="px-2.5 py-1 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-bold text-[#171717] dark:text-neutral-300 hover:border-[#E53935] cursor-pointer"
                       >
                         ← Prev Day
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedProgramDayIdx((prev) =>
-                            prev >= selectedProgram.schedule.length - 1 ? 0 : prev + 1
-                          )
-                        }
-                        className="px-2.5 py-1 rounded-lg bg-[#E53935] text-[11px] font-bold text-white hover:bg-[#C62828] cursor-pointer"
-                      >
-                        Next Day →
                       </button>
                     </div>
                   )}

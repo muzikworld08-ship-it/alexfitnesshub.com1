@@ -5,7 +5,7 @@ import {
   ArrowRight, ShieldCheck, Dumbbell, Sparkles, KeyRound, HelpCircle, Check
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { resolveAndConsumeAttemptedView } from "../utils/accessControl";
+import { doesUserNeedOnboarding, resolveAndConsumeAttemptedView } from "../utils/accessControl";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -147,7 +147,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
   React.useEffect(() => {
     if (isOpen) {
       if (user) {
-        handleSuccessfulAuth(user.onboarded === false);
+        handleSuccessfulAuth(doesUserNeedOnboarding(user, true));
         onClose();
         return;
       }

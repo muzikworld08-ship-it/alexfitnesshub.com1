@@ -735,7 +735,7 @@ export default function LifestyleFitnessAcademy() {
   const showAcademyExecutionMode = isWorkoutExecutionMode && Boolean(activeChallenge) && activeTab === "workout";
 
   return (
-    <div id="academy-root-container" className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white space-y-5 sm:space-y-8">
+    <div id="academy-root-container" className="max-w-5xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white space-y-5 sm:space-y-8">
       <GymPageBackdrop tone="obsidian" />
 
       {!showAcademyExecutionMode && (
@@ -1393,14 +1393,6 @@ export default function LifestyleFitnessAcademy() {
                               className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 border border-[#E5E5E5] dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 text-xs font-bold uppercase disabled:opacity-40 cursor-pointer touch-manipulation"
                             >
                               ← Prev Day
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAcademyDayIdx(Math.min(academyDays.length - 1, safeDayIdx + 1))}
-                              disabled={safeDayIdx >= academyDays.length - 1}
-                              className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white border border-[#E53935] text-xs font-black uppercase disabled:opacity-40 cursor-pointer touch-manipulation"
-                            >
-                              Next Day →
                             </button>
                           </div>
                         </div>

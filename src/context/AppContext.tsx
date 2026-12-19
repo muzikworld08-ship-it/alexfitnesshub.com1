@@ -13,7 +13,7 @@ import {
   signInWithRedirect,
   getRedirectResult
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, deleteDoc, onSnapshot, limit } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, deleteDoc, onSnapshot, limit, runTransaction } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
 import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, clearFirebaseIdToken, getVerifiedFirebaseUid } from "../lib/firebase";
 import { AssetManifestService } from "../services/AssetManifestService";
@@ -30,6 +30,12 @@ import {
   resolveAndConsumeAttemptedView,
   resolveGuardedNavigation,
 } from "../utils/accessControl";
+import {
+  getOnboardingState,
+  hasSavedBodyStats,
+  markOnboardingComplete,
+  migrateLegacyOnboardingFlag,
+} from "../services/onboardingService";
 import { resolveViewFromPath } from "../constants/routes";
 import {
   ThemePreference,
@@ -261,7 +267,7 @@ interface AppContextType {
   
   // Profile Update Functions
   updateProfileDetails: (details: Partial<UserProfile>) => Promise<void>;
-  completeOnboarding: (onboardingData: Partial<UserProfile>) => Promise<void>;
+  completeOnboarding: (onboardingData: Partial<UserProfile>) => Promise<UserProfile>;
   updateAbsWorkoutPreference: (pref: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive") => Promise<void>;
   
   // Workout Interactions
@@ -1862,8 +1868,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const isAdmin = isEmailAdmin(email);
 
-    // Standardize default profile fields with seamless dashboard access
-    const isNewUser = isNewSignUp || (profile ? profile.onboarded === false : false);
+    // Standardize default profile fields — onboardingCompleted is the sole source of truth
+    const cachedOnboardingState = getOnboardingState(profile, true);
+    const isNewUser = isNewSignUp || (profile ? cachedOnboardingState.onboardingCompleted !== true && !cachedOnboardingState.hasBodyStats : true);
 
     const savedFitnessLvl = (typeof window !== "undefined" ? (localStorage.getItem("fit_athlete_fitness_level") || localStorage.getItem("fit_user_fitness_level")) : null) || "beginner";
     const initialFitnessLevel = (profile?.fitnessLevel || (profile as any)?.workoutExperience || (savedFitnessLvl.includes("adv") ? "Advanced" : savedFitnessLvl.includes("inter") ? "Intermediate" : "Beginner")) as any;
@@ -1884,15 +1891,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       freeTrialStatus: isAdmin ? "none" : "active",
       freeTrialDaysRemaining: isAdmin ? 0 : 7,
       createdAt: new Date().toISOString(),
-      onboarded: !isNewUser,
-      onboardingCompleted: !isNewUser,
+      onboardingCompleted: cachedOnboardingState.onboardingCompleted,
       fitnessLevel: initialFitnessLevel,
       workoutExperience: initialFitnessLevel,
       ...profile, // overlay cached attributes if any
     };
 
-    if (isNewUser) {
-      baseProfile.onboarded = false;
+    if (isNewSignUp && !cachedOnboardingState.onboardingCompleted) {
       baseProfile.onboardingCompleted = false;
     }
 
@@ -1902,59 +1907,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthDatabaseError(null);
     setIsBlockedUser(false);
 
-    const isCompletedLocally = Boolean(
-      localStorage.getItem(`fit_onboarding_completed_${uid}`) === "true" ||
-      localStorage.getItem(`fit_program_progress_${uid}`)
-    );
-
-    const hasBodyStats = (p?: UserProfile | null) => {
-      if (!p) return false;
-      const age = Number(p.age);
-      const height = Number(p.height);
-      const weight = Number(p.weight);
-      return Number.isFinite(age) && age > 0 && Number.isFinite(height) && height > 0 && Number.isFinite(weight) && weight > 0;
-    };
-
-    const isEntryView =
-      currentView === "home" ||
-      currentView === "login" ||
-      currentView === "signin" ||
-      currentView === "signup" ||
-      currentView === "register" ||
-      currentView === "auth" ||
-      !currentView;
-
-    if (isNewUser || (baseProfile.onboardingCompleted !== true && !hasBodyStats(baseProfile))) {
-      baseProfile.onboarded = false;
-      baseProfile.onboardingCompleted = false;
-      if (isEntryView) {
-        replaceView("onboarding");
-      }
-    } else if (!isNewSignUp && isCompletedLocally && isEntryView) {
-      const attempted = localStorage.getItem("fit_attempted_view");
-      if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register" && attempted !== "auth") {
-        replaceView(resolveAndConsumeAttemptedView(baseProfile, "progress-tracker"));
-      } else {
-        replaceView("progress-tracker");
-      }
-    }
-
     if (!isMockFirebase) {
       try {
         const userDocRef = doc(db, "users", uid);
-        // Fast Firestore read with 1.5s timeout safeguard to prevent hanging login
+        // Fast Firestore read with 3s timeout safeguard; NEVER write if read timed out
         const userSnapPromise = getDoc(userDocRef);
-        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
+        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000));
         const userSnap = await Promise.race([userSnapPromise, timeoutPromise]) as any;
 
-        if (userSnap && userSnap.exists && userSnap.exists()) {
+        if (userSnap && typeof userSnap.exists === "function" && userSnap.exists()) {
           const fetchedData = userSnap.data() as UserProfile;
           const userIsAdmin = isEmailAdmin(email);
           const hasActiveExpiry = fetchedData.subscriptionExpiry ? (new Date(fetchedData.subscriptionExpiry) > new Date()) : true;
           const isUserPremium = userIsAdmin || ((fetchedData.subscriptionStatus === "premium" || fetchedData.subscription === "premium" || fetchedData.isPremium === true) && hasActiveExpiry);
-          
-          profile = { 
-            ...baseProfile, 
+          const fetchedState = getOnboardingState(fetchedData, true);
+          const resolvedCompleted = fetchedState.onboardingCompleted || fetchedState.shouldMigrateLegacyFlag;
+
+          if (fetchedState.shouldMigrateLegacyFlag) {
+            migrateLegacyOnboardingFlag(uid, fetchedData as unknown as Record<string, unknown>).catch(() => {});
+          }
+
+          profile = {
+            ...baseProfile,
             ...fetchedData,
             role: userIsAdmin ? "admin" : "user",
             subscription: isUserPremium ? "premium" : "free",
@@ -1963,14 +1937,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             premiumAccess: isUserPremium,
             accountType: isUserPremium ? (userIsAdmin ? "Admin Athlete" : "Premium Athlete") : "Free Athlete",
             badge: isUserPremium ? (userIsAdmin ? "Admin Athlete" : "Premium Athlete") : "Free Athlete",
-            onboarded: fetchedData.onboardingCompleted === true || fetchedData.onboarded === true || hasBodyStats(fetchedData),
-            onboardingCompleted: fetchedData.onboardingCompleted === true || (fetchedData.onboarded === true && hasBodyStats(fetchedData))
+            onboardingCompleted: resolvedCompleted
           };
-        } else {
-          profile = baseProfile;
-          safeFirestoreSetDoc(userDocRef, profile, { merge: true }).catch(err => {
-            console.warn("Firestore profile background write notice:", err);
+        } else if (userSnap && typeof userSnap.exists === "function" && !userSnap.exists()) {
+          // Document confirmed absent — create strictly via transaction so existing docs are never overwritten
+          profile = {
+            ...baseProfile,
+            onboardingCompleted: false
+          };
+          const createPayload = cleanFirestoreData({
+            ...profile,
+            role: isAdmin ? "admin" : "user"
           });
+          delete (createPayload as any).onboarded;
+          await runTransaction(db, async (tx) => {
+            const txSnap = await tx.get(userDocRef);
+            if (!txSnap.exists()) {
+              tx.set(userDocRef, createPayload);
+            } else {
+              const existing = txSnap.data() as UserProfile;
+              const existingState = getOnboardingState(existing, true);
+              profile = {
+                ...baseProfile,
+                ...existing,
+                onboardingCompleted: existingState.onboardingCompleted || existingState.shouldMigrateLegacyFlag
+              };
+            }
+          }).catch((err) => {
+            console.warn("Firestore initial profile transaction notice:", err);
+          });
+        } else {
+          // Timeout occurred: keep local state without overwriting Firestore
+          profile = baseProfile;
         }
         
         // Handle Welcome email trigger for new sign-ups
@@ -1997,10 +1995,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (profile.onboardingCompleted === true) {
         safeSetItem(`fit_onboarding_completed_${uid}`, "true");
+      } else {
+        safeStorageRemove(`fit_onboarding_completed_${uid}`);
       }
       localStorage.removeItem("fit_explicitly_logged_out");
       setUser(profile);
       setProfileLoaded(true);
+
+      const isEntryView =
+        currentView === "home" ||
+        currentView === "login" ||
+        currentView === "signin" ||
+        currentView === "signup" ||
+        currentView === "register" ||
+        currentView === "auth" ||
+        !currentView;
+
+      if (doesUserNeedOnboarding(profile, true)) {
+        if (isEntryView) {
+          replaceView("onboarding");
+        }
+      } else if (isEntryView) {
+        replaceView(resolveAndConsumeAttemptedView(profile, "progress-tracker"));
+      }
 
       // Update admin analytics active users
       setAllSystemUsers(prev => {
@@ -2056,7 +2073,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               const isRedirectAdmin = isEmailAdmin(result.user.email || undefined);
               if (!isCompletedLocally && !isRedirectAdmin) {
                 const snap = await getDoc(doc(db, "users", result.user.uid));
-                if (!snap.exists() || snap.data()?.onboarded === false) {
+                if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
                   isNewSignUp = true;
                 }
               }
@@ -2144,7 +2161,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   const hasActiveExpiry = snapData.subscriptionExpiry ? (new Date(snapData.subscriptionExpiry) > new Date()) : true;
                   const isPremium = isAdmin || ((snapData.subscriptionStatus === "premium" || snapData.subscription === "premium" || snapData.isPremium === true) && hasActiveExpiry);
 
+                  const snapState = getOnboardingState(snapData, true);
+                  const resolvedCompleted = snapState.onboardingCompleted || snapState.shouldMigrateLegacyFlag;
+                  if (snapState.shouldMigrateLegacyFlag) {
+                    migrateLegacyOnboardingFlag(firebaseUser.uid, snapData as unknown as Record<string, unknown>).catch(() => {});
+                  }
+
+                  const isFromCache = docSnap.metadata?.fromCache === true;
                   setUser((prevUser) => {
+                    const preserveCompleted =
+                      isFromCache && prevUser?.uid === firebaseUser.uid && prevUser?.onboardingCompleted === true;
                     const merged: UserProfile = {
                       ...(prevUser || {}),
                       ...snapData,
@@ -2163,19 +2189,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                       isFreeTrial: false,
                       freeTrialStatus: isPremium ? "none" : "expired",
                       freeTrialDaysRemaining: 0,
-                      onboarded: snapData.onboardingCompleted === true || snapData.onboarded === true,
-                      onboardingCompleted: snapData.onboardingCompleted === true
+                      onboardingCompleted: preserveCompleted ? true : resolvedCompleted
                     };
                     safeSetItem(`fit_user_${firebaseUser.uid}`, JSON.stringify(merged));
                     safeSetItem("fit_last_known_user", JSON.stringify(merged));
                     safeSetItem("fit_active_uid", firebaseUser.uid);
                     if (merged.onboardingCompleted === true) {
                       safeSetItem(`fit_onboarding_completed_${firebaseUser.uid}`, "true");
+                    } else if (!isFromCache) {
+                      safeStorageRemove(`fit_onboarding_completed_${firebaseUser.uid}`);
                     }
                     localStorage.removeItem("fit_explicitly_logged_out");
-                    setProfileLoaded(true);
                     return merged;
                   });
+                  if (!isFromCache || resolvedCompleted) {
+                    setProfileLoaded(true);
+                  }
                 }
               },
               (snapErr) => {
@@ -2198,7 +2227,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               const userDocRef = doc(db, "users", firebaseUser.uid);
               const userSnap: any = await Promise.race([
                 getDoc(userDocRef),
-                new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore profile read timeout")), 1500))
+                new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore profile read timeout")), 8000))
               ]);
               
               if (userSnap.exists()) {
@@ -2206,6 +2235,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 const isAdmin = isEmailAdmin(firebaseUser.email || undefined);
                 const hasActiveExpiry = fetched.subscriptionExpiry ? (new Date(fetched.subscriptionExpiry) > new Date()) : true;
                 const isPremium = isAdmin || ((fetched.subscriptionStatus === "premium" || fetched.subscription === "premium" || fetched.isPremium === true) && hasActiveExpiry);
+                const fetchedState = getOnboardingState(fetched, true);
+                const resolvedCompleted = fetchedState.onboardingCompleted || fetchedState.shouldMigrateLegacyFlag;
+                if (fetchedState.shouldMigrateLegacyFlag) {
+                  migrateLegacyOnboardingFlag(firebaseUser.uid, fetched as unknown as Record<string, unknown>).catch(() => {});
+                }
                 profile = {
                   ...fetched,
                   uid: firebaseUser.uid,
@@ -2224,8 +2258,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   isFreeTrial: false,
                   freeTrialStatus: isPremium ? "none" : "expired",
                   freeTrialDaysRemaining: 0,
-                  onboarded: fetched.onboardingCompleted === true || fetched.onboarded === true,
-                  onboardingCompleted: fetched.onboardingCompleted === true
+                  onboardingCompleted: resolvedCompleted
                 };
                 // Ensure authorized admin emails always have role: "admin" synced in Firestore
                 if (isAdmin && fetched.role !== "admin") {
@@ -2242,46 +2275,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 safeSetItem("fit_active_uid", profile.uid);
                 if (profile.onboardingCompleted === true) {
                   safeSetItem(`fit_onboarding_completed_${profile.uid}`, "true");
+                } else {
+                  safeStorageRemove(`fit_onboarding_completed_${profile.uid}`);
                 }
                 localStorage.removeItem("fit_explicitly_logged_out");
               } else {
-                // Brand new user: Check only THIS user's local storage or build clean profile
-                const cachedStr = localStorage.getItem(`fit_user_${firebaseUser.uid}`);
-                if (cachedStr) {
-                  try {
-                    const parsed = JSON.parse(cachedStr);
-                    if (parsed?.uid === firebaseUser.uid) profile = parsed;
-                  } catch (e) {}
-                }
+                // Brand new user confirmed absent: create strictly via transaction so we never overwrite an existing doc
+                const pendingName = localStorage.getItem("fit_pending_name");
+                localStorage.removeItem("fit_pending_name");
+                const isAdmin = isEmailAdmin(firebaseUser.email || undefined);
 
-                if (!profile) {
-                  const pendingName = localStorage.getItem("fit_pending_name");
-                  localStorage.removeItem("fit_pending_name");
-                  const isAdmin = isEmailAdmin(firebaseUser.email || undefined);
-
-                  profile = {
-                    uid: firebaseUser.uid,
-                    email: firebaseUser.email || "",
-                    displayName: firebaseUser.displayName || pendingName || firebaseUser.email?.split("@")[0] || "Athlete",
-                    photoURL: firebaseUser.photoURL || undefined,
-                    role: isAdmin ? "admin" : "user",
-                    subscriptionStatus: isAdmin ? "premium" : "free",
-                    subscriptionTier: isAdmin ? "yearly" : "none",
-                    accountType: isAdmin ? "Admin Athlete" : "Free Trial",
-                    badge: isAdmin ? "Admin Athlete" : "Free Trial",
-                    isFreeTrial: isAdmin ? false : true,
-                    freeTrialStatus: isAdmin ? "none" : "active",
-                    freeTrialDaysRemaining: isAdmin ? 0 : 7,
-                    onboarded: false,
-                    onboardingCompleted: false,
-                    createdAt: new Date().toISOString(),
-                  };
-                  await safeFirestoreSetDoc(userDocRef, profile, { merge: true });
-                }
+                const newProfile: UserProfile = {
+                  uid: firebaseUser.uid,
+                  email: firebaseUser.email || "",
+                  displayName: firebaseUser.displayName || pendingName || firebaseUser.email?.split("@")[0] || "Athlete",
+                  photoURL: firebaseUser.photoURL || undefined,
+                  role: isAdmin ? "admin" : "user",
+                  subscriptionStatus: isAdmin ? "premium" : "free",
+                  subscriptionTier: isAdmin ? "yearly" : "none",
+                  accountType: isAdmin ? "Admin Athlete" : "Free Trial",
+                  badge: isAdmin ? "Admin Athlete" : "Free Trial",
+                  isFreeTrial: isAdmin ? false : true,
+                  freeTrialStatus: isAdmin ? "none" : "active",
+                  freeTrialDaysRemaining: isAdmin ? 0 : 7,
+                  onboardingCompleted: false,
+                  createdAt: new Date().toISOString(),
+                };
+                profile = newProfile;
+                await runTransaction(db, async (tx) => {
+                  const txSnap = await tx.get(userDocRef);
+                  if (!txSnap.exists()) {
+                    tx.set(userDocRef, cleanFirestoreData(newProfile));
+                  } else {
+                    const existing = txSnap.data() as UserProfile;
+                    const existingState = getOnboardingState(existing, true);
+                    profile = {
+                      ...newProfile,
+                      ...existing,
+                      onboardingCompleted: existingState.onboardingCompleted || existingState.shouldMigrateLegacyFlag
+                    };
+                  }
+                });
                 // Cache in local storage
                 safeSetItem(`fit_user_${profile.uid}`, JSON.stringify(profile));
                 safeSetItem("fit_last_known_user", JSON.stringify(profile));
                 safeSetItem("fit_active_uid", profile.uid);
+                if (profile.onboardingCompleted === true) {
+                  safeSetItem(`fit_onboarding_completed_${profile.uid}`, "true");
+                }
                 localStorage.removeItem("fit_explicitly_logged_out");
               }
             } catch (dbErr: any) {
@@ -2305,7 +2346,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   subscriptionStatus: "free",
                   subscriptionTier: "none",
                   createdAt: new Date().toISOString(),
-                  onboarded: false,
                   onboardingCompleted: false,
                 };
                 safeSetItem(`fit_user_${firebaseUser.uid}`, JSON.stringify(profile));
@@ -2317,7 +2357,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }
           } else {
             // Local fallback extraction
-            const localUser = localStorage.getItem(`fit_user_${firebaseUser.uid}`) || localStorage.getItem("fit_last_known_user");
+            const localUser = localStorage.getItem(`fit_user_${firebaseUser.uid}`);
             if (localUser) {
               profile = JSON.parse(localUser);
             } else {
@@ -2394,8 +2434,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             .then(data => {
               if (data && data.profile) {
                 console.log(`[Profile Status Sync] Backend returned profile status: ${data.profile.subscriptionStatus}`);
-                setUser(data.profile);
-                safeSetItem(`fit_user_${firebaseUser.uid}`, JSON.stringify(data.profile));
+                setUser((prevUser) => {
+                  const preserveCompleted =
+                    prevUser?.uid === firebaseUser.uid && prevUser?.onboardingCompleted === true;
+                  const merged: UserProfile = {
+                    ...(prevUser || {}),
+                    ...data.profile,
+                    uid: firebaseUser.uid,
+                    onboardingCompleted: preserveCompleted
+                      ? true
+                      : (data.profile.onboardingCompleted === true)
+                  };
+                  safeSetItem(`fit_user_${firebaseUser.uid}`, JSON.stringify(merged));
+                  return merged;
+                });
               }
             })
             .catch(e => console.warn("Background profile status check failed:", e));
@@ -3392,8 +3444,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const authUid = !isMockFirebase ? getVerifiedFirebaseUid(updated.uid) : null;
     if (authUid) {
+      const syncPayload = cleanFirestoreData({ ...updated });
+      delete (syncPayload as any).role;
+      delete (syncPayload as any).onboarded;
       // Fire-and-forget background synchronization to prevent UI main-thread latency or blockage from TCP offline retries
-      setDoc(doc(db, "users", authUid), { ...updated }, { merge: true })
+      setDoc(doc(db, "users", authUid), syncPayload, { merge: true })
         .catch(err => {
           console.warn("Firestore background sync failed, relying on local state:", err);
         });
@@ -3416,7 +3471,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           try {
             const userDocRef = doc(db, "users", nativeCred.user.uid);
             const snap = await getDoc(userDocRef);
-            if (!snap.exists() || snap.data()?.onboarded === false) {
+            if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
               isNewSignUp = true;
             }
           } catch (e) {
@@ -3452,7 +3507,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         try {
           const userDocRef = doc(db, "users", result.user.uid);
           const snap = await getDoc(userDocRef);
-          if (!snap.exists() || snap.data()?.onboarded === false) {
+          if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
             isNewSignUp = true;
           }
         } catch (e) {
@@ -3496,7 +3551,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           try {
             const userDocRef = doc(db, "users", nativeCred.user.uid);
             const snap = await getDoc(userDocRef);
-            if (!snap.exists() || snap.data()?.onboarded === false) {
+            if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
               isNewSignUp = true;
             }
           } catch (e) {
@@ -3531,7 +3586,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         try {
           const userDocRef = doc(db, "users", result.user.uid);
           const snap = await getDoc(userDocRef);
-          if (!snap.exists() || snap.data()?.onboarded === false) {
+          if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
             isNewSignUp = true;
           }
         } catch (e) {
@@ -3630,7 +3685,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const userDocRef = doc(db, "users", cred.user.uid);
         const snap = await getDoc(userDocRef);
-        if (!snap.exists() || snap.data()?.onboarded === false) {
+        if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
           isNewSignUp = true;
         }
       } catch (e) {
@@ -5116,148 +5171,117 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
   };
 
   // --- ACTIONS ---
-  const completeOnboarding = async (onboardingData: Partial<UserProfile>) => {
-    try {
-      let currentUser = user;
-      if (!currentUser) {
-        const storedUid = localStorage.getItem("fit_active_uid");
-        if (storedUid) {
-          const cached = localStorage.getItem(`fit_user_${storedUid}`);
-          if (cached) {
-            try { currentUser = JSON.parse(cached); } catch (e) {}
-          }
-        }
+  const completeOnboarding = async (onboardingData: Partial<UserProfile>): Promise<UserProfile> => {
+    const safeUser = user;
+    const authUid = !isMockFirebase
+      ? getVerifiedFirebaseUid(safeUser?.uid || auth?.currentUser?.uid || "")
+      : (safeUser?.uid || auth?.currentUser?.uid || null);
+
+    if (!safeUser || !authUid) {
+      const err = new Error("Please sign in again before finishing setup.");
+      (err as any).code = "auth/unauthenticated";
+      throw err;
+    }
+
+    const rawUsername = onboardingData.username !== undefined ? onboardingData.username.trim().replace(/^@+/, "") : safeUser.username;
+    const nextLower = rawUsername ? (onboardingData.usernameLower || rawUsername).toLowerCase() : undefined;
+    const prevLower = safeUser.usernameLower || (safeUser.username ? safeUser.username.trim().replace(/^@+/, "").toLowerCase() : undefined);
+
+    if (nextLower && db && !isMockFirebase) {
+      const targetRef = doc(db, "usernames", nextLower);
+      const existingSnap = await getDoc(targetRef);
+      if (existingSnap.exists() && existingSnap.data()?.uid !== authUid) {
+        throw new Error(`Username @${rawUsername} is already taken.`);
       }
-      if (!currentUser && auth?.currentUser) {
-        currentUser = {
-          uid: auth.currentUser.uid,
-          email: auth.currentUser.email || "athlete@alexfitnesshub.com",
-          displayName: auth.currentUser.displayName || "Elite Athlete",
-          role: "user",
-          subscriptionStatus: "free",
-          subscriptionTier: "none",
-          accountType: "Free Trial",
-          badge: "Active Trial",
-          isFreeTrial: true,
-          freeTrialStatus: "active",
-          freeTrialDaysRemaining: 7,
-          createdAt: new Date().toISOString(),
-          onboarded: false
-        };
-      }
-      if (!currentUser) {
-        const tempUid = "athlete_" + Date.now();
-        currentUser = {
-          uid: tempUid,
-          email: "athlete@alexfitnesshub.com",
-          displayName: "Elite Athlete",
-          role: "user",
-          subscriptionStatus: "free",
-          subscriptionTier: "none",
-          accountType: "Free Trial",
-          badge: "Active Trial",
-          isFreeTrial: true,
-          freeTrialStatus: "active",
-          freeTrialDaysRemaining: 7,
-          createdAt: new Date().toISOString(),
-          onboarded: false
-        };
-      }
-
-      const safeUser = currentUser;
-      const rawUsername = onboardingData.username !== undefined ? onboardingData.username.trim().replace(/^@+/, "") : safeUser.username;
-      const nextLower = rawUsername ? (onboardingData.usernameLower || rawUsername).toLowerCase() : undefined;
-      const prevLower = safeUser.usernameLower || (safeUser.username ? safeUser.username.trim().replace(/^@+/, "").toLowerCase() : undefined);
-
-      if (nextLower && db && getVerifiedFirebaseUid(safeUser.uid)) {
-        const targetRef = doc(db, "usernames", nextLower);
-        const existingSnap = await getDoc(targetRef);
-        if (existingSnap.exists() && existingSnap.data()?.uid !== safeUser.uid) {
-          throw new Error(`Username @${rawUsername} is already taken.`);
-        }
-        await setDoc(targetRef, {
-          uid: safeUser.uid,
-          username: nextLower,
-          createdAt: new Date().toISOString()
-        });
-        if (prevLower && prevLower !== nextLower) {
-          const oldRef = doc(db, "usernames", prevLower);
-          const oldSnap = await getDoc(oldRef).catch(() => null);
-          if (oldSnap?.exists() && oldSnap.data()?.uid === safeUser.uid) {
-            await deleteDoc(oldRef).catch(() => {});
-          }
-        }
-      }
-
-      const userWeight = Number(onboardingData.weight ?? safeUser.weight ?? 0);
-      const userHeight = Number(onboardingData.height ?? safeUser.height ?? 0);
-      const userAge = Number(onboardingData.age ?? safeUser.age ?? 0);
-      let baseGoal = userWeight > 0 ? userWeight * 35 : 2200;
-      if (onboardingData.activityLevel?.includes("Very") || onboardingData.activityLevel?.includes("Super") || onboardingData.activityLevel?.includes("Extra")) {
-        baseGoal += 500;
-      }
-      const hasFullBiometrics = userWeight > 0 && userHeight > 0 && userAge > 0;
-      const resolvedNutritionProfile =
-        onboardingData.nutritionProfile ||
-        (hasFullBiometrics
-          ? calculateNutritionProfile({
-              weightKg: userWeight,
-              heightCm: userHeight,
-              age: userAge,
-              gender: onboardingData.gender ?? safeUser.gender ?? "Male",
-              activityLevel: onboardingData.activityLevel ?? safeUser.activityLevel,
-              fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals,
-              pace: onboardingData.goalPace ?? safeUser.goalPace
-            })
-          : safeUser.nutritionProfile);
-      const finalWaterGoal = resolvedNutritionProfile?.waterTargetMl || Math.round(baseGoal);
-
-      const resolvedLevel = onboardingData.workoutExperience || (onboardingData as any).fitnessLevel || safeUser.fitnessLevel || "Beginner";
-      persistAthleteTier(resolveAthleteTier({ fitnessLevel: resolvedLevel }));
-
-      const updated: UserProfile = {
-        ...safeUser,
-        ...onboardingData,
-        ...(rawUsername ? { username: rawUsername, usernameLower: nextLower } : {}),
-        nutritionProfile: resolvedNutritionProfile,
-        fitnessLevel: resolvedLevel,
-        workoutExperience: resolvedLevel,
-        onboarded: true,
-        onboardingCompleted: true,
-        subscriptionStatus: safeUser.subscriptionStatus === "premium" ? "premium" : "free",
-        subscriptionTier: safeUser.subscriptionTier || "none",
-        isFreeTrial: safeUser.role === "admin" ? false : true,
-        freeTrialStatus: safeUser.role === "admin" ? "none" : "active",
-        waterGoal: finalWaterGoal,
-        waterIntakeToday: 0,
-        waterLastLogged: getLocalDateKey(new Date(), resolveUserTimeZone(safeUser.timeZone || onboardingData.timeZone))
-      };
-
-      setUser(updated);
-      localStorage.setItem(`fit_user_${updated.uid}`, JSON.stringify(updated));
-      localStorage.setItem(`fit_onboarding_completed_${updated.uid}`, "true");
-      localStorage.setItem("fit_active_uid", updated.uid);
-      await syncUserToStorageAndPlatform(updated).catch(e => {
-        console.warn("Background user sync warning during onboarding:", e);
+      await setDoc(targetRef, {
+        uid: authUid,
+        username: nextLower,
+        createdAt: new Date().toISOString()
       });
-    } catch (err: any) {
-      if (err?.message?.includes("already taken")) {
-        throw err;
-      }
-      console.warn("Soft handling completeOnboarding fallback:", err);
-      if (user) {
-        const softUpdated: UserProfile = {
-          ...user,
-          ...onboardingData,
-          onboarded: true,
-          onboardingCompleted: true,
-          subscriptionStatus: (user.subscriptionStatus === "premium" ? "premium" : "free")
-        };
-        setUser(softUpdated);
-        localStorage.setItem(`fit_user_${softUpdated.uid}`, JSON.stringify(softUpdated));
-        localStorage.setItem(`fit_onboarding_completed_${softUpdated.uid}`, "true");
+      if (prevLower && prevLower !== nextLower) {
+        const oldRef = doc(db, "usernames", prevLower);
+        const oldSnap = await getDoc(oldRef).catch(() => null);
+        if (oldSnap?.exists() && oldSnap.data()?.uid === authUid) {
+          await deleteDoc(oldRef).catch(() => {});
+        }
       }
     }
+
+    const userWeight = Number(onboardingData.weight ?? safeUser.weight ?? 0);
+    const userHeight = Number(onboardingData.height ?? safeUser.height ?? 0);
+    const userAge = Number(onboardingData.age ?? safeUser.age ?? 0);
+    let baseGoal = userWeight > 0 ? userWeight * 35 : 2200;
+    if (onboardingData.activityLevel?.includes("Very") || onboardingData.activityLevel?.includes("Super") || onboardingData.activityLevel?.includes("Extra")) {
+      baseGoal += 500;
+    }
+    const hasFullBiometrics = hasSavedBodyStats({ age: userAge, height: userHeight, weight: userWeight });
+    const resolvedNutritionProfile =
+      onboardingData.nutritionProfile ||
+      (hasFullBiometrics
+        ? calculateNutritionProfile({
+            weightKg: userWeight,
+            heightCm: userHeight,
+            age: userAge,
+            gender: onboardingData.gender ?? safeUser.gender ?? "Male",
+            activityLevel: onboardingData.activityLevel ?? safeUser.activityLevel,
+            fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals,
+            pace: onboardingData.goalPace ?? safeUser.goalPace
+          })
+        : safeUser.nutritionProfile);
+    const finalWaterGoal = resolvedNutritionProfile?.waterTargetMl || Math.round(baseGoal);
+    const resolvedLevel = onboardingData.workoutExperience || (onboardingData as any).fitnessLevel || safeUser.fitnessLevel || "Beginner";
+    const resolvedTimeZone = resolveUserTimeZone(safeUser.timeZone || onboardingData.timeZone);
+    const waterLastLogged = getLocalDateKey(new Date(), resolvedTimeZone);
+
+    // Build payload strictly for `users/{uid}` (no `role`, no deprecated `onboarded`)
+    const answersPayload: Partial<UserProfile> = {
+      ...onboardingData,
+      ...(rawUsername ? { username: rawUsername, usernameLower: nextLower } : {}),
+      nutritionProfile: resolvedNutritionProfile,
+      fitnessLevel: resolvedLevel,
+      workoutExperience: resolvedLevel,
+      timeZone: resolvedTimeZone,
+      waterGoal: finalWaterGoal,
+      waterIntakeToday: 0,
+      waterLastLogged
+    };
+    delete (answersPayload as any).role;
+    delete (answersPayload as any).onboarded;
+
+    // Await Firestore write + getDocFromServer verification BEFORE mutating local state or cache
+    const result = await markOnboardingComplete(authUid, answersPayload);
+
+    persistAthleteTier(resolveAthleteTier({ fitnessLevel: resolvedLevel }));
+
+    const updated: UserProfile = {
+      ...safeUser,
+      ...answersPayload,
+      ...(result.verifiedData as Partial<UserProfile>),
+      uid: authUid,
+      role: safeUser.role,
+      onboardingCompleted: true,
+      onboardingStep: 5,
+      nutritionProfile: result.nutritionProfile || resolvedNutritionProfile
+    };
+
+    setUser(updated);
+    setProfileLoaded(true);
+    setStoredTimeZone(updated.timeZone);
+    safeSetItem(`fit_user_${authUid}`, JSON.stringify(updated));
+    safeSetItem("fit_active_user", JSON.stringify(updated));
+    safeSetItem("fit_last_known_user", JSON.stringify(updated));
+    safeSetItem("fit_onboarding_completed_" + authUid, "true");
+    safeSetItem("fit_active_uid", authUid);
+    localStorage.removeItem("fit_explicitly_logged_out");
+
+    setAllSystemUsers(prev => {
+      const filtered = prev.filter(u => u.uid !== authUid);
+      const nextList = [...filtered, updated];
+      safeSetItem("all_system_users", JSON.stringify(nextList));
+      return nextList;
+    });
+
+    return updated;
   };
 
   const updateAbsWorkoutPreference = async (pref: "dedicated_day" | "cardio_abs" | "leg_day" | "smart_adaptive") => {

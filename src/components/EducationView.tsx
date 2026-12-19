@@ -358,7 +358,7 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
     <>
       {/* 1.2 INTERACTIVE ENGINE & PREMIUM SLIDESHOW */}
       <section id="hero-carousel-segment" className="py-6 bg-[#050505] border-b border-white/10 relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 relative z-10">
+        <div className="max-w-5xl mx-auto px-4 relative z-10">
           <div className="flex flex-col items-center">
             <div className="w-full max-w-4xl bg-[#111116] rounded-2xl border border-white/10 p-5 sm:p-8 flex flex-col justify-center items-center text-center text-white relative">
               <div className="relative min-h-[210px] sm:min-h-[180px] w-full">
@@ -453,7 +453,7 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 relative w-full flex flex-col justify-center">
@@ -675,7 +675,7 @@ export default function EducationView({ setView }: EducationViewProps) {
       {/* CONTINUATION SECTION (IF ENROLLED) */}
       {activeJoinedPrograms.length > 0 && (
         <section id="continue-program-section" className="py-4 bg-[#050505] border-b border-white/10">
-          <div className="max-w-7xl mx-auto px-4">
+          <div className="max-w-5xl mx-auto px-4">
             <ContinueProgramTracker onNavigate={setView} />
           </div>
         </section>
@@ -683,7 +683,7 @@ export default function EducationView({ setView }: EducationViewProps) {
 
       {/* COMPACT LINK STRIP TO OFFICIAL STORE & PRINTABLE PDF JOURNALS */}
       <section className="py-3 bg-[#0A0A0C] border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="max-w-5xl mx-auto px-4 flex flex-wrap items-center justify-between gap-2.5">
           <p className="text-xs font-bold text-[#A3A3A3]">
             Looking for lifting gear or printable journals?
           </p>
@@ -719,7 +719,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4"
+          className="max-w-5xl mx-auto px-4"
         >
           <div className="text-center max-w-3xl mx-auto mb-8 space-y-2">
             <h2 className="text-xl sm:text-2xl font-sans font-black tracking-tight text-white uppercase">
@@ -849,7 +849,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-2">
             <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase block">
@@ -995,7 +995,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
             <span className="text-[10px] font-mono font-bold tracking-[0.25em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase inline-block">
@@ -1143,7 +1143,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16 space-y-2">
             <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase block">
@@ -1207,7 +1207,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
             <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase inline-block">
@@ -1551,7 +1551,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16 space-y-2">
             <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase block">
@@ -1614,7 +1614,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-16 space-y-3">
             <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase inline-block">
@@ -1739,7 +1739,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
         >
           <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16 space-y-2">
             <span className="text-[10px] font-sans font-black tracking-[0.2em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase block">
@@ -1835,7 +1835,7 @@ export default function EducationView({ setView }: EducationViewProps) {
 
       {/* 4.5 PREMIUM TRANSLATION SHOWCASE: 5-MONTH BELLY FAT SHRED PROGRAM */}
       <section className="py-20 sm:py-24 bg-[#F7F7F7] dark:bg-[#0A0A0A] border-b border-[#E5E5E5] dark:border-white/10 overflow-hidden relative">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full opacity-15 pointer-events-none">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-5xl h-full opacity-15 pointer-events-none">
           <div className="absolute top-1/4 right-10 w-96 h-96 rounded-full bg-[#E53935] filter blur-[150px]" />
           <div className="absolute bottom-1/4 left-10 w-96 h-96 rounded-full bg-[#D4AF37] filter blur-[150px]" />
         </div>
@@ -1845,7 +1845,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.15, ease: "easeOut" }}
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10"
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10"
         >
           <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-16 space-y-3">
             <span className="text-[10px] font-mono font-black tracking-[0.25em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase inline-block">
@@ -2140,65 +2140,27 @@ export default function EducationView({ setView }: EducationViewProps) {
         </motion.div>
       </section>
 
-      {/* 10. SYSTEM FOOTER */}
-      <footer className="bg-[#050505] text-neutral-300 border-t border-white/10 py-16 font-sans text-left transition-colors duration-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12">
-          <div className="space-y-4 col-span-1 sm:col-span-2 lg:col-span-1">
-            <Logo variant="dark" size="sm" showSubtext={true} />
-            <p className="text-xs text-[#A3A3A3] leading-relaxed font-sans">
-              Deploying elite exercise kinesis benchmarks, absolute macronutrient nutrition tracking, and unified AI-powered consultation.
-            </p>
+      {/* 10. COMPACT APP SUPPORT SECTION */}
+      <section className="px-4 py-6 border-t border-white/10 bg-[#0A0A0E] text-neutral-300">
+        <div className="max-w-4xl mx-auto space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Logo variant="dark" size="sm" showSubtext={false} />
+            <SocialLinksBar variant="dark" className="gap-1.5" />
           </div>
-
-          <div>
-            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#D4AF37] mb-3">Training Solutions</h4>
-            <ul className="space-y-1.5 text-xs text-[#A3A3A3] font-sans">
-              <li><button onClick={() => setView("library")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Treadmill Walk 12-30-3</button></li>
-              <li><button onClick={() => setView("library")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Chest Isolation Press</button></li>
-              <li><button onClick={() => setView("library")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Home Shred Workouts</button></li>
-              <li><button onClick={() => setView("store")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Official Apparel Store</button></li>
-            </ul>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <button onClick={() => setView("challenges")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Challenges</button>
+            <button onClick={() => setView("library")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Library</button>
+            <button onClick={() => setView("coach")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">24/7 AI Coach</button>
+            <button onClick={() => setView("store")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Store</button>
           </div>
-
-          <div>
-            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#D4AF37] mb-3">Premium Features</h4>
-            <ul className="space-y-1.5 text-xs text-[#A3A3A3] font-sans">
-              <li><button onClick={() => setView("challenges")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Challenges Hub</button></li>
-              <li><button onClick={() => setView("daily-plan")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Daily Training Schedule</button></li>
-              <li><button onClick={() => setView("coach")} className="hover:text-[#E53935] transition-colors cursor-pointer text-left">Gemini AI Assistant</button></li>
-            </ul>
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <a href={`mailto:${BRAND_CONTACTS.email}`} className="px-3 py-1.5 rounded-lg bg-[#E53935] text-white font-bold">{BRAND_CONTACTS.email}</a>
+            <a href={BRAND_CONTACTS.whatsapp.url} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp {BRAND_CONTACTS.whatsapp.formatted}</a>
           </div>
-
-          <div>
-            <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#D4AF37] mb-3">Customer Support</h4>
-            <div className="text-xs text-[#A3A3A3] leading-relaxed font-sans space-y-2">
-              <p>Have questions or inquiries? Contact Coach Alex directly:</p>
-              <div>
-                <span className="font-bold text-[#E53935] uppercase text-[9px] block">Email Address</span>
-                <a href={`mailto:${BRAND_CONTACTS.email}`} className="text-[10px] text-white bg-[#E53935] px-2.5 py-1 rounded inline-block font-mono hover:bg-[#D50000] transition-colors mt-0.5">{BRAND_CONTACTS.email}</a>
-              </div>
-              <div className="pt-1">
-                <span className="font-bold text-[#E53935] uppercase text-[9px] block">WhatsApp Support Desk</span>
-                <a href={BRAND_CONTACTS.whatsapp.url} target="_blank" rel="noopener noreferrer" className="text-[10px] text-white bg-emerald-600 px-2.5 py-1 rounded inline-flex items-center gap-1 font-mono hover:bg-emerald-700 transition-colors mt-0.5">
-                  <span>{BRAND_CONTACTS.whatsapp.formatted}</span>
-                </a>
-              </div>
-              <div className="pt-2">
-                <span className="font-bold text-neutral-300 uppercase text-[9px] block mb-1">Official Channels (@alexfitnesshub)</span>
-                <SocialLinksBar variant="dark" className="gap-1.5" />
-              </div>
-            </div>
-          </div>
-
-          <div className="col-span-1 sm:col-span-2 lg:col-span-1">
-            <NewsletterSubscription />
-          </div>
+          <NewsletterSubscription />
+          <p className="text-[11px] text-neutral-500">© 2026 AlexFitnessHub</p>
         </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 mt-8 border-t border-white/10 text-left text-xs text-neutral-500">
-          <p>© 2026 Alex Fitness Inc. All rights reserved.</p>
-        </div>
-      </footer>
+      </section>
     </div>
   );
 }

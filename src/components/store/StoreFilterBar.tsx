@@ -56,7 +56,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
 
   return (
     <div className="sticky top-[var(--afh-header-h,3.5rem)] lg:top-[var(--afh-header-h,5rem)] z-30 bg-white/95 dark:bg-[#0B0B0F]/95 backdrop-blur-md border-b border-[#E5E5E5] dark:border-neutral-800 shadow-xs transition-all">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-3">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-3">
         
         {/* Main Row: Categories, Search, View Mode, Filter Toggle */}
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">

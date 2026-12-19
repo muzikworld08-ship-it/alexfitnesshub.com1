@@ -142,7 +142,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
   const needsUpgrade = (ex: Exercise) => ex.isPremium && !isUserPremium;
 
   return (
-    <div id="saved-exercises-root" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 bg-transparent text-white min-h-screen w-full max-w-full overflow-x-hidden">
+    <div id="saved-exercises-root" className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8 bg-transparent text-white min-h-screen w-full max-w-full overflow-x-hidden">
       <GymPageBackdrop tone="obsidian" />
       
       {/* 1. HERO TITLE BLOCK */}

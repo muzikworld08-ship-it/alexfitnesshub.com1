@@ -27,6 +27,7 @@ import { useApp } from "../context/AppContext";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import ThemeModeSelector from "./ThemeModeSelector";
 import WorkoutReminderCard from "./WorkoutReminderCard";
+import PWAInstallButton from "./PWAInstallButton";
 import {
   getNotificationPermission,
   getSavedReminderSchedule,
@@ -1077,6 +1078,9 @@ export default function SettingsView({ setView }: SettingsViewProps) {
           </button>
         </form>
       </section>
+
+      {/* Install App (PWA) */}
+      <PWAInstallButton variant="banner" />
 
       {/* Section 4: Preferences & Data Safety */}
       <section

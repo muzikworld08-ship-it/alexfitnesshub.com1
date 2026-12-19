@@ -1828,7 +1828,7 @@ export default function BellyFatShredView() {
   if (!progress || loadingDb) {
     return (
       <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans bg-[#F7F7F7] dark:bg-black text-[#171717] dark:text-white">
-        <div className="max-w-7xl mx-auto mt-8">
+        <div className="max-w-5xl mx-auto mt-8">
           <DashboardSkeleton />
         </div>
       </div>
@@ -1844,7 +1844,7 @@ export default function BellyFatShredView() {
       {!showFocusedShredPlayer && (
         <>
       {/* Clean Unobstructed Program Hero Banner */}
-      <div className="max-w-7xl mx-auto space-y-5">
+      <div className="max-w-5xl mx-auto space-y-5">
         <ProgramHeroBanner
           title={shredCatalogEntry?.title || "Belly Fat Shred System"}
           shortDescription={
@@ -1975,7 +1975,7 @@ export default function BellyFatShredView() {
 
       {/* Inline status notice (replaces blocking alerts) */}
       {shredNotice && (
-        <div className={`max-w-7xl mx-auto mb-6 rounded-2xl p-4 border flex items-center justify-between gap-3 ${
+        <div className={`max-w-5xl mx-auto mb-6 rounded-2xl p-4 border flex items-center justify-between gap-3 ${
           shredNotice.type === "error"
             ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
             : shredNotice.type === "success"
@@ -1993,7 +1993,7 @@ export default function BellyFatShredView() {
       )}
 
       {/* Daily Motivation Banner */}
-      <div className="max-w-7xl mx-auto mb-8 bg-[#121216] border border-[#E53935]/30 rounded-2xl p-4 flex items-start gap-3">
+      <div className="max-w-5xl mx-auto mb-8 bg-[#121216] border border-[#E53935]/30 rounded-2xl p-4 flex items-start gap-3">
         <Sparkles className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
         <div>
           <span className="text-[9px] font-mono font-black text-[#D4AF37] uppercase tracking-wider block">COACH BRIEFING:</span>
@@ -2004,7 +2004,7 @@ export default function BellyFatShredView() {
       </div>
 
       {/* Main Switchboard Navigation Tabs */}
-      <div className="max-w-7xl mx-auto mb-8 border-b border-neutral-800 overflow-x-auto flex gap-1 scrollbar-none">
+      <div className="max-w-5xl mx-auto mb-8 border-b border-neutral-800 overflow-x-auto flex gap-1 scrollbar-none">
         {[
           { id: "dashboard", label: "My Board", icon: Trophy },
           { id: "workouts", label: "Workouts", icon: Dumbbell },
@@ -2041,7 +2041,7 @@ export default function BellyFatShredView() {
       )}
 
       {/* Switchboard Content Container */}
-      <div className="max-w-7xl mx-auto min-h-[500px]">
+      <div className="max-w-5xl mx-auto min-h-[500px]">
         
         {/* TAB 1: THE ACTIVE BOARD & DAILY CHECKLIST */}
         {activeTab === "dashboard" && (
@@ -2494,12 +2494,6 @@ export default function BellyFatShredView() {
                     <span className={`text-xs font-mono font-black px-2 ${isDark ? "text-slate-300" : "text-slate-800"}`}>
                       DAY {(progress.currentWeek - 1) * 7 + progress.currentDay} / 140
                     </span>
-                    <button 
-                      onClick={handleNextDay} 
-                      className={`p-2 rounded-xl transition cursor-pointer ${btnSecondary}`}
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
                   </div>
                 </div>
 
@@ -3169,14 +3163,6 @@ export default function BellyFatShredView() {
                   <span className="px-3 py-1.5 rounded-lg text-xs font-mono font-black bg-[#D4AF37] text-black shadow-sm tabular-nums">
                     Day {(progress.currentWeek - 1) * 7 + progress.currentDay} / 140
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleNextDay}
-                    className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-[#E53935] hover:bg-[#C62828] text-white cursor-pointer"
-                    title="Next Day"
-                  >
-                    Next Day ▶
-                  </button>
                 </div>
               </div>
 

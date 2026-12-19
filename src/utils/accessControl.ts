@@ -1,5 +1,6 @@
 import type { UserProfile } from "../types";
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from "./iosCompat";
+import { getOnboardingState, hasSavedBodyStats } from "../services/onboardingService";
 
 export const ADMIN_EMAILS = [
   "alexfitnesshub@gmail.com",
@@ -259,18 +260,7 @@ export function resolveGuardedNavigation(
 }
 
 export function hasCompletedBodyStats(user?: UserProfile | null): boolean {
-  if (!user) return false;
-  const age = Number(user.age);
-  const height = Number(user.height);
-  const weight = Number(user.weight);
-  return (
-    Number.isFinite(age) &&
-    age > 0 &&
-    Number.isFinite(height) &&
-    height > 0 &&
-    Number.isFinite(weight) &&
-    weight > 0
-  );
+  return hasSavedBodyStats(user);
 }
 
 /**
@@ -281,10 +271,7 @@ export function doesUserNeedOnboarding(
   user?: UserProfile | null,
   profileLoaded: boolean = true
 ): boolean {
-  if (!user || !profileLoaded) return false;
-  if (user.onboardingCompleted === true) return false;
-  if (hasCompletedBodyStats(user)) return false;
-  return true;
+  return getOnboardingState(user, profileLoaded).needsOnboarding;
 }
 
 export function getPostOnboardingDestination(user?: UserProfile | null): "nutrition" | "free-workout" {

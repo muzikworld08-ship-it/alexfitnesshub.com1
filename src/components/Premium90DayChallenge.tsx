@@ -556,7 +556,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       } else {
         const isCompletedLocally = localStorage.getItem(`fit_onboarding_completed_${user.uid}`) === "true";
         const isUserAdmin = Boolean(user.role === "admin" || (user.email && isEmailAdmin(user.email)));
-        if (user.onboarded !== false || isCompletedLocally || isUserAdmin) {
+        const hasStats = Boolean(Number(user.age) > 0 && Number(user.height) > 0 && Number(user.weight) > 0);
+        if (user.onboardingCompleted === true || hasStats || isCompletedLocally || isUserAdmin) {
           const resolvedTier = resolveAthleteTier(user, data);
           const tierLabel = resolvedTier === "advanced" ? "Advanced" : resolvedTier === "intermediate" ? "Intermediate" : "Beginner";
           const derivedOnboarding: ChallengeOnboarding = {
@@ -1166,7 +1167,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
       {/* 1. Unobstructed Program Hero Banner */}
       {!(isWorkoutExecutionMode && isPremiumUser && dbState?.onboarding) && (
-      <div className="max-w-7xl mx-auto px-2 sm:px-6 pt-3 sm:pt-6">
+      <div className="max-w-5xl mx-auto px-2 sm:px-6 pt-3 sm:pt-6">
         <ProgramHeroBanner
           title={heroCatalogEntry?.title || "Immortal 90-Day Challenge"}
           shortDescription={
@@ -1302,13 +1303,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                 <span className="bg-[#D4AF37]/15 text-[#8A6D12] dark:text-[#F4D06F] font-bold text-xs px-3 py-1.5 rounded-xl border border-[#D4AF37]/30 flex items-center gap-1 tabular-nums">
                   <Crown className="w-3.5 h-3.5" /> Day {previewDay}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDay((d) => (d >= 7 ? 1 : d + 1))}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-xs font-bold text-white cursor-pointer"
-                >
-                  Next Day →
-                </button>
               </div>
             </div>
 
@@ -1384,7 +1378,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
       {/* PREMIUM LOGGED USER EXPERIENCE */}
       {isPremiumUser && (
-        <div className={`mx-auto ${isWorkoutExecutionMode && dbState?.onboarding ? "max-w-6xl px-2 sm:px-6 mt-3 sm:mt-5" : "max-w-7xl px-2 sm:px-6 mt-6 sm:mt-8"}`}>
+        <div className={`mx-auto ${isWorkoutExecutionMode && dbState?.onboarding ? "max-w-6xl px-2 sm:px-6 mt-3 sm:mt-5" : "max-w-5xl px-2 sm:px-6 mt-6 sm:mt-8"}`}>
           
           {/* A. LOADING OR NOT YET ENROLLED */}
           {loadingDb ? (
@@ -1705,7 +1699,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                             nextDay={waitState.nextDay}
                             nextUnlockAt={waitState.nextUnlockAt}
                             onReviewTodayWorkout={() => setBrowsingDay(waitState.completedDay)}
-                            onPreviewNextWorkout={() => setPreviewModeUnlocked(true)}
                             onUnlocked={() => {
                               setPreviewModeUnlocked(true);
                               setBrowsingDay(waitState.nextDay);
@@ -1748,17 +1741,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           <span className="text-xs font-mono font-bold text-[#9A7B1C] dark:text-[#D4AF37] bg-[#F7F7F7] dark:bg-black border border-[#E5E5E5] dark:border-neutral-800 px-2.5 py-1.5 rounded-lg tabular-nums">
                             Day {activeDisplayDay} / 90
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const newDay = Math.min(90, activeDisplayDay + 1);
-                              setBrowsingDay(newDay);
-                            }}
-                            disabled={activeDisplayDay >= 90}
-                            className="min-h-[40px] px-3 py-1 text-xs font-bold rounded-lg border border-[#E53935] bg-[#E53935] text-white hover:bg-[#C62828] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 shadow-sm"
-                          >
-                            Next Day →
-                          </button>
                         </div>
                       </div>
 
@@ -2648,7 +2630,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
           
           {/* Admin Coach Assignment Console */}
           {user?.role === "admin" && (
-            <div className="mt-12 mb-16 bg-white dark:bg-[#121216] border-2 border-[#D4AF37]/40 dark:border-[#D4AF37]/30 rounded-3xl p-6 sm:p-8 shadow-md dark:shadow-xl text-left max-w-7xl mx-auto">
+            <div className="mt-12 mb-16 bg-white dark:bg-[#121216] border-2 border-[#D4AF37]/40 dark:border-[#D4AF37]/30 rounded-3xl p-6 sm:p-8 shadow-md dark:shadow-xl text-left max-w-5xl mx-auto">
               <div className="flex items-center gap-2 mb-4">
                 <Crown className="w-6 h-6 text-[#9A7B1C] dark:text-[#D4AF37]" />
                 <h3 className="text-xl font-black text-[#171717] dark:text-white uppercase tracking-tight">

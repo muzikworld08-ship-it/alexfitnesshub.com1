@@ -11,6 +11,9 @@ import type { SequentialWorkoutExercise } from "../utils/sequentialWorkoutPlayer
 import { hasPaidAccess, isFreeProgramId, redirectToUpgradePricing } from "../utils/accessControl";
 import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { triggerAppBack } from "../utils/backNavigation";
+import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import { getProgramWaitState, recordDailyWorkoutCompletionAsync } from "../utils/programWaitManager";
+import { getUserTimeZone, msUntilNextMidnight } from "../utils/timezone";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
@@ -78,6 +81,31 @@ export function CustomProgramDetailView({
   const isFreeEntry = Boolean(entry && isFreeProgramId(entry.id));
   const isLocked = Boolean(entry && !isFreeEntry && entry.isPremium && !isPaidMember);
   const completedIds = progress?.completedWorkoutIds || [];
+  const programKey = entry?.progressKey || entry?.id || "";
+  const activeTimeZone = getUserTimeZone(user?.timeZone);
+  const [unlockTick, setUnlockTick] = useState(0);
+
+  React.useEffect(() => {
+    const refresh = () => setUnlockTick((t) => t + 1);
+    const ms = msUntilNextMidnight(Date.now(), activeTimeZone);
+    const timer = window.setTimeout(refresh, Math.max(1000, ms + 100));
+    const onVis = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [activeTimeZone, unlockTick]);
+
+  const waitState = useMemo(() => {
+    if (!programKey) return null;
+    void unlockTick;
+    return getProgramWaitState(programKey, activeTimeZone);
+  }, [programKey, activeTimeZone, unlockTick]);
 
   const workoutItems = useMemo(() => {
     if (!entry) return [];
@@ -98,6 +126,7 @@ export function CustomProgramDetailView({
             duration: String(item.estimatedMinutes ? `${item.estimatedMinutes} min` : item.duration || "30 min"),
             exercises: Array.isArray(item.exercises) ? item.exercises : [],
             notes: String(item.notes || ""),
+            cardio: item.cardio || null,
           };
         });
       }
@@ -111,6 +140,7 @@ export function CustomProgramDetailView({
         duration: String(w.duration || "35 min"),
         exercises: Array.isArray(w.exercises) ? w.exercises : [],
         notes: String(w.notes || w.description || ""),
+        cardio: w.cardio || null,
       }));
     }
     // Strict Empty Initial Policy: never synthesize dummy sessions when admin has not assigned workouts
@@ -194,6 +224,13 @@ export function CustomProgramDetailView({
         Math.min(entry.totalDays || 30, dayNumber + 1),
         Math.ceil(dayNumber / 7)
       );
+      await recordDailyWorkoutCompletionAsync({
+        programId: entry.progressKey || entry.id,
+        completedDay: dayNumber,
+        userEmail: user.email,
+        timeZone: activeTimeZone
+      });
+      setUnlockTick((t) => t + 1);
     } catch (err: any) {
       setActionError(err?.message || "Unable to save completion to your profile. Please retry.");
     } finally {
@@ -307,6 +344,7 @@ export function CustomProgramDetailView({
           workoutDescription={activeSession.notes}
           estimatedDuration={activeSession.duration}
           exercises={playerExercises}
+          cardioAssignment={activeSession.cardio}
           isWorkoutCompleted={completedIds.includes(activeSession.id)}
           completeWorkoutLabel={`Finish Day ${activeSession.dayNumber}`}
           onCompleteWorkout={async () => {
@@ -400,29 +438,69 @@ export function CustomProgramDetailView({
                 Your coach has not added daily sessions or exercise drills to this challenge slot yet.
               </p>
             </div>
-          ) : (
-            workoutItems.map((session) => {
-              const isDone = completedIds.includes(session.id);
-              const isSaving = completingDayId === session.id;
-              return (
-                <div
-                  key={session.id}
-                  className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 flex flex-col gap-3"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#E10600]">
-                        Day {session.dayNumber} · {session.focus} · {session.duration}
+          ) : (() => {
+            const firstUncompleted = workoutItems.find((w) => !completedIds.includes(w.id));
+            const activeDayNumber = firstUncompleted ? firstUncompleted.dayNumber : Number.MAX_SAFE_INTEGER;
+            const isCoolingDown = Boolean(waitState?.isWaiting && waitState.completedDay > 0);
+            return (
+              <>
+                {isCoolingDown && waitState && (
+                  <ProgramCooldownWaitingScreen
+                    programId={programKey}
+                    programName={entry.title}
+                    completedDay={waitState.completedDay}
+                    nextUnlockAt={waitState.nextUnlockAt}
+                    onUnlocked={() => setUnlockTick((t) => t + 1)}
+                  />
+                )}
+                {workoutItems.map((session) => {
+                  const isDone = completedIds.includes(session.id);
+                  const isFutureLocked =
+                    session.dayNumber > activeDayNumber ||
+                    (isCoolingDown && session.dayNumber >= activeDayNumber && !isDone);
+                  const isSaving = completingDayId === session.id;
+
+                  if (isFutureLocked) {
+                    return (
+                      <div
+                        key={session.id}
+                        aria-disabled="true"
+                        className="rounded-2xl border border-white/10 bg-[#111116]/70 px-4 py-3.5 flex items-center justify-between gap-3 opacity-70 select-none"
+                      >
+                        <div className="flex items-center gap-2.5 text-sm font-bold text-[#A3A3A3]">
+                          <Lock className="w-4 h-4 shrink-0" />
+                          <span>Day {session.dayNumber}</span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#737373]">Locked</span>
                       </div>
-                      <h3 className="text-sm sm:text-base font-bold text-[#171717] dark:text-white">
-                        {session.title}
-                      </h3>
-                      {session.notes && (
-                        <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2">
-                          {session.notes}
-                        </p>
-                      )}
-                    </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={session.id}
+                      className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 flex flex-col gap-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#E10600]">
+                            Day {session.dayNumber} · {session.focus} · {session.duration}
+                          </div>
+                          <h3 className="text-sm sm:text-base font-bold text-[#171717] dark:text-white">
+                            {session.title}
+                          </h3>
+                          {session.notes && (
+                            <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2">
+                              {session.notes}
+                            </p>
+                          )}
+                          {session.cardio?.enabled === true && (
+                            <p className="text-[11px] font-bold text-[#E10600]">
+                              Cardio assigned: {session.cardio.sport.toUpperCase()} · {session.cardio.targetMinutes} min
+                              {session.cardio.targetDistanceKm ? ` · ${session.cardio.targetDistanceKm} km` : ""}
+                            </p>
+                          )}
+                        </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {!isLocked && Array.isArray(session.exercises) && session.exercises.length > 0 && (
@@ -526,10 +604,12 @@ export function CustomProgramDetailView({
                       ))}
                     </div>
                   )}
-                </div>
-              );
-            })
-          )}
+                    </div>
+                  );
+                })}
+              </>
+            );
+          })()}
         </div>
       </section>
     </div>

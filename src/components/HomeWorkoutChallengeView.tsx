@@ -278,7 +278,8 @@ export default function HomeWorkoutChallengeView() {
           setSelectedDayNumber(loadedState.currentDay || 1);
         } else {
           const isCompletedLocally = localStorage.getItem(`fit_onboarding_completed_${user.uid}`) === "true";
-          if (user.onboarded !== false || isCompletedLocally || isAdmin) {
+          const hasStats = Boolean(Number(user.age) > 0 && Number(user.height) > 0 && Number(user.weight) > 0);
+          if (user.onboardingCompleted === true || hasStats || isCompletedLocally || isAdmin) {
             const tier = resolveAthleteTier(user, loadedState);
             const tierLabel: HomeOnboardingProfile["fitnessLevel"] =
               tier === "advanced" ? "Advanced" : tier === "intermediate" ? "Intermediate" : "Beginner";
@@ -765,7 +766,7 @@ export default function HomeWorkoutChallengeView() {
   // ----------------------------------------------------
   if (!isPremium) {
     return (
-      <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-6 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full overflow-x-hidden space-y-6">
+      <div className="min-h-screen bg-transparent text-[#171717] dark:text-white py-6 sm:py-8 px-3 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full overflow-x-hidden space-y-6">
         <GymPageBackdrop tone="obsidian" />
 
         <ProgramHeroBanner
@@ -1293,7 +1294,7 @@ export default function HomeWorkoutChallengeView() {
   const showFocusedPlayer = isWorkoutExecutionMode && activeTab === "workout" && hasRunnableHomeWorkout;
 
   return (
-    <div className="min-h-screen bg-transparent text-white py-4 sm:py-8 px-2 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-5 sm:space-y-6 overflow-x-hidden">
+    <div className="min-h-screen bg-transparent text-white py-4 sm:py-8 px-2 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-5 sm:space-y-6 overflow-x-hidden">
       <GymPageBackdrop tone="obsidian" />
 
       {!showFocusedPlayer && (
@@ -2085,14 +2086,6 @@ export default function HomeWorkoutChallengeView() {
                 <span className="min-h-[40px] flex items-center px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-black border border-[#D4AF37]/40 text-[#8A6D12] dark:text-[#D4AF37] text-xs font-mono font-black tabular-nums">
                   Day {selectedDayNumber} / 180
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDayNumber((d) => Math.min(180, d + 1))}
-                  disabled={selectedDayNumber >= 180}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-xs font-bold text-white disabled:opacity-40 cursor-pointer"
-                >
-                  Next Day →
-                </button>
               </div>
             </div>
 

@@ -70,7 +70,7 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
   }, [products, searchQuery, selectedCategory]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8">
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8">
       {/* Hero Section */}
       <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 text-white p-6 sm:p-12 shadow-2xl">
         <div className="relative z-10 max-w-2xl space-y-4">

@@ -222,6 +222,9 @@ export function getMsUntilLocalMidnight(
   return Math.max(0, getNextLocalMidnightMs(nowMs, timeZone) - nowMs);
 }
 
+export const getUserTimeZone = resolveUserTimeZone;
+export const msUntilNextMidnight = getMsUntilLocalMidnight;
+
 export function hasLocalMidnightPassed(
   completedAtOrDateKey: number | string,
   nowMs: number = Date.now(),

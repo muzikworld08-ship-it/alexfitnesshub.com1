@@ -909,6 +909,8 @@ export async function sendCoachChatMessage(params: {
   history: CoachChatMessageRecord[];
   userProfile?: Record<string, any> | null;
   dateKey?: string;
+  signal?: AbortSignal;
+  onDelta?: (delta: string, fullText: string) => void;
 }): Promise<{
   ok: boolean;
   reply?: string;
@@ -917,19 +919,79 @@ export async function sendCoachChatMessage(params: {
   limit?: number;
   limitReached?: boolean;
   premiumRequired?: boolean;
+  aborted?: boolean;
   error?: string;
 }> {
   const dateKey = params.dateKey || getLocalDateKey();
   try {
     const res = await fetchWithFirebaseAuth("/api/coach/chat", {
       method: "POST",
+      headers: {
+        Accept: "text/event-stream"
+      },
+      signal: params.signal,
       body: JSON.stringify({
+        stream: true,
         message: params.message,
-        history: params.history.slice(-8),
+        history: params.history.slice(-6),
         userProfile: params.userProfile || undefined,
         dateKey
       })
     });
+
+    const contentType = res.headers.get("content-type") || "";
+    if (res.ok && contentType.includes("text/event-stream") && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let fullText = "";
+      let finalMeta: any = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() || "";
+
+        for (const chunk of parts) {
+          const line = chunk.trim();
+          if (!line.startsWith("data:")) continue;
+          const jsonText = line.slice(5).trim();
+          if (!jsonText) continue;
+          try {
+            const evt = JSON.parse(jsonText);
+            if (evt.error) {
+              return { ok: false, error: String(evt.error) };
+            }
+            if (typeof evt.delta === "string" && evt.delta) {
+              fullText += evt.delta;
+              params.onDelta?.(evt.delta, fullText);
+            }
+            if (evt.done) {
+              finalMeta = evt;
+            }
+          } catch {}
+        }
+      }
+
+      const finalReply = (finalMeta?.reply || fullText).trim();
+      const used = Number(finalMeta?.used ?? 1);
+      if (typeof finalMeta?.used === "number") {
+        setLocalCoachQuota(params.uid, finalMeta.used, dateKey);
+      }
+      if (!finalReply) {
+        return { ok: false, error: "Coach response was empty. Tap Retry." };
+      }
+      return {
+        ok: true,
+        reply: finalReply,
+        used,
+        remaining: Number(finalMeta?.remaining ?? Math.max(0, 40 - used)),
+        limit: Number(finalMeta?.limit ?? 40)
+      };
+    }
+
     const data = await res.json().catch(() => ({}));
     if (typeof data?.used === "number") {
       setLocalCoachQuota(params.uid, data.used, dateKey);
@@ -959,6 +1021,9 @@ export async function sendCoachChatMessage(params: {
       limit: Number(data.limit ?? 40)
     };
   } catch (err: any) {
+    if (err?.name === "AbortError") {
+      return { ok: false, aborted: true };
+    }
     return { ok: false, error: err?.message || "Connection lost. Tap Retry." };
   }
 }

@@ -9,7 +9,7 @@ import Logo from "./Logo";
 import LoginVideoBackground from "./auth/LoginVideoBackground";
 import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { sanitizeUsernameInput, validateUsername } from "../utils/username";
-import { resolveAndConsumeAttemptedView } from "../utils/accessControl";
+import { doesUserNeedOnboarding, resolveAndConsumeAttemptedView } from "../utils/accessControl";
 
 interface AuthViewProps {
   initialMode?: "signin" | "signup" | "forgot";
@@ -138,7 +138,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
   // If user is already authenticated, replace-redirect so Back never returns to login
   useEffect(() => {
     if (user) {
-      if (user.onboarded === false && user.role !== "admin") {
+      if (doesUserNeedOnboarding(user, true) && user.role !== "admin") {
         replaceView("onboarding");
         return;
       }

@@ -276,6 +276,19 @@ export default function AdminWorkoutChallengeEngine() {
     durationMinutes: 45,
     guidelines: "Maintain steady conversational aerobic rhythm. Strict rule: Zero weight training or heavy resistance today."
   });
+  const [dayCardio, setDayCardio] = useState<{
+    enabled: boolean;
+    sport: "run" | "walk" | "ride" | "indoor";
+    targetMinutes: number;
+    targetDistanceKm: string;
+    notes: string;
+  }>({
+    enabled: false,
+    sport: "walk",
+    targetMinutes: 20,
+    targetDistanceKm: "",
+    notes: ""
+  });
 
   // Deployment Version and Firestore Sync State
   const [deploymentInfo, setDeploymentInfo] = useState<{
@@ -702,6 +715,15 @@ export default function AdminWorkoutChallengeEngine() {
       distance: cardioDist,
       durationMinutes: typeof currentDayOverride?.estimatedDuration === "number" ? currentDayOverride.estimatedDuration : 45,
       guidelines: currentDayOverride?.coachingNotes || (baseDayPlan.meta as any).cardioGuidelines || "Maintain steady conversational aerobic rhythm. Strict rule: Zero weight training today."
+    });
+
+    const savedCardio = currentDayOverride?.cardio;
+    setDayCardio({
+      enabled: Boolean(savedCardio?.enabled === true),
+      sport: (["run", "walk", "ride", "indoor"].includes(savedCardio?.sport) ? savedCardio.sport : "walk") as "run" | "walk" | "ride" | "indoor",
+      targetMinutes: Number(savedCardio?.targetMinutes) > 0 ? Number(savedCardio.targetMinutes) : 20,
+      targetDistanceKm: savedCardio?.targetDistanceKm ? String(savedCardio.targetDistanceKm) : "",
+      notes: typeof savedCardio?.notes === "string" ? savedCardio.notes : ""
     });
 
     const normKey = normalizeProgramId(selectedProgramId);
@@ -1767,6 +1789,15 @@ export default function AdminWorkoutChallengeEngine() {
         cardioDistance: cardioState.distance,
         cardioType: cardioState.type,
         cardioGuidelines: cardioState.guidelines,
+        cardio: {
+          enabled: dayCardio.enabled,
+          sport: dayCardio.sport,
+          targetMinutes: Math.max(1, Number(dayCardio.targetMinutes) || 20),
+          ...(dayCardio.targetDistanceKm && Number(dayCardio.targetDistanceKm) > 0
+            ? { targetDistanceKm: Number(dayCardio.targetDistanceKm) }
+            : {}),
+          notes: dayCardio.notes.trim()
+        },
         estimatedDuration: cardioState.durationMinutes,
         coachingNotes: (isPureCardio || isCardioCombined)
           ? `Admin Prescribed Cardio Engine: ${cardioState.distance} conversational pace.` 
@@ -2825,6 +2856,85 @@ export default function AdminWorkoutChallengeEngine() {
               </div>
             </div>
           )}
+
+          {/* Per-Day Assigned Cardio (controls whether users see Start Cardio on this day) */}
+          <div className="pt-3 mt-3 border-t border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h5 className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white">
+                  Cardio Assignment (Day {effectiveDayNumber})
+                </h5>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400">
+                  Only days switched ON display the Start Cardio button to members.
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={dayCardio.enabled}
+                  onChange={(e) => setDayCardio((prev) => ({ ...prev, enabled: e.target.checked }))}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-neutral-300 dark:bg-neutral-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#E10600]"></div>
+              </label>
+            </div>
+
+            {dayCardio.enabled && (
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Sport</label>
+                  <select
+                    value={dayCardio.sport}
+                    onChange={(e) =>
+                      setDayCardio((prev) => ({
+                        ...prev,
+                        sport: e.target.value as "run" | "walk" | "ride" | "indoor"
+                      }))
+                    }
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white"
+                  >
+                    <option value="run">Run</option>
+                    <option value="walk">Walk</option>
+                    <option value="ride">Ride</option>
+                    <option value="indoor">Indoor</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Target Minutes</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={300}
+                    value={dayCardio.targetMinutes}
+                    onChange={(e) => setDayCardio((prev) => ({ ...prev, targetMinutes: Number(e.target.value) || 20 }))}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Distance km (optional)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    placeholder="e.g. 5"
+                    value={dayCardio.targetDistanceKm}
+                    onChange={(e) => setDayCardio((prev) => ({ ...prev, targetDistanceKm: e.target.value }))}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-neutral-700 dark:text-neutral-300 mb-1 block">Notes</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Easy Zone 2 pace"
+                    value={dayCardio.notes}
+                    onChange={(e) => setDayCardio((prev) => ({ ...prev, notes: e.target.value }))}
+                    className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-[#D4D4D4] dark:border-neutral-700 text-xs text-[#171717] dark:text-white"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Difficulty Level & Tier Category Selector - Beginner / Intermediate / Advanced */}

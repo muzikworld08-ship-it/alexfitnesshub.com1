@@ -47,6 +47,16 @@ export interface ChallengeExerciseItem {
   [key: string]: any;
 }
 
+export type CardioAssignmentSport = "run" | "walk" | "ride" | "indoor";
+
+export interface DayCardioAssignment {
+  enabled: boolean;
+  sport: CardioAssignmentSport;
+  targetMinutes: number;
+  targetDistanceKm?: number;
+  notes?: string;
+}
+
 export interface DayWorkoutMeta {
   dayNumber?: number;
   dayTitle?: string;
@@ -56,6 +66,7 @@ export interface DayWorkoutMeta {
   caloriesBurnEstimate?: number;
   totalExercises?: number;
   isRestDay?: boolean;
+  cardio?: DayCardioAssignment;
   [key: string]: any;
 }
 
@@ -70,6 +81,7 @@ export interface DayExecutionPlan {
   cooldown?: string[];
   isRestDay?: boolean;
   notes?: string;
+  cardio?: DayCardioAssignment;
   [key: string]: any;
 }
 
