@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useApp } from "../context/AppContext";
-import { db, auth, OperationType, handleFirestoreError, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid } from "../lib/firebase";
+import { db, auth, OperationType, handleFirestoreError, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import PageHero from "./PageHero";
 import YouTubePlayer from "./video/YouTubePlayer";
 import { GymPageBackdrop } from "./GymBackgroundStage";
@@ -122,8 +122,10 @@ export default function WorkoutVideos() {
   const loadSearchHistory = async () => {
     if (!user) return;
     try {
+      const authUid = await waitForVerifiedFirebaseUid(user.uid, 2000);
+      if (!authUid) return;
       const historyRef = collection(db, "video_search_history");
-      const q = query(historyRef, where("userId", "==", user.uid));
+      const q = query(historyRef, where("userId", "==", authUid));
       const querySnapshot = await getDocs(q);
       const list: SearchHistoryItem[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -142,7 +144,7 @@ export default function WorkoutVideos() {
       });
       setHistoryList(list.slice(0, 8)); // Display top 8 entries
     } catch (err) {
-      console.warn("Could not query search history:", err);
+      handleFirestoreError(err, OperationType.LIST, "video_search_history");
     }
   };
 
@@ -150,8 +152,10 @@ export default function WorkoutVideos() {
   const loadFavorites = async () => {
     if (!user) return;
     try {
+      const authUid = await waitForVerifiedFirebaseUid(user.uid, 2000);
+      if (!authUid) return;
       const favRef = collection(db, "favorite_videos");
-      const q = query(favRef, where("userId", "==", user.uid));
+      const q = query(favRef, where("userId", "==", authUid));
       const querySnapshot = await getDocs(q);
       const list: FavoriteVideoItem[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -169,7 +173,7 @@ export default function WorkoutVideos() {
       });
       setFavoritesList(list);
     } catch (err) {
-      console.warn("Could not query favorite videos:", err);
+      handleFirestoreError(err, OperationType.LIST, "favorite_videos");
     }
   };
 

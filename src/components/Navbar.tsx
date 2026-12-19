@@ -440,9 +440,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               <Logo
                 variant={isPublicWelcomeHeader || isDarkForcedHeader ? "gold" : "auto"}
                 size="sm"
-                showText={true}
+                showText={isPublicWelcomeHeader}
                 showSubtext={false}
-                hideTextOnMobile={false}
+                hideTextOnMobile={true}
               />
             </a>
           </div>
@@ -513,7 +513,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                 >
                   <Bell className="w-4 h-4" />
                   {pendingRemindersCount > 0 && (
-                    <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E53935] text-white text-[10px] font-black tabular-nums flex items-center justify-center border-2 shadow-[0_0_8px_rgba(229,57,53,0.6)] ${isDarkForcedHeader ? "border-[#050505]" : "border-white dark:border-[#050505]"}`}>
+                    <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#E53935] text-white text-[9px] font-black leading-none tabular-nums flex items-center justify-center shadow-[0_0_6px_rgba(229,57,53,0.65)]">
                       {pendingRemindersCount > 9 ? "9+" : pendingRemindersCount}
                     </span>
                   )}
@@ -526,7 +526,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                   onClick={() => handleCustomNav("profile")}
                   aria-label="Open Athlete Profile"
                   title={user.username ? `@${user.username}` : user.displayName || "Profile"}
-                  className={`h-10 min-h-[40px] px-1.5 min-[360px]:pr-2.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer shrink-0 min-w-[40px] max-w-[140px] ${
+                  className={`h-10 min-h-[40px] px-1.5 sm:pr-2.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer shrink-0 min-w-[40px] max-w-[140px] ${
                     currentView === "profile"
                       ? "bg-[#E53935]/15 border-[#E53935] text-[#E53935] dark:text-white"
                       : isDarkForcedHeader
@@ -546,7 +546,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                       {(user.username || user.displayName || user.email || "A").replace(/^@+/, "").charAt(0).toUpperCase() || "A"}
                     </span>
                   )}
-                  <span className="hidden min-[360px]:inline truncate max-w-[90px] text-[11px] font-bold tracking-tight">
+                  <span className="hidden sm:inline truncate max-w-[90px] text-[11px] font-bold tracking-tight">
                     {user.username ? `@${user.username}` : (user.displayName || user.email?.split("@")[0] || "Profile")}
                   </span>
                 </button>
@@ -596,14 +596,14 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsRemindersOpen(false)}
-              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs"
+              className="fixed inset-0 z-[59] bg-black/75 backdrop-blur-xs"
             />
             <motion.div
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-20 sm:right-6 z-50 w-full sm:max-w-md bg-white dark:bg-[#0E0E12] text-[#171717] dark:text-white rounded-t-3xl sm:rounded-3xl border border-[#E5E5E5] dark:border-white/10 shadow-2xl overflow-hidden"
+              className="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-20 sm:right-6 z-[60] w-full sm:max-w-md bg-white dark:bg-[#0E0E12] text-[#171717] dark:text-white rounded-t-3xl sm:rounded-3xl border border-[#E5E5E5] dark:border-white/10 shadow-2xl overflow-hidden"
               style={{
                 paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))"
               }}

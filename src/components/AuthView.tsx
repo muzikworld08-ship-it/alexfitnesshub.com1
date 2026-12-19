@@ -387,14 +387,23 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
       <section className="relative z-10 w-full max-w-md mx-auto">
         <div className="afh-glass-card rounded-3xl p-5 sm:p-6 bg-black/65 backdrop-blur-xl border border-white/15 shadow-2xl space-y-4">
           <div className="space-y-1.5 text-left">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#D4AF37]">
-              Train • Transform • Thrive
-            </span>
-            <h1 className="text-2xl sm:text-[26px] font-black font-sans tracking-tight text-white leading-tight">
-              Welcome to ALEXFITNESSHUB
+            <h1
+              className="text-[clamp(2rem,7vw,2.6rem)] leading-[0.95] tracking-[0.07em] uppercase text-white"
+              style={{ fontFamily: "'Bebas Neue', 'Roboto Condensed', sans-serif" }}
+            >
+              ALEX<span className="text-[#E53935]">FITNESS</span>HUB
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-300 font-medium leading-relaxed">
-              Structured workouts, live GPS cardio, and real daily progress in one athlete hub.
+            <p
+              className="text-sm sm:text-base font-bold uppercase tracking-[0.12em] text-white/95"
+              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            >
+              Built for consistency
+            </p>
+            <p
+              className="text-xs font-semibold uppercase tracking-[0.24em] text-[#F4D06F]"
+              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            >
+              Train smart
             </p>
           </div>
 

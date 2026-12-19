@@ -3,6 +3,7 @@ import { auth } from "./lib/firebase";
 import ErrorBoundary, { SectionErrorBoundary } from "./components/ErrorBoundary";
 import { AppProvider, useApp, checkIsUserPremium, isEmailAdmin } from "./context/AppContext";
 import {
+  doesUserNeedOnboarding,
   getPostOnboardingDestination,
   resolveAndConsumeAttemptedView,
   resolveGuardedNavigation,
@@ -104,6 +105,7 @@ function FitnessAppContent() {
   const { 
     user, 
     loading, 
+    profileLoaded,
     isBlockedUser, 
     authDatabaseError, 
     setAuthDatabaseError,
@@ -246,28 +248,17 @@ function FitnessAppContent() {
   const isInitialMount = React.useRef<boolean>(true);
 
   React.useEffect(() => {
-    if (loading) return;
+    if (loading || (user && !profileLoaded)) return;
     const currentUid = user?.uid;
-    const isCompletedLocally = Boolean(
-      (currentUid && safeStorageGet(`fit_onboarding_completed_${currentUid}`) === "true") ||
-      safeStorageGet("fit_onboarding_completed_any") === "true" ||
-      (currentUid && safeStorageGet(`fit_program_progress_${currentUid}`))
-    );
-    const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
-    const needsOnboarding = Boolean(
-      user &&
-        (user.onboardingCompleted === false || user.onboarded === false) &&
-        !isCompletedLocally &&
-        !isUserAdmin
-    );
+    const needsOnboarding = doesUserNeedOnboarding(user, profileLoaded);
 
     if (isInitialMount.current) {
       isInitialMount.current = false;
       prevUserUid.current = currentUid;
       if (currentUid) {
         setIsAuthOpen(false);
-        const isAuthEntryView = currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView;
-        if (needsOnboarding && (currentView === "home" || isAuthEntryView)) {
+        const isAuthEntryView = currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth" || !currentView;
+        if (needsOnboarding && currentView !== "onboarding") {
           setView("onboarding");
         } else if (isAuthEntryView) {
           setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
@@ -282,37 +273,29 @@ function FitnessAppContent() {
     // Transition: Logged out -> Logged in
     if (currentUid && !previousUid) {
       setIsAuthOpen(false);
-      const isEntryOrAuthView = currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView;
-      if (needsOnboarding && isEntryOrAuthView) {
+      const isEntryOrAuthView = currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth" || !currentView;
+      if (needsOnboarding) {
         setView("onboarding");
       } else if (isEntryOrAuthView) {
         const nextView = resolveAndConsumeAttemptedView(user, "progress-tracker");
-        console.log(`[DevOps Auth Sync] Navigating after auth to: ${nextView}`);
         setView(nextView);
       }
     } else if (!currentUid && previousUid) {
       // Transition: Logged in -> Logged out
-      console.log("[DevOps Auth Sync] Signed out. Redirecting to Home view.");
       setIsAuthOpen(false);
       setView("home");
     }
-  }, [user, loading, currentView, setView]);
+  }, [user, loading, profileLoaded, currentView, setView]);
 
-  // Handle explicit /login, /signin, /signup routing triggers and redirect guards
+  // Handle explicit /login, /signin, /signup routing triggers and global onboarding gate
   React.useEffect(() => {
-    if (loading) return;
-    const isCompletedLocally = Boolean(
-      (user?.uid && safeStorageGet(`fit_onboarding_completed_${user.uid}`) === "true") ||
-      safeStorageGet("fit_onboarding_completed_any") === "true" ||
-      (user?.uid && safeStorageGet(`fit_program_progress_${user.uid}`))
-    );
-    const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
-    const needsOnboarding = Boolean(
-      user &&
-        (user.onboardingCompleted === false || user.onboarded === false) &&
-        !isCompletedLocally &&
-        !isUserAdmin
-    );
+    if (loading || (user && !profileLoaded)) return;
+    const needsOnboarding = doesUserNeedOnboarding(user, profileLoaded);
+
+    if (needsOnboarding && currentView !== "onboarding") {
+      setView("onboarding");
+      return;
+    }
 
     if (currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth") {
       if (user) {
@@ -338,11 +321,11 @@ function FitnessAppContent() {
         setView(getPostOnboardingDestination(user));
       }
     }
-  }, [currentView, user, loading, setView]);
+  }, [currentView, user, loading, profileLoaded, setView]);
 
   // Shared Route Guard for guests and free-tier users
   React.useEffect(() => {
-    if (loading) return;
+    if (loading || (user && !profileLoaded)) return;
     const decision = resolveGuardedNavigation(currentView, user, { allowPaywallTab: true });
 
     if (decision.redirectedToAuth) {
@@ -361,7 +344,7 @@ function FitnessAppContent() {
       setPremiumModalFeatureName(decision.gatedFeatureLabel);
       setView("pricing");
     }
-  }, [user, currentView, loading, setView]);
+  }, [user, currentView, loading, profileLoaded, setView]);
 
   // View history stack + history index refs for browser & Capacitor back navigation
   const viewStackRef = React.useRef<string[]>([currentView]);
@@ -377,7 +360,7 @@ function FitnessAppContent() {
       window.history.replaceState(
         { view: currentView, afhIndex: 0 },
         "",
-        window.location.pathname + window.location.search
+        window.location.pathname + window.location.search + window.location.hash
       );
       viewStackRef.current = [currentView];
       historyIndexRef.current = 0;
@@ -397,6 +380,11 @@ function FitnessAppContent() {
 
     const targetPath = VIEW_TO_PATH_MAP[currentView] || "/";
     const replaceMeta = consumeNextNavigationReplace();
+
+    const currentUrlSuffix =
+      window.location.pathname === targetPath
+        ? window.location.search + window.location.hash
+        : "";
 
     if (replaceMeta?.replace) {
       setNavDirection(replaceMeta.direction);
@@ -420,7 +408,7 @@ function FitnessAppContent() {
       window.history.replaceState(
         { view: currentView, afhIndex: historyIndexRef.current },
         "",
-        targetPath
+        targetPath + currentUrlSuffix
       );
       return;
     }
@@ -432,14 +420,49 @@ function FitnessAppContent() {
       if (stack.length > 50) stack.shift();
       const nextIdx = stack.length - 1;
       historyIndexRef.current = nextIdx;
-      window.history.pushState({ view: currentView, afhIndex: nextIdx }, "", targetPath);
+      window.history.pushState({ view: currentView, afhIndex: nextIdx }, "", targetPath + currentUrlSuffix);
     } else if (window.location.pathname !== targetPath || window.history.state?.view !== currentView) {
       window.history.replaceState(
         { view: currentView, afhIndex: historyIndexRef.current },
         "",
-        targetPath + (window.location.pathname === targetPath ? window.location.search : "")
+        targetPath + currentUrlSuffix
       );
     }
+  }, [currentView]);
+
+  // Persist & restore per-view scroll position across refreshes via sessionStorage
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const storageKey = `afh_scroll_${currentView}`;
+    let restored = false;
+    try {
+      const savedY = Number(sessionStorage.getItem(storageKey));
+      if (Number.isFinite(savedY) && savedY > 0) {
+        window.setTimeout(() => {
+          window.scrollTo({ top: savedY, behavior: "auto" });
+        }, 120);
+        restored = true;
+      }
+    } catch {}
+    let timer: number | null = null;
+    const onScroll = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        try {
+          sessionStorage.setItem(storageKey, String(Math.round(window.scrollY)));
+        } catch {}
+      }, 150);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      if (!restored) {
+        try {
+          sessionStorage.setItem(storageKey, String(Math.round(window.scrollY)));
+        } catch {}
+      }
+    };
   }, [currentView]);
 
   const handleAppBack = React.useCallback(() => {
@@ -834,9 +857,9 @@ function FitnessAppContent() {
   return (
     <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#050505] text-[#171717] dark:text-white transition-colors duration-200">
       <AppLoader
-        visible={isInitialBootLoader || loading || isRouteTransitionLoader}
+        visible={isInitialBootLoader || loading || Boolean(user && !profileLoaded) || isRouteTransitionLoader}
         message={
-          loading
+          loading || (user && !profileLoaded)
             ? "Restoring your athlete profile..."
             : isRouteTransitionLoader
               ? "Loading program session..."

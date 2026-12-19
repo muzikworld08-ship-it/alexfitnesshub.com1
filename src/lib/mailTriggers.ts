@@ -1,5 +1,6 @@
 import { collection } from "firebase/firestore";
-import { db, isMockFirebase, safeFirestoreAddDoc } from "./firebase";
+import { auth, db, isMockFirebase, safeFirestoreAddDoc } from "./firebase";
+import { isAdminEmailAddress } from "../utils/accessControl";
 
 // High-end CSS styled template wrappers for beautiful brand rendering
 const emailHeader = `
@@ -66,28 +67,30 @@ async function queueEmail(to: string, subject: string, htmlContent: string, plai
 
   let docId = "mail-" + Date.now();
 
-  // 1. Store a pending mail trigger document in Firestore 'mail' collection
-  try {
-    const mailDoc = {
-      to: to,
-      recipientEmail: to,
-      type: eventType,
-      status: "pending",
-      message: {
-        subject: subject,
-        text: plainText,
-        html: htmlContent
-      },
-      createdAt: new Date().toISOString()
-    };
-    
-    const addedId = await safeFirestoreAddDoc(collection(db, "mail"), mailDoc);
-    if (addedId) {
-      docId = addedId;
-      console.log(`[Firestore Mail Trigger Logged] Created pending trigger doc ${docId} in 'mail' collection for ${to}`);
+  // 1. Store a pending mail trigger document in Firestore 'mail' collection (admin-only per firestore.rules)
+  const currentUserEmail = auth?.currentUser?.email || "";
+  if (isAdminEmailAddress(currentUserEmail) && auth?.currentUser?.emailVerified) {
+    try {
+      const mailDoc = {
+        to: to,
+        recipientEmail: to,
+        type: eventType,
+        status: "pending",
+        message: {
+          subject: subject,
+          text: plainText,
+          html: htmlContent
+        },
+        createdAt: new Date().toISOString()
+      };
+
+      const addedId = await safeFirestoreAddDoc(collection(db, "mail"), mailDoc);
+      if (addedId) {
+        docId = addedId;
+      }
+    } catch {
+      // Proxy delivery below still executes immediately
     }
-  } catch (fallbackErr) {
-    console.warn(`[Mail Trigger Firestore Warning] Could not store pending mail doc in Firestore:`, fallbackErr);
   }
 
   // 2. Dispatch via server MailerSend endpoint for instant execution

@@ -258,6 +258,35 @@ export function resolveGuardedNavigation(
   };
 }
 
+export function hasCompletedBodyStats(user?: UserProfile | null): boolean {
+  if (!user) return false;
+  const age = Number(user.age);
+  const height = Number(user.height);
+  const weight = Number(user.weight);
+  return (
+    Number.isFinite(age) &&
+    age > 0 &&
+    Number.isFinite(height) &&
+    height > 0 &&
+    Number.isFinite(weight) &&
+    weight > 0
+  );
+}
+
+/**
+ * Single source of truth for whether an authenticated athlete must complete
+ * the global full-screen onboarding flow before viewing the rest of the app.
+ */
+export function doesUserNeedOnboarding(
+  user?: UserProfile | null,
+  profileLoaded: boolean = true
+): boolean {
+  if (!user || !profileLoaded) return false;
+  if (user.onboardingCompleted === true) return false;
+  if (hasCompletedBodyStats(user)) return false;
+  return true;
+}
+
 export function getPostOnboardingDestination(user?: UserProfile | null): "nutrition" | "free-workout" {
   return hasPaidAccess(user) ? "nutrition" : "free-workout";
 }

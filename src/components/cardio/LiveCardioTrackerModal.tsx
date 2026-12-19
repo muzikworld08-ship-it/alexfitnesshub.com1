@@ -60,6 +60,7 @@ import {
   subscribeLocationPermissionChange
 } from "../../platform/nativeLocation";
 import { isCapacitorNative } from "../../platform/apiClient";
+import { isIOSDevice } from "../../utils/iosCompat";
 import { registerOverlayBackHandler } from "../../utils/backNavigation";
 import { setWorkoutFocusActive, setCardioLiveActive } from "../../utils/workoutFocusSignal";
 import CardioRouteMap from "./CardioRouteMap";
@@ -481,6 +482,15 @@ export default function LiveCardioTrackerModal({
       ...(resolvedContext ? { workoutContext: resolvedContext } : {})
     };
     saveActiveCardioDraft(uid, draft);
+    const onVisChange = () => {
+      if (document.hidden) {
+        saveActiveCardioDraft(uid, { ...draft, lastTickMs: Date.now() });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisChange);
+    };
   }, [
     gatePhase,
     uid,
@@ -671,6 +681,11 @@ export default function LiveCardioTrackerModal({
           <CardioRouteMap
             points={points}
             liveTracking={gatePhase === "recording" && !isPaused && !autoPaused}
+            accuracyM={
+              points.length > 0 && typeof points[points.length - 1]?.accuracy === "number"
+                ? points[points.length - 1].accuracy
+                : bestLockAccuracyM
+            }
             heightClassName="h-full w-full"
             showSplitsPins={true}
             darkTileStyle={darkTileStyle}
@@ -679,9 +694,16 @@ export default function LiveCardioTrackerModal({
             onToggleHeadingUp={() => setHeadingUp((h) => !h)}
             recenterSignal={recenterSignal}
             showControls={false}
-            showAttribution={false}
+            showAttribution={true}
             className="rounded-none border-0"
           />
+          {gatePhase === "recording" && isIOSDevice() && !isCapacitorNative() && (
+            <div className="fixed top-16 inset-x-4 z-[124] flex justify-center pointer-events-none">
+              <div className="px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/40 backdrop-blur-md text-[11px] font-semibold text-amber-200 shadow-lg">
+                Keep the screen on while recording
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="absolute inset-0 bg-[#07070A] flex items-center justify-center px-4 pb-60 pt-20">

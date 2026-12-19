@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { Sparkles, Send, Trash2, ShieldAlert, Cpu, Heart, CheckCircle2, Flame, Clock, BookOpen, Info, Apple, Award, Image as ImageIcon, Download, Trash, Check, Loader2, RefreshCw, Palette, Layers, HelpCircle } from "lucide-react";
 import { collection, getDocs, query, where, doc } from "firebase/firestore";
-import { db, isMockFirebase, auth, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid } from "../lib/firebase";
+import { db, isMockFirebase, auth, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid, handleFirestoreError, OperationType } from "../lib/firebase";
 import PageHero from "./PageHero";
 import WorkoutVisual from "./WorkoutVisual";
 import PremiumPaywall from "./PremiumPaywall";
@@ -69,9 +69,11 @@ export default function CoachView() {
           }
         }
       } else {
+        const authUid = await waitForVerifiedFirebaseUid(user.uid, 2000);
+        if (!authUid) return;
         const q = query(
           collection(db, "user_inspirations"),
-          where("userId", "==", user.uid)
+          where("userId", "==", authUid)
         );
         const snap = await getDocs(q);
         const list: InspirationItem[] = [];
@@ -80,10 +82,10 @@ export default function CoachView() {
         });
         list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         setSavedGallery(list);
-        localStorage.setItem(`fit_gallery_${user.uid}`, JSON.stringify(list));
+        localStorage.setItem(`fit_gallery_${authUid}`, JSON.stringify(list));
       }
     } catch (err) {
-      console.warn("Error loading inspiration gallery:", err);
+      handleFirestoreError(err, OperationType.LIST, "user_inspirations");
     }
   };
 

@@ -32,6 +32,15 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Network-first handler for top-level navigation requests so page refreshes keep the exact route & fresh HTML
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request, { cache: "no-store" }).catch(() => caches.match("/index.html"))
+    );
+  }
+});
+
 // Push Notification Event Listener for background alerts
 self.addEventListener("push", (event) => {
   let data = {

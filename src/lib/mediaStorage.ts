@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject, listAll } from "firebase/storage";
-import { storage, getFirebaseIdToken } from "../lib/firebase";
+import { storage, getFirebaseIdToken, logFirebaseError } from "../lib/firebase";
 import { getMediaCdnUrl, MediaImageOptions } from "../utils/mediaCdn";
 
 export const MEDIA_BUCKET_NAME = "exercise_media";
@@ -46,7 +46,7 @@ export async function uploadAdminMedia(
       }
       return url;
     } catch (fbErr: any) {
-      console.warn(`[Firebase Storage] Upload fallback to server for '${cleanPath}':`, fbErr?.message || fbErr);
+      logFirebaseError("storage", "uploadBytes", `${MEDIA_BUCKET_NAME}/${cleanPath}`, fbErr);
     }
   }
 
@@ -131,7 +131,7 @@ export async function downloadMedia(pathName: string): Promise<Blob | null> {
       if (res.ok) return await res.blob();
     }
   } catch (err: any) {
-    console.warn(`[Firebase Storage] Download notice for '${pathName}':`, err?.message || err);
+    logFirebaseError("storage", "getDownloadURL", `${MEDIA_BUCKET_NAME}/${pathName.replace(/^\/+/, "")}`, err);
   }
   return null;
 }
@@ -143,7 +143,7 @@ export async function deleteAdminMedia(pathName: string): Promise<boolean> {
       return true;
     }
   } catch (err: any) {
-    console.warn(`[Firebase Storage] Delete notice for '${pathName}':`, err?.message || err);
+    logFirebaseError("storage", "deleteObject", `${MEDIA_BUCKET_NAME}/${pathName.replace(/^\/+/, "")}`, err);
   }
   return false;
 }
@@ -158,7 +158,7 @@ export async function listAdminMedia(folder: string = ""): Promise<any[]> {
       return res.items.map((item) => ({ name: item.name, fullPath: item.fullPath }));
     }
   } catch (err: any) {
-    console.warn("[Firebase Storage] List media notice:", err?.message || err);
+    logFirebaseError("storage", "listAll", `${MEDIA_BUCKET_NAME}/${folder.replace(/^\/+/, "")}`, err);
   }
   return [];
 }

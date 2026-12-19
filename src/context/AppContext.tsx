@@ -24,11 +24,13 @@ import { signInWithNativeGoogle, signInWithNativeApple, signOutNative } from "..
 import { purchaseNativePlan, restoreNativeIapPurchases, type NativeBillingPlan } from "../platform/nativeBilling";
 import { markNextNavigationReplace, triggerAppBack } from "../utils/backNavigation";
 import {
+  doesUserNeedOnboarding,
   hasPaidAccess,
   isAdminEmailAddress,
   resolveAndConsumeAttemptedView,
   resolveGuardedNavigation,
 } from "../utils/accessControl";
+import { resolveViewFromPath } from "../constants/routes";
 import {
   ThemePreference,
   ResolvedTheme,
@@ -227,6 +229,7 @@ export interface AuthErrorInfo {
 interface AppContextType {
   user: UserProfile | null;
   loading: boolean;
+  profileLoaded: boolean;
   theme: "light" | "dark";
   themeMode: ThemePreference;
   resolvedTheme: ResolvedTheme;
@@ -488,89 +491,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const pathname = window.location.pathname;
     const isExplicitLogout = localStorage.getItem("fit_explicitly_logged_out") === "true";
 
-    // Auto-login: If an existing user with an account visits "/", "/home", "/login", "/signin", "/signup", or "/register",
-    // immediately direct them into their active athlete dashboard / daily plan
+    // Always honor explicit URL paths on refresh via the single canonical route table
+    const resolvedFromUrl = resolveViewFromPath(pathname);
+    const isAuthEntryPath =
+      pathname === "/" ||
+      pathname === "/home" ||
+      pathname === "/login" ||
+      pathname === "/signin" ||
+      pathname === "/signup" ||
+      pathname === "/register";
+
+    if (!isAuthEntryPath && resolvedFromUrl !== "home") {
+      return resolvedFromUrl;
+    }
+
+    // Returning signed-in user opening root or auth entry route goes directly to their dashboard / onboarding
     if (!isExplicitLogout) {
       const activeUid = localStorage.getItem("fit_active_uid");
-      const lastUserStr = (activeUid ? localStorage.getItem(`fit_user_${activeUid}`) : null) ||
-                          localStorage.getItem("fit_last_known_user") ||
-                          localStorage.getItem("fit_active_user");
+      const lastUserStr = activeUid ? localStorage.getItem(`fit_user_${activeUid}`) : null;
       if (lastUserStr) {
         try {
           const parsed = JSON.parse(lastUserStr);
-          if (parsed && (parsed.uid || parsed.email)) {
-            if (pathname === "/" || pathname === "/home" || pathname === "/login" || pathname === "/signin" || pathname === "/signup" || pathname === "/register") {
-              const attempted = localStorage.getItem("fit_attempted_view");
-              if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
-                return resolveGuardedNavigation(attempted, parsed, { allowPaywallTab: true }).targetView;
-              }
-              const isCompletedLocally = parsed.uid ? localStorage.getItem(`fit_onboarding_completed_${parsed.uid}`) === "true" : false;
-              const isUserAdmin = Boolean(parsed.role === "admin" || (parsed.email && isEmailAdmin(parsed.email)));
-              const isIncomplete = parsed.onboardingCompleted === false || parsed.onboarded === false;
-              return (isIncomplete && !isCompletedLocally && !isUserAdmin) ? "onboarding" : "progress-tracker";
+          if (parsed && parsed.uid) {
+            const attempted = localStorage.getItem("fit_attempted_view");
+            if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
+              return resolveGuardedNavigation(attempted, parsed, { allowPaywallTab: true }).targetView;
             }
+            if (doesUserNeedOnboarding(parsed, true)) {
+              return "onboarding";
+            }
+            return "progress-tracker";
           }
         } catch (e) {}
       }
     }
 
-    const pathToView: Record<string, string> = {
-      "/": "home",
-      "/payment/success": "payment-success",
-      "/library": "library",
-      "/premium/library": "library",
-      "/workout-generator": "workout-generator",
-      "/premium/workout-generator": "workout-generator",
-      "/workout-videos": "workout-videos",
-      "/premium/workout-videos": "workout-videos",
-      "/saved-exercises": "saved-exercises",
-      "/premium/saved-exercises": "saved-exercises",
-      "/coach": "coach",
-      "/premium/coach": "coach",
-      "/nutrition": "nutrition",
-      "/premium/nutrition": "nutrition",
-      "/daily-plan": "daily-plan",
-      "/premium/daily-plan": "daily-plan",
-      "/challenges": "challenges",
-      "/free-workout": "free-workout",
-      "/premium/challenges": "challenges",
-      "/community": "community",
-      "/premium/community": "community",
-      "/weekly-reports": "weekly-reports",
-      "/premium/weekly-reports": "weekly-reports",
-      "/daily-habit-tracker": "daily-habit-tracker",
-      "/premium/daily-habit-tracker": "daily-habit-tracker",
-      "/daily-calibration-desk": "daily-calibration-desk",
-      "/premium/daily-calibration-desk": "daily-calibration-desk",
-      "/handbook": "handbook",
-      "/premium/handbook": "handbook",
-      "/weight-trajectory": "weight-trajectory",
-      "/premium/weight-trajectory": "weight-trajectory",
-      "/dashboard": "dashboard",
-      "/premium/dashboard": "dashboard",
-      "/belly-fat-shred": "belly-fat-shred",
-      "/premium/belly-fat-shred": "belly-fat-shred",
-      "/women-confidence": "women-confidence",
-      "/premium/women-confidence": "women-confidence",
-      "/lifestyle-academy": "lifestyle-academy",
-      "/onboarding": "onboarding",
-      "/login": "login",
-      "/signin": "signin",
-      "/signup": "signup",
-      "/register": "register",
-      "/admin": "admin",
-      "/premium/admin": "admin",
-      "/bmi-calculator": "bmiCalculator",
-      "/bmiCalculator": "bmiCalculator",
-      "/body-stats": "bmiCalculator",
-      "/body-stats-calculator": "bmiCalculator",
-      "/assessment": "bmiCalculator",
-      "/physique-assessment": "bmiCalculator",
-    };
-    if (pathToView[pathname]) {
-      return pathToView[pathname];
-    }
-    return "home";
+    return resolvedFromUrl;
   });
 
   const setView = useCallback((nextView: string) => {
@@ -677,6 +633,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const user = userState;
   const [loading, setLoading] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [themeMode, setThemeModeState] = useState<ThemePreference>(() => getStoredThemePreference());
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemResolvedTheme());
   const resolvedTheme: ResolvedTheme = resolveTheme(themeMode, systemTheme);
@@ -1939,25 +1896,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       baseProfile.onboardingCompleted = false;
     }
 
-    // Keep state updated immediately to trigger immediate UI reactivity
+    // Keep state updated immediately while awaiting authoritative Firestore profile
+    setProfileLoaded(false);
     setUser(baseProfile);
     setAuthDatabaseError(null);
     setIsBlockedUser(false);
 
     const isCompletedLocally = Boolean(
       localStorage.getItem(`fit_onboarding_completed_${uid}`) === "true" ||
-      localStorage.getItem("fit_onboarding_completed_any") === "true" ||
       localStorage.getItem(`fit_program_progress_${uid}`)
     );
 
-    // Determine target redirect view immediately using replace so Back never returns to login/onboarding
-    if ((isNewUser || baseProfile.onboarded === false) && !isCompletedLocally && !isAdmin && (currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView)) {
-      replaceView("onboarding");
-    } else {
+    const hasBodyStats = (p?: UserProfile | null) => {
+      if (!p) return false;
+      const age = Number(p.age);
+      const height = Number(p.height);
+      const weight = Number(p.weight);
+      return Number.isFinite(age) && age > 0 && Number.isFinite(height) && height > 0 && Number.isFinite(weight) && weight > 0;
+    };
+
+    const isEntryView =
+      currentView === "home" ||
+      currentView === "login" ||
+      currentView === "signin" ||
+      currentView === "signup" ||
+      currentView === "register" ||
+      currentView === "auth" ||
+      !currentView;
+
+    if (isNewUser || (baseProfile.onboardingCompleted !== true && !hasBodyStats(baseProfile))) {
+      baseProfile.onboarded = false;
+      baseProfile.onboardingCompleted = false;
+      if (isEntryView) {
+        replaceView("onboarding");
+      }
+    } else if (!isNewSignUp && isCompletedLocally && isEntryView) {
       const attempted = localStorage.getItem("fit_attempted_view");
-      if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
+      if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register" && attempted !== "auth") {
         replaceView(resolveAndConsumeAttemptedView(baseProfile, "progress-tracker"));
-      } else if (currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || !currentView) {
+      } else {
         replaceView("progress-tracker");
       }
     }
@@ -1986,8 +1963,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             premiumAccess: isUserPremium,
             accountType: isUserPremium ? (userIsAdmin ? "Admin Athlete" : "Premium Athlete") : "Free Athlete",
             badge: isUserPremium ? (userIsAdmin ? "Admin Athlete" : "Premium Athlete") : "Free Athlete",
-            onboarded: fetchedData.onboardingCompleted === true || fetchedData.onboarded === true || isCompletedLocally || (fetchedData.onboarded !== false && !isNewUser),
-            onboardingCompleted: fetchedData.onboardingCompleted === true || fetchedData.onboarded === true || isCompletedLocally || (fetchedData.onboarded !== false && !isNewUser)
+            onboarded: fetchedData.onboardingCompleted === true || fetchedData.onboarded === true || hasBodyStats(fetchedData),
+            onboardingCompleted: fetchedData.onboardingCompleted === true || (fetchedData.onboarded === true && hasBodyStats(fetchedData))
           };
         } else {
           profile = baseProfile;
@@ -2018,12 +1995,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (profile.email) {
         safeSetItem("fit_saved_email", profile.email);
       }
-      if (profile.onboarded !== false || isCompletedLocally || isEmailAdmin(profile.email) || profile.role === "admin") {
+      if (profile.onboardingCompleted === true) {
         safeSetItem(`fit_onboarding_completed_${uid}`, "true");
-        safeSetItem("fit_onboarding_completed_any", "true");
       }
       localStorage.removeItem("fit_explicitly_logged_out");
       setUser(profile);
+      setProfileLoaded(true);
 
       // Update admin analytics active users
       setAllSystemUsers(prev => {
@@ -2108,6 +2085,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (!auth) {
       setLoading(false);
+      setProfileLoaded(true);
       return () => {
         if (userDocUnsubscribe) userDocUnsubscribe();
       };
@@ -2126,27 +2104,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         localStorage.removeItem("fit_explicitly_logged_out");
         
-        // SPEED UP: Load from local cache immediately so the UI is responsive in milliseconds
-        const localCachedUser = localStorage.getItem(`fit_user_${firebaseUser.uid}`) || localStorage.getItem("fit_last_known_user");
+        // SPEED UP: Load strictly THIS user's local cache (never bleed across accounts)
+        setProfileLoaded(false);
+        const localCachedUser = localStorage.getItem(`fit_user_${firebaseUser.uid}`);
         if (localCachedUser) {
           try {
             let cachedProfile = JSON.parse(localCachedUser);
-            if (cachedProfile.subscriptionStatus === "premium" && cachedProfile.subscriptionExpiry) {
-              const expiryDate = new Date(cachedProfile.subscriptionExpiry);
-              if (expiryDate < new Date()) {
-                console.log(`[Subscription Expired] Automatically expiring cached premium access for user ${cachedProfile.uid}.`);
-                cachedProfile = {
-                  ...cachedProfile,
-                  subscriptionStatus: "free",
-                  subscriptionTier: "none"
-                };
-                safeSetItem(`fit_user_${cachedProfile.uid}`, JSON.stringify(cachedProfile));
-                safeSetItem("fit_last_known_user", JSON.stringify(cachedProfile));
+            if (cachedProfile && cachedProfile.uid === firebaseUser.uid) {
+              if (cachedProfile.subscriptionStatus === "premium" && cachedProfile.subscriptionExpiry) {
+                const expiryDate = new Date(cachedProfile.subscriptionExpiry);
+                if (expiryDate < new Date()) {
+                  console.log(`[Subscription Expired] Automatically expiring cached premium access for user ${cachedProfile.uid}.`);
+                  cachedProfile = {
+                    ...cachedProfile,
+                    subscriptionStatus: "free",
+                    subscriptionTier: "none"
+                  };
+                  safeSetItem(`fit_user_${cachedProfile.uid}`, JSON.stringify(cachedProfile));
+                  safeSetItem("fit_last_known_user", JSON.stringify(cachedProfile));
+                }
               }
+              setUser(cachedProfile);
+              setLoading(false); // Disable spinner since we have the cached user
+              loadUserDataOnce(firebaseUser.uid);
             }
-            setUser(cachedProfile);
-            setLoading(false); // Disable spinner since we have the cached user
-            loadUserDataOnce(firebaseUser.uid);
           } catch (e) {}
         }
 
@@ -2182,15 +2163,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                       isFreeTrial: false,
                       freeTrialStatus: isPremium ? "none" : "expired",
                       freeTrialDaysRemaining: 0,
-                      onboarded: snapData.onboarded !== undefined ? snapData.onboarded : true
+                      onboarded: snapData.onboardingCompleted === true || snapData.onboarded === true,
+                      onboardingCompleted: snapData.onboardingCompleted === true
                     };
                     safeSetItem(`fit_user_${firebaseUser.uid}`, JSON.stringify(merged));
                     safeSetItem("fit_last_known_user", JSON.stringify(merged));
                     safeSetItem("fit_active_uid", firebaseUser.uid);
-                    if (merged.onboarded !== false || isAdmin) {
+                    if (merged.onboardingCompleted === true) {
                       safeSetItem(`fit_onboarding_completed_${firebaseUser.uid}`, "true");
                     }
                     localStorage.removeItem("fit_explicitly_logged_out");
+                    setProfileLoaded(true);
                     return merged;
                   });
                 }
@@ -2241,7 +2224,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   isFreeTrial: false,
                   freeTrialStatus: isPremium ? "none" : "expired",
                   freeTrialDaysRemaining: 0,
-                  onboarded: fetched.onboarded !== undefined ? fetched.onboarded : true
+                  onboarded: fetched.onboardingCompleted === true || fetched.onboarded === true,
+                  onboardingCompleted: fetched.onboardingCompleted === true
                 };
                 // Ensure authorized admin emails always have role: "admin" synced in Firestore
                 if (isAdmin && fetched.role !== "admin") {
@@ -2256,16 +2240,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 safeSetItem(`fit_user_${profile.uid}`, JSON.stringify(profile));
                 safeSetItem("fit_last_known_user", JSON.stringify(profile));
                 safeSetItem("fit_active_uid", profile.uid);
-                if (profile.onboarded !== false || isAdmin) {
+                if (profile.onboardingCompleted === true) {
                   safeSetItem(`fit_onboarding_completed_${profile.uid}`, "true");
                 }
                 localStorage.removeItem("fit_explicitly_logged_out");
               } else {
-                // Brand new user: Check local storage or build clean profile with full dashboard access
-                const cachedStr = localStorage.getItem(`fit_user_${firebaseUser.uid}`) || localStorage.getItem("fit_last_known_user");
+                // Brand new user: Check only THIS user's local storage or build clean profile
+                const cachedStr = localStorage.getItem(`fit_user_${firebaseUser.uid}`);
                 if (cachedStr) {
                   try {
-                    profile = JSON.parse(cachedStr);
+                    const parsed = JSON.parse(cachedStr);
+                    if (parsed?.uid === firebaseUser.uid) profile = parsed;
                   } catch (e) {}
                 }
 
@@ -2287,7 +2272,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                     isFreeTrial: isAdmin ? false : true,
                     freeTrialStatus: isAdmin ? "none" : "active",
                     freeTrialDaysRemaining: isAdmin ? 0 : 7,
-                    onboarded: true,
+                    onboarded: false,
+                    onboardingCompleted: false,
                     createdAt: new Date().toISOString(),
                   };
                   await safeFirestoreSetDoc(userDocRef, profile, { merge: true });
@@ -2300,10 +2286,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             } catch (dbErr: any) {
               console.warn("Database error during user profile fetch (quota exceeded / network offline). Resolving to local storage cache:", dbErr);
-              const cachedStr = localStorage.getItem(`fit_user_${firebaseUser.uid}`) || localStorage.getItem("fit_last_known_user");
+              const cachedStr = localStorage.getItem(`fit_user_${firebaseUser.uid}`);
               if (cachedStr) {
                 try {
-                  profile = JSON.parse(cachedStr);
+                  const parsed = JSON.parse(cachedStr);
+                  profile = parsed?.uid === firebaseUser.uid ? parsed : null;
                 } catch (parseErr) {
                   profile = null;
                 }
@@ -2318,7 +2305,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   subscriptionStatus: "free",
                   subscriptionTier: "none",
                   createdAt: new Date().toISOString(),
-                  onboarded: true,
+                  onboarded: false,
+                  onboardingCompleted: false,
                 };
                 safeSetItem(`fit_user_${firebaseUser.uid}`, JSON.stringify(profile));
                 safeSetItem("fit_last_known_user", JSON.stringify(profile));
@@ -2493,6 +2481,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
       setLoading(false);
+      setProfileLoaded(true);
     });
 
     const unsubscribeToken = onIdTokenChanged(auth, async (firebaseUser) => {
@@ -5247,7 +5236,6 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       setUser(updated);
       localStorage.setItem(`fit_user_${updated.uid}`, JSON.stringify(updated));
       localStorage.setItem(`fit_onboarding_completed_${updated.uid}`, "true");
-      localStorage.setItem("fit_onboarding_completed_any", "true");
       localStorage.setItem("fit_active_uid", updated.uid);
       await syncUserToStorageAndPlatform(updated).catch(e => {
         console.warn("Background user sync warning during onboarding:", e);
@@ -6487,6 +6475,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
   const contextValue = React.useMemo(() => ({
     user,
     loading,
+    profileLoaded,
     theme,
     themeMode,
     resolvedTheme,
@@ -6599,6 +6588,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
   }), [
     user,
     loading,
+    profileLoaded,
     theme,
     themeMode,
     resolvedTheme,

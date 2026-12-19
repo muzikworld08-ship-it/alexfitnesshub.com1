@@ -165,7 +165,12 @@ try {
       console.warn("Notice: fallback auth persistence config:", err?.message || err);
     });
   
-  storage = getStorage(app);
+  storage = getStorage(
+    app,
+    activeFirebaseConfig.storageBucket
+      ? `gs://${activeFirebaseConfig.storageBucket}`
+      : undefined
+  );
 
   if (typeof window !== "undefined" && db) {
     setTimeout(async () => {
@@ -193,6 +198,7 @@ export enum OperationType {
 }
 
 export interface FirestoreErrorInfo {
+  code: string;
   error: string;
   operationType: OperationType;
   path: string | null;
@@ -209,8 +215,44 @@ export interface FirestoreErrorInfo {
   }
 }
 
+export interface FirebaseStructuredErrorLog {
+  service: "firestore" | "storage";
+  code: string;
+  operation: string;
+  path: string | null;
+  message: string;
+  uid: string | null;
+  timestamp: string;
+}
+
+export function logFirebaseError(
+  service: "firestore" | "storage",
+  operation: string,
+  path: string | null,
+  error: unknown
+): FirebaseStructuredErrorLog {
+  const errObj = error as { code?: unknown; message?: unknown } | null;
+  const code = errObj?.code ? String(errObj.code) : "unknown";
+  const message = error instanceof Error ? error.message : String(error ?? "Unknown error");
+  const entry: FirebaseStructuredErrorLog = {
+    service,
+    code,
+    operation,
+    path,
+    message,
+    uid: auth?.currentUser?.uid || null,
+    timestamp: new Date().toISOString()
+  };
+  console.error(`[Firebase ${service.toUpperCase()} Error]`, entry);
+  return entry;
+}
+
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): FirestoreErrorInfo {
+  const code = (error as { code?: unknown } | null)?.code
+    ? String((error as { code?: unknown }).code)
+    : "unknown";
   const errInfo: FirestoreErrorInfo = {
+    code,
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
       userId: auth?.currentUser?.uid || null,
@@ -226,7 +268,7 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     operationType,
     path
   };
-  console.error("Firestore Error:", JSON.stringify(errInfo));
+  logFirebaseError("firestore", operationType, path, error);
   return errInfo;
 }
 
@@ -400,25 +442,23 @@ export async function safeFirestoreUpdateDoc(docRef: any, data: any): Promise<bo
   if (isFirestoreQuotaExhausted()) {
     return false;
   }
+  const docPath = docRef?.path || null;
   try {
+    if (auth && !auth.currentUser) {
+      await waitForVerifiedFirebaseUid(undefined, 2500);
+    }
     const { updateDoc } = await import("firebase/firestore");
     await updateDoc(docRef, cleanFirestoreData(data));
     firestoreQuotaCooldownUntil = 0;
     return true;
   } catch (err: any) {
-    const msg = String(err?.message || err);
-    if (
-      msg.includes("resource-exhausted") ||
-      msg.includes("RESOURCE_EXHAUSTED") ||
-      msg.includes("Quota limit exceeded") ||
-      msg.includes("quota exceeded") ||
-      (err?.code === "resource-exhausted")
-    ) {
+    const classified = classifyFirestoreError(err, docPath);
+    if (classified.isQuota) {
       markFirestoreQuotaExhausted();
-      console.warn("[Firestore Quota Resiliency] Write quota reached; retrying shortly.");
+      logFirebaseError("firestore", OperationType.UPDATE, docPath, err);
       return false;
     }
-    handleFirestoreError(err, OperationType.UPDATE, docRef?.path || null);
+    handleFirestoreError(err, OperationType.UPDATE, docPath);
     return false;
   }
 }
@@ -427,25 +467,23 @@ export async function safeFirestoreAddDoc(collectionRef: any, data: any): Promis
   if (isFirestoreQuotaExhausted()) {
     return null;
   }
+  const colPath = collectionRef?.path || null;
   try {
+    if (auth && !auth.currentUser) {
+      await waitForVerifiedFirebaseUid(undefined, 2500);
+    }
     const { addDoc } = await import("firebase/firestore");
     const res = await addDoc(collectionRef, cleanFirestoreData(data));
     firestoreQuotaCooldownUntil = 0;
     return res.id;
   } catch (err: any) {
-    const msg = String(err?.message || err);
-    if (
-      msg.includes("resource-exhausted") ||
-      msg.includes("RESOURCE_EXHAUSTED") ||
-      msg.includes("Quota limit exceeded") ||
-      msg.includes("quota exceeded") ||
-      (err?.code === "resource-exhausted")
-    ) {
+    const classified = classifyFirestoreError(err, colPath);
+    if (classified.isQuota) {
       markFirestoreQuotaExhausted();
-      console.warn("[Firestore Quota Resiliency] Write quota reached; retrying shortly.");
+      logFirebaseError("firestore", OperationType.CREATE, colPath, err);
       return null;
     }
-    handleFirestoreError(err, OperationType.CREATE, collectionRef?.path || null);
+    handleFirestoreError(err, OperationType.CREATE, colPath);
     return null;
   }
 }
@@ -454,24 +492,23 @@ export async function safeFirestoreDeleteDoc(docRef: any): Promise<boolean> {
   if (isFirestoreQuotaExhausted()) {
     return false;
   }
+  const docPath = docRef?.path || null;
   try {
+    if (auth && !auth.currentUser) {
+      await waitForVerifiedFirebaseUid(undefined, 2500);
+    }
     const { deleteDoc } = await import("firebase/firestore");
     await deleteDoc(docRef);
     firestoreQuotaCooldownUntil = 0;
     return true;
   } catch (err: any) {
-    const msg = String(err?.message || err);
-    if (
-      msg.includes("resource-exhausted") ||
-      msg.includes("RESOURCE_EXHAUSTED") ||
-      msg.includes("Quota limit exceeded") ||
-      msg.includes("quota exceeded") ||
-      (err?.code === "resource-exhausted")
-    ) {
+    const classified = classifyFirestoreError(err, docPath);
+    if (classified.isQuota) {
       markFirestoreQuotaExhausted();
+      logFirebaseError("firestore", OperationType.DELETE, docPath, err);
       return false;
     }
-    handleFirestoreError(err, OperationType.DELETE, docRef?.path || null);
+    handleFirestoreError(err, OperationType.DELETE, docPath);
     return false;
   }
 }

@@ -1,6 +1,6 @@
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { collection, doc, getDocs, setDoc, deleteDoc } from "firebase/firestore";
-import { db, storage, getFirebaseIdToken, safeFirestoreSetDocWithResult, safeFirestoreDeleteDoc } from "../lib/firebase";
+import { db, storage, getFirebaseIdToken, logFirebaseError, safeFirestoreSetDocWithResult, safeFirestoreDeleteDoc } from "../lib/firebase";
 
 export const MAX_PRODUCT_IMAGES = 6;
 export const MAX_RAW_PRODUCT_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -232,6 +232,7 @@ function uploadBlobWithProgress(
         if (settled) return;
         settled = true;
         clearInterval(stallTimer);
+        logFirebaseError("storage", "uploadBytesResumable", storagePath, err);
         reject(err);
       },
       async () => {
@@ -243,6 +244,7 @@ function uploadBlobWithProgress(
           onProgress?.(100);
           resolve(downloadUrl);
         } catch (err) {
+          logFirebaseError("storage", "getDownloadURL", storagePath, err);
           reject(err);
         }
       }

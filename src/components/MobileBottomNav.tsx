@@ -8,7 +8,8 @@ import {
   LogIn,
   ShoppingBag,
   Trophy,
-  User as UserIcon
+  User as UserIcon,
+  Utensils
 } from "lucide-react";
 import { useAuthUser } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
@@ -42,7 +43,6 @@ const HIDDEN_VIEWS = new Set([
   "register",
   "auth",
   "payment-success",
-  "nutrition",
   "store",
   "product-detail",
   "printable-pdfs",
@@ -102,6 +102,8 @@ const PROGRESS_VIEWS = new Set([
   "daily-calibration-desk"
 ]);
 
+const NUTRITION_VIEWS = new Set(["nutrition"]);
+
 const PROFILE_VIEWS = new Set([
   "profile",
   "account",
@@ -109,7 +111,6 @@ const PROFILE_VIEWS = new Set([
   "settings",
   "preferences",
   "handbook",
-  "nutrition",
   "coach",
   "bmiCalculator",
   "my-digital-products",
@@ -239,11 +240,38 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
         ? "challenges"
         : PROGRESS_VIEWS.has(currentView)
           ? "progress"
-          : CARDIO_VIEWS.has(currentView)
-            ? "cardio"
-            : PROFILE_VIEWS.has(currentView)
-              ? "profile"
-              : "home";
+          : NUTRITION_VIEWS.has(currentView)
+            ? "nutrition"
+            : CARDIO_VIEWS.has(currentView)
+              ? "cardio"
+              : PROFILE_VIEWS.has(currentView)
+                ? "profile"
+                : "home";
+
+  const renderTabGlow = (id: string) =>
+    activeTabId === id ? (
+      <span
+        aria-hidden="true"
+        className="absolute top-0 inset-x-1.5 h-[2px] rounded-full bg-[#E53935] shadow-[0_0_8px_#E53935]"
+      />
+    ) : null;
+
+  const getTabCls = (id: string) =>
+    `relative min-w-0 min-h-[48px] px-0.5 flex flex-col items-center justify-center gap-1 rounded-xl transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer ${
+      activeTabId === id ? "bg-[#E53935]/10 shadow-[0_0_16px_rgba(229,57,53,0.22)]" : ""
+    }`;
+
+  const getLabelCls = (id: string) =>
+    `text-[10px] leading-none tracking-[-0.02em] whitespace-nowrap ${
+      activeTabId === id
+        ? "font-bold text-[#E53935]"
+        : "font-medium text-[#666666] dark:text-[#A3A3A3]"
+    }`;
+
+  const getIconCls = (id: string) =>
+    `w-[18px] h-[18px] shrink-0 transition-colors ${
+      activeTabId === id ? "text-[#E53935]" : "text-[#666666] dark:text-[#A3A3A3]"
+    }`;
 
   return (
     <nav
@@ -253,36 +281,17 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
         paddingBottom: "env(safe-area-inset-bottom, 0px)"
       }}
     >
-      <div className="max-w-lg mx-auto h-[60px] px-1 grid grid-cols-5 items-center">
+      <div className="max-w-lg mx-auto h-[60px] px-0.5 grid grid-cols-6 items-center">
         {/* 1. Home */}
         <button
           type="button"
           onClick={() => navigateTo("home")}
           aria-current={activeTabId === "home" ? "page" : undefined}
-          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer ${
-            activeTabId === "home" ? "bg-[#E53935]/10 shadow-[0_0_16px_rgba(229,57,53,0.22)]" : ""
-          }`}
+          className={getTabCls("home")}
         >
-          {activeTabId === "home" && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[#E53935] shadow-[0_0_8px_#E53935]"
-            />
-          )}
-          <Home
-            className={`w-[20px] h-[20px] transition-colors ${
-              activeTabId === "home" ? "text-[#E53935]" : "text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          />
-          <span
-            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-              activeTabId === "home"
-                ? "font-bold text-[#E53935]"
-                : "font-medium text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          >
-            Home
-          </span>
+          {renderTabGlow("home")}
+          <Home className={getIconCls("home")} />
+          <span className={getLabelCls("home")}>Home</span>
         </button>
 
         {/* 2. Challenges */}
@@ -290,30 +299,11 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
           type="button"
           onClick={() => navigateTo("challenges")}
           aria-current={activeTabId === "challenges" ? "page" : undefined}
-          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer ${
-            activeTabId === "challenges" ? "bg-[#E53935]/10 shadow-[0_0_16px_rgba(229,57,53,0.22)]" : ""
-          }`}
+          className={getTabCls("challenges")}
         >
-          {activeTabId === "challenges" && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[#E53935] shadow-[0_0_8px_#E53935]"
-            />
-          )}
-          <Trophy
-            className={`w-[20px] h-[20px] transition-colors ${
-              activeTabId === "challenges" ? "text-[#E53935]" : "text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          />
-          <span
-            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-              activeTabId === "challenges"
-                ? "font-bold text-[#E53935]"
-                : "font-medium text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          >
-            Challenges
-          </span>
+          {renderTabGlow("challenges")}
+          <Trophy className={getIconCls("challenges")} />
+          <span className={getLabelCls("challenges")}>Challenges</span>
         </button>
 
         {/* 3. Progress */}
@@ -321,84 +311,51 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
           type="button"
           onClick={() => navigateTo("progress-tracker")}
           aria-current={activeTabId === "progress" ? "page" : undefined}
-          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer ${
-            activeTabId === "progress" ? "bg-[#E53935]/10 shadow-[0_0_16px_rgba(229,57,53,0.22)]" : ""
-          }`}
+          className={getTabCls("progress")}
         >
-          {activeTabId === "progress" && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[#E53935] shadow-[0_0_8px_#E53935]"
-            />
-          )}
-          <Activity
-            className={`w-[20px] h-[20px] transition-colors ${
-              activeTabId === "progress" ? "text-[#E53935]" : "text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          />
-          <span
-            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-              activeTabId === "progress"
-                ? "font-bold text-[#E53935]"
-                : "font-medium text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          >
-            Progress
-          </span>
+          {renderTabGlow("progress")}
+          <Activity className={getIconCls("progress")} />
+          <span className={getLabelCls("progress")}>Progress</span>
         </button>
 
-        {/* 4. Cardio */}
+        {/* 4. Nutrition */}
+        <button
+          type="button"
+          onClick={() => navigateTo("nutrition")}
+          aria-current={activeTabId === "nutrition" ? "page" : undefined}
+          className={getTabCls("nutrition")}
+        >
+          {renderTabGlow("nutrition")}
+          <Utensils className={getIconCls("nutrition")} />
+          <span className={getLabelCls("nutrition")}>Nutrition</span>
+        </button>
+
+        {/* 5. Cardio */}
         <button
           type="button"
           onClick={() => navigateTo("cardio")}
           aria-current={activeTabId === "cardio" ? "page" : undefined}
-          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer ${
-            activeTabId === "cardio" ? "bg-[#E53935]/10 shadow-[0_0_16px_rgba(229,57,53,0.22)]" : ""
-          }`}
+          className={getTabCls("cardio")}
         >
-          {activeTabId === "cardio" && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[#E53935] shadow-[0_0_8px_#E53935]"
-            />
-          )}
-          <Footprints
-            className={`w-[20px] h-[20px] transition-colors ${
-              activeTabId === "cardio" ? "text-[#E53935]" : "text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          />
-          <span
-            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-              activeTabId === "cardio"
-                ? "font-bold text-[#E53935]"
-                : "font-medium text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          >
-            Cardio
-          </span>
+          {renderTabGlow("cardio")}
+          <Footprints className={getIconCls("cardio")} />
+          <span className={getLabelCls("cardio")}>Cardio</span>
         </button>
 
-        {/* 5. Profile */}
+        {/* 6. Profile */}
         <button
           type="button"
           onClick={() => navigateTo("profile")}
           aria-current={activeTabId === "profile" ? "page" : undefined}
-          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-[#E53935] cursor-pointer ${
-            activeTabId === "profile" ? "bg-[#E53935]/10 shadow-[0_0_16px_rgba(229,57,53,0.22)]" : ""
-          }`}
+          className={getTabCls("profile")}
         >
-          {activeTabId === "profile" && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 inset-x-3 h-[2px] rounded-full bg-[#E53935] shadow-[0_0_8px_#E53935]"
-            />
-          )}
+          {renderTabGlow("profile")}
           {user?.photoURL && user.photoURL.trim() !== "" ? (
             <img
               src={user.photoURL}
               alt={user.displayName || "Profile"}
               referrerPolicy="no-referrer"
-              className={`w-5 h-5 rounded-full object-cover border ${
+              className={`w-[18px] h-[18px] rounded-full object-cover border shrink-0 ${
                 activeTabId === "profile"
                   ? "border-[#E53935] ring-2 ring-[#E53935]/30"
                   : "border-[#E5E5E5] dark:border-white/20"
@@ -406,7 +363,7 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
             />
           ) : user ? (
             <span
-              className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+              className={`w-[18px] h-[18px] rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${
                 activeTabId === "profile"
                   ? "bg-[#E53935] text-white"
                   : "bg-[#F7F7F7] dark:bg-white/10 text-[#171717] dark:text-white border border-[#E5E5E5] dark:border-white/15"
@@ -415,21 +372,9 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
               {(user.displayName || user.email || "A").charAt(0).toUpperCase()}
             </span>
           ) : (
-            <UserIcon
-              className={`w-[20px] h-[20px] transition-colors ${
-                activeTabId === "profile" ? "text-[#E53935]" : "text-[#666666] dark:text-[#A3A3A3]"
-              }`}
-            />
+            <UserIcon className={getIconCls("profile")} />
           )}
-          <span
-            className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
-              activeTabId === "profile"
-                ? "font-bold text-[#E53935]"
-                : "font-medium text-[#666666] dark:text-[#A3A3A3]"
-            }`}
-          >
-            Profile
-          </span>
+          <span className={getLabelCls("profile")}>Profile</span>
         </button>
       </div>
     </nav>

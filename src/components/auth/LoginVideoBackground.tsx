@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 
-const VIDEO_SRC = "/videos/login-bg.mp4";
+const VIDEO_SRC = "/assets/aistudio/Fitness_promotional_video_creation_cbaf68d6_3ba9cc27.mp4";
 const POSTER_SRC = "/videos/login-bg-poster.jpg";
 const CROSSFADE_WINDOW_SEC = 0.4;
 

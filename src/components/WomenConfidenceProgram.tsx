@@ -267,8 +267,7 @@ export default function WomenConfidenceProgram() {
             }
           } else {
             const isCompletedLocally =
-              localStorage.getItem("fit_onboarding_completed_any") === "true" ||
-              (user?.uid ? localStorage.getItem(`fit_onboarding_completed_${user.uid}`) === "true" : false);
+              user?.uid ? localStorage.getItem(`fit_onboarding_completed_${user.uid}`) === "true" : false;
             const isUserAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
             if (user && (user.onboarded !== false || isCompletedLocally || isUserAdmin)) {
               const tier = resolveAthleteTier(user, loadedState);

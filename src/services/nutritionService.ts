@@ -19,7 +19,8 @@ import {
   handleFirestoreError,
   isFirestoreQuotaExhausted,
   markFirestoreQuotaExhausted,
-  OperationType
+  OperationType,
+  waitForVerifiedFirebaseUid
 } from "../lib/firebase";
 import type { NutritionGoalKey } from "../types";
 
@@ -427,10 +428,15 @@ export async function loadNutritionEntriesRange(
     return { entries: cached };
   }
 
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2000);
+  if (!verifiedUid) {
+    return { entries: cached };
+  }
+
   try {
     const q = query(
       collection(db, "nutrition_entries"),
-      where("userId", "==", uid),
+      where("userId", "==", verifiedUid),
       where("date", ">=", startDate),
       where("date", "<=", endDate),
       orderBy("date", "desc"),
@@ -496,9 +502,18 @@ export async function loadNutritionDiaryPage(
     };
   }
 
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2000);
+  if (!verifiedUid) {
+    return {
+      entries: localAll.slice(0, pageSize),
+      lastDoc: null,
+      hasMore: localAll.length > pageSize
+    };
+  }
+
   try {
     const constraints: any[] = [
-      where("userId", "==", uid),
+      where("userId", "==", verifiedUid),
       orderBy("date", "desc"),
       limit(pageSize + 1)
     ];
@@ -688,6 +703,8 @@ export function computeLoggingStreak(entries: NutritionEntry[], referenceDateKey
 
 export async function loadNutritionChallenges(): Promise<NutritionChallengeDef[]> {
   if (!db) return NUTRITION_CHALLENGES_SEED;
+  const authUid = await waitForVerifiedFirebaseUid(undefined, 2000);
+  if (!authUid) return NUTRITION_CHALLENGES_SEED;
   try {
     const q = query(collection(db, "nutrition_challenges"), limit(20));
     const snap = await getDocs(q);
@@ -709,7 +726,8 @@ export async function loadNutritionChallenges(): Promise<NutritionChallengeDef[]
       }
     });
     return Array.from(map.values());
-  } catch {
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, "nutrition_challenges");
     return NUTRITION_CHALLENGES_SEED;
   }
 }

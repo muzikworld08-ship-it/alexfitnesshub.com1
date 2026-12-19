@@ -3,8 +3,9 @@ import { Compass, Layers, LocateFixed, Minus, Plus } from "lucide-react";
 import { haversineDistanceMeters } from "../../utils/cardioAnalytics";
 
 interface CardioRouteMapProps {
-  points: Array<{ lat: number; lng: number; heading?: number | null }>;
+  points: Array<{ lat: number; lng: number; heading?: number | null; accuracy?: number | null }>;
   liveTracking?: boolean;
+  accuracyM?: number | null;
   heightClassName?: string;
   showSplitsPins?: boolean;
   darkTileStyle?: boolean;
@@ -42,6 +43,7 @@ function latLngToWorld(lat: number, lng: number, zoom: number) {
 export default function CardioRouteMap({
   points,
   liveTracking = false,
+  accuracyM = null,
   heightClassName = "h-72 sm:h-96",
   showSplitsPins = true,
   darkTileStyle = true,
@@ -103,9 +105,9 @@ export default function CardioRouteMap({
     return () => ro.disconnect();
   }, []);
 
-  // Device compass listener when Heading-Up mode is active
+  // Device compass listener for real North indicator & Heading-Up mode
   useEffect(() => {
-    if (!headingUp || typeof window === "undefined") return;
+    if ((!headingUp && !liveTracking) || typeof window === "undefined") return;
     const handleOrientation = (ev: Event) => {
       const devEv = ev as DeviceOrientationEvent & { webkitCompassHeading?: number };
       if (typeof devEv.webkitCompassHeading === "number" && Number.isFinite(devEv.webkitCompassHeading)) {
@@ -123,7 +125,7 @@ export default function CardioRouteMap({
       window.removeEventListener("deviceorientationabsolute", handleOrientation as EventListener, true);
       window.removeEventListener("deviceorientation", handleOrientation as EventListener, true);
     };
-  }, [headingUp]);
+  }, [headingUp, liveTracking]);
 
   const validPoints = useMemo(
     () =>
@@ -139,13 +141,13 @@ export default function CardioRouteMap({
     [points]
   );
 
-  // Compute ideal center & zoom from bounding box
+  // Compute ideal center & zoom from bounding box (never fall back to a hardcoded default city)
   const viewport = useMemo(() => {
     if (validPoints.length === 0) {
       return {
-        centerLat: 6.5244,
-        centerLng: 3.3792,
-        zoom: 14,
+        centerLat: 0,
+        centerLng: 0,
+        zoom: 17,
         hasRoute: false
       };
     }
@@ -154,7 +156,7 @@ export default function CardioRouteMap({
       return {
         centerLat: validPoints[0].lat,
         centerLng: validPoints[0].lng,
-        zoom: Math.min(18, Math.max(11, 16 + zoomOffset)),
+        zoom: Math.min(18, Math.max(11, 17 + zoomOffset)),
         hasRoute: true
       };
     }
@@ -196,9 +198,9 @@ export default function CardioRouteMap({
     };
   }, [viewport, panOffset]);
 
-  // Calculate Mercator OpenStreetMap tile URLs covering the canvas
+  // Calculate Mercator OpenStreetMap tile URLs only once a real GPS fix exists
   const tiles = useMemo(() => {
-    if (tilesDisabled || (typeof navigator !== "undefined" && !navigator.onLine)) {
+    if (!viewport.hasRoute || tilesDisabled || (typeof navigator !== "undefined" && !navigator.onLine)) {
       return [];
     }
     const maxTileIdx = Math.pow(2, viewport.zoom) - 1;
@@ -223,7 +225,7 @@ export default function CardioRouteMap({
       }
     }
     return list;
-  }, [viewport.zoom, centerWorld, size.width, size.height, tilesDisabled]);
+  }, [viewport.hasRoute, viewport.zoom, centerWorld, size.width, size.height, tilesDisabled]);
 
   const screenPoints = useMemo(() => {
     const halfW = size.width / 2;
@@ -418,28 +420,84 @@ export default function CardioRouteMap({
             />
           )}
 
-          {/* Current / Finish Marker */}
-          {screenPoints.length > 0 && (
-            <g
-              transform={`translate(${screenPoints[screenPoints.length - 1].x}, ${
-                screenPoints[screenPoints.length - 1].y
-              })`}
-            >
-              {liveTracking && (
-                <circle r={15} fill="#E10600" fillOpacity={0.25} className="animate-ping" />
-              )}
-              <circle r={7.5} fill="#E10600" stroke="#FFFFFF" strokeWidth={2.5} />
-            </g>
-          )}
+          {/* Current / Finish Marker: Blue Dot + Translucent Accuracy Circle + Heading Cone when live */}
+          {screenPoints.length > 0 && (() => {
+            const lastSp = screenPoints[screenPoints.length - 1];
+            const lastPt = validPoints[validPoints.length - 1];
+            const effectiveAccM =
+              typeof accuracyM === "number" && Number.isFinite(accuracyM) && accuracyM > 0
+                ? accuracyM
+                : typeof lastPt?.accuracy === "number" && Number.isFinite(lastPt.accuracy) && lastPt.accuracy > 0
+                  ? lastPt.accuracy
+                  : null;
+            const metersPerPx =
+              (156543.03392 * Math.cos((lastPt.lat * Math.PI) / 180)) /
+              Math.pow(2, viewport.zoom);
+            const accRadiusPx =
+              effectiveAccM && metersPerPx > 0
+                ? Math.min(140, Math.max(14, effectiveAccM / metersPerPx))
+                : 0;
+            const coneHeading =
+              deviceCompassDeg !== null && Number.isFinite(deviceCompassDeg)
+                ? deviceCompassDeg
+                : typeof lastPt?.heading === "number" && Number.isFinite(lastPt.heading)
+                  ? lastPt.heading
+                  : null;
+            return (
+              <g transform={`translate(${lastSp.x}, ${lastSp.y})`}>
+                {liveTracking && accRadiusPx > 0 && (
+                  <circle
+                    r={accRadiusPx}
+                    fill="#2563EB"
+                    fillOpacity={0.14}
+                    stroke="#3B82F6"
+                    strokeOpacity={0.45}
+                    strokeWidth={1.5}
+                  />
+                )}
+                {liveTracking && coneHeading !== null && (
+                  <path
+                    d="M 0 0 L -18 -46 A 48 48 0 0 1 18 -46 Z"
+                    fill="#3B82F6"
+                    fillOpacity={0.26}
+                    transform={`rotate(${coneHeading})`}
+                  />
+                )}
+                {liveTracking && (
+                  <circle r={14} fill="#2563EB" fillOpacity={0.25} className="animate-ping" />
+                )}
+                <circle
+                  r={liveTracking ? 7.5 : 7.5}
+                  fill={liveTracking ? "#2563EB" : "#E10600"}
+                  stroke="#FFFFFF"
+                  strokeWidth={2.5}
+                />
+              </g>
+            );
+          })()}
         </svg>
       </div>
 
-      {/* Map Empty / Acquiring State */}
+      {/* Live North Compass Indicator */}
+      {viewport.hasRoute && (
+        <div
+          aria-label="Compass north indicator"
+          className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/75 border border-white/15 backdrop-blur-md flex flex-col items-center justify-center pointer-events-none"
+          style={{
+            transform: `rotate(${-(headingUp && latestHeading ? latestHeading : deviceCompassDeg || 0)}deg)`
+          }}
+        >
+          <span className="text-[9px] font-black leading-none text-[#E10600]">N</span>
+          <span className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-b-[5px] border-b-[#E10600] -mt-[1px]" />
+        </div>
+      )}
+
+      {/* Map Empty / Acquiring State (never shows default city) */}
       {!viewport.hasRoute && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center pointer-events-none">
           <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-white/15 backdrop-blur-md">
             <p className="text-xs font-mono font-bold uppercase text-white">
-              {liveTracking ? "Acquiring GPS Route Signal..." : "No GPS Route Coordinates"}
+              {liveTracking ? "Acquiring GPS..." : "No GPS Route Coordinates"}
             </p>
             <p className="text-[11px] text-neutral-400 mt-0.5">
               {liveTracking

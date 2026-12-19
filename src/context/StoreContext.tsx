@@ -13,7 +13,7 @@ import {
   arrayUnion,
   limit
 } from "firebase/firestore";
-import { db, getFirebaseIdToken, cleanFirestoreData } from "../lib/firebase";
+import { db, getFirebaseIdToken, cleanFirestoreData, getVerifiedFirebaseUid, handleFirestoreError, OperationType } from "../lib/firebase";
 import { useAuthUser, useAppNavigation, isEmailAdmin } from "./AppContext";
 import { Product, CartItem, StoreOrder, StoreDeliveryInfo } from "../types";
 import { INITIAL_STORE_PRODUCTS } from "../data/storeProducts";
@@ -314,6 +314,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
+    const verifiedUid = getVerifiedFirebaseUid(user.uid);
+    if (!verifiedUid) {
+      return;
+    }
+
     setIsLoadingOrders(true);
     let unsubscribe: () => void = () => {};
 
@@ -321,7 +326,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const ordersRef = collection(db, "orders");
       const ordersQuery = isAdmin
         ? query(ordersRef, orderBy("createdAt", "desc"), limit(60))
-        : query(ordersRef, where("userId", "==", user.uid), limit(60));
+        : query(ordersRef, where("userId", "==", verifiedUid), limit(60));
       
       unsubscribe = onSnapshot(ordersQuery, (snapshot) => {
         const loaded: StoreOrder[] = [];
@@ -338,7 +343,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setOrders(loaded);
         setIsLoadingOrders(false);
       }, (error) => {
-        console.warn("[Store] Orders listener error (expected if permissions restricted):", error);
+        handleFirestoreError(error, OperationType.LIST, "orders");
         setIsLoadingOrders(false);
       });
     } catch (err) {

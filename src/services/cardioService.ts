@@ -21,6 +21,7 @@ import {
   getVerifiedFirebaseUid,
   handleFirestoreError,
   isMockFirebase,
+  logFirebaseError,
   OperationType,
   safeFirestoreBatchCommit,
   safeFirestoreDeleteDoc,
@@ -206,12 +207,16 @@ export async function uploadCardioPhoto(
     uploadTask.on(
       "state_changed",
       undefined,
-      (error) => reject(error),
+      (error) => {
+        logFirebaseError("storage", "uploadBytesResumable", path, error);
+        reject(error);
+      },
       async () => {
         try {
           const url = await getDownloadURL(uploadTask.snapshot.ref);
           resolve(url);
         } catch (err) {
+          logFirebaseError("storage", "getDownloadURL", path, err);
           reject(err);
         }
       }

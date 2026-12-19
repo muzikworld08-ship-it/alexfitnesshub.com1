@@ -314,7 +314,7 @@ describe("ALEXFITNESSHUB Production Repair & Launch Verification Suite", () => {
     const womenSrc = fs.readFileSync(path.join(process.cwd(), "src/components/WomenConfidenceProgram.tsx"), "utf8");
 
     assert.ok(appCtxSrc.includes("fit_onboarding_completed_"), "AppContext must persist per-UID onboarding completion flag");
-    assert.ok(appSrc.includes("needsOnboarding") && appSrc.includes("if (loading) return;"), "App.tsx must guard onboarding routes behind auth loading completion");
+    assert.ok(appSrc.includes("needsOnboarding") && appSrc.includes("if (loading || (user && !profileLoaded)) return;"), "App.tsx must guard onboarding routes behind auth loading and profile hydration");
     assert.ok(p90Src.includes("loadingDb ?") && p90Src.includes('fitnessLevel: "Beginner"'), "Premium90DayChallenge must guard with loadingDb and align Beginner default");
     assert.ok(homeSrc.includes("if (loading)") && homeSrc.includes("fit_onboarding_completed_"), "HomeWorkoutChallengeView must guard with loading spinner and auto-enroll returning users");
     assert.ok(womenSrc.includes('"beginner"') && womenSrc.includes("fit_onboarding_completed_"), "WomenConfidenceProgram must align beginner default and auto-enroll returning users");
@@ -346,9 +346,10 @@ describe("ALEXFITNESSHUB Production Repair & Launch Verification Suite", () => {
       "Premium90DayChallenge must guard dbState.challengeId with optional chaining"
     );
 
-    // 2. Default browse tab shows all exercises and skip onboarding persists globally
+    // 2. Default browse tab shows all exercises and onboarding completion is strictly per-user
     assert.ok(appCtxSrc.includes('activeBrowseTab: "all"'), "AppContext must default activeBrowseTab to 'all' so all GIFs/workouts are visible");
-    assert.ok(wizardSrc.includes("fit_onboarding_completed_any"), "OnboardingWizard must persist completion on both submit and skip");
+    assert.ok(!appCtxSrc.includes("fit_onboarding_completed_any"), "AppContext must not leak onboarding completion across accounts with fit_onboarding_completed_any");
+    assert.ok(wizardSrc.includes("onboardingCompleted: true"), "OnboardingWizard must persist onboardingCompleted: true on submit");
 
     // 3. Zero native alert() or window.confirm() calls in src/components
     const scanDir = (dir: string): string[] => {

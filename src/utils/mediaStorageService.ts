@@ -1,6 +1,6 @@
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, collection, getDocs } from "firebase/firestore";
-import { storage, db, isMockFirebase, safeFirestoreSetDoc, fetchWithFirebaseAuth } from "../lib/firebase";
+import { storage, db, isMockFirebase, logFirebaseError, safeFirestoreSetDoc, fetchWithFirebaseAuth } from "../lib/firebase";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { isCustomExerciseId } from "./exerciseHydration";
 
@@ -134,7 +134,7 @@ export async function uploadMediaToCloudWithHash(
             if (onProgress) onProgress(progress, `Uploading to Firebase Storage (${progress}%)...`);
           },
           (error) => {
-            console.warn("[MediaStorage] Firebase Storage upload notice:", error);
+            logFirebaseError("storage", "uploadBytesResumable", storagePath, error);
             reject(error);
           },
           async () => {
@@ -156,7 +156,7 @@ export async function uploadMediaToCloudWithHash(
         return { url: downloadURL, sha256: sha256 || "" };
       }
     } catch (fbErr) {
-      console.warn("[MediaStorage] Firebase Storage direct upload failed, attempting authenticated server upload:", fbErr);
+      logFirebaseError("storage", "uploadBytesResumable", `exercises/${cleanId}`, fbErr);
     }
   }
 

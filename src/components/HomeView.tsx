@@ -457,19 +457,24 @@ function HomeView({ setView }: HomeViewProps) {
 
       {/* Center: Headline + GET STARTED Crimson CTA */}
       <div className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-5 max-w-md mx-auto w-full text-center gap-3">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-center gap-2 text-[11px] font-mono font-bold uppercase tracking-[0.22em] text-neutral-300">
-            <span>Train</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E53935]" aria-hidden="true" />
-            <span>Transform</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E53935]" aria-hidden="true" />
-            <span>Thrive</span>
-          </div>
-          <h1 className="text-[clamp(1.35rem,5vw,2rem)] font-black uppercase tracking-tight leading-[1.06] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-            Built For <span className="text-[#E53935] italic">Consistency</span>
+        <div className="space-y-2">
+          <h1
+            className="text-[clamp(2.4rem,9vw,3.5rem)] leading-[0.95] tracking-[0.08em] uppercase text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.88)]"
+            style={{ fontFamily: "'Bebas Neue', 'Roboto Condensed', sans-serif" }}
+          >
+            ALEX<span className="text-[#E53935]">FITNESS</span>HUB
           </h1>
-          <p className="text-xs text-neutral-300/90 max-w-[280px] mx-auto leading-snug drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-            Workouts, live GPS cardio, and real nutrition tracking in one dark athlete hub.
+          <p
+            className="text-[clamp(1.05rem,4vw,1.35rem)] font-bold uppercase tracking-[0.14em] text-white/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+            style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+          >
+            Built for consistency
+          </p>
+          <p
+            className="text-xs sm:text-sm font-semibold uppercase tracking-[0.26em] text-[#F4D06F] drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]"
+            style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+          >
+            Train smart
           </p>
         </div>
 
