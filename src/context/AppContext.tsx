@@ -1910,9 +1910,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!isMockFirebase) {
       try {
         const userDocRef = doc(db, "users", uid);
-        // Fast Firestore read with 3s timeout safeguard; NEVER write if read timed out
+        // Fast Firestore read with 3.5s timeout safeguard; NEVER write if read timed out
         const userSnapPromise = getDoc(userDocRef);
-        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000));
+        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
         const userSnap = await Promise.race([userSnapPromise, timeoutPromise]) as any;
 
         if (userSnap && typeof userSnap.exists === "function" && userSnap.exists()) {
@@ -2143,6 +2143,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
               setUser(cachedProfile);
               setLoading(false); // Disable spinner since we have the cached user
+              if (cachedProfile.onboardingCompleted === true) {
+                setProfileLoaded(true);
+              }
               loadUserDataOnce(firebaseUser.uid);
             }
           } catch (e) {}
@@ -2227,7 +2230,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               const userDocRef = doc(db, "users", firebaseUser.uid);
               const userSnap: any = await Promise.race([
                 getDoc(userDocRef),
-                new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore profile read timeout")), 8000))
+                new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore profile read timeout")), 3500))
               ]);
               
               if (userSnap.exists()) {
@@ -2338,6 +2341,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
               
               if (!profile) {
+                const cachedOnboardingDone =
+                  localStorage.getItem(`fit_onboarding_completed_${firebaseUser.uid}`) === "true";
                 profile = {
                   uid: firebaseUser.uid,
                   email: firebaseUser.email || "",
@@ -2346,7 +2351,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   subscriptionStatus: "free",
                   subscriptionTier: "none",
                   createdAt: new Date().toISOString(),
-                  onboardingCompleted: false,
+                  onboardingCompleted: cachedOnboardingDone,
                 };
                 safeSetItem(`fit_user_${firebaseUser.uid}`, JSON.stringify(profile));
                 safeSetItem("fit_last_known_user", JSON.stringify(profile));

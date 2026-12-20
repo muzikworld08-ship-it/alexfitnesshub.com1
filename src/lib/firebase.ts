@@ -177,9 +177,20 @@ try {
       try {
         const { getDocFromServer, doc } = await import("firebase/firestore");
         await getDocFromServer(doc(db, "system_settings", "connection_check"));
-      } catch (error) {
-        if (error instanceof Error && error.message.includes("the client is offline")) {
-          console.warn("[Firebase Firestore Notice] Client is offline; using cached Firestore state.");
+      } catch (error: any) {
+        const code = String(error?.code || "").toLowerCase();
+        const msg = String(error?.message || error || "");
+        const lower = msg.toLowerCase();
+        if (code === "not-found" || lower.includes("does not exist")) {
+          console.error(
+            `[Firebase Firestore Config Error] Database "${dbId}" was not found in project "${activeFirebaseConfig.projectId}". Provision or verify the Firestore database ID.`,
+            error
+          );
+        } else if (code === "unavailable" || lower.includes("the client is offline")) {
+          console.warn(
+            `[Firebase Firestore Notice] Database "${dbId}" is currently unavailable or client is offline; using cached state.`,
+            msg
+          );
         }
       }
     }, 2000);
@@ -336,6 +347,22 @@ export function classifyFirestoreError(
     return {
       code: "permission-denied",
       message: `Permission denied on ${pathLabel}. Check sign-in session and published Firestore rules.`,
+      isQuota: false
+    };
+  }
+
+  if (code === "not-found" || lower.includes("does not exist")) {
+    return {
+      code: "not-found",
+      message: `Firestore database "${activeFirebaseConfig.firestoreDatabaseId}" was not found in project "${activeFirebaseConfig.projectId}".`,
+      isQuota: false
+    };
+  }
+
+  if (code === "unavailable" || lower.includes("the client is offline") || lower.includes("failed to get document because the client is offline")) {
+    return {
+      code: "unavailable",
+      message: `Cloud Firestore is currently unavailable or offline for ${pathLabel}.`,
       isQuota: false
     };
   }

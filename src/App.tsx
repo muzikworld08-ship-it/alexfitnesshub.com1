@@ -201,6 +201,7 @@ function FitnessAppContent() {
     []
   );
   const [isInitialBootLoader, setIsInitialBootLoader] = useState(true);
+  const [isBootLoaderTimedOut, setIsBootLoaderTimedOut] = useState(false);
   const [isRouteTransitionLoader, setIsRouteTransitionLoader] = useState(false);
   const prevMajorViewRef = React.useRef<string>(currentView);
 
@@ -217,6 +218,19 @@ function FitnessAppContent() {
     }, 2500);
     return () => window.clearTimeout(safetyTimer);
   }, [isInitialBootLoader]);
+
+  const isBootBlocking = isInitialBootLoader || loading || Boolean(user && !profileLoaded);
+  useEffect(() => {
+    if (!isBootBlocking) {
+      setIsBootLoaderTimedOut(false);
+      return;
+    }
+    const hardTimeout = window.setTimeout(() => {
+      setIsBootLoaderTimedOut(true);
+      setIsInitialBootLoader(false);
+    }, 3500);
+    return () => window.clearTimeout(hardTimeout);
+  }, [isBootBlocking]);
 
   useEffect(() => {
     const prev = prevMajorViewRef.current;
@@ -859,7 +873,7 @@ function FitnessAppContent() {
   return (
     <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#050505] text-[#171717] dark:text-white transition-colors duration-200">
       <AppLoader
-        visible={isInitialBootLoader || loading || Boolean(user && !profileLoaded) || isRouteTransitionLoader}
+        visible={(isBootBlocking && !isBootLoaderTimedOut) || isRouteTransitionLoader}
         message={
           loading || (user && !profileLoaded)
             ? "Restoring your athlete profile..."
