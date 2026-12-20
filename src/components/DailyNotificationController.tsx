@@ -149,7 +149,7 @@ export default function DailyNotificationController() {
 
     // Default checklist depending on user preferences or profile
     return [
-      { id: "task-workout", text: "Complete your biomechanical training drill", done: false, category: "Workout" },
+      { id: "task-workout", text: "Complete today's workout session", done: false, category: "Workout" },
       { id: "task-hydration", text: "Hydrate: Log at least 3.0L of pure water", done: false, category: "Hydration" },
       { id: "task-protein", text: "Log meal macros: Aim for 1.8g of protein per kg", done: false, category: "Nutrition" },
       { id: "task-weight", text: "Register morning weight in telemetry logs", done: false, category: "Tracking" },

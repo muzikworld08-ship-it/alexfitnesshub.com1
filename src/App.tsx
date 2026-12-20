@@ -48,6 +48,9 @@ const MobileBottomNav = lazyWithRetry(() => import("./components/MobileBottomNav
 const ChatEdgeTab = lazyWithRetry(() => import("./components/ChatEdgeTab"), "ChatEdgeTab");
 const OfflineIndicator = lazyWithRetry(() => import("./components/OfflineIndicator").then(m => ({ default: m.OfflineIndicator })), "OfflineIndicator");
 const SwUpdateToast = lazyWithRetry(() => import("./components/SwUpdateToast").then(m => ({ default: m.SwUpdateToast })), "SwUpdateToast");
+const InstallAppSheet = lazyWithRetry(() => import("./components/InstallAppSheet"), "InstallAppSheet");
+const InstallAppPage = lazyWithRetry(() => import("./components/InstallAppPage"), "InstallAppPage");
+const ForegroundNotificationToast = lazyWithRetry(() => import("./components/ForegroundNotificationToast"), "ForegroundNotificationToast");
 import AppScreen from "./components/AppScreen";
 
 // Lazy-load heavy views with automatic retry to drastically reduce initial bundle size and prevent chunk-load errors
@@ -918,15 +921,15 @@ function FitnessAppContent() {
             : "calc(var(--afh-bottom-clearance, 5.75rem) + env(safe-area-inset-bottom, 0px))"
         }}
       >
-        <AnimatePresence custom={navDirection} initial={false} mode="popLayout">
+        <AnimatePresence custom={navDirection} initial={false} mode="wait">
           <AppScreen
             key={currentView}
             view={currentView}
             direction={navDirection}
             reducedMotion={Boolean(shouldReduceMotion)}
           >
-            <React.Suspense fallback={renderSkeletonForView(currentView)}>
-              <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Module Temporarily Unavailable">
+            <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Something went wrong">
+              <React.Suspense fallback={renderSkeletonForView(currentView)}>
               {currentView === "home" && (
                 <HomeView setView={handleSetView} onOpenAuth={() => handleSetView("login")} />
               )}
@@ -1076,11 +1079,15 @@ function FitnessAppContent() {
                 <CardioView setView={handleSetView} />
               )}
 
+              {currentView === "install" && (
+                <InstallAppPage setView={handleSetView} />
+              )}
+
               {currentView === "admin" && (
                 <AdminDashboard />
               )}
-              </SectionErrorBoundary>
-            </React.Suspense>
+              </React.Suspense>
+            </SectionErrorBoundary>
           </AppScreen>
         </AnimatePresence>
       </main>
@@ -1180,6 +1187,8 @@ function FitnessAppContent() {
       <React.Suspense fallback={null}>
         <OfflineIndicator />
         <SwUpdateToast />
+        <InstallAppSheet setView={handleSetView} />
+        <ForegroundNotificationToast setView={handleSetView} />
       </React.Suspense>
 
     </div>

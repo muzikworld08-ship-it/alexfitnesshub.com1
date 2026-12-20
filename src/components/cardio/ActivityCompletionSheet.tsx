@@ -254,7 +254,7 @@ export default function ActivityCompletionSheet({
         await handlePhotoUpload(res.file);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || "Camera unavailable.");
+      setErrorMsg("Camera unavailable. Tap Choose Photo to continue.");
     }
   };
 

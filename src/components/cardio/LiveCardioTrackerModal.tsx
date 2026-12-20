@@ -41,6 +41,12 @@ import {
   formatDurationClock,
   formatPace,
   getActivityConfig,
+  GPS_APPROX_WARN_ACCURACY_M,
+  GPS_APPROX_WARN_DELAY_SEC,
+  GPS_LOCK_ACCURACY_M,
+  GPS_LOCK_TIMEOUT_SEC,
+  GPS_SIGNAL_LOST_MS,
+  GPS_START_ANYWAY_MAX_ACCURACY_M,
   isSpeedMovingForAutoPause,
   KalmanGpsState,
   MIN_PACE_DISTANCE_METERS,
@@ -50,8 +56,10 @@ import {
 import {
   checkLocationPermissionStatus,
   connectBluetoothHeartRateMonitor,
+  GpsDiagnosticSnapshot,
   GpsTrackingHandle,
   isEmbeddedIframe,
+  LocationPermissionState,
   openNativeLocationSettings,
   requestLocationPermission,
   saveActiveCardioDraft,
@@ -143,6 +151,22 @@ export default function LiveCardioTrackerModal({
   const [lockWaitSeconds, setLockWaitSeconds] = useState<number>(0);
   const [bestLockAccuracyM, setBestLockAccuracyM] = useState<number | null>(null);
   const [permCheckTrigger, setPermCheckTrigger] = useState<number>(0);
+  const [permStateLabel, setPermStateLabel] = useState<LocationPermissionState>("prompt");
+  const [reconnectedUntilMs, setReconnectedUntilMs] = useState<number>(0);
+  const [diagOpen, setDiagOpen] = useState<boolean>(false);
+  const [diagSnapshot, setDiagSnapshot] = useState<GpsDiagnosticSnapshot>({
+    lastFixTimeMs: null,
+    lat: null,
+    lng: null,
+    accuracyM: null,
+    lastErrorCode: null,
+    lastErrorMessage: null,
+    droppedStaleCount: 0,
+    droppedDuplicateCount: 0,
+    droppedInvalidCount: 0
+  });
+  const lastValidFixMsRef = useRef<number>(0);
+  const wasSignalLostRef = useRef<boolean>(false);
 
   // Map & panel HUD controls
   const [statsExpanded, setStatsExpanded] = useState<boolean>(false);
@@ -250,6 +274,19 @@ export default function LiveCardioTrackerModal({
         setMovingSeconds(Math.floor(movingMsRef.current / 1000));
       }
 
+      // Detect GPS signal loss (>15s without any fresh valid fix during active outdoor recording)
+      if (
+        config.usesGps &&
+        lastValidFixMsRef.current > 0 &&
+        now - lastValidFixMsRef.current >= GPS_SIGNAL_LOST_MS
+      ) {
+        if (!wasSignalLostRef.current) {
+          wasSignalLostRef.current = true;
+          setGpsStatus("lost");
+          setGpsDetail("GPS SIGNAL LOST — waiting for satellite fix...");
+        }
+      }
+
       // Check auto-pause inactivity: speed < 0.5 m/s sustained for >= 5s when accuracy <= 20m
       if (
         config.usesGps &&
@@ -285,11 +322,17 @@ export default function LiveCardioTrackerModal({
     setGatePhase("recording");
   }, []);
 
-  // Listen for live browser permission changes so toggling Site Settings immediately updates
+  // Listen for live browser permission changes + re-check on visibilitychange/focus
   useEffect(() => {
     if (!config.usesGps) return;
-    return subscribeLocationPermissionChange((nextState) => {
-      if (nextState === "granted" && (gatePhaseRef.current === "denied" || gatePhaseRef.current === "need_prompt" || gatePhaseRef.current === "timeout")) {
+    const unsubPerm = subscribeLocationPermissionChange((nextState) => {
+      setPermStateLabel(nextState);
+      if (
+        nextState === "granted" &&
+        (gatePhaseRef.current === "denied" ||
+          gatePhaseRef.current === "need_prompt" ||
+          gatePhaseRef.current === "timeout")
+      ) {
         setPermCheckTrigger((n) => n + 1);
       } else if (nextState === "denied") {
         setGpsStatus("denied");
@@ -297,6 +340,31 @@ export default function LiveCardioTrackerModal({
         setGatePhase("denied");
       }
     });
+
+    const recheckOnReturn = () => {
+      if (document.visibilityState === "hidden") return;
+      if (
+        gatePhaseRef.current !== "denied" &&
+        gatePhaseRef.current !== "gps_off" &&
+        gatePhaseRef.current !== "need_prompt"
+      ) {
+        return;
+      }
+      void checkLocationPermissionStatus().then((status) => {
+        setPermStateLabel(status.state);
+        if (status.state === "granted") {
+          setPermCheckTrigger((n) => n + 1);
+        }
+      });
+    };
+
+    document.addEventListener("visibilitychange", recheckOnReturn);
+    window.addEventListener("focus", recheckOnReturn);
+    return () => {
+      unsubPerm();
+      document.removeEventListener("visibilitychange", recheckOnReturn);
+      window.removeEventListener("focus", recheckOnReturn);
+    };
   }, [config.usesGps]);
 
   // Upfront GPS permission check & watch setup
@@ -312,6 +380,7 @@ export default function LiveCardioTrackerModal({
       if (!initialDraft) {
         const permStatus = await checkLocationPermissionStatus();
         if (!active) return;
+        setPermStateLabel(permStatus.state);
         if (permStatus.state === "denied") {
           setGpsStatus("denied");
           setGpsDetail(permStatus.message || "Location permission blocked.");
@@ -331,20 +400,44 @@ export default function LiveCardioTrackerModal({
       }
 
       setGatePhase(initialDraft ? "recording" : "acquiring_lock");
+      lastValidFixMsRef.current = 0;
+      wasSignalLostRef.current = false;
 
       trackerHandleRef.current = await startRealtimeGpsTracking({
+        onDiagnostic: (snap) => {
+          if (!active) return;
+          setDiagSnapshot(snap);
+        },
         onStatus: (status, detail) => {
           if (!active) return;
+          if (status === "denied") {
+            setPermStateLabel("denied");
+            setGpsStatus("denied");
+            if (detail) setGpsDetail(detail);
+            setGatePhase("denied");
+            return;
+          }
+          if (status === "unavailable" && gatePhaseRef.current === "acquiring_lock") {
+            setPermStateLabel("unavailable");
+            setGpsStatus("unavailable");
+            if (detail) setGpsDetail(detail);
+            setGatePhase("gps_off");
+            return;
+          }
           setGpsStatus(status);
           if (detail) setGpsDetail(detail);
-          if (status === "denied") {
-            setGatePhase("denied");
-          } else if (status === "unavailable" && gatePhaseRef.current === "acquiring_lock") {
-            setGatePhase("gps_off");
-          }
         },
         onPoint: (incoming) => {
           if (!active) return;
+
+          const nowFix = Date.now();
+          lastValidFixMsRef.current = nowFix;
+          if (wasSignalLostRef.current) {
+            wasSignalLostRef.current = false;
+            setReconnectedUntilMs(nowFix + 3500);
+            setGpsStatus("reconnected");
+            setGpsDetail("GPS RECONNECTED");
+          }
 
           const acc = typeof incoming.accuracy === "number" ? incoming.accuracy : 99;
           if (gatePhaseRef.current === "acquiring_lock") {
@@ -352,7 +445,8 @@ export default function LiveCardioTrackerModal({
               prev === null ? Math.round(acc) : Math.min(prev, Math.round(acc))
             );
             // Hold recording timer at 00:00 until first good GPS fix (<= 25m)
-            if (acc <= 25) {
+            if (acc <= GPS_LOCK_ACCURACY_M) {
+              setGpsStatus("locked");
               startRecordingFromLock(incoming);
             }
             return;
@@ -518,7 +612,24 @@ export default function LiveCardioTrackerModal({
   }, []);
 
   const handleRequestPermissionFromSheet = async () => {
+    // Check permission state first so we never repeatedly re-prompt a permanently denied browser
+    const current = await checkLocationPermissionStatus();
+    setPermStateLabel(current.state);
+    if (current.state === "granted") {
+      setPermCheckTrigger((n) => n + 1);
+      return;
+    }
+    if (current.state === "denied" && gatePhase === "denied") {
+      setGpsStatus("denied");
+      setGpsDetail(
+        current.message ||
+          "Location permission is still blocked. Update it in browser/device settings using the steps above."
+      );
+      return;
+    }
+
     const res = await requestLocationPermission();
+    setPermStateLabel(res.state);
     if (res.granted) {
       setPermCheckTrigger((n) => n + 1);
     } else if (res.timedOut) {
@@ -659,10 +770,43 @@ export default function LiveCardioTrackerModal({
     onDiscard();
   };
 
+  const statusLabelText = (() => {
+    if (!config.usesGps) return "INDOOR MODE";
+    if (gatePhase === "need_prompt" || gatePhase === "denied" || gpsStatus === "denied") {
+      return "LOCATION PERMISSION REQUIRED";
+    }
+    if (gatePhase === "gps_off" || gpsStatus === "unavailable") {
+      return "GPS SIGNAL LOST";
+    }
+    if (gpsStatus === "lost") {
+      return "GPS SIGNAL LOST";
+    }
+    if (gpsStatus === "reconnected" || reconnectedUntilMs > Date.now()) {
+      return "GPS RECONNECTED";
+    }
+    if (gatePhase === "acquiring_lock") {
+      if (bestLockAccuracyM !== null && bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M && lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC) {
+        return `GPS SIGNAL WEAK (±${bestLockAccuracyM}m)`;
+      }
+      return bestLockAccuracyM !== null ? `ACQUIRING GPS (±${bestLockAccuracyM}m)` : "ACQUIRING GPS";
+    }
+    if (gatePhase === "recording" && !isPaused && !autoPaused) {
+      if (gpsStatus === "weak") return "GPS SIGNAL WEAK";
+      return "TRACKING";
+    }
+    if (gpsStatus === "locked" || gpsStatus === "background_active") {
+      return "GPS LOCKED";
+    }
+    if (gpsStatus === "weak") {
+      return "GPS SIGNAL WEAK";
+    }
+    return "ACQUIRING GPS";
+  })();
+
   const signalBadgeColor =
-    gpsStatus === "locked" || gpsStatus === "background_active"
+    statusLabelText === "GPS LOCKED" || statusLabelText === "TRACKING" || statusLabelText === "GPS RECONNECTED"
       ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-      : gpsStatus === "denied" || gpsStatus === "unavailable"
+      : statusLabelText === "LOCATION PERMISSION REQUIRED" || statusLabelText === "GPS SIGNAL LOST"
       ? "bg-red-500/20 text-red-300 border-red-500/40"
       : "bg-amber-500/20 text-amber-300 border-amber-500/40";
 
@@ -697,8 +841,8 @@ export default function LiveCardioTrackerModal({
             showAttribution={true}
             className="rounded-none border-0"
           />
-          {gatePhase === "recording" && isIOSDevice() && !isCapacitorNative() && (
-            <div className="fixed top-16 inset-x-4 z-[124] flex justify-center pointer-events-none">
+          {gatePhase === "recording" && !isCapacitorNative() && (
+            <div className="fixed top-[calc(env(safe-area-inset-top,0px)+60px)] inset-x-4 z-[124] flex justify-center pointer-events-none">
               <div className="px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/40 backdrop-blur-md text-[11px] font-semibold text-amber-200 shadow-lg">
                 Keep the screen on while recording
               </div>
@@ -746,8 +890,8 @@ export default function LiveCardioTrackerModal({
       )}
 
       {/* Floating Top Bar */}
-      <div className="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
-        <div className="flex items-center gap-2 pointer-events-auto">
+      <div className="fixed top-[calc(env(safe-area-inset-top,0px)+12px)] left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="flex items-center gap-2 pointer-events-auto min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -758,31 +902,17 @@ export default function LiveCardioTrackerModal({
               }
             }}
             aria-label="Back from live tracker"
-            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 shrink-0 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
 
           <div
-            className={`px-3 py-1.5 rounded-full border text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 ${signalBadgeColor}`}
+            className={`px-3 py-1.5 rounded-full border text-[10px] font-mono font-bold uppercase flex items-center gap-1.5 truncate ${signalBadgeColor}`}
             title={gpsDetail}
           >
-            <Signal className="w-3.5 h-3.5" />
-            <span>
-              {!config.usesGps
-                ? "Indoor Mode"
-                : gpsStatus === "locked" || gpsStatus === "background_active"
-                ? gpsDetail || "GPS Locked"
-                : gpsStatus === "denied"
-                ? "Location Off"
-                : gpsStatus === "unavailable"
-                ? "GPS Off"
-                : gatePhase === "acquiring_lock"
-                ? bestLockAccuracyM
-                  ? `Locking GPS (±${bestLockAccuracyM}m)`
-                  : "Acquiring GPS"
-                : gpsDetail || "GPS Weak"}
-            </span>
+            <Signal className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{statusLabelText}</span>
           </div>
         </div>
 
@@ -1062,10 +1192,13 @@ export default function LiveCardioTrackerModal({
             <p className="text-xs text-neutral-300 leading-relaxed">{gpsDetail}</p>
             <div className="rounded-2xl bg-black/50 border border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
               <div>
-                <strong className="text-white">Android Chrome:</strong> Tap the lock/tune icon in the address bar → Permissions → Location → Allow.
+                <strong className="text-white">Android Chrome:</strong> Tap the tune/lock icon in the address bar → Permissions → Location → Allow (turn on Precise location).
               </div>
               <div>
-                <strong className="text-white">iPhone Safari:</strong> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.
+                <strong className="text-white">iPhone Safari:</strong> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using, and enable Precise Location.
+              </div>
+              <div>
+                <strong className="text-white">iPhone Home Screen App:</strong> Settings → Privacy &amp; Security → Location Services → ALEXFITNESSHUB (or Safari Websites) → While Using, then reopen the app.
               </div>
               <div>
                 <strong className="text-white">Installed App:</strong> Device Settings → Apps → ALEXFITNESSHUB → Permissions → Location → Allow.
@@ -1096,7 +1229,7 @@ export default function LiveCardioTrackerModal({
                 onClick={() => void handleRequestPermissionFromSheet()}
                 className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
               >
-                Try again
+                I allowed it — check again
               </button>
               <button
                 type="button"
@@ -1169,28 +1302,54 @@ export default function LiveCardioTrackerModal({
       )}
 
       {gatePhase === "acquiring_lock" && (
-        <div className="fixed top-16 inset-x-4 z-[125] flex justify-center pointer-events-none">
+        <div className="fixed top-[calc(env(safe-area-inset-top,0px)+64px)] inset-x-4 z-[125] flex justify-center pointer-events-none">
           <div className="w-full max-w-sm rounded-2xl bg-[#111116]/95 border border-white/15 p-4 backdrop-blur-xl shadow-2xl space-y-2.5 pointer-events-auto">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-                Acquiring GPS lock
+                {bestLockAccuracyM !== null &&
+                bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M &&
+                lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC
+                  ? "GPS SIGNAL WEAK"
+                  : "ACQUIRING GPS"}
               </span>
               <span className="text-[11px] font-mono text-neutral-400">
-                {bestLockAccuracyM !== null ? `±${bestLockAccuracyM}m` : `${lockWaitSeconds}s`}
+                {bestLockAccuracyM !== null ? `±${bestLockAccuracyM}m · ${lockWaitSeconds}s` : `${lockWaitSeconds}s`}
               </span>
             </div>
             <p className="text-[11px] text-neutral-300">
-              Waiting for satellite accuracy ≤ 25m before starting your timer at 00:00.
+              {bestLockAccuracyM !== null &&
+              bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M &&
+              lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC
+                ? `Approximate location detected (±${bestLockAccuracyM}m). Enable Precise Location in Settings or step under open sky.`
+                : `Waiting for satellite accuracy ≤ ${GPS_LOCK_ACCURACY_M}m before starting your timer at 00:00.`}
             </p>
-            {lockWaitSeconds >= 20 && bestLockAccuracyM !== null && bestLockAccuracyM <= 50 && (
-              <button
-                type="button"
-                onClick={() => startRecordingFromLock()}
-                className="w-full min-h-[40px] rounded-full bg-[#E10600] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
-              >
-                Start anyway (±{bestLockAccuracyM}m)
-              </button>
+            {lockWaitSeconds >= GPS_LOCK_TIMEOUT_SEC && (
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPermCheckTrigger((n) => n + 1)}
+                  className="w-full min-h-[40px] rounded-full bg-white text-black text-xs font-black uppercase tracking-wider cursor-pointer"
+                >
+                  Retry
+                </button>
+                {bestLockAccuracyM !== null && bestLockAccuracyM <= GPS_START_ANYWAY_MAX_ACCURACY_M && (
+                  <button
+                    type="button"
+                    onClick={() => startRecordingFromLock()}
+                    className="w-full min-h-[40px] rounded-full bg-[#E10600] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    Start anyway (±{bestLockAccuracyM}m)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleSwitchToIndoor()}
+                  className="w-full min-h-[38px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                >
+                  Log indoor workout
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -1261,6 +1420,35 @@ export default function LiveCardioTrackerModal({
 
             {hrError && (
               <p className="text-xs text-red-400 font-medium">{hrError}</p>
+            )}
+
+            {import.meta.env.DEV && (
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setDiagOpen((v) => !v)}
+                  className="w-full py-2 px-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono font-bold text-amber-300 text-left flex items-center justify-between cursor-pointer"
+                >
+                  <span>GPS Diagnostics (Dev Only)</span>
+                  <span>{diagOpen ? "Hide" : "Show"}</span>
+                </button>
+                {diagOpen && (
+                  <div className="rounded-xl bg-black/70 border border-white/10 p-3 text-[11px] font-mono text-neutral-300 space-y-1 max-h-56 overflow-y-auto">
+                    <div>Browser: {typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 64) : "N/A"}</div>
+                    <div>Geolocation API: {typeof navigator !== "undefined" && "geolocation" in navigator ? "Yes" : "No"}</div>
+                    <div>Permission: {permStateLabel}</div>
+                    <div>Location Service: {gatePhase === "gps_off" || gpsStatus === "unavailable" ? "Unavailable/Off" : "Available"}</div>
+                    <div>Last Update: {diagSnapshot.lastFixTimeMs ? new Date(diagSnapshot.lastFixTimeMs).toLocaleTimeString() : "Never"}</div>
+                    <div>Lat / Lng (private): {diagSnapshot.lat !== null && diagSnapshot.lng !== null ? `${diagSnapshot.lat.toFixed(6)}, ${diagSnapshot.lng.toFixed(6)}` : "None"}</div>
+                    <div>Accuracy: {diagSnapshot.accuracyM !== null ? `±${Math.round(diagSnapshot.accuracyM)}m` : "N/A"}</div>
+                    <div>Last Error: {diagSnapshot.lastErrorCode !== null ? `${diagSnapshot.lastErrorCode} ${diagSnapshot.lastErrorMessage || ""}` : "None"}</div>
+                    <div>Connection: {typeof navigator !== "undefined" && navigator.onLine ? "Online" : "Offline"}</div>
+                    <div>Iframe: {isEmbeddedIframe() ? "Yes" : "No"}</div>
+                    <div>Secure Context: {typeof window !== "undefined" && window.isSecureContext ? "Yes" : "No"}</div>
+                    <div>Filtered (stale/dup/invalid): {diagSnapshot.droppedStaleCount}/{diagSnapshot.droppedDuplicateCount}/{diagSnapshot.droppedInvalidCount}</div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

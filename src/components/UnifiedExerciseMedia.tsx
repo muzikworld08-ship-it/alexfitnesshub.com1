@@ -287,11 +287,11 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
 
   if (hookLoading && !exercise && !isValidMediaUrl(mediaUrl)) {
     return (
-      <div className={`${mediaContainerClass} flex flex-col items-center justify-center ${useFitContainer ? "bg-[#141419]" : "bg-[#F7F7F7] dark:bg-[#141419]"} ${className}`}>
-        <Dumbbell className={`${useFitContainer ? "w-4 h-4" : "w-6 h-6"} text-[#D4AF37] animate-spin`} />
+      <div className={`${mediaContainerClass} ${!useFitContainer && !aspectClass && aspectRatio === "auto" ? "aspect-[4/3]" : ""} flex flex-col items-center justify-center ${useFitContainer ? "bg-[#141419]" : "bg-[#F7F7F7] dark:bg-[#141419]"} ${className}`}>
+        <Dumbbell className={`${useFitContainer ? "w-5 h-5" : "w-7 h-7"} text-neutral-400 animate-pulse`} />
         {!useFitContainer && (
-          <span className="text-[10px] font-mono font-bold text-[#666666] dark:text-[#BDBDBD] mt-2 uppercase tracking-wider">
-            Loading Exercise Demo
+          <span className="text-[11px] font-medium text-[#666666] dark:text-[#BDBDBD] mt-2">
+            Loading preview
           </span>
         )}
       </div>
@@ -373,10 +373,10 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
             />
             {!isLoaded && (
               <div className="absolute inset-0 bg-[#111]/85 flex flex-col items-center justify-center space-y-2 z-10">
-                <Dumbbell className={`${useFitContainer ? "w-4 h-4" : "w-6 h-6"} text-[#D4AF37] animate-spin`} />
+                <Dumbbell className={`${useFitContainer ? "w-5 h-5" : "w-7 h-7"} text-neutral-400 animate-pulse`} />
                 {!useFitContainer && (
-                  <span className="text-[10px] font-mono font-bold text-neutral-300 uppercase tracking-widest">
-                    Stream Loading
+                  <span className="text-[11px] font-medium text-neutral-300">
+                    Loading video
                   </span>
                 )}
               </div>

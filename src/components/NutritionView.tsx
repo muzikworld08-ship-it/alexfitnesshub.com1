@@ -44,6 +44,7 @@ import { setCameraActive } from "../utils/workoutFocusSignal";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
 import AppPageHeader from "./AppPageHeader";
+import { SectionErrorBoundary } from "./ErrorBoundary";
 import PremiumPaywall from "./PremiumPaywall";
 import TodayMealPlanSection from "./nutrition/TodayMealPlanSection";
 import NutritionGuideTab from "./nutrition/NutritionGuideTab";
@@ -450,9 +451,7 @@ export default function NutritionView() {
       } catch (err: any) {
         if (!cancelled) {
           setCameraStreamError(
-            err?.name === "NotAllowedError"
-              ? "Camera permission denied. Use Device Camera / Photo Picker below."
-              : "Rear camera unavailable. Use Device Camera / Photo Picker below."
+            "Camera unavailable. Tap Choose Photo to continue."
           );
         }
       } finally {
@@ -1131,6 +1130,43 @@ export default function NutritionView() {
           }
         />
 
+        {/* Icon Sub-Tab Strip Under Header (Global MobileBottomNav stays visible below) */}
+        <div
+          role="tablist"
+          aria-label="Nutrition Sections"
+          className="grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[#111116] border border-white/10"
+        >
+          {(
+            [
+              { key: "home", label: "Today", Icon: Home },
+              { key: "diary", label: "Diary", Icon: BookOpen },
+              { key: "charts", label: "Charts", Icon: BarChart3 },
+              { key: "guide", label: "Guide", Icon: Leaf },
+              { key: "sugar", label: "Sugar", Icon: Sparkles },
+              { key: "coach", label: "Coach", Icon: MessageCircle }
+            ] as const
+          ).map(({ key, label, Icon }) => {
+            const active = subTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSubTab(key)}
+                className={`min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#E10600] text-white shadow-sm"
+                    : "text-neutral-300 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="text-[10px] font-bold leading-tight whitespace-nowrap">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {toastMsg && (
           <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -1589,15 +1625,17 @@ export default function NutritionView() {
             </div>
 
             {/* Personalized Country & Budget Daily Meal Plan */}
-            <TodayMealPlanSection
-              uid={uid}
-              user={user}
-              targets={hasCompleteProfile ? activeProfile : null}
-              dateKey={selectedDate}
-              onUpdateUserProfile={updateProfileDetails}
-              onMealLogged={refreshRangeEntries}
-              onToast={showToast}
-            />
+            <SectionErrorBoundary resetKey={`meal-plan-${selectedDate}`} fallbackTitle="Something went wrong">
+              <TodayMealPlanSection
+                uid={uid}
+                user={user}
+                targets={hasCompleteProfile ? activeProfile : null}
+                dateKey={selectedDate}
+                onUpdateUserProfile={updateProfileDetails}
+                onMealLogged={refreshRangeEntries}
+                onToast={showToast}
+              />
+            </SectionErrorBoundary>
 
             {/* Preserved Legacy Meal Plans & Calculators Entry Card */}
             <div className="bg-[#111116] border border-white/10 rounded-2xl overflow-hidden">
@@ -1896,7 +1934,22 @@ export default function NutritionView() {
               </button>
             </div>
 
-            {groupedDiary.length === 0 && !isLoadingDiary ? (
+            {isLoadingDiary && groupedDiary.length === 0 ? (
+              <div className="space-y-2.5" aria-label="Loading diary entries">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="bg-[#111116] border border-white/10 rounded-2xl p-3 flex items-center gap-3 animate-pulse"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-white/10 shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3.5 w-2/3 rounded bg-white/10" />
+                      <div className="h-3 w-1/2 rounded bg-white/10" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : groupedDiary.length === 0 && !isLoadingDiary ? (
               <div className="bg-[#111116] border border-white/10 rounded-2xl p-8 text-center space-y-3">
                 <BookOpen className="w-8 h-8 text-neutral-500 mx-auto" />
                 <div className="text-sm font-bold text-white">No diary entries yet</div>
@@ -2157,88 +2210,59 @@ export default function NutritionView() {
 
         {/* ======================= TAB 4: GUIDE (PILLARS + NATURAL FOODS + CHALLENGES) ======================= */}
         {subTab === "guide" && (
-          <NutritionGuideTab
-            uid={uid}
-            entries={rangeEntries}
-            joinedChallengeIds={user?.nutritionChallengesJoined || []}
-            onToggleJoinChallenge={async (chId) => {
-              const current = user?.nutritionChallengesJoined || [];
-              const next = current.includes(chId)
-                ? current.filter((id) => id !== chId)
-                : [...current, chId];
-              await updateProfileDetails({ nutritionChallengesJoined: next }).catch(() => {});
-            }}
-            onFoodLogged={refreshRangeEntries}
-            onToast={showToast}
-          />
+          <SectionErrorBoundary resetKey="nutrition-guide" fallbackTitle="Something went wrong">
+            <NutritionGuideTab
+              uid={uid}
+              entries={rangeEntries}
+              joinedChallengeIds={user?.nutritionChallengesJoined || []}
+              onToggleJoinChallenge={async (chId) => {
+                const current = user?.nutritionChallengesJoined || [];
+                const next = current.includes(chId)
+                  ? current.filter((id) => id !== chId)
+                  : [...current, chId];
+                await updateProfileDetails({ nutritionChallengesJoined: next }).catch(() => {});
+              }}
+              onFoodLogged={refreshRangeEntries}
+              onToast={showToast}
+            />
+          </SectionErrorBoundary>
         )}
 
         {/* ======================= TAB 5: SUGAR TRACKER ======================= */}
         {subTab === "sugar" && (
-          <SugarTrackerTab
-            uid={uid}
-            user={user}
-            entries={rangeEntries}
-            onUpdateUserProfile={updateProfileDetails}
-            onEntriesChanged={refreshRangeEntries}
-            onToast={showToast}
-          />
+          <SectionErrorBoundary resetKey="nutrition-sugar" fallbackTitle="Something went wrong">
+            <SugarTrackerTab
+              uid={uid}
+              user={user}
+              entries={rangeEntries}
+              onUpdateUserProfile={updateProfileDetails}
+              onEntriesChanged={refreshRangeEntries}
+              onToast={showToast}
+            />
+          </SectionErrorBoundary>
         )}
 
         {/* ======================= TAB 6: 24/7 AI COACH ======================= */}
         {subTab === "coach" && (
-          <AiCoachChatPanel
-            uid={uid}
-            user={user}
-            onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
-          />
+          <SectionErrorBoundary resetKey="nutrition-coach" fallbackTitle="Something went wrong">
+            <AiCoachChatPanel
+              uid={uid}
+              user={user}
+              onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+            />
+          </SectionErrorBoundary>
         )}
       </div>
 
-      {/* Floating Quick-Log + Button Positioned Cleanly Above Bottom Nav */}
+      {/* Floating Quick-Log + Button Positioned 16px Above Global Bottom Nav */}
       <button
         type="button"
         onClick={() => setShowAddMenu(true)}
         aria-label="Add nutrition log"
-        className="fixed right-4 bottom-20 z-40 w-13 h-13 rounded-full bg-[#E10600] hover:bg-red-600 text-white shadow-[0_8px_24px_rgba(225,6,0,0.5)] border-2 border-white/20 flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+        className="fixed right-4 bottom-[calc(var(--nav-h,60px)+env(safe-area-inset-bottom,0px)+16px)] z-[35] w-13 h-13 rounded-full bg-[#E10600] hover:bg-red-600 text-white shadow-[0_8px_24px_rgba(225,6,0,0.5)] border-2 border-white/20 flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
       >
         <Plus className="w-6 h-6" />
       </button>
-
-      {/* ======================= NUTRITION 6-TAB BOTTOM BAR ======================= */}
-      <nav
-        aria-label="Nutrition Navigation"
-        className="fixed inset-x-0 bottom-0 z-40 bg-[#0A0A0D]/95 backdrop-blur-xl border-t border-white/10"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
-      >
-        <div className="max-w-lg mx-auto h-[62px] px-1 grid grid-cols-6 items-center">
-          {(
-            [
-              { key: "home", label: "Today", Icon: Home },
-              { key: "diary", label: "Diary", Icon: BookOpen },
-              { key: "charts", label: "Charts", Icon: BarChart3 },
-              { key: "guide", label: "Guide", Icon: Leaf },
-              { key: "sugar", label: "Sugar", Icon: Sparkles },
-              { key: "coach", label: "Coach", Icon: MessageCircle }
-            ] as const
-          ).map(({ key, label, Icon }) => {
-            const active = subTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSubTab(key)}
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                  active ? "text-[#E10600]" : "text-neutral-400 hover:text-white"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span className="text-[10px] font-bold leading-tight">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
 
       {/* ======================= + ACTION MENU OVERLAY ======================= */}
       {showAddMenu && (

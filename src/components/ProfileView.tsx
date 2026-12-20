@@ -20,6 +20,7 @@ import {
   Users
 } from "lucide-react";
 import { useApp, checkIsUserPremium, isEmailAdmin } from "../context/AppContext";
+import { hasPaidAccess } from "../utils/accessControl";
 import { db, isMockFirebase } from "../lib/firebase";
 import { compressAndUploadAvatar } from "../utils/avatarUpload";
 import { isCapacitorNative } from "../platform/apiClient";
@@ -268,10 +269,18 @@ export default function ProfileView({ setView }: ProfileViewProps) {
               </button>
             </div>
 
-            <div className="min-w-0 space-y-0.5">
-              <h1 className="text-[20px] font-bold tracking-tight text-white truncate">
-                {formatAthleteHandle(user, "Athlete Profile")}
-              </h1>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-[20px] font-bold tracking-tight text-white truncate">
+                  {formatAthleteHandle(user, "Athlete Profile")}
+                </h1>
+                {hasPaidAccess(user) && (
+                  <span className="inline-flex items-center gap-1 h-[24px] px-2 text-[11px] font-bold leading-none whitespace-nowrap shrink-0 rounded-full bg-[#D4AF37]/15 text-[#F4D06F] border border-[#D4AF37]/40">
+                    <Crown className="w-3 h-3 text-[#D4AF37]" />
+                    Premium
+                  </span>
+                )}
+              </div>
               {user.username && user.displayName && (
                 <p className="text-xs font-semibold text-white/80 truncate">
                   {user.displayName}

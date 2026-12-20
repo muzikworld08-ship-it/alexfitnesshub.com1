@@ -111,22 +111,24 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
                 )}
               </div>
 
-              <h3 className="text-lg sm:text-xl font-sans font-black uppercase tracking-tight text-white truncate">
+              <h3 className="text-lg sm:text-xl font-sans font-black uppercase tracking-tight text-white line-clamp-2 leading-snug">
                 {primaryProgram.programTitle}
               </h3>
 
-              <div className="flex items-center gap-2 text-xs text-amber-300 font-semibold">
-                <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="text-slate-300">Stopped At:</span>
-                <span className="text-amber-300 font-bold truncate max-w-xs sm:max-w-md">
-                  {primaryProgram.lastStoppedWorkoutName || `Day ${primaryProgram.currentDay || 1} Workout`}
+              <div className="flex flex-wrap items-start gap-x-1.5 gap-y-0.5 text-xs text-amber-300 font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-neutral-200 shrink-0">
+                  <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>Stopped at:</span>
+                </span>
+                <span className="text-amber-300 font-bold break-words">
+                  {primaryProgram.lastStoppedWorkoutName || `Day ${primaryProgram.currentDay || 1} workout`}
                 </span>
               </div>
 
               {/* Progress bar */}
               <div className="pt-1.5 max-w-md space-y-1">
-                <div className="flex justify-between text-[10px] font-mono text-slate-300">
-                  <span>Progress Completion</span>
+                <div className="flex justify-between text-xs font-mono text-neutral-200">
+                  <span>Progress</span>
                   <span className="font-bold text-white">{primaryProgram.progressPercent || 0}%</span>
                 </div>
                 <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
@@ -178,16 +180,16 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
                     />
                   )}
                   <div className="min-w-0">
-                    <h5 className="text-xs font-bold text-[#171717] dark:text-white uppercase truncate">
+                    <h5 className="text-xs sm:text-sm font-bold text-[#171717] dark:text-white line-clamp-2 leading-snug">
                       {prog.programTitle}
                     </h5>
-                    <p className="text-[10px] text-[#555555] dark:text-neutral-400 font-semibold truncate mt-0.5">
+                    <p className="text-xs text-neutral-600 dark:text-neutral-300 font-medium break-words mt-0.5">
                       Stopped at: <span className="text-[#E53935] font-bold">{prog.lastStoppedWorkoutName}</span>
                     </p>
-                    <div className="flex items-center gap-2 text-[9px] font-mono text-[#555555] dark:text-neutral-400 mt-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-neutral-600 dark:text-neutral-300 mt-1">
                       <span>Day {prog.currentDay || 1}</span>
                       <span>•</span>
-                      <span className="text-[#8A6D12] dark:text-[#D4AF37]">{prog.progressPercent || 0}% Done</span>
+                      <span className="text-[#8A6D12] dark:text-[#F4D06F]">{prog.progressPercent || 0}% done</span>
                     </div>
                   </div>
                 </div>

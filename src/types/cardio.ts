@@ -258,6 +258,8 @@ export type GpsSignalStatus =
   | "acquiring"
   | "locked"
   | "weak"
+  | "lost"
+  | "reconnected"
   | "denied"
   | "unavailable"
   | "background_active";

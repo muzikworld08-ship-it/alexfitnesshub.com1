@@ -159,9 +159,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
       } catch (err: any) {
         if (!cancelled) {
           setCameraError(
-            err?.name === "NotAllowedError"
-              ? "Camera permission denied. Allow camera access or use Gallery Upload / Native Camera below."
-              : "Could not start live camera feed. Use Gallery Upload or Device Camera below."
+            "Camera unavailable. Tap Choose Photo to continue."
           );
         }
       } finally {

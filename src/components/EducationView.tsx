@@ -1005,7 +1005,7 @@ export default function EducationView({ setView }: EducationViewProps) {
               How to Use <span className="text-[#E53935]">AlexFitnessHub</span>
             </h2>
             <p className="text-xs sm:text-sm text-[#666666] dark:text-[#A3A3A3] max-w-lg mx-auto leading-relaxed font-sans">
-              Unlock the secrets of perfect lifting technique and whole-body biomechanical accuracy in three simple steps.
+              Learn proper lifting form and simple full-body technique in three easy steps.
             </p>
             <div className="h-1 w-16 bg-[#E53935] mx-auto mt-4" />
           </div>
@@ -1190,7 +1190,7 @@ export default function EducationView({ setView }: EducationViewProps) {
                     onClick={() => setView("library")}
                     className="mt-4 w-full min-h-[44px] py-2.5 bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#E53935] text-[#171717] dark:text-white hover:text-white border border-[#E5E5E5] dark:border-white/10 rounded-xl text-[10px] font-sans font-black uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <span>Deploy Routine</span>
+                    <span>Start Routine</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1598,9 +1598,9 @@ export default function EducationView({ setView }: EducationViewProps) {
               <div className="w-10 h-10 rounded-full bg-white dark:bg-white/[0.06] border border-[#D4AF37]/40 flex items-center justify-center text-[#9A7B1C] dark:text-[#D4AF37] mb-5">
                 <Shield className="w-4 h-4" />
               </div>
-              <h4 className="font-display font-black text-sm uppercase text-[#171717] dark:text-white mb-2">Secured Access System</h4>
+              <h4 className="font-display font-black text-sm uppercase text-[#171717] dark:text-white mb-2">Your Membership</h4>
               <p className="text-xs text-[#555555] dark:text-[#A3A3A3] leading-relaxed font-sans">
-                Direct clearances with completely transparent renewals management. Start or change subscription terms instantly.
+                Simple, transparent access and billing. Start or update your plan anytime.
               </p>
             </div>
           </div>
@@ -1618,13 +1618,13 @@ export default function EducationView({ setView }: EducationViewProps) {
         >
           <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-16 space-y-3">
             <span className="text-[10px] font-sans font-black tracking-[0.25em] text-[#9A7B1C] dark:text-[#D4AF37] uppercase inline-block">
-              SCIENTIFIC METABOLIC TRUTH
+              How Fat Loss Works
             </span>
             <h2 className="text-3xl sm:text-4xl font-sans font-black tracking-tight text-[#171717] dark:text-white uppercase">
               HOW TO BURN BELLY FAT <span className="text-[#E53935]">&amp; LOSE WEIGHT</span>
             </h2>
             <p className="text-xs sm:text-sm text-[#555555] dark:text-[#A3A3A3] max-w-lg mx-auto leading-relaxed font-sans font-normal">
-              Banish useless fitness myths. Explore the clinical biochemistry of lipid mobilization and learn exactly how to shred deep visceral belly fat safely.
+              Skip the fitness myths. Learn the practical habits that help reduce stubborn belly fat safely and keep it off.
             </p>
             <div className="h-1 w-16 bg-[#E53935] mx-auto mt-4" />
           </div>
@@ -1632,7 +1632,7 @@ export default function EducationView({ setView }: EducationViewProps) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
             <div className="lg:col-span-7 bg-white dark:bg-white/[0.04] p-6 sm:p-10 rounded-3xl border border-[#E5E5E5] dark:border-white/10 text-left space-y-8">
               <h3 className="text-xl font-sans font-black uppercase text-[#171717] dark:text-white pb-3 border-b border-[#E5E5E5] dark:border-white/10">
-                THE 4-PHASE LIPID MOBILIZATION PROTOCOL
+                4 Simple Steps to Burn Fat
               </h3>
 
               <div className="space-y-6">

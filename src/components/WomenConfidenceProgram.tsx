@@ -42,6 +42,7 @@ import { resolveExerciseFormInstructions } from "../utils/formInstructions";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
+import { formatDisplayDate } from "../utils/dateFormat";
 
 interface WomenConfidenceProgressState {
   userId: string;
@@ -1712,7 +1713,7 @@ export default function WomenConfidenceProgram() {
                   </span>
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300 text-xs font-mono font-bold">
-                  {resolvedSchedule.weekdayLabel} • {resolvedSchedule.dateKey}
+                  {formatDisplayDate(resolvedSchedule.dateKey)}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#E53935]/15 border border-[#E53935]/30 text-[#C62828] dark:text-[#FF8A80] text-xs font-bold uppercase">
                   {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : currentWorkout.dayType.toUpperCase()}

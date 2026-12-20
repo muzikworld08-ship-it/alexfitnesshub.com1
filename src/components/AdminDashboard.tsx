@@ -5,7 +5,7 @@ import {
   Check, Copy, Link, Cpu, Globe, Activity, ChevronRight, AlertTriangle, Terminal, Settings, CreditCard, RefreshCw,
   Upload, Image as ImageIcon, Video, Search, Filter, Play, RotateCcw, CheckCircle2, Trophy, Layers, Edit3,
   SlidersHorizontal, CheckSquare, Eye, ExternalLink, ShoppingBag, Calendar, FileText, MessageSquareQuote,
-  LayoutDashboard, Menu, X, PanelLeftClose, PanelLeftOpen, Footprints, Timer
+  LayoutDashboard, Menu, X, PanelLeftClose, PanelLeftOpen, Footprints, Timer, Bell
 } from "lucide-react";
 import { TestimonialAdminManager } from "./TestimonialAdminManager";
 import AdminAssetManager from "./AdminAssetManager";
@@ -16,6 +16,7 @@ import { AdminPdfManager } from "./admin/AdminPdfManager";
 import AdminCardioManager from "./admin/AdminCardioManager";
 import AdminProgramManager from "./admin/AdminProgramManager";
 import AdminTimerSettingsPanel from "./admin/AdminTimerSettingsPanel";
+import AdminNotificationsPanel from "./admin/AdminNotificationsPanel";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { doc } from "firebase/firestore";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
@@ -54,7 +55,7 @@ export default function AdminDashboard() {
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
-  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials">("overview");
+  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">("overview");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());
@@ -484,6 +485,7 @@ export default function AdminDashboard() {
     { id: "store" as const, label: "Store & Merch", icon: ShoppingBag },
     { id: "printable-pdfs" as const, label: "Printable PDFs", icon: FileText },
     { id: "testimonials" as const, label: "Reviews & Popups", icon: MessageSquareQuote, badge: "Live Hub" },
+    { id: "notifications" as const, label: "Notifications", icon: Bell, badge: "Push" },
     { id: "paystack" as const, label: "Paystack Gateway", icon: CreditCard, badge: paystackStatus?.isLive ? "Live" : "Active" },
   ];
 
@@ -1736,6 +1738,13 @@ export default function AdminDashboard() {
       {activeAdminTab === "timer-settings" && (
         <div className="max-w-6xl mx-auto animate-fade-in">
           <AdminTimerSettingsPanel />
+        </div>
+      )}
+
+      {/* VIEW: PUSH NOTIFICATIONS & DAILY MESSAGING */}
+      {activeAdminTab === "notifications" && (
+        <div className="max-w-6xl mx-auto animate-fade-in">
+          <AdminNotificationsPanel />
         </div>
       )}
 

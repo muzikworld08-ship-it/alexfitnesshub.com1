@@ -301,9 +301,14 @@ export const WorkoutTimerProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     if (!quickRunning && !guidedRunning) return;
 
+    let lastSecBucket = Math.floor(Date.now() / 1000);
     const id = window.setInterval(() => {
       const now = Date.now();
-      setClockNowMs(now);
+      const secBucket = Math.floor(now / 1000);
+      if (secBucket !== lastSecBucket) {
+        lastSecBucket = secBucket;
+        setClockNowMs(now);
+      }
 
       // 1) Legacy quick rest & stopwatch updates
       if (quickRunning) {

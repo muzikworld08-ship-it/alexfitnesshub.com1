@@ -30,8 +30,10 @@
   --accent-warning: #F4B400;
 
   --overlay-bg: rgba(247, 247, 247, 0.94);
-  --afh-header-h: 3.75rem;
-  --afh-bottom-clearance: 5.75rem;
+  --header-h: 3.75rem;
+  --nav-h: 3.75rem;
+  --afh-header-h: var(--header-h);
+  --afh-bottom-clearance: calc(var(--nav-h) + 1.5rem);
   color-scheme: light;
 }
 
@@ -64,8 +66,10 @@
 
 @media (min-width: 768px) {
   :root {
-    --afh-header-h: 4rem;
-    --afh-bottom-clearance: 5.5rem;
+    --header-h: 4rem;
+    --nav-h: 3.75rem;
+    --afh-header-h: var(--header-h);
+    --afh-bottom-clearance: calc(var(--nav-h) + 1.5rem);
   }
 }
 

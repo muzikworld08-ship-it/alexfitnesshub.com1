@@ -173,13 +173,13 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                         {program.difficulty}
                       </span>
                       {!isPaidMember ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#F4D06F] whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#F4D06F] whitespace-nowrap">
                           <Lock className="w-2.5 h-2.5" />
-                          <span>Members only</span>
+                          <span>Premium</span>
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-md border bg-emerald-500/15 border-emerald-500/35 text-emerald-300 whitespace-nowrap">
-                          Member Access
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full border bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#F4D06F] whitespace-nowrap">
+                          Premium
                         </span>
                       )}
                       {isEnrolled && (

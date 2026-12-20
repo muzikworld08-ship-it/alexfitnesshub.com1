@@ -28,6 +28,7 @@ import { GymPageBackdrop } from "./GymBackgroundStage";
 import ThemeModeSelector from "./ThemeModeSelector";
 import WorkoutReminderCard from "./WorkoutReminderCard";
 import PWAInstallButton from "./PWAInstallButton";
+import NotificationSettingsPanel from "./settings/NotificationSettingsPanel";
 import {
   getNotificationPermission,
   getSavedReminderSchedule,
@@ -1079,8 +1080,26 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         </form>
       </section>
 
+      {/* Push Notifications & Daily Reminders (FCM) */}
+      <NotificationSettingsPanel />
+
       {/* Install App (PWA) */}
       <PWAInstallButton variant="banner" />
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-[#171717] dark:text-white">Install Guide</p>
+          <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
+            Steps for Android Chrome and iPhone Safari
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("afh:open-install-sheet"))}
+          className="shrink-0 min-h-[38px] px-3.5 rounded-xl bg-[#F7F7F7] dark:bg-[#141414] hover:bg-[#EFEFEF] dark:hover:bg-[#242424] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold text-[#171717] dark:text-white cursor-pointer"
+        >
+          Install app
+        </button>
+      </div>
 
       {/* Section 4: Preferences & Data Safety */}
       <section

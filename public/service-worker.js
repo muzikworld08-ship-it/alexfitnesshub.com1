@@ -56,7 +56,12 @@ function shouldBypassCache(request, url) {
   if (/\.(mp4|webm|mov|m4v|m3u8)(\?|$)/i.test(path)) return true;
 
   // Never cache service worker or manifest
-  if (path.endsWith("/service-worker.js") || path.endsWith("/sw.js") || path.endsWith("/manifest.json")) {
+  if (
+    path.endsWith("/service-worker.js") ||
+    path.endsWith("/sw.js") ||
+    path.endsWith("/firebase-messaging-sw.js") ||
+    path.endsWith("/manifest.json")
+  ) {
     return true;
   }
 

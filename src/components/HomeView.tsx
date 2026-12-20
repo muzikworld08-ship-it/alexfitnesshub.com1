@@ -1,13 +1,12 @@
 import React, { useMemo, useState, useEffect, Suspense } from "react";
 import { useApp } from "../context/AppContext";
 import {
-  ArrowRight, Activity, Sparkles, Dumbbell,
-  ChevronRight, ShoppingBag, FileText, Play, Trophy, Lock, X
+  ArrowRight, ChevronRight, ShoppingBag, FileText, Play, Trophy, Download, LogIn, X
 } from "lucide-react";
 import MorningWorkoutBanner from "./MorningWorkoutBanner";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { formatAthleteHandle } from "../utils/username";
-import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
+import { hasPaidAccess } from "../utils/accessControl";
 import Logo from "./Logo";
 import PWAInstallButton from "./PWAInstallButton";
 import type { ProgramProgressItem } from "../types";
@@ -194,100 +193,103 @@ const StatsSummaryRow = React.memo(function StatsSummaryRow({
   );
 });
 
-const QUICK_ACTION_ITEMS = [
-  {
-    title: "Challenges Hub",
-    subtitle: "90-Day & active splits",
-    icon: Trophy,
-    target: "challenges"
-  },
-  {
-    title: "Cardio Center",
-    subtitle: "Run, Walk, Ride GPS",
-    icon: Activity,
-    target: "cardio"
-  },
-  {
-    title: "Workout Library",
-    subtitle: "Muscle & GIF directory",
-    icon: Dumbbell,
-    target: "library"
-  },
-  {
-    title: "AI Coach",
-    subtitle: "Form & meal advice",
-    icon: Sparkles,
-    target: "coach"
-  }
-];
-
-const QuickActionsGrid = React.memo(function QuickActionsGrid({
+const MyProgramsSection = React.memo(function MyProgramsSection({
+  programs,
+  isPrem,
   setView,
 }: {
+  programs: ProgramProgressItem[];
+  isPrem: boolean;
   setView: (v: string) => void;
 }) {
+  const visible = isPrem ? programs.slice(0, 2) : [];
+
   return (
-    <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      {QUICK_ACTION_ITEMS.map((card) => {
-        const IconComp = card.icon;
-        return (
+    <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Trophy className="w-4 h-4 text-[#D4AF37] shrink-0" />
+          <h2 className="text-sm font-bold text-white truncate">My Programs</h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setView("challenges")}
+          className="text-xs font-bold text-[#E53935] hover:text-[#ff605d] flex items-center gap-0.5 shrink-0 cursor-pointer"
+        >
+          <span>See all</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="rounded-xl bg-white/[0.03] border border-dashed border-white/10 p-3.5 flex items-center justify-between gap-3">
+          <p className="text-xs text-neutral-300 leading-snug">
+            {isPrem
+              ? "You haven't joined a program yet."
+              : "Start with the Free Workout or unlock full programs."}
+          </p>
           <button
-            key={card.target}
             type="button"
-            onClick={() => setView(card.target)}
-            className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/60 text-left space-y-2 transition cursor-pointer"
+            onClick={() => setView(isPrem ? "challenges" : "free-workout")}
+            className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-bold text-white cursor-pointer"
           >
-            <span className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/12 text-[#E53935] flex items-center justify-center">
-              <IconComp className="w-4 h-4" />
-            </span>
-            <div>
-              <div className="text-xs font-bold uppercase text-white">
-                {card.title}
-              </div>
-              <div className="text-[11px] text-[#A3A3A3] mt-0.5">
-                {card.subtitle}
-              </div>
-            </div>
+            {isPrem ? "Browse" : "Start Free"}
           </button>
-        );
-      })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {visible.map((prog) => {
+            const pct = Math.min(100, Math.max(0, Math.round(prog.progressPercent || 0)));
+            return (
+              <button
+                key={prog.programId}
+                type="button"
+                onClick={() => setView(prog.viewName || "challenges")}
+                className="p-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 hover:border-[#E53935]/50 text-left space-y-2 transition cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-white line-clamp-1">
+                      {prog.programTitle}
+                    </div>
+                    <div className="text-xs text-neutral-300 mt-0.5">
+                      Day {prog.currentDay || 1}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-white tabular-nums shrink-0">
+                    {pct}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-[#E53935] rounded-full transition-all duration-300"
+                    style={{ width: `${Math.max(4, pct)}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 });
 
 const ResourceShortcutsRow = React.memo(function ResourceShortcutsRow({
   setView,
-  isPrem,
 }: {
   setView: (v: string) => void;
-  isPrem: boolean;
 }) {
   return (
-    <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4">
-      <button
-        type="button"
-        onClick={() => setView(isPrem ? "daily-plan" : "free-workout")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
-      >
-        <div>
-          <div className="text-xs font-bold uppercase text-white">
-            {isPrem ? "My Daily Plan" : "Free Foundation Workout"}
-          </div>
-          <div className="text-[11px] text-[#A3A3A3]">
-            {isPrem ? "Today's personalized drills" : "3 full bodyweight sessions · Free"}
-          </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-[#E53935] shrink-0" />
-      </button>
-
+    <section className="grid grid-cols-2 gap-3 pb-4">
       <button
         type="button"
         onClick={() => setView("store")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
       >
-        <div>
-          <div className="text-xs font-bold uppercase text-white">Official Gear Store</div>
-          <div className="text-[11px] text-[#A3A3A3]">Apparel &amp; pump covers</div>
+        <div className="min-w-0">
+          <div className="text-xs font-bold uppercase text-white truncate">Store</div>
+          <div className="text-xs text-neutral-400 truncate">Gear &amp; apparel</div>
         </div>
         <ShoppingBag className="w-4 h-4 text-[#E53935] shrink-0" />
       </button>
@@ -295,11 +297,11 @@ const ResourceShortcutsRow = React.memo(function ResourceShortcutsRow({
       <button
         type="button"
         onClick={() => setView("printable-pdfs")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-3 text-left cursor-pointer"
+        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#D4AF37]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
       >
-        <div>
-          <div className="text-xs font-bold uppercase text-white">Printable PDFs</div>
-          <div className="text-[11px] text-[#A3A3A3]">Training &amp; meal journals</div>
+        <div className="min-w-0">
+          <div className="text-xs font-bold uppercase text-white truncate">PDF Journal</div>
+          <div className="text-xs text-neutral-400 truncate">Printable logs</div>
         </div>
         <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
       </button>
@@ -457,9 +459,13 @@ function HomeView({ setView }: HomeViewProps) {
           </div>
         )}
 
-        <QuickActionsGrid setView={setView} />
+        <MyProgramsSection
+          programs={activeJoinedPrograms}
+          isPrem={isPrem}
+          setView={setView}
+        />
 
-        <ResourceShortcutsRow setView={setView} isPrem={isPrem} />
+        <ResourceShortcutsRow setView={setView} />
       </div>
     );
   }
@@ -474,12 +480,26 @@ function HomeView({ setView }: HomeViewProps) {
         <LoginVideoBackground />
       </Suspense>
 
-      {/* Top: Centered Logo + ALEXFITNESSHUB (no Menu, no Sign In, no Settings) */}
+      {/* Dark overlay for strong legibility over looping video */}
+      <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/55 via-black/35 to-black/85 pointer-events-none" aria-hidden="true" />
+
+      {/* Top: Centered Logo + small top-right download icon (no menu button) */}
       <header
         className="relative z-10 w-full px-5 flex items-center justify-center shrink-0"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
       >
         <Logo variant="gold" size="sm" showText={true} showSubtext={false} />
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent("afh:open-install-sheet"));
+          }}
+          aria-label="Install app"
+          title="Install app"
+          className="absolute right-4 bottom-0 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center backdrop-blur-md transition active:scale-95 cursor-pointer"
+        >
+          <Download className="w-4 h-4 text-[#F4D06F]" />
+        </button>
       </header>
 
       {/* Center: Headline + GET STARTED Crimson CTA */}
@@ -521,53 +541,51 @@ function HomeView({ setView }: HomeViewProps) {
         </button>
       </div>
 
-      {/* Bottom: Store & PDF Journal Quick-Access Tiles */}
+      {/* Bottom: 3 Large Icon Tiles — Store, PDF Journal, Sign In (>=14px labels) */}
       <div
-        className="relative z-10 w-full max-w-[360px] mx-auto px-5 shrink-0"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
+        className="relative z-10 w-full max-w-md mx-auto px-4 shrink-0"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.15rem)" }}
       >
-        <div className="grid grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-3 gap-3">
           <button
             type="button"
             onClick={() => setView("store")}
-            className="group flex flex-col items-center text-center cursor-pointer active:scale-[0.97] transition-transform focus:outline-none"
+            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
           >
-            <div className="w-[clamp(96px,25vw,136px)] aspect-square rounded-[22px] overflow-hidden border border-[#E53935]/60 group-hover:border-[#E53935] shadow-[0_0_24px_rgba(229,57,53,0.3)] bg-[#0E0E12]">
-              <img
-                src="/images/get-started-store-icon.jpg"
-                alt="ALEXFITNESSHUB Store"
-                decoding="async"
-                className="w-full h-full object-cover"
-                loading="eager"
-              />
-            </div>
-            <span className="mt-2 text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-none">
-              STORE
+            <span className="w-11 h-11 rounded-xl bg-[#E53935]/15 border border-[#E53935]/40 text-[#E53935] flex items-center justify-center">
+              <ShoppingBag className="w-5 h-5" />
             </span>
-            <span className="mt-1 text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-300 leading-none">
-              <span className="text-[#E53935]">ALEXFITNESS</span>HUB
+            <span className="text-[14px] font-bold text-white leading-tight whitespace-nowrap">
+              Store
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setView("printable-pdfs")}
-            className="group flex flex-col items-center text-center cursor-pointer active:scale-[0.97] transition-transform focus:outline-none"
+            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-white/15 hover:border-[#D4AF37]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
           >
-            <div className="w-[clamp(96px,25vw,136px)] aspect-square rounded-[22px] overflow-hidden border border-[#E53935]/60 group-hover:border-[#E53935] shadow-[0_0_24px_rgba(229,57,53,0.3)] bg-[#0E0E12]">
-              <img
-                src="/images/get-started-journal-icon.jpg"
-                alt="ALEXFITNESSHUB PDF Journal"
-                decoding="async"
-                className="w-full h-full object-cover"
-                loading="eager"
-              />
-            </div>
-            <span className="mt-2 text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-none">
-              PDF JOURNAL
+            <span className="w-11 h-11 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F4D06F] flex items-center justify-center">
+              <FileText className="w-5 h-5" />
             </span>
-            <span className="mt-1 text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-300 leading-none">
-              <span className="text-[#E53935]">ALEXFITNESS</span>HUB
+            <span className="text-[14px] font-bold text-white leading-tight whitespace-nowrap">
+              PDF Journal
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAuthSheetMode("signin");
+              setIsAuthSheetOpen(true);
+            }}
+            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
+          >
+            <span className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 text-white flex items-center justify-center">
+              <LogIn className="w-5 h-5" />
+            </span>
+            <span className="text-[14px] font-bold text-white leading-tight whitespace-nowrap">
+              Sign In
             </span>
           </button>
         </div>

@@ -10,6 +10,7 @@ import {
   ClipboardList,
   Compass,
   CreditCard,
+  Download,
   Dumbbell,
   FileText,
   Flame,
@@ -87,7 +88,8 @@ export const VIEW_META: Record<AppView, ViewMetaEntry> = {
   "payment-success": { title: "Payment Confirmed", icon: CheckCircle2, kind: "sheet", showBack: false },
   bmiCalculator: { title: "Body Stats", icon: Calculator, kind: "push", showBack: true },
   "success-stories": { title: "Success Stories", icon: Award, kind: "push", showBack: true },
-  settings: { title: "Settings", icon: Settings, kind: "push", showBack: true }
+  settings: { title: "Settings", icon: Settings, kind: "push", showBack: true },
+  install: { title: "Install App", icon: Download, kind: "push", showBack: true }
 };
 
 export function getViewMeta(view: string): ViewMetaEntry {

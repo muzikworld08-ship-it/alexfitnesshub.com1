@@ -74,6 +74,7 @@ import {
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
 import { registerNutritionRoutes } from "./src/server/nutritionRoutes";
+import { registerNotificationRoutes } from "./src/server/notificationRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
 
 // Load environment variables
@@ -11221,6 +11222,11 @@ registerNutritionRoutes(app, {
   isServerAdminEmail
 });
 
+registerNotificationRoutes(app, {
+  verifyFirebaseIdToken,
+  isServerAdminEmail
+});
+
 // Serve frontend via Vite (development/production fallback configuration)
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
@@ -11264,7 +11270,7 @@ async function startServer() {
         if (lowerPath.endsWith("manifest.json")) {
           res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
         }
-        if (lowerPath.endsWith(".html") || filePath.includes("index.html") || lowerPath.endsWith("sw.js") || lowerPath.endsWith("service-worker.js") || lowerPath.endsWith("manifest.json")) {
+        if (lowerPath.endsWith(".html") || filePath.includes("index.html") || lowerPath.endsWith("sw.js") || lowerPath.endsWith("service-worker.js") || lowerPath.endsWith("firebase-messaging-sw.js") || lowerPath.endsWith("manifest.json")) {
           res.setHeader("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0, s-maxage=0");
           res.setHeader("CDN-Cache-Control", "no-store");
           res.setHeader("Cloudflare-CDN-Cache-Control", "no-store");

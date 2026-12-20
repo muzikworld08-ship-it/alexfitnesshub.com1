@@ -228,10 +228,10 @@ export class SectionErrorBoundary extends React.Component<SectionErrorBoundaryPr
           </div>
           <div className="space-y-1.5">
             <h3 className="text-base sm:text-lg font-black text-[#171717] dark:text-white tracking-tight">
-              {this.props.fallbackTitle || "Workout Temporarily Unavailable"}
+              {this.props.fallbackTitle || "Something went wrong"}
             </h3>
             <p className="text-xs sm:text-sm text-[#555555] dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
-              Workout temporarily unavailable. Your progress is safe. Please try again.
+              This section couldn&apos;t load right now. Your progress is safe. Please try again.
             </p>
           </div>
 
@@ -242,7 +242,7 @@ export class SectionErrorBoundary extends React.Component<SectionErrorBoundaryPr
               className="min-h-[44px] px-4 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <InlineRotateIcon className="w-3.5 h-3.5" />
-              <span>Reload Routine</span>
+              <span>Retry</span>
             </button>
             <button
               type="button"

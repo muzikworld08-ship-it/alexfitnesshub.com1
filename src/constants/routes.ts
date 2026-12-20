@@ -49,7 +49,8 @@ export type AppView =
   | "settings"
   | "cardio"
   | "profile"
-  | "free-workout";
+  | "free-workout"
+  | "install";
 
 /**
  * 1:1 Canonical View -> Path mapping
@@ -101,7 +102,8 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   "success-stories": "/success-stories",
   settings: "/settings",
   cardio: "/cardio",
-  profile: "/profile"
+  profile: "/profile",
+  install: "/install"
 };
 
 /**
@@ -216,7 +218,8 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/preferences": "settings",
   "/cardio": "cardio",
   "/profile": "profile",
-  "/account": "profile"
+  "/account": "profile",
+  "/install": "install"
 };
 
 /**

@@ -783,71 +783,84 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         )}
 
         {/* =================================================================
-            MAIN CARDIO HOME — 3 STACKED SPORT CARDS + MORE SPORTS + ACTIVITIES
+            MAIN CARDIO HOME — 3 ICON TILES (RUN/WALK/RIDE) + SINGLE START
            ================================================================= */}
         {activeSection === "main" && (
           <div className="space-y-4">
-            {/* 3 Full-Width Stacked Sport Cards */}
-            <div className="space-y-3">
-              {PRIMARY_SPORT_CARDS.map((card) => {
-                const Icon = getActivityIcon(card.id);
-                const sportWeekStats = weeklySummary.byCategory[card.id];
-                return (
-                  <div
-                    key={card.id}
-                    className="rounded-2xl bg-[#111116] border border-white/10 p-4 space-y-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-11 h-11 rounded-2xl bg-[#E10600]/15 border border-[#E10600]/35 flex items-center justify-center text-[#E10600] shrink-0">
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <h2 className="text-[24px] font-bold leading-tight text-white">
-                            {card.title}
-                          </h2>
-                          <p className="text-xs text-neutral-400 truncate">
-                            {sportWeekStats
-                              ? `${sportWeekStats.distanceKm.toFixed(1)} km this week · ${sportWeekStats.sessions} session${sportWeekStats.sessions === 1 ? "" : "s"}`
-                              : card.subtitle}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHistoryFilter(card.id);
-                          setActiveSection("history");
-                        }}
-                        aria-label={`View ${card.title} stats and history`}
-                        className="w-10 h-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-neutral-300 cursor-pointer shrink-0"
-                      >
-                        <ChevronRight className="w-5 h-5" />
-                      </button>
-                    </div>
-
+            {/* Compact Sport Selector Card */}
+            <section className="rounded-2xl bg-[#111116] border border-white/10 p-4 space-y-3.5">
+              <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Choose cardio activity">
+                {PRIMARY_SPORT_CARDS.map((card) => {
+                  const Icon = getActivityIcon(card.id);
+                  const sportWeekStats = weeklySummary.byCategory[card.id];
+                  const isSelected = selectedActivityType === card.id;
+                  return (
                     <button
+                      key={card.id}
                       type="button"
-                      onClick={() => void handleStartNewSession(card.id)}
-                      className="w-full min-h-[48px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-transform active:scale-[0.99] cursor-pointer"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setSelectedActivityType(card.id)}
+                      className={`min-h-[96px] p-3 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer active:scale-[0.98] ${
+                        isSelected
+                          ? "bg-[#E10600]/15 border-[#E10600] text-white"
+                          : "bg-white/[0.04] border-white/10 text-neutral-300 hover:border-white/25"
+                      }`}
                     >
-                      <Play className="w-4 h-4 fill-white" />
-                      <span>Start</span>
+                      <span
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
+                          isSelected
+                            ? "bg-[#E10600] border-[#E10600] text-white"
+                            : "bg-white/[0.06] border-white/10 text-[#E10600]"
+                        }`}
+                      >
+                        <Icon className="w-5 h-5" />
+                      </span>
+                      <span className="text-sm font-bold leading-tight text-white">
+                        {card.title}
+                      </span>
+                      <span className="text-[11px] font-mono text-neutral-300 leading-none tabular-nums">
+                        {sportWeekStats ? `${sportWeekStats.distanceKm.toFixed(1)} km` : "0.0 km"}
+                      </span>
                     </button>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
 
-              {/* Crimson Outline Pill: More sports */}
               <button
                 type="button"
-                onClick={() => setMoreSportsOpen(true)}
-                className="w-full min-h-[46px] rounded-full border border-[#E10600] text-[#E10600] hover:bg-[#E10600]/10 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={() => void handleStartNewSession(selectedActivityType)}
+                className="w-full min-h-[50px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-transform active:scale-[0.99] cursor-pointer"
               >
-                <span>More sports</span>
+                <Play className="w-4 h-4 fill-white" />
+                <span>
+                  Start{" "}
+                  {PRIMARY_SPORT_CARDS.find((c) => c.id === selectedActivityType)?.title || "Cardio"}
+                </span>
               </button>
-            </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMoreSportsOpen(true)}
+                  className="flex-1 min-h-[42px] rounded-full border border-[#E10600]/80 text-[#E10600] hover:bg-[#E10600]/10 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <span>More sports</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryFilter(selectedActivityType);
+                    setActiveSection("history");
+                  }}
+                  aria-label="View selected sport history"
+                  className="min-h-[42px] px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-neutral-200 flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Stats</span>
+                </button>
+              </div>
+            </section>
 
             {/* Your Activities + View History */}
             <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">

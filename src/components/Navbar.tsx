@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useApp, isEmailAdmin, checkIsUserPremium } from "../context/AppContext";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import {
-  Menu, X, Shield, Lock, ChevronLeft, Calendar,
+  LayoutGrid, X, Shield, Lock, ChevronLeft, Calendar,
   Sparkles, BookOpen, Activity, Heart, Users, Video,
   BarChart3, Calculator, Crown, Star, Dumbbell,
   ShoppingBag, FileText, Repeat, Settings, Search, Footprints,
@@ -21,6 +21,12 @@ import { getSavedReminderSchedule, formatTime12Hour, REMINDER_SCHEDULE_EVENT } f
 import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { formatAthleteHandle } from "../utils/username";
 import { OFFICIAL_GYM_BG_URL, OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL } from "../constants/branding";
+import {
+  loadNotificationHistory,
+  markNotificationRead,
+  NotificationHistoryItem
+} from "../services/fcmNotificationService";
+import { resolveViewFromPath } from "../constants/routes";
 
 interface NavbarProps {
   currentView: string;
@@ -65,7 +71,7 @@ interface ReminderTaskItem {
 }
 
 const DEFAULT_DAILY_REMINDER_TASKS: ReminderTaskItem[] = [
-  { id: "task-workout", text: "Complete your biomechanical training drill", done: false, category: "Workout" },
+  { id: "task-workout", text: "Complete today's workout session", done: false, category: "Workout" },
   { id: "task-hydration", text: "Hydrate: Log at least 3.0L of pure water", done: false, category: "Hydration" },
   { id: "task-protein", text: "Log meal macros: Aim for 1.8g of protein per kg", done: false, category: "Nutrition" },
   { id: "task-weight", text: "Register morning weight in telemetry logs", done: false, category: "Tracking" },
@@ -99,6 +105,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   const [scheduleTimeLabel, setScheduleTimeLabel] = useState<string>(() =>
     formatTime12Hour(getSavedReminderSchedule().scheduledTime)
   );
+  const [inboxItems, setInboxItems] = useState<NotificationHistoryItem[]>([]);
 
   const isPremium = checkIsUserPremium(user);
   const isAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
@@ -189,8 +196,23 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     });
   };
 
+  useEffect(() => {
+    if (!user?.uid) {
+      setInboxItems([]);
+      return;
+    }
+    let active = true;
+    loadNotificationHistory(user.uid, 20).then((items) => {
+      if (active) setInboxItems(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid, isRemindersOpen]);
+
+  const unreadInboxCount = inboxItems.filter((item) => !item.read && !item.readAt).length;
   const pendingRemindersCount =
-    reminderTasks.filter((t) => !t.done).length + (scheduledCount > 0 ? 1 : 0);
+    unreadInboxCount + reminderTasks.filter((t) => !t.done).length + (scheduledCount > 0 ? 1 : 0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -258,7 +280,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     // 1. Workout Library & Programs
     { id: "free-workout", label: "Free Foundation Workout", desc: "3 full bodyweight sessions included free", icon: Dumbbell, category: "workout-library", isHighlight: true },
     { id: "challenges", label: "Challenges Hub", desc: "90-Day Immortal, 180-Day Home & active challenges", icon: Trophy, category: "workout-library", isHighlight: true },
-    { id: "library", label: "Workout Library & Drills", desc: "Full exercise directory with kinetic specs", icon: Activity, category: "workout-library" },
+    { id: "library", label: "Workout Library & Drills", desc: "Full exercise directory with form guides", icon: Activity, category: "workout-library" },
     { id: "lifestyle-academy", label: "Programs & Academy", desc: "Structured fitness courses, posture & daily habits", icon: BookOpen, category: "workout-library" },
     { id: "workout-videos", label: "Exercise Video Vault", desc: "HD form demonstrations & workouts", icon: Video, category: "workout-library" },
     { id: "saved-exercises", label: "Saved Exercises", desc: "Your bookmarked drills and movements", icon: Bookmark, category: "workout-library" },
@@ -343,7 +365,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
       cardio: "Cardio GPS",
       "daily-plan": "Daily Plan",
       nutrition: "Nutrition",
-      coach: "AI Coach",
+      coach: "Coach",
       home: "Home",
       education: "Education",
       community: "Community",
@@ -396,34 +418,28 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
 
   return (
     <>
-      {/* Unified Sticky Top Horizontal Navigation Header (compact 60px, safe-area aware, zero clipping on 360px) */}
+      {/* Unified Solid Dark Sticky Top Header (safe-area aware, zero overlaps down to 320px) */}
       <header
-        className={`fixed top-0 left-0 right-0 z-40 flex items-center w-full max-w-full transition-colors ${
+        className={`fixed top-0 left-0 right-0 z-30 flex items-center w-full max-w-full transition-colors ${
           isPublicWelcomeHeader
-            ? "bg-transparent dark:bg-transparent backdrop-blur-[2px] border-b border-transparent"
-            : isDarkForcedHeader
-              ? "bg-[#050505]/95 backdrop-blur-xl border-b border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.65)] text-white"
-              : "bg-white/95 dark:bg-[#050505]/92 backdrop-blur-xl border-b border-[#E5E5E5] dark:border-white/10 shadow-sm dark:shadow-[0_4px_24px_rgba(0,0,0,0.45)]"
+            ? "bg-transparent border-b border-transparent text-white"
+            : "bg-[#08080B] border-b border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.55)] text-white"
         }`}
         style={{
           paddingTop: "env(safe-area-inset-top, 0px)",
-          height: "calc(var(--afh-header-h, 3.75rem) + env(safe-area-inset-top, 0px))"
+          height: "calc(var(--header-h, 3.75rem) + env(safe-area-inset-top, 0px))"
         }}
       >
-        <div className="max-w-[1400px] mx-auto w-full px-3 sm:px-6 flex items-center justify-between h-[60px] md:h-16 gap-2 min-w-0">
-          {/* Far Left: Round 40px Back Button (every page except public welcome) + Logo & Wordmark */}
-          <div className="flex items-center gap-2 min-w-0 shrink">
+        <div className="max-w-[1400px] mx-auto w-full px-2.5 sm:px-6 flex items-center justify-between h-[var(--header-h,3.75rem)] gap-1.5 min-w-0">
+          {/* Far Left: Back Button + Gold AF Logo Mark */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
             {!isPublicWelcomeHeader && (
               <button
                 type="button"
                 onClick={() => (onBack ? onBack() : triggerAppBack())}
                 aria-label="Go back"
                 title="Back"
-                className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 shadow-2xs border ${
-                  isDarkForcedHeader
-                    ? "bg-white/[0.08] hover:bg-white/[0.16] border-white/15 text-white"
-                    : "bg-[#F7F7F7] dark:bg-white/[0.08] hover:bg-[#EFEFEF] dark:hover:bg-white/[0.14] border-[#E5E5E5] dark:border-white/15 text-[#171717] dark:text-white"
-                }`}
+                className="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -438,9 +454,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               aria-label="AlexFitnessHub Home View"
             >
               <Logo
-                variant={isPublicWelcomeHeader || isDarkForcedHeader ? "gold" : "auto"}
+                variant="gold"
                 size="sm"
-                showText={isPublicWelcomeHeader}
+                showText={false}
                 showSubtext={false}
                 hideTextOnMobile={true}
               />
@@ -448,140 +464,103 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
           </div>
 
           {/* Right Control Bar — state-dependent */}
-          {!isCleanStoreOrPdfHeader && (
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              {isPublicWelcomeHeader ? (
-              <button
-                id="top-welcome-settings-button"
-                type="button"
-                onClick={() => setIsMenuOpen(true)}
-                aria-label="Open Menu & Settings"
-                title="Open Menu & Settings"
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/85 dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 border border-[#E5E5E5] dark:border-white/15 backdrop-blur-md flex items-center justify-center text-[#171717] dark:text-white transition-all cursor-pointer shrink-0 shadow-sm"
-              >
-                <Settings className="w-5 h-5" />
-              </button>
-            ) : !user ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleCustomNav("login")}
-                  className="afh-btn-red-glow text-white text-[11px] sm:text-xs font-bold uppercase tracking-wider px-2.5 sm:px-4 h-10 min-h-[40px] rounded-full transition-all duration-150 cursor-pointer flex items-center gap-1 shrink-0"
-                >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Sign In</span>
-                </button>
-                <button
-                  id="top-hamburger-menu-button"
-                  type="button"
-                  onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  className={`px-2.5 sm:px-3.5 h-10 min-h-[40px] rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center gap-1.5 shrink-0 shadow-sm ${
-                    isMenuOpen
-                      ? "bg-[#E53935] text-white border-[#E53935] shadow-md ring-2 ring-[#E53935]/40"
-                      : isDarkForcedHeader
-                        ? "bg-white/[0.06] hover:bg-white/[0.12] text-white border-white/15"
-                        : "bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EFEFEF] dark:hover:bg-white/[0.1] text-[#171717] dark:text-white border-[#E5E5E5] dark:border-white/12"
-                  }`}
-                  aria-label="Toggle Navigation Hamburger Drawer Menu"
-                  title="Open Navigation Menu"
-                >
-                  {isMenuOpen ? (
-                    <X className="w-4 h-4 stroke-[2.5]" />
-                  ) : (
-                    <>
-                      <Menu className="w-4 h-4 stroke-[2.5] text-[#D4AF37]" />
-                      <span className={`text-[11px] font-black uppercase tracking-wider ${isDarkForcedHeader ? "text-white" : "text-[#171717] dark:text-white"}`}>
-                        MENU
-                      </span>
-                    </>
-                  )}
-                </button>
-              </>
-            ) : (
-              <>
-                {/* Notification Bell with Red Count Badge */}
-                <button
-                  type="button"
-                  onClick={() => setIsRemindersOpen(true)}
-                  aria-label="Open Today's Reminders"
-                  title="Today's Reminders"
-                  className={`relative w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                    isDarkForcedHeader
-                      ? "bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white"
-                      : "bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EFEFEF] dark:hover:bg-white/[0.1] border-[#E5E5E5] dark:border-white/12 text-[#171717] dark:text-white"
-                  }`}
-                >
-                  <Bell className="w-4 h-4" />
-                  {pendingRemindersCount > 0 && (
-                    <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#E53935] text-white text-[9px] font-black leading-none tabular-nums flex items-center justify-center shadow-[0_0_6px_rgba(229,57,53,0.65)]">
-                      {pendingRemindersCount > 9 ? "9+" : pendingRemindersCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* Header Profile Chip (Avatar + @username, picture-only under 360px) */}
-                <button
-                  id="header-profile-chip"
-                  type="button"
-                  onClick={() => handleCustomNav("profile")}
-                  aria-label="Open Athlete Profile"
-                  title={user.username ? `@${user.username}` : user.displayName || "Profile"}
-                  className={`h-10 min-h-[40px] px-1.5 sm:pr-2.5 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer shrink-0 min-w-[40px] max-w-[140px] ${
-                    currentView === "profile"
-                      ? "bg-[#E53935]/15 border-[#E53935] text-[#E53935] dark:text-white"
-                      : isDarkForcedHeader
-                        ? "bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white"
-                        : "bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EFEFEF] dark:hover:bg-white/[0.1] border-[#E5E5E5] dark:border-white/12 text-[#171717] dark:text-white"
-                  }`}
-                >
-                  {user.photoURL && user.photoURL.trim() !== "" ? (
-                    <img
-                      src={user.photoURL}
-                      alt={user.username ? `@${user.username}` : user.displayName || "Athlete"}
-                      referrerPolicy="no-referrer"
-                      className="w-7 h-7 rounded-full object-cover border border-[#E53935]/70 shrink-0"
-                    />
-                  ) : (
-                    <span className="w-7 h-7 rounded-full bg-[#E53935] text-white text-[11px] font-black uppercase flex items-center justify-center shrink-0">
-                      {(user.username || user.displayName || user.email || "A").replace(/^@+/, "").charAt(0).toUpperCase() || "A"}
-                    </span>
-                  )}
-                  <span className="hidden sm:inline truncate max-w-[90px] text-[11px] font-bold tracking-tight">
-                    {user.username ? `@${user.username}` : (user.displayName || user.email?.split("@")[0] || "Profile")}
-                  </span>
-                </button>
-
-                {/* Compact MENU Button */}
-                <button
-                  id="top-hamburger-menu-button"
-                  type="button"
-                  onClick={() => setIsMenuOpen(!isMenuOpen)}
-                  className={`px-2.5 sm:px-3.5 h-10 min-h-[40px] rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center gap-1.5 shrink-0 shadow-sm ${
-                    isMenuOpen
-                      ? "bg-[#E53935] text-white border-[#E53935] shadow-md ring-2 ring-[#E53935]/40"
-                      : isDarkForcedHeader
-                        ? "bg-white/[0.06] hover:bg-white/[0.12] text-white border-white/15"
-                        : "bg-[#F7F7F7] dark:bg-white/[0.06] hover:bg-[#EFEFEF] dark:hover:bg-white/[0.1] text-[#171717] dark:text-white border-[#E5E5E5] dark:border-white/12"
-                  }`}
-                  aria-label="Toggle Navigation Hamburger Drawer Menu"
-                  title="Open Navigation Menu"
-                >
-                  {isMenuOpen ? (
-                    <>
+          {!isCleanStoreOrPdfHeader && !isPublicWelcomeHeader && (
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {!user ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleCustomNav("login")}
+                    className="afh-btn-red-glow text-white text-[11px] font-bold uppercase tracking-wider px-3 h-9 sm:h-10 rounded-full transition-all duration-150 cursor-pointer flex items-center gap-1 shrink-0"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Sign In</span>
+                  </button>
+                  <button
+                    id="top-hamburger-menu-button"
+                    type="button"
+                    onClick={() => setIsMenuOpen(!isMenuOpen)}
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0 ${
+                      isMenuOpen
+                        ? "bg-[#E53935] text-white border-[#E53935]"
+                        : "bg-white/[0.08] hover:bg-white/[0.14] text-white border-white/15"
+                    }`}
+                    aria-label="Open Menu"
+                    title="Menu"
+                  >
+                    {isMenuOpen ? (
                       <X className="w-4 h-4 stroke-[2.5]" />
-                      <span className="text-[11px] font-black uppercase tracking-wider">CLOSE</span>
-                    </>
-                  ) : (
-                    <>
-                      <Menu className="w-4 h-4 stroke-[2.5] text-[#D4AF37]" />
-                      <span className={`text-[11px] font-black uppercase tracking-wider ${isDarkForcedHeader ? "text-white" : "text-[#171717] dark:text-white"}`}>
-                        MENU
+                    ) : (
+                      <LayoutGrid className="w-4 h-4 text-[#D4AF37]" />
+                    )}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {/* Notification Bell */}
+                  <button
+                    type="button"
+                    onClick={() => setIsRemindersOpen(true)}
+                    aria-label="Open Today's Reminders"
+                    title="Notifications"
+                    className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.14] text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
+                  >
+                    <Bell className="w-4 h-4" />
+                    {pendingRemindersCount > 0 && (
+                      <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#E53935] text-white text-[9px] font-black leading-none tabular-nums flex items-center justify-center">
+                        {pendingRemindersCount > 9 ? "9+" : pendingRemindersCount}
                       </span>
-                    </>
-                  )}
-                </button>
-              </>
-            )}
+                    )}
+                  </button>
+
+                  {/* Avatar Icon (clean circle, fits 320px comfortably) */}
+                  <button
+                    id="header-profile-chip"
+                    type="button"
+                    onClick={() => handleCustomNav("profile")}
+                    aria-label="Open Athlete Profile"
+                    title={user.username ? `@${user.username}` : user.displayName || "Profile"}
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 overflow-hidden ${
+                      currentView === "profile"
+                        ? "border-[#E53935] ring-2 ring-[#E53935]/40"
+                        : "border-white/20 hover:border-white/40 bg-white/[0.08]"
+                    }`}
+                  >
+                    {user.photoURL && user.photoURL.trim() !== "" ? (
+                      <img
+                        src={user.photoURL}
+                        alt={user.username ? `@${user.username}` : user.displayName || "Athlete"}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="w-full h-full bg-[#E53935] text-white text-xs font-black uppercase flex items-center justify-center">
+                        {(user.username || user.displayName || user.email || "A").replace(/^@+/, "").charAt(0).toUpperCase() || "A"}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Grid Menu Icon (no MENU text) */}
+                  <button
+                    id="top-hamburger-menu-button"
+                    type="button"
+                    onClick={() => setIsMenuOpen(!isMenuOpen)}
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0 ${
+                      isMenuOpen
+                        ? "bg-[#E53935] text-white border-[#E53935]"
+                        : "bg-white/[0.08] hover:bg-white/[0.14] text-white border-white/15"
+                    }`}
+                    aria-label={isMenuOpen ? "Close Menu" : "Open Menu"}
+                    title={isMenuOpen ? "Close" : "Menu"}
+                  >
+                    {isMenuOpen ? (
+                      <X className="w-4 h-4 stroke-[2.5]" />
+                    ) : (
+                      <LayoutGrid className="w-4 h-4 text-[#D4AF37]" />
+                    )}
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -635,6 +614,61 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               </div>
 
               <div className="p-4 max-h-[60dvh] overflow-y-auto space-y-2.5">
+                {inboxItems.length > 0 && (
+                  <div className="space-y-2 pb-2 mb-2 border-b border-[#E5E5E5] dark:border-white/10">
+                    <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
+                      Messages ({unreadInboxCount} unread)
+                    </p>
+                    {inboxItems.slice(0, 6).map((msg) => {
+                      const isUnread = !msg.read && !msg.readAt;
+                      return (
+                        <button
+                          key={msg.id}
+                          type="button"
+                          onClick={() => {
+                            if (isUnread) {
+                              setInboxItems((prev) =>
+                                prev.map((item) =>
+                                  item.id === msg.id ? { ...item, read: true, readAt: new Date().toISOString() } : item
+                                )
+                              );
+                              void markNotificationRead(msg.id);
+                            }
+                            if (msg.url) {
+                              try {
+                                const parsed = new URL(msg.url, window.location.origin);
+                                const viewParam = parsed.searchParams.get("view");
+                                handleCustomNav(viewParam || resolveViewFromPath(parsed.pathname));
+                              } catch {
+                                handleCustomNav("home");
+                              }
+                            }
+                          }}
+                          className={`w-full p-3 rounded-2xl border text-left flex items-start gap-2.5 transition cursor-pointer ${
+                            isUnread
+                              ? "bg-[#E53935]/10 border-[#E53935]/40"
+                              : "bg-[#F7F7F7] dark:bg-white/[0.04] border-[#E5E5E5] dark:border-white/10"
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                              isUnread ? "bg-[#E53935]" : "bg-transparent"
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-[#171717] dark:text-white truncate">
+                              {msg.title}
+                            </p>
+                            <p className="text-xs text-[#666666] dark:text-neutral-300 mt-0.5 line-clamp-2">
+                              {msg.body}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {reminderTasks.map((task) => (
                   <button
                     key={task.id}
@@ -766,27 +800,27 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                           priority={true}
                           loading="eager"
                           fetchPriority="high"
-                          width={72}
-                          height={72}
-                          className="w-9 h-9 rounded-full object-cover border-2 border-[#E53935] shrink-0"
+                          width={96}
+                          height={96}
+                          className="w-12 h-12 rounded-full object-cover border-2 border-[#E53935] shrink-0"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-[#E53935] text-white flex items-center justify-center font-black text-xs uppercase shrink-0">
+                        <div className="w-12 h-12 rounded-full bg-[#E53935] text-white flex items-center justify-center font-black text-base uppercase shrink-0">
                           {(user.username || user.displayName || user.email || "A").replace(/^@+/, "")[0] || "A"}
                         </div>
                       )}
                       <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-white truncate">
+                        <h4 className="text-sm font-bold text-white truncate">
                           {formatAthleteHandle(user, "Athlete")}
                         </h4>
-                        <div className="mt-0.5">
-                          {isPremium ? (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase tracking-wider text-[#F4D06F] bg-[#D4AF37]/15 px-1.5 py-0.5 rounded border border-[#D4AF37]/40">
-                              <Crown className="w-2.5 h-2.5 text-[#D4AF37]" /> PREMIUM ATHLETE
+                        <div className="mt-1">
+                          {hasPaidAccess(user) ? (
+                            <span className="inline-flex items-center gap-1 h-[24px] px-2.5 text-[11px] font-bold leading-none whitespace-nowrap text-[#F4D06F] bg-[#D4AF37]/15 rounded-full border border-[#D4AF37]/40">
+                              <Crown className="w-3 h-3 text-[#D4AF37]" /> Premium
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-mono font-black uppercase tracking-wider text-neutral-300 bg-white/[0.06] px-1.5 py-0.5 rounded border border-white/12">
-                              Free Tier Athlete
+                            <span className="inline-flex items-center h-[24px] px-2.5 text-[11px] font-semibold leading-none whitespace-nowrap text-neutral-300 bg-white/[0.06] rounded-full border border-white/12">
+                              Free
                             </span>
                           )}
                         </div>
@@ -875,10 +909,10 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                   )
                 ) : (
                   <>
-                    {/* Top Rounded Quick Dock (5 quick tiles) */}
+                    {/* Top 3-Column Quick Icon Grid (first visible without scroll) */}
                     <div
-                      aria-label="Quick navigation dock"
-                      className="grid grid-cols-5 gap-1.5 rounded-2xl p-2 bg-white/[0.06] border border-white/12 backdrop-blur-md"
+                      aria-label="Quick navigation grid"
+                      className="grid grid-cols-3 gap-2"
                     >
                       {QUICK_DOCK_ITEMS.map((dockItem) => {
                         const DockIcon = dockItem.icon;
@@ -888,16 +922,22 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                             key={dockItem.id}
                             type="button"
                             onClick={() => handleCustomNav(dockItem.id)}
-                            className={`min-h-[58px] rounded-xl flex flex-col items-center justify-center gap-1 p-1.5 text-center transition-all active:scale-95 cursor-pointer border ${
+                            className={`min-h-[72px] rounded-2xl flex flex-col items-center justify-center gap-1.5 p-2 text-center transition-all active:scale-95 cursor-pointer border ${
                               isActive
                                 ? "bg-[#E53935]/20 border-[#E53935] text-white shadow-[0_0_12px_rgba(229,57,53,0.3)]"
-                                : "bg-black/30 hover:bg-white/[0.08] border-transparent hover:border-white/15 text-neutral-200"
+                                : "bg-white/[0.06] hover:bg-white/[0.1] border-white/12 text-neutral-100"
                             }`}
                           >
-                            <DockIcon
-                              className={`w-4 h-4 ${isActive ? "text-[#E53935]" : "text-white"}`}
-                            />
-                            <span className="text-[10px] font-bold leading-tight whitespace-nowrap text-white">
+                            <span
+                              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                                isActive
+                                  ? "bg-[#E53935] border-[#E53935] text-white"
+                                  : "bg-black/45 border-white/12 text-[#E53935]"
+                              }`}
+                            >
+                              <DockIcon className="w-4 h-4" />
+                            </span>
+                            <span className="text-[11px] font-bold leading-tight whitespace-nowrap text-white">
                               {dockItem.label}
                             </span>
                           </button>
@@ -927,18 +967,27 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               </div>
 
               {/* In-App Mobile PWA Install Prompt */}
-              {!isInstalled && (isInstallable || isIOS) && (
+              {!isInstalled && (
                 <div className="relative z-10 px-4 py-2.5 border-t border-white/10 bg-black/55 backdrop-blur-md">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <img src="/icons/icon-192.png" alt="AFH" className="w-8 h-8 rounded-lg shadow-2xs" />
-                      <div>
-                        <span className="text-[11px] font-black uppercase text-white block leading-tight">Install AFH App</span>
-                        <span className="text-[10px] text-neutral-400 block leading-tight">Instant 1-tap home screen access</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent("afh:open-install-sheet"));
+                    }}
+                    className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img src="/icons/icon-192.png" alt="AFH" className="w-8 h-8 rounded-lg shadow-2xs shrink-0" />
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-black uppercase text-white block leading-tight truncate">Install app</span>
+                        <span className="text-[10px] text-neutral-400 block leading-tight truncate">1-tap Home Screen access</span>
                       </div>
                     </div>
-                    <PWAInstallButton variant="compact" />
-                  </div>
+                    <span className="shrink-0 min-h-[34px] px-3 rounded-lg bg-[#E53935] hover:bg-[#c62828] text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-center">
+                      Install
+                    </span>
+                  </button>
                 </div>
               )}
 

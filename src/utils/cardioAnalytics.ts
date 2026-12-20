@@ -251,9 +251,18 @@ export function pushSmoothedElevationSample(
   return Math.round(state.totalGainM);
 }
 
+export const GPS_LOCK_ACCURACY_M = 25;
+export const GPS_START_ANYWAY_MAX_ACCURACY_M = 50;
+export const GPS_LOCK_TIMEOUT_SEC = 30;
+export const GPS_STALE_FIX_MAX_AGE_MS = 10000;
+export const GPS_APPROX_WARN_ACCURACY_M = 200;
+export const GPS_APPROX_WARN_DELAY_SEC = 15;
+export const GPS_MAX_GAP_FOR_DISTANCE_MS = 30000;
+export const GPS_SIGNAL_LOST_MS = 15000;
+
 /**
  * Filters low-accuracy fixes (> 30m), stationary jitter (< 3m unless speed > 1 m/s),
- * and unrealistic teleport spikes.
+ * >30s GPS gap jumps, and unrealistic teleport spikes.
  */
 export function evaluateGpsStep(
   prevPoint: GpsRoutePoint | null,
@@ -265,9 +274,18 @@ export function evaluateGpsStep(
   deltaMeters: number;
   instantSpeedKmh: number;
   isMoving: boolean;
+  gapSkipped?: boolean;
 } {
   const maxAccuracyM = options?.maxAccuracyM ?? 30;
-  if (typeof candidate.accuracy === "number" && candidate.accuracy > maxAccuracyM) {
+  if (
+    !Number.isFinite(candidate.lat) ||
+    !Number.isFinite(candidate.lng) ||
+    Math.abs(candidate.lat) > 90 ||
+    Math.abs(candidate.lng) > 180
+  ) {
+    return { accepted: false, deltaMeters: 0, instantSpeedKmh: 0, isMoving: false };
+  }
+  if (typeof candidate.accuracy === "number" && (!Number.isFinite(candidate.accuracy) || candidate.accuracy > maxAccuracyM)) {
     return { accepted: false, deltaMeters: 0, instantSpeedKmh: 0, isMoving: false };
   }
 
@@ -284,7 +302,23 @@ export function evaluateGpsStep(
     };
   }
 
-  const dtSec = Math.max(0.5, (candidate.timestamp - prevPoint.timestamp) / 1000);
+  const rawDtMs = candidate.timestamp - prevPoint.timestamp;
+  if (rawDtMs > GPS_MAX_GAP_FOR_DISTANCE_MS) {
+    // Do not draw a straight-line distance jump across a GPS dropout > 30s
+    const rawSpeedKmh =
+      typeof candidate.speed === "number" && Number.isFinite(candidate.speed) && candidate.speed >= 0
+        ? candidate.speed * 3.6
+        : 0;
+    return {
+      accepted: true,
+      deltaMeters: 0,
+      instantSpeedKmh: Number(rawSpeedKmh.toFixed(1)),
+      isMoving: rawSpeedKmh > 1.8,
+      gapSkipped: true
+    };
+  }
+
+  const dtSec = Math.max(0.5, rawDtMs / 1000);
   const distM = haversineDistanceMeters(
     prevPoint.lat,
     prevPoint.lng,
@@ -342,8 +376,14 @@ export function computeRouteDistanceAndElevation(points: GpsRoutePoint[]): {
     const curr = points[i];
     if (curr.paused) continue;
 
+    const rawDtMs = curr.timestamp - prev.timestamp;
+    if (rawDtMs > GPS_MAX_GAP_FOR_DISTANCE_MS) {
+      pushSmoothedElevationSample(elevState, curr.alt);
+      continue;
+    }
+
     const d = haversineDistanceMeters(prev.lat, prev.lng, curr.lat, curr.lng);
-    const dt = Math.max(0.5, (curr.timestamp - prev.timestamp) / 1000);
+    const dt = Math.max(0.5, rawDtMs / 1000);
     const kmh = (d / dt) * 3.6;
 
     if (kmh <= 95) {
