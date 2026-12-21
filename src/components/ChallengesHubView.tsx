@@ -1,15 +1,14 @@
 import React, { useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronRight, Lock, RefreshCw, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronRight, Lock, RefreshCw, Sparkles, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
-import type { ProgramCatalogEntry } from "../constants/programCatalog";
+import { FREE_FOUNDATION_PROGRAM, type ProgramCatalogEntry } from "../constants/programCatalog";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ChallengeListSkeleton } from "./SkeletonLoader";
 import { safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import PremiumPaywall from "./PremiumPaywall";
-import { triggerAppBack } from "../utils/backNavigation";
 
 export interface ChallengesHubViewProps {
   setView?: (view: string) => void;
@@ -20,6 +19,7 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
   const navigate = propSetView || contextSetView;
   const { programs, loading, error, retry } = useProgramCatalog(false);
   const isPaidMember = hasPaidAccess(user);
+  const [lockedProgramTitle, setLockedProgramTitle] = useState<string | null>(null);
   const bannerStorageKey = `afh_prem_challenges_unlocked_${user?.uid || "user"}`;
   const [bannerDismissed, setBannerDismissed] = useState<boolean>(() => {
     try {
@@ -29,30 +29,30 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
     }
   });
 
-  if (!isPaidMember) {
-    return (
-      <PremiumPaywall
-        title="Unlock All Challenges & Programs"
-        subtitle="Upgrade to Premium to unlock every multi-month challenge, workout library drill, and personalized daily training plan."
-        badge="Premium Training Access"
-        benefits={[
-          "Immortal 90-Day, 180-Day Home & Belly Fat Shred challenges",
-          "Women Confidence, Hybrid Warrior 180 & Lifestyle Academy",
-          "Full Workout Library & animated exercise form drills",
-          "Personalized Daily Plan synced to your schedule",
-          "Complete Premium Nutrition Hub & 24/7 AI Coach"
-        ]}
-        onSubscribe={() => redirectToUpgradePricing("Challenges Hub & Programs", navigate)}
-        onMaybeLater={() => triggerAppBack()}
-        secondaryAction={{
-          label: "Start Free Foundation Workout",
-          onClick: () => navigate("free-workout")
-        }}
-      />
+  // Ensure the free foundation workout appears in the browsable catalog if not already present
+  const catalogList: ProgramCatalogEntry[] = (() => {
+    const hasFree = programs.some(
+      (p) => p.id === FREE_FOUNDATION_PROGRAM.id || p.isPremium === false
     );
-  }
+    return hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
+  })();
+
+  const isProgramFree = (entry: ProgramCatalogEntry) =>
+    entry.isPremium === false ||
+    entry.id === FREE_FOUNDATION_PROGRAM.id ||
+    entry.id.startsWith("free_") ||
+    entry.routeView === "free-workout";
 
   const handleOpenProgram = (entry: ProgramCatalogEntry) => {
+    const free = isProgramFree(entry);
+    if (!free && !isPaidMember) {
+      setLockedProgramTitle(entry.title);
+      return;
+    }
+    if (entry.routeView === "free-workout") {
+      navigate("free-workout");
+      return;
+    }
     if (!entry.isCoreFlagship || entry.routeView.startsWith("custom-program:")) {
       safeStorageSet("afh_selected_custom_program_id", entry.id);
       navigate("custom-program");
@@ -60,6 +60,36 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
     }
     navigate(entry.routeView);
   };
+
+  if (lockedProgramTitle && !isPaidMember) {
+    return (
+      <PremiumPaywall
+        title={`Unlock ${lockedProgramTitle}`}
+        subtitle="Upgrade to Elite Premium to enroll in this multi-month challenge, or continue training with any Free program anytime."
+        badge="Elite Premium Challenge"
+        benefits={[
+          "Immortal 90-Day, 180-Day Home & Belly Fat Shred challenges",
+          "Women Confidence, Hybrid Warrior 180 & Lifestyle Academy",
+          "Full Workout Library & animated exercise form drills",
+          "Personalized Daily Plan synced to your schedule",
+          "Complete Premium Nutrition Hub & 24/7 AI Coach"
+        ]}
+        onSubscribe={() => {
+          const label = lockedProgramTitle;
+          setLockedProgramTitle(null);
+          redirectToUpgradePricing(label, navigate);
+        }}
+        onMaybeLater={() => setLockedProgramTitle(null)}
+        secondaryAction={{
+          label: "Start Free Foundation Workout",
+          onClick: () => {
+            setLockedProgramTitle(null);
+            navigate("free-workout");
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -70,23 +100,54 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
 
       <div className="max-w-3xl mx-auto px-4 pt-4 pb-12 space-y-3">
         {/* Clean Mobile App Header */}
-        <header className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--line)]">
-          <h1 className="text-[20px] font-bold tracking-tight text-[var(--fg)] truncate leading-tight">
-            Challenges &amp; Programs
-          </h1>
+        <header className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--line)]">
+          <div className="min-w-0">
+            <h1 className="text-[20px] font-black tracking-tight text-[var(--header-color)] truncate leading-tight">
+              Challenges &amp; Programs
+            </h1>
+            <p className="text-[11px] text-[var(--fg-muted)] truncate">
+              {isPaidMember
+                ? "All Free and Elite Premium programs unlocked."
+                : "Browse Free & Premium tracks before you enroll."}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => navigate("strength")}
-            className="px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-[11px] font-bold shrink-0 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-[11px] font-bold shrink-0 cursor-pointer shadow-xs"
           >
             Strength Rankings
           </button>
         </header>
 
-        {isPaidMember && !bannerDismissed && (
-          <div className="rounded-2xl border border-[#D4AF37]/45 bg-[var(--surface)] p-3.5 flex items-center justify-between gap-3">
+        {/* Free User Info Strip */}
+        {!isPaidMember && (
+          <div className="rounded-2xl border border-[var(--accent-green)]/35 bg-[var(--surface)] p-3.5 flex items-center justify-between gap-3 shadow-xs">
             <div className="flex items-start gap-2.5 min-w-0">
-              <CheckCircle2 className="w-5 h-5 text-[var(--success)] shrink-0 mt-0.5" />
+              <Sparkles className="w-4.5 h-4.5 text-[var(--accent-green)] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[var(--fg)]">
+                  Free &amp; Premium Plans Available
+                </p>
+                <p className="text-[11px] text-[var(--fg-muted)]">
+                  Train free with Foundation, Cardio GPS &amp; Video Library, or upgrade anytime for ₦9,999/year.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => redirectToUpgradePricing("Challenges Hub & Programs", navigate)}
+              className="px-3 py-1.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-[11px] font-black uppercase tracking-wider shrink-0 cursor-pointer"
+            >
+              Upgrade
+            </button>
+          </div>
+        )}
+
+        {isPaidMember && !bannerDismissed && (
+          <div className="rounded-2xl border border-amber-500/40 bg-[var(--surface)] p-3.5 flex items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <CheckCircle2 className="w-5 h-5 text-[var(--accent-green)] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[var(--fg)]">
                   All Premium Challenges Unlocked
@@ -114,15 +175,15 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
         {error && (
           <div
             role="alert"
-            className="rounded-2xl border border-[#E53935]/50 bg-[#1A0D0E]/90 backdrop-blur-md p-4 flex items-center justify-between gap-3"
+            className="rounded-2xl border border-[#E10600]/45 bg-[#E10600]/10 p-4 flex items-center justify-between gap-3"
           >
             <div className="flex items-start gap-2.5 min-w-0">
-              <AlertCircle className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[var(--text)] dark:text-white">
+                <p className="text-xs font-bold text-[var(--fg)]">
                   Unable to sync latest program updates
                 </p>
-                <p className="text-[11px] text-[#BDBDBD] truncate">
+                <p className="text-[11px] text-[var(--fg-muted)] truncate">
                   {error}
                 </p>
               </div>
@@ -130,7 +191,7 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
             <button
               type="button"
               onClick={retry}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-xs font-bold uppercase tracking-wider shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry</span>
@@ -139,19 +200,21 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
         )}
 
         {/* Complete Catalog List */}
-        {loading && programs.length === 0 ? (
+        {loading && catalogList.length === 0 ? (
           <ChallengeListSkeleton count={4} />
         ) : (
           <section
             role="list"
             aria-label="Challenges and Programs"
-            className="space-y-3"
+            className="space-y-2.5"
           >
-            {programs.map((program) => {
+            {catalogList.map((program) => {
+              const isFree = isProgramFree(program);
+              const isUnlocked = isFree || isPaidMember;
               const progress =
                 programProgress[program.progressKey] || programProgress[program.id];
               const isEnrolled = Boolean(
-                isPaidMember &&
+                isUnlocked &&
                   progress?.enrolled &&
                   (progress.hasJoined ||
                     progress.enrolledByUser ||
@@ -167,21 +230,23 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                   type="button"
                   role="listitem"
                   onClick={() => handleOpenProgram(program)}
-                  className={`group w-full min-h-[116px] flex flex-row items-center gap-3.5 sm:gap-4 rounded-2xl border p-3.5 sm:p-4 text-left transition-all active:scale-[0.99] cursor-pointer afh-card-select-none ${
+                  className={`group w-full min-h-[104px] flex flex-row items-center gap-3 sm:gap-4 rounded-2xl border p-3 sm:p-3.5 text-left transition-all active:scale-[0.99] cursor-pointer afh-card-select-none shadow-xs ${
                     isEnrolled
-                      ? "bg-[#101015]/90 backdrop-blur-md border-[#E53935]/80 shadow-[0_6px_24px_rgba(229,57,53,0.22)]"
-                      : "bg-[#101015]/85 backdrop-blur-md border-[#E53935]/40 hover:border-[#E53935]"
+                      ? "bg-[var(--surface)] border-[#E10600] shadow-sm"
+                      : isFree
+                        ? "bg-[var(--surface)] border-[var(--accent-green)]/45 hover:border-[var(--accent-green)]"
+                        : "bg-[var(--surface)] border-[var(--line)] hover:border-[#E10600]"
                   }`}
                 >
                   <div className="relative shrink-0">
                     <ProgramThumbnailImage
                       src={program.thumbnailUrl}
                       alt={program.title}
-                      sizeClassName="w-24 h-24"
+                      sizeClassName="w-20 h-20 sm:w-24 sm:h-24"
                     />
-                    {!isPaidMember && (
+                    {!isUnlocked && (
                       <div className="absolute inset-0 rounded-2xl bg-black/45 flex items-center justify-center pointer-events-none">
-                        <span className="w-8 h-8 rounded-full bg-[#111116]/90 border border-[#D4AF37]/60 text-[#F4D06F] flex items-center justify-center">
+                        <span className="w-8 h-8 rounded-full bg-[#171719]/90 border border-[#D4AF37]/70 text-[#F4D06F] flex items-center justify-center">
                           <Lock className="w-4 h-4" />
                         </span>
                       </div>
@@ -189,53 +254,53 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white leading-snug line-clamp-2 whitespace-normal break-words group-hover:text-[#E53935] transition-colors">
+                    <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-[var(--fg)] leading-snug line-clamp-2 whitespace-normal break-words group-hover:text-[#E10600] transition-colors">
                       {program.title}
                     </h2>
 
-                    <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] line-clamp-2 whitespace-normal leading-snug mt-0.5">
+                    <p className="text-xs text-[var(--fg-muted)] line-clamp-2 whitespace-normal leading-snug mt-0.5">
                       {program.shortDescription || program.description}
                     </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                      <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 text-neutral-200 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] whitespace-nowrap">
                         {program.duration}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 text-neutral-200 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] whitespace-nowrap">
                         {program.difficulty}
                       </span>
-                      {!isPaidMember ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#F4D06F] whitespace-nowrap">
-                          <Lock className="w-2.5 h-2.5" />
-                          <span>Premium</span>
+                      {isFree ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full border bg-emerald-600/12 border-emerald-600/35 text-emerald-700 dark:text-emerald-300 font-black whitespace-nowrap">
+                          Free
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full border bg-[#D4AF37]/15 border-[#D4AF37]/40 text-[#F4D06F] whitespace-nowrap">
-                          Premium
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-amber-500/12 border-amber-500/40 text-amber-700 dark:text-[#F4D06F] whitespace-nowrap">
+                          {!isPaidMember && <Lock className="w-2.5 h-2.5" />}
+                          <span>Premium</span>
                         </span>
                       )}
                       {isEnrolled && (
-                        <span className="px-2 py-0.5 rounded-md bg-[#E53935]/20 border border-[#E53935]/55 text-[#FF6B6B] font-black whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-[#E10600]/12 border border-[#E10600]/40 text-[#E10600] font-black whitespace-nowrap">
                           Enrolled · Day {currentDay}
                         </span>
                       )}
                     </div>
 
                     {isEnrolled && (
-                      <div className="mt-2 h-1.5 w-full max-w-[210px] rounded-full bg-neutral-200/80 dark:bg-white/10 overflow-hidden">
+                      <div className="mt-2 h-1.5 w-full max-w-[210px] rounded-full bg-[var(--line)] overflow-hidden">
                         <div
-                          className="h-full bg-[#E53935] rounded-full transition-all duration-300"
+                          className="h-full bg-[#E10600] rounded-full transition-all duration-300"
                           style={{ width: `${Math.max(6, pct)}%` }}
                         />
                       </div>
                     )}
                   </div>
 
-                  <div className="w-8 h-8 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[#E53935]/35 group-hover:border-[#E53935] group-hover:bg-[#E53935]/15 flex items-center justify-center shrink-0 transition-colors">
-                    {!isPaidMember ? (
-                      <Lock className="w-4 h-4 text-[#8A6508] dark:text-[#F4D06F]" />
+                  <div className="w-8 h-8 rounded-full bg-[var(--surface-2)] border border-[var(--line)] group-hover:border-[#E10600] group-hover:bg-[#E10600]/10 flex items-center justify-center shrink-0 transition-colors">
+                    {!isUnlocked ? (
+                      <Lock className="w-4 h-4 text-amber-700 dark:text-[#F4D06F]" />
                     ) : (
-                      <ChevronRight className="w-5 h-5 text-[#E53935] transition-transform duration-150 group-hover:translate-x-0.5" />
+                      <ChevronRight className="w-5 h-5 text-[#E10600] transition-transform duration-150 group-hover:translate-x-0.5" />
                     )}
                   </div>
                 </button>

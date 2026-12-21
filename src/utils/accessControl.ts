@@ -110,7 +110,6 @@ export const PAID_GATED_PROGRAM_VIEWS: Record<string, string> = {
   "handbook": "Athlete Handbook",
   "workout-generator": "Workout Management Desk",
   "library": "Workout Library & Drills",
-  "workout-videos": "Exercise Video Vault",
   "belly-fat-shred": "5-Month Belly Fat Shred",
   "women-confidence": "Women's Confidence & Glute 180",
   "custom-program": "Custom Training Program",

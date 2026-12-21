@@ -126,34 +126,38 @@ function SemicircleGauge({
   const dashOffset = arcLen * (1 - ratio);
 
   return (
-    <div className="relative flex flex-col items-center justify-center">
-      <svg viewBox="0 0 192 110" className="w-52 h-28 overflow-visible" aria-hidden="true">
-        <path
-          d={`M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX} ${cy}`}
-          fill="none"
-          stroke="rgba(255,255,255,0.1)"
-          strokeWidth="12"
-          strokeLinecap="round"
-        />
-        <path
-          d={`M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX} ${cy}`}
-          fill="none"
-          stroke={color}
-          strokeWidth="12"
-          strokeLinecap="round"
-          strokeDasharray={arcLen}
-          strokeDashoffset={dashOffset}
-          style={{ transition: "stroke-dashoffset 320ms ease" }}
-        />
-      </svg>
-      <div className="-mt-16 text-center">
-        <div className="text-[10px] font-mono uppercase tracking-widest text-[var(--text-muted)] dark:text-neutral-400">
-          {centerLabel}
+    <div className="relative flex flex-col items-center justify-center w-full max-w-[260px] mx-auto">
+      <div className="relative w-full aspect-[192/118] flex items-center justify-center">
+        <svg viewBox="0 0 192 114" className="w-full h-full overflow-visible" aria-hidden="true">
+          <path
+            d={`M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX} ${cy}`}
+            fill="none"
+            stroke="var(--line)"
+            strokeWidth="13"
+            strokeLinecap="round"
+          />
+          <path
+            d={`M ${startX} ${cy} A ${r} ${r} 0 0 1 ${endX} ${cy}`}
+            fill="none"
+            stroke={color}
+            strokeWidth="13"
+            strokeLinecap="round"
+            strokeDasharray={arcLen}
+            strokeDashoffset={dashOffset}
+            style={{ transition: "stroke-dashoffset 320ms ease" }}
+          />
+        </svg>
+        <div className="absolute inset-x-0 bottom-1.5 flex flex-col items-center justify-end text-center pointer-events-none px-4">
+          <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--fg-muted)] leading-none">
+            {centerLabel}
+          </div>
+          <div className="text-3xl sm:text-4xl font-black text-[var(--fg)] tracking-tight leading-none mt-1 tabular-nums">
+            {centerValue}
+          </div>
+          <div className="text-[11px] font-medium text-[var(--fg-muted)] leading-tight mt-1">
+            {subLabel}
+          </div>
         </div>
-        <div className="text-3xl font-black text-white tracking-tight mt-0.5 tabular-nums">
-          {centerValue}
-        </div>
-        <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">{subLabel}</div>
       </div>
     </div>
   );
@@ -164,9 +168,12 @@ export default function NutritionView() {
   const uid = user?.uid || auth?.currentUser?.uid || "guest";
   const todayKey = getLocalDateKey();
 
-  // Primary navigation within dark nutrition hub
-  const [subTab, setSubTab] = useState<NutritionSubTab>("home");
+  // Primary navigation within nutrition hub
+  const [subTab, setSubTab] = useState<NutritionSubTab>(() =>
+    hasPaidAccess(user) ? "home" : "guide"
+  );
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
+  const [shortcutsExpanded, setShortcutsExpanded] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [gaugeSlide, setGaugeSlide] = useState<0 | 1 | 2>(0);
   const [deductActive, setDeductActive] = useState<boolean>(true);
@@ -1089,59 +1096,64 @@ export default function NutritionView() {
 
   const isPaidMember = hasPaidAccess(user);
 
-  if (!isPaidMember) {
+  const isFreeNutritionView = subTab === "guide" || subTab === "macros";
+  if (!isPaidMember && !isFreeNutritionView) {
     return (
       <PremiumPaywall
         title="Unlock Premium Nutrition Hub"
-        subtitle="Fuel your training with individualized targets, local budget meals, whole-food guidance, and 24/7 AI coaching."
-        badge="Premium Nutrition & Coaching"
+        subtitle="Free members can read our Nutrition Guide and Macros guide. Upgrade to Elite Premium (₦9,999/year) for personalized targets, food diary, charts, and 24/7 AI nutrition coaching."
+        badge="Elite Nutrition & Coaching"
         benefits={[
           "Personal calorie and macro targets from your profile",
           "AI meal plans built from foods in your country and your budget",
-          "A full professional nutrition guide",
-          "A natural foods list (seeds, nuts, fruits, vegetables, tubers, legumes, whole grains)",
-          "Photo food diary & nutrition charts",
-          "Sugar cut/limit tracker",
-          "Nutrition challenges",
+          "Photo food diary & detailed nutrition charts",
+          "Sugar limit & cut-sugar habit tracker",
+          "Healthy meals, recipes & barcode scanner",
           "24/7 AI nutrition & fitness coach"
         ]}
         disclaimer="Educational guidance, not medical advice."
         onSubscribe={() => redirectToUpgradePricing("Premium Nutrition Hub", setView)}
         onMaybeLater={() => triggerAppBack()}
+        secondaryAction={{
+          label: "Open Free Nutrition Guide",
+          onClick: () => setSubTab("guide")
+        }}
       />
     );
   }
 
   return (
-    <div className="min-h-screen bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white pb-28">
-      <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 space-y-4">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--fg)] pb-28 transition-colors">
+      <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 space-y-3">
         <AppPageHeader
           title="Nutrition"
           rightSlot={
             <div className="flex items-center gap-2">
-              {streakDays > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E10600]/15 border border-[#E10600]/40 text-[#FF6B6B] text-[11px] font-bold">
-                  <Flame className="w-3.5 h-3.5 text-[#E10600]" />
+              {isPaidMember && streakDays > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--accent-red)]/10 border border-[var(--accent-red)]/30 text-[var(--accent-red)] text-[11px] font-bold tabular-nums">
+                  <Flame className="w-3.5 h-3.5" />
                   {streakDays}d
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => setShowTargetsModal(true)}
-                className="min-h-[36px] px-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-neutral-200/70 dark:hover:bg-white/[0.14] border border-[var(--border)] dark:border-white/15 text-xs font-bold text-[var(--text)] dark:text-white flex items-center gap-1.5 cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E10600]" />
-                <span>Targets</span>
-              </button>
+              {isPaidMember && (
+                <button
+                  type="button"
+                  onClick={() => setShowTargetsModal(true)}
+                  className="min-h-[36px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)]/60 border border-[var(--line)] text-xs font-bold text-[var(--fg)] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-red)]" />
+                  <span>Targets</span>
+                </button>
+              )}
             </div>
           }
         />
 
-        {/* Icon Sub-Tab Strip Under Header (Global MobileBottomNav stays visible below) */}
+        {/* Primary Nutrition Sub-Tab Bar */}
         <div
           role="tablist"
           aria-label="Nutrition Sections"
-          className="grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10"
+          className="grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-xs"
         >
           {(
             [
@@ -1161,9 +1173,9 @@ export default function NutritionView() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(key)}
-                className={`min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                className={`min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                   active
-                    ? "bg-[var(--primary)] text-white shadow-sm"
+                    ? "bg-[var(--nav-active)] text-white shadow-xs"
                     : "text-[var(--fg-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
                 }`}
               >
@@ -1174,41 +1186,76 @@ export default function NutritionView() {
           })}
         </div>
 
-        {/* Part 2 Nutrition Tools Strip */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { key: "meals", label: "Healthy Meals" },
-              { key: "recipes", label: "Recipes & List" },
-              { key: "macros", label: "Learn Macros" }
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setSubTab(item.key)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                subTab === item.key
-                  ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                  : "bg-[var(--surface)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--primary)]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        {/* Compact Collapsible Shortcuts Tray */}
+        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] overflow-hidden">
           <button
             type="button"
-            onClick={() => setShowBarcodeModal(true)}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-[var(--surface)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--primary)] inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={() => setShortcutsExpanded((v) => !v)}
+            aria-expanded={shortcutsExpanded}
+            className="w-full min-h-[40px] px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--surface-2)]/70 transition-colors cursor-pointer"
           >
-            <Barcode className="w-3.5 h-3.5" />
-            <span>Scan Barcode</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--fg)] shrink-0">
+                Shortcuts
+              </span>
+              <span className="text-[11px] text-[var(--fg-muted)] truncate">
+                Meals · Recipes · Macros · Barcode
+              </span>
+            </div>
+            {shortcutsExpanded ? (
+              <ChevronUp className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+            )}
           </button>
+
+          {shortcutsExpanded && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 px-2.5 pb-2.5 pt-1 border-t border-[var(--line)]">
+              {(
+                [
+                  { key: "meals", label: "Healthy Meals", Icon: Apple },
+                  { key: "recipes", label: "Recipes & Lists", Icon: Utensils },
+                  { key: "macros", label: "Learn Macros", Icon: TrendingUp }
+                ] as const
+              ).map(({ key, label, Icon }) => {
+                const isActive = subTab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSubTab(key)}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-[var(--nav-active)] text-white border-[var(--nav-active)]"
+                        : "bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--nav-active)]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isPaidMember) {
+                    redirectToUpgradePricing("Barcode Scanner", setView);
+                    return;
+                  }
+                  setShowBarcodeModal(true);
+                }}
+                className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold border bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--accent-red)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Barcode className="w-3.5 h-3.5 shrink-0 text-[var(--accent-red)]" />
+                <span className="truncate">Barcode Scan</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {toastMsg && (
-          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-xs font-semibold text-emerald-300 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="p-3 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{toastMsg}</span>
           </div>
         )}
@@ -1227,12 +1274,12 @@ export default function NutritionView() {
         )}
 
         {!hasCompleteProfile && (
-          <div className="p-3.5 rounded-2xl bg-[#E10600]/12 border border-[#E10600]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3.5 rounded-2xl bg-[var(--accent-red)]/8 border border-[var(--accent-red)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
+              <p className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
                 Complete your profile for accurate calorie targets
               </p>
-              <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">
+              <p className="text-[11px] text-[var(--fg-muted)] mt-0.5">
                 Add your height, weight, age, and activity level so your calorie budget matches your body.
               </p>
             </div>
@@ -1247,7 +1294,7 @@ export default function NutritionView() {
               <button
                 type="button"
                 onClick={() => setView("bmiCalculator")}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-[var(--border)] dark:border-white/15 text-white text-xs font-bold cursor-pointer"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold cursor-pointer"
               >
                 Calculator
               </button>
@@ -1257,27 +1304,27 @@ export default function NutritionView() {
 
         {/* ======================= TAB 1: HOME ======================= */}
         {subTab === "home" && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {/* Week Strip */}
-            <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3">
-              <div className="flex items-center justify-between mb-2.5 px-1">
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3">
+              <div className="flex items-center justify-between mb-2 px-1">
                 <button
                   type="button"
                   onClick={() => setSelectedDate(addDaysToDateKey(selectedDate, -7))}
                   aria-label="Previous week"
-                  className="p-1.5 rounded-lg bg-[var(--surface-2)] dark:bg-white/5 hover:bg-white/10 text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg-muted)] cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <div className="text-xs font-bold uppercase tracking-wider text-neutral-200 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#E10600]" />
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--fg)] flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[var(--accent-red)]" />
                   {formatShortDayHeader(selectedDate)}
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedDate(addDaysToDateKey(selectedDate, 7))}
                   aria-label="Next week"
-                  className="p-1.5 rounded-lg bg-[var(--surface-2)] dark:bg-white/5 hover:bg-white/10 text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg-muted)] cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -1295,10 +1342,10 @@ export default function NutritionView() {
                       onClick={() => setSelectedDate(dKey)}
                       className={`py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                         isSel
-                          ? "bg-[#E10600] text-white shadow-lg shadow-[#E10600]/25"
+                          ? "bg-[var(--accent-red)] text-white shadow-sm"
                           : isToday
-                            ? "bg-white/10 text-white border border-[var(--border)] dark:border-white/20"
-                            : "bg-[var(--surface-2)] dark:bg-white/[0.03] text-[var(--text-muted)] dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-white/[0.07]"
+                            ? "bg-[var(--surface-2)] text-[var(--fg)] border border-[var(--nav-active)]"
+                            : "bg-[var(--surface-2)]/60 text-[var(--fg-muted)] hover:bg-[var(--surface-2)]"
                       }`}
                     >
                       <span className="text-[10px] font-bold uppercase">{WEEKDAY_LABELS[idx]}</span>
@@ -1308,7 +1355,7 @@ export default function NutritionView() {
                           hasLog
                             ? isSel
                               ? "bg-white"
-                              : "bg-emerald-400"
+                              : "bg-[var(--success)]"
                             : "bg-transparent"
                         }`}
                       />
@@ -1382,133 +1429,133 @@ export default function NutritionView() {
               ) : (
                 <>
                   {gaugeSlide === 0 && (
-                    <div className="space-y-4">
+                    <div className="space-y-3.5">
                       <SemicircleGauge
                         value={dayTotals.netCalories}
                         max={activeProfile.calorieTarget}
-                        color={dayTotals.netCalories > activeProfile.calorieTarget ? "#F43F5E" : "#E10600"}
+                        color={dayTotals.netCalories > activeProfile.calorieTarget ? "#E10600" : "var(--nav-active)"}
                         centerLabel="Remaining"
                         centerValue={`${dayTotals.remainingCalories}`}
                         subLabel={`kcal of ${activeProfile.calorieTarget} goal`}
                       />
 
-                  <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border)] dark:border-white/10 text-center">
-                    <div className="p-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.03]">
-                      <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 uppercase font-mono">Goal</div>
-                      <div className="text-sm font-black text-white tabular-nums mt-0.5">
-                        {activeProfile.calorieTarget}
-                      </div>
-                    </div>
-                    <div className="p-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.03]">
-                      <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 uppercase font-mono">Food</div>
-                      <div className="text-sm font-black text-emerald-400 tabular-nums mt-0.5">
-                        {dayTotals.foodCalories}
-                      </div>
-                    </div>
-                    <div className="p-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.03]">
-                      <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 uppercase font-mono">Active</div>
-                      <div className="text-sm font-black text-sky-400 tabular-nums mt-0.5">
-                        -{dayTotals.activeCalories}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setDeductActive((v) => !v)}
-                      className={`p-2 rounded-xl border text-center transition cursor-pointer ${
-                        deductActive
-                          ? "bg-[#E10600]/15 border-[#E10600]/40 text-white"
-                          : "bg-[var(--surface-2)] dark:bg-white/[0.03] border-[var(--border)] dark:border-white/10 text-[var(--text-muted)] dark:text-neutral-400"
-                      }`}
-                    >
-                      <div className="text-[10px] uppercase font-mono">Deducted</div>
-                      <div className="text-xs font-black mt-0.5">
-                        {deductActive ? "ON" : "OFF"}
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {gaugeSlide === 1 && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-3 gap-3">
-                    {[
-                      {
-                        label: "Protein",
-                        value: dayTotals.proteinG,
-                        target: activeProfile.proteinTargetG,
-                        color: "bg-emerald-500",
-                        text: "text-emerald-400"
-                      },
-                      {
-                        label: "Carbs",
-                        value: dayTotals.carbsG,
-                        target: activeProfile.carbsTargetG,
-                        color: "bg-amber-400",
-                        text: "text-amber-300"
-                      },
-                      {
-                        label: "Fat",
-                        value: dayTotals.fatG,
-                        target: activeProfile.fatTargetG,
-                        color: "bg-rose-500",
-                        text: "text-rose-400"
-                      }
-                    ].map((m) => {
-                      const pct = Math.min(100, Math.round((m.value / Math.max(1, m.target)) * 100));
-                      return (
-                        <div key={m.label} className="p-3 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 space-y-2">
-                          <div className="flex items-center justify-between text-[11px] font-bold">
-                            <span className={m.text}>{m.label}</span>
-                            <span className="text-[var(--text-muted)] dark:text-neutral-400">{pct}%</span>
-                          </div>
-                          <div className="text-lg font-black text-white tabular-nums">
-                            {m.value}g{" "}
-                            <span className="text-xs font-normal text-[var(--text-muted)] dark:text-neutral-400">/ {m.target}g</span>
-                          </div>
-                          <div className="h-2 w-full rounded-full bg-neutral-200/80 dark:bg-white/10 overflow-hidden">
-                            <div className={`h-full rounded-full ${m.color}`} style={{ width: `${pct}%` }} />
+                      <div className="grid grid-cols-4 gap-2 pt-3 border-t border-[var(--line)] text-center">
+                        <div className="p-2 rounded-xl bg-[var(--surface-2)]">
+                          <div className="text-[10px] text-[var(--fg-muted)] uppercase font-bold">Goal</div>
+                          <div className="text-sm font-black text-[var(--fg)] tabular-nums mt-0.5">
+                            {activeProfile.calorieTarget}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 text-center">
-                    Target split calibrated from your bodyweight & {activeProfile.goal} goal
-                  </div>
-                </div>
-              )}
+                        <div className="p-2 rounded-xl bg-[var(--surface-2)]">
+                          <div className="text-[10px] text-[var(--fg-muted)] uppercase font-bold">Food</div>
+                          <div className="text-sm font-black text-[var(--success)] tabular-nums mt-0.5">
+                            {dayTotals.foodCalories}
+                          </div>
+                        </div>
+                        <div className="p-2 rounded-xl bg-[var(--surface-2)]">
+                          <div className="text-[10px] text-[var(--fg-muted)] uppercase font-bold">Active</div>
+                          <div className="text-sm font-black text-[var(--info)] tabular-nums mt-0.5">
+                            -{dayTotals.activeCalories}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setDeductActive((v) => !v)}
+                          className={`p-2 rounded-xl border text-center transition cursor-pointer ${
+                            deductActive
+                              ? "bg-[var(--accent-red)]/12 border-[var(--accent-red)]/45 text-[var(--accent-red)]"
+                              : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
+                          }`}
+                        >
+                          <div className="text-[10px] uppercase font-bold">Deducted</div>
+                          <div className="text-xs font-black mt-0.5">
+                            {deductActive ? "ON" : "OFF"}
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-              {gaugeSlide === 2 && (
-                <div className="space-y-4">
-                  <SemicircleGauge
-                    value={dayTotals.waterGlasses}
-                    max={activeProfile.waterTargetGlasses}
-                    color="#38BDF8"
-                    centerLabel="Water Today"
-                    centerValue={`${dayTotals.waterGlasses} / ${activeProfile.waterTargetGlasses}`}
-                    subLabel={`${dayTotals.waterGlasses * 250} / ${activeProfile.waterTargetGlasses * 250} ml (250ml glasses)`}
-                  />
-                  <div className="flex items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => void handleAdjustWater(-1)}
-                      disabled={dayTotals.waterGlasses <= 0}
-                      className="min-h-[42px] px-4 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/15 text-xs font-bold text-neutral-200 disabled:opacity-40 cursor-pointer"
-                    >
-                      -1 Glass
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleAdjustWater(1)}
-                      className="min-h-[42px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 text-black text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Droplet className="w-4 h-4" />
-                      +1 Glass (250 ml)
-                    </button>
-                  </div>
-                </div>
-              )}
+                  {gaugeSlide === 1 && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-3 gap-2.5">
+                        {[
+                          {
+                            label: "Protein",
+                            value: dayTotals.proteinG,
+                            target: activeProfile.proteinTargetG,
+                            color: "bg-emerald-500",
+                            text: "text-emerald-700 dark:text-emerald-400"
+                          },
+                          {
+                            label: "Carbs",
+                            value: dayTotals.carbsG,
+                            target: activeProfile.carbsTargetG,
+                            color: "bg-amber-500",
+                            text: "text-amber-700 dark:text-amber-300"
+                          },
+                          {
+                            label: "Fat",
+                            value: dayTotals.fatG,
+                            target: activeProfile.fatTargetG,
+                            color: "bg-rose-500",
+                            text: "text-rose-700 dark:text-rose-400"
+                          }
+                        ].map((m) => {
+                          const pct = Math.min(100, Math.round((m.value / Math.max(1, m.target)) * 100));
+                          return (
+                            <div key={m.label} className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
+                              <div className="flex items-center justify-between text-[11px] font-bold">
+                                <span className={m.text}>{m.label}</span>
+                                <span className="text-[var(--fg-muted)] tabular-nums">{pct}%</span>
+                              </div>
+                              <div className="text-base sm:text-lg font-black text-[var(--fg)] tabular-nums">
+                                {m.value}g{" "}
+                                <span className="text-[11px] font-normal text-[var(--fg-muted)]">/ {m.target}g</span>
+                              </div>
+                              <div className="h-2 w-full rounded-full bg-[var(--line)] overflow-hidden">
+                                <div className={`h-full rounded-full ${m.color}`} style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="text-[11px] text-[var(--fg-muted)] text-center">
+                        Target split calibrated from your bodyweight &amp; {activeProfile.goal} goal
+                      </div>
+                    </div>
+                  )}
+
+                  {gaugeSlide === 2 && (
+                    <div className="space-y-4">
+                      <SemicircleGauge
+                        value={dayTotals.waterGlasses}
+                        max={activeProfile.waterTargetGlasses}
+                        color="var(--info)"
+                        centerLabel="Water Today"
+                        centerValue={`${dayTotals.waterGlasses} / ${activeProfile.waterTargetGlasses}`}
+                        subLabel={`${dayTotals.waterGlasses * 250} / ${activeProfile.waterTargetGlasses * 250} ml (250ml glasses)`}
+                      />
+                      <div className="flex items-center justify-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => void handleAdjustWater(-1)}
+                          disabled={dayTotals.waterGlasses <= 0}
+                          className="min-h-[42px] px-4 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] disabled:opacity-40 cursor-pointer"
+                        >
+                          -1 Glass
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleAdjustWater(1)}
+                          className="min-h-[42px] px-5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Droplet className="w-4 h-4" />
+                          +1 Glass (250 ml)
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Carousel Dots */}
                   <div className="flex items-center justify-center gap-2 mt-4">
@@ -1519,7 +1566,7 @@ export default function NutritionView() {
                         aria-label={`Show slide ${idx + 1}`}
                         onClick={() => setGaugeSlide(idx as 0 | 1 | 2)}
                         className={`h-2 rounded-full transition-all cursor-pointer ${
-                          gaugeSlide === idx ? "w-6 bg-[#E10600]" : "w-2 bg-white/25 hover:bg-white/40"
+                          gaugeSlide === idx ? "w-6 bg-[#E10600]" : "w-2 bg-[var(--line)] hover:bg-[var(--fg-muted)]"
                         }`}
                       />
                     ))}
@@ -1532,8 +1579,8 @@ export default function NutritionView() {
             {(dayTotals.exercises.length > 0 || dayTotals.latestWeight) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {dayTotals.exercises.length > 0 && (
-                  <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3.5 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-bold text-sky-400">
+                  <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 space-y-2 shadow-sm">
+                    <div className="flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
                       <span className="flex items-center gap-1.5">
                         <Dumbbell className="w-4 h-4" />
                         Active Exercise
@@ -1541,14 +1588,14 @@ export default function NutritionView() {
                       <span>-{dayTotals.activeCalories} kcal</span>
                     </div>
                     {dayTotals.exercises.map((ex) => (
-                      <div key={ex.id} className="flex items-center justify-between text-xs text-[var(--text-muted)] dark:text-neutral-300">
+                      <div key={ex.id} className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
                         <span className="truncate">{ex.exerciseName || "Activity"}</span>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono">{ex.calories} kcal</span>
+                          <span className="font-mono text-[var(--fg)]">{ex.calories} kcal</span>
                           <button
                             type="button"
                             onClick={() => setEditingEntry(ex)}
-                            className="text-[var(--text-muted)] dark:text-neutral-400 hover:text-white cursor-pointer"
+                            className="text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
                             aria-label="Edit exercise"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -1560,12 +1607,12 @@ export default function NutritionView() {
                 )}
 
                 {dayTotals.latestWeight && (
-                  <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3.5 flex items-center justify-between">
+                  <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 flex items-center justify-between shadow-sm">
                     <div className="flex items-center gap-2.5">
-                      <Scale className="w-4 h-4 text-emerald-400" />
+                      <Scale className="w-4 h-4 text-[var(--accent-green)]" />
                       <div>
-                        <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">Logged Weight</div>
-                        <div className="text-sm font-black text-white">
+                        <div className="text-[11px] text-[var(--fg-muted)]">Logged Weight</div>
+                        <div className="text-sm font-black text-[var(--fg)]">
                           {dayTotals.latestWeight.weightKg} kg
                         </div>
                       </div>
@@ -1573,7 +1620,7 @@ export default function NutritionView() {
                     <button
                       type="button"
                       onClick={() => setEditingEntry(dayTotals.latestWeight)}
-                      className="text-xs px-2.5 py-1 rounded-lg bg-[var(--surface-2)] dark:bg-white/5 hover:bg-white/10 text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                      className="text-xs px-2.5 py-1 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] font-semibold cursor-pointer"
                     >
                       Edit
                     </button>
@@ -1585,29 +1632,29 @@ export default function NutritionView() {
             {/* Today's Meals Grouped by Slot */}
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white flex items-center gap-2">
+                <h2 className="text-sm font-black uppercase tracking-wider text-[var(--header-color)] flex items-center gap-2">
                   <Utensils className="w-4 h-4 text-[#E10600]" />
                   {selectedDate === todayKey ? "Today's Meals" : `Meals • ${formatShortDayHeader(selectedDate)}`}
                 </h2>
-                {isLoadingEntries && <span className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">Syncing...</span>}
+                {isLoadingEntries && <span className="text-[11px] text-[var(--fg-muted)]">Syncing...</span>}
               </div>
 
               {MEAL_SLOTS.map((slot) => {
                 const items = dayTotals.foodsBySlot[slot];
                 const slotKcal = items.reduce((a, b) => a + (Number(b.calories) || 0), 0);
                 return (
-                  <div key={slot} className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3.5 space-y-2.5">
+                  <div key={slot} className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 space-y-2.5 shadow-sm">
                     <div className="flex items-center justify-between">
                       <div>
-                        <div className="text-sm font-bold text-white">{slot}</div>
-                        <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
+                        <div className="text-sm font-bold text-[var(--fg)]">{slot}</div>
+                        <div className="text-[11px] text-[var(--fg-muted)]">
                           {items.length === 0 ? "No foods logged" : `${slotKcal} kcal`}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => openFoodCamera(slot)}
-                        className="min-h-[36px] px-3 rounded-xl bg-[#E10600]/15 hover:bg-[#E10600]/25 border border-[#E10600]/40 text-[#FF6B6B] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        className="min-h-[36px] px-3 rounded-xl bg-[#E10600]/10 hover:bg-[#E10600]/20 border border-[#E10600]/35 text-[#E10600] dark:text-[#FF6B6B] text-xs font-bold flex items-center gap-1 cursor-pointer"
                       >
                         <Camera className="w-3.5 h-3.5" />
                         <span>Snap</span>
@@ -1615,11 +1662,11 @@ export default function NutritionView() {
                     </div>
 
                     {items.length > 0 && (
-                      <div className="space-y-2 pt-1 border-t border-[var(--border)] dark:border-white/10">
+                      <div className="space-y-2 pt-1 border-t border-[var(--line)]">
                         {items.map((item) => (
                           <div
                             key={item.id}
-                            className="flex items-center justify-between gap-3 p-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.03] hover:bg-neutral-200/70 dark:hover:bg-white/[0.06] transition"
+                            className="flex items-center justify-between gap-3 p-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)]/70 transition"
                           >
                             <button
                               type="button"
@@ -1630,18 +1677,18 @@ export default function NutritionView() {
                                 <img
                                   src={item.photoDataUrl}
                                   alt={item.mealName || slot}
-                                  className="w-12 h-12 rounded-xl object-cover border border-[var(--border)] dark:border-white/15 shrink-0"
+                                  className="w-12 h-12 rounded-xl object-cover border border-[var(--line)] shrink-0"
                                 />
                               ) : (
-                                <div className="w-12 h-12 rounded-xl bg-[var(--surface-2)] dark:bg-white/5 border border-[var(--border)] dark:border-white/10 flex items-center justify-center shrink-0">
-                                  <Utensils className="w-4 h-4 text-neutral-500" />
+                                <div className="w-12 h-12 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                                  <Utensils className="w-4 h-4 text-[var(--fg-muted)]" />
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <div className="text-sm font-bold text-white truncate">
+                                <div className="text-sm font-bold text-[var(--fg)] truncate">
                                   {item.mealName || `${slot} Meal`}
                                 </div>
-                                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 font-mono">
+                                <div className="text-[11px] text-[var(--fg-muted)] font-mono">
                                   {item.calories || 0} kcal • P {item.proteinG || 0}g • C {item.carbsG || 0}g • F {item.fatG || 0}g
                                 </div>
                               </div>
@@ -1650,7 +1697,7 @@ export default function NutritionView() {
                               type="button"
                               onClick={() => void handleDeleteEntry(item.id)}
                               aria-label="Delete meal"
-                              className="p-2 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                              className="p-2 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1698,73 +1745,73 @@ export default function NutritionView() {
             </SectionErrorBoundary>
 
             {/* Preserved Legacy Meal Plans & Calculators Entry Card */}
-            <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl overflow-hidden">
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl overflow-hidden shadow-sm">
               <button
                 type="button"
                 onClick={() => setShowLegacySuite((v) => !v)}
-                className="w-full p-4 flex items-center justify-between text-left hover:bg-white/[0.03] transition cursor-pointer"
+                className="w-full p-4 flex items-center justify-between text-left hover:bg-[var(--surface-2)] transition cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#E10600]/15 border border-[#E10600]/30 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#E10600]/10 border border-[#E10600]/25 flex items-center justify-center shrink-0">
                     <Apple className="w-5 h-5 text-[#E10600]" />
                   </div>
                   <div>
-                    <div className="text-sm font-black text-white">Meal plans & calculators</div>
-                    <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
-                      BMR/TDEE calibration, AI meal planner & African/International recipe catalog
+                    <div className="text-sm font-black text-[var(--fg)]">Meal plans &amp; calculators</div>
+                    <div className="text-[11px] text-[var(--fg-muted)]">
+                      BMR/TDEE calibration, AI meal planner &amp; African/International recipe catalog
                     </div>
                   </div>
                 </div>
                 {showLegacySuite ? (
-                  <ChevronUp className="w-5 h-5 text-[var(--text-muted)] dark:text-neutral-400" />
+                  <ChevronUp className="w-5 h-5 text-[var(--fg-muted)]" />
                 ) : (
-                  <ChevronDown className="w-5 h-5 text-[var(--text-muted)] dark:text-neutral-400" />
+                  <ChevronDown className="w-5 h-5 text-[var(--fg-muted)]" />
                 )}
               </button>
 
               {showLegacySuite && (
-                <div className="p-4 pt-0 border-t border-[var(--border)] dark:border-white/10 space-y-6">
+                <div className="p-4 pt-0 border-t border-[var(--line)] space-y-6">
                   {/* Basal Calibration Metrics */}
                   {hasCompleteProfile ? (
                     <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                      <div className="p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
-                        <div className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">BMR</div>
-                        <div className="text-base font-black text-white">{activeProfile.bmr} kcal</div>
+                      <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)]">
+                        <div className="text-[10px] font-mono text-[var(--fg-muted)]">BMR</div>
+                        <div className="text-base font-black text-[var(--fg)]">{activeProfile.bmr} kcal</div>
                       </div>
-                      <div className="p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
-                        <div className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">TDEE</div>
-                        <div className="text-base font-black text-white">{activeProfile.tdee} kcal</div>
+                      <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)]">
+                        <div className="text-[10px] font-mono text-[var(--fg-muted)]">TDEE</div>
+                        <div className="text-base font-black text-[var(--fg)]">{activeProfile.tdee} kcal</div>
                       </div>
-                      <div className="p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
-                        <div className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">TARGET</div>
-                        <div className="text-base font-black text-emerald-400">{activeProfile.calorieTarget} kcal</div>
+                      <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)]">
+                        <div className="text-[10px] font-mono text-[var(--fg-muted)]">TARGET</div>
+                        <div className="text-base font-black text-[var(--accent-green)]">{activeProfile.calorieTarget} kcal</div>
                       </div>
-                      <div className="p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
-                        <div className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">WATER</div>
-                        <div className="text-base font-black text-sky-400">{activeProfile.waterTargetMl} ml</div>
+                      <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)]">
+                        <div className="text-[10px] font-mono text-[var(--fg-muted)]">WATER</div>
+                        <div className="text-base font-black text-sky-600 dark:text-sky-400">{activeProfile.waterTargetMl} ml</div>
                       </div>
                     </div>
                   ) : (
-                    <div className="pt-4 text-center text-xs text-[var(--text-muted)] dark:text-neutral-400">
+                    <div className="pt-4 text-center text-xs text-[var(--fg-muted)]">
                       Complete your profile in Setup to unlock BMR, TDEE, and calorie targets.
                     </div>
                   )}
 
                   {/* Preserved AI Food Snap & Calorie Analyzer */}
-                  <div className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#16161C] border border-[var(--border)] dark:border-white/10 space-y-3">
+                  <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-black text-[var(--text)] dark:text-white flex items-center gap-2">
+                      <h3 className="text-sm font-black text-[var(--fg)] flex items-center gap-2">
                         <Camera className="w-4 h-4 text-[#E10600]" />
-                        Text & Photo Calorie Analyzer
+                        Text &amp; Photo Calorie Analyzer
                       </h3>
-                      <span className="text-[10px] font-mono text-amber-400">AI ESTIMATOR</span>
+                      <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 font-bold">ESTIMATOR</span>
                     </div>
                     <input
                       type="text"
                       value={analyzerText}
                       onChange={(e) => setAnalyzerText(e.target.value)}
                       placeholder="e.g., 2 boiled eggs with jollof rice and grilled chicken"
-                      className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-xs text-white placeholder:text-neutral-500"
+                      className="afh-input w-full min-h-[42px] px-3 py-2 rounded-xl text-xs"
                     />
                     <div className="flex flex-wrap gap-2">
                       {isCapacitorNative() ? (
@@ -1779,7 +1826,7 @@ export default function NutritionView() {
                           <button
                             type="button"
                             onClick={() => handleLegacyNativePhoto("gallery")}
-                            className="px-3 py-2 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer"
+                            className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold cursor-pointer"
                           >
                             Photo Library
                           </button>
@@ -1789,13 +1836,13 @@ export default function NutritionView() {
                           <button
                             type="button"
                             onClick={() => setShowLegacyCameraModal(true)}
-                            className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            className="px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Camera className="w-3.5 h-3.5 text-[#E10600]" />
                             Camera Modal
                           </button>
-                          <label className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-[var(--text)] dark:text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                            <UploadCloud className="w-3.5 h-3.5 text-[var(--text-muted)] dark:text-neutral-300" />
+                          <label className="px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                            <UploadCloud className="w-3.5 h-3.5 text-[var(--fg-muted)]" />
                             <span>{analyzerImageName ? analyzerImageName.slice(0, 18) : "Upload Image"}</span>
                             <input type="file" accept="image/*" onChange={handleLegacyImageChange} className="hidden" />
                           </label>
@@ -1811,14 +1858,14 @@ export default function NutritionView() {
                         {isAnalyzingLegacy ? "Analyzing..." : "Analyze"}
                       </button>
                     </div>
-                    {analyzerError && <p className="text-xs text-rose-400">{analyzerError}</p>}
+                    {analyzerError && <p className="text-xs text-rose-500">{analyzerError}</p>}
                     {analyzerResult && (
-                      <div className="p-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/10 space-y-2 text-xs">
-                        <div className="flex justify-between font-bold">
+                      <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-2 text-xs">
+                        <div className="flex justify-between font-bold text-[var(--fg)]">
                           <span>{analyzerResult.foodName}</span>
-                          <span className="text-emerald-400">{analyzerResult.calories} kcal</span>
+                          <span className="text-[var(--accent-green)]">{analyzerResult.calories} kcal</span>
                         </div>
-                        <div className="text-[var(--text-muted)] dark:text-neutral-400">
+                        <div className="text-[var(--fg-muted)]">
                           P: {analyzerResult.protein}g • C: {analyzerResult.carbs}g • F: {analyzerResult.fat}g
                         </div>
                         <button
@@ -1848,10 +1895,10 @@ export default function NutritionView() {
                   </div>
 
                   {/* Preserved AI Daily Meal & Hydration Planner */}
-                  <div className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#16161C] border border-[var(--border)] dark:border-white/10 space-y-3">
-                    <h3 className="text-sm font-black text-[var(--text)] dark:text-white flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-amber-400" />
-                      AI Daily Meal & Hydration Planner
+                  <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] space-y-3">
+                    <h3 className="text-sm font-black text-[var(--fg)] flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-500" />
+                      AI Daily Meal &amp; Hydration Planner
                     </h3>
                     <div className="grid grid-cols-3 gap-2">
                       {[
@@ -1866,7 +1913,7 @@ export default function NutritionView() {
                           className={`py-2 px-2 rounded-xl text-[11px] font-bold uppercase border cursor-pointer ${
                             selectedGoal === item.key
                               ? "bg-[#E10600] border-[#E10600] text-white"
-                              : "bg-black/40 border-[var(--border)] dark:border-white/10 text-neutral-400"
+                              : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg-muted)] hover:text-[var(--fg)]"
                           }`}
                         >
                           {item.label}
@@ -1881,9 +1928,9 @@ export default function NutritionView() {
                     >
                       {isGeneratingPlan ? "Generating Plan..." : "Generate Custom Meal Plan"}
                     </button>
-                    {plannerError && <p className="text-xs text-rose-400">{plannerError}</p>}
+                    {plannerError && <p className="text-xs text-rose-500">{plannerError}</p>}
                     {generatedPlanText && (
-                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-neutral-200 max-h-56 overflow-y-auto whitespace-pre-line">
+                      <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-[var(--fg)] max-h-56 overflow-y-auto whitespace-pre-line">
                         {generatedPlanText}
                       </div>
                     )}
@@ -1892,15 +1939,15 @@ export default function NutritionView() {
                   {/* Preserved West African & International Meal Directory */}
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-black text-[var(--text)] dark:text-white">African & International Dishes</h3>
-                      <div className="flex gap-1 bg-black/50 p-1 rounded-xl border border-[var(--border)] dark:border-white/10">
+                      <h3 className="text-sm font-black text-[var(--fg)]">African &amp; International Dishes</h3>
+                      <div className="flex gap-1 bg-[var(--surface-2)] p-1 rounded-xl border border-[var(--line)]">
                         {MEAL_SLOTS.map((tab) => (
                           <button
                             key={tab}
                             type="button"
                             onClick={() => setActiveCategory(tab)}
                             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase cursor-pointer ${
-                              activeCategory === tab ? "bg-[#E10600] text-white" : "text-neutral-400"
+                              activeCategory === tab ? "bg-[#E10600] text-white" : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                             }`}
                           >
                             {tab}
@@ -1910,14 +1957,14 @@ export default function NutritionView() {
                     </div>
 
                     {Object.keys(selectedMeals).length > 0 && (
-                      <div className="p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 flex items-center justify-between text-xs">
+                      <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-between text-xs text-[var(--fg)]">
                         <span>
                           Menu Selection: <strong>{legacyTotals.calories} kcal</strong> (P {legacyTotals.protein}g / C {legacyTotals.carbs}g)
                         </span>
                         <button
                           type="button"
                           onClick={() => setSelectedMeals({})}
-                          className="text-[var(--text-muted)] dark:text-neutral-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                          className="text-[var(--fg-muted)] hover:text-[var(--fg)] flex items-center gap-1 cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" /> Reset
                         </button>
@@ -1931,17 +1978,17 @@ export default function NutritionView() {
                           <div
                             key={meal.name}
                             className={`p-3.5 rounded-2xl border space-y-2.5 ${
-                              isPicked ? "border-[#E10600] bg-[#E10600]/10" : "border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[#16161C]"
+                              isPicked ? "border-[#E10600] bg-[#E10600]/10" : "border-[var(--line)] bg-[var(--surface-2)]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <div className="text-xs font-bold text-white">{meal.name}</div>
-                                <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400">{meal.serving}</div>
+                                <div className="text-xs font-bold text-[var(--fg)]">{meal.name}</div>
+                                <div className="text-[10px] text-[var(--fg-muted)]">{meal.serving}</div>
                               </div>
-                              <span className="text-xs font-black text-emerald-400 shrink-0">{meal.calories} kcal</span>
+                              <span className="text-xs font-black text-[var(--accent-green)] shrink-0">{meal.calories} kcal</span>
                             </div>
-                            <div className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-300">
+                            <div className="text-[10px] font-mono text-[var(--fg-muted)]">
                               P {meal.protein}g • C {meal.carbs}g • F {meal.fat}g • Fiber {meal.fiber}g
                             </div>
                             <div className="flex gap-2">
@@ -1953,7 +2000,7 @@ export default function NutritionView() {
                                     [meal.type]: meal
                                   }))
                                 }
-                                className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-bold text-white cursor-pointer"
+                                className="flex-1 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--line)] border border-[var(--line)] text-[11px] font-bold text-[var(--fg)] cursor-pointer"
                               >
                                 {isPicked ? "In Menu" : "Plan Menu"}
                               </button>
@@ -1981,8 +2028,8 @@ export default function NutritionView() {
           <div className="space-y-4">
             <div className="flex items-center justify-between px-1">
               <div>
-                <h2 className="text-base font-black text-[var(--text)] dark:text-white">Nutrition Diary</h2>
-                <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">Photo meals, hydration & activity entries</p>
+                <h2 className="text-base font-black text-[var(--header-color)]">Nutrition Diary</h2>
+                <p className="text-xs text-[var(--fg-muted)]">Photo meals, hydration &amp; activity entries</p>
               </div>
               <button
                 type="button"
@@ -1999,33 +2046,33 @@ export default function NutritionView() {
                 {[0, 1, 2].map((i) => (
                   <div
                     key={i}
-                    className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3 flex items-center gap-3 animate-pulse"
+                    className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3 flex items-center gap-3 animate-pulse"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-white/10 shrink-0" />
+                    <div className="w-12 h-12 rounded-xl bg-[var(--surface-2)] shrink-0" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-3.5 w-2/3 rounded bg-white/10" />
-                      <div className="h-3 w-1/2 rounded bg-white/10" />
+                      <div className="h-3.5 w-2/3 rounded bg-[var(--surface-2)]" />
+                      <div className="h-3 w-1/2 rounded bg-[var(--surface-2)]" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : groupedDiary.length === 0 && !isLoadingDiary ? (
-              <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-8 text-center space-y-3">
-                <BookOpen className="w-8 h-8 text-neutral-500 mx-auto" />
-                <div className="text-sm font-bold text-white">No diary entries yet</div>
-                <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">Tap the red + button below to snap a meal or log water.</p>
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-8 text-center space-y-3 shadow-sm">
+                <BookOpen className="w-8 h-8 text-[var(--fg-muted)] mx-auto" />
+                <div className="text-sm font-bold text-[var(--fg)]">No diary entries yet</div>
+                <p className="text-xs text-[var(--fg-muted)]">Tap the red + button below to snap a meal or log water.</p>
               </div>
             ) : (
               groupedDiary.map(([dateKey, entries]) => (
                 <div key={dateKey} className="space-y-2">
-                  <div className="text-xs font-black uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 px-1">
+                  <div className="text-xs font-black uppercase tracking-wider text-[var(--fg-muted)] px-1">
                     {formatShortDayHeader(dateKey)}
                   </div>
                   <div className="space-y-2">
                     {entries.map((entry) => (
                       <div
                         key={entry.id}
-                        className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3 flex items-center justify-between gap-3"
+                        className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3 flex items-center justify-between gap-3 shadow-sm"
                       >
                         <button
                           type="button"
@@ -2036,16 +2083,16 @@ export default function NutritionView() {
                             <img
                               src={entry.photoDataUrl}
                               alt={entry.mealName || "Meal"}
-                              className="w-14 h-14 rounded-xl object-cover border border-[var(--border)] dark:border-white/15 shrink-0"
+                              className="w-14 h-14 rounded-xl object-cover border border-[var(--line)] shrink-0"
                             />
                           ) : (
-                            <div className="w-12 h-12 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 flex items-center justify-center shrink-0">
+                            <div className="w-12 h-12 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center shrink-0">
                               {entry.type === "water" ? (
-                                <Droplet className="w-5 h-5 text-sky-400" />
+                                <Droplet className="w-5 h-5 text-sky-500" />
                               ) : entry.type === "exercise" ? (
-                                <Dumbbell className="w-5 h-5 text-sky-400" />
+                                <Dumbbell className="w-5 h-5 text-sky-500" />
                               ) : entry.type === "weight" ? (
-                                <Scale className="w-5 h-5 text-emerald-400" />
+                                <Scale className="w-5 h-5 text-[var(--accent-green)]" />
                               ) : (
                                 <Utensils className="w-5 h-5 text-[#E10600]" />
                               )}
@@ -2054,7 +2101,7 @@ export default function NutritionView() {
 
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-bold text-white truncate">
+                              <span className="text-sm font-bold text-[var(--fg)] truncate">
                                 {entry.type === "food"
                                   ? entry.mealName || "Meal"
                                   : entry.type === "water"
@@ -2064,18 +2111,18 @@ export default function NutritionView() {
                                       : `Weight: ${entry.weightKg} kg`}
                               </span>
                               {entry.mealSlot && (
-                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-white/10 text-[var(--text-muted)] dark:text-neutral-300">
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg-muted)]">
                                   {entry.mealSlot}
                                 </span>
                               )}
                             </div>
                             {entry.type === "food" && (
-                              <div className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
+                              <div className="text-[11px] font-mono text-[var(--fg-muted)] mt-0.5">
                                 {entry.calories || 0} kcal • P {entry.proteinG || 0}g • C {entry.carbsG || 0}g • F {entry.fatG || 0}g
                               </div>
                             )}
                             {entry.type === "exercise" && (
-                              <div className="text-[11px] font-mono text-sky-400 mt-0.5">
+                              <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 mt-0.5">
                                 -{entry.calories || 0} kcal active burn
                               </div>
                             )}
@@ -2085,7 +2132,7 @@ export default function NutritionView() {
                           type="button"
                           onClick={() => void handleDeleteEntry(entry.id)}
                           aria-label="Delete entry"
-                          className="p-2 rounded-lg text-neutral-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                          className="p-2 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -2101,7 +2148,7 @@ export default function NutritionView() {
                 type="button"
                 onClick={handleLoadMoreDiary}
                 disabled={isLoadingDiary}
-                className="w-full min-h-[44px] rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-neutral-200/70 dark:hover:bg-white/[0.14] border border-[var(--border)] dark:border-white/15 text-xs font-bold text-[var(--text)] dark:text-white cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer disabled:opacity-50"
               >
                 {isLoadingDiary ? "Loading..." : "Load More (10 per page)"}
               </button>
@@ -2113,21 +2160,21 @@ export default function NutritionView() {
         {subTab === "charts" && (
           <div className="space-y-4">
             {/* Week Nav */}
-            <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3 flex items-center justify-between">
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3 flex items-center justify-between shadow-sm">
               <button
                 type="button"
                 onClick={() => setChartsWeekStart(addDaysToDateKey(chartsWeekStart, -7))}
                 aria-label="Previous chart week"
-                className="p-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/5 hover:bg-white/10 text-neutral-200 cursor-pointer"
+                className="p-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg)] cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <div className="text-sm font-black text-white">{weeklyChartData.rangeLabel}</div>
+              <div className="text-sm font-black text-[var(--fg)]">{weeklyChartData.rangeLabel}</div>
               <button
                 type="button"
                 onClick={() => setChartsWeekStart(addDaysToDateKey(chartsWeekStart, 7))}
                 aria-label="Next chart week"
-                className="p-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/5 hover:bg-white/10 text-neutral-200 cursor-pointer"
+                className="p-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg)] cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -2135,42 +2182,42 @@ export default function NutritionView() {
 
             {/* KPI Row */}
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3.5 text-center">
-                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">Days Logged</div>
-                <div className="text-xl font-black text-white mt-1 tabular-nums">
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 text-center shadow-sm">
+                <div className="text-[10px] font-mono uppercase text-[var(--fg-muted)]">Days Logged</div>
+                <div className="text-xl font-black text-[var(--fg)] mt-1 tabular-nums">
                   {weeklyChartData.daysLoggedCount}/7
                 </div>
               </div>
-              <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3.5 text-center">
-                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">Daily Avg</div>
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 text-center shadow-sm">
+                <div className="text-[10px] font-mono uppercase text-[var(--fg-muted)]">Daily Avg</div>
                 <div className="text-xl font-black text-[#E10600] mt-1 tabular-nums">
                   {weeklyChartData.avgKcal}
                 </div>
               </div>
-              <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3.5 text-center">
-                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">Daily Goal</div>
-                <div className="text-xl font-black text-emerald-400 mt-1 tabular-nums">
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 text-center shadow-sm">
+                <div className="text-[10px] font-mono uppercase text-[var(--fg-muted)]">Daily Goal</div>
+                <div className="text-xl font-black text-[var(--accent-green)] mt-1 tabular-nums">
                   {hasCompleteProfile ? activeProfile.calorieTarget : "—"}
                 </div>
               </div>
             </div>
 
             {/* Deduct Active Calories Toggle */}
-            <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl px-4 py-3 flex items-center justify-between">
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl px-4 py-3 flex items-center justify-between shadow-sm">
               <div>
-                <div className="text-xs font-bold text-white">Deduct Active Calories</div>
-                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">Subtract logged exercise from daily intake</div>
+                <div className="text-xs font-bold text-[var(--fg)]">Deduct Active Calories</div>
+                <div className="text-[11px] text-[var(--fg-muted)]">Subtract logged exercise from daily intake</div>
               </div>
               <button
                 type="button"
                 onClick={() => setDeductActive((v) => !v)}
                 aria-pressed={deductActive}
                 className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer ${
-                  deductActive ? "bg-[#E10600]" : "bg-white/15"
+                  deductActive ? "bg-[#E10600]" : "bg-[var(--line)]"
                 }`}
               >
                 <div
-                  className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                  className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
                     deductActive ? "translate-x-5" : "translate-x-0"
                   }`}
                 />
@@ -2178,19 +2225,19 @@ export default function NutritionView() {
             </div>
 
             {/* Stacked 7-Day + AVG Macro Calorie Chart */}
-            <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-300">
-                  Calorie & Macro Breakdown
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-4 space-y-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                  Calorie &amp; Macro Breakdown
                 </span>
                 <div className="flex items-center gap-3 text-[10px] font-bold">
-                  <span className="flex items-center gap-1 text-emerald-400">
+                  <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                     <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" /> Protein
                   </span>
-                  <span className="flex items-center gap-1 text-amber-300">
+                  <span className="flex items-center gap-1 text-amber-600 dark:text-amber-300">
                     <span className="w-2.5 h-2.5 rounded-xs bg-amber-400" /> Carbs
                   </span>
-                  <span className="flex items-center gap-1 text-rose-400">
+                  <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400">
                     <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" /> Fat
                   </span>
                 </div>
@@ -2200,12 +2247,12 @@ export default function NutritionView() {
                 {/* Horizontal Goal Line */}
                 {hasCompleteProfile && (
                   <div
-                    className="absolute inset-x-0 border-t border-dashed border-white/35 pointer-events-none flex justify-end"
+                    className="absolute inset-x-0 border-t border-dashed border-[var(--fg-muted)]/50 pointer-events-none flex justify-end"
                     style={{
                       bottom: `${28 + Math.min(180, (activeProfile.calorieTarget / weeklyChartData.maxScale) * 180)}px`
                     }}
                   >
-                    <span className="text-[9px] font-mono text-neutral-300 bg-[var(--surface)] dark:bg-[#111116] px-1 -mt-2.5">
+                    <span className="text-[9px] font-mono text-[var(--fg-muted)] bg-[var(--surface)] px-1 -mt-2.5">
                       Goal {activeProfile.calorieTarget}
                     </span>
                   </div>
@@ -2239,11 +2286,11 @@ export default function NutritionView() {
                     const hF = Math.max(0, hTotal - hP - hC);
                     return (
                       <div key={col.key} className="flex flex-col items-center justify-end h-full">
-                        <span className="text-[9px] font-mono text-[var(--text-muted)] dark:text-neutral-400 mb-1 tabular-nums">
+                        <span className="text-[9px] font-mono text-[var(--fg-muted)] mb-1 tabular-nums">
                           {col.total > 0 ? col.total : ""}
                         </span>
                         <div
-                          className={`w-full max-w-[26px] rounded-t-lg overflow-hidden flex flex-col-reverse bg-[var(--surface-2)] dark:bg-white/[0.04] ${
+                          className={`w-full max-w-[26px] rounded-t-lg overflow-hidden flex flex-col-reverse bg-[var(--surface-2)] ${
                             col.isAvg ? "ring-1 ring-[#E10600]/60" : ""
                           }`}
                           style={{ height: `${Math.max(4, hTotal)}px` }}
@@ -2254,7 +2301,7 @@ export default function NutritionView() {
                         </div>
                         <span
                           className={`text-[10px] font-bold mt-2 ${
-                            col.isAvg ? "text-[#E10600]" : "text-[var(--text-muted)] dark:text-neutral-400"
+                            col.isAvg ? "text-[#E10600]" : "text-[var(--fg-muted)]"
                           }`}
                         >
                           {col.label}
@@ -2394,19 +2441,19 @@ export default function NutritionView() {
       {/* ======================= + ACTION MENU OVERLAY ======================= */}
       {showAddMenu && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-4"
           onClick={() => setShowAddMenu(false)}
         >
           <div
-            className="w-full max-w-sm bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 rounded-3xl p-5 space-y-4"
+            className="w-full max-w-sm bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white">Quick Log</h3>
+              <h3 className="text-sm font-black uppercase tracking-wider text-[var(--fg)]">Quick Log</h3>
               <button
                 type="button"
                 onClick={() => setShowAddMenu(false)}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--surface-2)] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2415,10 +2462,10 @@ export default function NutritionView() {
               <button
                 type="button"
                 onClick={() => openFoodCamera(cameraDefaultSlot)}
-                className="p-4 rounded-2xl bg-[#E10600]/15 hover:bg-[#E10600]/25 border border-[#E10600]/40 flex flex-col items-center gap-2 cursor-pointer"
+                className="p-4 rounded-2xl bg-[#E10600]/10 hover:bg-[#E10600]/20 border border-[#E10600]/35 flex flex-col items-center gap-2 cursor-pointer"
               >
                 <Camera className="w-6 h-6 text-[#E10600]" />
-                <span className="text-xs font-black text-white">Food (Camera)</span>
+                <span className="text-xs font-black text-[var(--fg)]">Food (Camera)</span>
               </button>
               <button
                 type="button"
@@ -2426,10 +2473,10 @@ export default function NutritionView() {
                   setShowAddMenu(false);
                   setShowExerciseModal(true);
                 }}
-                className="p-4 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 flex flex-col items-center gap-2 cursor-pointer"
+                className="p-4 rounded-2xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/35 flex flex-col items-center gap-2 cursor-pointer"
               >
-                <Dumbbell className="w-6 h-6 text-sky-400" />
-                <span className="text-xs font-black text-white">Exercise</span>
+                <Dumbbell className="w-6 h-6 text-sky-500" />
+                <span className="text-xs font-black text-[var(--fg)]">Exercise</span>
               </button>
               <button
                 type="button"
@@ -2437,10 +2484,10 @@ export default function NutritionView() {
                   setShowAddMenu(false);
                   void handleAdjustWater(1);
                 }}
-                className="p-4 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 flex flex-col items-center gap-2 cursor-pointer"
+                className="p-4 rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/35 flex flex-col items-center gap-2 cursor-pointer"
               >
-                <Droplet className="w-6 h-6 text-cyan-400" />
-                <span className="text-xs font-black text-white">Water (+250ml)</span>
+                <Droplet className="w-6 h-6 text-cyan-500" />
+                <span className="text-xs font-black text-[var(--fg)]">Water (+250ml)</span>
               </button>
               <button
                 type="button"
@@ -2448,10 +2495,10 @@ export default function NutritionView() {
                   setShowAddMenu(false);
                   setShowWeightModal(true);
                 }}
-                className="p-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 flex flex-col items-center gap-2 cursor-pointer"
+                className="p-4 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 flex flex-col items-center gap-2 cursor-pointer"
               >
-                <Scale className="w-6 h-6 text-emerald-400" />
-                <span className="text-xs font-black text-white">Weight</span>
+                <Scale className="w-6 h-6 text-[var(--accent-green)]" />
+                <span className="text-xs font-black text-[var(--fg)]">Weight</span>
               </button>
             </div>
           </div>
@@ -2460,8 +2507,8 @@ export default function NutritionView() {
 
       {/* ======================= FULLSCREEN REAR MEAL CAMERA FLOW ======================= */}
       {showFoodCameraFlow && (
-        <div className="fixed inset-0 z-[130] bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white flex flex-col">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] dark:border-white/10 bg-[var(--background)] dark:bg-[#0A0A0D]">
+        <div className="fixed inset-0 z-[130] bg-[var(--bg)] text-[var(--fg)] flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--surface)]">
             <button
               type="button"
               onClick={() => {
@@ -2469,11 +2516,11 @@ export default function NutritionView() {
                 setShowFoodCameraFlow(false);
               }}
               aria-label="Close meal camera"
-              className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white cursor-pointer"
+              className="w-10 h-10 rounded-full bg-[var(--surface-2)] flex items-center justify-center text-[var(--fg)] cursor-pointer"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <h2 className="text-sm font-black uppercase tracking-wider">
+            <h2 className="text-sm font-black uppercase tracking-wider text-[var(--header-color)]">
               {mealDraft ? "Confirm Meal Nutrition" : capturedPhoto ? "Review Meal Photo" : "Snap Meal"}
             </h2>
             <div className="w-10" />
@@ -2491,11 +2538,11 @@ export default function NutritionView() {
           <div className="flex-1 overflow-y-auto p-4 max-w-xl w-full mx-auto space-y-4">
             {!capturedPhoto && !mealDraft && (
               <div className="space-y-4">
-                <div className="relative aspect-[3/4] max-h-[58vh] w-full rounded-3xl overflow-hidden bg-black border border-[var(--border)] dark:border-white/15 flex items-center justify-center">
+                <div className="relative aspect-[3/4] max-h-[58vh] w-full rounded-3xl overflow-hidden bg-black border border-[var(--line)] flex items-center justify-center">
                   {cameraStreamError ? (
                     <div className="p-6 text-center space-y-3">
                       <Camera className="w-10 h-10 text-[#E10600] mx-auto" />
-                      <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">{cameraStreamError}</p>
+                      <p className="text-xs text-neutral-300 leading-relaxed">{cameraStreamError}</p>
                     </div>
                   ) : (
                     <>
@@ -2509,7 +2556,7 @@ export default function NutritionView() {
                       {isStartingMealCam && (
                         <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2">
                           <RefreshCw className="w-6 h-6 text-[#E10600] animate-spin" />
-                          <span className="text-xs font-mono text-[var(--text-muted)] dark:text-neutral-300">Starting Rear Camera...</span>
+                          <span className="text-xs font-mono text-neutral-300">Starting Rear Camera...</span>
                         </div>
                       )}
                     </>
@@ -2530,9 +2577,9 @@ export default function NutritionView() {
                   <button
                     type="button"
                     onClick={() => mealFileInputRef.current?.click()}
-                    className="w-full min-h-[46px] rounded-2xl bg-white/10 hover:bg-white/15 border border-[var(--border)] dark:border-white/15 text-xs font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full min-h-[46px] rounded-2xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <ImageIcon className="w-4 h-4 text-[var(--text-muted)] dark:text-neutral-300" />
+                    <ImageIcon className="w-4 h-4 text-[var(--fg-muted)]" />
                     <span>Choose Photo / Device Camera</span>
                   </button>
                   <button
@@ -2549,7 +2596,7 @@ export default function NutritionView() {
                         fiberG: 5
                       });
                     }}
-                    className="w-full min-h-[40px] rounded-xl text-xs font-semibold text-[var(--text-muted)] dark:text-neutral-400 hover:text-white cursor-pointer"
+                    className="w-full min-h-[40px] rounded-xl text-xs font-semibold text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
                   >
                     Enter meal manually without photo
                   </button>
@@ -2559,7 +2606,7 @@ export default function NutritionView() {
 
             {capturedPhoto && !mealDraft && (
               <div className="space-y-4">
-                <div className="relative rounded-2xl overflow-hidden border border-[var(--border)] dark:border-white/15 bg-black">
+                <div className="relative rounded-2xl overflow-hidden border border-[var(--line)] bg-black">
                   <img
                     src={capturedPhoto.dataUrl}
                     alt="Meal preview"
@@ -2571,7 +2618,7 @@ export default function NutritionView() {
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 block mb-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)] block mb-1.5">
                     Meal Slot
                   </label>
                   <div className="grid grid-cols-4 gap-2">
@@ -2583,7 +2630,7 @@ export default function NutritionView() {
                         className={`min-h-[40px] rounded-xl text-xs font-bold border cursor-pointer ${
                           mealSlotInput === slot
                             ? "bg-[#E10600] border-[#E10600] text-white"
-                            : "bg-[var(--surface-2)] dark:bg-white/5 border-[var(--border)] dark:border-white/10 text-[var(--text-muted)] dark:text-neutral-300"
+                            : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
                         }`}
                       >
                         {slot}
@@ -2593,7 +2640,7 @@ export default function NutritionView() {
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 block mb-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)] block mb-1.5">
                     Notes (optional)
                   </label>
                   <input
@@ -2601,7 +2648,7 @@ export default function NutritionView() {
                     value={mealNotesInput}
                     onChange={(e) => setMealNotesInput(e.target.value)}
                     placeholder="e.g., Jollof rice with grilled chicken and plantain"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 text-sm text-[var(--text)] dark:text-white placeholder:text-neutral-500"
+                    className="afh-input w-full min-h-[44px] px-3.5 rounded-xl text-sm"
                   />
                 </div>
 
@@ -2609,7 +2656,7 @@ export default function NutritionView() {
                   <button
                     type="button"
                     onClick={() => setCapturedPhoto(null)}
-                    className="min-h-[48px] px-4 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white cursor-pointer"
+                    className="min-h-[48px] px-4 rounded-2xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer"
                   >
                     Retake
                   </button>
@@ -2629,26 +2676,26 @@ export default function NutritionView() {
             {mealDraft && (
               <div className="space-y-4">
                 {mealAnalyzeNotice && (
-                  <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-300">
+                  <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300">
                     {mealAnalyzeNotice}
                   </div>
                 )}
 
-                <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 rounded-2xl p-4 space-y-3">
+                <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-4 space-y-3 shadow-sm">
                   <div>
-                    <label className="text-[11px] font-bold uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
+                    <label className="text-[11px] font-bold uppercase text-[var(--fg-muted)] block mb-1">
                       Meal Name
                     </label>
                     <input
                       type="text"
                       value={mealDraft.mealName}
                       onChange={(e) => setMealDraft({ ...mealDraft, mealName: e.target.value })}
-                      className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm font-bold text-white"
+                      className="afh-input w-full min-h-[42px] px-3 rounded-xl text-sm font-bold"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
+                    <label className="text-[11px] font-bold uppercase text-[var(--fg-muted)] block mb-1">
                       Ingredients (comma separated)
                     </label>
                     <input
@@ -2656,7 +2703,7 @@ export default function NutritionView() {
                       value={mealDraft.ingredientsText}
                       onChange={(e) => setMealDraft({ ...mealDraft, ingredientsText: e.target.value })}
                       placeholder="e.g., Rice, Grilled Chicken, Tomatoes"
-                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-xs text-white"
+                      className="afh-input w-full min-h-[40px] px-3 rounded-xl text-xs"
                     />
                   </div>
 
@@ -2669,7 +2716,7 @@ export default function NutritionView() {
                       { key: "fiberG", label: "Fiber (g)" }
                     ].map((field) => (
                       <div key={field.key}>
-                        <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
+                        <label className="text-[10px] font-mono uppercase text-[var(--fg-muted)] block mb-1">
                           {field.label}
                         </label>
                         <input
@@ -2682,7 +2729,7 @@ export default function NutritionView() {
                               [field.key]: Math.max(0, Number(e.target.value) || 0)
                             })
                           }
-                          className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm font-bold text-white tabular-nums"
+                          className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm font-bold tabular-nums"
                         />
                       </div>
                     ))}
@@ -2706,20 +2753,20 @@ export default function NutritionView() {
 
       {/* ======================= EXERCISE MODAL ======================= */}
       {showExerciseModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveExercise}
-            className="w-full max-w-sm bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 rounded-3xl p-5 space-y-4"
+            className="w-full max-w-sm bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase text-[var(--text)] dark:text-white flex items-center gap-2">
-                <Dumbbell className="w-4 h-4 text-sky-400" />
+              <h3 className="text-sm font-black uppercase text-[var(--fg)] flex items-center gap-2">
+                <Dumbbell className="w-4 h-4 text-sky-500" />
                 Log Active Exercise
               </h3>
               <button
                 type="button"
                 onClick={() => setShowExerciseModal(false)}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--surface-2)] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2727,45 +2774,45 @@ export default function NutritionView() {
 
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Activity Name</label>
+                <label className="text-[11px] font-bold text-[var(--fg-muted)] block mb-1">Activity Name</label>
                 <input
                   type="text"
                   value={exerciseNameInput}
                   onChange={(e) => setExerciseNameInput(e.target.value)}
                   placeholder="e.g., 5km Run / Strength Circuit"
-                  className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                  className="afh-input w-full min-h-[42px] px-3 rounded-xl text-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Calories Burned</label>
+                  <label className="text-[11px] font-bold text-[var(--fg-muted)] block mb-1">Calories Burned</label>
                   <input
                     type="number"
                     min={1}
                     value={exerciseCaloriesInput}
                     onChange={(e) => setExerciseCaloriesInput(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm font-bold text-white"
+                    className="afh-input w-full min-h-[42px] px-3 rounded-xl text-sm font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Minutes</label>
+                  <label className="text-[11px] font-bold text-[var(--fg-muted)] block mb-1">Minutes</label>
                   <input
                     type="number"
                     min={1}
                     value={exerciseDurationInput}
                     onChange={(e) => setExerciseDurationInput(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm font-bold text-white"
+                    className="afh-input w-full min-h-[42px] px-3 rounded-xl text-sm font-bold"
                   />
                 </div>
               </div>
               <div>
-                <label className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Notes</label>
+                <label className="text-[11px] font-bold text-[var(--fg-muted)] block mb-1">Notes</label>
                 <input
                   type="text"
                   value={exerciseNotesInput}
                   onChange={(e) => setExerciseNotesInput(e.target.value)}
                   placeholder="Optional notes"
-                  className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-xs text-white"
+                  className="afh-input w-full min-h-[40px] px-3 rounded-xl text-xs"
                 />
               </div>
             </div>
@@ -2783,30 +2830,30 @@ export default function NutritionView() {
 
       {/* ======================= WEIGHT MODAL ======================= */}
       {showWeightModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveWeight}
-            className="w-full max-w-sm bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 rounded-3xl p-5 space-y-4"
+            className="w-full max-w-sm bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase text-[var(--text)] dark:text-white flex items-center gap-2">
-                <Scale className="w-4 h-4 text-emerald-400" />
+              <h3 className="text-sm font-black uppercase text-[var(--fg)] flex items-center gap-2">
+                <Scale className="w-4 h-4 text-[var(--accent-green)]" />
                 Log Weight
               </h3>
               <button
                 type="button"
                 onClick={() => setShowWeightModal(false)}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--surface-2)] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">
-              Updating your weight automatically recalculates your calorie, protein & water goals.
+            <p className="text-xs text-[var(--fg-muted)]">
+              Updating your weight automatically recalculates your calorie, protein &amp; water goals.
             </p>
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Weight (kg)</label>
+                <label className="text-[11px] font-bold text-[var(--fg-muted)] block mb-1">Weight (kg)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -2814,17 +2861,17 @@ export default function NutritionView() {
                   max={250}
                   value={weightKgInput}
                   onChange={(e) => setWeightKgInput(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-base font-black text-white"
+                  className="afh-input w-full min-h-[44px] px-3 rounded-xl text-base font-black"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Notes</label>
+                <label className="text-[11px] font-bold text-[var(--fg-muted)] block mb-1">Notes</label>
                 <input
                   type="text"
                   value={weightNotesInput}
                   onChange={(e) => setWeightNotesInput(e.target.value)}
                   placeholder="Morning weigh-in"
-                  className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-xs text-white"
+                  className="afh-input w-full min-h-[40px] px-3 rounded-xl text-xs"
                 />
               </div>
             </div>
@@ -2841,20 +2888,20 @@ export default function NutritionView() {
 
       {/* ======================= TARGETS MODAL ======================= */}
       {showTargetsModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveTargets}
-            className="w-full max-w-md bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 rounded-3xl p-5 space-y-4"
+            className="w-full max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase text-[var(--text)] dark:text-white flex items-center gap-2">
+              <h3 className="text-sm font-black uppercase text-[var(--fg)] flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-[#E10600]" />
                 Daily Nutrition Targets
               </h3>
               <button
                 type="button"
                 onClick={() => setShowTargetsModal(false)}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--surface-2)] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2879,7 +2926,7 @@ export default function NutritionView() {
                   className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
                     targetForm.goal === g
                       ? "bg-[#E10600] border-[#E10600] text-white"
-                      : "bg-black/40 border-[var(--border)] dark:border-white/10 text-neutral-300"
+                      : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
                   }`}
                 >
                   {g}
@@ -2896,7 +2943,7 @@ export default function NutritionView() {
                 { key: "fatTargetG", label: "Fat (g)" }
               ].map((item) => (
                 <div key={item.key}>
-                  <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
+                  <label className="text-[10px] font-mono uppercase text-[var(--fg-muted)] block mb-1">
                     {item.label}
                   </label>
                   <input
@@ -2906,7 +2953,7 @@ export default function NutritionView() {
                     onChange={(e) =>
                       setTargetForm({ ...targetForm, [item.key]: e.target.value })
                     }
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm font-bold text-white"
+                    className="afh-input w-full min-h-[42px] px-3 rounded-xl text-sm font-bold"
                   />
                 </div>
               ))}
@@ -2924,17 +2971,17 @@ export default function NutritionView() {
 
       {/* ======================= EDIT ENTRY MODAL ======================= */}
       {editingEntry && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleUpdateEditedEntry}
-            className="w-full max-w-sm bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 rounded-3xl p-5 space-y-4"
+            className="w-full max-w-sm bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase text-[var(--text)] dark:text-white">Edit Entry</h3>
+              <h3 className="text-sm font-black uppercase text-[var(--fg)]">Edit Entry</h3>
               <button
                 type="button"
                 onClick={() => setEditingEntry(null)}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--surface-2)] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2943,57 +2990,57 @@ export default function NutritionView() {
             {editingEntry.type === "food" && (
               <div className="space-y-3">
                 <div>
-                  <label className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Meal Name</label>
+                  <label className="text-[11px] text-[var(--fg-muted)] block mb-1">Meal Name</label>
                   <input
                     type="text"
                     value={editingEntry.mealName || ""}
                     onChange={(e) => setEditingEntry({ ...editingEntry, mealName: e.target.value })}
-                    className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                    className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Calories</label>
+                    <label className="text-[10px] text-[var(--fg-muted)] block mb-1">Calories</label>
                     <input
                       type="number"
                       value={editingEntry.calories ?? 0}
                       onChange={(e) =>
                         setEditingEntry({ ...editingEntry, calories: Number(e.target.value) || 0 })
                       }
-                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                      className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Protein (g)</label>
+                    <label className="text-[10px] text-[var(--fg-muted)] block mb-1">Protein (g)</label>
                     <input
                       type="number"
                       value={editingEntry.proteinG ?? 0}
                       onChange={(e) =>
                         setEditingEntry({ ...editingEntry, proteinG: Number(e.target.value) || 0 })
                       }
-                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                      className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Carbs (g)</label>
+                    <label className="text-[10px] text-[var(--fg-muted)] block mb-1">Carbs (g)</label>
                     <input
                       type="number"
                       value={editingEntry.carbsG ?? 0}
                       onChange={(e) =>
                         setEditingEntry({ ...editingEntry, carbsG: Number(e.target.value) || 0 })
                       }
-                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                      className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Fat (g)</label>
+                    <label className="text-[10px] text-[var(--fg-muted)] block mb-1">Fat (g)</label>
                     <input
                       type="number"
                       value={editingEntry.fatG ?? 0}
                       onChange={(e) =>
                         setEditingEntry({ ...editingEntry, fatG: Number(e.target.value) || 0 })
                       }
-                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                      className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                     />
                   </div>
                 </div>
@@ -3003,25 +3050,25 @@ export default function NutritionView() {
             {editingEntry.type === "exercise" && (
               <div className="space-y-3">
                 <div>
-                  <label className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Exercise Name</label>
+                  <label className="text-[11px] text-[var(--fg-muted)] block mb-1">Exercise Name</label>
                   <input
                     type="text"
                     value={editingEntry.exerciseName || ""}
                     onChange={(e) =>
                       setEditingEntry({ ...editingEntry, exerciseName: e.target.value })
                     }
-                    className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                    className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Calories Burned</label>
+                  <label className="text-[11px] text-[var(--fg-muted)] block mb-1">Calories Burned</label>
                   <input
                     type="number"
                     value={editingEntry.calories ?? 0}
                     onChange={(e) =>
                       setEditingEntry({ ...editingEntry, calories: Number(e.target.value) || 0 })
                     }
-                    className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                    className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                   />
                 </div>
               </div>
@@ -3029,7 +3076,7 @@ export default function NutritionView() {
 
             {editingEntry.type === "weight" && (
               <div>
-                <label className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Weight (kg)</label>
+                <label className="text-[11px] text-[var(--fg-muted)] block mb-1">Weight (kg)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -3040,7 +3087,7 @@ export default function NutritionView() {
                       weightKg: e.target.value ? Number(e.target.value) : undefined
                     })
                   }
-                  className="w-full min-h-[40px] px-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-sm text-white"
+                  className="afh-input w-full min-h-[40px] px-3 rounded-xl text-sm"
                 />
               </div>
             )}
@@ -3049,7 +3096,7 @@ export default function NutritionView() {
               <button
                 type="button"
                 onClick={() => void handleDeleteEntry(editingEntry.id)}
-                className="min-h-[44px] px-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-bold text-rose-400 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-bold text-rose-600 dark:text-rose-400 cursor-pointer"
               >
                 Delete
               </button>

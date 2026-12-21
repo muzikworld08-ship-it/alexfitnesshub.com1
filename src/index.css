@@ -1,27 +1,27 @@
 @import "tailwindcss";
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 /* =========================================================================
    ALEXFITNESSHUB DUAL-THEME DESIGN SYSTEM
-   True Light Mode (:root, [data-theme="light"]) + Dark Mode ([data-theme="dark"])
+   True Light Mode (:root, [data-theme="light"]) + Dark Mode (.dark, [data-theme="dark"])
    ========================================================================= */
 
 :root,
 [data-theme="light"] {
   --bg: #FFFFFF;
-  --bg-2: #F8F9FA;
+  --bg-2: #F7F8FA;
   --surface: #FFFFFF;
-  --surface-2: #F1F3F4;
-  --fg: #111111;
-  --fg-muted: #444444;
-  --fg-subtle: #5F6368;
-  --line: #E4E6EA;
+  --surface-2: #F1F3F5;
+  --fg: #171717;
+  --fg-muted: #666666;
+  --fg-subtle: #73777E;
+  --line: #E5E7EB;
   --header: #168447;
-  --primary: #168447;
+  --primary: #E10600;
   --accent-red: #E10600;
   --success: #168447;
   --info: #1A73E8;
-  --warning: #E65100;
+  --warning: #D97706;
   --danger: #D32F2F;
   --nav: #FFFFFF;
   --nav-active: #168447;
@@ -30,7 +30,7 @@
   --border: var(--line);
   --text: var(--fg);
   --text-muted: var(--fg-muted);
-  --accent: var(--primary);
+  --accent: var(--accent-red);
   --accent-contrast: #FFFFFF;
   --gold-text: #8A6508;
   --link-color: #168447;
@@ -38,23 +38,23 @@
   --bg-color: var(--background);
   --text-color: var(--fg);
 
-  --bg-primary: var(--bg);
-  --bg-secondary: var(--bg-2);
-  --bg-tertiary: var(--surface-2);
+  --bg-primary: var(--bg-2);
+  --bg-secondary: var(--surface-2);
+  --bg-tertiary: #E9ECEF;
   --bg-card: var(--surface);
   --bg-surface-elevated: var(--surface-2);
 
   --text-primary: var(--fg);
   --text-secondary: var(--fg-muted);
   --text-tertiary: var(--fg-subtle);
-  --text-highlight: var(--primary);
+  --text-highlight: var(--accent-red);
 
   --border-color: var(--line);
   --accent-gold: #D4AF37;
   --accent-gold-hover: #F4D06F;
-  --gold-btn-text: #111111;
+  --gold-btn-text: #171717;
   --accent-green: #168447;
-  --accent-warning: #E65100;
+  --accent-warning: #D97706;
 
   --overlay-bg: rgba(255, 255, 255, 0.94);
   --header-h: 3.75rem;
@@ -66,14 +66,14 @@
 
 .dark,
 [data-theme="dark"] {
-  --bg: #0A0A0A;
-  --bg-2: #111111;
-  --surface: #191919;
-  --surface-2: #222222;
+  --bg: #080808;
+  --bg-2: #171719;
+  --surface: #171719;
+  --surface-2: #202023;
   --fg: #FFFFFF;
-  --fg-muted: #CCCCCC;
-  --fg-subtle: #A8A8A8;
-  --line: #2C2C2C;
+  --fg-muted: #B8B8B8;
+  --fg-subtle: #9A9AA0;
+  --line: #2C2C32;
   --header: #E10600;
   --primary: #E10600;
   --accent-red: #E10600;
@@ -81,7 +81,7 @@
   --info: #4DA3FF;
   --warning: #FFA726;
   --danger: #FF5252;
-  --nav: #111111;
+  --nav: #111113;
   --nav-active: #E10600;
 
   --background: var(--bg);
@@ -90,7 +90,7 @@
   --text-muted: var(--fg-muted);
   --accent: var(--primary);
   --accent-contrast: #FFFFFF;
-  --gold-text: #D4AF37;
+  --gold-text: #F4D06F;
   --link-color: #FF6B66;
 
   --bg-color: var(--bg);
@@ -110,11 +110,11 @@
   --border-color: var(--line);
   --accent-gold: #D4AF37;
   --accent-gold-hover: #F4D06F;
-  --gold-btn-text: #0A0A0A;
+  --gold-btn-text: #080808;
   --accent-green: #3DDC84;
   --accent-warning: #FFA726;
 
-  --overlay-bg: rgba(10, 10, 10, 0.94);
+  --overlay-bg: rgba(8, 8, 8, 0.94);
   color-scheme: dark;
 }
 
@@ -458,7 +458,7 @@ body, input, select, textarea, button, p, span, div, h1, h2, h3, h4, h5, h6, li,
   aspect-ratio: auto;
   overflow: hidden;
   border-radius: inherit;
-  background: #141419;
+  background: var(--surface-2);
   position: relative;
   display: flex;
   align-items: center;
@@ -799,6 +799,24 @@ button, a, input, select, textarea, [role="button"] {
 .afh-nav-bar {
   background-color: var(--nav);
   border-top: 1px solid var(--line);
+}
+
+.afh-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  border-radius: 1rem;
+}
+
+.afh-input {
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  border-radius: 0.75rem;
+}
+
+.afh-input::placeholder {
+  color: var(--fg-subtle);
 }
 
 /* Fast & Responsive Element Transitions */

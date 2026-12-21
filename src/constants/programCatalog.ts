@@ -235,6 +235,9 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
   },
 ];
 
+export const FREE_FOUNDATION_PROGRAM: ProgramCatalogEntry =
+  CORE_PROGRAM_CATALOG_UI.find((p) => p.id === "free_foundation_workout")!;
+
 const CORE_ALIAS_MAP: Record<string, string> = {
   "90_day_immortal": "immortal_90",
   "immortal_90": "immortal_90",

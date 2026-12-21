@@ -357,16 +357,16 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
               referrerPolicy="no-referrer"
               className={`w-[18px] h-[18px] rounded-full object-cover border shrink-0 ${
                 activeTabId === "profile"
-                  ? "border-[#E53935] ring-2 ring-[#E53935]/30"
-                  : "border-[#E5E5E5] dark:border-white/20"
+                  ? "border-[var(--nav-active)] ring-2 ring-[var(--nav-active)]/30"
+                  : "border-[var(--line)]"
               }`}
             />
           ) : user ? (
             <span
               className={`w-[18px] h-[18px] rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${
                 activeTabId === "profile"
-                  ? "bg-[#E53935] text-white"
-                  : "bg-[#F7F7F7] dark:bg-white/10 text-[#171717] dark:text-white border border-[#E5E5E5] dark:border-white/15"
+                  ? "bg-[var(--nav-active)] text-white"
+                  : "bg-[var(--surface-2)] text-[var(--fg)] border border-[var(--line)]"
               }`}
             >
               {(user.displayName || user.email || "A").charAt(0).toUpperCase()}

@@ -18,6 +18,7 @@ import AdminProgramManager from "./admin/AdminProgramManager";
 import AdminTimerSettingsPanel from "./admin/AdminTimerSettingsPanel";
 import AdminNotificationsPanel from "./admin/AdminNotificationsPanel";
 import AdminStrengthPanel from "./admin/AdminStrengthPanel";
+import AdminSubscriptionPricingPanel from "./admin/AdminSubscriptionPricingPanel";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { doc } from "firebase/firestore";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
@@ -1760,6 +1761,7 @@ export default function AdminDashboard() {
       {/* VIEW 5: PAYSTACK GATEWAY & WEBHOOKS */}
       {activeAdminTab === "paystack" && (
         <div className="max-w-4xl mx-auto animate-fade-in space-y-8">
+          <AdminSubscriptionPricingPanel />
           
           <div className="bg-white dark:bg-[#121216] p-5 sm:p-8 rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 space-y-6 shadow-xs">
             

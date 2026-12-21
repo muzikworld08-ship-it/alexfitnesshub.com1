@@ -68,24 +68,46 @@ interface BodyMeasurementEntry {
 
 type ProgressSectionId =
   | "overview"
-  | "activity"
-  | "streaks"
-  | "workouts"
+  | "training"
   | "cardio"
-  | "calendar"
-  | "measurements"
-  | "reports";
+  | "habits"
+  | "challenges";
 
-const SECTION_TABS: { id: ProgressSectionId; label: string; badge?: string }[] = [
+const SECTION_TABS: { id: ProgressSectionId; label: string }[] = [
   { id: "overview", label: "Overview" },
-  { id: "activity", label: "Daily Activity" },
-  { id: "streaks", label: "Streaks" },
-  { id: "workouts", label: "Workouts" },
+  { id: "training", label: "Training" },
   { id: "cardio", label: "Cardio" },
-  { id: "calendar", label: "Calendar" },
-  { id: "measurements", label: "Body Stats" },
-  { id: "reports", label: "Reports" }
+  { id: "habits", label: "Habits" },
+  { id: "challenges", label: "Challenges" }
 ];
+
+interface DailyHabitsState {
+  fastingWindow: "none" | "14:10" | "16:8" | "18:6";
+  fastingActiveToday: boolean;
+  stepGoal: number;
+  stepsToday: number;
+  checklist: {
+    waterGoal: boolean;
+    sleep7h: boolean;
+    walkedGoal: boolean;
+    wholeFoods: boolean;
+    trainedToday: boolean;
+  };
+}
+
+const DEFAULT_HABITS_STATE: DailyHabitsState = {
+  fastingWindow: "none",
+  fastingActiveToday: false,
+  stepGoal: 8000,
+  stepsToday: 0,
+  checklist: {
+    waterGoal: false,
+    sleep7h: false,
+    walkedGoal: false,
+    wholeFoods: false,
+    trainedToday: false
+  }
+};
 
 function toDateKey(isoOrDate: string | Date): string {
   try {
@@ -119,8 +141,38 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
   const todayKey = useMemo(() => toDateKey(new Date()), []);
 
   const [activeTab, setActiveTab] = useState<ProgressSectionId>("overview");
+  const [trainingSubView, setTrainingSubView] = useState<"history" | "reports" | "body">("history");
+  const [challengeSubView, setChallengeSubView] = useState<"streaks" | "calendar">("streaks");
   const [trackerNotice, setTrackerNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [auditMsg, setAuditMsg] = useState<string | null>(null);
+
+  const habitsStorageKey = `alexfit_daily_habits_${uidKey}_${todayKey}`;
+  const [dailyHabits, setDailyHabits] = useState<DailyHabitsState>(() => {
+    try {
+      const saved = localStorage.getItem(`alexfit_daily_habits_${uidKey}_${todayKey}`);
+      if (saved) return { ...DEFAULT_HABITS_STATE, ...JSON.parse(saved) };
+    } catch {}
+    return DEFAULT_HABITS_STATE;
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(habitsStorageKey);
+      setDailyHabits(saved ? { ...DEFAULT_HABITS_STATE, ...JSON.parse(saved) } : DEFAULT_HABITS_STATE);
+    } catch {
+      setDailyHabits(DEFAULT_HABITS_STATE);
+    }
+  }, [habitsStorageKey]);
+
+  const updateDailyHabits = (patch: Partial<DailyHabitsState>) => {
+    setDailyHabits((prev) => {
+      const next: DailyHabitsState = { ...prev, ...patch };
+      try {
+        localStorage.setItem(habitsStorageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const showNotice = (type: "success" | "error", text: string) => {
     setTrackerNotice({ type, text });
@@ -662,18 +714,18 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden pb-28 sm:pb-16 bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white">
+    <div className="relative min-h-screen w-full overflow-x-hidden pb-28 sm:pb-16 bg-[var(--bg)] text-[var(--fg)]">
       <GymPageBackdrop tone="obsidian" />
 
       <div className="relative z-10 w-full max-w-6xl mx-auto px-4 py-4 space-y-3">
         {/* Compact Athlete Progress Title Bar */}
-        <header className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3">
+        <header className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 shadow-xs">
           <div className="min-w-0">
-            <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white leading-tight truncate">
+            <h1 className="text-[20px] font-black tracking-tight text-[var(--header-color)] leading-tight truncate">
               Progress Tracker
             </h1>
-            <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] truncate">
-              Workouts, cardio, hydration, streaks &amp; body stats.
+            <p className="text-xs text-[var(--fg-muted)] truncate">
+              Overview, training, cardio, habits &amp; challenge streaks.
             </p>
           </div>
 
@@ -683,9 +735,9 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               onClick={() => setView?.("challenges")}
               aria-label="Open Challenges Hub"
               title="Challenges Hub"
-              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 text-[var(--text)] dark:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
-              <Trophy className="w-4 h-4 text-[#D4AF37]" />
+              <Trophy className="w-4 h-4 text-amber-500" />
               <span className="hidden sm:inline">Challenges</span>
             </button>
             <button
@@ -693,9 +745,9 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               onClick={() => setView?.("cardio")}
               aria-label="Open Cardio Center"
               title="Cardio Center"
-              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 text-[var(--text)] dark:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
-              <Heart className="w-4 h-4 text-[#E53935]" />
+              <Heart className="w-4 h-4 text-[#E10600]" />
               <span className="hidden md:inline">Cardio</span>
             </button>
             <button
@@ -738,71 +790,71 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
           </div>
         )}
 
-        {/* Top 4 Summary Cards (100% Real Data) */}
+        {/* Top 4 Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-[var(--surface)] rounded-2xl p-4 sm:p-5 border border-[var(--line)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Workouts (7d)</span>
-              <Dumbbell className="w-4 h-4 text-[#E11D48]" />
+              <span className="text-[11px] font-bold text-[var(--fg-muted)] uppercase tracking-wider">Workouts (7d)</span>
+              <Dumbbell className="w-4 h-4 text-[#E10600]" />
             </div>
             <div className="mt-2.5">
-              <div className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white tabular-nums">
+              <div className="text-2xl sm:text-3xl font-black text-[var(--fg)] tabular-nums">
                 {workouts7Days.length}
               </div>
-              <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+              <p className="text-[11px] text-[var(--fg-muted)] mt-0.5">
                 {(activityLogs || []).length} total completed
               </p>
             </div>
           </div>
 
-          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-[var(--surface)] rounded-2xl p-4 sm:p-5 border border-[var(--line)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Cardio (7d)</span>
-              <Heart className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              <span className="text-[11px] font-bold text-[var(--fg-muted)] uppercase tracking-wider">Cardio (7d)</span>
+              <Heart className="w-4 h-4 text-sky-500" />
             </div>
             <div className="mt-2.5">
-              <div className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white tabular-nums">
-                {totalCardioMinutes7Days} <span className="text-xs font-semibold text-[#666666] dark:text-[#BDBDBD]">mins</span>
+              <div className="text-2xl sm:text-3xl font-black text-[var(--fg)] tabular-nums">
+                {totalCardioMinutes7Days} <span className="text-xs font-semibold text-[var(--fg-muted)]">mins</span>
               </div>
-              <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-0.5 tabular-nums">
+              <p className="text-[11px] text-[var(--fg-muted)] mt-0.5 tabular-nums">
                 {totalCardioDistance7Days.toFixed(1)} km • {cardio7Days.length} session(s)
               </p>
             </div>
           </div>
 
-          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-[var(--surface)] rounded-2xl p-4 sm:p-5 border border-[var(--line)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Current Streak</span>
-              <Flame className="w-4 h-4 text-amber-600 dark:text-[#D4AF37]" />
+              <span className="text-[11px] font-bold text-[var(--fg-muted)] uppercase tracking-wider">Current Streak</span>
+              <Flame className="w-4 h-4 text-amber-500" />
             </div>
             <div className="mt-2.5">
-              <div className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white tabular-nums">
-                {currentStreak} <span className="text-xs font-semibold text-[#666666] dark:text-[#BDBDBD]">days</span>
+              <div className="text-2xl sm:text-3xl font-black text-[var(--fg)] tabular-nums">
+                {currentStreak} <span className="text-xs font-semibold text-[var(--fg-muted)]">days</span>
               </div>
-              <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+              <p className="text-[11px] text-[var(--fg-muted)] mt-0.5">
                 Best streak: {bestStreak} day{bestStreak === 1 ? "" : "s"}
               </p>
             </div>
           </div>
 
-          <div className="bg-white/95 dark:bg-[#111116] rounded-2xl p-4 sm:p-5 border border-[#E5E5E5] dark:border-white/10 shadow-xs flex flex-col justify-between">
+          <div className="bg-[var(--surface)] rounded-2xl p-4 sm:p-5 border border-[var(--line)] shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD] uppercase tracking-wider">Hydration</span>
-              <Droplets className="w-4 h-4 text-blue-600 dark:text-sky-400" />
+              <span className="text-[11px] font-bold text-[var(--fg-muted)] uppercase tracking-wider">Hydration</span>
+              <Droplets className="w-4 h-4 text-blue-500" />
             </div>
             <div className="mt-2.5">
-              <div className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white tabular-nums">
-                {totalWaterLiters} <span className="text-xs font-semibold text-[#666666] dark:text-[#BDBDBD]">L</span>
+              <div className="text-2xl sm:text-3xl font-black text-[var(--fg)] tabular-nums">
+                {totalWaterLiters} <span className="text-xs font-semibold text-[var(--fg-muted)]">L</span>
               </div>
-              <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+              <p className="text-[11px] text-[var(--fg-muted)] mt-0.5">
                 {liveWaterGlasses} / 10 glasses today
               </p>
             </div>
           </div>
         </div>
 
-        {/* 8-Section Clean Single-Line Scrollable Navigation */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        {/* 5 Clean Primary Sections */}
+        <div className="grid grid-cols-5 gap-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-1.5 shadow-xs">
           {SECTION_TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -810,10 +862,10 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap shrink-0 transition cursor-pointer border ${
+                className={`min-h-[40px] px-1 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider whitespace-nowrap transition cursor-pointer ${
                   active
-                    ? "bg-[#E11D48] text-white border-[#E11D48] shadow-sm"
-                    : "bg-white/95 dark:bg-[#111116] text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white border-[#E5E5E5] dark:border-white/10"
+                    ? "bg-[#E10600] text-white shadow-sm"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-2)]"
                 }`}
               >
                 {tab.label}
@@ -930,8 +982,11 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("workouts")}
-                    className="text-xs font-bold text-[#E11D48] hover:underline cursor-pointer"
+                    onClick={() => {
+                      setActiveTab("training");
+                      setTrainingSubView("history");
+                    }}
+                    className="text-xs font-bold text-[#E10600] hover:underline cursor-pointer"
                   >
                     View All ({activityLogs?.length || 0})
                   </button>
@@ -1032,12 +1087,148 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
         )}
 
         {/* ============================================================
-            SECTION B: DAILY ACTIVITY TRACKER (HYDRATION, VITALS, MEALS)
+            SECTION B: DAILY HABITS (HYDRATION, FASTING, STEPS, VITALS, DISCIPLINE)
            ============================================================ */}
-        {activeTab === "activity" && (
-          <div className="space-y-6">
+        {activeTab === "habits" && (
+          <div className="space-y-5">
+            {/* Fasting Window & Walking Steps */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-black uppercase tracking-tight text-[var(--header-color)]">
+                    Fasting Preference
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => updateDailyHabits({ fastingActiveToday: !dailyHabits.fastingActiveToday })}
+                    className={`px-3 py-1 rounded-full text-[11px] font-black uppercase cursor-pointer border transition ${
+                      dailyHabits.fastingActiveToday
+                        ? "bg-[var(--accent-green)] text-white border-[var(--accent-green)]"
+                        : "bg-[var(--surface-2)] text-[var(--fg-muted)] border-[var(--line)]"
+                    }`}
+                  >
+                    {dailyHabits.fastingActiveToday ? "Active Today" : "Off Today"}
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {(["none", "14:10", "16:8", "18:6"] as DailyHabitsState["fastingWindow"][]).map((win) => (
+                    <button
+                      key={win}
+                      type="button"
+                      onClick={() => updateDailyHabits({ fastingWindow: win })}
+                      className={`min-h-[38px] rounded-xl text-xs font-bold border cursor-pointer ${
+                        dailyHabits.fastingWindow === win
+                          ? "bg-[#E10600] text-white border-[#E10600]"
+                          : "bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)] hover:border-[#E10600]/50"
+                      }`}
+                    >
+                      {win === "none" ? "None" : win}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[var(--fg-muted)]">
+                  Saved privately for your daily check-ins. Listen to your body and stay hydrated.
+                </p>
+              </div>
+
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-black uppercase tracking-tight text-[var(--header-color)]">
+                    Walking Step Goal
+                  </h2>
+                  <span className="text-xs font-mono font-black text-[var(--fg)] tabular-nums">
+                    {dailyHabits.stepsToday.toLocaleString()} / {dailyHabits.stepGoal.toLocaleString()}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-[var(--line)] overflow-hidden">
+                  <div
+                    className="h-full bg-[var(--accent-green)] rounded-full transition-all"
+                    style={{
+                      width: `${Math.min(100, Math.round((dailyHabits.stepsToday / Math.max(1000, dailyHabits.stepGoal)) * 100))}%`
+                    }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[1000, 2500].map((delta) => (
+                    <button
+                      key={delta}
+                      type="button"
+                      onClick={() => {
+                        const next = dailyHabits.stepsToday + delta;
+                        updateDailyHabits({
+                          stepsToday: next,
+                          checklist: {
+                            ...dailyHabits.checklist,
+                            walkedGoal: next >= dailyHabits.stepGoal
+                          }
+                        });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer"
+                    >
+                      +{delta.toLocaleString()} steps
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={0}
+                    max={100000}
+                    value={dailyHabits.stepGoal}
+                    onChange={(e) =>
+                      updateDailyHabits({ stepGoal: Math.max(1000, Number(e.target.value) || 8000) })
+                    }
+                    aria-label="Daily step goal"
+                    className="afh-input ml-auto w-24 px-2.5 py-1.5 rounded-xl text-xs font-bold tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Daily Discipline Checklist */}
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black uppercase tracking-tight text-[var(--header-color)]">
+                  Daily Discipline Checklist
+                </h3>
+                <span className="text-xs font-mono font-black text-[var(--accent-green)] tabular-nums">
+                  {Object.values(dailyHabits.checklist).filter(Boolean).length}/5 done
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {([
+                  { key: "waterGoal", label: "Hit daily hydration goal" },
+                  { key: "sleep7h", label: "7+ hours restorative sleep" },
+                  { key: "walkedGoal", label: "Completed walking step goal" },
+                  { key: "wholeFoods", label: "Balanced whole-food meals" },
+                  { key: "trainedToday", label: "Completed workout or mobility" }
+                ] as const).map((item) => {
+                  const done = dailyHabits.checklist[item.key];
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() =>
+                        updateDailyHabits({
+                          checklist: { ...dailyHabits.checklist, [item.key]: !done }
+                        })
+                      }
+                      className={`p-3 rounded-2xl border flex items-center gap-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                        done
+                          ? "bg-emerald-600/12 border-emerald-600/40 text-[var(--fg)]"
+                          : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                      }`}
+                    >
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${done ? "text-[var(--accent-green)]" : "opacity-40"}`}
+                      />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Water Intake Counter */}
-            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <div className="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-sky-400 border border-blue-500/30 flex items-center justify-center shrink-0">
                   <Droplets className="w-6 h-6" />
@@ -1254,13 +1445,40 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
         )}
 
         {/* ============================================================
-            SECTION C: STREAK TRACKER
+            SECTION C: CHALLENGE PROGRESS, STREAKS & CALENDAR
            ============================================================ */}
-        {activeTab === "streaks" && (
-          <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-white/10">
+        {activeTab === "challenges" && (
+          <div className="space-y-4">
+            <div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setChallengeSubView("streaks")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  challengeSubView === "streaks"
+                    ? "bg-[#E10600] text-white"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                Streaks &amp; Progress
+              </button>
+              <button
+                type="button"
+                onClick={() => setChallengeSubView("calendar")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  challengeSubView === "calendar"
+                    ? "bg-[#E10600] text-white"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                Training Calendar
+              </button>
+            </div>
+
+            {challengeSubView === "streaks" && (
+          <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--line)]">
               <div>
-                <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--header-color)] flex items-center gap-2">
                   <Flame className="w-5 h-5 text-[#E11D48]" />
                   C. Consistency & Streak Tracker
                 </h2>
@@ -1324,15 +1542,165 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               </div>
             </div>
           </div>
+            )}
+
+            {challengeSubView === "calendar" && (
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--header-color)] flex items-center gap-2">
+                      <CalendarIcon className="w-5 h-5 text-[#E11D48]" />
+                      Training Calendar
+                    </h2>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      Tap any day to inspect logged strength workouts and cardio sessions.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))
+                      }
+                      aria-label="Previous month"
+                      className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center text-[var(--fg)] cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="text-xs sm:text-sm font-black uppercase tracking-wider px-3 text-[var(--fg)] min-w-[130px] text-center">
+                      {calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))
+                      }
+                      aria-label="Next month"
+                      className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center text-[var(--fg)] cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase text-[var(--fg-muted)]">
+                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                    <div key={d} className="py-1">{d}</div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1.5">
+                  {calendarDays.map((cell, idx) => {
+                    if (!cell) return <div key={`empty_${idx}`} className="h-12 sm:h-14" />;
+                    const hasW = workoutDatesSet.has(cell.dateKey);
+                    const hasC = cardioDatesSet.has(cell.dateKey);
+                    const isSelected = selectedCalDate === cell.dateKey;
+                    const isToday = todayKey === cell.dateKey;
+                    return (
+                      <button
+                        key={cell.dateKey}
+                        type="button"
+                        onClick={() => setSelectedCalDate(cell.dateKey)}
+                        className={`h-12 sm:h-14 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                          isSelected
+                            ? "bg-[#E10600] border-[#E10600] text-white shadow-sm"
+                            : isToday
+                            ? "bg-[var(--surface-2)] border-[#E10600]/60 text-[var(--fg)]"
+                            : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg)] hover:border-[#E10600]/50"
+                        }`}
+                      >
+                        <span className="text-xs font-black tabular-nums">{cell.day}</span>
+                        <div className="flex items-center gap-1">
+                          {hasW && (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${isSelected ? "bg-white" : "bg-[#E10600]"}`}
+                              title="Workout completed"
+                            />
+                          )}
+                          {hasC && (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${isSelected ? "bg-sky-200" : "bg-sky-500"}`}
+                              title="Cardio completed"
+                            />
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                      Activity for {new Date(selectedCalDate + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}
+                    </h4>
+                    <span className="text-[11px] font-bold text-[var(--fg-muted)]">
+                      {selectedDayWorkouts.length + selectedDayCardio.length} session(s)
+                    </span>
+                  </div>
+
+                  {selectedDayWorkouts.length === 0 && selectedDayCardio.length === 0 ? (
+                    <p className="text-xs text-[var(--fg-muted)]">Rest day or no logs recorded on this date.</p>
+                  ) : (
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      {selectedDayWorkouts.map((w) => (
+                        <div
+                          key={w.id}
+                          className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between text-xs"
+                        >
+                          <span className="font-bold text-[var(--fg)] truncate">{w.exerciseName}</span>
+                          <span className="font-mono text-[#E10600] font-bold shrink-0">{w.reps || 12} reps</span>
+                        </div>
+                      ))}
+                      {selectedDayCardio.map((c) => (
+                        <div
+                          key={c.id}
+                          className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between text-xs"
+                        >
+                          <span className="font-bold text-[var(--fg)] truncate">{c.type}</span>
+                          <span className="font-mono text-blue-600 dark:text-sky-400 font-bold shrink-0">
+                            {c.durationMinutes} min
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {/* ============================================================
-            SECTION D: WORKOUT HISTORY
+            SECTION D: TRAINING ANALYTICS (WORKOUTS, REPORTS/PRs, BODY STATS)
            ============================================================ */}
-        {activeTab === "workouts" && (
-          <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E5E5] dark:border-white/10">
-              <h2 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
+        {activeTab === "training" && (
+          <div className="space-y-4">
+            <div className="inline-flex flex-wrap rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1 gap-1">
+              {([
+                { id: "history", label: "Workout History" },
+                { id: "reports", label: "Reports & PRs" },
+                { id: "body", label: "Body Stats" }
+              ] as const).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setTrainingSubView(sub.id)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                    trainingSubView === sub.id
+                      ? "bg-[#E10600] text-white"
+                      : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+
+            {trainingSubView === "history" && (
+          <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+              <h2 className="text-base font-black text-[var(--header-color)] uppercase tracking-tight flex items-center gap-2">
                 <Dumbbell className="w-4 h-4 text-[#E11D48]" />
                 D. Complete Workout History ({filteredActivityLogs.length})
               </h2>
@@ -1397,6 +1765,257 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
                     Browse Workouts
                   </button>
                 )}
+              </div>
+            )}
+          </div>
+            )}
+
+            {trainingSubView === "body" && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+                  <h2 className="text-base font-black uppercase tracking-tight text-[var(--header-color)] flex items-center gap-2">
+                    <Ruler className="w-4 h-4 text-[#E11D48]" />
+                    Log Body Stats
+                  </h2>
+                  <form onSubmit={handleAddMeasurement} className="space-y-3 text-xs">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="font-bold text-[var(--fg)] block mb-1">Weight (kg)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={mWeight}
+                          onChange={(e) => setMWeight(e.target.value)}
+                          placeholder="75.0"
+                          className="w-full min-h-[42px] px-3 afh-input rounded-xl font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[var(--fg)] block mb-1">Body Fat (%)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={mBodyFat}
+                          onChange={(e) => setMBodyFat(e.target.value)}
+                          placeholder="16.5"
+                          className="w-full min-h-[42px] px-3 afh-input rounded-xl font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[var(--fg)] block mb-1">Waist (cm)</label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={mWaist}
+                          onChange={(e) => setMWaist(e.target.value)}
+                          placeholder="80"
+                          className="w-full min-h-[42px] px-3 afh-input rounded-xl font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[var(--fg)] block mb-1">Chest (cm)</label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={mChest}
+                          onChange={(e) => setMChest(e.target.value)}
+                          placeholder="98"
+                          className="w-full min-h-[42px] px-3 afh-input rounded-xl font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[var(--fg)] block mb-1">Arms (cm)</label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={mArms}
+                          onChange={(e) => setMArms(e.target.value)}
+                          placeholder="36"
+                          className="w-full min-h-[42px] px-3 afh-input rounded-xl font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-[var(--fg)] block mb-1">Thighs (cm)</label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={mThighs}
+                          onChange={(e) => setMThighs(e.target.value)}
+                          placeholder="56"
+                          className="w-full min-h-[42px] px-3 afh-input rounded-xl font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="font-bold text-[var(--fg)] block mb-1">Notes</label>
+                      <input
+                        type="text"
+                        value={mNotes}
+                        onChange={(e) => setMNotes(e.target.value)}
+                        placeholder="Morning fasted check-in..."
+                        className="w-full min-h-[42px] px-3 afh-input rounded-xl"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full min-h-[44px] py-2.5 bg-[#E10600] hover:bg-[#BE123C] text-white rounded-xl font-black uppercase tracking-wider cursor-pointer"
+                    >
+                      Save Measurement
+                    </button>
+                  </form>
+                </div>
+
+                <div className="lg:col-span-2 bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
+                    <h3 className="text-base font-black text-[var(--fg)] uppercase tracking-tight flex items-center gap-2">
+                      <Scale className="w-4 h-4 text-[#D4AF37]" />
+                      Body Composition History
+                    </h3>
+                    {user?.targetWeight && (
+                      <span className="text-xs font-bold text-[var(--fg-muted)]">
+                        Target: {user.targetWeight} kg
+                      </span>
+                    )}
+                  </div>
+
+                  {measurements.length > 0 || combinedWeightHistory.length > 0 ? (
+                    <div className="space-y-3">
+                      {measurements.map((m) => (
+                        <div
+                          key={m.id}
+                          className="p-4 bg-[var(--surface-2)] border border-[var(--line)] rounded-2xl flex items-center justify-between gap-3"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="text-xs font-black text-[var(--fg)]">
+                              {new Date(m.date + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                            </div>
+                            <div className="flex flex-wrap gap-2 text-[11px] font-mono text-[var(--fg-muted)]">
+                              {m.weightKg !== undefined && <span>Weight: {m.weightKg}kg</span>}
+                              {m.bodyFatPct !== undefined && <span>BF: {m.bodyFatPct}%</span>}
+                              {m.waistCm !== undefined && <span>Waist: {m.waistCm}cm</span>}
+                              {m.chestCm !== undefined && <span>Chest: {m.chestCm}cm</span>}
+                              {m.armsCm !== undefined && <span>Arms: {m.armsCm}cm</span>}
+                              {m.thighsCm !== undefined && <span>Thighs: {m.thighsCm}cm</span>}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMeasurement(m.id)}
+                            aria-label="Delete measurement"
+                            className="p-2 text-[var(--fg-muted)] hover:text-red-500 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                      {measurements.length === 0 &&
+                        combinedWeightHistory.map((w) => (
+                          <div
+                            key={w.id}
+                            className="p-3.5 bg-[var(--surface-2)] border border-[var(--line)] rounded-2xl flex items-center justify-between text-xs"
+                          >
+                            <span className="font-mono text-[var(--fg-muted)]">{w.date}</span>
+                            <span className="font-black text-[var(--fg)] tabular-nums">
+                              {w.weightKg} kg {w.bodyFatPct ? `• ${w.bodyFatPct}% BF` : ""}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="p-8 text-center bg-[var(--surface-2)] rounded-2xl border border-dashed border-[var(--line)]">
+                      <p className="text-xs text-[var(--fg-muted)]">
+                        No body measurements logged yet. Enter your weight or circumference checkpoints on the left.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {trainingSubView === "reports" && (
+              <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--line)]">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--header-color)] flex items-center gap-2">
+                      <BarChart3 className="w-5 h-5 text-[#E11D48]" />
+                      Performance Reports &amp; PRs
+                    </h2>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      Weekly training consistency, energy expenditure, and strength personal records.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleTriggerAudit}
+                    className="min-h-[42px] px-4 py-2 bg-[#E10600] hover:bg-[#BE123C] text-white rounded-xl text-xs font-black uppercase flex items-center gap-2 cursor-pointer shrink-0"
+                  >
+                    <Bell className="w-4 h-4" />
+                    <span>Send 7-Day Report</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]">
+                    <span className="text-[11px] font-bold uppercase text-[var(--fg-muted)]">Weekly Consistency</span>
+                    <div className="text-2xl font-black text-[var(--fg)] mt-1 tabular-nums">
+                      {weeklyConsistencyPct}%
+                    </div>
+                    <span className="text-[11px] text-[var(--fg-muted)]">
+                      {last7DaysStrip.filter((d) => d.isActive).length} of 5 target training days
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]">
+                    <span className="text-[11px] font-bold uppercase text-[var(--fg-muted)]">7-Day Active Burn</span>
+                    <div className="text-2xl font-black text-amber-600 dark:text-[#D4AF37] mt-1 tabular-nums">
+                      {totalCaloriesBurned7Days} kcal
+                    </div>
+                    <span className="text-[11px] text-[var(--fg-muted)]">
+                      {workouts7Days.length} strength • {cardio7Days.length} cardio
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]">
+                    <span className="text-[11px] font-bold uppercase text-[var(--fg-muted)]">Recorded PRs</span>
+                    <div className="text-2xl font-black text-[#E10600] mt-1 tabular-nums">
+                      {personalRecords.length}
+                    </div>
+                    <span className="text-[11px] text-[var(--fg-muted)]">
+                      Distinct strength movements tracked
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[var(--fg-muted)] flex items-center gap-1.5">
+                    <Award className="w-4 h-4 text-[#D4AF37]" />
+                    Personal Records Board
+                  </h3>
+                  {personalRecords.length > 0 ? (
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {personalRecords.map((pr) => (
+                        <div
+                          key={pr.name}
+                          className="p-4 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] space-y-1"
+                        >
+                          <h4 className="text-xs font-black text-[var(--fg)] truncate">{pr.name}</h4>
+                          <div className="text-sm font-black text-[#E10600] tabular-nums">
+                            {pr.maxWeight > 0 ? `${pr.maxWeight} kg max` : `${pr.maxReps || 12} reps best`}
+                          </div>
+                          <span className="text-[11px] text-[var(--fg-muted)] block">
+                            {pr.sessions} session{pr.sessions === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-6 text-center bg-[var(--surface-2)] rounded-2xl border border-dashed border-[var(--line)]">
+                      <p className="text-xs text-[var(--fg-muted)]">
+                        Complete workouts with reps and weights to generate Personal Records here.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1554,392 +2173,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
           </div>
         )}
 
-        {/* ============================================================
-            SECTION F: INTERACTIVE TRAINING CALENDAR
-           ============================================================ */}
-        {activeTab === "calendar" && (
-          <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E5E5] dark:border-white/10">
-              <div>
-                <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
-                  <CalendarIcon className="w-5 h-5 text-[#E11D48]" />
-                  F. Interactive Training Calendar
-                </h2>
-                <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-                  Tap any day to inspect logged strength workouts and cardio sessions.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))
-                  }
-                  aria-label="Previous month"
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 flex items-center justify-center text-[#171717] dark:text-white cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="text-xs sm:text-sm font-black uppercase tracking-wider px-3 text-[#171717] dark:text-white min-w-[130px] text-center">
-                  {calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))
-                  }
-                  aria-label="Next month"
-                  className="min-w-[40px] min-h-[40px] rounded-xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 flex items-center justify-center text-[#171717] dark:text-white cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase text-[#666666] dark:text-[#BDBDBD]">
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-                <div key={d} className="py-1">{d}</div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7 gap-1.5">
-              {calendarDays.map((cell, idx) => {
-                if (!cell) return <div key={`empty_${idx}`} className="h-12 sm:h-14" />;
-                const hasW = workoutDatesSet.has(cell.dateKey);
-                const hasC = cardioDatesSet.has(cell.dateKey);
-                const isSelected = selectedCalDate === cell.dateKey;
-                const isToday = todayKey === cell.dateKey;
-                return (
-                  <button
-                    key={cell.dateKey}
-                    type="button"
-                    onClick={() => setSelectedCalDate(cell.dateKey)}
-                    className={`h-12 sm:h-14 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
-                      isSelected
-                        ? "bg-[#E11D48] border-[#E11D48] text-white shadow-sm"
-                        : isToday
-                        ? "bg-[#F7F7F7] dark:bg-[#262626] border-[#E11D48]/60 text-[#171717] dark:text-white"
-                        : "bg-[#F7F7F7] dark:bg-white/[0.06] border-[#E5E5E5] dark:border-white/10 text-[#171717] dark:text-white hover:border-[#E11D48]/50"
-                    }`}
-                  >
-                    <span className="text-xs font-black tabular-nums">{cell.day}</span>
-                    <div className="flex items-center gap-1">
-                      {hasW && (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${isSelected ? "bg-white" : "bg-[#E11D48]"}`}
-                          title="Workout completed"
-                        />
-                      )}
-                      {hasC && (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${isSelected ? "bg-sky-200" : "bg-sky-500"}`}
-                          title="Cardio completed"
-                        />
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Selected Day Details */}
-            <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white">
-                  Activity for {new Date(selectedCalDate + "T00:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}
-                </h4>
-                <span className="text-[11px] font-bold text-[#666666] dark:text-[#BDBDBD]">
-                  {selectedDayWorkouts.length + selectedDayCardio.length} session(s)
-                </span>
-              </div>
-
-              {selectedDayWorkouts.length === 0 && selectedDayCardio.length === 0 ? (
-                <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">Rest day or no logs recorded on this date.</p>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {selectedDayWorkouts.map((w) => (
-                    <div
-                      key={w.id}
-                      className="p-3 rounded-xl bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 flex items-center justify-between text-xs"
-                    >
-                      <span className="font-bold text-[#171717] dark:text-white truncate">{w.exerciseName}</span>
-                      <span className="font-mono text-[#E11D48] font-bold shrink-0">{w.reps || 12} reps</span>
-                    </div>
-                  ))}
-                  {selectedDayCardio.map((c) => (
-                    <div
-                      key={c.id}
-                      className="p-3 rounded-xl bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 flex items-center justify-between text-xs"
-                    >
-                      <span className="font-bold text-[#171717] dark:text-white truncate">{c.type}</span>
-                      <span className="font-mono text-blue-600 dark:text-sky-400 font-bold shrink-0">
-                        {c.durationMinutes} min
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================
-            SECTION G: BODY MEASUREMENTS & WEIGHT TRACKING
-           ============================================================ */}
-        {activeTab === "measurements" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-              <h2 className="text-base font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
-                <Ruler className="w-4 h-4 text-[#E11D48]" />
-                G. Log Body Stats
-              </h2>
-              <form onSubmit={handleAddMeasurement} className="space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="font-bold text-[#171717] dark:text-neutral-300 block mb-1">Weight (kg)</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={mWeight}
-                      onChange={(e) => setMWeight(e.target.value)}
-                      placeholder="75.0"
-                      className="w-full min-h-[42px] px-3 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-xl font-mono text-[#171717] dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-[#171717] dark:text-neutral-300 block mb-1">Body Fat (%)</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={mBodyFat}
-                      onChange={(e) => setMBodyFat(e.target.value)}
-                      placeholder="16.5"
-                      className="w-full min-h-[42px] px-3 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-xl font-mono text-[#171717] dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-[#171717] dark:text-neutral-300 block mb-1">Waist (cm)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={mWaist}
-                      onChange={(e) => setMWaist(e.target.value)}
-                      placeholder="80"
-                      className="w-full min-h-[42px] px-3 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-xl font-mono text-[#171717] dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-[#171717] dark:text-neutral-300 block mb-1">Chest (cm)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={mChest}
-                      onChange={(e) => setMChest(e.target.value)}
-                      placeholder="98"
-                      className="w-full min-h-[42px] px-3 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-xl font-mono text-[#171717] dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-[#171717] dark:text-neutral-300 block mb-1">Arms (cm)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={mArms}
-                      onChange={(e) => setMArms(e.target.value)}
-                      placeholder="36"
-                      className="w-full min-h-[42px] px-3 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-xl font-mono text-[#171717] dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-[#171717] dark:text-neutral-300 block mb-1">Thighs (cm)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={mThighs}
-                      onChange={(e) => setMThighs(e.target.value)}
-                      placeholder="56"
-                      className="w-full min-h-[42px] px-3 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-xl font-mono text-[#171717] dark:text-white"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="font-bold text-[#171717] dark:text-neutral-300 block mb-1">Notes</label>
-                  <input
-                    type="text"
-                    value={mNotes}
-                    onChange={(e) => setMNotes(e.target.value)}
-                    placeholder="Morning fasted check-in..."
-                    className="w-full min-h-[42px] px-3 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-xl text-[#171717] dark:text-white"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full min-h-[44px] py-2.5 bg-[#E11D48] hover:bg-[#BE123C] text-white rounded-xl font-black uppercase tracking-wider cursor-pointer"
-                >
-                  Save Measurement
-                </button>
-              </form>
-            </div>
-
-            <div className="lg:col-span-2 bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5] dark:border-white/10">
-                <h3 className="text-base font-black text-[#171717] dark:text-white uppercase tracking-tight flex items-center gap-2">
-                  <Scale className="w-4 h-4 text-[#D4AF37]" />
-                  Body Composition History
-                </h3>
-                {user?.targetWeight && (
-                  <span className="text-xs font-bold text-[#666666] dark:text-[#BDBDBD]">
-                    Target: {user.targetWeight} kg
-                  </span>
-                )}
-              </div>
-
-              {measurements.length > 0 || combinedWeightHistory.length > 0 ? (
-                <div className="space-y-3">
-                  {measurements.map((m) => (
-                    <div
-                      key={m.id}
-                      className="p-4 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-2xl flex items-center justify-between gap-3"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="text-xs font-black text-[#171717] dark:text-white">
-                          {new Date(m.date + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                        </div>
-                        <div className="flex flex-wrap gap-2 text-[11px] font-mono text-[#666666] dark:text-[#BDBDBD]">
-                          {m.weightKg !== undefined && <span>Weight: {m.weightKg}kg</span>}
-                          {m.bodyFatPct !== undefined && <span>BF: {m.bodyFatPct}%</span>}
-                          {m.waistCm !== undefined && <span>Waist: {m.waistCm}cm</span>}
-                          {m.chestCm !== undefined && <span>Chest: {m.chestCm}cm</span>}
-                          {m.armsCm !== undefined && <span>Arms: {m.armsCm}cm</span>}
-                          {m.thighsCm !== undefined && <span>Thighs: {m.thighsCm}cm</span>}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMeasurement(m.id)}
-                        aria-label="Delete measurement"
-                        className="p-2 text-[#666666] hover:text-red-500 cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                  {measurements.length === 0 &&
-                    combinedWeightHistory.map((w) => (
-                      <div
-                        key={w.id}
-                        className="p-3.5 bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 rounded-2xl flex items-center justify-between text-xs"
-                      >
-                        <span className="font-mono text-[#666666] dark:text-[#BDBDBD]">{w.date}</span>
-                        <span className="font-black text-[#171717] dark:text-white tabular-nums">
-                          {w.weightKg} kg {w.bodyFatPct ? `• ${w.bodyFatPct}% BF` : ""}
-                        </span>
-                      </div>
-                    ))}
-                </div>
-              ) : (
-                <div className="p-8 text-center bg-[#F7F7F7] dark:bg-white/[0.06] rounded-2xl border border-dashed border-[#E5E5E5] dark:border-white/10">
-                  <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-                    No body measurements logged yet. Enter your weight or circumference checkpoints on the left.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================
-            SECTION H: PERFORMANCE REPORTS & PERSONAL RECORDS
-           ============================================================ */}
-        {activeTab === "reports" && (
-          <div className="space-y-6">
-            <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E5E5] dark:border-white/10">
-                <div>
-                  <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
-                    <BarChart3 className="w-5 h-5 text-[#E11D48]" />
-                    H. Performance Reports & PRs
-                  </h2>
-                  <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-                    Weekly training consistency, energy expenditure, and strength personal records.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleTriggerAudit}
-                  className="min-h-[42px] px-4 py-2 bg-[#E11D48] hover:bg-[#BE123C] text-white rounded-xl text-xs font-black uppercase flex items-center gap-2 cursor-pointer shrink-0"
-                >
-                  <Bell className="w-4 h-4" />
-                  <span>Send 7-Day Report</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10">
-                  <span className="text-[11px] font-bold uppercase text-[#666666] dark:text-[#BDBDBD]">Weekly Consistency</span>
-                  <div className="text-2xl font-black text-[#171717] dark:text-white mt-1 tabular-nums">
-                    {weeklyConsistencyPct}%
-                  </div>
-                  <span className="text-[11px] text-[#666666] dark:text-[#BDBDBD]">
-                    {last7DaysStrip.filter((d) => d.isActive).length} of 5 target training days
-                  </span>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10">
-                  <span className="text-[11px] font-bold uppercase text-[#666666] dark:text-[#BDBDBD]">7-Day Active Burn</span>
-                  <div className="text-2xl font-black text-amber-600 dark:text-[#D4AF37] mt-1 tabular-nums">
-                    {totalCaloriesBurned7Days} kcal
-                  </div>
-                  <span className="text-[11px] text-[#666666] dark:text-[#BDBDBD]">
-                    {workouts7Days.length} strength • {cardio7Days.length} cardio
-                  </span>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10">
-                  <span className="text-[11px] font-bold uppercase text-[#666666] dark:text-[#BDBDBD]">Recorded PRs</span>
-                  <div className="text-2xl font-black text-[#E11D48] mt-1 tabular-nums">
-                    {personalRecords.length}
-                  </div>
-                  <span className="text-[11px] text-[#666666] dark:text-[#BDBDBD]">
-                    Distinct strength movements tracked
-                  </span>
-                </div>
-              </div>
-
-              {/* Personal Records Board */}
-              <div className="space-y-3">
-                <h3 className="text-xs font-black uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] flex items-center gap-1.5">
-                  <Award className="w-4 h-4 text-[#D4AF37]" />
-                  Personal Records Board
-                </h3>
-                {personalRecords.length > 0 ? (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {personalRecords.map((pr) => (
-                      <div
-                        key={pr.name}
-                        className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-white/[0.06] border border-[#E5E5E5] dark:border-white/10 space-y-1"
-                      >
-                        <h4 className="text-xs font-black text-[#171717] dark:text-white truncate">{pr.name}</h4>
-                        <div className="text-sm font-black text-[#E11D48] tabular-nums">
-                          {pr.maxWeight > 0 ? `${pr.maxWeight} kg max` : `${pr.maxReps || 12} reps best`}
-                        </div>
-                        <span className="text-[11px] text-[#666666] dark:text-[#BDBDBD] block">
-                          {pr.sessions} session{pr.sessions === 1 ? "" : "s"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-6 text-center bg-[#F7F7F7] dark:bg-white/[0.06] rounded-2xl border border-dashed border-[#E5E5E5] dark:border-white/10">
-                    <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-                      Complete workouts with reps and weights to generate Personal Records here.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Sub-views F (Calendar), G (Body Stats), and H (Reports) are rendered inside their parent Challenges and Training tab wrappers above so sub-view switchers stay visible. */}
 
         {/* Part 3: Watch the Change, Goal Tracker, Consistency Rewards & Strength Rankings */}
         <div className="space-y-4 pt-4">

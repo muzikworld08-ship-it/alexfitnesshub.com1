@@ -9048,21 +9048,136 @@ Proper hydration is the foundation of peak performance. To maximize your results
   }
 });
 
-// Authoritative subscription pricing helper (NGN)
-function computeExpectedSubscriptionAmountNGN(plan: string, months?: number): number {
-  const cleanPlan = String(plan || "monthly").toLowerCase().trim();
-  const numMonths = Math.max(1, Number(months || (cleanPlan === "yearly" ? 12 : cleanPlan === "multi" ? 3 : 1)));
-  if (cleanPlan === "yearly") return 215989;
-  if (cleanPlan === "multi") {
-    if (numMonths === 2) return 35999;
-    if (numMonths === 3) return 49999;
-    if (numMonths === 4) return 63999;
-    if (numMonths === 5) return 77999;
-    if (numMonths === 6) return 89999;
-    return 19999 * numMonths;
+// Authoritative subscription pricing helper (NGN), backed by Firestore system_settings/subscription_pricing
+const SERVER_SUBSCRIPTION_DURATIONS = [2, 3, 4, 5, 6, 12] as const;
+type ServerSubDuration = (typeof SERVER_SUBSCRIPTION_DURATIONS)[number];
+const DEFAULT_SERVER_SUB_PRICING_NGN: Record<ServerSubDuration, number> = {
+  2: 2499,
+  3: 3499,
+  4: 4499,
+  5: 5299,
+  6: 5999,
+  12: 9999
+};
+
+let cachedSubscriptionPricingNGN: Record<ServerSubDuration, number> = {
+  ...DEFAULT_SERVER_SUB_PRICING_NGN
+};
+let cachedSubscriptionPricingLoadedAt = 0;
+const SUBSCRIPTION_PRICING_CACHE_TTL_MS = 60_000;
+
+function normalizeServerSubscriptionPricing(raw: any): Record<ServerSubDuration, number> {
+  const source = raw?.prices && typeof raw.prices === "object" ? raw.prices : raw || {};
+  const result: Record<ServerSubDuration, number> = { ...DEFAULT_SERVER_SUB_PRICING_NGN };
+  for (const months of SERVER_SUBSCRIPTION_DURATIONS) {
+    const val = Number(source[String(months)] ?? source[months]);
+    if (Number.isFinite(val) && val >= 500 && val <= 10_000_000) {
+      result[months] = Math.round(val);
+    }
   }
-  return 19999;
+  return result;
 }
+
+async function loadSubscriptionPricingFromFirestore(force = false): Promise<Record<ServerSubDuration, number>> {
+  const now = Date.now();
+  if (!force && cachedSubscriptionPricingLoadedAt > 0 && now - cachedSubscriptionPricingLoadedAt < SUBSCRIPTION_PRICING_CACHE_TTL_MS) {
+    return cachedSubscriptionPricingNGN;
+  }
+  try {
+    const docSnap = await getServerFirestoreDoc("system_settings", "subscription_pricing");
+    if (docSnap.exists) {
+      cachedSubscriptionPricingNGN = normalizeServerSubscriptionPricing(docSnap.data());
+    }
+    cachedSubscriptionPricingLoadedAt = now;
+  } catch (err) {
+    console.warn("[Subscription Pricing] Failed to load Firestore pricing, using cached defaults:", err);
+  }
+  return cachedSubscriptionPricingNGN;
+}
+
+function computeExpectedSubscriptionAmountNGN(
+  plan: string,
+  months?: number,
+  pricing: Record<ServerSubDuration, number> = cachedSubscriptionPricingNGN
+): number {
+  const cleanPlan = String(plan || "multi").toLowerCase().trim();
+  const numMonths = Number(months || (cleanPlan === "yearly" || cleanPlan === "annual" ? 12 : cleanPlan === "multi" ? 3 : 1));
+  if (cleanPlan === "yearly" || cleanPlan === "annual" || numMonths === 12) return pricing[12];
+  if (numMonths === 2 || numMonths === 3 || numMonths === 4 || numMonths === 5 || numMonths === 6) {
+    return pricing[numMonths];
+  }
+  if (cleanPlan === "monthly" || numMonths === 1) {
+    return Math.max(500, Math.round(pricing[2] / 2));
+  }
+  return pricing[3];
+}
+
+// Public subscription plan pricing endpoint (always reflects Firestore overrides)
+app.get("/api/payments/plans", async (_req, res) => {
+  const pricing = await loadSubscriptionPricingFromFirestore();
+  return res.json({
+    success: true,
+    currency: "NGN",
+    durations: [...SERVER_SUBSCRIPTION_DURATIONS],
+    pricing
+  });
+});
+
+// Admin-only subscription pricing update endpoint
+app.put("/api/admin/subscription-plans", requireAdmin, async (req: any, res) => {
+  try {
+    const rawPrices = req.body?.pricing;
+    if (!rawPrices || typeof rawPrices !== "object") {
+      return res.status(400).json({ success: false, error: "Request must include a pricing object." });
+    }
+
+    const validated: Record<ServerSubDuration, number> = { ...DEFAULT_SERVER_SUB_PRICING_NGN };
+    for (const months of SERVER_SUBSCRIPTION_DURATIONS) {
+      const value = Number(rawPrices[String(months)] ?? rawPrices[months]);
+      if (!Number.isFinite(value) || value < 500 || value > 10_000_000) {
+        return res.status(400).json({
+          success: false,
+          error: `Price for ${months} months must be a valid NGN amount between ₦500 and ₦10,000,000.`
+        });
+      }
+      validated[months] = Math.round(value);
+    }
+
+    const updatedAt = new Date().toISOString();
+    const writeRes = await setServerFirestoreDoc(
+      "system_settings",
+      "subscription_pricing",
+      {
+        currency: "NGN",
+        prices: validated,
+        updatedAt,
+        updatedBy: req.authUser?.email || req.authUser?.uid || "admin"
+      },
+      true,
+      req.authToken
+    );
+
+    if (!writeRes.success) {
+      return res.status(writeRes.status || 500).json({
+        success: false,
+        error: writeRes.error || "Failed to save subscription pricing."
+      });
+    }
+
+    cachedSubscriptionPricingNGN = validated;
+    cachedSubscriptionPricingLoadedAt = Date.now();
+    return res.json({
+      success: true,
+      currency: "NGN",
+      durations: [...SERVER_SUBSCRIPTION_DURATIONS],
+      pricing: validated,
+      updatedAt
+    });
+  } catch (err: any) {
+    console.error("[Admin Subscription Pricing Save Error]", err);
+    return res.status(500).json({ success: false, error: err?.message || "Failed to update subscription pricing." });
+  }
+});
 
 // Authoritative store pricing helper (recomputes prices, promo & shipping server-side)
 async function computeAuthoritativeStoreOrderTotals(
@@ -9257,9 +9372,10 @@ async function processSuccessfulPayment(reference: string, verifyData: any, fall
                verifyData.customer?.metadata?.uid || 
                fallbackData?.userId;
 
-  const plan = pendingDoc?.plan || metadata.plan || customFieldsMap.plan || fallbackData?.plan || "monthly";
+  const activePricing = await loadSubscriptionPricingFromFirestore();
+  const plan = pendingDoc?.plan || metadata.plan || customFieldsMap.plan || fallbackData?.plan || "multi";
   const months = Number(pendingDoc?.months || metadata.months || customFieldsMap.months || fallbackData?.months || (plan === "yearly" ? 12 : plan === "multi" ? 3 : 1));
-  const expectedAmountNGN = computeExpectedSubscriptionAmountNGN(plan, months);
+  const expectedAmountNGN = computeExpectedSubscriptionAmountNGN(plan, months, activePricing);
   const amountNGN = pendingDoc?.amount || metadata.amountNGN || (verifyData.amount ? verifyData.amount / 100 : expectedAmountNGN);
   const email = verifyData.customer?.email || metadata.email || pendingDoc?.email || "";
 
@@ -9503,8 +9619,9 @@ app.get("/api/user/profile-status", async (req: any, res: any) => {
             if (paystackData?.status && Array.isArray(paystackData.data) && paystackData.data.length > 0) {
               const successfulTx = paystackData.data.find((tx: any) => tx.status === "success");
               if (successfulTx) {
-                const healPlan = successfulTx.metadata?.plan || "monthly";
-                const expectedKobo = computeExpectedSubscriptionAmountNGN(healPlan, successfulTx.metadata?.months) * 100;
+                const activePricing = await loadSubscriptionPricingFromFirestore();
+                const healPlan = successfulTx.metadata?.plan || "multi";
+                const expectedKobo = computeExpectedSubscriptionAmountNGN(healPlan, successfulTx.metadata?.months, activePricing) * 100;
                 if (typeof successfulTx.amount === "number" && successfulTx.amount >= expectedKobo) {
                   console.log(`[Auto-Healing Paystack API] Found confirmed Paystack transaction ${successfulTx.reference} for email ${userEmail}. Restoring Premium.`);
                   const healResult = await processSuccessfulPayment(successfulTx.reference, successfulTx, {
@@ -9670,8 +9787,9 @@ app.post("/api/payments/initialize", async (req, res) => {
     return res.status(400).json({ success: false, error: "plan, email, and userId are required parameters." });
   }
 
+  const activePricing = await loadSubscriptionPricingFromFirestore();
   const numMonths = Number(months || (plan === "yearly" ? 12 : plan === "multi" ? 3 : 1));
-  const amountNGN = computeExpectedSubscriptionAmountNGN(plan, numMonths);
+  const amountNGN = computeExpectedSubscriptionAmountNGN(plan, numMonths, activePricing);
   const amountInKobo = amountNGN * 100;
   const reference = "ref_ps_" + crypto.randomBytes(8).toString("hex").toUpperCase();
 
@@ -10036,9 +10154,10 @@ app.post("/api/payments/verify", async (req, res) => {
     }
 
     // Validate paid amount matches expected subscription price (in kobo)
-    const effectivePlan = pendingPayment?.plan || tx.metadata?.plan || requestedPlan || "monthly";
+    const activePricing = await loadSubscriptionPricingFromFirestore();
+    const effectivePlan = pendingPayment?.plan || tx.metadata?.plan || requestedPlan || "multi";
     const effectiveMonths = Number(pendingPayment?.months || tx.metadata?.months || (effectivePlan === "yearly" ? 12 : effectivePlan === "multi" ? 3 : 1));
-    const expectedAmountKobo = computeExpectedSubscriptionAmountNGN(effectivePlan, effectiveMonths) * 100;
+    const expectedAmountKobo = computeExpectedSubscriptionAmountNGN(effectivePlan, effectiveMonths, activePricing) * 100;
     if (typeof tx.amount !== "number" || tx.amount < expectedAmountKobo) {
       console.warn(`[Payment Amount Mismatch] Expected >= ${expectedAmountKobo} kobo for ${effectivePlan}, received ${tx.amount} kobo`);
       return res.status(400).json({
@@ -10443,9 +10562,10 @@ app.post(["/api/payments/webhook", "/api/paystack/webhook", "/api/webhook"], asy
       // 3. Validate Subscription Payment Amount before upgrading user
       const paymentSnap = await getServerFirestoreDoc("payments", reference);
       const pendingPayment = paymentSnap.exists ? paymentSnap.data() : null;
-      const hookPlan = pendingPayment?.plan || txFinal.metadata?.plan || "monthly";
+      const activePricing = await loadSubscriptionPricingFromFirestore();
+      const hookPlan = pendingPayment?.plan || txFinal.metadata?.plan || "multi";
       const hookMonths = Number(pendingPayment?.months || txFinal.metadata?.months || (hookPlan === "yearly" ? 12 : hookPlan === "multi" ? 3 : 1));
-      const expectedSubKobo = computeExpectedSubscriptionAmountNGN(hookPlan, hookMonths) * 100;
+      const expectedSubKobo = computeExpectedSubscriptionAmountNGN(hookPlan, hookMonths, activePricing) * 100;
       if (typeof txFinal.amount === "number" && txFinal.amount < expectedSubKobo) {
         console.warn(`[Paystack Webhook Blocked] Subscription paid amount ${txFinal.amount} kobo < expected ${expectedSubKobo} kobo for ${hookPlan}.`);
         return res.status(200).json({ status: "rejected", reason: "Subscription amount mismatch" });
