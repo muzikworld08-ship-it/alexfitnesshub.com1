@@ -178,7 +178,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
       {/* Non-shifting skeleton placeholder while image or GIF is still loading */}
       {showSkeleton && !isLoaded && !hasError && !showFallbackTile && (
         <div
-          className="absolute inset-0 bg-[#141419] rounded-[inherit] z-10 flex items-center justify-center transition-opacity duration-200 pointer-events-none"
+          className="absolute inset-0 bg-[var(--surface)] dark:bg-[#141419] rounded-[inherit] z-10 flex items-center justify-center transition-opacity duration-200 pointer-events-none"
           aria-hidden="true"
         >
           <div className="w-4 h-4 border-2 border-[#D4AF37]/60 border-t-transparent rounded-full animate-spin" />

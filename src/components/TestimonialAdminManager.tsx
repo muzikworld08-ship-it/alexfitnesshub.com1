@@ -347,20 +347,20 @@ export const TestimonialAdminManager: React.FC = () => {
       )}
 
       {activeTab === "preview" ? (
-        <div className="rounded-2xl bg-[#0B0B0D] border border-white/10 p-6 space-y-4">
+        <div className="rounded-2xl bg-[var(--background)] dark:bg-[#0B0B0D] border border-[var(--border)] dark:border-white/10 p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-bold text-white flex items-center gap-2">
+              <h4 className="text-sm font-bold text-[var(--text)] dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#E53935]" />
                 Live Toast Card Preview
               </h4>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">
                 Sample appearance using an active popup message from your rotation pool.
               </p>
             </div>
           </div>
 
-          <div className="w-[240px] bg-[#191919] rounded-xl shadow-2xl border border-[#303030] p-2.5">
+          <div className="w-[240px] bg-[var(--surface)] dark:bg-[#191919] rounded-xl shadow-2xl border border-[var(--border)] dark:border-[#303030] p-2.5">
             <div className="flex items-start gap-2.5">
               <div className="relative shrink-0">
                 {previewItem.avatar ? (
@@ -374,7 +374,7 @@ export const TestimonialAdminManager: React.FC = () => {
                     {(previewItem.name || "AF").slice(0, 2)}
                   </div>
                 )}
-                <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 rounded-full border border-[#191919]" />
+                <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 rounded-full border border-[var(--border)] dark:border-[#191919]" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between mb-0.5">
@@ -391,11 +391,11 @@ export const TestimonialAdminManager: React.FC = () => {
                   <strong className="text-white mr-1">{previewItem.name}</strong>
                   {previewItem.action || "completed today's workout"}
                 </p>
-                <span className="text-[8.5px] text-neutral-400 font-mono block mt-0.5">
+                <span className="text-[8.5px] text-[var(--text-muted)] dark:text-neutral-400 font-mono block mt-0.5">
                   7 minutes ago
                 </span>
                 {previewItem.review && (
-                  <p className="text-[9.5px] text-neutral-300 italic mt-1 border-l-2 border-[#D4AF37]/50 pl-1.5">
+                  <p className="text-[9.5px] text-[var(--text-muted)] dark:text-neutral-300 italic mt-1 border-l-2 border-[#D4AF37]/50 pl-1.5">
                     “{previewItem.review}”
                   </p>
                 )}
@@ -707,7 +707,7 @@ export const TestimonialAdminManager: React.FC = () => {
                     <img
                       src={avatar}
                       alt="Uploaded avatar preview"
-                      className="w-11 h-11 rounded-full object-cover border border-white/20 shrink-0"
+                      className="w-11 h-11 rounded-full object-cover border border-[var(--border)] dark:border-white/20 shrink-0"
                     />
                   ) : (
                     <div className="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-xs uppercase shrink-0">

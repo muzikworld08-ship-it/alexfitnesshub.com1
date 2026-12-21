@@ -13,7 +13,7 @@ export const StoreHeroBanner: React.FC<StoreHeroBannerProps> = ({
   onSelectCategory
 }) => {
   return (
-    <section className="relative bg-[#0B0B0F] text-white overflow-hidden border-b border-neutral-800">
+    <section className="relative bg-[var(--background)] dark:bg-[#0B0B0F] text-[var(--text)] dark:text-white overflow-hidden border-b border-[var(--border)] dark:border-neutral-800">
       {/* Subtle Background Glow Accent */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-[#E53935]/15 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
       <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
@@ -28,17 +28,17 @@ export const StoreHeroBanner: React.FC<StoreHeroBannerProps> = ({
                 <Flame className="w-3.5 h-3.5 fill-[#E53935]" />
                 AlexFitness Atelier 2026
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#18181D] border border-neutral-800 text-neutral-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                <Award className="w-3 h-3 text-[#F4D06F]" />
+              <span className="px-2.5 py-1 rounded-full bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 text-neutral-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                <Award className="w-3 h-3 text-[#8A6508] dark:text-[#F4D06F]" />
                 Tested by 1,200+ Nigerian Athletes
               </span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white leading-tight font-sans">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white leading-tight font-sans">
               ELITE ATHLETIC <span className="text-[#E53935]">PERFORMANCE</span> WEAR
             </h1>
 
-            <p className="text-xs sm:text-sm text-neutral-400 font-medium leading-relaxed max-w-xl">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-neutral-400 font-medium leading-relaxed max-w-xl">
               Engineered for compound power, high-rep training, and aesthetic physique presentation. Micro-perforated aeromesh and 4-way squat-proof compression.
             </p>
 
@@ -48,21 +48,21 @@ export const StoreHeroBanner: React.FC<StoreHeroBannerProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectCategory && onSelectCategory("Men")}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-[var(--border)] dark:border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
               >
                 Men's Pro Series
               </button>
               <button
                 type="button"
                 onClick={() => onSelectCategory && onSelectCategory("Women")}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-[var(--border)] dark:border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
               >
                 Women's Sculpt
               </button>
               <button
                 type="button"
                 onClick={() => onSelectCategory && onSelectCategory("ALEXFITNESSHUB Collections")}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-[var(--border)] dark:border-neutral-800 text-[11px] font-bold uppercase transition-colors cursor-pointer"
               >
                 Signature Pump Covers
               </button>
@@ -90,21 +90,21 @@ export const StoreHeroBanner: React.FC<StoreHeroBannerProps> = ({
             </button>
 
             {/* Quick Guarantees Grid */}
-            <div className="grid grid-cols-2 gap-2 text-[11px] text-neutral-300 w-full sm:w-auto">
-              <div className="flex items-center gap-1.5 bg-[#121216] px-2.5 py-1.5 rounded-xl border border-neutral-800">
+            <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-muted)] dark:text-neutral-300 w-full sm:w-auto">
+              <div className="flex items-center gap-1.5 bg-[var(--surface)] dark:bg-[#121216] px-2.5 py-1.5 rounded-xl border border-[var(--border)] dark:border-neutral-800">
                 <Truck className="w-3.5 h-3.5 text-[#E53935] shrink-0" />
                 <span>48h Express Lagos/Abuja</span>
               </div>
-              <div className="flex items-center gap-1.5 bg-[#121216] px-2.5 py-1.5 rounded-xl border border-neutral-800">
+              <div className="flex items-center gap-1.5 bg-[var(--surface)] dark:bg-[#121216] px-2.5 py-1.5 rounded-xl border border-[var(--border)] dark:border-neutral-800">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>100% Squat-Proof</span>
               </div>
-              <div className="flex items-center gap-1.5 bg-[#121216] px-2.5 py-1.5 rounded-xl border border-neutral-800">
+              <div className="flex items-center gap-1.5 bg-[var(--surface)] dark:bg-[#121216] px-2.5 py-1.5 rounded-xl border border-[var(--border)] dark:border-neutral-800">
                 <RotateCcw className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                 <span>Free 7-Day Size Swaps</span>
               </div>
-              <div className="flex items-center gap-1.5 bg-[#121216] px-2.5 py-1.5 rounded-xl border border-neutral-800">
-                <Sparkles className="w-3.5 h-3.5 text-[#F4D06F] shrink-0" />
+              <div className="flex items-center gap-1.5 bg-[var(--surface)] dark:bg-[#121216] px-2.5 py-1.5 rounded-xl border border-[var(--border)] dark:border-neutral-800">
+                <Sparkles className="w-3.5 h-3.5 text-[#8A6508] dark:text-[#F4D06F] shrink-0" />
                 <span>Free Ship &gt; ₦50k</span>
               </div>
             </div>

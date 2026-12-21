@@ -115,9 +115,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
     .slice(0, 4);
 
   return (
-    <div className="w-full min-h-screen bg-[#050505] text-white pb-36">
+    <div className="w-full min-h-screen bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white pb-36">
       {/* Compact Dark App Bar */}
-      <div className="bg-[#0B0B0F]/95 backdrop-blur-md border-b border-white/10 sticky top-[var(--afh-header-h,3.5rem)] lg:top-[var(--afh-header-h,5rem)] z-20">
+      <div className="bg-[#0B0B0F]/95 backdrop-blur-md border-b border-[var(--border)] dark:border-white/10 sticky top-[var(--afh-header-h,3.5rem)] lg:top-[var(--afh-header-h,5rem)] z-20">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -694,7 +694,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
               <div className="p-5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-700 text-[#F4D06F] font-black text-xs flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-full bg-[var(--surface)] dark:bg-neutral-900 border border-[var(--border)] dark:border-neutral-700 text-[#8A6508] dark:text-[#F4D06F] font-black text-xs flex items-center justify-center">
                       TC
                     </div>
                     <div>
@@ -769,7 +769,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
                     }}
                     className="group bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#ECECEF] dark:hover:bg-[#1E1E24] rounded-2xl border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50 p-3 transition-all cursor-pointer flex flex-col justify-between"
                   >
-                    <div className="aspect-square w-full rounded-xl overflow-hidden bg-[#121216] mb-2.5 flex items-center justify-center">
+                    <div className="aspect-square w-full rounded-xl overflow-hidden bg-[var(--surface)] dark:bg-[#121216] mb-2.5 flex items-center justify-center">
                       {(relProduct.images?.[0] || relProduct.frontImage) ? (
                         <img
                           src={relProduct.images?.[0] || relProduct.frontImage}
@@ -812,7 +812,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({ setView })
           
           {/* Left: Product Thumbnail & Live Selected Specs */}
           <div className="flex items-center gap-3 min-w-0">
-            <div className="relative w-11 h-13 sm:w-13 sm:h-15 rounded-xl overflow-hidden bg-[#18181D] border border-neutral-800 shrink-0 flex items-center justify-center">
+            <div className="relative w-11 h-13 sm:w-13 sm:h-15 rounded-xl overflow-hidden bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 shrink-0 flex items-center justify-center">
               {currentImage ? (
                 <img
                   src={currentImage}

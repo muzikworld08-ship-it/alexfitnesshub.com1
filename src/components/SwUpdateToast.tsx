@@ -51,14 +51,14 @@ export const SwUpdateToast: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-24 md:bottom-5 right-4 z-[90] max-w-xs w-[calc(100vw-2rem)] rounded-2xl bg-[#14141A] border border-white/15 p-3.5 shadow-2xl flex items-center gap-3 text-white"
+      className="fixed bottom-24 md:bottom-5 right-4 z-[90] max-w-xs w-[calc(100vw-2rem)] rounded-2xl bg-[var(--surface)] dark:bg-[#14141A] border border-[var(--border)] dark:border-white/15 p-3.5 shadow-2xl flex items-center gap-3 text-[var(--text)] dark:text-white"
     >
       <div className="w-9 h-9 rounded-xl bg-[#E53935]/15 border border-[#E53935]/40 text-[#E53935] flex items-center justify-center shrink-0">
         <RefreshCw className="w-4 h-4" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold text-white">Update available</p>
-        <p className="text-[11px] text-[#A3A3A3]">Tap reload for the latest version.</p>
+        <p className="text-xs font-bold text-[var(--text)] dark:text-white">Update available</p>
+        <p className="text-[11px] text-[var(--text-muted)] dark:text-[#A3A3A3]">Tap reload for the latest version.</p>
       </div>
       <button
         type="button"
@@ -71,7 +71,7 @@ export const SwUpdateToast: React.FC = () => {
         type="button"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss update notification"
-        className="p-1 rounded-lg text-[#A3A3A3] hover:text-white cursor-pointer shrink-0"
+        className="p-1 rounded-lg text-[var(--text-muted)] dark:text-[#A3A3A3] hover:text-white cursor-pointer shrink-0"
       >
         <X className="w-4 h-4" />
       </button>

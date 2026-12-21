@@ -1254,7 +1254,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
           
-          <div className="absolute top-2.5 left-2.5 bg-black/90 border border-white/15 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase z-10 flex items-center gap-1">
+          <div className="absolute top-2.5 left-2.5 bg-black/90 border border-[var(--border)] dark:border-white/15 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase z-10 flex items-center gap-1">
             {workout.equipmentNeeded?.toLowerCase().includes("barbell") || workout.equipmentNeeded?.toLowerCase().includes("dumbbell") ? (
               <span className="text-[#E53935] flex items-center gap-1">
                 <Dumbbell className="w-3 h-3" />
@@ -1274,13 +1274,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               e.stopPropagation();
               toggleSaveWorkout(workout.id);
             }}
-            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/85 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors border border-white/15 cursor-pointer z-10"
+            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/85 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors border border-[var(--border)] dark:border-white/15 cursor-pointer z-10"
             aria-label="Bookmark Workout"
           >
-            <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-300"}`} />
+            <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-[var(--text-muted)] dark:text-neutral-300"}`} />
           </button>
 
-          <div className="absolute bottom-2.5 left-2.5 bg-black/90 border border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10 flex items-center gap-1">
+          <div className="absolute bottom-2.5 left-2.5 bg-black/90 border border-[var(--border)] dark:border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10 flex items-center gap-1">
             <Dumbbell className="w-3 h-3 text-[#E53935]" />
             <span>{workout.targetMuscle}</span>
           </div>
@@ -1933,11 +1933,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
            1. DEDICATED EXERCISE DETAILS PAGE
            ========================================== */
         <div id="exercise-details-page" className="space-y-4 text-left">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)] dark:border-white/10">
             <button
               type="button"
               onClick={() => setActiveExercise(null)}
-              className="flex items-center gap-2 min-h-[40px] px-3 py-2 text-xs font-bold uppercase text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 rounded-xl transition-all cursor-pointer"
+              className="flex items-center gap-2 min-h-[40px] px-3 py-2 text-xs font-bold uppercase text-[var(--text)] dark:text-white bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 rounded-xl transition-all cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 text-[#E53935]" />
               Back
@@ -1953,10 +1953,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-[20px] font-bold text-white tracking-tight">
+            <h1 className="text-[20px] font-bold text-[var(--text)] dark:text-white tracking-tight">
               {activeExercise.name}
             </h1>
-            <p className="text-xs text-[#A3A3A3] max-w-3xl leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] max-w-3xl leading-relaxed">
               {activeExercise.description}
             </p>
           </div>
@@ -1965,14 +1965,14 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left 7 columns: Moving GIF Loop */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="relative exercise-media border border-neutral-800 shadow-2xl">
+              <div className="relative exercise-media border border-[var(--border)] dark:border-neutral-800 shadow-2xl">
                 <UnifiedExerciseMedia
                   exerciseId={activeExercise.id}
                   exerciseName={activeExercise.name}
                   mediaUrl={activeExercise.customMediaUrl}
                   className="w-full h-full object-contain workout-gif-display"
                 />
-                <div className="absolute top-4 left-4 bg-black/80 backdrop-blur-xs border border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-mono font-bold text-white flex items-center gap-2">
+                <div className="absolute top-4 left-4 bg-black/80 backdrop-blur-xs border border-[var(--border)] dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-mono font-bold text-white flex items-center gap-2">
                   <Activity className="w-4 h-4 text-[#E53935] fill-[#E53935] animate-pulse" />
                   HD Biomechanical Demonstration Loop
                 </div>
@@ -2177,11 +2177,11 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
            2. DEDICATED WORKOUT DETAILS PAGE
            ========================================== */
         <div id="workout-details-page" className="space-y-4 text-left max-w-4xl mx-auto">
-          <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--border)] dark:border-white/10">
             <button
               type="button"
               onClick={() => setActiveWorkout(null)}
-              className="flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/12 text-xs font-bold text-white hover:text-[#E53935] transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/12 text-xs font-bold text-[var(--text)] dark:text-white hover:text-[#E53935] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Workouts
@@ -2195,7 +2195,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 {activeWorkout.difficulty}
               </span>
               <span className="text-neutral-600">•</span>
-              <span className="text-neutral-300 uppercase font-bold">
+              <span className="text-[var(--text-muted)] dark:text-neutral-300 uppercase font-bold">
                 {activeWorkout.targetMuscle}
               </span>
               <span className="text-neutral-600">•</span>
@@ -2206,20 +2206,20 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     <Clock className="w-3.5 h-3.5 text-[#E53935]" />
                     <span>{durInfo.formatted}</span>
                     {durInfo.totalSets > 0 && (
-                      <span className="text-neutral-400 font-normal">({durInfo.totalSets} Sets)</span>
+                      <span className="text-[var(--text-muted)] dark:text-neutral-400 font-normal">({durInfo.totalSets} Sets)</span>
                     )}
                   </span>
                 );
               })()}
             </div>
 
-            <h1 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight font-sans">
+            <h1 className="text-3xl sm:text-4xl font-black text-[var(--text)] dark:text-white uppercase tracking-tight font-sans">
               {activeWorkout.name}
             </h1>
 
             {/* Simple Hero Image */}
             {resolveAdminMediaUrl(activeWorkout.imageUrl) ? (
-              <div className="w-full aspect-video sm:aspect-[16/8] rounded-2xl overflow-hidden border border-neutral-800 bg-[#121216]">
+              <div className="w-full aspect-video sm:aspect-[16/8] rounded-2xl overflow-hidden border border-[var(--border)] dark:border-neutral-800 bg-[var(--surface)] dark:bg-[#121216]">
                 <img
                   src={resolveAdminMediaUrl(activeWorkout.imageUrl)}
                   alt={activeWorkout.name}
@@ -2231,16 +2231,16 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               </div>
             ) : null}
 
-            <p className="text-sm sm:text-base text-neutral-300 leading-relaxed font-sans pt-2">
+            <p className="text-sm sm:text-base text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed font-sans pt-2">
               {activeWorkout.description}
             </p>
           </div>
 
           {/* Start Live Workout Action Header */}
-          <div className="p-5 bg-[#121216] border border-neutral-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-5 bg-[var(--surface)] dark:bg-[#121216] border border-[var(--border)] dark:border-neutral-800 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="space-y-1 text-center sm:text-left">
               <h3 className="text-sm font-bold text-[#E53935] uppercase tracking-wide font-sans">Ready to begin this routine?</h3>
-              <p className="text-xs text-neutral-400">Track and log your active metrics using the integrated live workout player.</p>
+              <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">Track and log your active metrics using the integrated live workout player.</p>
             </div>
             <button
               type="button"
@@ -2260,7 +2260,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
           {/* Exercise List */}
           <div className="pt-4 space-y-6">
-            <h2 className="text-lg font-black uppercase tracking-tight text-white border-b border-neutral-800 pb-3 font-sans">
+            <h2 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white border-b border-[var(--border)] dark:border-neutral-800 pb-3 font-sans">
               Exercise List
             </h2>
 
@@ -2317,15 +2317,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     <button
                       type="button"
                       onClick={() => setActiveExercise(ex.exDetail)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-xl border border-neutral-700 bg-[#1A1A20] hover:bg-[#23232C] text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation"
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--border)] dark:border-neutral-700 bg-[var(--surface)] dark:bg-[#1A1A20] hover:bg-[#23232C] text-[var(--text)] dark:text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation"
                     >
                       <span>View Details</span>
                       <ChevronRight className="w-3.5 h-3.5 text-[#E53935]" />
                     </button>
                   )}
                   renderExtraDetails={(ex) => (
-                    <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 text-xs flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                    <div className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400">
                         Equipment
                       </span>
                       <span className="text-xs font-bold uppercase text-neutral-100">
@@ -2341,7 +2341,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       ) : (
         <>
           {/* 1.5 PREMIUM TABS SEGMENT SELECTOR */}
-          <div id="premium-tabs-bar" className="flex flex-wrap items-center gap-2 mb-8 p-1.5 bg-[#121216] border border-neutral-800 rounded-2xl shadow-xs">
+          <div id="premium-tabs-bar" className="flex flex-wrap items-center gap-2 mb-8 p-1.5 bg-[var(--surface)] dark:bg-[#121216] border border-[var(--border)] dark:border-neutral-800 rounded-2xl shadow-xs">
         <button
           type="button"
           onClick={() => {
@@ -2919,7 +2919,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           {activeSearchTab === "all" && filteredWorkouts.length > 0 && (
             <div className="mb-10 space-y-4">
               {/* Visual Showcase Banner for Matching Workout Routines */}
-              <div className="relative overflow-hidden rounded-2xl bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-md">
+              <div className="relative overflow-hidden rounded-2xl bg-[var(--surface)] dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-md">
                 <img
                   src="/images/hero-gym-facility.png"
                   alt="Matching Workout Routines Showcase"
@@ -2930,15 +2930,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#E53935] text-white shadow-xs">
                       Curated Routines
                     </span>
-                    <span className="text-xs text-neutral-300 font-medium">
+                    <span className="text-xs text-[var(--text-muted)] dark:text-neutral-300 font-medium">
                       {filteredWorkouts.length} Matching Routine{filteredWorkouts.length !== 1 ? "s" : ""} Found
                     </span>
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-white uppercase tracking-tight flex items-center gap-2">
+                  <h3 className="text-xl sm:text-2xl font-black text-[var(--text)] dark:text-white uppercase tracking-tight flex items-center gap-2">
                     <Flame className="w-5 h-5 text-[#E53935] shrink-0" />
                     Matching Workout Routines
                   </h3>
-                  <p className="text-xs text-neutral-300 mt-1 max-w-xl hidden sm:block">
+                  <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 mt-1 max-w-xl hidden sm:block">
                     Precision high-impact conditioning routines tailored to your selected muscle groups and training intensity.
                   </p>
                 </div>
@@ -2986,7 +2986,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                       }}
                       className="group cv-auto overflow-hidden rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
                     >
-                      <div className="relative h-36 w-full bg-[#0B0B0F] overflow-hidden">
+                      <div className="relative h-36 w-full bg-[var(--background)] dark:bg-[#0B0B0F] overflow-hidden">
                         <OptimizedImage
                           src={bp.img}
                           alt={bp.name}
@@ -3040,7 +3040,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                       }}
                       className="group cv-auto overflow-hidden rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
                     >
-                      <div className="relative h-40 w-full bg-[#0B0B0F] overflow-hidden">
+                      <div className="relative h-40 w-full bg-[var(--background)] dark:bg-[#0B0B0F] overflow-hidden">
                         <OptimizedImage
                           src={c.img}
                           alt={c.name}
@@ -3094,7 +3094,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                       }}
                       className="group cv-auto overflow-hidden rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
                     >
-                      <div className="relative h-40 w-full bg-[#0B0B0F] overflow-hidden">
+                      <div className="relative h-40 w-full bg-[var(--background)] dark:bg-[#0B0B0F] overflow-hidden">
                         <OptimizedImage
                           src={mob.img}
                           alt={mob.name}
@@ -3209,7 +3209,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               cat.isProgram ? "border-[#E53935]/40 hover:border-[#E53935]" : "border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50"
                             }`}
                           >
-                            <div className="relative h-44 w-full bg-[#0B0B0F] overflow-hidden">
+                            <div className="relative h-44 w-full bg-[var(--background)] dark:bg-[#0B0B0F] overflow-hidden">
                               <OptimizedImage
                                 src={cat.img}
                                 alt={cat.name}
@@ -3226,7 +3226,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                     Flagship Program
                                   </span>
                                 ) : (
-                                  <span className="bg-black/85 text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-white/15">
+                                  <span className="bg-black/85 text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-[var(--border)] dark:border-white/15">
                                     {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id) ? "Muscle Target" : "Training Style"}
                                   </span>
                                 )}
@@ -3237,7 +3237,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                   {cat.name}
                                 </h3>
                                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/90 font-mono mt-1">
-                                  <span className="flex items-center gap-1 bg-black/75 px-2 py-0.5 rounded-full border border-white/15 text-[#D4AF37] font-bold" title={progDuration.calculationSummary}>
+                                  <span className="flex items-center gap-1 bg-black/75 px-2 py-0.5 rounded-full border border-[var(--border)] dark:border-white/15 text-[#D4AF37] font-bold" title={progDuration.calculationSummary}>
                                     <Clock className="w-3 h-3 text-[#D4AF37]" />
                                     {progDuration.formatted} {cat.isProgram ? "/ session" : "est."}
                                   </span>
@@ -3391,20 +3391,20 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
                         {/* If Program Category: Featured Program Banner */}
                         {currentCat?.isProgram && (
-                          <div className="bg-gradient-to-r from-[#121216] to-[#18181D] text-white p-6 rounded-2xl border border-neutral-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                          <div className="bg-gradient-to-r from-[#121216] to-[#18181D] text-white p-6 rounded-2xl border border-[var(--border)] dark:border-neutral-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                             <div className="space-y-1.5">
                               <div className="flex items-center gap-2">
                                 <span className="bg-[#E53935] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
                                   Program Curriculum
                                 </span>
-                                <span className="text-xs text-neutral-300 font-mono">
+                                <span className="text-xs text-[var(--text-muted)] dark:text-neutral-300 font-mono">
                                   {allCatExercises.length} Target Exercises • {categoryWorkouts.length} Multi-Move Routines
                                 </span>
                               </div>
                               <h3 className="text-xl font-bold uppercase tracking-tight">
                                 Integrated {currentCat.name} Exercise Library
                               </h3>
-                              <p className="text-sm text-neutral-300 max-w-2xl leading-relaxed">
+                              <p className="text-sm text-[var(--text-muted)] dark:text-neutral-300 max-w-2xl leading-relaxed">
                                 Every exercise calibrated for this program is cataloged below with biomechanical cues, GIFs, target sets, and difficulty levels. You can train each exercise individually or start the interactive curriculum.
                               </p>
                             </div>
@@ -3490,7 +3490,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                       setCategoryExerciseSearch("");
                                       setCategoryExercisePage(1);
                                     }}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
                                   >
                                     <X className="w-3 h-3" />
                                   </button>
@@ -3584,10 +3584,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                             e.stopPropagation();
                                             toggleSaveWorkout(exercise.id);
                                           }}
-                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/85 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors shadow-xs border border-white/15 cursor-pointer z-10"
+                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/85 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors shadow-xs border border-[var(--border)] dark:border-white/15 cursor-pointer z-10"
                                           aria-label="Bookmark Exercise"
                                         >
-                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-300"}`} />
+                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-[var(--text-muted)] dark:text-neutral-300"}`} />
                                         </button>
 
                                         {/* Difficulty badge */}
@@ -3761,13 +3761,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                                             e.stopPropagation();
                                             toggleSaveWorkout(workout.id);
                                           }}
-                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors shadow-xs border border-white/15 cursor-pointer z-10"
+                                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/80 flex items-center justify-center text-neutral-300 hover:text-[#E53935] transition-colors shadow-xs border border-[var(--border)] dark:border-white/15 cursor-pointer z-10"
                                           aria-label="Bookmark Workout"
                                         >
-                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-neutral-300"}`} />
+                                          <Heart className={`w-4 h-4 ${isBookmarked ? "text-[#E53935] fill-[#E53935]" : "text-[var(--text-muted)] dark:text-neutral-300"}`} />
                                         </button>
 
-                                        <div className="absolute bottom-3 left-3 bg-black/85 border border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10">
+                                        <div className="absolute bottom-3 left-3 bg-black/85 border border-[var(--border)] dark:border-white/15 px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white uppercase z-10">
                                           {workout.targetMuscle}
                                         </div>
                                       </div>
@@ -3973,7 +3973,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               className="group cv-auto relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-xl transition-all duration-200"
                             >
                             {/* Visual Media Block */}
-                            <div className="relative w-full aspect-[16/10] bg-[#141419] overflow-hidden flex items-center justify-center border-b border-[#E5E5E5] dark:border-neutral-800">
+                            <div className="relative w-full aspect-[16/10] bg-[var(--surface)] dark:bg-[#141419] overflow-hidden flex items-center justify-center border-b border-[#E5E5E5] dark:border-neutral-800">
                               <WorkoutVisual 
                                 exerciseId={ex.id}
                                 category={ex.category} 
@@ -3995,7 +3995,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                               )}
 
                               {/* Difficulty Label */}
-                              <div className="absolute top-3 right-3 bg-black/80 text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-white/15 z-20">
+                              <div className="absolute top-3 right-3 bg-black/80 text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-[var(--border)] dark:border-white/15 z-20">
                                 {ex.difficulty}
                               </div>
                             </div>
@@ -4090,10 +4090,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                             {/* Premium Upgrade Overlay if free (Disabled to allow direct Technique views) */}
                             {false && needsUpgrade && (
                               <div className="absolute inset-0 z-10 bg-[#E53935]/95 p-6 flex flex-col justify-center items-center text-center text-white">
-                                <div className="h-10 w-10 bg-white/15 text-white border border-white/20 rounded-full flex items-center justify-center mb-2 animate-bounce">
+                                <div className="h-10 w-10 bg-white/15 text-white border border-[var(--border)] dark:border-white/20 rounded-full flex items-center justify-center mb-2 animate-bounce">
                                   <Lock className="w-5 h-5" />
                                 </div>
-                                <h4 className="text-xs font-black tracking-wider uppercase text-white">Premium Locked</h4>
+                                <h4 className="text-xs font-black tracking-wider uppercase text-[var(--text)] dark:text-white">Premium Locked</h4>
                                 <p className="text-[10px] text-red-100 max-w-xs mt-1 leading-snug font-medium">
                                   Unlock step-by-step master tutorials, target anatomy maps, and interactive performance tracking.
                                 </p>
@@ -4130,7 +4130,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         className="group cv-auto relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50 hover:-translate-y-1 active:scale-[0.98] hover:shadow-xl transition-all duration-200"
                       >
                       {/* Visual Media Block */}
-                      <div className="relative w-full aspect-[16/10] bg-[#141419] overflow-hidden flex items-center justify-center border-b border-[#E5E5E5] dark:border-neutral-800">
+                      <div className="relative w-full aspect-[16/10] bg-[var(--surface)] dark:bg-[#141419] overflow-hidden flex items-center justify-center border-b border-[#E5E5E5] dark:border-neutral-800">
                         <WorkoutVisual 
                           exerciseId={ex.id}
                           category={ex.category} 
@@ -4152,7 +4152,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                         )}
 
                         {/* Difficulty Label */}
-                        <div className="absolute top-3 right-3 bg-black/80 text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-white/15 z-20">
+                        <div className="absolute top-3 right-3 bg-black/80 text-white text-[9px] font-sans font-bold uppercase px-2.5 py-1 rounded border border-[var(--border)] dark:border-white/15 z-20">
                           {ex.difficulty}
                         </div>
                       </div>
@@ -4240,10 +4240,10 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                       {/* Premium Upgrade Overlay if free (Disabled to allow direct Technique views) */}
                       {false && needsUpgrade && (
                         <div className="absolute inset-0 z-10 bg-[#E53935]/95 p-6 flex flex-col justify-center items-center text-center text-white">
-                          <div className="h-10 w-10 bg-white/15 text-white border border-white/20 rounded-full flex items-center justify-center mb-2 animate-bounce">
+                          <div className="h-10 w-10 bg-white/15 text-white border border-[var(--border)] dark:border-white/20 rounded-full flex items-center justify-center mb-2 animate-bounce">
                             <Lock className="w-5 h-5" />
                           </div>
-                          <h4 className="text-xs font-black tracking-wider uppercase text-white">Premium Locked</h4>
+                          <h4 className="text-xs font-black tracking-wider uppercase text-[var(--text)] dark:text-white">Premium Locked</h4>
                           <p className="text-[10px] text-red-100 max-w-xs mt-1 leading-snug font-medium">
                             Unlock step-by-step master tutorials, target anatomy maps, and interactive performance tracking.
                           </p>

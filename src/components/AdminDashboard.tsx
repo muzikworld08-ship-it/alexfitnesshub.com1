@@ -1054,7 +1054,7 @@ export default function AdminDashboard() {
                       </div>
 
                       {/* Live Media Visual Preview */}
-                      <div className="relative h-44 w-full rounded-2xl overflow-hidden bg-[#111] border border-neutral-800 flex items-center justify-center">
+                      <div className="relative h-44 w-full rounded-2xl overflow-hidden bg-[#111] border border-[var(--border)] dark:border-neutral-800 flex items-center justify-center">
                         <UnifiedExerciseMedia 
                           exerciseId={exercise.id} 
                           exerciseName={exercise.name}

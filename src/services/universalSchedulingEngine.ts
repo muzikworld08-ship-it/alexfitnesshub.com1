@@ -363,23 +363,24 @@ function extractTierExercisesFromOverride(
   const tierKey = `${tier}Exercises`;
   if (dayObj.levels && typeof dayObj.levels === "object" && Array.isArray(dayObj.levels[tier])) {
     return {
-      list: dayObj.levels[tier],
+      list: dayObj.levels[tier].map((item: any) => ({ ...item })),
       hasExplicitEmptyTier: dayObj.levels[tier].length === 0
     };
   }
   if (Array.isArray(dayObj[tierKey])) {
     return {
-      list: dayObj[tierKey],
+      list: dayObj[tierKey].map((item: any) => ({ ...item })),
       hasExplicitEmptyTier: dayObj[tierKey].length === 0
     };
   }
-  if (Array.isArray(dayObj.exercises)) {
+  // Only beginner may fall back to legacy top-level exercises array
+  if (tier === "beginner" && Array.isArray(dayObj.exercises)) {
     return {
-      list: dayObj.exercises,
+      list: dayObj.exercises.map((item: any) => ({ ...item })),
       hasExplicitEmptyTier: dayObj.exercises.length === 0
     };
   }
-  return { list: [], hasExplicitEmptyTier: false };
+  return { list: [], hasExplicitEmptyTier: true };
 }
 
 function inferActivityFromSlot(slot: any, fallbackSplit: any): ActivityType {

@@ -89,17 +89,17 @@ export const DailyLifestyleChecklist: React.FC<DailyLifestyleChecklistProps> = (
     <div className={`bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-lg overflow-hidden ${className}`}>
       
       {/* Header (Intentional Dark Showcase Header) */}
-      <div className="p-5 sm:p-6 bg-gradient-to-r from-[#0B0B0F] via-[#121216] to-[#18181D] text-white border-b border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-5 sm:p-6 bg-gradient-to-r from-[#0B0B0F] via-[#121216] to-[#18181D] text-white border-b border-[var(--border)] dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-md bg-[#D4AF37]/15 text-[#F4D06F] font-mono text-[10px] font-bold uppercase tracking-wider border border-[#D4AF37]/30">
               Daily Protocol
             </span>
-            <span className="text-[11px] font-mono text-neutral-300 font-semibold">
+            <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-300 font-semibold">
               {formattedDate}
             </span>
           </div>
-          <h3 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white mt-1 flex items-center gap-2">
+          <h3 className="text-lg sm:text-xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white mt-1 flex items-center gap-2">
             <span>Daily Lifestyle Checklist</span>
             {allCompleted && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white font-mono lowercase">
@@ -107,20 +107,20 @@ export const DailyLifestyleChecklist: React.FC<DailyLifestyleChecklistProps> = (
               </span>
             )}
           </h3>
-          <p className="text-xs text-neutral-300 mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">
             Key non-negotiable habits for digestion, metabolism, and rapid recovery.
           </p>
         </div>
 
         {/* Score Ring / Bar */}
-        <div className="flex items-center gap-3 bg-[#18181D] p-2.5 rounded-2xl border border-neutral-800 shrink-0">
+        <div className="flex items-center gap-3 bg-[var(--surface)] dark:bg-[#18181D] p-2.5 rounded-2xl border border-[var(--border)] dark:border-neutral-800 shrink-0">
           <div className="text-right">
-            <div className="text-[10px] font-mono text-neutral-400 uppercase font-bold">Discipline Score</div>
-            <div className="text-base sm:text-lg font-black font-mono text-[#F4D06F]">
+            <div className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 uppercase font-bold">Discipline Score</div>
+            <div className="text-base sm:text-lg font-black font-mono text-[#8A6508] dark:text-[#F4D06F]">
               {completedCount} / {habitsCount} <span className="text-xs text-white">({scorePercent}%)</span>
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-[#0B0B0F] flex items-center justify-center border border-[#D4AF37]/40 relative">
+          <div className="w-10 h-10 rounded-xl bg-[var(--background)] dark:bg-[#0B0B0F] flex items-center justify-center border border-[#D4AF37]/40 relative">
             <div 
               className={`w-3 h-3 rounded-full ${allCompleted ? "bg-emerald-400 shadow-xs shadow-emerald-400 animate-pulse" : "bg-[#D4AF37]"}`} 
             />

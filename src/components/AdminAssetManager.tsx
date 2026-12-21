@@ -611,7 +611,7 @@ export const AdminAssetManager: React.FC = () => {
                         className="w-full h-full object-contain"
                       />
                     )}
-                    <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[8px] font-mono px-1.5 py-0.5 rounded uppercase border border-neutral-700">
+                    <span className="absolute bottom-1 right-1 bg-black/80 text-white text-[8px] font-mono px-1.5 py-0.5 rounded uppercase border border-[var(--border)] dark:border-neutral-700">
                       LOCAL PREVIEW
                     </span>
                   </div>

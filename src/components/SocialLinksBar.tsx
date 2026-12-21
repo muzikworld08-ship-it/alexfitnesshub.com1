@@ -82,7 +82,7 @@ export default function SocialLinksBar({
               isAuto
                 ? "bg-[#F7F7F7] dark:bg-[#1C1C1C] text-[#171717] dark:text-neutral-200 border-[#E5E5E5] dark:border-[#303030] hover:border-[#D4AF37]/60 hover:bg-[#EFEFEF] dark:hover:bg-[#242424]"
                 : isDark
-                  ? "bg-[#121216] text-neutral-300 border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#18181D]"
+                  ? "bg-[var(--surface)] dark:bg-[#121216] text-neutral-300 border-[var(--border)] dark:border-neutral-800 hover:border-[#D4AF37]/40 hover:text-white hover:bg-[#18181D]"
                   : "bg-white text-[#171717] border-[#E5E5E5] hover:border-[#D4AF37]/60 hover:bg-[#F7F7F7] shadow-xs"
             } ${social.color}`}
           >

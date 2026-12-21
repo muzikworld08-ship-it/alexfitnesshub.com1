@@ -79,7 +79,7 @@ export default function FloatingWorkoutTimerOverlay() {
     if (phase === "rest") return "text-emerald-400 border-emerald-500/40 bg-emerald-500/10";
     if (phase === "prep") return "text-sky-400 border-sky-500/40 bg-sky-500/10";
     if (phase === "work") return "text-rose-400 border-rose-500/40 bg-rose-500/10";
-    return "text-slate-400 border-slate-700 bg-slate-800";
+    return "text-slate-400 border-[var(--border)] dark:border-slate-700 bg-slate-800";
   };
 
   const getPhaseBadgeText = () => {
@@ -248,7 +248,7 @@ export default function FloatingWorkoutTimerOverlay() {
                     <Dumbbell className="w-3 h-3 text-rose-400 shrink-0" />
                     <span className="truncate">Exercise</span>
                   </div>
-                  <h4 className="text-sm font-bold text-white truncate mt-0.5" title={currentExercise?.name || workoutTitle}>
+                  <h4 className="text-sm font-bold text-[var(--text)] dark:text-white truncate mt-0.5" title={currentExercise?.name || workoutTitle}>
                     {currentExercise?.name || workoutTitle}
                   </h4>
                 </div>
@@ -328,7 +328,7 @@ export default function FloatingWorkoutTimerOverlay() {
                     <button
                       type="button"
                       onClick={() => addSeconds(15)}
-                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[9px] border border-slate-700 transition-colors"
+                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[9px] border border-[var(--border)] dark:border-slate-700 transition-colors"
                       title="Add 15 seconds"
                     >
                       +15s
@@ -336,7 +336,7 @@ export default function FloatingWorkoutTimerOverlay() {
                     <button
                       type="button"
                       onClick={() => addSeconds(30)}
-                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[9px] border border-slate-700 transition-colors"
+                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-[9px] border border-[var(--border)] dark:border-slate-700 transition-colors"
                       title="Add 30 seconds"
                     >
                       +30s

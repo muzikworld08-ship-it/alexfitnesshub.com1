@@ -17,6 +17,7 @@ import { purgeRestrictedHomeWorkouts, PurgeRestrictedHomeResult } from "../../ut
 import DeleteWorkoutConfirmModal, { DeleteWorkoutTarget } from "./DeleteWorkoutConfirmModal";
 import { resetAndCleanAllProgramSplits } from "../../utils/dynamicWorkoutEngine";
 import { getScheduleOverrides, setScheduleOverridesFromAdmin } from "../../utils/scheduleOverridesStore";
+import { findExerciseUsageAcrossPrograms, removeExerciseFromAllLevelStorage } from "../../services/challengeLevelStorage";
 import { auth, fetchWithFirebaseAuth } from "../../lib/firebase";
 import { 
   STRONG_MEN_EXERCISE_BLOCKLIST, 
@@ -241,6 +242,8 @@ export default function AdminWorkoutEditor() {
     setIsDeletingWorkout(true);
     try {
       const ok = await deleteWorkout(targetId, targetName);
+      // Also remove from any new per-level drill storage documents
+      await removeExerciseFromAllLevelStorage(targetId, targetName).catch(() => 0);
       if (!ok) {
         setCloudErrorMsg(`Warning: "${targetName}" removal could not be confirmed in Cloud Firestore.`);
       } else {
@@ -1553,7 +1556,7 @@ export default function AdminWorkoutEditor() {
                       className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute top-2.5 left-2.5 flex gap-1.5 flex-wrap">
-                      <span className="bg-black/80 backdrop-blur-xs text-white border border-neutral-700 font-mono text-[9px] font-black uppercase px-2 py-0.5 rounded-md">
+                      <span className="bg-black/80 backdrop-blur-xs text-white border border-[var(--border)] dark:border-neutral-700 font-mono text-[9px] font-black uppercase px-2 py-0.5 rounded-md">
                         {exercise.category}
                       </span>
                       {exercise.isSaving && (
@@ -1571,7 +1574,7 @@ export default function AdminWorkoutEditor() {
                         </span>
                       )}
                     </div>
-                    <div className="absolute top-2.5 right-2.5 bg-black/80 border border-neutral-700 text-neutral-200 text-[9px] font-mono font-bold px-2 py-0.5 rounded-md">
+                    <div className="absolute top-2.5 right-2.5 bg-black/80 border border-[var(--border)] dark:border-neutral-700 text-neutral-200 text-[9px] font-mono font-bold px-2 py-0.5 rounded-md">
                       {exercise.difficulty || "Intermediate"}
                     </div>
                   </div>
@@ -2857,6 +2860,7 @@ export default function AdminWorkoutEditor() {
         isOpen={!!deleteModalTarget}
         target={deleteModalTarget}
         isLoading={isDeletingWorkout}
+        usageSummary={deleteModalTarget ? findExerciseUsageAcrossPrograms(deleteModalTarget.id, deleteModalTarget.name) : null}
         onConfirm={() => handleConfirmDeleteWorkout(deleteModalTarget)}
         onDeleteOnly={() => handleConfirmDeleteWorkout(deleteModalTarget)}
         onCancel={() => setDeleteModalTarget(null)}

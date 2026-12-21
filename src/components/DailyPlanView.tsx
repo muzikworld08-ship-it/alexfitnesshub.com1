@@ -520,12 +520,12 @@ export default function DailyPlanView() {
 
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
-      <div className="max-w-5xl mx-auto px-4 py-4 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-[#050505] text-white space-y-3">
+      <div className="max-w-5xl mx-auto px-4 py-4 font-sans transition-all text-left w-full max-w-full overflow-x-hidden bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white space-y-3">
         <GymPageBackdrop tone="obsidian" />
 
       {/* Dynamic Alerts Banner */}
       {activeNotification && (
-        <div id="alert_notification_bar" className="fixed top-24 left-4 right-4 md:left-auto md:right-10 max-w-[calc(100vw-2rem)] md:w-[420px] z-50 p-4 bg-[#121216] border-2 border-[#D4AF37] text-white rounded-2xl shadow-2xl flex gap-3 items-start">
+        <div id="alert_notification_bar" className="fixed top-24 left-4 right-4 md:left-auto md:right-10 max-w-[calc(100vw-2rem)] md:w-[420px] z-50 p-4 bg-[var(--surface)] dark:bg-[#121216] border-2 border-[#D4AF37] text-[var(--text)] dark:text-white rounded-2xl shadow-2xl flex gap-3 items-start">
           <Bell className="w-5 h-5 text-[#D4AF37] shrink-0 mt-0.5" />
           <div className="text-xs">
             <span className="font-mono text-[#D4AF37] uppercase font-black tracking-widest block mb-1">
@@ -539,15 +539,15 @@ export default function DailyPlanView() {
       )}
 
       {/* Greeting Header */}
-      <div id="plan_header_block" className="bg-[#111116] border border-white/10 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div id="plan_header_block" className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="text-[20px] font-bold text-white tracking-tight truncate">
+            <h1 className="text-[20px] font-bold text-[var(--text)] dark:text-white tracking-tight truncate">
               My Daily Plan
             </h1>
             <CloudSyncStatusBadge compact />
           </div>
-          <p className="text-xs text-[#A3A3A3] mt-1 truncate">
+          <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] mt-1 truncate">
             {activeProgramMeta.name} &bull; {resolvedSchedule.weekdayLabel} ({resolvedSchedule.dateKey})
           </p>
         </div>
@@ -564,7 +564,7 @@ export default function DailyPlanView() {
 
           <button
             onClick={() => triggerGoalNotification("Morning Motivation")}
-            className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#121216] border border-neutral-800 hover:border-neutral-600 font-mono text-[10px] font-bold text-neutral-200 flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#121216] border border-[var(--border)] dark:border-neutral-800 hover:border-neutral-600 font-mono text-[10px] font-bold text-neutral-200 flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <Bell className="w-3.5 h-3.5 text-[#D4AF37]" />
             TEST MORNING ALARM
@@ -573,7 +573,7 @@ export default function DailyPlanView() {
           <button
             onClick={() => fetchDailyPlan()}
             disabled={loading}
-            className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 font-mono text-[10px] font-black text-white flex items-center gap-1.5 transition-all cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 border border-[var(--border)] dark:border-neutral-700 font-mono text-[10px] font-black text-[var(--text)] dark:text-white flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             REFRESH AI PLAN
@@ -599,7 +599,7 @@ export default function DailyPlanView() {
         {/* LEFT COLUMN: THE MASTER PLAN & WORKOUT SESSION */}
         <div className="lg:col-span-2 space-y-6">
           {/* TODAY'S PLAN TIMELINE ROUTINE */}
-          <div id="todays_plan_card" className="bg-[#121216] border border-neutral-800 rounded-2xl p-6 relative overflow-hidden transition-all shadow-xl">
+          <div id="todays_plan_card" className="bg-[var(--surface)] dark:bg-[#121216] border border-[var(--border)] dark:border-neutral-800 rounded-2xl p-6 relative overflow-hidden transition-all shadow-xl">
             
             {loading ? (
               <div className="min-h-[400px] flex flex-col justify-center items-center">
@@ -911,7 +911,7 @@ export default function DailyPlanView() {
                             className={`min-h-[44px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation border ${
                               isChecked
                                 ? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700"
-                                : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
+                                : "bg-[var(--surface)] dark:bg-[#1A1A20] border-[var(--border)] dark:border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
                             }`}
                           >
                             <Check className="w-3.5 h-3.5 stroke-[3]" />

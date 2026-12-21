@@ -1003,7 +1003,7 @@ function RoutinesAndSetsView() {
               : "bg-[#F7F7F7] dark:bg-[#141414] border-[#E5E5E5] dark:border-[#303030] shadow-sm"
           }`}>
             <div className="flex items-center justify-between">
-              <h3 className={`text-xs font-sans font-black uppercase tracking-wider ${timerDoneFlash ? "text-white" : "text-[#666666] dark:text-[#BDBDBD]"}`}>Rest Interval Timer</h3>
+              <h3 className={`text-xs font-sans font-black uppercase tracking-wider ${timerDoneFlash ? "text-[var(--text)] dark:text-white" : "text-[#666666] dark:text-[#BDBDBD]"}`}>Rest Interval Timer</h3>
               <Timer className={`w-5 h-5 ${timerDoneFlash ? "text-white animate-spin" : "text-[#E10600]"}`} />
             </div>
 

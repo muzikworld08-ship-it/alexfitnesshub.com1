@@ -198,9 +198,9 @@ export const PdfProductDetailView: React.FC<PdfProductDetailViewProps> = ({
             <button
               type="button"
               onClick={() => setIsPreviewModalOpen(true)}
-              className="mt-3 w-full min-h-[40px] bg-black/85 hover:bg-black text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-md border border-white/15 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              className="mt-3 w-full min-h-[40px] bg-black/85 hover:bg-black text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-md border border-[var(--border)] dark:border-white/15 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
-              <Eye className="w-4 h-4 text-[#F4D06F]" />
+              <Eye className="w-4 h-4 text-[#8A6508] dark:text-[#F4D06F]" />
               <span>Open Watermarked Preview</span>
             </button>
           </div>

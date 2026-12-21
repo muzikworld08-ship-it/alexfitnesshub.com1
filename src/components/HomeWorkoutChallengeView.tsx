@@ -1327,7 +1327,7 @@ export default function HomeWorkoutChallengeView() {
       />
 
       {/* Compact Controls, Track Switcher & Phase Summary */}
-      <div className="bg-[#141414] text-white rounded-3xl border border-[#242424] p-5 sm:p-6 space-y-5">
+      <div className="bg-[var(--surface)] dark:bg-[#141414] text-[var(--text)] dark:text-white rounded-3xl border border-[var(--border)] dark:border-[#242424] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-xs font-mono font-black uppercase text-[#E10600]">
@@ -1341,14 +1341,14 @@ export default function HomeWorkoutChallengeView() {
 
           <div className="flex items-center gap-3 flex-wrap">
             {/* Track Switcher: Men vs Women */}
-            <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
+            <div className="flex items-center gap-1 p-1 bg-[var(--surface-2)] dark:bg-black rounded-2xl border border-[var(--border)] dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setSelectedTrack("Men")}
                 className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Men"
                     ? "bg-[#E10600] text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[var(--text-muted)] dark:text-neutral-400 hover:text-white"
                 }`}
               >
                 Men Track
@@ -1359,7 +1359,7 @@ export default function HomeWorkoutChallengeView() {
                 className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Women"
                     ? "bg-rose-600 text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[var(--text-muted)] dark:text-neutral-400 hover:text-white"
                 }`}
               >
                 Women Track
@@ -1369,7 +1369,7 @@ export default function HomeWorkoutChallengeView() {
             {isAdmin && (
               <button
                 onClick={() => setActiveTab("admin")}
-                className="min-h-[44px] px-3.5 py-2 bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 border border-[var(--border)] dark:border-neutral-700 text-[var(--text)] dark:text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5 text-[#D4AF37]" />
                 <span>Admin GIF Manager</span>
@@ -1451,7 +1451,7 @@ export default function HomeWorkoutChallengeView() {
         </div>
 
         {/* Interactive Navigation Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-neutral-800 pt-4">
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar border-t border-[var(--border)] dark:border-neutral-800 pt-4">
           {[
             { id: "workout", label: "Today's Workout", icon: Dumbbell },
             { id: "cardio", label: "5 KM Run / Walk", icon: Footprints },
@@ -1475,7 +1475,7 @@ export default function HomeWorkoutChallengeView() {
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
                   isActive
                     ? "bg-[#E53935] text-white shadow-xs"
-                    : "bg-[#18181D] border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-600"
+                    : "bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-600"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -1565,13 +1565,13 @@ export default function HomeWorkoutChallengeView() {
 
           {/* Workout Header Info */}
           {!showFocusedPlayer && (
-          <div className="bg-[#121216] p-4 sm:p-8 rounded-3xl border border-neutral-800 shadow-lg space-y-4">
+          <div className="bg-[var(--surface)] dark:bg-[#121216] p-4 sm:p-8 rounded-3xl border border-[var(--border)] dark:border-neutral-800 shadow-lg space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <span className="text-xs font-mono font-bold text-[#D4AF37] uppercase">
                   {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : currentWorkout.focus}
                 </span>
-                <h2 className="text-xl sm:text-2xl font-black text-white uppercase">
+                <h2 className="text-xl sm:text-2xl font-black text-[var(--text)] dark:text-white uppercase">
                   {resolvedSchedule.isMemberCustomized && resolvedSchedule.title
                     ? resolvedSchedule.title
                     : currentWorkout.title}
@@ -1579,7 +1579,7 @@ export default function HomeWorkoutChallengeView() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-3 py-1 bg-[#18181D] border border-neutral-800 text-neutral-300 font-mono text-xs font-bold rounded-full">
+                <span className="px-3 py-1 bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 text-neutral-300 font-mono text-xs font-bold rounded-full">
                   ~{currentWorkout.estimatedMinutes} Minutes
                 </span>
                 {hasRunnableHomeWorkout && (
@@ -1600,7 +1600,7 @@ export default function HomeWorkoutChallengeView() {
                   className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
                     state.completedDays.includes(selectedDayNumber) || isDayCompleted
                       ? "bg-emerald-600 text-white shadow-xs"
-                      : "bg-[#18181D] border border-neutral-800 text-white hover:border-[#E53935]"
+                      : "bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 text-[var(--text)] dark:text-white hover:border-[#E53935]"
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
@@ -1870,7 +1870,7 @@ export default function HomeWorkoutChallengeView() {
                             <button
                               type="button"
                               onClick={() => setSwappingExerciseItem({ exercise: rawEx, index: exIdx })}
-                              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#1A1A20] hover:bg-[#23232C] text-neutral-100 border border-neutral-700 flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation"
+                              className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[var(--surface)] dark:bg-[#1A1A20] hover:bg-[#23232C] text-neutral-100 border border-[var(--border)] dark:border-neutral-700 flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation"
                               title="Swap this workout for another home workout in the same category"
                             >
                               <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
@@ -1883,7 +1883,7 @@ export default function HomeWorkoutChallengeView() {
                               className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer touch-manipulation border ${
                                 isCompleted
                                   ? "bg-emerald-600 border-emerald-500 text-white"
-                                  : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:border-neutral-500"
+                                  : "bg-[var(--surface)] dark:bg-[#1A1A20] border-[var(--border)] dark:border-neutral-700 text-neutral-100 hover:border-neutral-500"
                               }`}
                             >
                               <CheckCircle2 className="w-4 h-4" />

@@ -240,7 +240,7 @@ export function CustomProgramDetailView({
 
   if (loading && !entry) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white px-3 sm:px-6 lg:px-8 py-6 max-w-5xl mx-auto">
+      <div className="min-h-screen bg-[var(--background)] dark:bg-[#0A0A0A] text-[var(--text)] dark:text-white px-3 sm:px-6 lg:px-8 py-6 max-w-5xl mx-auto">
         <ProgramHeroSkeleton />
       </div>
     );
@@ -248,13 +248,13 @@ export function CustomProgramDetailView({
 
   if (error && !entry) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white px-4 py-10 max-w-3xl mx-auto">
-        <div className="rounded-3xl border border-red-500/30 bg-[#141414] p-6 sm:p-8 text-center space-y-4">
+      <div className="min-h-screen bg-[var(--background)] dark:bg-[#0A0A0A] text-[var(--text)] dark:text-white px-4 py-10 max-w-3xl mx-auto">
+        <div className="rounded-3xl border border-red-500/30 bg-[var(--surface)] dark:bg-[#141414] p-6 sm:p-8 text-center space-y-4">
           <AlertCircle className="w-10 h-10 text-[#E10600] mx-auto" />
-          <h2 className="text-xl font-black uppercase text-white">
+          <h2 className="text-xl font-black uppercase text-[var(--text)] dark:text-white">
             Could Not Load Program
           </h2>
-          <p className="text-sm text-neutral-400">{error}</p>
+          <p className="text-sm text-[var(--text-muted)] dark:text-neutral-400">{error}</p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
@@ -280,13 +280,13 @@ export function CustomProgramDetailView({
 
   if (!entry) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white px-4 py-12 max-w-3xl mx-auto">
-        <div className="rounded-3xl border border-[#242424] bg-[#141414] p-8 text-center space-y-4">
+      <div className="min-h-screen bg-[var(--background)] dark:bg-[#0A0A0A] text-[var(--text)] dark:text-white px-4 py-12 max-w-3xl mx-auto">
+        <div className="rounded-3xl border border-[var(--border)] dark:border-[#242424] bg-[var(--surface)] dark:bg-[#141414] p-8 text-center space-y-4">
           <Sparkles className="w-10 h-10 text-[#E10600] mx-auto" />
-          <h2 className="text-xl font-black uppercase text-white">
+          <h2 className="text-xl font-black uppercase text-[var(--text)] dark:text-white">
             Program Not Found
           </h2>
-          <p className="text-sm text-neutral-400">
+          <p className="text-sm text-[var(--text-muted)] dark:text-neutral-400">
             This challenge may have been unpublished or moved. Browse all active challenges below.
           </p>
           <button
@@ -329,7 +329,7 @@ export function CustomProgramDetailView({
     }));
 
     return (
-      <div className="min-h-screen bg-[#0A0A0A] text-white px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-6xl mx-auto">
+      <div className="min-h-screen bg-[var(--background)] dark:bg-[#0A0A0A] text-[var(--text)] dark:text-white px-2 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-6xl mx-auto">
         <SequentialWorkoutPlayer
           workoutKey={`custom-${entry.id}-${activeSession.id}`}
           programId={entry.progressKey || entry.id}
@@ -361,7 +361,7 @@ export function CustomProgramDetailView({
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white px-2 sm:px-6 lg:px-8 py-4 sm:py-8 max-w-5xl mx-auto space-y-5 sm:space-y-6">
+    <div className="min-h-screen bg-[var(--background)] dark:bg-[#0A0A0A] text-[var(--text)] dark:text-white px-2 sm:px-6 lg:px-8 py-4 sm:py-8 max-w-5xl mx-auto space-y-5 sm:space-y-6">
       <ProgramHeroBanner
         title={entry.title}
         shortDescription={entry.shortDescription || entry.description}
@@ -381,16 +381,16 @@ export function CustomProgramDetailView({
       />
 
       {/* Overview Card */}
-      <section className="rounded-2xl border border-[#242424] bg-[#141414] p-5 sm:p-6 space-y-3">
+      <section className="rounded-2xl border border-[var(--border)] dark:border-[#242424] bg-[var(--surface)] dark:bg-[#141414] p-5 sm:p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-black uppercase tracking-wider text-white">
+          <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
             Program Overview
           </h2>
-          <span className="text-xs font-semibold text-neutral-400">
+          <span className="text-xs font-semibold text-[var(--text-muted)] dark:text-neutral-400">
             {entry.category}
           </span>
         </div>
-        <p className="text-sm text-neutral-300 leading-relaxed">
+        <p className="text-sm text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
           {entry.description}
         </p>
 
@@ -465,9 +465,9 @@ export function CustomProgramDetailView({
                       <div
                         key={session.id}
                         aria-disabled="true"
-                        className="rounded-2xl border border-white/10 bg-[#111116]/70 px-4 py-3.5 flex items-center justify-between gap-3 opacity-70 select-none"
+                        className="rounded-2xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface-2)] dark:bg-[#111116]/70 px-4 py-3.5 flex items-center justify-between gap-3 opacity-75 select-none"
                       >
-                        <div className="flex items-center gap-2.5 text-sm font-bold text-[#A3A3A3]">
+                        <div className="flex items-center gap-2.5 text-sm font-bold text-[var(--text-muted)] dark:text-[#A3A3A3]">
                           <Lock className="w-4 h-4 shrink-0" />
                           <span>Day {session.dayNumber}</span>
                         </div>

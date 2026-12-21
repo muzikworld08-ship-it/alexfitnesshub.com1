@@ -292,17 +292,17 @@ export default function DailyCalibrationDesk() {
   return (
     <div className="space-y-8 animate-fade-in" id="daily_calibration_desk_container">
       {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-[#121216] text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-neutral-800 relative overflow-hidden">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-[var(--surface)] dark:bg-[#121216] text-[var(--text)] dark:text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-[var(--border)] dark:border-neutral-800 relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-12 -translate-y-8 w-64 h-64 bg-[#E53935]/15 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E53935]/20 border border-[#E53935]/40 text-[#E53935] text-[10px] font-extrabold uppercase tracking-widest">
             <Activity className="w-3.5 h-3.5" />
             Physiological Diagnostics Desk
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white font-sans">
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white font-sans">
             Daily <span className="text-[#E53935]">Calibration & Target Tracking</span>
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-300 max-w-2xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-neutral-300 max-w-2xl leading-relaxed">
             Configure custom hydration and sleep targets stored directly in Firestore. Monitor real-time progress bars against today's biometric checkpoints and kinetic readiness scores.
           </p>
         </div>
@@ -318,14 +318,14 @@ export default function DailyCalibrationDesk() {
             <span>Set Daily Targets</span>
           </button>
 
-          <div className="flex items-center gap-4 bg-[#18181D] backdrop-blur-md p-3.5 px-4 rounded-2xl border border-neutral-800">
+          <div className="flex items-center gap-4 bg-[var(--surface)] dark:bg-[#18181D] backdrop-blur-md p-3.5 px-4 rounded-2xl border border-[var(--border)] dark:border-neutral-800">
             <div className="text-center px-1">
-              <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider block">7-Day Readiness</span>
+              <span className="text-[9px] font-bold text-[var(--text-muted)] dark:text-neutral-400 uppercase tracking-wider block">7-Day Readiness</span>
               <span className="text-xl font-black text-[#E53935] font-mono">{stats.avgReadiness}%</span>
             </div>
             <div className="h-6 w-px bg-neutral-700" />
             <div className="text-center px-1">
-              <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider block">Avg Sleep</span>
+              <span className="text-[9px] font-bold text-[var(--text-muted)] dark:text-neutral-400 uppercase tracking-wider block">Avg Sleep</span>
               <span className="text-xl font-black text-[#D4AF37] font-mono">{stats.avgSleep}h</span>
             </div>
           </div>

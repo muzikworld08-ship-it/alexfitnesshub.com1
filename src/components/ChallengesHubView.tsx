@@ -62,8 +62,8 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
 
       <div className="max-w-3xl mx-auto px-4 pt-4 pb-12 space-y-3">
         {/* Clean Mobile App Header */}
-        <header className="flex items-center justify-between gap-3 pb-2 border-b border-white/10">
-          <h1 className="text-[20px] font-bold tracking-tight text-white truncate leading-tight">
+        <header className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border)] dark:border-white/10">
+          <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white truncate leading-tight">
             Challenges &amp; Programs
           </h1>
           {!isPaidMember && (
@@ -87,7 +87,7 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
             <div className="flex items-start gap-2.5 min-w-0">
               <AlertCircle className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-white">
+                <p className="text-xs font-bold text-[var(--text)] dark:text-white">
                   Unable to sync latest program updates
                 </p>
                 <p className="text-[11px] text-[#BDBDBD] truncate">
@@ -157,19 +157,19 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-white leading-snug line-clamp-2 whitespace-normal break-words group-hover:text-[#E53935] transition-colors">
+                    <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white leading-snug line-clamp-2 whitespace-normal break-words group-hover:text-[#E53935] transition-colors">
                       {program.title}
                     </h2>
 
-                    <p className="text-xs text-[#A3A3A3] line-clamp-2 whitespace-normal leading-snug mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] line-clamp-2 whitespace-normal leading-snug mt-0.5">
                       {program.shortDescription || program.description}
                     </p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                      <span className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-neutral-200 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 text-neutral-200 whitespace-nowrap">
                         {program.duration}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-neutral-200 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 text-neutral-200 whitespace-nowrap">
                         {program.difficulty}
                       </span>
                       {!isPaidMember ? (
@@ -190,7 +190,7 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                     </div>
 
                     {isEnrolled && (
-                      <div className="mt-2 h-1.5 w-full max-w-[210px] rounded-full bg-white/10 overflow-hidden">
+                      <div className="mt-2 h-1.5 w-full max-w-[210px] rounded-full bg-neutral-200/80 dark:bg-white/10 overflow-hidden">
                         <div
                           className="h-full bg-[#E53935] rounded-full transition-all duration-300"
                           style={{ width: `${Math.max(6, pct)}%` }}
@@ -199,9 +199,9 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                     )}
                   </div>
 
-                  <div className="w-8 h-8 rounded-full bg-white/[0.04] border border-[#E53935]/35 group-hover:border-[#E53935] group-hover:bg-[#E53935]/15 flex items-center justify-center shrink-0 transition-colors">
+                  <div className="w-8 h-8 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[#E53935]/35 group-hover:border-[#E53935] group-hover:bg-[#E53935]/15 flex items-center justify-center shrink-0 transition-colors">
                     {!isPaidMember ? (
-                      <Lock className="w-4 h-4 text-[#F4D06F]" />
+                      <Lock className="w-4 h-4 text-[#8A6508] dark:text-[#F4D06F]" />
                     ) : (
                       <ChevronRight className="w-5 h-5 text-[#E53935] transition-transform duration-150 group-hover:translate-x-0.5" />
                     )}

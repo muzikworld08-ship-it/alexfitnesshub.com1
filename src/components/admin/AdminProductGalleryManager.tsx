@@ -423,7 +423,7 @@ export const AdminProductGalleryManager: React.FC<AdminProductGalleryManagerProp
                       replaceInputRef.current?.click();
                     }}
                     disabled={isUploading}
-                    className="absolute bottom-1.5 right-1.5 px-2 py-1 rounded-md bg-black/80 hover:bg-black text-white text-[9px] font-bold flex items-center gap-1 cursor-pointer border border-white/15"
+                    className="absolute bottom-1.5 right-1.5 px-2 py-1 rounded-md bg-black/80 hover:bg-black text-white text-[9px] font-bold flex items-center gap-1 cursor-pointer border border-[var(--border)] dark:border-white/15"
                     title="Replace with another device image"
                   >
                     <Upload className="w-2.5 h-2.5" />

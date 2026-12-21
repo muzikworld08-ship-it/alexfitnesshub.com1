@@ -87,12 +87,12 @@ export const InstallInstructionsContent: React.FC<{
   if (isInstalled || platform === "installed" || justInstalled) {
     return (
       <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/35 p-4 flex items-center gap-3 text-left">
-        <span className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+        <span className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
           <Check className="w-5 h-5" />
         </span>
         <div>
-          <p className="text-sm font-bold text-white">App is installed</p>
-          <p className="text-xs text-neutral-300 mt-0.5">
+          <p className="text-sm font-bold text-[var(--text)] dark:text-white">App is installed</p>
+          <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">
             You&apos;re using AlexFitnessHub in app mode.
           </p>
         </div>
@@ -118,31 +118,31 @@ export const InstallInstructionsContent: React.FC<{
       {/* iPhone / iPad Safari */}
       {platform === "ios_safari" && (
         <div className="space-y-2.5 text-left">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#F4D06F]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#8A6508] dark:text-[#F4D06F]">
             iPhone / iPad (Safari)
           </p>
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <span className="w-6 h-6 rounded-full bg-[#E53935]/20 text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
+            <span className="w-6 h-6 rounded-full bg-[#D50000]/15 dark:bg-[#E53935]/20 text-[#D50000] dark:text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
               1
             </span>
-            <p className="text-xs text-neutral-200 leading-relaxed">
-              Tap the <strong className="text-white inline-flex items-center gap-1">Share <Share className="w-3.5 h-3.5 text-[#F4D06F] inline" /></strong> button at the bottom of Safari.
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
+              Tap the <strong className="text-[var(--text)] dark:text-white inline-flex items-center gap-1">Share <Share className="w-3.5 h-3.5 text-[#8A6508] dark:text-[#F4D06F] inline" /></strong> button at the bottom of Safari.
             </p>
           </div>
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <span className="w-6 h-6 rounded-full bg-[#E53935]/20 text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
+            <span className="w-6 h-6 rounded-full bg-[#D50000]/15 dark:bg-[#E53935]/20 text-[#D50000] dark:text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
               2
             </span>
-            <p className="text-xs text-neutral-200 leading-relaxed">
-              Scroll down and tap <strong className="text-white inline-flex items-center gap-1">Add to Home Screen <PlusSquare className="w-3.5 h-3.5 text-[#F4D06F] inline" /></strong>.
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
+              Scroll down and tap <strong className="text-[var(--text)] dark:text-white inline-flex items-center gap-1">Add to Home Screen <PlusSquare className="w-3.5 h-3.5 text-[#8A6508] dark:text-[#F4D06F] inline" /></strong>.
             </p>
           </div>
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <span className="w-6 h-6 rounded-full bg-[#E53935]/20 text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
+            <span className="w-6 h-6 rounded-full bg-[#D50000]/15 dark:bg-[#E53935]/20 text-[#D50000] dark:text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
               3
             </span>
-            <p className="text-xs text-neutral-200 leading-relaxed">
-              Tap <strong className="text-white">Add</strong> in the top right. Open the app from your Home Screen for full-screen mode and notifications.
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
+              Tap <strong className="text-[var(--text)] dark:text-white">Add</strong> in the top right. Open the app from your Home Screen for full-screen mode and notifications.
             </p>
           </div>
           <button
@@ -151,7 +151,7 @@ export const InstallInstructionsContent: React.FC<{
               markInstalledManually();
               onInstalled?.();
             }}
-            className="w-full min-h-[40px] rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-neutral-200 transition cursor-pointer"
+            className="w-full min-h-[40px] rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.1] border border-[var(--border)] dark:border-white/10 text-xs font-semibold text-[var(--text)] dark:text-neutral-200 transition cursor-pointer"
           >
             I already added it
           </button>
@@ -161,19 +161,19 @@ export const InstallInstructionsContent: React.FC<{
       {/* iPhone Chrome / Firefox / In-App Browser */}
       {platform === "ios_other_browser" && (
         <div className="space-y-3 text-left">
-          <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 p-3.5 space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 dark:border-amber-400/35 p-3.5 space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               <span>Open this page in Safari</span>
             </p>
-            <p className="text-xs text-neutral-200 leading-relaxed">
-              On iPhone and iPad, apps can only be added to your Home Screen from <strong className="text-white">Safari</strong>. Copy this link, open Safari, paste it, then tap Share &rarr; Add to Home Screen.
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
+              On iPhone and iPad, apps can only be added to your Home Screen from <strong className="text-[var(--text)] dark:text-white">Safari</strong>. Copy this link, open Safari, paste it, then tap Share &rarr; Add to Home Screen.
             </p>
           </div>
           <button
             type="button"
             onClick={handleCopyLink}
-            className="w-full min-h-[48px] px-4 rounded-xl bg-[#E53935] hover:bg-[#c62828] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full min-h-[48px] px-4 rounded-xl bg-[#D50000] dark:bg-[#E53935] hover:bg-[#B71C1C] dark:hover:bg-[#c62828] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? "Link copied — open Safari" : "Copy link for Safari"}</span>
@@ -184,19 +184,19 @@ export const InstallInstructionsContent: React.FC<{
       {/* Android In-App Browser */}
       {platform === "android_in_app" && (
         <div className="space-y-3 text-left">
-          <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 p-3.5 space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 dark:border-amber-400/35 p-3.5 space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               <span>Open this page in Chrome</span>
             </p>
-            <p className="text-xs text-neutral-200 leading-relaxed">
-              In-app browsers block installation. Tap the menu icon and choose <strong className="text-white">Open in Chrome</strong>, or copy the link below.
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
+              In-app browsers block installation. Tap the menu icon and choose <strong className="text-[var(--text)] dark:text-white">Open in Chrome</strong>, or copy the link below.
             </p>
           </div>
           <button
             type="button"
             onClick={handleCopyLink}
-            className="w-full min-h-[48px] px-4 rounded-xl bg-[#E53935] hover:bg-[#c62828] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full min-h-[48px] px-4 rounded-xl bg-[#D50000] dark:bg-[#E53935] hover:bg-[#B71C1C] dark:hover:bg-[#c62828] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? "Link copied" : "Copy link for Chrome"}</span>
@@ -207,23 +207,23 @@ export const InstallInstructionsContent: React.FC<{
       {/* Android Chrome / Manual fallback */}
       {platform === "android_chrome" && !isInstallable && (
         <div className="space-y-2.5 text-left">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#F4D06F]">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#8A6508] dark:text-[#F4D06F]">
             Android (Chrome)
           </p>
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <span className="w-6 h-6 rounded-full bg-[#E53935]/20 text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
+            <span className="w-6 h-6 rounded-full bg-[#D50000]/15 dark:bg-[#E53935]/20 text-[#D50000] dark:text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
               1
             </span>
-            <p className="text-xs text-neutral-200 leading-relaxed">
-              Tap the <strong className="text-white inline-flex items-center gap-0.5">Menu <MoreVertical className="w-3.5 h-3.5 text-[#F4D06F] inline" /></strong> button in the top right of Chrome.
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
+              Tap the <strong className="text-[var(--text)] dark:text-white inline-flex items-center gap-0.5">Menu <MoreVertical className="w-3.5 h-3.5 text-[#8A6508] dark:text-[#F4D06F] inline" /></strong> button in the top right of Chrome.
             </p>
           </div>
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <span className="w-6 h-6 rounded-full bg-[#E53935]/20 text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
+            <span className="w-6 h-6 rounded-full bg-[#D50000]/15 dark:bg-[#E53935]/20 text-[#D50000] dark:text-[#E53935] text-xs font-black flex items-center justify-center shrink-0">
               2
             </span>
-            <p className="text-xs text-neutral-200 leading-relaxed">
-              Tap <strong className="text-white">Install app</strong> or <strong className="text-white">Add to Home screen</strong>.
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
+              Tap <strong className="text-[var(--text)] dark:text-white">Install app</strong> or <strong className="text-[var(--text)] dark:text-white">Add to Home screen</strong>.
             </p>
           </div>
         </div>
@@ -232,18 +232,18 @@ export const InstallInstructionsContent: React.FC<{
       {/* Desktop fallback */}
       {platform === "desktop" && !isInstallable && (
         <div className="space-y-2.5 text-left">
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-            <Smartphone className="w-4 h-4 text-[#F4D06F] shrink-0 mt-0.5" />
-            <p className="text-xs text-neutral-200 leading-relaxed">
+          <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10">
+            <Smartphone className="w-4 h-4 text-[#8A6508] dark:text-[#F4D06F] shrink-0 mt-0.5" />
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-200 leading-relaxed">
               Look for the install icon in your browser&apos;s address bar, or open this link on your phone to add AlexFitnessHub to your Home Screen.
             </p>
           </div>
           <button
             type="button"
             onClick={handleCopyLink}
-            className="w-full min-h-[42px] px-4 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/12 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full min-h-[42px] px-4 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.07] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 text-[var(--text)] dark:text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
           >
-            {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+            {copied ? <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
             <span>{copied ? "Install link copied" : "Copy install link"}</span>
           </button>
         </div>
@@ -279,7 +279,7 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
       aria-label="Install AlexFitnessHub app"
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#0D0D12] border border-white/15 p-5 space-y-4 text-white shadow-2xl"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--background)] dark:bg-[#0D0D12] border border-[var(--border)] dark:border-white/15 p-5 space-y-4 text-[var(--text)] dark:text-white shadow-2xl"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -288,13 +288,13 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
             <img
               src="/icons/icon-192.png"
               alt="AlexFitnessHub"
-              className="w-12 h-12 rounded-2xl border border-white/15 shrink-0"
+              className="w-12 h-12 rounded-2xl border border-[var(--border)] dark:border-white/15 shrink-0"
             />
             <div>
-              <h2 className="text-base font-black uppercase tracking-tight text-white">
+              <h2 className="text-base font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                 Install App
               </h2>
-              <p className="text-xs text-neutral-300">
+              <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300">
                 Fast full-screen access from your Home Screen.
               </p>
             </div>
@@ -303,7 +303,7 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close install dialog"
-            className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-neutral-300 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-neutral-200/70 dark:hover:bg-white/[0.15] text-[var(--text-muted)] dark:text-neutral-300 hover:text-[var(--text)] dark:hover:text-white flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -318,7 +318,7 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
               setOpen(false);
               setView("install");
             }}
-            className="w-full text-center text-xs font-semibold text-neutral-400 hover:text-white transition cursor-pointer pt-1"
+            className="w-full text-center text-xs font-semibold text-[var(--text-muted)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white transition cursor-pointer pt-1"
           >
             Open full install guide
           </button>

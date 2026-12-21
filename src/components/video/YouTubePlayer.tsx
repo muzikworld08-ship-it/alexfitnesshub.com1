@@ -27,7 +27,7 @@ export default function YouTubePlayer({
 
   if (hasError) {
     return (
-      <div className="rounded-xl bg-slate-900 border border-slate-800 p-8 text-center flex flex-col items-center justify-center gap-4 my-auto">
+      <div className="rounded-xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 p-8 text-center flex flex-col items-center justify-center gap-4 my-auto">
         <div className="p-3 bg-red-500/10 rounded-full border border-red-500/20 text-red-400">
           <Video className="w-8 h-8" />
         </div>

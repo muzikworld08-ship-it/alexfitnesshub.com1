@@ -12,24 +12,34 @@ import {
   updateDoc,
   where
 } from "firebase/firestore";
-import { app, db, logFirebaseError } from "../lib/firebase";
+import { app, db, fetchWithFirebaseAuth, logFirebaseError } from "../lib/firebase";
 import { isCapacitorNative } from "../platform/apiClient";
 import { isIOSDevice, isStandalonePWA } from "../utils/iosCompat";
 
 export interface NotificationCategories {
   workout: boolean;
-  hydration: boolean;
   nutrition: boolean;
-  announcements: boolean;
+  hydration: boolean;
+  motivation: boolean;
+  progress: boolean;
+  cardio: boolean;
+  announcements?: boolean;
+}
+
+export interface QuietHoursConfig {
+  start: string; // HH:mm
+  end: string; // HH:mm
 }
 
 export interface UserNotificationSettings {
   userId: string;
-  enabled: boolean;
+  pushEnabled: boolean;
+  enabled: boolean; // legacy mirror of pushEnabled for backwards compatibility
   preferredTime: string; // HH:mm (24h)
   timezone: string;
-  quietHoursStart: string; // HH:mm
-  quietHoursEnd: string; // HH:mm
+  quietHours: QuietHoursConfig;
+  quietHoursStart: string; // legacy mirror of quietHours.start
+  quietHoursEnd: string; // legacy mirror of quietHours.end
   categories: NotificationCategories;
   updatedAt?: unknown;
 }
@@ -41,11 +51,19 @@ export interface NotificationHistoryItem {
   body: string;
   category?: string;
   url?: string;
+  readStatus?: "unread" | "read";
   read?: boolean;
   readAt?: string | null;
   status?: string;
   createdAt?: unknown;
 }
+
+export type PushPermissionState =
+  | "granted"
+  | "denied"
+  | "default"
+  | "unsupported"
+  | "needs_ios_install";
 
 export type EnablePushResult =
   | { ok: true; tokenHash: string }
@@ -72,18 +90,38 @@ export function detectLocalTimezone(): string {
   }
 }
 
+export function detectDeviceName(): string {
+  if (typeof navigator === "undefined") return "Web Browser";
+  const ua = navigator.userAgent || "";
+  if (/iPhone/i.test(ua)) return isStandalonePWA() ? "iPhone (Home Screen App)" : "iPhone Safari";
+  if (/iPad/i.test(ua)) return isStandalonePWA() ? "iPad (Home Screen App)" : "iPad Safari";
+  if (/Android/i.test(ua)) return isStandalonePWA() ? "Android (Installed App)" : "Android Chrome";
+  if (/Mac OS X/i.test(ua)) return "Mac Browser";
+  if (/Windows/i.test(ua)) return "Windows Browser";
+  if (/Linux/i.test(ua)) return "Linux Browser";
+  return "Web Browser";
+}
+
 export function getDefaultNotificationSettings(userId: string): UserNotificationSettings {
   return {
     userId,
+    pushEnabled: false,
     enabled: false,
-    preferredTime: "07:30",
+    preferredTime: "08:00",
     timezone: detectLocalTimezone(),
+    quietHours: {
+      start: "22:00",
+      end: "06:30"
+    },
     quietHoursStart: "22:00",
     quietHoursEnd: "06:30",
     categories: {
       workout: true,
-      hydration: true,
       nutrition: true,
+      hydration: true,
+      motivation: true,
+      progress: true,
+      cardio: true,
       announcements: true
     }
   };
@@ -101,6 +139,14 @@ export function isPushApiSupported(): boolean {
     "serviceWorker" in navigator &&
     "PushManager" in window
   );
+}
+
+export function getPushPermissionStatus(): PushPermissionState {
+  if (needsIOSHomeScreenForPush()) return "needs_ios_install";
+  if (!isPushApiSupported()) return "unsupported";
+  const perm = Notification.permission;
+  if (perm === "granted" || perm === "denied") return perm;
+  return "default";
 }
 
 export function getVapidKey(): string {
@@ -137,9 +183,26 @@ export async function loadNotificationSettings(
     const snap = await getDoc(doc(db, "user_notification_settings", uid));
     if (!snap.exists()) return fallback;
     const data = snap.data() || {};
+    const pushOn = Boolean(
+      typeof data.pushEnabled === "boolean" ? data.pushEnabled : data.enabled
+    );
+    const qStart =
+      typeof data.quietHours?.start === "string" && /^\d{2}:\d{2}$/.test(data.quietHours.start)
+        ? data.quietHours.start
+        : typeof data.quietHoursStart === "string" && /^\d{2}:\d{2}$/.test(data.quietHoursStart)
+          ? data.quietHoursStart
+          : fallback.quietHours.start;
+    const qEnd =
+      typeof data.quietHours?.end === "string" && /^\d{2}:\d{2}$/.test(data.quietHours.end)
+        ? data.quietHours.end
+        : typeof data.quietHoursEnd === "string" && /^\d{2}:\d{2}$/.test(data.quietHoursEnd)
+          ? data.quietHoursEnd
+          : fallback.quietHours.end;
+
     return {
       userId: uid,
-      enabled: Boolean(data.enabled),
+      pushEnabled: pushOn,
+      enabled: pushOn,
       preferredTime:
         typeof data.preferredTime === "string" && /^\d{2}:\d{2}$/.test(data.preferredTime)
           ? data.preferredTime
@@ -148,18 +211,16 @@ export async function loadNotificationSettings(
         typeof data.timezone === "string" && data.timezone.trim()
           ? data.timezone
           : fallback.timezone,
-      quietHoursStart:
-        typeof data.quietHoursStart === "string" && /^\d{2}:\d{2}$/.test(data.quietHoursStart)
-          ? data.quietHoursStart
-          : fallback.quietHoursStart,
-      quietHoursEnd:
-        typeof data.quietHoursEnd === "string" && /^\d{2}:\d{2}$/.test(data.quietHoursEnd)
-          ? data.quietHoursEnd
-          : fallback.quietHoursEnd,
+      quietHours: { start: qStart, end: qEnd },
+      quietHoursStart: qStart,
+      quietHoursEnd: qEnd,
       categories: {
         workout: data.categories?.workout !== false,
-        hydration: data.categories?.hydration !== false,
         nutrition: data.categories?.nutrition !== false,
+        hydration: data.categories?.hydration !== false,
+        motivation: data.categories?.motivation !== false,
+        progress: data.categories?.progress !== false,
+        cardio: data.categories?.cardio !== false,
         announcements: data.categories?.announcements !== false
       }
     };
@@ -173,21 +234,29 @@ export async function saveNotificationSettings(
   settings: UserNotificationSettings
 ): Promise<boolean> {
   if (!db || !settings.userId) return false;
+  const pushOn = Boolean(settings.pushEnabled ?? settings.enabled);
+  const qStart = settings.quietHours?.start || settings.quietHoursStart || "22:00";
+  const qEnd = settings.quietHours?.end || settings.quietHoursEnd || "06:30";
   try {
     await setDoc(
       doc(db, "user_notification_settings", settings.userId),
       {
         userId: settings.userId,
-        enabled: Boolean(settings.enabled),
-        preferredTime: settings.preferredTime,
+        pushEnabled: pushOn,
+        enabled: pushOn,
+        preferredTime: settings.preferredTime || "08:00",
         timezone: settings.timezone || detectLocalTimezone(),
-        quietHoursStart: settings.quietHoursStart,
-        quietHoursEnd: settings.quietHoursEnd,
+        quietHours: { start: qStart, end: qEnd },
+        quietHoursStart: qStart,
+        quietHoursEnd: qEnd,
         categories: {
           workout: Boolean(settings.categories.workout),
-          hydration: Boolean(settings.categories.hydration),
           nutrition: Boolean(settings.categories.nutrition),
-          announcements: Boolean(settings.categories.announcements)
+          hydration: Boolean(settings.categories.hydration),
+          motivation: Boolean(settings.categories.motivation),
+          progress: Boolean(settings.categories.progress),
+          cardio: Boolean(settings.categories.cardio),
+          announcements: settings.categories.announcements !== false
         },
         updatedAt: serverTimestamp()
       },
@@ -203,6 +272,39 @@ export async function saveNotificationSettings(
     );
     return false;
   }
+}
+
+async function upsertDeviceToken(uid: string, token: string): Promise<string> {
+  const tokenHash = await hashToken(token);
+  let isNew = true;
+  try {
+    const existing = localStorage.getItem(TOKEN_HASH_KEY);
+    if (existing === tokenHash) isNew = false;
+  } catch {}
+
+  const payload: Record<string, unknown> = {
+    userId: uid,
+    token,
+    platform: isIOSDevice() ? "ios_pwa" : "web",
+    deviceName: detectDeviceName(),
+    userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 180) : "",
+    timezone: detectLocalTimezone(),
+    isActive: true,
+    active: true,
+    lastUpdated: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+  if (isNew) {
+    payload.createdAt = serverTimestamp();
+  }
+
+  await setDoc(doc(db, "user_device_tokens", tokenHash), payload, { merge: true });
+
+  try {
+    localStorage.setItem(TOKEN_HASH_KEY, tokenHash);
+  } catch {}
+
+  return tokenHash;
 }
 
 export async function enableWebPushForUser(uid: string): Promise<EnablePushResult> {
@@ -272,25 +374,7 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
       };
     }
 
-    const tokenHash = await hashToken(token);
-    await setDoc(
-      doc(db, "user_device_tokens", tokenHash),
-      {
-        userId: uid,
-        token,
-        platform: isIOSDevice() ? "ios_pwa" : "web",
-        userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 180) : "",
-        timezone: detectLocalTimezone(),
-        active: true,
-        updatedAt: serverTimestamp()
-      },
-      { merge: true }
-    );
-
-    try {
-      localStorage.setItem(TOKEN_HASH_KEY, tokenHash);
-    } catch {}
-
+    const tokenHash = await upsertDeviceToken(uid, token);
     return { ok: true, tokenHash };
   } catch (err) {
     logFirebaseError("firestore", "write", "user_device_tokens", err);
@@ -299,6 +383,41 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
       reason: "error",
       message: "Could not turn on notifications right now. Please try again."
     };
+  }
+}
+
+/**
+ * Silently refreshes the FCM device token on app open when the user already
+ * granted browser permission and opted in (never triggers a permission prompt).
+ */
+export async function refreshDevicePushTokenIfGranted(uid: string): Promise<void> {
+  if (!uid || !db || !app) return;
+  if (needsIOSHomeScreenForPush() || !isPushApiSupported()) return;
+  if (Notification.permission !== "granted") return;
+  const vapidKey = getVapidKey();
+  if (!vapidKey) return;
+
+  try {
+    const settings = await loadNotificationSettings(uid);
+    if (!settings.pushEnabled) return;
+
+    const { isSupported, getMessaging, getToken } = await import("firebase/messaging");
+    const supported = await isSupported().catch(() => false);
+    if (!supported) return;
+
+    const registration = await navigator.serviceWorker.register(FCM_SW_URL, {
+      scope: FCM_SW_SCOPE
+    });
+    const messaging = getMessaging(app);
+    const token = await getToken(messaging, {
+      vapidKey,
+      serviceWorkerRegistration: registration
+    });
+    if (token) {
+      await upsertDeviceToken(uid, token);
+    }
+  } catch (err) {
+    logFirebaseError("firestore", "refresh", "user_device_tokens", err);
   }
 }
 
@@ -327,6 +446,31 @@ export async function disableWebPushForUser(uid: string): Promise<void> {
   try {
     localStorage.removeItem(TOKEN_HASH_KEY);
   } catch {}
+}
+
+export async function sendSelfTestPush(): Promise<{
+  ok: boolean;
+  delivered?: number;
+  failed?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetchWithFirebaseAuth("/api/notifications/test-self", {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      return { ok: false, error: data?.error || "Could not send test notification." };
+    }
+    return {
+      ok: true,
+      delivered: Number(data.delivered || 0),
+      failed: Number(data.failed || 0)
+    };
+  } catch {
+    return { ok: false, error: "Network error sending test notification." };
+  }
 }
 
 export async function subscribeForegroundPushMessages(
@@ -381,6 +525,7 @@ export async function markNotificationRead(notifId: string): Promise<void> {
   if (!db || !notifId) return;
   try {
     await updateDoc(doc(db, "notification_history", notifId), {
+      readStatus: "read",
       read: true,
       readAt: new Date().toISOString()
     });

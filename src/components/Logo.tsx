@@ -92,7 +92,7 @@ export default function Logo({
   if (showFullEmblemOnly) {
     return (
       <div
-        className={`inline-flex items-center justify-center rounded-2xl bg-[#050505] border ${
+        className={`inline-flex items-center justify-center rounded-2xl bg-[var(--background)] dark:bg-[#050505] border ${
           isGold ? "border-[#D4AF37]/45" : "border-[#E53935]/35"
         } p-1.5 shadow-sm select-none shrink-0 ${className}`}
       >
@@ -118,7 +118,7 @@ export default function Logo({
   return (
     <div className={`flex items-center ${sizeClasses.gap} ${className} select-none shrink-0 min-w-0`}>
       <div
-        className={`${sizeClasses.badge} bg-[#050505] border ${
+        className={`${sizeClasses.badge} bg-[var(--background)] dark:bg-[#050505] border ${
           isGold ? "border-[#D4AF37]/50" : "border-[#E53935]/45"
         } shadow-sm flex items-center justify-center overflow-hidden shrink-0`}
       >

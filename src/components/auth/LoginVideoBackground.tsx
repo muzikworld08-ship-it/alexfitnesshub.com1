@@ -171,7 +171,7 @@ export default function LoginVideoBackground() {
 
   return (
     <div
-      className="fixed inset-0 z-0 overflow-hidden bg-[#050505] pointer-events-none select-none"
+      className="fixed inset-0 z-0 overflow-hidden bg-[var(--background)] dark:bg-[#050505] pointer-events-none select-none"
       aria-hidden="true"
     >
       {/* Always-present poster underlayer for zero blank frames */}

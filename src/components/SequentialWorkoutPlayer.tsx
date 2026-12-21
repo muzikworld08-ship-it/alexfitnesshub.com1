@@ -360,14 +360,14 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     return (
       <div
         ref={containerRef}
-        className="relative z-10 bg-neutral-950 dark:bg-neutral-950 text-white border border-[#242429] rounded-2xl sm:rounded-3xl p-5 sm:p-10 text-center space-y-4 w-full max-w-3xl mx-auto overflow-hidden shadow-2xl"
+        className="relative z-10 bg-neutral-950 dark:bg-neutral-950 text-white border border-[var(--border)] dark:border-[#242429] rounded-2xl sm:rounded-3xl p-5 sm:p-10 text-center space-y-4 w-full max-w-3xl mx-auto overflow-hidden shadow-2xl"
       >
         {onBackToChallenge && (
           <div className="flex justify-start">
             <button
               type="button"
               onClick={onBackToChallenge}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-white/15 bg-[#16161B] hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-white inline-flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--border)] dark:border-white/15 bg-[var(--surface)] dark:bg-[#16161B] hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-[var(--text)] dark:text-white inline-flex items-center gap-1.5 transition cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#E53935]" />
               <span>{backToChallengeLabel}</span>
@@ -380,7 +380,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#E10600]">
           {emptyTitle}
         </h3>
-        <p className="text-xs sm:text-sm text-neutral-300 max-w-md mx-auto leading-relaxed">
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-neutral-300 max-w-md mx-auto leading-relaxed">
           {emptyMessage}
         </p>
       </div>
@@ -396,12 +396,12 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         className={`${
           isFullscreenFocus
             ? "fixed inset-0 z-[70] overflow-y-auto flex flex-col justify-center p-3 sm:p-8"
-            : "relative z-10 scroll-mt-[calc(var(--afh-header-h,4rem)+0.75rem)] mb-20 sm:mb-8 rounded-2xl sm:rounded-3xl p-5 sm:p-10 border border-[#242429] shadow-2xl max-w-3xl mx-auto"
+            : "relative z-10 scroll-mt-[calc(var(--afh-header-h,4rem)+0.75rem)] mb-20 sm:mb-8 rounded-2xl sm:rounded-3xl p-5 sm:p-10 border border-[var(--border)] dark:border-[#242429] shadow-2xl max-w-3xl mx-auto"
         } bg-neutral-950 dark:bg-neutral-950 text-white w-full min-w-0 overflow-hidden space-y-6`}
       >
         <div className="max-w-3xl mx-auto w-full space-y-6">
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs font-mono font-bold uppercase tracking-wider text-neutral-300">
+            <div className="flex items-center justify-between gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-300">
               <span className="text-[#E53935]">Workout Complete</span>
               <span className="tabular-nums">
                 {totalExercises} of {totalExercises}
@@ -418,21 +418,21 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
+              <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                 {workoutTitle}
               </h3>
-              <p className="text-sm text-neutral-300 max-w-lg mx-auto leading-relaxed">
+              <p className="text-sm text-[var(--text-muted)] dark:text-neutral-300 max-w-lg mx-auto leading-relaxed">
                 You completed all {totalExercises}{" "}
                 {totalExercises === 1 ? "exercise" : "exercises"} in sequence.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-4 border-t border-white/10">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-4 border-t border-[var(--border)] dark:border-white/10">
             <button
               type="button"
               onClick={handlePrevious}
-              className="min-h-[48px] px-5 py-3 rounded-2xl border border-white/15 bg-[#16161B] hover:bg-[#1E1E24] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation"
+              className="min-h-[48px] px-5 py-3 rounded-2xl border border-[var(--border)] dark:border-white/15 bg-[var(--surface)] dark:bg-[#16161B] hover:bg-[#1E1E24] text-[var(--text)] dark:text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Previous Workout</span>
@@ -444,7 +444,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 setIsFullscreenFocus(false);
                 handleReturnToSummary();
               }}
-              className="min-h-[48px] px-6 py-3 rounded-2xl border border-white/15 bg-[#16161B] hover:bg-[#1E1E24] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation"
+              className="min-h-[48px] px-6 py-3 rounded-2xl border border-[var(--border)] dark:border-white/15 bg-[var(--surface)] dark:bg-[#16161B] hover:bg-[#1E1E24] text-[var(--text)] dark:text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation"
             >
               <RotateCcw className="w-4 h-4 text-[#E53935]" />
               <span>Return to Workout Summary</span>
@@ -611,14 +611,14 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       data-testid="sequential-workout-player"
       className={`${
         isFullscreenFocus
-          ? "fixed inset-0 z-[70] overflow-y-auto p-2.5 sm:p-5 flex flex-col items-center bg-[#08080A]"
-          : "relative z-10 scroll-mt-[calc(var(--afh-header-h,4rem)+0.75rem)] mb-4 rounded-2xl border border-[#242429] shadow-2xl bg-neutral-950 dark:bg-neutral-950 max-w-3xl mx-auto"
+          ? "fixed inset-0 z-[70] overflow-y-auto p-2.5 sm:p-5 flex flex-col items-center bg-[var(--background)] dark:bg-[#08080A]"
+          : "relative z-10 scroll-mt-[calc(var(--afh-header-h,4rem)+0.75rem)] mb-4 rounded-2xl border border-[var(--border)] dark:border-[#242429] shadow-2xl bg-neutral-950 dark:bg-neutral-950 max-w-3xl mx-auto"
       } text-white w-full min-w-0 overflow-x-hidden`}
     >
       <div
         className={
           isFullscreenFocus
-            ? "w-full max-w-3xl my-auto rounded-2xl border border-[#242429] bg-neutral-950 shadow-2xl overflow-hidden"
+            ? "w-full max-w-3xl my-auto rounded-2xl border border-[var(--border)] dark:border-[#242429] bg-[var(--surface)] dark:bg-neutral-950 shadow-2xl overflow-hidden"
             : "w-full mx-auto"
         }
       >
@@ -626,7 +626,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         {hasCompactWorkoutHeader && (
           <div
             data-testid="compact-workout-header"
-            className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-white/10 bg-[#121216] space-y-2 rounded-t-2xl"
+            className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[#121216] space-y-2 rounded-t-2xl"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
@@ -637,7 +637,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       setIsFullscreenFocus(false);
                       onBackToChallenge();
                     }}
-                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-white/15 bg-[#19191F] hover:border-[#E10600] text-[11px] font-black uppercase tracking-wider text-white inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--border)] dark:border-white/15 bg-[var(--surface)] dark:bg-[#19191F] hover:border-[#E10600] text-[11px] font-black uppercase tracking-wider text-[var(--text)] dark:text-white inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
                   >
                     <ArrowLeft className="w-3.5 h-3.5 text-[#E53935]" />
                     <span>{backToChallengeLabel}</span>
@@ -652,21 +652,21 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               </div>
 
               {(resolvedDayIndicator || estimatedDuration || estimatedCalories) && (
-                <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono font-bold text-neutral-300">
+                <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono font-bold text-[var(--text-muted)] dark:text-neutral-300">
                   {resolvedDayIndicator && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#19191F] border border-white/10 text-white tabular-nums">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-[var(--text)] dark:text-white tabular-nums">
                       <Calendar className="w-3 h-3 text-[#E53935]" />
                       <span>{resolvedDayIndicator}</span>
                     </span>
                   )}
                   {estimatedDuration && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#19191F] border border-white/10 text-white tabular-nums">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-[var(--text)] dark:text-white tabular-nums">
                       <Clock className="w-3 h-3 text-[#D4AF37]" />
                       <span>{estimatedDuration}</span>
                     </span>
                   )}
                   {estimatedCalories && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#19191F] border border-white/10 text-white tabular-nums">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-[var(--text)] dark:text-white tabular-nums">
                       <Flame className="w-3 h-3 text-amber-500" />
                       <span>{estimatedCalories}</span>
                     </span>
@@ -676,11 +676,11 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
 
             <div className="min-w-0 space-y-0.5">
-              <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-white line-clamp-2">
+              <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-[var(--text)] dark:text-white line-clamp-2">
                 {resolvedFocusTitle}
               </h2>
               {resolvedDescription && (
-                <p className="text-[11px] sm:text-xs text-neutral-400 line-clamp-2 leading-snug">
+                <p className="text-[11px] sm:text-xs text-[var(--text-muted)] dark:text-neutral-400 line-clamp-2 leading-snug">
                   {resolvedDescription}
                 </p>
               )}
@@ -697,7 +697,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           }`}
         >
           {/* 1. HEADER ROW: N OF M, difficulty level, progress %, expand button */}
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)] dark:border-white/10">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <div className="w-6 h-6 rounded-md bg-[#E10600]/15 border border-[#E10600]/40 text-[#E53935] flex items-center justify-center shrink-0">
                 <Dumbbell className="w-3.5 h-3.5" />
@@ -707,7 +707,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                   {currentIndex + 1} OF {totalExercises}
                 </div>
                 {(currentExercise.sectionLabel || subtitle || workoutTitle) && (
-                  <div className="text-[10px] sm:text-[11px] text-neutral-400 font-semibold truncate">
+                  <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] dark:text-neutral-400 font-semibold truncate">
                     {currentExercise.sectionLabel || subtitle || workoutTitle}
                   </div>
                 )}
@@ -715,11 +715,11 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-mono font-black uppercase text-white px-2 py-1 rounded-lg bg-[#19191F] border border-white/10">
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-mono font-black uppercase text-[var(--text)] dark:text-white px-2 py-1 rounded-lg bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10">
                 <BarChart3 className="w-3 h-3 text-[#D4AF37]" />
                 <span className="whitespace-nowrap">{difficultyLabel}</span>
               </span>
-              <span className="px-2 py-0.5 rounded-full border border-[#D4AF37]/70 bg-[#0A0A0A] text-[#D4AF37] text-[10px] sm:text-[11px] font-mono font-black tabular-nums">
+              <span className="px-2 py-0.5 rounded-full border border-[#D4AF37]/70 bg-[var(--background)] dark:bg-[#0A0A0A] text-[#D4AF37] text-[10px] sm:text-[11px] font-mono font-black tabular-nums">
                 {progressPercent}%
               </span>
               <button
@@ -727,7 +727,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 onClick={() => setIsFullscreenFocus((v) => !v)}
                 aria-label={isFullscreenFocus ? "Exit focused workout view" : "Expand focused workout view"}
                 title={isFullscreenFocus ? "Exit Focus Mode" : "Distraction-Free Focus Mode"}
-                className="min-w-[36px] min-h-[36px] px-2 rounded-lg bg-[#19191F] border border-white/15 hover:border-[#E10600] text-white flex items-center justify-center cursor-pointer transition"
+                className="min-w-[36px] min-h-[36px] px-2 rounded-lg bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/15 hover:border-[#E10600] text-[var(--text)] dark:text-white flex items-center justify-center cursor-pointer transition"
               >
                 {isFullscreenFocus ? (
                   <Minimize2 className="w-4 h-4 text-[#E10600]" />
@@ -739,7 +739,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           </div>
 
           {/* 2. FULL-WIDTH EXERCISE NAME (up to 2 lines, never truncated) */}
-          <h3 className="w-full text-lg sm:text-2xl font-black uppercase tracking-tight text-white leading-snug line-clamp-2 break-words">
+          <h3 className="w-full text-lg sm:text-2xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white leading-snug line-clamp-2 break-words">
             {displayName}
           </h3>
 
@@ -749,7 +749,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               {muscleChips.map((muscle, idx) => (
                 <span
                   key={`${muscle}-${idx}`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E10600]/45 bg-[#18181F] text-[10px] font-mono font-black uppercase tracking-wider text-neutral-100"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#E10600]/45 bg-[var(--surface)] dark:bg-[#18181F] text-[10px] font-mono font-black uppercase tracking-wider text-neutral-100"
                 >
                   <Target className="w-3 h-3 text-[#E53935] shrink-0" />
                   <span>{muscle}</span>
@@ -763,7 +763,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             onTouchStart={handleMediaTouchStart}
             onTouchEnd={handleMediaTouchEnd}
             data-testid="workout-player-media"
-            className="w-full aspect-[4/3] rounded-2xl bg-white border border-white/15 overflow-hidden relative flex items-center justify-center shadow-lg"
+            className="w-full aspect-[4/3] rounded-2xl bg-white border border-[var(--border)] dark:border-white/15 overflow-hidden relative flex items-center justify-center shadow-lg"
           >
             <UnifiedExerciseMedia
               key={`${currentExercise.id || displayName}-${currentIndex}`}
@@ -784,13 +784,13 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           {/* 5. SETS / REPS / REST IN 3 EQUAL COLUMNS (large value on top, label below) */}
           <div
             data-testid="workout-metrics-strip"
-            className="w-full bg-[#141418] border border-white/10 rounded-2xl grid grid-cols-3 divide-x divide-white/10 overflow-hidden"
+            className="w-full bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 rounded-2xl grid grid-cols-3 divide-x divide-white/10 overflow-hidden"
           >
             <div className="py-2.5 px-2 text-center flex flex-col items-center justify-center min-w-0">
               <span className="text-base sm:text-lg font-black text-white font-mono tabular-nums leading-tight break-words">
                 {setsMetricValue}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 mt-0.5">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
                 SETS
               </span>
             </div>
@@ -799,7 +799,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               <span className="text-base sm:text-lg font-black text-white font-mono tabular-nums leading-tight break-words">
                 {repsMetricValue}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 mt-0.5">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
                 REPS
               </span>
             </div>
@@ -808,7 +808,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               <span className="text-base sm:text-lg font-black text-[#E53935] font-mono tabular-nums leading-tight break-words">
                 {hasRest || resolvedRestLabel ? resolvedRestLabel : "60s"}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 mt-0.5">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
                 REST
               </span>
             </div>
@@ -838,7 +838,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             return (
               <div
                 data-testid="workout-cardio-launcher-card"
-                className="rounded-2xl bg-[#14141A] border border-[#E10600]/45 p-3.5 sm:p-4 space-y-2.5 shadow-lg"
+                className="rounded-2xl bg-[var(--surface)] dark:bg-[#14141A] border border-[#E10600]/45 p-3.5 sm:p-4 space-y-2.5 shadow-lg"
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 min-w-0">
@@ -853,7 +853,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       <div className="text-[11px] font-mono font-black uppercase tracking-wider text-white truncate">
                         {mapped.sportLabel} · {mapped.modeLabel}
                       </div>
-                      <div className="text-[10px] font-mono text-neutral-400">
+                      <div className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
                         {[
                           effectiveCardioAssignment.targetMinutes ? `Target ${effectiveCardioAssignment.targetMinutes} min` : null,
                           effectiveCardioAssignment.targetDistanceKm ? `${effectiveCardioAssignment.targetDistanceKm} km` : null,
@@ -893,7 +893,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           <button
             type="button"
             onClick={handleLaunchGuidedTimer}
-            className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#191920] hover:bg-[#23232C] border border-[#E10600]/65 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
+            className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[var(--surface)] dark:bg-[#191920] hover:bg-[#23232C] border border-[#E10600]/65 text-[var(--text)] dark:text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
           >
             <Play className="w-4 h-4 text-[#E10600] fill-current shrink-0" />
             <span>START GUIDED TIMER &amp; AUTO-REST</span>
@@ -908,7 +908,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               type="button"
               onClick={handlePrevious}
               disabled={currentIndex === 0}
-              className="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-full border border-[#D4AF37]/60 bg-[#16161B] hover:bg-[#222229] text-white text-[11px] sm:text-xs font-black uppercase tracking-wide flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-full border border-[#D4AF37]/60 bg-[var(--surface)] dark:bg-[#16161B] hover:bg-[#222229] text-[var(--text)] dark:text-white text-[11px] sm:text-xs font-black uppercase tracking-wide flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation whitespace-nowrap shrink-0"
             >
               <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
               <span>Previous</span>
@@ -923,7 +923,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               <ChevronRight className="w-3.5 h-3.5 shrink-0" />
             </button>
 
-            <div className="min-h-[44px] px-2.5 sm:px-3.5 rounded-full border border-[#D4AF37]/60 bg-[#16161B] flex items-center justify-center gap-1 text-[11px] sm:text-xs font-mono font-black text-white tabular-nums shrink-0 whitespace-nowrap">
+            <div className="min-h-[44px] px-2.5 sm:px-3.5 rounded-full border border-[#D4AF37]/60 bg-[var(--surface)] dark:bg-[#16161B] flex items-center justify-center gap-1 text-[11px] sm:text-xs font-mono font-black text-[var(--text)] dark:text-white tabular-nums shrink-0 whitespace-nowrap">
               <Trophy className="w-3 h-3 text-[#D4AF37] shrink-0" />
               <span>
                 {currentIndex + 1} of {totalExercises}
@@ -934,7 +934,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           {savedFormInstructions && (
             <div
               data-testid="form-instructions-box"
-              className="rounded-2xl bg-[#141418] border border-[#E53935]/40 px-3.5 py-2.5 space-y-1"
+              className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[#E53935]/40 px-3.5 py-2.5 space-y-1"
             >
               <h4 className="text-[10px] font-mono font-black uppercase tracking-widest text-[#D4AF37]">
                 {PUBLIC_INSTRUCTIONS_HEADING}
@@ -948,7 +948,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           {/* 9. DIRECTIONS ACCORDIONS (How to Perform open by default) + Recommended Load & Common Mistakes */}
           <div className="space-y-2" data-testid="workout-coaching-sections">
             {/* 1. HOW TO PERFORM */}
-            <div className="rounded-2xl bg-[#141418] border border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={showInstructionsPanel}
@@ -962,25 +962,25 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       HOW TO PERFORM
                     </span>
                     {!showInstructionsPanel && (
-                      <p className="text-[11px] text-neutral-400 leading-tight truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 leading-tight truncate">
                         {howToPreview}
                       </p>
                     )}
                   </div>
                 </div>
                 <ChevronDown
-                  className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                  className={`w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 shrink-0 transition-transform ${
                     showInstructionsPanel ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {showInstructionsPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-white/10">
+                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--border)] dark:border-white/10">
                   {instructionsList.length > 0 ? (
                     <ol className="space-y-2 text-xs text-neutral-200 leading-relaxed">
                       {instructionsList.map((step, idx) => (
                         <li key={idx} className="flex items-start gap-2.5">
-                          <span className="w-5 h-5 rounded-full bg-[#1C1C22] border border-white/15 text-[#E53935] font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                          <span className="w-5 h-5 rounded-full bg-[var(--surface)] dark:bg-[#1C1C22] border border-[var(--border)] dark:border-white/15 text-[#E53935] font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                             {idx + 1}
                           </span>
                           <span className="break-words">{step}</span>
@@ -988,7 +988,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       ))}
                     </ol>
                   ) : (
-                    <p className="text-xs text-neutral-300 leading-relaxed">
+                    <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
                       {howToPreview}
                     </p>
                   )}
@@ -997,7 +997,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
 
             {/* 2. COACHING TIP */}
-            <div className="rounded-2xl bg-[#141418] border border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={showTipPanel}
@@ -1011,27 +1011,27 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       COACHING TIP
                     </span>
                     {!showTipPanel && (
-                      <p className="text-[11px] text-neutral-400 leading-tight truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 leading-tight truncate">
                         {tipPreview}
                       </p>
                     )}
                   </div>
                 </div>
                 <ChevronDown
-                  className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                  className={`w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 shrink-0 transition-transform ${
                     showTipPanel ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {showTipPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-white/10 text-xs text-neutral-200 leading-relaxed break-words">
+                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--border)] dark:border-white/10 text-xs text-neutral-200 leading-relaxed break-words">
                   {tipPreview}
                 </div>
               )}
             </div>
 
             {/* 3. EQUIPMENT */}
-            <div className="rounded-2xl bg-[#141418] border border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={showEquipmentPanel}
@@ -1045,27 +1045,27 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       EQUIPMENT
                     </span>
                     {!showEquipmentPanel && (
-                      <p className="text-[11px] text-neutral-400 leading-tight truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 leading-tight truncate">
                         {equipmentPreview}
                       </p>
                     )}
                   </div>
                 </div>
                 <ChevronDown
-                  className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                  className={`w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 shrink-0 transition-transform ${
                     showEquipmentPanel ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {showEquipmentPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-white/10 text-xs text-neutral-300">
+                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--border)] dark:border-white/10 text-xs text-[var(--text-muted)] dark:text-neutral-300">
                   {equipmentPreview}
                 </div>
               )}
             </div>
 
             {/* 4. EXERCISE MODIFICATIONS */}
-            <div className="rounded-2xl bg-[#141418] border border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={showModificationsPanel}
@@ -1079,20 +1079,20 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       EXERCISE MODIFICATIONS
                     </span>
                     {!showModificationsPanel && (
-                      <p className="text-[11px] text-neutral-400 leading-tight truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 leading-tight truncate">
                         {modificationsPreview}
                       </p>
                     )}
                   </div>
                 </div>
                 <ChevronDown
-                  className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                  className={`w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 shrink-0 transition-transform ${
                     showModificationsPanel ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {showModificationsPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-white/10 text-xs text-neutral-300 space-y-1">
+                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--border)] dark:border-white/10 text-xs text-[var(--text-muted)] dark:text-neutral-300 space-y-1">
                   {modificationItems.length > 0 ? (
                     modificationItems.map((line, i) => <p key={i}>{line}</p>)
                   ) : (
@@ -1103,7 +1103,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
 
             {/* 5. ADDITIONAL COACHING INFORMATION */}
-            <div className="rounded-2xl bg-[#141418] border border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 overflow-hidden">
               <button
                 type="button"
                 aria-expanded={showExtraInfoPanel}
@@ -1117,20 +1117,20 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       ADDITIONAL COACHING INFORMATION
                     </span>
                     {!showExtraInfoPanel && (
-                      <p className="text-[11px] text-neutral-400 leading-tight truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 leading-tight truncate">
                         {extraInfoPreview}
                       </p>
                     )}
                   </div>
                 </div>
                 <ChevronDown
-                  className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                  className={`w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 shrink-0 transition-transform ${
                     showExtraInfoPanel ? "rotate-180" : ""
                   }`}
                 />
               </button>
               {showExtraInfoPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-white/10 text-xs text-neutral-300 space-y-1">
+                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--border)] dark:border-white/10 text-xs text-[var(--text-muted)] dark:text-neutral-300 space-y-1">
                   {additionalInfoItems.length > 0 ? (
                     additionalInfoItems.map((line, i) => <p key={i}>{line}</p>)
                   ) : (
@@ -1148,7 +1148,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5"
             >
               {recommendedLoadText && (
-                <div className="rounded-2xl bg-[#141418] border border-white/10 px-3.5 py-2.5 space-y-1">
+                <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 px-3.5 py-2.5 space-y-1">
                   <div className="flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-wider text-[#D4AF37]">
                     <Weight className="w-3.5 h-3.5 shrink-0" />
                     <span>Recommended Load</span>
@@ -1160,12 +1160,12 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               )}
 
               {commonMistakesList.length > 0 && (
-                <div className="rounded-2xl bg-[#141418] border border-white/10 px-3.5 py-2.5 space-y-1">
+                <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--border)] dark:border-white/10 px-3.5 py-2.5 space-y-1">
                   <div className="flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-wider text-[#E53935]">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     <span>Common Mistakes to Avoid</span>
                   </div>
-                  <p className="text-xs text-neutral-300 leading-snug break-words">
+                  <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-snug break-words">
                     {commonMistakesList.join(" • ")}
                   </p>
                 </div>

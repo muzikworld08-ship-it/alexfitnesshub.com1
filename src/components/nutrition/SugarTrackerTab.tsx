@@ -217,14 +217,14 @@ export default function SugarTrackerTab({
   return (
     <div className="space-y-4">
       {/* Mode & Budget Card */}
-      <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-4">
+      <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
+            <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#E10600]" />
               Sugar &amp; Craving Tracker
             </h2>
-            <p className="text-[11px] text-neutral-400 mt-0.5">{budgetInfo.summary}</p>
+            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">{budgetInfo.summary}</p>
           </div>
           {sugarStreakDays > 0 && (
             <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1">
@@ -239,7 +239,7 @@ export default function SugarTrackerTab({
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div className="text-xs font-black text-white">Positive Habit Swaps &amp; Balanced Fuel</div>
-              <p className="text-[11px] text-neutral-300 leading-relaxed">
+              <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
                 Healthy teen habits grow best by adding fresh fruits, plain water, and energizing whole meals—no strict restriction needed.
               </p>
             </div>
@@ -253,7 +253,7 @@ export default function SugarTrackerTab({
                 className={`min-h-[42px] rounded-xl text-xs font-black border cursor-pointer ${
                   sugarMode === "limit"
                     ? "bg-[#E10600] text-white border-[#E10600]"
-                    : "bg-white/[0.04] text-neutral-300 border-white/10"
+                    : "bg-[var(--surface-2)] dark:bg-white/[0.04] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/10"
                 }`}
               >
                 Limit Sugar ({computeDailySugarBudgetG("limit", user?.gender, user?.age).budgetG} g)
@@ -264,19 +264,19 @@ export default function SugarTrackerTab({
                 className={`min-h-[42px] rounded-xl text-xs font-black border cursor-pointer ${
                   sugarMode === "cut"
                     ? "bg-[#E10600] text-white border-[#E10600]"
-                    : "bg-white/[0.04] text-neutral-300 border-white/10"
+                    : "bg-[var(--surface-2)] dark:bg-white/[0.04] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/10"
                 }`}
               >
                 Cut Sugar (0 g)
               </button>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+            <div className="p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 flex items-center justify-between">
               <div>
-                <div className="text-[10px] font-mono uppercase text-neutral-400">Added Sugar Today</div>
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">Added Sugar Today</div>
                 <div className="text-2xl font-black text-white tabular-nums mt-0.5">
                   {addedSugarTodayG}g{" "}
-                  <span className="text-xs font-normal text-neutral-400">
+                  <span className="text-xs font-normal text-[var(--text-muted)] dark:text-neutral-400">
                     / {budgetInfo.budgetG}g cap
                   </span>
                 </div>
@@ -297,10 +297,10 @@ export default function SugarTrackerTab({
         {/* Quick Log Buttons */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase text-neutral-300">
+            <span className="text-[11px] font-black uppercase text-[var(--text-muted)] dark:text-neutral-300">
               {budgetInfo.isMinorMode ? "Sweet Treat Check-In" : "Quick Added-Sugar Log"}
             </span>
-            <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
               <span>Tea spoons:</span>
               {[1, 2, 3].map((n) => (
                 <button
@@ -310,7 +310,7 @@ export default function SugarTrackerTab({
                   className={`w-6 h-6 rounded-md text-[10px] font-bold border cursor-pointer ${
                     teaSpoons === n
                       ? "bg-[#E10600] text-white border-[#E10600]"
-                      : "bg-white/5 text-neutral-300 border-white/10"
+                      : "bg-[var(--surface-2)] dark:bg-white/5 text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/10"
                   }`}
                 >
                   {n}
@@ -328,14 +328,14 @@ export default function SugarTrackerTab({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleQuickLogSugar(item)}
-                  className="p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 flex flex-col items-center text-center gap-1.5 cursor-pointer"
+                  className="p-3 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] hover:bg-neutral-200/70 dark:hover:bg-white/[0.09] border border-[var(--border)] dark:border-white/10 flex flex-col items-center text-center gap-1.5 cursor-pointer"
                 >
                   {item.icon === "soda" && <CupSoda className="w-5 h-5 text-[#E10600]" />}
                   {item.icon === "pastry" && <Donut className="w-5 h-5 text-amber-400" />}
                   {item.icon === "tea" && <Coffee className="w-5 h-5 text-sky-400" />}
                   <span className="text-[11px] font-bold text-white leading-tight">{item.label}</span>
                   {!budgetInfo.isMinorMode && (
-                    <span className="text-[10px] font-mono text-neutral-400">+{g} g</span>
+                    <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">+{g} g</span>
                   )}
                 </button>
               );
@@ -345,23 +345,23 @@ export default function SugarTrackerTab({
       </div>
 
       {/* Craving Logger & Whole-Food Swaps */}
-      <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-3.5">
+      <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-3.5">
         <div className="flex items-center gap-2">
           <Heart className="w-4 h-4 text-emerald-400" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-white">
+          <h3 className="text-xs font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
             Craving Logger &amp; Instant Whole-Food Swaps
           </h3>
         </div>
 
         {Array.isArray(user?.cravings) && user.cravings.length > 0 && (
-          <p className="text-[11px] text-neutral-400">
+          <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
             Your focus cravings: <strong className="text-neutral-200">{user.cravings.join(", ")}</strong>
           </p>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="text-[10px] text-neutral-400 uppercase font-mono block mb-1">
+            <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 uppercase font-mono block mb-1">
               Time of Day
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -373,7 +373,7 @@ export default function SugarTrackerTab({
                   className={`min-h-[34px] rounded-xl text-[11px] font-bold border cursor-pointer ${
                     cravingTime === t
                       ? "bg-[#E10600] text-white border-[#E10600]"
-                      : "bg-white/[0.04] text-neutral-300 border-white/10"
+                      : "bg-[var(--surface-2)] dark:bg-white/[0.04] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/10"
                   }`}
                 >
                   {t}
@@ -382,7 +382,7 @@ export default function SugarTrackerTab({
             </div>
           </div>
           <div>
-            <label className="text-[10px] text-neutral-400 uppercase font-mono block mb-1">
+            <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 uppercase font-mono block mb-1">
               Trigger
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -394,7 +394,7 @@ export default function SugarTrackerTab({
                   className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
                     cravingTrigger === trig
                       ? "bg-[#E10600] text-white border-[#E10600]"
-                      : "bg-white/[0.04] text-neutral-300 border-white/10"
+                      : "bg-[var(--surface-2)] dark:bg-white/[0.04] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/10"
                   }`}
                 >
                   {trig}
@@ -416,7 +416,7 @@ export default function SugarTrackerTab({
               >
                 <div>
                   <div className="text-xs font-black text-white">{swap.name}</div>
-                  <div className="text-[10px] text-neutral-300 mt-0.5">{swap.serving} · ~{swap.estimatedKcal} kcal</div>
+                  <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">{swap.serving} · ~{swap.estimatedKcal} kcal</div>
                 </div>
                 <button
                   type="button"
@@ -435,12 +435,12 @@ export default function SugarTrackerTab({
 
       {/* 7-Day Sugar Chart + Today Logs */}
       {!budgetInfo.isMinorMode && (
-        <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-3">
+        <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase tracking-wider text-neutral-300">
+            <span className="text-xs font-black uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-300">
               7-Day Added Sugar History
             </span>
-            <span className="text-[10px] font-mono text-neutral-400">
+            <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
               Cap: {budgetInfo.budgetG}g
             </span>
           </div>
@@ -450,7 +450,7 @@ export default function SugarTrackerTab({
               const overCap = budgetInfo.budgetG !== null && d.grams > budgetInfo.budgetG;
               return (
                 <div key={d.dateKey} className="flex flex-col items-center justify-end h-full">
-                  <span className="text-[9px] font-mono text-neutral-400 mb-1 tabular-nums">
+                  <span className="text-[9px] font-mono text-[var(--text-muted)] dark:text-neutral-400 mb-1 tabular-nums">
                     {d.grams > 0 ? `${d.grams}g` : ""}
                   </span>
                   <div
@@ -459,7 +459,7 @@ export default function SugarTrackerTab({
                     }`}
                     style={{ height: `${barH}px` }}
                   />
-                  <span className="text-[10px] font-bold text-neutral-400 mt-1.5">{d.label}</span>
+                  <span className="text-[10px] font-bold text-[var(--text-muted)] dark:text-neutral-400 mt-1.5">{d.label}</span>
                 </div>
               );
             })}
@@ -468,14 +468,14 @@ export default function SugarTrackerTab({
       )}
 
       {sugarEntriesToday.length > 0 && (
-        <div className="bg-[#111116] border border-white/10 rounded-2xl p-3.5 space-y-2">
-          <div className="text-xs font-black uppercase tracking-wider text-neutral-300">
+        <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-3.5 space-y-2">
+          <div className="text-xs font-black uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-300">
             Today&apos;s Sugar &amp; Swap Check-Ins
           </div>
           {sugarEntriesToday.map((entry) => (
             <div
               key={entry.id}
-              className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-white/10 last:border-0"
+              className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-[var(--border)] dark:border-white/10 last:border-0"
             >
               <div>
                 <span className="font-bold text-white">{entry.sugarCategory || "Entry"}</span>
@@ -484,7 +484,7 @@ export default function SugarTrackerTab({
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-neutral-300">{entry.sugarGrams ?? 0} g</span>
+                <span className="font-mono text-[var(--text-muted)] dark:text-neutral-300">{entry.sugarGrams ?? 0} g</span>
                 <button
                   type="button"
                   onClick={() => void handleDeleteSugarEntry(entry.id)}

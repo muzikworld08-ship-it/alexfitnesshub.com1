@@ -137,25 +137,25 @@ export default function TodayMealPlanSection({
   };
 
   return (
-    <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-3.5">
+    <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <ChefHat className="w-4 h-4 text-[#E10600]" />
-            <h3 className="text-xs font-black uppercase tracking-wider text-white">
+            <h3 className="text-xs font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
               Today&apos;s Country Meal Plan
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-300">
               {plan?.calorieSource || "Estimated"}
             </span>
           </div>
-          <p className="text-[11px] text-neutral-400 flex items-center gap-1.5 flex-wrap">
-            <Globe className="w-3 h-3 text-neutral-400" />
+          <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1.5 flex-wrap">
+            <Globe className="w-3 h-3 text-[var(--text-muted)] dark:text-neutral-400" />
             <span>{country} ({currency})</span>
             {budget && (
               <>
                 <span>·</span>
-                <Wallet className="w-3 h-3 text-neutral-400" />
+                <Wallet className="w-3 h-3 text-[var(--text-muted)] dark:text-neutral-400" />
                 <span>{budget}</span>
               </>
             )}
@@ -166,7 +166,7 @@ export default function TodayMealPlanSection({
           <button
             type="button"
             onClick={() => setEditingPrefs((v) => !v)}
-            className="min-h-[34px] px-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 text-[11px] font-bold text-neutral-200 flex items-center gap-1 cursor-pointer"
+            className="min-h-[34px] px-2.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.07] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/15 text-[11px] font-bold text-neutral-200 flex items-center gap-1 cursor-pointer"
           >
             <SlidersHorizontal className="w-3 h-3" />
             <span>Preferences</span>
@@ -186,7 +186,7 @@ export default function TodayMealPlanSection({
       {editingPrefs && (
         <form
           onSubmit={handleSavePrefsAndRefresh}
-          className="p-3.5 rounded-2xl bg-black/50 border border-white/15 space-y-3"
+          className="p-3.5 rounded-2xl bg-black/50 border border-[var(--border)] dark:border-white/15 space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-black uppercase text-white">
@@ -195,14 +195,14 @@ export default function TodayMealPlanSection({
             <button
               type="button"
               onClick={() => setEditingPrefs(false)}
-              className="text-neutral-400 hover:text-white cursor-pointer"
+              className="text-[var(--text-muted)] dark:text-neutral-400 hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label className="text-[10px] text-neutral-400 block mb-1">Country</label>
+              <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Country</label>
               <select
                 value={country}
                 onChange={(e) => {
@@ -211,7 +211,7 @@ export default function TodayMealPlanSection({
                   const found = QUICK_COUNTRIES.find((c) => c.country === val);
                   if (found) setCurrency(found.currency);
                 }}
-                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[#16161c] border border-white/15 text-xs text-white"
+                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#16161c] border border-[var(--border)] dark:border-white/15 text-xs text-[var(--text)] dark:text-white"
               >
                 {QUICK_COUNTRIES.map((c) => (
                   <option key={c.country} value={c.country}>
@@ -221,46 +221,46 @@ export default function TodayMealPlanSection({
               </select>
             </div>
             <div>
-              <label className="text-[10px] text-neutral-400 block mb-1">Currency</label>
+              <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Currency</label>
               <input
                 type="text"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value.toUpperCase())}
                 maxLength={8}
-                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[#16161c] border border-white/15 text-xs text-white"
+                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#16161c] border border-[var(--border)] dark:border-white/15 text-xs text-[var(--text)] dark:text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] text-neutral-400 block mb-1">Daily/Weekly Budget</label>
+              <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Daily/Weekly Budget</label>
               <input
                 type="text"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
                 placeholder={`e.g. 4000 ${currency}/day`}
-                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[#16161c] border border-white/15 text-xs text-white"
+                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#16161c] border border-[var(--border)] dark:border-white/15 text-xs text-[var(--text)] dark:text-white"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] text-neutral-400 block mb-1">Strict Allergies</label>
+              <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Strict Allergies</label>
               <input
                 type="text"
                 value={allergies}
                 onChange={(e) => setAllergies(e.target.value)}
                 placeholder="e.g. peanuts, dairy, shellfish"
-                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[#16161c] border border-white/15 text-xs text-white"
+                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#16161c] border border-[var(--border)] dark:border-white/15 text-xs text-[var(--text)] dark:text-white"
               />
             </div>
             <div>
-              <label className="text-[10px] text-neutral-400 block mb-1">Disliked Foods</label>
+              <label className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block mb-1">Disliked Foods</label>
               <input
                 type="text"
                 value={dislikes}
                 onChange={(e) => setDislikes(e.target.value)}
                 placeholder="e.g. liver, okra, mackerel"
-                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[#16161c] border border-white/15 text-xs text-white"
+                className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#16161c] border border-[var(--border)] dark:border-white/15 text-xs text-[var(--text)] dark:text-white"
               />
             </div>
           </div>
@@ -289,7 +289,7 @@ export default function TodayMealPlanSection({
       )}
 
       {loading && !plan ? (
-        <div className="py-8 text-center text-xs text-neutral-400 flex flex-col items-center gap-2">
+        <div className="py-8 text-center text-xs text-[var(--text-muted)] dark:text-neutral-400 flex flex-col items-center gap-2">
           <Sparkles className="w-5 h-5 text-[#E10600] animate-pulse" />
           <span>Crafting local meals for {country} within your targets...</span>
         </div>
@@ -300,7 +300,7 @@ export default function TodayMealPlanSection({
             return (
               <div
                 key={meal.id}
-                className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2"
+                className="p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -308,7 +308,7 @@ export default function TodayMealPlanSection({
                       <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#E10600]/20 text-[#FF6B6B] font-bold">
                         {meal.slot}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-400 flex items-center gap-1">
+                      <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1">
                         <Clock className="w-3 h-3" /> {meal.prepMinutes}m
                       </span>
                       {meal.estimatedCost && (
@@ -316,12 +316,12 @@ export default function TodayMealPlanSection({
                           ~{meal.estimatedCost}
                         </span>
                       )}
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-neutral-300">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-[var(--text-muted)] dark:text-neutral-300">
                         {meal.calorieSource}
                       </span>
                     </div>
-                    <h4 className="text-sm font-bold text-white mt-1.5">{meal.dishName}</h4>
-                    <p className="text-[11px] text-neutral-400 mt-0.5">{meal.localNote}</p>
+                    <h4 className="text-sm font-bold text-[var(--text)] dark:text-white mt-1.5">{meal.dishName}</h4>
+                    <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">{meal.localNote}</p>
                   </div>
 
                   <button
@@ -338,8 +338,8 @@ export default function TodayMealPlanSection({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 border-t border-white/10">
-                  <div className="text-neutral-400 truncate max-w-[65%]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1 border-t border-[var(--border)] dark:border-white/10">
+                  <div className="text-[var(--text-muted)] dark:text-neutral-400 truncate max-w-[65%]">
                     {meal.ingredients.join(", ")}
                   </div>
                   <div className="font-mono font-bold text-white tabular-nums">

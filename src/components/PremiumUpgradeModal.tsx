@@ -74,13 +74,13 @@ export default function PremiumUpgradeModal({
           className="relative w-full max-w-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl shadow-2xl overflow-hidden z-10 my-auto"
         >
           {/* Header Banner (Intentional Dark Showcase Banner) */}
-          <div className="relative p-6 sm:p-8 bg-gradient-to-br from-[#0B0B0F] via-[#121216] to-red-950/60 text-white overflow-hidden border-b border-neutral-800">
+          <div className="relative p-6 sm:p-8 bg-gradient-to-br from-[#0B0B0F] via-[#121216] to-red-950/60 text-white overflow-hidden border-b border-[var(--border)] dark:border-neutral-800">
             <div className="absolute top-0 right-0 w-64 h-64 bg-[#E53935]/15 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
 
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-neutral-300 hover:text-white transition-all cursor-pointer border border-white/10"
+              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-[var(--text-muted)] dark:text-neutral-300 hover:text-white transition-all cursor-pointer border border-[var(--border)] dark:border-white/10"
               aria-label="Close Upgrade Modal"
             >
               <X className="w-5 h-5" />
@@ -91,12 +91,12 @@ export default function PremiumUpgradeModal({
               <span>Premium Access Required</span>
             </div>
 
-            <h3 className="text-2xl sm:text-3xl font-display font-black uppercase tracking-tight text-white">
+            <h3 className="text-2xl sm:text-3xl font-display font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
               Unlock <span className="text-[#E53935]">AlexFitnessHub</span> Premium
             </h3>
 
-            <p className="text-xs sm:text-sm text-neutral-300 mt-2 leading-relaxed">
-              You selected <strong className="text-[#F4D06F]">{featureName}</strong>, an exclusive feature available exclusively on active Premium plans.
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-neutral-300 mt-2 leading-relaxed">
+              You selected <strong className="text-[#8A6508] dark:text-[#F4D06F]">{featureName}</strong>, an exclusive feature available exclusively on active Premium plans.
             </p>
           </div>
 
@@ -145,7 +145,7 @@ export default function PremiumUpgradeModal({
               onClick={onUpgrade}
               className="w-full sm:w-auto min-h-[44px] flex-1 px-6 py-3.5 bg-gradient-to-r from-[#E53935] to-[#C62828] hover:from-[#C62828] hover:to-[#B71C1C] text-white text-xs font-black uppercase tracking-wider rounded-2xl shadow-lg hover:shadow-red-600/30 transition-all cursor-pointer flex items-center justify-center gap-2"
             >
-              <Crown className="w-4 h-4 text-[#F4D06F]" />
+              <Crown className="w-4 h-4 text-[#8A6508] dark:text-[#F4D06F]" />
               <span>Upgrade to Premium</span>
               <ArrowRight className="w-4 h-4" />
             </button>

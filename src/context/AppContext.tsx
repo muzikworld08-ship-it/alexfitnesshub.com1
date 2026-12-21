@@ -3722,6 +3722,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     setLoading(true);
+    const activeUid = user?.uid;
+    if (activeUid) {
+      try {
+        const { disableWebPushForUser } = await import("../services/fcmNotificationService");
+        await disableWebPushForUser(activeUid);
+      } catch (err) {
+        console.warn("Push token cleanup notice:", err);
+      }
+    }
     localStorage.setItem("fit_explicitly_logged_out", "true");
     localStorage.removeItem("fit_saved_email");
     localStorage.removeItem("fit_active_uid");

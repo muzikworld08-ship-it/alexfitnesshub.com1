@@ -406,7 +406,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
 
   if (!currentExercise) {
     return (
-      <div className="fixed inset-0 z-[120] bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-white">
+      <div className="fixed inset-0 z-[120] bg-[var(--surface)] dark:bg-slate-950 flex flex-col items-center justify-center p-6 text-center text-white">
         <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-500 mb-4">
           <AlertCircle className="w-8 h-8" />
         </div>
@@ -425,14 +425,14 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
   }
 
   return (
-    <div className="fixed inset-0 z-[120] bg-slate-950 text-slate-100 flex flex-col justify-between overflow-y-auto">
+    <div className="fixed inset-0 z-[120] bg-[var(--surface)] dark:bg-slate-950 text-slate-100 flex flex-col justify-between overflow-y-auto">
       {/* Confetti overlay */}
       <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-50 w-full h-full" />
 
       {/* Real-time Dynamic Notification Toast Banner */}
       {activeReminder && (
         <div 
-          className={`fixed top-24 right-6 z-55 max-w-sm w-full p-4 rounded-2xl border bg-slate-900 shadow-2xl flex gap-3 items-start animate-slide-in transition-all duration-300 ${
+          className={`fixed top-24 right-6 z-55 max-w-sm w-full p-4 rounded-2xl border bg-[var(--surface)] dark:bg-slate-900 shadow-2xl flex gap-3 items-start animate-slide-in transition-all duration-300 ${
             activeReminder.type === "hydration" 
               ? "border-blue-500/50 shadow-blue-500/10" 
               : "border-amber-500/50 shadow-amber-500/10"
@@ -454,7 +454,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
             }`}>
               {activeReminder.type === "hydration" ? "Hydration Alert" : "Posture Check"}
             </span>
-            <h4 className="text-xs font-black text-white uppercase tracking-tight leading-none">
+            <h4 className="text-xs font-black text-[var(--text)] dark:text-white uppercase tracking-tight leading-none">
               {activeReminder.title}
             </h4>
             <p className="text-[10px] text-slate-300 leading-normal font-sans">
@@ -516,7 +516,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
         
         {isPrepPhase ? (
           /* PREP COUNTDOWN VIEW */
-          <div className="text-center space-y-8 max-w-md p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl animate-scale-up">
+          <div className="text-center space-y-8 max-w-md p-8 rounded-3xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 shadow-2xl animate-scale-up">
             <div className="relative flex items-center justify-center h-28 w-28 mx-auto">
               <div className="absolute inset-0 rounded-full bg-[#D32F2F]/10 border border-[#D32F2F]/20 animate-ping duration-[3000ms]" />
               <div className="absolute h-20 w-20 rounded-full border border-dashed border-[#D32F2F]/30 animate-spin" style={{ animationDuration: '10s' }} />
@@ -527,16 +527,16 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
             
             <div className="space-y-2">
               <span className="text-[10px] font-mono font-black text-[#D32F2F] uppercase tracking-widest block">GET READY IN...</span>
-              <h2 className="text-2xl font-black uppercase text-white font-display">Prepare Your Workspace</h2>
+              <h2 className="text-2xl font-black uppercase text-[var(--text)] dark:text-white font-display">Prepare Your Workspace</h2>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Clear some space on your floor. No equipment is required for this workout. Up first is <strong className="text-white">{currentExercise.name}</strong>.
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center gap-3.5 text-left">
+            <div className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-slate-950 border border-[var(--border)] dark:border-slate-800 flex items-center gap-3.5 text-left">
               <UnifiedExerciseMedia 
                 exerciseName={currentExercise.mediaName}
-                className="w-14 h-14 rounded-xl border border-slate-800 shrink-0 overflow-hidden"
+                className="w-14 h-14 rounded-xl border border-[var(--border)] dark:border-slate-800 shrink-0 overflow-hidden"
               />
               <div>
                 <span className="text-[9px] text-slate-500 font-mono block">UP FIRST</span>
@@ -547,7 +547,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
           </div>
         ) : isCompleted ? (
           /* COMPLETED SCREEN */
-          <div className="text-center space-y-8 max-w-lg p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl animate-scale-up">
+          <div className="text-center space-y-8 max-w-lg p-8 rounded-3xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 shadow-2xl animate-scale-up">
             <div className="relative flex items-center justify-center h-24 w-24 mx-auto">
               <div className="absolute inset-0 rounded-full bg-emerald-500/10 border border-emerald-500/20 animate-ping duration-[3000ms]" />
               <div className="h-16 w-16 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg">
@@ -557,7 +557,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
 
             <div className="space-y-2">
               <span className="text-[10px] font-mono font-black text-emerald-400 uppercase tracking-widest block bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full inline-block">SESSION COMPLETE</span>
-              <h2 className="text-3xl font-black uppercase text-white font-display">Belly Melt Champion!</h2>
+              <h2 className="text-3xl font-black uppercase text-[var(--text)] dark:text-white font-display">Belly Melt Champion!</h2>
               <p className="text-xs text-slate-400 leading-relaxed">
                 You crushed the 12 Minute Cardio Circuit! That is how consistent habits are built and belly fat is melted away. Excellent speed, control, and endurance!
               </p>
@@ -565,12 +565,12 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
 
             {/* Workout Summary Stats */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-center">
+              <div className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-slate-950 border border-[var(--border)] dark:border-slate-800 text-center">
                 <Flame className="w-5 h-5 text-[#D32F2F] mx-auto mb-1.5" />
                 <span className="text-[9px] text-slate-500 font-mono uppercase block">Total Calories</span>
                 <span className="text-xl font-black text-white mt-0.5 block">{caloriesBurned} kcal</span>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-center">
+              <div className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-slate-950 border border-[var(--border)] dark:border-slate-800 text-center">
                 <Clock className="w-5 h-5 text-[#D32F2F] mx-auto mb-1.5" />
                 <span className="text-[9px] text-slate-500 font-mono uppercase block">Time Logged</span>
                 <span className="text-xl font-black text-white mt-0.5 block">{circuit.duration} Minutes</span>
@@ -597,14 +597,14 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
           </div>
         ) : showHydrationReminder ? (
           /* HYDRATION REMINDER MODAL */
-          <div className="text-center space-y-6 max-w-md p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl animate-scale-up">
+          <div className="text-center space-y-6 max-w-md p-8 rounded-3xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 shadow-2xl animate-scale-up">
             <div className="h-16 w-16 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center mx-auto animate-bounce">
               <Droplet className="w-8 h-8 fill-blue-500" />
             </div>
 
             <div className="space-y-2">
               <span className="text-[10px] font-mono font-black text-blue-400 uppercase tracking-widest block">COACH REMINDER</span>
-              <h2 className="text-2xl font-black uppercase text-white font-display">Hydration Check-in</h2>
+              <h2 className="text-2xl font-black uppercase text-[var(--text)] dark:text-white font-display">Hydration Check-in</h2>
               <p className="text-xs text-slate-300 leading-relaxed">
                 Exceptional work completing the last section! Take <strong>15-30 seconds</strong> to pause, catch your breath, and drink a sip of water (preferably lemon-cucumber hydration) to maintain optimal cellular performance and high-tempo metabolism.
               </p>
@@ -625,34 +625,34 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
             <div className="lg:col-span-7 space-y-6">
               
               {/* Media Card */}
-              <div className="relative aspect-video rounded-3xl overflow-hidden border border-slate-800 bg-slate-900 shadow-xl flex items-center justify-center">
+              <div className="relative aspect-video rounded-3xl overflow-hidden border border-[var(--border)] dark:border-slate-800 bg-[var(--surface)] dark:bg-slate-900 shadow-xl flex items-center justify-center">
                 <UnifiedExerciseMedia 
                   exerciseName={currentExercise.mediaName}
                   className="w-full h-full object-contain"
                 />
                 
                 {/* Overlay Badge */}
-                <div className="absolute top-4 left-4 px-3 py-1 bg-black/60 backdrop-blur-md rounded-lg text-[9px] font-mono font-bold text-[#D32F2F] border border-slate-800 flex items-center gap-1 uppercase tracking-widest">
+                <div className="absolute top-4 left-4 px-3 py-1 bg-black/60 backdrop-blur-md rounded-lg text-[9px] font-mono font-bold text-[#D32F2F] border border-[var(--border)] dark:border-slate-800 flex items-center gap-1 uppercase tracking-widest">
                   Exercise {currentIndex + 1} of {activeExercises.length}
                 </div>
               </div>
 
               {/* Title & Stats */}
-              <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+              <div className="p-6 rounded-3xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 space-y-4">
                 <div>
                   <span className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Active Exercise</span>
-                  <h1 className="text-2xl font-black text-white mt-1 uppercase font-display">{currentExercise.name}</h1>
+                  <h1 className="text-2xl font-black text-[var(--text)] dark:text-white mt-1 uppercase font-display">{currentExercise.name}</h1>
                   <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                     {Array.isArray(currentExercise.instructions) ? (currentExercise.instructions[0] || "Execute with strict control.") : String(currentExercise.instructions || "Execute with strict control.")}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 border-t border-slate-800 pt-4">
+                <div className="grid grid-cols-2 gap-4 border-t border-[var(--border)] dark:border-slate-800 pt-4">
                   <div>
                     <span className="text-[9px] font-mono text-slate-500 uppercase">Primary Targets</span>
                     <div className="flex flex-wrap gap-1.5 mt-1.5">
                       {(Array.isArray(currentExercise.muscles) ? currentExercise.muscles : ["Full Body"]).map(m => (
-                        <span key={m} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300 uppercase">
+                        <span key={m} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--surface)] dark:bg-slate-950 border border-[var(--border)] dark:border-slate-800 text-slate-300 uppercase">
                           {m}
                         </span>
                       ))}
@@ -674,7 +674,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
             <div className="lg:col-span-5 space-y-6 w-full">
               
               {/* Timer Display */}
-              <div className="p-8 rounded-3xl bg-slate-900 border border-slate-800 text-center space-y-4 shadow-xl">
+              <div className="p-8 rounded-3xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 text-center space-y-4 shadow-xl">
                 <span className="text-[10px] font-mono font-black text-slate-500 uppercase tracking-widest">SECONDS REMAINING</span>
                 
                 <div className="relative flex items-center justify-center h-44 w-44 mx-auto">
@@ -725,7 +725,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
                   <button
                     onClick={handleSkipBackward}
                     disabled={currentIndex === 0}
-                    className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-400 hover:text-white hover:border-slate-600 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    className="p-3 bg-[var(--surface)] dark:bg-slate-950 border border-[var(--border)] dark:border-slate-800 rounded-xl text-slate-400 hover:text-white hover:border-slate-600 transition disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     title="Previous Exercise"
                   >
                     <SkipBack className="w-5 h-5" />
@@ -745,7 +745,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
 
                   <button
                     onClick={handleSkipForward}
-                    className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-400 hover:text-white hover:border-slate-600 transition cursor-pointer"
+                    className="p-3 bg-[var(--surface)] dark:bg-slate-950 border border-[var(--border)] dark:border-slate-800 rounded-xl text-slate-400 hover:text-white hover:border-slate-600 transition cursor-pointer"
                     title="Skip Exercise"
                   >
                     <SkipForward className="w-5 h-5" />
@@ -757,7 +757,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
               <div className="grid grid-cols-2 gap-4">
                 
                 {/* Heart Rate Sparkline Card */}
-                <div className="p-4 rounded-3xl bg-slate-900 border border-slate-800 flex flex-col justify-between h-36">
+                <div className="p-4 rounded-3xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 flex flex-col justify-between h-36">
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[9px] text-slate-500 font-mono uppercase block">Live Pulse</span>
@@ -784,7 +784,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
                 </div>
 
                 {/* Live Calorie Estimator Card */}
-                <div className="p-4 rounded-3xl bg-slate-900 border border-slate-800 flex flex-col justify-between h-36">
+                <div className="p-4 rounded-3xl bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 flex flex-col justify-between h-36">
                   <div className="flex items-start justify-between">
                     <div>
                       <span className="text-[9px] text-slate-500 font-mono uppercase block">Calorie Burn</span>
@@ -795,7 +795,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
                     <Flame className="w-5 h-5 text-orange-500 fill-orange-500 shrink-0" />
                   </div>
 
-                  <div className="text-[10px] font-mono text-slate-400 bg-slate-950 p-2 rounded-xl border border-slate-850 flex items-center gap-1.5 leading-snug">
+                  <div className="text-[10px] font-mono text-slate-400 bg-[var(--surface)] dark:bg-slate-950 p-2 rounded-xl border border-slate-850 flex items-center gap-1.5 leading-snug">
                     <Sparkles className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                     <span>Rate: ~15 kcal/min</span>
                   </div>
@@ -805,9 +805,9 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
 
               {/* Next Up Sneak Peek */}
               {currentIndex < activeExercises.length - 1 && (
-                <div className="p-4 bg-slate-900 border border-slate-800 rounded-2xl flex items-center justify-between gap-4">
+                <div className="p-4 bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 rounded-2xl flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-xl bg-slate-950 border border-slate-850 shrink-0">
+                    <div className="p-2 rounded-xl bg-[var(--surface)] dark:bg-slate-950 border border-slate-850 shrink-0">
                       <Clock className="w-4 h-4 text-slate-500" />
                     </div>
                     <div>
@@ -825,7 +825,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
               {!confirmFinishEarly ? (
                 <button 
                   onClick={handleFinishEarly}
-                  className="w-full py-3 border border-slate-800 hover:border-slate-700 hover:bg-slate-900 text-slate-400 hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition cursor-pointer"
+                  className="w-full py-3 border border-[var(--border)] dark:border-slate-800 hover:border-slate-700 hover:bg-slate-900 text-slate-400 hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition cursor-pointer"
                 >
                   Finish Session Early
                 </button>
@@ -859,7 +859,7 @@ export default function HomeWorkoutPlayer({ onComplete, onClose, exercises: prop
       </main>
 
       {/* Footer / Safety Tips */}
-      <footer className="px-6 py-4 border-t border-slate-900 bg-slate-950 text-center text-xs text-slate-500 z-10 sticky bottom-0">
+      <footer className="px-6 py-4 border-t border-slate-900 bg-[var(--surface)] dark:bg-slate-950 text-center text-xs text-slate-500 z-10 sticky bottom-0">
         <p className="max-w-2xl mx-auto">
           ⚠️ <strong>Safety Warning:</strong> Maintain soft knees, engage core. Focus on absolute control over speed. If you experience lightheadedness, chest pains, or extreme fatigue, pause immediately and rest.
         </p>

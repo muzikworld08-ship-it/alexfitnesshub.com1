@@ -50,10 +50,15 @@ export function usePWAInstall() {
     setIsIOS(isIOSDevice());
 
     const handleBeforeInstallPrompt = (e: Event) => {
-      if (safeStorageGet("pwa_installed") === "true") {
+      if (isCapacitorNative() || isStandalonePWA()) {
         return;
       }
       e.preventDefault();
+      // If the browser fires beforeinstallprompt, the app is not currently installed.
+      try {
+        safeStorageSet("pwa_installed", "false");
+      } catch {}
+      setIsInstalled(false);
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 

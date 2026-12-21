@@ -35,12 +35,12 @@ const AthleteGreetingCard = React.memo(function AthleteGreetingCard({
   onOpenProfile: () => void;
 }) {
   return (
-    <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+    <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
       <div className="min-w-0 space-y-0.5">
-        <h1 className="text-[20px] font-bold tracking-tight text-white truncate">
+        <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white truncate">
           Welcome back, {athleteHandle}
         </h1>
-        <p className="text-xs text-[#A3A3A3] truncate">
+        <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] truncate">
           {fitnessGoals || "Ready for today's focused training session."}
         </p>
       </div>
@@ -49,7 +49,7 @@ const AthleteGreetingCard = React.memo(function AthleteGreetingCard({
         type="button"
         onClick={onOpenProfile}
         aria-label="Open athlete profile"
-        className="shrink-0 flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-white/[0.06] border border-white/12 hover:border-[#E53935]/60 transition cursor-pointer"
+        className="shrink-0 flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/12 hover:border-[#E53935]/60 transition cursor-pointer"
       >
         {photoURL ? (
           <img
@@ -65,10 +65,10 @@ const AthleteGreetingCard = React.memo(function AthleteGreetingCard({
           </div>
         )}
         <div className="hidden sm:block text-left">
-          <span className="text-xs font-bold text-white block leading-tight">
+          <span className="text-xs font-bold text-[var(--text)] dark:text-white block leading-tight">
             Profile
           </span>
-          <span className="text-[10px] text-[#A3A3A3] block leading-tight">
+          <span className="text-[10px] text-[var(--text-muted)] dark:text-[#A3A3A3] block leading-tight">
             {isPrem ? "Premium" : "Free Tier"}
           </span>
         </div>
@@ -91,16 +91,16 @@ const TodaysWorkoutCard = React.memo(function TodaysWorkoutCard({
   onContinue: () => void;
 }) {
   return (
-    <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">
+    <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#E53935]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#D50000] dark:text-[#E53935]">
             Today&apos;s Workout
           </span>
-          <h2 className="text-lg font-bold tracking-tight text-white truncate">
+          <h2 className="text-lg font-bold tracking-tight text-[var(--text)] dark:text-white truncate">
             {todayProgramLabel}
           </h2>
-          <p className="text-xs text-[#A3A3A3] truncate">
+          <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] truncate">
             {todayTargetTitle}
             {primaryActiveProgram ? ` · Day ${primaryActiveProgram.currentDay || 1}` : ""}
           </p>
@@ -117,16 +117,16 @@ const TodaysWorkoutCard = React.memo(function TodaysWorkoutCard({
       </div>
 
       {primaryActiveProgram && (
-        <div className="space-y-1.5 pt-2 border-t border-white/10">
+        <div className="space-y-1.5 pt-2 border-t border-[var(--border)] dark:border-white/10">
           <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-[#A3A3A3] font-semibold">
+            <span className="text-[var(--text-muted)] dark:text-[#A3A3A3] font-semibold">
               Active Challenge Progress
             </span>
-            <span className="font-black text-white tabular-nums">
+            <span className="font-black text-[var(--text)] dark:text-white tabular-nums">
               {Math.round(primaryActiveProgram.progressPercent || 0)}%
             </span>
           </div>
-          <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[var(--surface-2)] dark:bg-white/10 overflow-hidden">
             <div
               className="h-full bg-[#E53935] rounded-full transition-all duration-300"
               style={{ width: `${Math.min(100, Math.max(4, primaryActiveProgram.progressPercent || 0))}%` }}
@@ -154,12 +154,12 @@ const StatsSummaryRow = React.memo(function StatsSummaryRow({
       <button
         type="button"
         onClick={() => setView("progress-tracker")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
+        className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
       >
-        <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
+        <span className="text-[10px] font-mono font-bold uppercase text-[var(--text-muted)] dark:text-[#A3A3A3] block">
           Completed Drills
         </span>
-        <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
+        <span className="text-xl font-black font-mono text-[var(--text)] dark:text-white tabular-nums mt-0.5 block">
           {totalLoggedWorkouts}
         </span>
       </button>
@@ -167,12 +167,12 @@ const StatsSummaryRow = React.memo(function StatsSummaryRow({
       <button
         type="button"
         onClick={() => setView("cardio")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
+        className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
       >
-        <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
+        <span className="text-[10px] font-mono font-bold uppercase text-[var(--text-muted)] dark:text-[#A3A3A3] block">
           Cardio Logs
         </span>
-        <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
+        <span className="text-xl font-black font-mono text-[var(--text)] dark:text-white tabular-nums mt-0.5 block">
           {recentCardioCount}
         </span>
       </button>
@@ -180,12 +180,12 @@ const StatsSummaryRow = React.memo(function StatsSummaryRow({
       <button
         type="button"
         onClick={() => setView("progress-tracker")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
+        className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 text-left transition cursor-pointer"
       >
-        <span className="text-[10px] font-mono font-bold uppercase text-[#A3A3A3] block">
+        <span className="text-[10px] font-mono font-bold uppercase text-[var(--text-muted)] dark:text-[#A3A3A3] block">
           Current Weight
         </span>
-        <span className="text-xl font-black font-mono text-white tabular-nums mt-0.5 block">
+        <span className="text-xl font-black font-mono text-[var(--text)] dark:text-white tabular-nums mt-0.5 block">
           {latestWeight ? `${latestWeight} kg` : "—"}
         </span>
       </button>
@@ -205,16 +205,16 @@ const MyProgramsSection = React.memo(function MyProgramsSection({
   const visible = isPrem ? programs.slice(0, 2) : [];
 
   return (
-    <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">
+    <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Trophy className="w-4 h-4 text-[#D4AF37] shrink-0" />
-          <h2 className="text-sm font-bold text-white truncate">My Programs</h2>
+          <Trophy className="w-4 h-4 text-[#8A6508] dark:text-[#D4AF37] shrink-0" />
+          <h2 className="text-sm font-bold text-[var(--text)] dark:text-white truncate">My Programs</h2>
         </div>
         <button
           type="button"
           onClick={() => setView("challenges")}
-          className="text-xs font-bold text-[#E53935] hover:text-[#ff605d] flex items-center gap-0.5 shrink-0 cursor-pointer"
+          className="text-xs font-bold text-[#D50000] dark:text-[#E53935] hover:text-[#B71C1C] dark:hover:text-[#ff605d] flex items-center gap-0.5 shrink-0 cursor-pointer"
         >
           <span>See all</span>
           <ChevronRight className="w-3.5 h-3.5" />
@@ -222,8 +222,8 @@ const MyProgramsSection = React.memo(function MyProgramsSection({
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-xl bg-white/[0.03] border border-dashed border-white/10 p-3.5 flex items-center justify-between gap-3">
-          <p className="text-xs text-neutral-300 leading-snug">
+        <div className="rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.03] border border-dashed border-[var(--border)] dark:border-white/10 p-3.5 flex items-center justify-between gap-3">
+          <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-snug">
             {isPrem
               ? "You haven't joined a program yet."
               : "Start with the Free Workout or unlock full programs."}
@@ -231,7 +231,7 @@ const MyProgramsSection = React.memo(function MyProgramsSection({
           <button
             type="button"
             onClick={() => setView(isPrem ? "challenges" : "free-workout")}
-            className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-bold text-white cursor-pointer"
+            className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-neutral-200/70 dark:hover:bg-white/[0.14] border border-[var(--border)] dark:border-white/15 text-xs font-bold text-[var(--text)] dark:text-white cursor-pointer"
           >
             {isPrem ? "Browse" : "Start Free"}
           </button>
@@ -245,22 +245,22 @@ const MyProgramsSection = React.memo(function MyProgramsSection({
                 key={prog.programId}
                 type="button"
                 onClick={() => setView(prog.viewName || "challenges")}
-                className="p-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 hover:border-[#E53935]/50 text-left space-y-2 transition cursor-pointer"
+                className="p-3.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] hover:bg-neutral-200/70 dark:hover:bg-white/[0.07] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 text-left space-y-2 transition cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-white line-clamp-1">
+                    <div className="text-sm font-bold text-[var(--text)] dark:text-white line-clamp-1">
                       {prog.programTitle}
                     </div>
-                    <div className="text-xs text-neutral-300 mt-0.5">
+                    <div className="text-xs text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">
                       Day {prog.currentDay || 1}
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-white tabular-nums shrink-0">
+                  <span className="text-xs font-bold text-[var(--text)] dark:text-white tabular-nums shrink-0">
                     {pct}%
                   </span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-neutral-300/70 dark:bg-white/10 overflow-hidden">
                   <div
                     className="h-full bg-[#E53935] rounded-full transition-all duration-300"
                     style={{ width: `${Math.max(4, pct)}%` }}
@@ -285,25 +285,25 @@ const ResourceShortcutsRow = React.memo(function ResourceShortcutsRow({
       <button
         type="button"
         onClick={() => setView("store")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
+        className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
       >
         <div className="min-w-0">
-          <div className="text-xs font-bold uppercase text-white truncate">Store</div>
-          <div className="text-xs text-neutral-400 truncate">Gear &amp; apparel</div>
+          <div className="text-xs font-bold uppercase text-[var(--text)] dark:text-white truncate">Store</div>
+          <div className="text-xs text-[var(--text-muted)] dark:text-neutral-400 truncate">Gear &amp; apparel</div>
         </div>
-        <ShoppingBag className="w-4 h-4 text-[#E53935] shrink-0" />
+        <ShoppingBag className="w-4 h-4 text-[#D50000] dark:text-[#E53935] shrink-0" />
       </button>
 
       <button
         type="button"
         onClick={() => setView("printable-pdfs")}
-        className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#D4AF37]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
+        className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#D4AF37]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
       >
         <div className="min-w-0">
-          <div className="text-xs font-bold uppercase text-white truncate">PDF Journal</div>
-          <div className="text-xs text-neutral-400 truncate">Printable logs</div>
+          <div className="text-xs font-bold uppercase text-[var(--text)] dark:text-white truncate">PDF Journal</div>
+          <div className="text-xs text-[var(--text-muted)] dark:text-neutral-400 truncate">Printable logs</div>
         </div>
-        <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
+        <FileText className="w-4 h-4 text-[#8A6508] dark:text-[#D4AF37] shrink-0" />
       </button>
     </section>
   );
@@ -394,7 +394,7 @@ function HomeView({ setView }: HomeViewProps) {
     return (
       <div
         id="home-view-root"
-        className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-white font-sans bg-[#050505]"
+        className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-[var(--text)] dark:text-white font-sans bg-[var(--background)] dark:bg-[#050505]"
       >
         <GymPageBackdrop tone="obsidian" />
 
@@ -496,7 +496,7 @@ function HomeView({ setView }: HomeViewProps) {
           }}
           aria-label="Install app"
           title="Install app"
-          className="absolute right-4 bottom-0 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/20 text-white flex items-center justify-center backdrop-blur-md transition active:scale-95 cursor-pointer"
+          className="absolute right-4 bottom-0 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-[var(--border)] dark:border-white/20 text-white flex items-center justify-center backdrop-blur-md transition active:scale-95 cursor-pointer"
         >
           <Download className="w-4 h-4 text-[#F4D06F]" />
         </button>
@@ -550,7 +550,7 @@ function HomeView({ setView }: HomeViewProps) {
           <button
             type="button"
             onClick={() => setView("store")}
-            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
+            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-[var(--border)] dark:border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
           >
             <span className="w-11 h-11 rounded-xl bg-[#E53935]/15 border border-[#E53935]/40 text-[#E53935] flex items-center justify-center">
               <ShoppingBag className="w-5 h-5" />
@@ -563,7 +563,7 @@ function HomeView({ setView }: HomeViewProps) {
           <button
             type="button"
             onClick={() => setView("printable-pdfs")}
-            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-white/15 hover:border-[#D4AF37]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
+            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-[var(--border)] dark:border-white/15 hover:border-[#D4AF37]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
           >
             <span className="w-11 h-11 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F4D06F] flex items-center justify-center">
               <FileText className="w-5 h-5" />
@@ -579,9 +579,9 @@ function HomeView({ setView }: HomeViewProps) {
               setAuthSheetMode("signin");
               setIsAuthSheetOpen(true);
             }}
-            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
+            className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-[var(--border)] dark:border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
           >
-            <span className="w-11 h-11 rounded-xl bg-white/10 border border-white/20 text-white flex items-center justify-center">
+            <span className="w-11 h-11 rounded-xl bg-white/10 border border-[var(--border)] dark:border-white/20 text-white flex items-center justify-center">
               <LogIn className="w-5 h-5" />
             </span>
             <span className="text-[14px] font-bold text-white leading-tight whitespace-nowrap">

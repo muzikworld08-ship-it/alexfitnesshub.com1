@@ -509,7 +509,7 @@ export default function ActivityCompletionSheet({
             {photos.length > 0 && (
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {photos.map((url, idx) => (
-                  <div key={url} className="relative aspect-square rounded-xl overflow-hidden border border-[#303030]">
+                  <div key={url} className="relative aspect-square rounded-xl overflow-hidden border border-[var(--border)] dark:border-[#303030]">
                     <img src={url} alt={`Workout ${idx + 1}`} className="w-full h-full object-cover" />
                     <button
                       type="button"

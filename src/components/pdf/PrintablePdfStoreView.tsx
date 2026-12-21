@@ -72,14 +72,14 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8">
       {/* Hero Section */}
-      <div className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 text-white p-6 sm:p-12 shadow-2xl">
+      <div className="relative rounded-3xl overflow-hidden bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 text-white p-6 sm:p-12 shadow-2xl">
         <div className="relative z-10 max-w-2xl space-y-4">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 bg-red-600 text-white text-[11px] font-mono font-black uppercase px-3 py-1 rounded-full shadow-sm">
               <Zap className="w-3.5 h-3.5" />
               Official Digital Stationery
             </span>
-            <span className="text-[11px] font-mono text-slate-400 bg-slate-800/80 px-3 py-1 rounded-full border border-slate-700">
+            <span className="text-[11px] font-mono text-slate-400 bg-slate-800/80 px-3 py-1 rounded-full border border-[var(--border)] dark:border-slate-700">
               Printable & Tablet Ready
             </span>
           </div>
@@ -115,7 +115,7 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
           </span>
           <button
             onClick={onNavigateMyProducts}
-            className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer border border-slate-700 shadow-sm"
+            className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer border border-[var(--border)] dark:border-slate-700 shadow-sm"
           >
             <FileText className="w-4 h-4 text-red-400" />
             <span>Access My Digital Products</span>
@@ -170,7 +170,7 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
               className="bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 shadow-xs hover:border-[#D4D4D4] dark:hover:border-neutral-600 transition-all duration-300 overflow-hidden flex flex-col group"
             >
               {/* Cover Showcase */}
-              <div className="relative bg-[#141418] aspect-[4/3] overflow-hidden">
+              <div className="relative bg-[var(--surface)] dark:bg-[#141418] aspect-[4/3] overflow-hidden">
                 {product.images?.[0] || product.coverImage ? (
                   <img
                     src={product.images?.[0] || product.coverImage}
@@ -183,9 +183,9 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
                     className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-300 select-none"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center bg-[#141418] text-neutral-500 p-4 text-center">
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-[var(--surface)] dark:bg-[#141418] text-neutral-500 p-4 text-center">
                     <FileText className="w-8 h-8 mb-1.5 opacity-60" />
-                    <span className="text-[11px] font-bold text-neutral-400 line-clamp-2">{product.title}</span>
+                    <span className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 line-clamp-2">{product.title}</span>
                   </div>
                 )}
 
@@ -196,14 +196,14 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
                   </span>
                   {product.requiresPersonalization && (
                     <span className="bg-black/90 text-[#F4D06F] text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full backdrop-blur-xs flex items-center gap-1 shadow-sm border border-[#D4AF37]/40">
-                      <Sparkles className="w-3 h-3 text-[#F4D06F]" />
+                      <Sparkles className="w-3 h-3 text-[#8A6508] dark:text-[#F4D06F]" />
                       Personalized
                     </span>
                   )}
                 </div>
 
                 {/* Page count pill */}
-                <div className="absolute top-3 right-3 bg-black/80 text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-white/10 backdrop-blur-xs shadow-sm">
+                <div className="absolute top-3 right-3 bg-black/80 text-white text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-[var(--border)] dark:border-white/10 backdrop-blur-xs shadow-sm">
                   {product.pageCount} Pages
                 </div>
 
@@ -211,9 +211,9 @@ export const PrintablePdfStoreView: React.FC<PrintablePdfStoreViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setPreviewProduct(product)}
-                  className="min-h-[36px] absolute bottom-3 right-3 bg-black/85 hover:bg-black text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-md border border-white/15 flex items-center gap-1.5 transition-all cursor-pointer backdrop-blur-xs"
+                  className="min-h-[36px] absolute bottom-3 right-3 bg-black/85 hover:bg-black text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-md border border-[var(--border)] dark:border-white/15 flex items-center gap-1.5 transition-all cursor-pointer backdrop-blur-xs"
                 >
-                  <Eye className="w-3.5 h-3.5 text-[#F4D06F]" />
+                  <Eye className="w-3.5 h-3.5 text-[#8A6508] dark:text-[#F4D06F]" />
                   <span>Preview</span>
                 </button>
               </div>

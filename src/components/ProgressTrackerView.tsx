@@ -659,17 +659,17 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden pb-28 sm:pb-16 bg-[#050505] text-white">
+    <div className="relative min-h-screen w-full overflow-x-hidden pb-28 sm:pb-16 bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white">
       <GymPageBackdrop tone="obsidian" />
 
       <div className="relative z-10 w-full max-w-6xl mx-auto px-4 py-4 space-y-3">
         {/* Compact Athlete Progress Title Bar */}
-        <header className="bg-[#111116] border border-white/10 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3">
+        <header className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-[20px] font-bold tracking-tight text-white leading-tight truncate">
+            <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white leading-tight truncate">
               Progress Tracker
             </h1>
-            <p className="text-xs text-[#A3A3A3] truncate">
+            <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] truncate">
               Workouts, cardio, hydration, streaks &amp; body stats.
             </p>
           </div>
@@ -680,7 +680,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               onClick={() => setView?.("challenges")}
               aria-label="Open Challenges Hub"
               title="Challenges Hub"
-              className="min-h-[40px] px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 text-[var(--text)] dark:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
               <Trophy className="w-4 h-4 text-[#D4AF37]" />
               <span className="hidden sm:inline">Challenges</span>
@@ -690,7 +690,7 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
               onClick={() => setView?.("cardio")}
               aria-label="Open Cardio Center"
               title="Cardio Center"
-              className="min-h-[40px] px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 text-[var(--text)] dark:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
               <Heart className="w-4 h-4 text-[#E53935]" />
               <span className="hidden md:inline">Cardio</span>

@@ -2,6 +2,7 @@ import { ProgramId, ProgramMetadata, ChallengeExerciseItem, DayWorkoutMeta, DayE
 import { Exercise, getExerciseGifUrl } from "./exercises";
 import { buildDynamicDayPlan } from "../utils/dynamicWorkoutEngine";
 import { isExplicitlyMarkedWomenWorkout } from "./womenConfidenceProgramData";
+import { getCachedLevelDay, cloneDeep, toChallengeExerciseItem } from "../services/challengeLevelStorage";
 
 // Clean, empty legacy pools to eliminate all old exercises and third-party GIFs
 export const HOME_UPPER_BODY_EXERCISES: any[] = [];
@@ -523,7 +524,50 @@ export function getWorkoutForProgramAndDay(
     requestedTier = "beginner";
   }
 
-  // 1. Check admin schedule overrides from centralized store (Memory -> localStorage cache -> Remote)
+  // 1a. Check NEW level-scoped drill storage FIRST: challenge_programs/{programId}/levels/{levelId}/days/{dayId}
+  const levelStorageDay = getCachedLevelDay(programId, requestedTier, safeDay)
+    || (normId !== programId ? getCachedLevelDay(normId, requestedTier, safeDay) : null);
+
+  if (levelStorageDay) {
+    const isRestLvl = Boolean(levelStorageDay.isRestDay);
+    const isCardioLvl = Boolean(levelStorageDay.isCardioOnly);
+    const rawLevelDrills = (!isRestLvl && !isCardioLvl && Array.isArray(levelStorageDay.exercises))
+      ? cloneDeep(levelStorageDay.exercises)
+      : [];
+    const tierCapLvl = (requestedTier.charAt(0).toUpperCase() + requestedTier.slice(1)) as "Beginner" | "Intermediate" | "Advanced";
+    const levelExercises: ChallengeExerciseItem[] = rawLevelDrills.map((ex: any) =>
+      toChallengeExerciseItem(ex, normId, requestedTier, safeDay)
+    );
+    return {
+      meta: {
+        dayNumber: safeDay,
+        programId: normId as any,
+        title: levelStorageDay.title || `Day ${safeDay}: ${levelStorageDay.focus || "Targeted Split"}`,
+        category: levelStorageDay.category || levelStorageDay.focus || "Targeted Split",
+        difficulty: tierCapLvl,
+        targetMuscles: Array.isArray(levelStorageDay.targetMuscles) && levelStorageDay.targetMuscles.length > 0
+          ? cloneDeep(levelStorageDay.targetMuscles)
+          : ["Full Body"],
+        estimatedDuration: levelStorageDay.estimatedDuration || "45-60 mins",
+        estimatedCalories: levelStorageDay.estimatedCalories || 480,
+        isRestDay: isRestLvl,
+        isCardioOnly: isCardioLvl,
+        cardioDistance: levelStorageDay.cardioDistance,
+        cardioType: levelStorageDay.cardioType,
+        guidelines: Array.isArray(levelStorageDay.guidelines) && levelStorageDay.guidelines.length > 0
+          ? cloneDeep(levelStorageDay.guidelines)
+          : [
+              `Focus: ${levelStorageDay.focus || "Workout Session"}.`,
+              "Progressive overload and deliberate tempo on every set.",
+              "Rest adequately between sets."
+            ],
+        coachingNotes: levelStorageDay.coachingNotes || `${levelStorageDay.focus || "Workout"} - execute with strict form.`
+      },
+      exercises: levelExercises
+    };
+  }
+
+  // 1b. Legacy fallback ONLY when this level has no document in new storage yet (strictly isolated per level!)
   const allOverrides = getScheduleOverrides();
   const progOverrides = resolveProgramOverridesObject(allOverrides, programId, track, safeDay);
 
@@ -539,43 +583,29 @@ export function getWorkoutForProgramAndDay(
         if (requestedTier === "advanced") {
           // Strictly isolate Advanced tier: NEVER fall back to beginner or general exercises
           if (Array.isArray(dayOverride.levels?.advanced)) {
-            chosenExercises = dayOverride.levels.advanced;
+            chosenExercises = cloneDeep(dayOverride.levels.advanced);
           } else if (Array.isArray(dayOverride.advancedExercises)) {
-            chosenExercises = dayOverride.advancedExercises;
+            chosenExercises = cloneDeep(dayOverride.advancedExercises);
           } else {
             chosenExercises = [];
           }
         } else if (requestedTier === "intermediate") {
-          const hasExplicitInterLevels =
-            dayOverride.levels &&
-            "intermediate" in dayOverride.levels &&
-            Array.isArray(dayOverride.levels.intermediate) &&
-            (dayOverride.levels.intermediate.length > 0 || dayOverride.intermediateExplicitlyCleared === true);
-          const hasExplicitInterArray =
-            Array.isArray(dayOverride.intermediateExercises) &&
-            (dayOverride.intermediateExercises.length > 0 || dayOverride.intermediateExplicitlyCleared === true);
-
-          if (hasExplicitInterLevels) {
-            chosenExercises = dayOverride.levels.intermediate;
-          } else if (hasExplicitInterArray) {
-            chosenExercises = dayOverride.intermediateExercises;
-          } else if (Array.isArray(dayOverride.exercises) && dayOverride.exercises.length > 0) {
-            chosenExercises = dayOverride.exercises;
-          } else if (Array.isArray(dayOverride.levels?.beginner) && dayOverride.levels.beginner.length > 0) {
-            chosenExercises = dayOverride.levels.beginner;
-          } else if (Array.isArray(dayOverride.beginnerExercises) && dayOverride.beginnerExercises.length > 0) {
-            chosenExercises = dayOverride.beginnerExercises;
+          // Strictly isolate Intermediate tier: NEVER fall back to beginner or top-level exercises
+          if (dayOverride.levels && "intermediate" in dayOverride.levels && Array.isArray(dayOverride.levels.intermediate)) {
+            chosenExercises = cloneDeep(dayOverride.levels.intermediate);
+          } else if (Array.isArray(dayOverride.intermediateExercises)) {
+            chosenExercises = cloneDeep(dayOverride.intermediateExercises);
           } else {
             chosenExercises = [];
           }
         } else {
-          // Beginner
+          // Beginner (own array first, top-level legacy exercises ONLY if no beginner level array exists)
           if (dayOverride.levels && "beginner" in dayOverride.levels && Array.isArray(dayOverride.levels.beginner)) {
-            chosenExercises = dayOverride.levels.beginner;
+            chosenExercises = cloneDeep(dayOverride.levels.beginner);
           } else if (Array.isArray(dayOverride.beginnerExercises)) {
-            chosenExercises = dayOverride.beginnerExercises;
+            chosenExercises = cloneDeep(dayOverride.beginnerExercises);
           } else if (Array.isArray(dayOverride.exercises)) {
-            chosenExercises = dayOverride.exercises;
+            chosenExercises = cloneDeep(dayOverride.exercises);
           } else {
             chosenExercises = [];
           }

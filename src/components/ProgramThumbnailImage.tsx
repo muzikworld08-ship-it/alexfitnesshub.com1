@@ -43,7 +43,7 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
 
   return (
     <div
-      className={`relative aspect-square ${sizeClassName} rounded-xl overflow-hidden shrink-0 bg-[#181818] border border-black/10 dark:border-[#2C2C2C] ${className}`}
+      className={`relative aspect-square ${sizeClassName} rounded-xl overflow-hidden shrink-0 bg-[var(--surface)] dark:bg-[#181818] border border-black/10 dark:border-[#2C2C2C] ${className}`}
     >
       {!loaded && !failed && (
         <div
@@ -52,7 +52,7 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
         />
       )}
       {failed ? (
-        <div className="w-full h-full flex items-center justify-center bg-[#141414] text-[#E10600] font-black text-xs tracking-wider">
+        <div className="w-full h-full flex items-center justify-center bg-[var(--surface)] dark:bg-[#141414] text-[#E10600] font-black text-xs tracking-wider">
           AFH
         </div>
       ) : (

@@ -768,22 +768,22 @@ export default function LifestyleFitnessAcademy() {
 
       {/* Compact Academy Score & Cloud Sync Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-[#141414] border border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
+        <div className="bg-[var(--surface)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
           <Trophy className="w-5 h-5 text-[#D4AF37] shrink-0" />
           <div>
-            <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Academy Score</span>
+            <span className="block text-[10px] text-[var(--text-muted)] dark:text-neutral-400 font-bold uppercase tracking-wider">Academy Score</span>
             <span className="text-sm sm:text-base font-black text-white">{totalTasksCompleted} Completed Actions</span>
           </div>
         </div>
-        <div className="bg-[#141414] border border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
+        <div className="bg-[var(--surface)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center gap-3">
           <Flame className="w-5 h-5 text-[#E10600] shrink-0" />
           <div>
-            <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Consistency Streak</span>
+            <span className="block text-[10px] text-[var(--text-muted)] dark:text-neutral-400 font-bold uppercase tracking-wider">Consistency Streak</span>
             <span className="text-sm sm:text-base font-black text-white">{streak} Habits Kept</span>
           </div>
         </div>
-        <div className="bg-[#141414] border border-[#242424] rounded-2xl px-4 py-3 flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">Sync Status</span>
+        <div className="bg-[var(--surface)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#242424] rounded-2xl px-4 py-3 flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400">Sync Status</span>
           <CloudSyncStatusBadge compact />
         </div>
       </div>
@@ -955,10 +955,10 @@ export default function LifestyleFitnessAcademy() {
           </button>
 
           {/* Detail Hero banner */}
-          <div className={`relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-r ${activeChallenge.themeColor} text-white p-4 sm:p-8 lg:p-10 shadow-xl w-full max-w-full border border-white/10`}>
+          <div className={`relative rounded-3xl sm:rounded-[2.5rem] overflow-hidden bg-gradient-to-r ${activeChallenge.themeColor} text-white p-4 sm:p-8 lg:p-10 shadow-xl w-full max-w-full border border-[var(--border)] dark:border-white/10`}>
             <div className="absolute inset-0 bg-black/35 z-0" />
             <div className="relative z-10 space-y-3 sm:space-y-4">
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-black/40 border border-white/15 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-widest">
+              <span className="inline-flex items-center gap-1 px-3 py-1 bg-black/40 border border-[var(--border)] dark:border-white/15 backdrop-blur-md rounded-full text-[10px] font-black uppercase tracking-widest">
                 COURSE MODULE {activeChallenge.id}
               </span>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase leading-tight sm:leading-none tracking-tight">
@@ -969,22 +969,22 @@ export default function LifestyleFitnessAcademy() {
               </p>
               
               <div className="pt-2 flex flex-wrap gap-2 sm:gap-4 text-xs font-bold text-white/95">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/40 border border-white/15 rounded-lg max-w-full overflow-hidden">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/40 border border-[var(--border)] dark:border-white/15 rounded-lg max-w-full overflow-hidden">
                   <Dumbbell className="w-4 h-4 shrink-0 text-[#D4AF37]" />
                   <span className="truncate">Adaptive Location: {userLocation}</span>
                 </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/40 border border-white/15 rounded-lg max-w-full overflow-hidden">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-black/40 border border-[var(--border)] dark:border-white/15 rounded-lg max-w-full overflow-hidden">
                   <Award className="w-4 h-4 shrink-0 text-[#D4AF37]" />
                   <span className="truncate">Tailored Level: {userLevel}</span>
                 </div>
-                <div className="flex items-center gap-1 p-1 bg-black/70 rounded-xl border border-white/15">
+                <div className="flex items-center gap-1 p-1 bg-black/70 rounded-xl border border-[var(--border)] dark:border-white/15">
                   <button
                     type="button"
                     onClick={() => setSelectedTrack("Men")}
                     className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
                       selectedTrack === "Men"
                         ? "bg-[#E53935] text-white shadow-xs"
-                        : "text-neutral-300 hover:text-white"
+                        : "text-[var(--text-muted)] dark:text-neutral-300 hover:text-white"
                     }`}
                   >
                     Men Track
@@ -995,7 +995,7 @@ export default function LifestyleFitnessAcademy() {
                     className={`px-3 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
                       selectedTrack === "Women"
                         ? "bg-rose-600 text-white shadow-xs"
-                        : "text-neutral-300 hover:text-white"
+                        : "text-[var(--text-muted)] dark:text-neutral-300 hover:text-white"
                     }`}
                   >
                     Women Track
@@ -1168,10 +1168,10 @@ export default function LifestyleFitnessAcademy() {
 
               {/* Tab 2: Daily Stretching Routine */}
               {activeTab === "stretching" && (
-                <div className="bg-[#121216] border border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6">
+                <div className="bg-[var(--surface)] dark:bg-[#121216] border border-[var(--border)] dark:border-neutral-800 rounded-[2rem] p-6 sm:p-8 space-y-6">
                   
-                  <div className="border-b border-neutral-800 pb-3 flex justify-between items-center gap-3 flex-wrap">
-                    <h3 className="text-xl font-black uppercase text-white flex items-center gap-2">
+                  <div className="border-b border-[var(--border)] dark:border-neutral-800 pb-3 flex justify-between items-center gap-3 flex-wrap">
+                    <h3 className="text-xl font-black uppercase text-[var(--text)] dark:text-white flex items-center gap-2">
                       <Move className="w-5 h-5 text-[#D4AF37]" />
                       COACH ALEX'S STRETCHING GUIDE
                     </h3>
@@ -1180,7 +1180,7 @@ export default function LifestyleFitnessAcademy() {
                       className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
                         progress[`c${activeChallenge.id}_stretching_complete`]
                           ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-                          : "bg-[#18181D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200"
+                          : "bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 border border-[var(--border)] dark:border-neutral-700 text-neutral-200"
                       }`}
                     >
                       {progress[`c${activeChallenge.id}_stretching_complete`] ? "Stretching Done ✓" : "Mark as Done"}

@@ -55,6 +55,24 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Separate Per-Level Challenge Drill Storage (Signed-in read, Admin-only write)
+    match /challenge_programs/{programId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      match /levels/{levelId} {
+        allow read: if isSignedIn();
+        allow create, update: if isAdmin() && levelId in ['beginner', 'intermediate', 'advanced'];
+        allow delete: if isAdmin();
+
+        match /days/{dayId} {
+          allow read: if isSignedIn();
+          allow create, update: if isAdmin() && levelId in ['beginner', 'intermediate', 'advanced'];
+          allow delete: if isAdmin();
+        }
+      }
+    }
+
     match /program_cycle_templates/{templateId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -769,13 +787,15 @@ service cloud.firestore {
       allow read: if isOwner(userId) || isAdmin();
       allow create, update: if (isOwner(userId) || isAdmin())
         && request.resource.data.userId == userId
+        && (!('pushEnabled' in request.resource.data) || request.resource.data.pushEnabled is bool)
         && (!('enabled' in request.resource.data) || request.resource.data.enabled is bool)
         && (!('preferredTime' in request.resource.data) || (request.resource.data.preferredTime is string && request.resource.data.preferredTime.matches('^\\d{2}:\\d{2}$')))
+        && (!('quietHours' in request.resource.data) || request.resource.data.quietHours is map)
         && (!('quietHoursStart' in request.resource.data) || (request.resource.data.quietHoursStart is string && request.resource.data.quietHoursStart.matches('^\\d{2}:\\d{2}$')))
         && (!('quietHoursEnd' in request.resource.data) || (request.resource.data.quietHoursEnd is string && request.resource.data.quietHoursEnd.matches('^\\d{2}:\\d{2}$')))
         && (!('timezone' in request.resource.data) || (request.resource.data.timezone is string && request.resource.data.timezone.size() <= 80))
         && (!('categories' in request.resource.data) || request.resource.data.categories is map)
-        && request.resource.data.keys().size() <= 15;
+        && request.resource.data.keys().size() <= 18;
       allow delete: if isOwner(userId) || isAdmin();
     }
 
@@ -786,14 +806,14 @@ service cloud.firestore {
         && isValidId(tokenHash)
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.token is string && request.resource.data.token.size() >= 10 && request.resource.data.token.size() <= 500
-        && request.resource.data.keys().size() <= 12;
+        && request.resource.data.keys().size() <= 15;
       allow update: if isAdmin() || (
         isSignedIn()
         && isValidId(tokenHash)
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.token is string && request.resource.data.token.size() >= 10 && request.resource.data.token.size() <= 500
-        && request.resource.data.keys().size() <= 12
+        && request.resource.data.keys().size() <= 15
       );
     }
 
@@ -804,7 +824,7 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         isSignedIn()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readStatus', 'read', 'readAt'])
       );
     }
 

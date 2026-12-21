@@ -326,7 +326,7 @@ export default function CardioRouteMap({
       onPointerLeave={() => {
         dragRef.current.active = false;
       }}
-      className={`relative w-full overflow-hidden rounded-2xl border border-[#303030] bg-[#0B0B0D] select-none touch-none ${heightClassName} ${className}`}
+      className={`relative w-full overflow-hidden rounded-2xl border border-[var(--border)] dark:border-[#303030] bg-[var(--background)] dark:bg-[#0B0B0D] select-none touch-none ${heightClassName} ${className}`}
     >
       {/* Topographic Grid Backdrop (visible offline or while tiles load) */}
       <div
@@ -482,7 +482,7 @@ export default function CardioRouteMap({
       {viewport.hasRoute && (
         <div
           aria-label="Compass north indicator"
-          className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/75 border border-white/15 backdrop-blur-md flex flex-col items-center justify-center pointer-events-none"
+          className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/75 border border-[var(--border)] dark:border-white/15 backdrop-blur-md flex flex-col items-center justify-center pointer-events-none"
           style={{
             transform: `rotate(${-(headingUp && latestHeading ? latestHeading : deviceCompassDeg || 0)}deg)`
           }}
@@ -495,11 +495,11 @@ export default function CardioRouteMap({
       {/* Map Empty / Acquiring State (never shows default city) */}
       {!viewport.hasRoute && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center pointer-events-none">
-          <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-white/15 backdrop-blur-md">
-            <p className="text-xs font-mono font-bold uppercase text-white">
+          <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-[var(--border)] dark:border-white/15 backdrop-blur-md">
+            <p className="text-xs font-mono font-bold uppercase text-[var(--text)] dark:text-white">
               {liveTracking ? "Acquiring GPS..." : "No GPS Route Coordinates"}
             </p>
-            <p className="text-[11px] text-neutral-400 mt-0.5">
+            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
               {liveTracking
                 ? "Stay under open sky for a clean satellite lock."
                 : "Indoor or manual sessions track pace, calories & time without outdoor GPS coordinates."}
@@ -515,7 +515,7 @@ export default function CardioRouteMap({
             type="button"
             onClick={() => setZoomOffset((z) => Math.min(4, z + 1))}
             aria-label="Zoom in map"
-            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-[var(--border)] dark:border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -523,7 +523,7 @@ export default function CardioRouteMap({
             type="button"
             onClick={() => setZoomOffset((z) => Math.max(-4, z - 1))}
             aria-label="Zoom out map"
-            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-[var(--border)] dark:border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
           >
             <Minus className="w-4 h-4" />
           </button>
@@ -532,7 +532,7 @@ export default function CardioRouteMap({
             onClick={handleToggleLayer}
             aria-label="Toggle map tile theme"
             title={useDarkTiles ? "Switch to Standard Map" : "Switch to Dark Map"}
-            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-[var(--border)] dark:border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
           >
             <Layers className="w-4 h-4" />
           </button>
@@ -541,7 +541,7 @@ export default function CardioRouteMap({
             onClick={handleRecenter}
             aria-label="Recenter route"
             title="Fit Route / Recenter"
-            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-black/80 hover:bg-black text-white border border-[var(--border)] dark:border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
           >
             <LocateFixed className="w-4 h-4 text-[#E10600]" />
           </button>
@@ -553,7 +553,7 @@ export default function CardioRouteMap({
             className={`w-10 h-10 rounded-xl border flex items-center justify-center backdrop-blur-md cursor-pointer ${
               headingUp
                 ? "bg-[#E10600] text-white border-[#E10600]"
-                : "bg-black/80 hover:bg-black text-white border-white/15"
+                : "bg-black/80 hover:bg-black text-white border-[var(--border)] dark:border-white/15"
             }`}
           >
             <Compass
@@ -571,10 +571,10 @@ export default function CardioRouteMap({
       {/* Attribution & Orientation Label */}
       {showAttribution && (
         <div className="absolute bottom-2.5 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
-          <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-white/10 text-[10px] font-mono font-bold uppercase text-neutral-300">
+          <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-[var(--border)] dark:border-white/10 text-[10px] font-mono font-bold uppercase text-neutral-300">
             {headingUp ? "Heading-Up" : "North-Up"} · Z{viewport.zoom}
           </div>
-          <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-white/10 text-[10px] font-medium text-neutral-300">
+          <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-[var(--border)] dark:border-white/10 text-[10px] font-medium text-neutral-300">
             © OpenStreetMap contributors
           </div>
         </div>

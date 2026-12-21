@@ -818,7 +818,7 @@ export default function LiveCardioTrackerModal({
       : formatPace(avgPaceSecPerKm);
 
   return (
-    <div className="fixed inset-0 z-[120] bg-[#08080A] text-white overflow-hidden">
+    <div className="fixed inset-0 z-[120] bg-[var(--background)] dark:bg-[#08080A] text-[var(--text)] dark:text-white overflow-hidden">
       {/* Full-Screen Map or Indoor Backdrop */}
       {config.usesGps ? (
         <div className="absolute inset-0">
@@ -850,22 +850,22 @@ export default function LiveCardioTrackerModal({
           )}
         </div>
       ) : (
-        <div className="absolute inset-0 bg-[#07070A] flex items-center justify-center px-4 pb-60 pt-20">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/10 p-5 sm:p-6 space-y-4">
+        <div className="absolute inset-0 bg-[var(--background)] dark:bg-[#07070A] flex items-center justify-center px-4 pb-60 pt-20">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono uppercase font-bold text-neutral-400">
+              <span className="text-[11px] font-mono uppercase font-bold text-[var(--text-muted)] dark:text-neutral-400">
                 Indoor Telemetry Input
               </span>
               <span className="text-xs font-mono font-bold text-[#E10600]">{config.label}</span>
             </div>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">
               Adjust covered distance anytime during or after your indoor session.
             </p>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setDistanceKm((d) => Math.max(0, Number((d - 0.25).toFixed(2))))}
-                className="min-h-[48px] px-4 rounded-2xl bg-white/[0.06] border border-white/15 font-mono font-black text-base cursor-pointer"
+                className="min-h-[48px] px-4 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/15 font-mono font-black text-base cursor-pointer"
               >
                 -0.25
               </button>
@@ -873,14 +873,14 @@ export default function LiveCardioTrackerModal({
                 <div className="text-4xl font-black font-mono tabular-nums">
                   {distanceKm.toFixed(2)}
                 </div>
-                <div className="text-[10px] font-mono uppercase text-neutral-400">
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">
                   Kilometers Logged
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDistanceKm((d) => Number((d + 0.25).toFixed(2)))}
-                className="min-h-[48px] px-4 rounded-2xl bg-white/[0.06] border border-white/15 font-mono font-black text-base cursor-pointer"
+                className="min-h-[48px] px-4 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/15 font-mono font-black text-base cursor-pointer"
               >
                 +0.25
               </button>
@@ -902,7 +902,7 @@ export default function LiveCardioTrackerModal({
               }
             }}
             aria-label="Back from live tracker"
-            className="w-10 h-10 shrink-0 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 shrink-0 rounded-full bg-black/85 hover:bg-black border border-[var(--border)] dark:border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -922,7 +922,7 @@ export default function LiveCardioTrackerModal({
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Tracker settings"
-            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-[var(--border)] dark:border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <Settings2 className="w-4 h-4" />
           </button>
@@ -935,7 +935,7 @@ export default function LiveCardioTrackerModal({
               className={`w-10 h-10 rounded-full border flex items-center justify-center cursor-pointer ${
                 headingUp
                   ? "bg-[#E10600] text-white border-[#E10600]"
-                  : "bg-black/85 hover:bg-black text-white border-white/15"
+                  : "bg-black/85 hover:bg-black text-white border-[var(--border)] dark:border-white/15"
               }`}
             >
               <Compass className="w-4 h-4" />
@@ -952,7 +952,7 @@ export default function LiveCardioTrackerModal({
             onClick={() => setDarkTileStyle((v) => !v)}
             aria-label="Toggle map style"
             title={darkTileStyle ? "Standard Map" : "Dark Map"}
-            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-[var(--border)] dark:border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <Layers className="w-4 h-4" />
           </button>
@@ -961,7 +961,7 @@ export default function LiveCardioTrackerModal({
             onClick={() => setRecenterSignal((s) => s + 1)}
             aria-label="Recenter map on route"
             title="Recenter"
-            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-white/15 text-white flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 rounded-full bg-black/85 hover:bg-black border border-[var(--border)] dark:border-white/15 text-white flex items-center justify-center cursor-pointer"
           >
             <LocateFixed className="w-4 h-4 text-[#E10600]" />
           </button>
@@ -971,7 +971,7 @@ export default function LiveCardioTrackerModal({
       {/* Map Attribution Above Bottom Panel */}
       {config.usesGps && (
         <div
-          className={`fixed left-3 z-20 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[9px] text-neutral-300 pointer-events-none transition-all ${
+          className={`fixed left-3 z-20 px-2 py-0.5 rounded-md bg-black/75 border border-[var(--border)] dark:border-white/10 text-[9px] text-neutral-300 pointer-events-none transition-all ${
             statsExpanded ? "bottom-[318px]" : "bottom-[228px]"
           }`}
         >
@@ -980,7 +980,7 @@ export default function LiveCardioTrackerModal({
       )}
 
       {/* Bottom Dark Telemetry Panel */}
-      <section className="fixed inset-x-0 bottom-0 z-20 bg-[#0C0C10]/95 backdrop-blur-xl border-t border-white/12 rounded-t-3xl px-4 pt-3.5 pb-5 shadow-2xl">
+      <section className="fixed inset-x-0 bottom-0 z-20 bg-[#0C0C10]/95 backdrop-blur-xl border-t border-[var(--border)] dark:border-white/12 rounded-t-3xl px-4 pt-3.5 pb-5 shadow-2xl">
         <div className="max-w-xl mx-auto space-y-3">
           {/* Sport Header + Expand Chevron */}
           <div className="flex items-center justify-between">
@@ -992,7 +992,7 @@ export default function LiveCardioTrackerModal({
               <span className="text-sm font-black uppercase tracking-wider">
                 {config.label}
               </span>
-              <span className="text-[11px] font-mono text-neutral-400">
+              <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
                 {gatePhase !== "recording"
                   ? "· Waiting for GPS"
                   : isPaused
@@ -1007,30 +1007,30 @@ export default function LiveCardioTrackerModal({
               type="button"
               onClick={() => setStatsExpanded((s) => !s)}
               aria-label={statsExpanded ? "Collapse extra metrics" : "Expand extra metrics"}
-              className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-neutral-300 cursor-pointer"
+              className="w-9 h-9 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
             >
               {statsExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
             </button>
           </div>
 
           {/* Primary Strava Telemetry Row: Time · Pace · Distance */}
-          <div className="grid grid-cols-3 gap-2 text-center bg-[#14141A] border border-white/8 rounded-2xl py-3 px-2">
+          <div className="grid grid-cols-3 gap-2 text-center bg-[var(--surface)] dark:bg-[#14141A] border border-white/8 rounded-2xl py-3 px-2">
             <div>
-              <div className="text-[10px] font-mono uppercase text-neutral-400">Time</div>
+              <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">Time</div>
               <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white mt-0.5">
                 {formatDurationClock(movingSeconds)}
               </div>
             </div>
-            <div className="border-x border-white/10">
-              <div className="text-[10px] font-mono uppercase text-neutral-400">Pace (/km)</div>
+            <div className="border-x border-[var(--border)] dark:border-white/10">
+              <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">Pace (/km)</div>
               <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white mt-0.5">
                 {displayPace}
               </div>
             </div>
             <div>
-              <div className="text-[10px] font-mono uppercase text-neutral-400">Distance</div>
+              <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">Distance</div>
               <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-[#E10600] mt-0.5">
-                {distanceKm.toFixed(2)} <span className="text-xs text-neutral-400">km</span>
+                {distanceKm.toFixed(2)} <span className="text-xs text-[var(--text-muted)] dark:text-neutral-400">km</span>
               </div>
             </div>
           </div>
@@ -1038,24 +1038,24 @@ export default function LiveCardioTrackerModal({
           {/* Expandable Detailed Telemetry */}
           {statsExpanded && (
             <div className="grid grid-cols-3 gap-2">
-              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
-                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1">
                   <Gauge className="w-3 h-3 text-[#E10600]" /> Cur Speed
                 </div>
                 <div className="text-sm font-black font-mono tabular-nums mt-0.5">
-                  {currentSpeedKmh.toFixed(1)} <span className="text-[10px] text-neutral-400">km/h</span>
+                  {currentSpeedKmh.toFixed(1)} <span className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400">km/h</span>
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
-                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1">
                   <Timer className="w-3 h-3 text-emerald-400" /> Avg Pace
                 </div>
                 <div className="text-sm font-black font-mono tabular-nums mt-0.5">
                   {formatPace(avgPaceSecPerKm)} /km
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
-                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1">
                   {currentHr ? (
                     <>
                       <Heart className="w-3 h-3 text-[#E10600]" /> Live HR
@@ -1070,25 +1070,25 @@ export default function LiveCardioTrackerModal({
                   {currentHr ? `${currentHr} bpm` : `${calories} kcal`}
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
-                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1">
                   <MapPin className="w-3 h-3 text-sky-400" /> Avg Speed
                 </div>
                 <div className="text-sm font-black font-mono tabular-nums mt-0.5">
                   {avgSpeedKmh.toFixed(1)} km/h
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
-                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1">
                   <Mountain className="w-3 h-3 text-[#D4AF37]" /> Elev Gain
                 </div>
                 <div className="text-sm font-black font-mono tabular-nums mt-0.5">
                   +{elevationGainM}m
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#14141A] border border-white/8">
-                <div className="text-[10px] font-mono uppercase text-neutral-400 flex items-center gap-1">
-                  <Activity className="w-3 h-3 text-neutral-400" /> Elapsed
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#14141A] border border-white/8">
+                <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1">
+                  <Activity className="w-3 h-3 text-[var(--text-muted)] dark:text-neutral-400" /> Elapsed
                 </div>
                 <div className="text-sm font-black font-mono tabular-nums mt-0.5">
                   {formatDurationClock(elapsedSeconds)}
@@ -1131,7 +1131,7 @@ export default function LiveCardioTrackerModal({
                     type="button"
                     onClick={() => setConfirmDiscardOpen(true)}
                     aria-label="Discard session"
-                    className="w-12 h-[52px] rounded-full bg-white/[0.08] border border-white/15 text-neutral-300 flex items-center justify-center cursor-pointer shrink-0"
+                    className="w-12 h-[52px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text-muted)] dark:text-neutral-300 flex items-center justify-center cursor-pointer shrink-0"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -1139,7 +1139,7 @@ export default function LiveCardioTrackerModal({
               )}
             </div>
           ) : (
-            <div className="text-center text-xs font-mono text-neutral-400 py-2">
+            <div className="text-center text-xs font-mono text-[var(--text-muted)] dark:text-neutral-400 py-2">
               {gatePhase === "acquiring_lock"
                 ? `Locking satellites for accurate distance (${lockWaitSeconds}s)...`
                 : "Allow GPS access or switch to indoor workout above."}
@@ -1153,11 +1153,11 @@ export default function LiveCardioTrackerModal({
          ================================================================= */}
       {gatePhase === "need_prompt" && (
         <div className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               Allow location to track your route
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
               ALEXFITNESSHUB needs high-accuracy GPS access to plot your outdoor {config.label.toLowerCase()} route, pace splits, and elevation climb.
             </p>
             <div className="flex flex-col gap-2.5 pt-1">
@@ -1171,7 +1171,7 @@ export default function LiveCardioTrackerModal({
               <button
                 type="button"
                 onClick={() => void handleSwitchToIndoor()}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
@@ -1182,15 +1182,15 @@ export default function LiveCardioTrackerModal({
 
       {gatePhase === "denied" && (
         <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-red-500/40 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-red-500/40 p-6 space-y-4">
             <div className="flex items-center gap-2 text-[#E10600]">
               <AlertTriangle className="w-5 h-5" />
-              <h3 className="text-lg font-black uppercase tracking-tight text-white">
+              <h3 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                 Enable Location Permission
               </h3>
             </div>
-            <p className="text-xs text-neutral-300 leading-relaxed">{gpsDetail}</p>
-            <div className="rounded-2xl bg-black/50 border border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">{gpsDetail}</p>
+            <div className="rounded-2xl bg-black/50 border border-[var(--border)] dark:border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
               <div>
                 <strong className="text-white">Android Chrome:</strong> Tap the tune/lock icon in the address bar → Permissions → Location → Allow (turn on Precise location).
               </div>
@@ -1234,7 +1234,7 @@ export default function LiveCardioTrackerModal({
               <button
                 type="button"
                 onClick={() => void handleSwitchToIndoor()}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
@@ -1245,11 +1245,11 @@ export default function LiveCardioTrackerModal({
 
       {gatePhase === "gps_off" && (
         <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-amber-500/40 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               Turn on device location (GPS)
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
               Your phone’s location toggle appears switched off. Enable GPS / Location in Quick Settings, then continue.
             </p>
             <div className="flex flex-col gap-2">
@@ -1263,7 +1263,7 @@ export default function LiveCardioTrackerModal({
               <button
                 type="button"
                 onClick={() => void handleSwitchToIndoor()}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
@@ -1274,11 +1274,11 @@ export default function LiveCardioTrackerModal({
 
       {gatePhase === "timeout" && (
         <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-amber-500/40 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               GPS Signal Timed Out
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
               {gpsDetail || "Could not obtain a GPS fix within 20 seconds. Move near a window or outdoors and retry, or log an indoor workout."}
             </p>
             <div className="flex flex-col gap-2">
@@ -1292,7 +1292,7 @@ export default function LiveCardioTrackerModal({
               <button
                 type="button"
                 onClick={() => void handleSwitchToIndoor()}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
@@ -1303,7 +1303,7 @@ export default function LiveCardioTrackerModal({
 
       {gatePhase === "acquiring_lock" && (
         <div className="fixed top-[calc(env(safe-area-inset-top,0px)+64px)] inset-x-4 z-[125] flex justify-center pointer-events-none">
-          <div className="w-full max-w-sm rounded-2xl bg-[#111116]/95 border border-white/15 p-4 backdrop-blur-xl shadow-2xl space-y-2.5 pointer-events-auto">
+          <div className="w-full max-w-sm rounded-2xl bg-[#111116]/95 border border-[var(--border)] dark:border-white/15 p-4 backdrop-blur-xl shadow-2xl space-y-2.5 pointer-events-auto">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
@@ -1313,11 +1313,11 @@ export default function LiveCardioTrackerModal({
                   ? "GPS SIGNAL WEAK"
                   : "ACQUIRING GPS"}
               </span>
-              <span className="text-[11px] font-mono text-neutral-400">
+              <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
                 {bestLockAccuracyM !== null ? `±${bestLockAccuracyM}m · ${lockWaitSeconds}s` : `${lockWaitSeconds}s`}
               </span>
             </div>
-            <p className="text-[11px] text-neutral-300">
+            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300">
               {bestLockAccuracyM !== null &&
               bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M &&
               lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC
@@ -1345,7 +1345,7 @@ export default function LiveCardioTrackerModal({
                 <button
                   type="button"
                   onClick={() => void handleSwitchToIndoor()}
-                  className="w-full min-h-[38px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                  className="w-full min-h-[38px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
                 >
                   Log indoor workout
                 </button>
@@ -1360,13 +1360,13 @@ export default function LiveCardioTrackerModal({
          ================================================================= */}
       {settingsOpen && (
         <div className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-5 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black uppercase tracking-tight">Tracker Settings</h3>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
-                className="w-9 h-9 rounded-full bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1379,11 +1379,11 @@ export default function LiveCardioTrackerModal({
                   setAutoPauseEnabled((v) => !v);
                   setAutoPaused(false);
                 }}
-                className="w-full p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between cursor-pointer"
+                className="w-full p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 flex items-center justify-between cursor-pointer"
               >
                 <div className="text-left">
                   <div className="text-sm font-bold">Auto-Pause</div>
-                  <div className="text-[11px] text-neutral-400">
+                  <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
                     Automatically pause when standing still
                   </div>
                 </div>
@@ -1400,13 +1400,13 @@ export default function LiveCardioTrackerModal({
             <button
               type="button"
               onClick={() => void handleConnectBleHr()}
-              className="w-full p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between cursor-pointer"
+              className="w-full p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 flex items-center justify-between cursor-pointer"
             >
               <div className="flex items-center gap-3 text-left">
                 <Bluetooth className="w-5 h-5 text-[#E10600]" />
                 <div>
                   <div className="text-sm font-bold">Bluetooth Heart Rate Sensor</div>
-                  <div className="text-[11px] text-neutral-400">
+                  <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
                     {hrDeviceName
                       ? `Connected: ${hrDeviceName} (${currentHr ?? "--"} bpm)`
                       : "Pair physical chest strap or watch"}
@@ -1423,7 +1423,7 @@ export default function LiveCardioTrackerModal({
             )}
 
             {import.meta.env.DEV && (
-              <div className="pt-2 border-t border-white/10 space-y-2">
+              <div className="pt-2 border-t border-[var(--border)] dark:border-white/10 space-y-2">
                 <button
                   type="button"
                   onClick={() => setDiagOpen((v) => !v)}
@@ -1433,7 +1433,7 @@ export default function LiveCardioTrackerModal({
                   <span>{diagOpen ? "Hide" : "Show"}</span>
                 </button>
                 {diagOpen && (
-                  <div className="rounded-xl bg-black/70 border border-white/10 p-3 text-[11px] font-mono text-neutral-300 space-y-1 max-h-56 overflow-y-auto">
+                  <div className="rounded-xl bg-black/70 border border-[var(--border)] dark:border-white/10 p-3 text-[11px] font-mono text-neutral-300 space-y-1 max-h-56 overflow-y-auto">
                     <div>Browser: {typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 64) : "N/A"}</div>
                     <div>Geolocation API: {typeof navigator !== "undefined" && "geolocation" in navigator ? "Yes" : "No"}</div>
                     <div>Permission: {permStateLabel}</div>
@@ -1459,9 +1459,9 @@ export default function LiveCardioTrackerModal({
          ================================================================= */}
       {keepRecordingOpen && (
         <div className="fixed inset-0 z-[130] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">Keep recording?</h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
               Your {config.label.toLowerCase()} session ({distanceKm.toFixed(2)} km ·{" "}
               {formatDurationClock(movingSeconds)}) is still active.
             </p>
@@ -1479,7 +1479,7 @@ export default function LiveCardioTrackerModal({
                   setKeepRecordingOpen(false);
                   setConfirmFinishOpen(true);
                 }}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Finish &amp; Review
               </button>
@@ -1501,11 +1501,11 @@ export default function LiveCardioTrackerModal({
       {/* Finish Confirmation */}
       {confirmFinishOpen && (
         <div className="fixed inset-0 z-[135] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               Finish Cardio Session?
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
               You logged <strong className="text-white">{distanceKm.toFixed(2)} km</strong> in{" "}
               <strong className="text-white">{formatDurationClock(movingSeconds)}</strong>. Confirm to open the activity review &amp; save screen.
             </p>
@@ -1513,7 +1513,7 @@ export default function LiveCardioTrackerModal({
               <button
                 type="button"
                 onClick={() => setConfirmFinishOpen(false)}
-                className="flex-1 min-h-[46px] rounded-full bg-white/[0.08] text-white text-xs font-bold uppercase cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Keep Tracking
               </button>
@@ -1532,18 +1532,18 @@ export default function LiveCardioTrackerModal({
       {/* Discard Guard */}
       {confirmDiscardOpen && (
         <div className="fixed inset-0 z-[135] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight text-red-400">
               Discard Active Session?
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
               This will permanently discard the current unsaved recording ({distanceKm.toFixed(2)} km).
             </p>
             <div className="flex gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmDiscardOpen(false)}
-                className="flex-1 min-h-[46px] rounded-full bg-white/[0.08] text-white text-xs font-bold uppercase cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Resume Tracking
               </button>

@@ -287,8 +287,8 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
 
   if (hookLoading && !exercise && !isValidMediaUrl(mediaUrl)) {
     return (
-      <div className={`${mediaContainerClass} ${!useFitContainer && !aspectClass && aspectRatio === "auto" ? "aspect-[4/3]" : ""} flex flex-col items-center justify-center ${useFitContainer ? "bg-[#141419]" : "bg-[#F7F7F7] dark:bg-[#141419]"} ${className}`}>
-        <Dumbbell className={`${useFitContainer ? "w-5 h-5" : "w-7 h-7"} text-neutral-400 animate-pulse`} />
+      <div className={`${mediaContainerClass} ${!useFitContainer && !aspectClass && aspectRatio === "auto" ? "aspect-[4/3]" : ""} flex flex-col items-center justify-center ${useFitContainer ? "bg-[var(--surface)] dark:bg-[#141419]" : "bg-[#F7F7F7] dark:bg-[#141419]"} ${className}`}>
+        <Dumbbell className={`${useFitContainer ? "w-5 h-5" : "w-7 h-7"} text-[var(--text-muted)] dark:text-neutral-400 animate-pulse`} />
         {!useFitContainer && (
           <span className="text-[11px] font-medium text-[#666666] dark:text-[#BDBDBD] mt-2">
             Loading preview
@@ -305,7 +305,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
           type="button"
           onClick={handleRetryMedia}
           title={`Retry ${canonicalName || "exercise media"}`}
-          className={`${mediaContainerClass} flex flex-col items-center justify-center bg-[#141419] text-neutral-300 hover:text-white cursor-pointer ${className}`}
+          className={`${mediaContainerClass} flex flex-col items-center justify-center bg-[var(--surface)] dark:bg-[#141419] text-neutral-300 hover:text-white cursor-pointer ${className}`}
         >
           <Dumbbell className="w-4 h-4 text-[#E53935]" />
         </button>
@@ -373,9 +373,9 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
             />
             {!isLoaded && (
               <div className="absolute inset-0 bg-[#111]/85 flex flex-col items-center justify-center space-y-2 z-10">
-                <Dumbbell className={`${useFitContainer ? "w-5 h-5" : "w-7 h-7"} text-neutral-400 animate-pulse`} />
+                <Dumbbell className={`${useFitContainer ? "w-5 h-5" : "w-7 h-7"} text-[var(--text-muted)] dark:text-neutral-400 animate-pulse`} />
                 {!useFitContainer && (
-                  <span className="text-[11px] font-medium text-neutral-300">
+                  <span className="text-[11px] font-medium text-[var(--text-muted)] dark:text-neutral-300">
                     Loading video
                   </span>
                 )}
@@ -408,7 +408,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
                   type="button"
                   onClick={toggleVideoPlay}
                   aria-label={isPaused ? "Play video" : "Pause video"}
-                  className="min-h-[34px] min-w-[34px] px-2.5 py-1 rounded-xl bg-black/80 hover:bg-[#E53935] text-white border border-white/15 backdrop-blur-xs flex items-center justify-center gap-1 text-[10px] font-mono font-bold uppercase cursor-pointer transition"
+                  className="min-h-[34px] min-w-[34px] px-2.5 py-1 rounded-xl bg-black/80 hover:bg-[#E53935] text-white border border-[var(--border)] dark:border-white/15 backdrop-blur-xs flex items-center justify-center gap-1 text-[10px] font-mono font-bold uppercase cursor-pointer transition"
                 >
                   {isPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5 fill-current" />}
                   <span className="hidden sm:inline">{isPaused ? "Play" : "Pause"}</span>
@@ -417,7 +417,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
                   type="button"
                   onClick={toggleVideoMute}
                   aria-label={isMuted ? "Unmute video" : "Mute video"}
-                  className="min-h-[34px] min-w-[34px] p-1.5 rounded-xl bg-black/80 hover:bg-neutral-800 text-neutral-200 border border-white/15 backdrop-blur-xs flex items-center justify-center cursor-pointer transition"
+                  className="min-h-[34px] min-w-[34px] p-1.5 rounded-xl bg-black/80 hover:bg-neutral-800 text-neutral-200 border border-[var(--border)] dark:border-white/15 backdrop-blur-xs flex items-center justify-center cursor-pointer transition"
                 >
                   {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
                 </button>
@@ -427,7 +427,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
               type="button"
               onClick={handleOpenFullscreen}
               aria-label="View exercise demonstration fullscreen"
-              className="min-h-[34px] min-w-[34px] px-2.5 py-1 rounded-xl bg-black/80 hover:bg-[#D4AF37] hover:text-black text-white border border-white/15 backdrop-blur-xs flex items-center justify-center gap-1 text-[10px] font-mono font-bold uppercase cursor-pointer transition"
+              className="min-h-[34px] min-w-[34px] px-2.5 py-1 rounded-xl bg-black/80 hover:bg-[#D4AF37] hover:text-black text-white border border-[var(--border)] dark:border-white/15 backdrop-blur-xs flex items-center justify-center gap-1 text-[10px] font-mono font-bold uppercase cursor-pointer transition"
             >
               <Maximize2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Fullscreen</span>
@@ -452,7 +452,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
               <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#D4AF37] block">
                 Fullscreen Exercise Preview
               </span>
-              <h3 className="text-base sm:text-xl font-black uppercase text-white truncate">
+              <h3 className="text-base sm:text-xl font-black uppercase text-[var(--text)] dark:text-white truncate">
                 {canonicalName || "Exercise Demonstration"}
               </h3>
             </div>
@@ -460,14 +460,14 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
               type="button"
               onClick={() => setIsFullscreenModalOpen(false)}
               aria-label="Exit fullscreen preview"
-              className="min-h-[44px] min-w-[44px] rounded-xl bg-[#18181D] border border-neutral-700 hover:border-[#E53935] text-white flex items-center justify-center cursor-pointer"
+              className="min-h-[44px] min-w-[44px] rounded-xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-700 hover:border-[#E53935] text-[var(--text)] dark:text-white flex items-center justify-center cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           <div
-            className={`w-full max-w-4xl max-h-[80vh] rounded-[18px] ${resolvedMediaType === "video" ? "bg-[#111]" : "bg-white"} border border-neutral-800 overflow-hidden flex items-center justify-center p-2`}
+            className={`w-full max-w-4xl max-h-[80vh] rounded-[18px] ${resolvedMediaType === "video" ? "bg-[#111]" : "bg-white"} border border-[var(--border)] dark:border-neutral-800 overflow-hidden flex items-center justify-center p-2`}
             onClick={(e) => e.stopPropagation()}
           >
             {resolvedMediaType === "video" ? (

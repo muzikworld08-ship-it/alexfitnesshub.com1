@@ -122,7 +122,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
       <div 
         id="compact_consistency_streak_badge"
         onClick={() => setShowMilestonesModal(true)}
-        className="flex items-center justify-between p-2.5 bg-slate-900 text-white rounded-xl border border-slate-800 cursor-pointer hover:border-red-500/50 transition shadow-xs"
+        className="flex items-center justify-between p-2.5 bg-[var(--surface)] dark:bg-slate-900 text-white rounded-xl border border-[var(--border)] dark:border-slate-800 cursor-pointer hover:border-red-500/50 transition shadow-xs"
         title="View Consistency Streak Details"
       >
         <div className="flex items-center gap-2">
@@ -151,7 +151,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
     <section 
       id="dashboard_consistency_streak_section" 
       aria-label="Consistency Streak Tracker"
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-950 to-neutral-950 border border-slate-800 text-white p-5 sm:p-7 shadow-xl w-full"
+      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-950 to-neutral-950 border border-[var(--border)] dark:border-slate-800 text-white p-5 sm:p-7 shadow-xl w-full"
     >
       {/* Dynamic ambient red athletic glow */}
       <div className="absolute top-0 right-0 w-80 h-80 bg-[#D32F2F]/15 rounded-full blur-3xl pointer-events-none" />
@@ -172,7 +172,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
                 Consecutive Workouts
               </span>
             </div>
-            <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white font-sans mt-0.5">
+            <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white font-sans mt-0.5">
               Consistency Streak
             </h2>
           </div>
@@ -196,7 +196,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
               ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400" 
               : currentStreak > 0
                 ? "bg-amber-500/15 border-amber-500/30 text-amber-400 animate-pulse"
-                : "bg-slate-800 border-slate-700 text-slate-400"
+                : "bg-slate-800 border-[var(--border)] dark:border-slate-700 text-slate-400"
           }`}>
             {isTodayCompleted ? (
               <>
@@ -259,7 +259,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
         <div className="lg:col-span-7 grid grid-cols-3 gap-2.5 sm:gap-3">
           
           {/* Tile 1: Current Streak */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col justify-between hover:border-red-500/30 transition">
+          <div className="p-3 sm:p-4 rounded-2xl bg-[var(--surface-2)] dark:bg-white/5 border border-[var(--border)] dark:border-white/10 flex flex-col justify-between hover:border-red-500/30 transition">
             <div className="flex items-center justify-between text-slate-400 mb-1">
               <span className="text-[9px] font-mono uppercase tracking-wider">Active</span>
               <Flame className="w-3.5 h-3.5 text-[#D32F2F]" />
@@ -273,7 +273,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
           </div>
 
           {/* Tile 2: Best Streak (Record) */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col justify-between hover:border-amber-500/30 transition">
+          <div className="p-3 sm:p-4 rounded-2xl bg-[var(--surface-2)] dark:bg-white/5 border border-[var(--border)] dark:border-white/10 flex flex-col justify-between hover:border-amber-500/30 transition">
             <div className="flex items-center justify-between text-slate-400 mb-1">
               <span className="text-[9px] font-mono uppercase tracking-wider">Peak</span>
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
@@ -287,7 +287,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
           </div>
 
           {/* Tile 3: Total Completed Workouts */}
-          <div className="p-3 sm:p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col justify-between hover:border-emerald-500/30 transition">
+          <div className="p-3 sm:p-4 rounded-2xl bg-[var(--surface-2)] dark:bg-white/5 border border-[var(--border)] dark:border-white/10 flex flex-col justify-between hover:border-emerald-500/30 transition">
             <div className="flex items-center justify-between text-slate-400 mb-1">
               <span className="text-[9px] font-mono uppercase tracking-wider">Total</span>
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -332,8 +332,8 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
                       ? "bg-emerald-500/15 border-emerald-500/50 shadow-sm"
                       : "bg-red-500/15 border-red-500/50 shadow-md ring-2 ring-red-500/30 animate-pulse"
                     : isCompleted
-                      ? "bg-white/10 border-white/20"
-                      : "bg-white/5 border-white/5 opacity-70"
+                      ? "bg-white/10 border-[var(--border)] dark:border-white/20"
+                      : "bg-[var(--surface-2)] dark:bg-white/5 border-[var(--border)] dark:border-white/5 opacity-70"
                 }`}
                 title={`${day.dayLabel}, ${day.dateStr}: ${isCompleted ? "Completed" : isToday ? "Pending Today" : "Missed"}`}
               >
@@ -360,7 +360,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
                       <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 animate-spin" style={{ animationDuration: "6s" }} />
                     </div>
                   ) : (
-                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-dashed border-slate-700 flex items-center justify-center">
+                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-dashed border-[var(--border)] dark:border-slate-700 flex items-center justify-center">
                       <div className="w-1.5 h-1.5 rounded-full bg-slate-700" />
                     </div>
                   )}
@@ -446,7 +446,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
                 type="button"
                 id="quick_log_today_btn"
                 onClick={handleQuickLogToday}
-                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[11px] font-black uppercase tracking-wider font-sans transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-[var(--border)] dark:border-white/15 text-white text-[11px] font-black uppercase tracking-wider font-sans transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
                 title="Mark today's scheduled workout done directly"
               >
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -481,7 +481,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
             <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#D32F2F] to-amber-500 flex items-center justify-center shadow-lg shadow-red-500/30 mb-3 animate-bounce">
               <Flame className="w-8 h-8 text-white fill-white" />
             </div>
-            <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-white font-sans">
+            <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white font-sans">
               Streak Verified & Updated!
             </h3>
             <p className="text-sm text-amber-300 font-mono font-bold mt-1">
@@ -513,12 +513,12 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-slate-900 text-white rounded-3xl border border-slate-800 p-6 sm:p-7 shadow-2xl space-y-5 max-h-[85vh] overflow-y-auto scrollbar-none"
+              className="relative w-full max-w-lg bg-[var(--surface)] dark:bg-slate-900 text-white rounded-3xl border border-[var(--border)] dark:border-slate-800 p-6 sm:p-7 shadow-2xl space-y-5 max-h-[85vh] overflow-y-auto scrollbar-none"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--border)] dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <Award className="w-5 h-5 text-amber-400" />
-                  <h3 className="text-base sm:text-lg font-black uppercase tracking-wider text-white font-mono">
+                  <h3 className="text-base sm:text-lg font-black uppercase tracking-wider text-[var(--text)] dark:text-white font-mono">
                     Consistency Milestones
                   </h3>
                 </div>
@@ -558,7 +558,7 @@ export default function ConsistencyStreakCounter({ onNavigate, compact = false }
                           ? "bg-amber-500/10 border-amber-500/30 text-white"
                           : isCurrent
                             ? "bg-red-500/10 border-red-500/30 text-slate-200"
-                            : "bg-white/5 border-white/5 text-slate-400 opacity-60"
+                            : "bg-[var(--surface-2)] dark:bg-white/5 border-[var(--border)] dark:border-white/5 text-slate-400 opacity-60"
                       }`}
                     >
                       <div className="flex items-center gap-3">

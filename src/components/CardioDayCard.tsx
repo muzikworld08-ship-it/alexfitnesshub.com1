@@ -81,7 +81,7 @@ export default function CardioDayCard({
       className="w-full max-w-4xl mx-auto rounded-3xl overflow-hidden border border-[#E5E5E5] dark:border-[#303030] bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-white shadow-lg dark:shadow-2xl transition-all duration-300"
     >
       {/* Visual Header featuring Cardio Trail Running Image */}
-      <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] bg-[#0A0A0A] overflow-hidden flex items-center justify-center">
+      <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] bg-[var(--background)] dark:bg-[#0A0A0A] overflow-hidden flex items-center justify-center">
         <img 
           src="/images/cardio-day.jpg" 
           alt="Athletic woman trail running on scenic dirt path in sunny forest" 
@@ -102,7 +102,7 @@ export default function CardioDayCard({
               <Footprints className="w-3.5 h-3.5 fill-white" />
               AEROBIC CARDIO &amp; STAMINA
             </span>
-            <span className="px-3 py-1 rounded-full bg-black/80 backdrop-blur-md text-neutral-200 text-xs font-mono font-bold border border-neutral-700">
+            <span className="px-3 py-1 rounded-full bg-black/80 backdrop-blur-md text-neutral-200 text-xs font-mono font-bold border border-[var(--border)] dark:border-neutral-700">
               Day {dayNumber} of {totalDays}
             </span>
           </div>

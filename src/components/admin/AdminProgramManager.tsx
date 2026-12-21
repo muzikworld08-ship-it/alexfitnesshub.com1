@@ -883,7 +883,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                   )}
                 </div>
                 <div className="flex-1 min-w-0 space-y-2">
-                  <label className="min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer border border-white/10">
+                  <label className="min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer border border-[var(--border)] dark:border-white/10">
                     <Upload className="w-3.5 h-3.5 text-[#E10600]" />
                     <span>
                       {uploadingSlot === "hero"
@@ -1315,7 +1315,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-2 py-1 rounded-lg bg-neutral-800 text-neutral-300 text-[11px] font-bold"
+                          className="px-2 py-1 rounded-lg bg-neutral-800 text-[var(--text-muted)] dark:text-neutral-300 text-[11px] font-bold"
                         >
                           Cancel
                         </button>

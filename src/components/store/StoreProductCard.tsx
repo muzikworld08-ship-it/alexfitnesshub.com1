@@ -63,7 +63,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
     >
       {/* Product Image Stage */}
       <div 
-        className="relative aspect-4/5 bg-[#141418] overflow-hidden cursor-pointer select-none"
+        className="relative aspect-4/5 bg-[var(--surface)] dark:bg-[#141418] overflow-hidden cursor-pointer select-none"
         onClick={() => onOpenDetail(product)}
       >
         {currentDisplayImage && !imgFailed ? (
@@ -77,9 +77,9 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
             className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-[#141418] text-neutral-500 p-4 text-center">
+          <div className="w-full h-full flex flex-col items-center justify-center bg-[var(--surface)] dark:bg-[#141418] text-neutral-500 p-4 text-center">
             <ShoppingBag className="w-8 h-8 mb-1.5 opacity-60" />
-            <span className="text-[11px] font-bold text-neutral-400 line-clamp-2">{product.name}</span>
+            <span className="text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-400 line-clamp-2">{product.name}</span>
           </div>
         )}
 
@@ -113,7 +113,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
               className={`p-2 rounded-xl border backdrop-blur-sm transition-all cursor-pointer shadow-sm ${
                 isFlipped
                   ? "bg-[#E53935] text-white border-[#E53935]"
-                  : "bg-black/75 hover:bg-black text-white border-neutral-700"
+                  : "bg-black/75 hover:bg-black text-white border-[var(--border)] dark:border-neutral-700"
               }`}
               title={isFlipped ? "Show Front View" : "Show Back View"}
             >
@@ -128,7 +128,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
               e.stopPropagation();
               onOpenDetail(product);
             }}
-            className="p-2 rounded-xl bg-black/75 hover:bg-black text-white border border-neutral-700 backdrop-blur-sm transition-all cursor-pointer shadow-sm"
+            className="p-2 rounded-xl bg-black/75 hover:bg-black text-white border border-[var(--border)] dark:border-neutral-700 backdrop-blur-sm transition-all cursor-pointer shadow-sm"
             title="Inspect Details & Specifications"
           >
             <Eye className="w-3.5 h-3.5" />
@@ -152,7 +152,7 @@ export const StoreProductCard: React.FC<StoreProductCardProps> = memo(({
 
         {/* View indicator badge */}
         {hasBackView && (
-          <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/80 text-white text-[9px] font-mono font-bold backdrop-blur-xs border border-white/10">
+          <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/80 text-white text-[9px] font-mono font-bold backdrop-blur-xs border border-[var(--border)] dark:border-white/10">
             {isFlipped ? "Back" : "Front"}
           </div>
         )}

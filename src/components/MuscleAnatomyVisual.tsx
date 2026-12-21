@@ -34,8 +34,8 @@ const MuscleAnatomyVisual = React.memo(function MuscleAnatomyVisual({ muscleGrou
   };
 
   return (
-    <div id="anatomical-muscle-highlight-board" className="w-full bg-slate-950 rounded-2xl p-5 border border-slate-800 text-slate-100 space-y-4">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+    <div id="anatomical-muscle-highlight-board" className="w-full bg-[var(--surface)] dark:bg-slate-950 rounded-2xl p-5 border border-[var(--border)] dark:border-slate-800 text-slate-100 space-y-4">
+      <div className="flex items-center justify-between border-b border-[var(--border)] dark:border-slate-800 pb-2.5">
         <div>
           <h4 className="text-xs font-mono font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -214,7 +214,7 @@ const MuscleAnatomyVisual = React.memo(function MuscleAnatomyVisual({ muscleGrou
       </div>
 
       {/* Target list indicator */}
-      <div className="bg-slate-900 border border-slate-850 p-3 rounded-xl flex flex-wrap gap-2 items-center justify-between">
+      <div className="bg-[var(--surface)] dark:bg-slate-900 border border-slate-850 p-3 rounded-xl flex flex-wrap gap-2 items-center justify-between">
         <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-slate-400">Activated muscles:</span>
         <div className="flex flex-wrap gap-1.5">
           {Object.entries(muscleStates).filter(([, val]) => val).map(([key]) => (

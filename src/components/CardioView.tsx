@@ -688,7 +688,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
   }, [activeSection, historyFilter]);
 
   return (
-    <div className="min-h-screen w-full bg-[#050505] text-white">
+    <div className="min-h-screen w-full bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white">
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4 pb-28">
         <AppPageHeader
           title={sectionTitle}
@@ -706,7 +706,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   setActiveSection("history");
                 }}
                 aria-label="Open activity history"
-                className="w-10 h-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-white cursor-pointer"
+                className="w-10 h-10 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/10 flex items-center justify-center text-[var(--text)] dark:text-white cursor-pointer"
               >
                 <History className="w-4 h-4 text-[#E10600]" />
               </button>
@@ -751,7 +751,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         {/* Slim 1-Line Offline Queue / Sync Error Banner */}
         {(pendingSyncCount > 0 || syncError) && (
           <div
-            className={`px-4 py-2.5 rounded-2xl bg-[#111116] border flex items-center justify-between gap-3 ${
+            className={`px-4 py-2.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border flex items-center justify-between gap-3 ${
               syncError ? "border-[#E10600]/50" : "border-sky-500/35"
             }`}
           >
@@ -788,7 +788,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         {activeSection === "main" && (
           <div className="space-y-4">
             {/* Compact Sport Selector Card */}
-            <section className="rounded-2xl bg-[#111116] border border-white/10 p-4 space-y-3.5">
+            <section className="rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 p-4 space-y-3.5">
               <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Choose cardio activity">
                 {PRIMARY_SPORT_CARDS.map((card) => {
                   const Icon = getActivityIcon(card.id);
@@ -804,14 +804,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                       className={`min-h-[96px] p-3 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer active:scale-[0.98] ${
                         isSelected
                           ? "bg-[#E10600]/15 border-[#E10600] text-white"
-                          : "bg-white/[0.04] border-white/10 text-neutral-300 hover:border-white/25"
+                          : "bg-[var(--surface-2)] dark:bg-white/[0.04] border-[var(--border)] dark:border-white/10 text-[var(--text-muted)] dark:text-neutral-300 hover:border-white/25"
                       }`}
                     >
                       <span
                         className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
                           isSelected
                             ? "bg-[#E10600] border-[#E10600] text-white"
-                            : "bg-white/[0.06] border-white/10 text-[#E10600]"
+                            : "bg-[var(--surface-2)] dark:bg-white/[0.06] border-[var(--border)] dark:border-white/10 text-[#E10600]"
                         }`}
                       >
                         <Icon className="w-5 h-5" />
@@ -819,7 +819,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                       <span className="text-sm font-bold leading-tight text-white">
                         {card.title}
                       </span>
-                      <span className="text-[11px] font-mono text-neutral-300 leading-none tabular-nums">
+                      <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-300 leading-none tabular-nums">
                         {sportWeekStats ? `${sportWeekStats.distanceKm.toFixed(1)} km` : "0.0 km"}
                       </span>
                     </button>
@@ -854,7 +854,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                     setActiveSection("history");
                   }}
                   aria-label="View selected sport history"
-                  className="min-h-[42px] px-4 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-neutral-200 flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                  className="min-h-[42px] px-4 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/10 text-xs font-bold text-neutral-200 flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
                 >
                   <History className="w-3.5 h-3.5" />
                   <span>Stats</span>
@@ -863,9 +863,9 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
             </section>
 
             {/* Your Activities + View History */}
-            <section className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-3">
+            <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-black uppercase tracking-tight text-white">
+                <h2 className="text-sm font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                   Your Activities
                 </h2>
                 <button
@@ -885,9 +885,9 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
                 </div>
               ) : activities.length === 0 ? (
-                <div className="p-5 text-center rounded-2xl bg-white/[0.03] border border-dashed border-white/10 space-y-1.5">
-                  <p className="text-sm font-bold text-white">No cardio sessions recorded yet</p>
-                  <p className="text-xs text-neutral-400">
+                <div className="p-5 text-center rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.03] border border-dashed border-[var(--border)] dark:border-white/10 space-y-1.5">
+                  <p className="text-sm font-bold text-[var(--text)] dark:text-white">No cardio sessions recorded yet</p>
+                  <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">
                     Tap Start on Run, Walk, Ride, or choose an indoor sport above to log your first session.
                   </p>
                 </div>
@@ -900,7 +900,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                       <div
                         key={act.id}
                         onClick={() => setDetailActivity(act)}
-                        className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 hover:border-[#E10600]/70 flex items-center justify-between gap-3 cursor-pointer transition"
+                        className="p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/70 flex items-center justify-between gap-3 cursor-pointer transition"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -911,7 +911,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                           </div>
                           <div className="min-w-0">
                             <div className="text-sm font-black truncate text-white">{act.title}</div>
-                            <div className="text-[11px] font-mono text-neutral-400 truncate">
+                            <div className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400 truncate">
                               {act.distanceKm.toFixed(2)} km · {formatDurationClock(act.movingTimeSec)} ·{" "}
                               {formatPace(act.avgPaceSecPerKm)} /km
                             </div>
@@ -919,7 +919,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] font-mono text-neutral-400">
+                          <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
                             {new Date(act.date).toLocaleDateString(undefined, {
                               month: "short",
                               day: "numeric"
@@ -932,7 +932,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                               void handleOpenShareForRecord(act);
                             }}
                             aria-label="Share activity"
-                            className="w-9 h-9 rounded-xl bg-white/[0.08] border border-white/10 flex items-center justify-center text-white hover:text-[#E10600] cursor-pointer"
+                            className="w-9 h-9 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/10 flex items-center justify-center text-[var(--text)] dark:text-white hover:text-[#E10600] cursor-pointer"
                           >
                             <Share2 className="w-3.5 h-3.5" />
                           </button>
@@ -949,11 +949,11 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => setActiveSection("analytics")}
-                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
               >
                 <BarChart3 className="w-4 h-4 text-[#E10600]" />
                 <div className="text-xs font-black uppercase text-white">Analytics</div>
-                <div className="text-[11px] text-neutral-400 truncate">
+                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
                   {weeklySummary.totalDistanceKm.toFixed(1)} km (7d)
                 </div>
               </button>
@@ -961,11 +961,11 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => setActiveSection("goals")}
-                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
               >
                 <Trophy className="w-4 h-4 text-[#D4AF37]" />
                 <div className="text-xs font-black uppercase text-white">Goals &amp; PRs</div>
-                <div className="text-[11px] text-neutral-400 truncate">
+                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
                   {personalRecords[0]?.valueDisplay || "View records"}
                 </div>
               </button>
@@ -973,21 +973,21 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => setActiveSection("intervals")}
-                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
               >
                 <Timer className="w-4 h-4 text-[#E10600]" />
                 <div className="text-xs font-black uppercase text-white">Intervals</div>
-                <div className="text-[11px] text-neutral-400 truncate">Guided work/rest</div>
+                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">Guided work/rest</div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveSection("programmes")}
-                className="p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
               >
                 <Zap className="w-4 h-4 text-[#E10600]" />
                 <div className="text-xs font-black uppercase text-white">Programmes</div>
-                <div className="text-[11px] text-neutral-400 truncate">
+                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
                   {programmes.length} published
                 </div>
               </button>
@@ -995,18 +995,18 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => setActiveSection("community")}
-                className="col-span-2 sm:col-span-2 p-3.5 rounded-2xl bg-[#111116] border border-white/10 hover:border-[#E10600]/60 text-left flex items-center justify-between gap-3 cursor-pointer"
+                className="col-span-2 sm:col-span-2 p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left flex items-center justify-between gap-3 cursor-pointer"
               >
                 <div>
                   <div className="flex items-center gap-2">
                     <Users className="w-4 h-4 text-emerald-400" />
                     <span className="text-xs font-black uppercase text-white">Community Feed</span>
                   </div>
-                  <div className="text-[11px] text-neutral-400 mt-0.5">
+                  <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
                     Public runs, rides, kudos &amp; leaderboards
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-neutral-400" />
+                <ChevronRight className="w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400" />
               </button>
             </div>
           </div>
@@ -1016,23 +1016,23 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
             SUBVIEW: GUIDED CARDIO INTERVALS BUILDER
            ================================================================= */}
         {activeSection === "intervals" && (
-          <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-5">
+          <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-5">
             <div className="space-y-1">
               <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#E10600] flex items-center gap-1.5">
                 <Timer className="w-4 h-4" />
                 <span>Synced With Universal Workout Timer</span>
               </div>
-              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+              <h2 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                 Guided Cardio Intervals Builder
               </h2>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">
                 Configure work intervals and automatic rest recovery synced across rounds with audio cues.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="sm:col-span-2">
-                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                   Session Name
                 </label>
                 <input
@@ -1040,18 +1040,18 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   value={intervalName}
                   onChange={(e) => setIntervalName(e.target.value)}
                   placeholder="e.g. Boxer Jump Rope Intervals"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#19191F] border border-white/10 text-xs font-bold text-white"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-bold text-[var(--text)] dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                   Modality
                 </label>
                 <select
                   value={intervalModality}
                   onChange={(e) => setIntervalModality(e.target.value as CardioActivityType)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-bold text-white"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-bold text-[var(--text)] dark:text-white"
                 >
                   <option value="jump_rope">Jump Rope</option>
                   <option value="cardio_intervals">Cardio Intervals</option>
@@ -1062,7 +1062,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                   Rounds
                 </label>
                 <input
@@ -1071,12 +1071,12 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   max={30}
                   value={intervalRounds}
                   onChange={(e) => setIntervalRounds(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-mono font-black text-white"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-mono font-black text-[var(--text)] dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                   Work Seconds
                 </label>
                 <input
@@ -1085,12 +1085,12 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   max={300}
                   value={intervalWorkSec}
                   onChange={(e) => setIntervalWorkSec(Math.max(10, Number(e.target.value) || 30))}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-mono font-black text-white"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-mono font-black text-[var(--text)] dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                   Rest Seconds
                 </label>
                 <input
@@ -1099,13 +1099,13 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   max={300}
                   value={intervalRestSec}
                   onChange={(e) => setIntervalRestSec(Math.max(5, Number(e.target.value) || 20))}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-mono font-black text-white"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-mono font-black text-[var(--text)] dark:text-white"
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-              <div className="text-xs font-mono text-neutral-400">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border)] dark:border-white/10">
+              <div className="text-xs font-mono text-[var(--text-muted)] dark:text-neutral-400">
                 Total Session: ~{Math.ceil((intervalRounds * (intervalWorkSec + intervalRestSec)) / 60)} min ({intervalRounds} × {intervalWorkSec}s work / {intervalRestSec}s rest)
               </div>
               <button
@@ -1124,12 +1124,12 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
             SUBVIEW: STRUCTURED CARDIO PROGRAMMES
            ================================================================= */}
         {activeSection === "programmes" && (
-          <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-4">
+          <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-4">
             <div className="space-y-1">
-              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+              <h2 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                 Structured Cardio Programmes
               </h2>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">
                 Coach-curated cardio blocks published directly to the Cardio Center with guided timers.
               </p>
             </div>
@@ -1139,12 +1139,12 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                 <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
               </div>
             ) : programmes.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl bg-[#19191F] border border-dashed border-white/10 space-y-2">
+              <div className="p-8 text-center rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-dashed border-[var(--border)] dark:border-white/10 space-y-2">
                 <Zap className="w-8 h-8 text-[#E10600] mx-auto" />
-                <p className="text-sm font-black uppercase text-white">
+                <p className="text-sm font-black uppercase text-[var(--text)] dark:text-white">
                   No Cardio Programmes Published Yet
                 </p>
-                <p className="text-xs text-neutral-400 max-w-md mx-auto">
+                <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400 max-w-md mx-auto">
                   Use the Intervals Builder or Start a GPS cardio workout while your coach prepares structured programmes.
                 </p>
               </div>
@@ -1156,7 +1156,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   return (
                     <div
                       key={prog.id}
-                      className="rounded-2xl bg-[#19191F] border border-white/10 p-4 flex flex-col justify-between gap-3"
+                      className="rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 p-4 flex flex-col justify-between gap-3"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2 text-[10px] font-mono font-bold uppercase text-[#E10600]">
@@ -1165,13 +1165,13 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                             {prog.durationMinutes} min · {prog.difficulty}
                           </span>
                         </div>
-                        <h3 className="text-base font-black text-white">{prog.title}</h3>
+                        <h3 className="text-base font-black text-[var(--text)] dark:text-white">{prog.title}</h3>
                         {prog.description && (
-                          <p className="text-xs text-neutral-400 line-clamp-2">
+                          <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400 line-clamp-2">
                             {prog.description}
                           </p>
                         )}
-                        <div className="text-[11px] font-mono text-neutral-400">
+                        <div className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
                           {hasExercises
                             ? `${prog.exercises.length} Guided Drill${prog.exercises.length === 1 ? "" : "s"}`
                             : "No drills assigned yet"}
@@ -1217,7 +1217,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
             SUBVIEW: PAGINATED CARDIO HISTORY
            ================================================================= */}
         {activeSection === "history" && (
-          <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-4">
+          <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-base font-black uppercase tracking-tight">
                 Cardio Activity History ({filteredHistory.length})
@@ -1228,12 +1228,12 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
                   placeholder="Search title or notes..."
-                  className="min-h-[40px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs text-white"
+                  className="min-h-[40px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs text-[var(--text)] dark:text-white"
                 />
                 <select
                   value={historyFilter}
                   onChange={(e) => setHistoryFilter(e.target.value as CardioActivityType | "all")}
-                  className="min-h-[40px] px-3 rounded-xl bg-[#19191F] border border-white/10 text-xs font-bold text-white"
+                  className="min-h-[40px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-bold text-[var(--text)] dark:text-white"
                 >
                   <option value="all">All Activities</option>
                   {CARDIO_ACTIVITY_LIST.map((c) => (
@@ -1246,7 +1246,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
             </div>
 
             {filteredHistory.length === 0 ? (
-              <div className="p-8 text-center rounded-2xl bg-[#19191F] text-xs text-neutral-400">
+              <div className="p-8 text-center rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] text-xs text-neutral-400">
                 No matching cardio activities found.
               </div>
             ) : (
@@ -1258,7 +1258,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                     <div
                       key={act.id}
                       onClick={() => setDetailActivity(act)}
-                      className="p-4 rounded-2xl bg-[#19191F] border border-white/10 hover:border-[#E10600] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
+                      className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
@@ -1269,7 +1269,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                         </div>
                         <div className="min-w-0">
                           <div className="text-sm font-black truncate">{act.title}</div>
-                          <div className="text-xs font-mono text-neutral-400">
+                          <div className="text-xs font-mono text-[var(--text-muted)] dark:text-neutral-400">
                             {cfg.label} · {new Date(act.date).toLocaleDateString()} ·{" "}
                             {act.visibility === "public" ? "Public" : "Private"}
                           </div>
@@ -1292,7 +1292,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                             void handleOpenShareForRecord(act);
                           }}
                           aria-label="Share activity graphic"
-                          className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center hover:text-[#E10600] cursor-pointer"
+                          className="w-10 h-10 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 flex items-center justify-center hover:text-[#E10600] cursor-pointer"
                         >
                           <Share2 className="w-4 h-4" />
                         </button>
@@ -1306,7 +1306,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                     type="button"
                     disabled={loadingMore}
                     onClick={() => void handleLoadMoreHistory()}
-                    className="w-full min-h-[44px] rounded-2xl bg-[#19191F] border border-white/10 text-xs font-black uppercase cursor-pointer"
+                    className="w-full min-h-[44px] rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-black uppercase cursor-pointer"
                   >
                     {loadingMore ? "Loading older activities..." : "Load More Activities"}
                   </button>
@@ -1337,7 +1337,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
            ================================================================= */}
         {activeSection === "goals" && (
           <div className="space-y-5">
-            <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-4">
+            <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-4">
               <h2 className="text-base font-black uppercase tracking-tight flex items-center gap-2">
                 <Trophy className="w-5 h-5 text-[#D4AF37]" />
                 <span>Personal Records Board</span>
@@ -1350,18 +1350,18 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                       const match = activities.find((a) => a.id === pr.activityId);
                       if (match) setDetailActivity(match);
                     }}
-                    className={`p-4 rounded-2xl bg-[#19191F] border border-white/10 ${
+                    className={`p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 ${
                       pr.activityId ? "cursor-pointer hover:border-[#E10600]" : ""
                     }`}
                   >
-                    <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 block">
+                    <span className="text-[10px] font-mono font-bold uppercase text-[var(--text-muted)] dark:text-neutral-400 block">
                       {pr.label}
                     </span>
                     <span className="text-xl font-black font-mono text-[#E10600] tabular-nums mt-1 block">
                       {pr.valueDisplay}
                     </span>
                     {pr.activityTitle && (
-                      <span className="text-[10px] text-neutral-400 truncate block mt-1">
+                      <span className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 truncate block mt-1">
                         {pr.activityTitle}
                       </span>
                     )}
@@ -1370,7 +1370,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               </div>
             </section>
 
-            <section className="bg-[#111116] border border-white/10 rounded-2xl p-5 space-y-5">
+            <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-5">
               <h2 className="text-base font-black uppercase tracking-tight flex items-center gap-2">
                 <Target className="w-5 h-5 text-[#E10600]" />
                 <span>Personal Cardio Goals</span>
@@ -1378,10 +1378,10 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
 
               <form
                 onSubmit={(e) => void handleCreateGoal(e)}
-                className="p-4 rounded-2xl bg-[#19191F] border border-white/10 grid sm:grid-cols-5 gap-3 items-end"
+                className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 grid sm:grid-cols-5 gap-3 items-end"
               >
                 <div className="sm:col-span-2">
-                  <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                     Goal Title
                   </label>
                   <input
@@ -1389,19 +1389,19 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                     value={goalTitle}
                     onChange={(e) => setGoalTitle(e.target.value)}
                     placeholder="e.g. Monthly 80K Running Target"
-                    className="w-full min-h-[40px] px-3 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
+                    className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 text-xs text-[var(--text)] dark:text-white"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                     Period &amp; Sport
                   </label>
                   <div className="flex gap-1.5">
                     <select
                       value={goalPeriod}
                       onChange={(e) => setGoalPeriod(e.target.value as CardioGoal["period"])}
-                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
+                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 text-xs text-[var(--text)] dark:text-white"
                     >
                       <option value="weekly">Weekly</option>
                       <option value="monthly">Monthly</option>
@@ -1409,7 +1409,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                     <select
                       value={goalType}
                       onChange={(e) => setGoalType(e.target.value as CardioActivityType | "all")}
-                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
+                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 text-xs text-[var(--text)] dark:text-white"
                     >
                       <option value="all">All</option>
                       {CARDIO_ACTIVITY_LIST.map((c) => (
@@ -1422,14 +1422,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
+                  <label className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400 block mb-1">
                     Metric &amp; Target
                   </label>
                   <div className="flex gap-1.5">
                     <select
                       value={goalMetric}
                       onChange={(e) => setGoalMetric(e.target.value as CardioGoal["metric"])}
-                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[#111116] border border-white/10 text-xs text-white"
+                      className="flex-1 min-h-[40px] px-2 rounded-xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 text-xs text-[var(--text)] dark:text-white"
                     >
                       <option value="distance_km">KM</option>
                       <option value="sessions">Sessions</option>
@@ -1440,7 +1440,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                       min={1}
                       value={goalTarget}
                       onChange={(e) => setGoalTarget(e.target.value)}
-                      className="w-20 min-h-[40px] px-2.5 rounded-xl bg-[#111116] border border-white/10 text-xs font-mono text-white"
+                      className="w-20 min-h-[40px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 text-xs font-mono text-[var(--text)] dark:text-white"
                     />
                   </div>
                 </div>
@@ -1456,7 +1456,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               </form>
 
               {goalProgressList.length === 0 ? (
-                <p className="text-xs text-neutral-400 text-center py-4">
+                <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400 text-center py-4">
                   Set a weekly or monthly distance, session, or time goal above.
                 </p>
               ) : (
@@ -1464,7 +1464,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   {goalProgressList.map(({ goal, current, pct, achieved }) => (
                     <div
                       key={goal.id}
-                      className="p-4 rounded-2xl bg-[#19191F] border border-white/10 space-y-2.5"
+                      className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -1480,7 +1480,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                           type="button"
                           onClick={() => void handleDeleteGoal(goal.id)}
                           aria-label="Delete goal"
-                          className="p-1.5 text-neutral-400 hover:text-red-500 cursor-pointer"
+                          className="p-1.5 text-[var(--text-muted)] dark:text-neutral-400 hover:text-red-500 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1500,7 +1500,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                         </span>
                       </div>
 
-                      <div className="h-2.5 rounded-full bg-[#0B0B0D] overflow-hidden">
+                      <div className="h-2.5 rounded-full bg-[var(--background)] dark:bg-[#0B0B0D] overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all ${
                             achieved ? "bg-emerald-500" : "bg-[#E10600]"
@@ -1540,14 +1540,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-5 space-y-3 max-h-[85vh] overflow-y-auto"
+            className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 p-5 space-y-3 max-h-[85vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black uppercase tracking-tight">More Sports</h3>
               <button
                 type="button"
                 onClick={() => setMoreSportsOpen(false)}
-                className="w-9 h-9 rounded-full bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1561,7 +1561,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                     key={item.id}
                     type="button"
                     onClick={() => void handleStartNewSession(item.id)}
-                    className="w-full p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 flex items-center justify-between gap-3 cursor-pointer"
+                    className="w-full p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] hover:bg-neutral-200/70 dark:hover:bg-white/[0.09] border border-[var(--border)] dark:border-white/10 flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-xl bg-[#E10600]/15 text-[#E10600] flex items-center justify-center">
@@ -1569,7 +1569,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                       </div>
                       <div className="text-left">
                         <div className="text-sm font-bold text-white">{item.title}</div>
-                        <div className="text-[11px] text-neutral-400">{item.tag}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">{item.tag}</div>
                       </div>
                     </div>
                     <span className="px-3.5 py-1.5 rounded-full bg-[#E10600] text-white text-[11px] font-black uppercase">
@@ -1588,11 +1588,11 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
          ================================================================= */}
       {permModal?.type === "prompt" && (
         <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-white/15 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/15 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               Allow location to track your route
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
               ALEXFITNESSHUB uses your GPS while tracking {getActivityConfig(permModal.sport).label.toLowerCase()} to map distance, splits, and elevation accurately.
             </p>
             <div className="flex flex-col gap-2.5">
@@ -1606,14 +1606,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => handleSwitchModalToIndoor(permModal.sport)}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
               <button
                 type="button"
                 onClick={() => setPermModal(null)}
-                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[38px] text-[var(--text-muted)] dark:text-neutral-400 text-xs font-bold uppercase cursor-pointer"
               >
                 Cancel
               </button>
@@ -1624,15 +1624,15 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
 
       {permModal?.type === "denied" && (
         <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-red-500/40 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-red-500/40 p-6 space-y-4">
             <div className="flex items-center gap-2 text-[#E10600]">
               <AlertTriangle className="w-5 h-5" />
-              <h3 className="text-lg font-black uppercase tracking-tight text-white">
+              <h3 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                 Location Permission Blocked
               </h3>
             </div>
-            <p className="text-xs text-neutral-300 leading-relaxed">{permModal.message}</p>
-            <div className="rounded-2xl bg-black/50 border border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">{permModal.message}</p>
+            <div className="rounded-2xl bg-black/50 border border-[var(--border)] dark:border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
               <div>
                 <strong className="text-white">Android Chrome:</strong> Site settings / tune icon → Permissions → Location → Allow.
               </div>
@@ -1673,14 +1673,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => handleSwitchModalToIndoor(permModal.sport)}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
               <button
                 type="button"
                 onClick={() => setPermModal(null)}
-                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[38px] text-[var(--text-muted)] dark:text-neutral-400 text-xs font-bold uppercase cursor-pointer"
               >
                 Cancel
               </button>
@@ -1691,11 +1691,11 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
 
       {permModal?.type === "gps_off" && (
         <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-amber-500/40 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               Turn on device location (GPS)
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">{permModal.message}</p>
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">{permModal.message}</p>
             <div className="flex flex-col gap-2">
               <button
                 type="button"
@@ -1707,14 +1707,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => handleSwitchModalToIndoor(permModal.sport)}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
               <button
                 type="button"
                 onClick={() => setPermModal(null)}
-                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[38px] text-[var(--text-muted)] dark:text-neutral-400 text-xs font-bold uppercase cursor-pointer"
               >
                 Cancel
               </button>
@@ -1725,11 +1725,11 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
 
       {permModal?.type === "timeout" && (
         <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#111116] border border-amber-500/40 p-6 space-y-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-amber-500/40 p-6 space-y-4">
             <h3 className="text-lg font-black uppercase tracking-tight">
               GPS Signal Timed Out
             </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">{permModal.message}</p>
+            <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">{permModal.message}</p>
             <div className="flex flex-col gap-2">
               <button
                 type="button"
@@ -1741,14 +1741,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               <button
                 type="button"
                 onClick={() => handleSwitchModalToIndoor(permModal.sport)}
-                className="w-full min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 text-white text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[44px] rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white text-xs font-bold uppercase cursor-pointer"
               >
                 Log indoor workout
               </button>
               <button
                 type="button"
                 onClick={() => setPermModal(null)}
-                className="w-full min-h-[38px] text-neutral-400 text-xs font-bold uppercase cursor-pointer"
+                className="w-full min-h-[38px] text-[var(--text-muted)] dark:text-neutral-400 text-xs font-bold uppercase cursor-pointer"
               >
                 Cancel
               </button>

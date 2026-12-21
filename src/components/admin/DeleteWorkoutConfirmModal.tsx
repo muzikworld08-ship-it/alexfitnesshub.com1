@@ -13,10 +13,17 @@ export interface DeleteWorkoutTarget {
   dayNumber?: number;
 }
 
+export interface ExerciseUsageNotice {
+  programLevelCount: number;
+  totalOccurrences: number;
+  programLevelLabels: string[];
+}
+
 interface DeleteWorkoutConfirmModalProps {
   isOpen: boolean;
   target: DeleteWorkoutTarget | null;
   isLoading?: boolean;
+  usageSummary?: ExerciseUsageNotice | null;
   onConfirm: () => void | Promise<void>;
   onDeleteOnly?: () => void | Promise<void>;
   onGlobalDelete?: () => void | Promise<void>;
@@ -29,6 +36,7 @@ export default function DeleteWorkoutConfirmModal({
   isOpen,
   target,
   isLoading = false,
+  usageSummary = null,
   onConfirm,
   onDeleteOnly,
   onGlobalDelete,
@@ -258,6 +266,25 @@ export default function DeleteWorkoutConfirmModal({
         ) : (
           /* General Workout Library Deletion Mode (Soft Archive with Restore) */
           <div className="space-y-4 pt-1">
+            {usageSummary && usageSummary.programLevelCount > 0 && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-500/40 text-left space-y-2">
+                <p className="text-xs font-black text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>Used in {usageSummary.programLevelCount} {usageSummary.programLevelCount === 1 ? "program/level" : "programs/levels"}</span>
+                </p>
+                <div className="max-h-28 overflow-y-auto flex flex-wrap gap-1.5">
+                  {usageSummary.programLevelLabels.map((lbl) => (
+                    <span
+                      key={lbl}
+                      className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white dark:bg-neutral-900 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200"
+                    >
+                      {lbl}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 text-left">
               <p className="text-xs text-[#333333] dark:text-neutral-300 font-medium">
                 Archive and remove <strong className="text-[#171717] dark:text-white font-bold">{target.name}</strong> from the active exercise library?
@@ -281,7 +308,7 @@ export default function DeleteWorkoutConfirmModal({
                 className="min-h-[40px] px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-lg shadow-red-950/40 active:scale-95"
               >
                 <Trash2 className="w-4 h-4 text-white" />
-                <span>Archive &amp; Delete</span>
+                <span>{usageSummary && usageSummary.programLevelCount > 0 ? "Remove everywhere" : "Archive & Delete"}</span>
               </button>
             </div>
           </div>

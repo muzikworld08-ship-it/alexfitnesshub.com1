@@ -217,10 +217,10 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
         ) : (
           <div className="flex flex-col h-full min-h-[180px] justify-center items-center relative z-10 p-4 w-full bg-[#111]">
             <div className="flex flex-col items-center justify-center space-y-2 py-4">
-              <div className="h-12 w-12 rounded-full bg-[#18181D] border border-neutral-800 flex items-center justify-center">
+              <div className="h-12 w-12 rounded-full bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 flex items-center justify-center">
                 <Dumbbell className="w-5 h-5 text-[#E53935]" />
               </div>
-              <span className="text-[9px] font-mono font-bold text-neutral-400 uppercase tracking-wider">
+              <span className="text-[9px] font-mono font-bold text-[var(--text-muted)] dark:text-neutral-400 uppercase tracking-wider">
                 {exerciseName || exercise?.name || "EXERCISE ACTIVE"}
               </span>
             </div>
@@ -277,7 +277,7 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
           </>
         ) : (
           <div className="flex flex-col items-center justify-center space-y-3 p-6 text-center">
-            <div className="h-14 w-14 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center shadow-lg">
+            <div className="h-14 w-14 rounded-full bg-[var(--surface)] dark:bg-slate-900 border border-[var(--border)] dark:border-slate-800 flex items-center justify-center shadow-lg">
               <Dumbbell className="w-6 h-6 text-[#C0392B]" />
             </div>
             <p className="text-xs text-slate-400 font-medium max-w-sm">

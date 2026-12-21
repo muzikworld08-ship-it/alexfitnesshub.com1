@@ -271,14 +271,14 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white pb-24">
+    <div className="min-h-screen bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white pb-24">
       <GymPageBackdrop tone="obsidian" />
       <div className="max-w-5xl mx-auto px-4 pt-4 pb-3 space-y-3">
-        <header className="bg-[#111116] border border-white/10 rounded-2xl p-4 space-y-2">
-          <h1 className="text-[20px] font-bold tracking-tight text-white">
+        <header className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 space-y-2">
+          <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white">
             Membership Plans
           </h1>
-          <p className="text-xs text-[#A3A3A3]">
+          <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3]">
             Unlock slow-mo training guides, macro tools, and unlimited AI Coach calibrations.
           </p>
 
@@ -292,7 +292,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                   <h4 className="text-xs font-bold uppercase text-emerald-400">
                     Active Premium Athlete
                   </h4>
-                  <p className="text-[11px] text-neutral-300 truncate">
+                  <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 truncate">
                     Expires: {user.subscriptionExpiry ? new Date(user.subscriptionExpiry).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Active Unlimited"}
                   </p>
                 </div>

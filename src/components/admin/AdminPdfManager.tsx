@@ -520,7 +520,7 @@ export const AdminPdfManager: React.FC = () => {
                               className="w-10 h-12 object-cover rounded-lg border border-[#E5E5E5] dark:border-neutral-800 bg-[#111] shrink-0"
                             />
                           ) : (
-                            <div className="w-10 h-12 rounded-lg border border-[#E5E5E5] dark:border-neutral-800 bg-[#141418] flex items-center justify-center shrink-0">
+                            <div className="w-10 h-12 rounded-lg border border-[#E5E5E5] dark:border-neutral-800 bg-[var(--surface)] dark:bg-[#141418] flex items-center justify-center shrink-0">
                               <FileText className="w-4 h-4 text-neutral-500" />
                             </div>
                           )}

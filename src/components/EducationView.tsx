@@ -357,10 +357,10 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
   return (
     <>
       {/* 1.2 INTERACTIVE ENGINE & PREMIUM SLIDESHOW */}
-      <section id="hero-carousel-segment" className="py-6 bg-[#050505] border-b border-white/10 relative overflow-hidden">
+      <section id="hero-carousel-segment" className="py-6 bg-[var(--background)] dark:bg-[#050505] border-b border-[var(--border)] dark:border-white/10 relative overflow-hidden">
         <div className="max-w-5xl mx-auto px-4 relative z-10">
           <div className="flex flex-col items-center">
-            <div className="w-full max-w-4xl bg-[#111116] rounded-2xl border border-white/10 p-5 sm:p-8 flex flex-col justify-center items-center text-center text-white relative">
+            <div className="w-full max-w-4xl bg-[var(--surface)] dark:bg-[#111116] rounded-2xl border border-[var(--border)] dark:border-white/10 p-5 sm:p-8 flex flex-col justify-center items-center text-center text-[var(--text)] dark:text-white relative">
               <div className="relative min-h-[210px] sm:min-h-[180px] w-full">
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === currentSlide;
@@ -382,7 +382,7 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
                         </span>
                       </h2>
 
-                      <p className="text-xs sm:text-sm text-[#A3A3A3] max-w-2xl leading-relaxed font-sans font-medium">
+                      <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-[#A3A3A3] max-w-2xl leading-relaxed font-sans font-medium">
                         {slide.desc}
                       </p>
 
@@ -397,7 +397,7 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
                         <motion.button
                           whileTap={{ scale: 0.97 }}
                           onClick={() => setView("pricing")}
-                          className="px-5 py-2.5 bg-white/[0.06] hover:bg-white/[0.1] text-white font-sans font-black text-xs uppercase rounded-xl border border-white/15 transition-all duration-200 cursor-pointer"
+                          className="px-5 py-2.5 bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.1] text-[var(--text)] dark:text-white font-sans font-black text-xs uppercase rounded-xl border border-[var(--border)] dark:border-white/15 transition-all duration-200 cursor-pointer"
                         >
                           View Pricing
                         </motion.button>
@@ -482,7 +482,7 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
                     LIVE SESSIONS
                   </div>
 
-                  <div className="absolute bottom-4 right-4 bg-black/70 backdrop-blur-md text-white text-[9px] font-mono tracking-widest px-3 py-1.5 rounded-lg border border-white/10 z-10">
+                  <div className="absolute bottom-4 right-4 bg-black/70 backdrop-blur-md text-white text-[9px] font-mono tracking-widest px-3 py-1.5 rounded-lg border border-[var(--border)] dark:border-white/10 z-10">
                     HD 1080P | ACTIVE FORM RECON
                   </div>
                 </div>
@@ -522,11 +522,11 @@ const EducationHeroAndSpotlight = React.memo(function EducationHeroAndSpotlight(
                       className="w-full h-full object-cover transition-transform duration-150 filter brightness-105 will-change-transform"
                     />
 
-                    <div className="absolute inset-x-0 bottom-0 p-2.5 bg-black/90 backdrop-blur-xs border-t border-white/10 text-left">
+                    <div className="absolute inset-x-0 bottom-0 p-2.5 bg-black/90 backdrop-blur-xs border-t border-[var(--border)] dark:border-white/10 text-left">
                       <p className="text-[8px] font-mono font-black tracking-widest text-[#E53935] uppercase">
                         {slide.wordOne}
                       </p>
-                      <h4 className="text-[11px] font-sans font-black text-white uppercase mt-0.5 leading-tight">
+                      <h4 className="text-[11px] font-sans font-black text-[var(--text)] dark:text-white uppercase mt-0.5 leading-tight">
                         {slide.wordTwo} Suite
                       </h4>
                     </div>
@@ -660,7 +660,7 @@ export default function EducationView({ setView }: EducationViewProps) {
   ];
 
   return (
-    <div id="education-view-root" className="bg-[#050505] text-white min-h-screen relative font-sans">
+    <div id="education-view-root" className="bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white min-h-screen relative font-sans">
       <GymPageBackdrop tone="obsidian" />
 
       <MorningWorkoutBanner
@@ -674,7 +674,7 @@ export default function EducationView({ setView }: EducationViewProps) {
 
       {/* CONTINUATION SECTION (IF ENROLLED) */}
       {activeJoinedPrograms.length > 0 && (
-        <section id="continue-program-section" className="py-4 bg-[#050505] border-b border-white/10">
+        <section id="continue-program-section" className="py-4 bg-[var(--background)] dark:bg-[#050505] border-b border-[var(--border)] dark:border-white/10">
           <div className="max-w-5xl mx-auto px-4">
             <ContinueProgramTracker onNavigate={setView} />
           </div>
@@ -682,16 +682,16 @@ export default function EducationView({ setView }: EducationViewProps) {
       )}
 
       {/* COMPACT LINK STRIP TO OFFICIAL STORE & PRINTABLE PDF JOURNALS */}
-      <section className="py-3 bg-[#0A0A0C] border-b border-white/10">
+      <section className="py-3 bg-[var(--background)] dark:bg-[#0A0A0C] border-b border-[var(--border)] dark:border-white/10">
         <div className="max-w-5xl mx-auto px-4 flex flex-wrap items-center justify-between gap-2.5">
-          <p className="text-xs font-bold text-[#A3A3A3]">
+          <p className="text-xs font-bold text-[var(--text-muted)] dark:text-[#A3A3A3]">
             Looking for lifting gear or printable journals?
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setView("store")}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:border-[#E53935]/60 text-xs font-bold uppercase text-white flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/60 text-xs font-bold uppercase text-[var(--text)] dark:text-white flex items-center gap-1.5 cursor-pointer"
             >
               <ShoppingBag className="w-3.5 h-3.5 text-[#E53935]" />
               <span>Store</span>
@@ -700,7 +700,7 @@ export default function EducationView({ setView }: EducationViewProps) {
             <button
               type="button"
               onClick={() => setView("printable-pdfs")}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:border-[#D4AF37]/60 text-xs font-bold uppercase text-white flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 hover:border-[#D4AF37]/60 text-xs font-bold uppercase text-[var(--text)] dark:text-white flex items-center gap-1.5 cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5 text-[#D4AF37]" />
               <span>PDF Journals</span>
@@ -713,7 +713,7 @@ export default function EducationView({ setView }: EducationViewProps) {
       <EducationHeroAndSpotlight setView={setView} />
 
       {/* 1.2 HD WORKOUT COACHING STREAM */}
-      <section id="hd-video-stream" className="py-10 bg-[#050505] border-b border-white/10">
+      <section id="hd-video-stream" className="py-10 bg-[var(--background)] dark:bg-[#050505] border-b border-[var(--border)] dark:border-white/10">
         <motion.div
           initial={{ opacity: 1, y: 0 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -722,10 +722,10 @@ export default function EducationView({ setView }: EducationViewProps) {
           className="max-w-5xl mx-auto px-4"
         >
           <div className="text-center max-w-3xl mx-auto mb-8 space-y-2">
-            <h2 className="text-xl sm:text-2xl font-sans font-black tracking-tight text-white uppercase">
+            <h2 className="text-xl sm:text-2xl font-sans font-black tracking-tight text-[var(--text)] dark:text-white uppercase">
               ALEXFITNESSHUB <span className="text-[#E53935]">HD TRAINING STREAM</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#A3A3A3] max-w-lg mx-auto leading-relaxed font-sans">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-[#A3A3A3] max-w-lg mx-auto leading-relaxed font-sans">
               Examine real-time biomechanics, hip hinge depth, chest contraction lines, and eccentric tempo.
             </p>
           </div>
@@ -745,9 +745,9 @@ export default function EducationView({ setView }: EducationViewProps) {
                     ACTIVE INSTRUCTOR FEED
                   </div>
 
-                  <div className="absolute bottom-4 left-4 bg-black/80 backdrop-blur-md p-3 rounded-xl border border-white/10 text-white text-[10px] space-y-1 text-left">
-                    <p className="font-black uppercase tracking-wider text-white">CURRENT FOCUS: SLOW LATERAL SHIFT</p>
-                    <div className="flex gap-4 font-mono text-[9px] text-neutral-300">
+                  <div className="absolute bottom-4 left-4 bg-black/80 backdrop-blur-md p-3 rounded-xl border border-[var(--border)] dark:border-white/10 text-white text-[10px] space-y-1 text-left">
+                    <p className="font-black uppercase tracking-wider text-[var(--text)] dark:text-white">CURRENT FOCUS: SLOW LATERAL SHIFT</p>
+                    <div className="flex gap-4 font-mono text-[9px] text-[var(--text-muted)] dark:text-neutral-300">
                       <span>TIME: 00:14 / 00:30</span>
                       <span>TEMPO: 3-0-1-1</span>
                     </div>
@@ -798,7 +798,7 @@ export default function EducationView({ setView }: EducationViewProps) {
                   </div>
 
                   <div onClick={() => setView("workout-videos")} className="p-3.5 rounded-xl border border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/50 bg-white dark:bg-white/[0.04] flex items-center gap-3 text-left transition cursor-pointer">
-                    <div className="w-8 h-8 rounded-full bg-[#171717] dark:bg-black hover:bg-[#E53935] border border-neutral-700 flex items-center justify-center text-white shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#171717] dark:bg-black hover:bg-[#E53935] border border-[var(--border)] dark:border-neutral-700 flex items-center justify-center text-white shrink-0">
                       <Play className="w-3.5 h-3.5 text-white" />
                     </div>
                     <div>
@@ -808,7 +808,7 @@ export default function EducationView({ setView }: EducationViewProps) {
                   </div>
 
                   <div onClick={() => setView("workout-videos")} className="p-3.5 rounded-xl border border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/50 bg-white dark:bg-white/[0.04] flex items-center gap-3 text-left transition cursor-pointer">
-                    <div className="w-8 h-8 rounded-full bg-[#171717] dark:bg-black hover:bg-[#E53935] border border-neutral-700 flex items-center justify-center text-white shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#171717] dark:bg-black hover:bg-[#E53935] border border-[var(--border)] dark:border-neutral-700 flex items-center justify-center text-white shrink-0">
                       <Play className="w-3.5 h-3.5 text-white" />
                     </div>
                     <div>
@@ -818,7 +818,7 @@ export default function EducationView({ setView }: EducationViewProps) {
                   </div>
 
                   <div onClick={() => setView("workout-videos")} className="p-3.5 rounded-xl border border-[#E5E5E5] dark:border-white/10 hover:border-[#E53935]/50 bg-white dark:bg-white/[0.04] flex items-center gap-3 text-left transition cursor-pointer">
-                    <div className="w-8 h-8 rounded-full bg-[#171717] dark:bg-black hover:bg-[#E53935] border border-neutral-700 flex items-center justify-center text-white shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#171717] dark:bg-black hover:bg-[#E53935] border border-[var(--border)] dark:border-neutral-700 flex items-center justify-center text-white shrink-0">
                       <Play className="w-3.5 h-3.5 text-white" />
                     </div>
                     <div>
@@ -1168,7 +1168,7 @@ export default function EducationView({ setView }: EducationViewProps) {
                     aspectRatio="16/9"
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 filter brightness-105"
                   />
-                  <span className="absolute top-3 left-3 bg-black/90 border border-white/15 text-[#D4AF37] text-[9px] font-sans font-black tracking-wider px-2.5 py-1 rounded-md uppercase z-20 shadow-sm">
+                  <span className="absolute top-3 left-3 bg-black/90 border border-[var(--border)] dark:border-white/15 text-[#D4AF37] text-[9px] font-sans font-black tracking-wider px-2.5 py-1 rounded-md uppercase z-20 shadow-sm">
                     {cat.tag}
                   </span>
                   <span className="absolute bottom-3 right-3 bg-[#E53935] text-white text-[10px] font-sans font-black px-2.5 py-1 rounded-md z-20 shadow-sm">
@@ -1508,7 +1508,7 @@ export default function EducationView({ setView }: EducationViewProps) {
             })}
           </div>
 
-          <div className="mt-16 p-8 rounded-3xl bg-gradient-to-r from-[#0A0A0A] via-[#121216] to-[#0A0A0A] text-white border border-white/10 flex flex-col md:flex-row items-center justify-between gap-6 text-left shadow-xl relative overflow-hidden">
+          <div className="mt-16 p-8 rounded-3xl bg-gradient-to-r from-[#0A0A0A] via-[#121216] to-[#0A0A0A] text-white border border-[var(--border)] dark:border-white/10 flex flex-col md:flex-row items-center justify-between gap-6 text-left shadow-xl relative overflow-hidden">
             <div className="absolute right-0 top-0 w-72 h-72 bg-[#E53935]/10 rounded-full blur-3xl pointer-events-none" />
 
             <div className="space-y-2 max-w-2xl relative z-10">
@@ -1516,10 +1516,10 @@ export default function EducationView({ setView }: EducationViewProps) {
                 <Shield className="w-4 h-4 text-emerald-400" />
                 <span>100% Biomechanically Verified</span>
               </div>
-              <h4 className="text-xl sm:text-2xl font-display font-black uppercase tracking-tight text-white">
+              <h4 className="text-xl sm:text-2xl font-display font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                 Not Sure Which Program Matches Your Goal?
               </h4>
-              <p className="text-xs sm:text-sm text-[#A3A3A3] font-sans leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-[#A3A3A3] font-sans leading-relaxed">
                 Take our AI-assisted Physique Assessment or chat with our automated Gemini coach to formulate your ideal nutrition deficit, macro ratios, and program schedule.
               </p>
             </div>
@@ -1534,7 +1534,7 @@ export default function EducationView({ setView }: EducationViewProps) {
               </button>
               <button
                 onClick={() => setView("coach")}
-                className="w-full sm:w-auto py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-mono font-bold text-xs uppercase tracking-wider transition duration-200 cursor-pointer flex items-center justify-center gap-2 border border-white/10"
+                className="w-full sm:w-auto py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-mono font-bold text-xs uppercase tracking-wider transition duration-200 cursor-pointer flex items-center justify-center gap-2 border border-[var(--border)] dark:border-white/10"
               >
                 <Sparkles className="w-4 h-4 text-[#D4AF37]" />
                 <span>Ask AI Coach</span>
@@ -2141,17 +2141,17 @@ export default function EducationView({ setView }: EducationViewProps) {
       </section>
 
       {/* 10. COMPACT APP SUPPORT SECTION */}
-      <section className="px-4 py-6 border-t border-white/10 bg-[#0A0A0E] text-neutral-300">
+      <section className="px-4 py-6 border-t border-[var(--border)] dark:border-white/10 bg-[var(--background)] dark:bg-[#0A0A0E] text-neutral-300">
         <div className="max-w-4xl mx-auto space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Logo variant="dark" size="sm" showSubtext={false} />
             <SocialLinksBar variant="dark" className="gap-1.5" />
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <button onClick={() => setView("challenges")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Challenges</button>
-            <button onClick={() => setView("library")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Library</button>
-            <button onClick={() => setView("coach")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">24/7 AI Coach</button>
-            <button onClick={() => setView("store")} className="px-3 py-2 rounded-xl bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Store</button>
+            <button onClick={() => setView("challenges")} className="px-3 py-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Challenges</button>
+            <button onClick={() => setView("library")} className="px-3 py-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Library</button>
+            <button onClick={() => setView("coach")} className="px-3 py-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">24/7 AI Coach</button>
+            <button onClick={() => setView("store")} className="px-3 py-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.05] text-left hover:text-[#E53935] cursor-pointer">Store</button>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <a href={`mailto:${BRAND_CONTACTS.email}`} className="px-3 py-1.5 rounded-lg bg-[#E53935] text-white font-bold">{BRAND_CONTACTS.email}</a>

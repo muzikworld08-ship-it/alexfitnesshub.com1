@@ -210,7 +210,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     };
   }, [user?.uid, isRemindersOpen]);
 
-  const unreadInboxCount = inboxItems.filter((item) => !item.read && !item.readAt).length;
+  const unreadInboxCount = inboxItems.filter((item) =>
+    item.readStatus ? item.readStatus !== "read" : !item.read && !item.readAt
+  ).length;
   const pendingRemindersCount =
     unreadInboxCount + reminderTasks.filter((t) => !t.done).length + (scheduledCount > 0 ? 1 : 0);
 
@@ -394,22 +396,22 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
         title={item.label}
         className={`relative min-h-[78px] p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center transition-all active:scale-[0.97] cursor-pointer border backdrop-blur-md ${
           isCurrent
-            ? "bg-[#E53935]/18 border-[#E53935] text-white shadow-[0_0_16px_rgba(229,57,53,0.28)]"
+            ? "bg-[#D50000]/10 dark:bg-[#E53935]/18 border-[#D50000] dark:border-[#E53935] text-[var(--text)] dark:text-white shadow-[0_0_16px_rgba(213,0,0,0.18)] dark:shadow-[0_0_16px_rgba(229,57,53,0.28)]"
             : item.isHighlight
-              ? "bg-white/[0.06] border-[#D4AF37]/45 hover:border-[#D4AF37] text-white"
-              : "bg-white/[0.04] hover:bg-white/[0.09] border-white/12 hover:border-[#E53935]/55 text-neutral-100"
+              ? "bg-[var(--surface-2)] dark:bg-white/[0.06] border-[#B48811]/45 dark:border-[#D4AF37]/45 hover:border-[#B48811] dark:hover:border-[#D4AF37] text-[var(--text)] dark:text-white"
+              : "bg-[var(--surface-2)] dark:bg-white/[0.04] hover:bg-neutral-200/70 dark:hover:bg-white/[0.09] border-[var(--border)] dark:border-white/12 hover:border-[#D50000]/55 dark:hover:border-[#E53935]/55 text-[var(--text)] dark:text-neutral-100"
         }`}
       >
         <span
           className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
             isCurrent || item.id === "pricing"
-              ? "bg-[#E53935] border-[#E53935] text-white"
-              : "bg-black/45 border-white/12 text-[#E53935]"
+              ? "bg-[#D50000] dark:bg-[#E53935] border-[#D50000] dark:border-[#E53935] text-white"
+              : "bg-[var(--surface)] dark:bg-black/45 border-[var(--border)] dark:border-white/12 text-[#D50000] dark:text-[#E53935]"
           }`}
         >
           <IconComp className="w-4 h-4" />
         </span>
-        <span className="text-[11px] font-bold leading-tight text-center text-white line-clamp-2 break-words">
+        <span className="text-[11px] font-bold leading-tight text-center text-[var(--text)] dark:text-white line-clamp-2 break-words">
           {tileLabel}
         </span>
       </button>
@@ -418,12 +420,19 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
 
   return (
     <>
-      {/* Unified Solid Dark Sticky Top Header (safe-area aware, zero overlaps down to 320px) */}
+      {/* iPhone top safe-area strip stays dark in both themes */}
+      {!isPublicWelcomeHeader && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 z-40 bg-[#050505] pointer-events-none"
+          style={{ height: "env(safe-area-inset-top, 0px)" }}
+        />
+      )}
       <header
         className={`fixed top-0 left-0 right-0 z-30 flex items-center w-full max-w-full transition-colors ${
           isPublicWelcomeHeader
             ? "bg-transparent border-b border-transparent text-white"
-            : "bg-[#08080B] border-b border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.55)] text-white"
+            : "bg-[var(--surface)] dark:bg-[#08080B] border-b border-[var(--border)] dark:border-white/10 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] text-[var(--text)] dark:text-white"
         }`}
         style={{
           paddingTop: "env(safe-area-inset-top, 0px)",
@@ -439,7 +448,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                 onClick={() => (onBack ? onBack() : triggerAppBack())}
                 aria-label="Go back"
                 title="Back"
-                className="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white"
+                className="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.16] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -483,7 +492,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0 ${
                       isMenuOpen
                         ? "bg-[#E53935] text-white border-[#E53935]"
-                        : "bg-white/[0.08] hover:bg-white/[0.14] text-white border-white/15"
+                        : "bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.14] text-[var(--text)] dark:text-white border-[var(--border)] dark:border-white/15"
                     }`}
                     aria-label="Open Menu"
                     title="Menu"
@@ -503,7 +512,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     onClick={() => setIsRemindersOpen(true)}
                     aria-label="Open Today's Reminders"
                     title="Notifications"
-                    className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-white/15 bg-white/[0.08] hover:bg-white/[0.14] text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
+                    className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-[var(--border)] dark:border-white/15 bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.14] text-[var(--text)] dark:text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
                   >
                     <Bell className="w-4 h-4" />
                     {pendingRemindersCount > 0 && (
@@ -548,7 +557,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0 ${
                       isMenuOpen
                         ? "bg-[#E53935] text-white border-[#E53935]"
-                        : "bg-white/[0.08] hover:bg-white/[0.14] text-white border-white/15"
+                        : "bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.14] text-[var(--text)] dark:text-white border-[var(--border)] dark:border-white/15"
                     }`}
                     aria-label={isMenuOpen ? "Close Menu" : "Open Menu"}
                     title={isMenuOpen ? "Close" : "Menu"}
@@ -620,7 +629,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                       Messages ({unreadInboxCount} unread)
                     </p>
                     {inboxItems.slice(0, 6).map((msg) => {
-                      const isUnread = !msg.read && !msg.readAt;
+                      const isUnread = msg.readStatus
+                        ? msg.readStatus !== "read"
+                        : !msg.read && !msg.readAt;
                       return (
                         <button
                           key={msg.id}
@@ -629,7 +640,14 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                             if (isUnread) {
                               setInboxItems((prev) =>
                                 prev.map((item) =>
-                                  item.id === msg.id ? { ...item, read: true, readAt: new Date().toISOString() } : item
+                                  item.id === msg.id
+                                    ? {
+                                        ...item,
+                                        readStatus: "read",
+                                        read: true,
+                                        readAt: new Date().toISOString()
+                                      }
+                                    : item
                                 )
                               );
                               void markNotificationRead(msg.id);
@@ -722,7 +740,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
         )}
       </AnimatePresence>
 
-      {/* SLIDE-OVER ATHLETE MENU (Always Dark Obsidian Atmospheric Icon Grid) */}
+      {/* SLIDE-OVER ATHLETE MENU (Theme-Adaptive Surface + Dark Obsidian Backdrop in Dark Mode) */}
       <AnimatePresence>
         {isMenuOpen && (
           <>
@@ -731,7 +749,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsMenuOpen(false)}
-              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs transition-opacity"
+              className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-xs transition-opacity"
             />
 
             <motion.div
@@ -739,13 +757,13 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm sm:max-w-md bg-[#07070A] text-white shadow-2xl border-l border-white/12 flex flex-col justify-between overflow-hidden will-change-transform"
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm sm:max-w-md bg-[var(--surface)] dark:bg-[#07070A] text-[var(--text)] dark:text-white shadow-2xl border-l border-[var(--border)] dark:border-white/12 flex flex-col justify-between overflow-hidden will-change-transform"
               style={{
                 paddingTop: "env(safe-area-inset-top, 0px)",
                 paddingBottom: "env(safe-area-inset-bottom, 0px)"
               }}
             >
-              {/* Atmospheric Blurred Gym Backdrop + Pure CSS Diagonal Red Light Streaks */}
+              {/* Atmospheric Blurred Gym Backdrop (subtle in light, vivid in dark) */}
               <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none overflow-hidden">
                 <img
                   src={OFFICIAL_GYM_BG_URL}
@@ -759,11 +777,11 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                       img.src = OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL;
                     }
                   }}
-                  className="w-full h-full object-cover object-center opacity-[0.22] blur-md scale-110"
+                  className="w-full h-full object-cover object-center opacity-[0.04] dark:opacity-[0.22] blur-md scale-110"
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-[#07070A]/88 via-[#07070A]/82 to-[#050507]/95" />
+                <div className="hidden dark:block absolute inset-0 bg-gradient-to-b from-[#07070A]/88 via-[#07070A]/82 to-[#050507]/95" />
                 <div
-                  className="absolute inset-0"
+                  className="hidden dark:block absolute inset-0"
                   style={{
                     backgroundImage:
                       "repeating-linear-gradient(135deg, rgba(229,57,53,0.11) 0px, rgba(229,57,53,0.11) 2px, transparent 2px, transparent 68px), radial-gradient(circle at 86% 10%, rgba(229,57,53,0.22), transparent 52%)"
@@ -772,12 +790,12 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               </div>
 
               {/* Drawer Top Header (Gold Logo) */}
-              <div className="relative z-10 p-4 border-b border-white/10 flex items-center justify-between bg-black/50 backdrop-blur-md">
+              <div className="relative z-10 p-4 border-b border-[var(--border)] dark:border-white/10 flex items-center justify-between bg-[var(--surface)]/92 dark:bg-black/50 backdrop-blur-md">
                 <Logo variant="gold" size="sm" showText={true} showSubtext={false} />
                 <button
                   type="button"
                   onClick={() => setIsMenuOpen(false)}
-                  className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/[0.06] border border-white/15 hover:border-[#E53935] text-neutral-300 hover:text-white transition-all cursor-pointer shadow-xs"
+                  className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/15 hover:border-[#D50000] dark:hover:border-[#E53935] text-[var(--text-muted)] dark:text-neutral-300 hover:text-[var(--text)] dark:hover:text-white transition-all cursor-pointer shadow-xs"
                   aria-label="Close Hamburger Menu"
                 >
                   <X className="w-5 h-5" />
@@ -785,9 +803,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               </div>
 
               {/* Athlete Header Card + Search Field */}
-              <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-2.5 border-b border-white/10 bg-black/35 backdrop-blur-md">
+              <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-2.5 border-b border-[var(--border)] dark:border-white/10 bg-[var(--background)]/75 dark:bg-black/35 backdrop-blur-md">
                 {user ? (
-                  <div className="p-3 bg-white/[0.06] border border-white/12 rounded-2xl flex items-center justify-between gap-2.5">
+                  <div className="p-3 bg-[var(--surface)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/12 rounded-2xl flex items-center justify-between gap-2.5">
                     <button
                       type="button"
                       onClick={() => handleCustomNav("profile")}
@@ -802,24 +820,24 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                           fetchPriority="high"
                           width={96}
                           height={96}
-                          className="w-12 h-12 rounded-full object-cover border-2 border-[#E53935] shrink-0"
+                          className="w-12 h-12 rounded-full object-cover border-2 border-[#D50000] dark:border-[#E53935] shrink-0"
                         />
                       ) : (
-                        <div className="w-12 h-12 rounded-full bg-[#E53935] text-white flex items-center justify-center font-black text-base uppercase shrink-0">
+                        <div className="w-12 h-12 rounded-full bg-[#D50000] dark:bg-[#E53935] text-white flex items-center justify-center font-black text-base uppercase shrink-0">
                           {(user.username || user.displayName || user.email || "A").replace(/^@+/, "")[0] || "A"}
                         </div>
                       )}
                       <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-white truncate">
+                        <h4 className="text-sm font-bold text-[var(--text)] dark:text-white truncate">
                           {formatAthleteHandle(user, "Athlete")}
                         </h4>
                         <div className="mt-1">
                           {hasPaidAccess(user) ? (
-                            <span className="inline-flex items-center gap-1 h-[24px] px-2.5 text-[11px] font-bold leading-none whitespace-nowrap text-[#F4D06F] bg-[#D4AF37]/15 rounded-full border border-[#D4AF37]/40">
-                              <Crown className="w-3 h-3 text-[#D4AF37]" /> Premium
+                            <span className="inline-flex items-center gap-1 h-[24px] px-2.5 text-[11px] font-bold leading-none whitespace-nowrap text-[#8A6508] dark:text-[#F4D06F] bg-[#D4AF37]/15 rounded-full border border-[#B48811]/40 dark:border-[#D4AF37]/40">
+                              <Crown className="w-3 h-3 text-[#8A6508] dark:text-[#D4AF37]" /> Premium
                             </span>
                           ) : (
-                            <span className="inline-flex items-center h-[24px] px-2.5 text-[11px] font-semibold leading-none whitespace-nowrap text-neutral-300 bg-white/[0.06] rounded-full border border-white/12">
+                            <span className="inline-flex items-center h-[24px] px-2.5 text-[11px] font-semibold leading-none whitespace-nowrap text-[var(--text-muted)] dark:text-neutral-300 bg-[var(--surface-2)] dark:bg-white/[0.06] rounded-full border border-[var(--border)] dark:border-white/12">
                               Free
                             </span>
                           )}
@@ -831,19 +849,19 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                       <button
                         type="button"
                         onClick={() => handleCustomNav("pricing")}
-                        className="shrink-0 bg-[#E53935] hover:bg-[#D50000] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                        className="shrink-0 bg-[#D50000] dark:bg-[#E53935] hover:bg-[#B71C1C] dark:hover:bg-[#D50000] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
                       >
                         Upgrade
                       </button>
                     )}
                   </div>
                 ) : (
-                  <div className="p-3 bg-white/[0.06] border border-[#E53935]/35 rounded-2xl flex items-center justify-between gap-2.5">
+                  <div className="p-3 bg-[var(--surface)] dark:bg-white/[0.06] border border-[#D50000]/35 dark:border-[#E53935]/35 rounded-2xl flex items-center justify-between gap-2.5">
                     <div className="min-w-0">
-                      <h4 className="text-xs font-black uppercase text-white">
+                      <h4 className="text-xs font-black uppercase text-[var(--text)] dark:text-white">
                         Join AlexFitnessHub
                       </h4>
-                      <p className="text-[11px] text-neutral-300 truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 truncate">
                         Sign in for guided workouts &amp; cloud sync.
                       </p>
                     </div>
@@ -863,21 +881,21 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
 
                 {/* Menu Search Bar */}
                 <div className="relative">
-                  <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
                     value={menuSearch}
                     onChange={(e) => setMenuSearch(e.target.value)}
                     placeholder="Search workouts, progress, programs, settings..."
                     aria-label="Search navigation menu"
-                    className="w-full min-h-[42px] pl-9 pr-8 py-2 rounded-xl bg-white/[0.06] border border-white/12 text-xs text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#E53935]"
+                    className="w-full min-h-[42px] pl-9 pr-8 py-2 rounded-xl bg-[var(--surface)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/12 text-xs text-[var(--text)] dark:text-white placeholder:text-[var(--text-muted)] dark:placeholder:text-neutral-400 focus:outline-none focus:border-[#D50000] dark:focus:border-[#E53935]"
                   />
                   {menuSearch && (
                     <button
                       type="button"
                       onClick={() => setMenuSearch("")}
                       aria-label="Clear menu search"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-white cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -890,7 +908,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                 {normalizedSearch ? (
                   filteredItems.length > 0 ? (
                     <div className="space-y-2.5">
-                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 px-1">
+                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 px-1">
                         {filteredItems.length} matching destinations
                       </p>
                       <div className="grid grid-cols-3 gap-2">
@@ -898,11 +916,11 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                       </div>
                     </div>
                   ) : (
-                    <div className="p-6 text-center rounded-2xl bg-white/[0.05] border border-white/10">
-                      <p className="text-xs font-bold text-white">
+                    <div className="p-6 text-center rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.05] border border-[var(--border)] dark:border-white/10">
+                      <p className="text-xs font-bold text-[var(--text)] dark:text-white">
                         No matching menu destinations
                       </p>
-                      <p className="text-[11px] text-neutral-400 mt-1">
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-1">
                         Try searching for workouts, cardio, tracker, profile, or pricing.
                       </p>
                     </div>
@@ -924,20 +942,20 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                             onClick={() => handleCustomNav(dockItem.id)}
                             className={`min-h-[72px] rounded-2xl flex flex-col items-center justify-center gap-1.5 p-2 text-center transition-all active:scale-95 cursor-pointer border ${
                               isActive
-                                ? "bg-[#E53935]/20 border-[#E53935] text-white shadow-[0_0_12px_rgba(229,57,53,0.3)]"
-                                : "bg-white/[0.06] hover:bg-white/[0.1] border-white/12 text-neutral-100"
+                                ? "bg-[#D50000]/10 dark:bg-[#E53935]/20 border-[#D50000] dark:border-[#E53935] text-[var(--text)] dark:text-white shadow-[0_0_12px_rgba(213,0,0,0.2)] dark:shadow-[0_0_12px_rgba(229,57,53,0.3)]"
+                                : "bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.1] border-[var(--border)] dark:border-white/12 text-[var(--text)] dark:text-neutral-100"
                             }`}
                           >
                             <span
                               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                                 isActive
-                                  ? "bg-[#E53935] border-[#E53935] text-white"
-                                  : "bg-black/45 border-white/12 text-[#E53935]"
+                                  ? "bg-[#D50000] dark:bg-[#E53935] border-[#D50000] dark:border-[#E53935] text-white"
+                                  : "bg-[var(--surface)] dark:bg-black/45 border-[var(--border)] dark:border-white/12 text-[#D50000] dark:text-[#E53935]"
                               }`}
                             >
                               <DockIcon className="w-4 h-4" />
                             </span>
-                            <span className="text-[11px] font-bold leading-tight whitespace-nowrap text-white">
+                            <span className="text-[11px] font-bold leading-tight whitespace-nowrap text-[var(--text)] dark:text-white">
                               {dockItem.label}
                             </span>
                           </button>
@@ -953,7 +971,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                       if (itemsInCat.length === 0) return null;
                       return (
                         <section key={category.id} className="space-y-2">
-                          <h3 className="text-[10px] font-mono font-black uppercase tracking-[0.16em] text-neutral-400 px-1">
+                          <h3 className="text-[10px] font-mono font-black uppercase tracking-[0.16em] text-[var(--text-muted)] dark:text-neutral-400 px-1">
                             {category.title}
                           </h3>
                           <div className="grid grid-cols-3 gap-2">
@@ -968,7 +986,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
 
               {/* In-App Mobile PWA Install Prompt */}
               {!isInstalled && (
-                <div className="relative z-10 px-4 py-2.5 border-t border-white/10 bg-black/55 backdrop-blur-md">
+                <div className="relative z-10 px-4 py-2.5 border-t border-[var(--border)] dark:border-white/10 bg-[var(--background)]/85 dark:bg-black/55 backdrop-blur-md">
                   <button
                     type="button"
                     onClick={() => {
@@ -980,11 +998,11 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     <div className="flex items-center gap-2.5 min-w-0">
                       <img src="/icons/icon-192.png" alt="AFH" className="w-8 h-8 rounded-lg shadow-2xs shrink-0" />
                       <div className="min-w-0">
-                        <span className="text-[11px] font-black uppercase text-white block leading-tight truncate">Install app</span>
-                        <span className="text-[10px] text-neutral-400 block leading-tight truncate">1-tap Home Screen access</span>
+                        <span className="text-[11px] font-black uppercase text-[var(--text)] dark:text-white block leading-tight truncate">Install app</span>
+                        <span className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 block leading-tight truncate">1-tap Home Screen access</span>
                       </div>
                     </div>
-                    <span className="shrink-0 min-h-[34px] px-3 rounded-lg bg-[#E53935] hover:bg-[#c62828] text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-center">
+                    <span className="shrink-0 min-h-[34px] px-3 rounded-lg bg-[#D50000] dark:bg-[#E53935] hover:bg-[#B71C1C] dark:hover:bg-[#c62828] text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-center">
                       Install
                     </span>
                   </button>
@@ -992,21 +1010,21 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               )}
 
               {/* Compact Footer: Social Handles & WhatsApp */}
-              <div className="relative z-10 px-4 py-3 border-t border-white/10 bg-black/65 backdrop-blur-md space-y-2">
+              <div className="relative z-10 px-4 py-3 border-t border-[var(--border)] dark:border-white/10 bg-[var(--surface)]/95 dark:bg-black/65 backdrop-blur-md space-y-2">
                 <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[10px] font-mono font-bold uppercase text-neutral-400 tracking-wider">
+                  <span className="text-[10px] font-mono font-bold uppercase text-[var(--text-muted)] dark:text-neutral-400 tracking-wider">
                     Follow @alexfitnesshub
                   </span>
                   <a
                     href={BRAND_CONTACTS.whatsapp.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[10px] font-mono font-bold text-emerald-400 hover:underline"
+                    className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
                   >
                     WhatsApp: {BRAND_CONTACTS.whatsapp.formatted}
                   </a>
                 </div>
-                <SocialLinksBar variant="dark" className="justify-between" />
+                <SocialLinksBar variant="auto" className="justify-between" />
               </div>
             </motion.div>
           </>
@@ -1021,24 +1039,24 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            className="fixed top-16 md:top-22 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)] bg-[#0A0A0A] text-white border border-[#E53935] rounded-2xl shadow-2xl p-4 flex items-center gap-3.5"
+            className="fixed top-16 md:top-22 left-1/2 -translate-x-1/2 z-50 max-w-md w-[calc(100%-2rem)] bg-[var(--surface)] dark:bg-[#0A0A0A] text-[var(--text)] dark:text-white border border-[#D50000] dark:border-[#E53935] rounded-2xl shadow-2xl p-4 flex items-center gap-3.5"
           >
-            <div className="p-2 rounded-xl bg-[#E53935]/20 border border-[#E53935]/40 text-red-400 shrink-0">
-              <Crown className="w-5 h-5 text-[#D4AF37]" />
+            <div className="p-2 rounded-xl bg-[#D50000]/12 dark:bg-[#E53935]/20 border border-[#D50000]/35 dark:border-[#E53935]/40 text-[#D50000] dark:text-red-400 shrink-0">
+              <Crown className="w-5 h-5 text-[#8A6508] dark:text-[#D4AF37]" />
             </div>
             <div className="min-w-0 flex-1">
-              <h5 className="text-xs font-black uppercase tracking-tight text-white flex items-center gap-1">
+              <h5 className="text-xs font-black uppercase tracking-tight text-[var(--text)] dark:text-white flex items-center gap-1">
                 <span>AlexFitnessHub Premium</span>
-                <span className="text-[9px] font-mono bg-[#E53935]/30 text-red-300 px-1.5 py-0.2 rounded border border-[#E53935]/40">VIP</span>
+                <span className="text-[9px] font-mono bg-[#D50000]/15 dark:bg-[#E53935]/30 text-[#B71C1C] dark:text-red-300 px-1.5 py-0.2 rounded border border-[#D50000]/35 dark:border-[#E53935]/40">VIP</span>
               </h5>
-              <p className="text-[11px] text-[#A3A3A3] mt-0.5 leading-snug">
+              <p className="text-[11px] text-[var(--text-muted)] dark:text-[#A3A3A3] mt-0.5 leading-snug">
                 {upgradeToast.message}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setUpgradeToast(null)}
-              className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-neutral-400 hover:text-white transition-colors shrink-0 cursor-pointer"
+              className="p-1 rounded-lg bg-[var(--surface-2)] dark:bg-white/10 hover:bg-neutral-200 dark:hover:bg-white/20 text-[var(--text-muted)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white transition-colors shrink-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

@@ -240,7 +240,7 @@ export const UniversalWorkoutTimer: React.FC = () => {
       <div className="flex-1 w-full max-w-xl mx-auto px-4 py-5 flex flex-col justify-between gap-5">
         {phase === "completed" ? (
           <div className="my-auto rounded-3xl bg-white dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] p-6 sm:p-8 text-center space-y-5 shadow-xl">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E] flex items-center justify-center">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#22C55E]/15 border border-[var(--border)] dark:border-[#22C55E]/40 text-[#22C55E] flex items-center justify-center">
               <Trophy className="w-8 h-8" />
             </div>
 
@@ -295,7 +295,7 @@ export const UniversalWorkoutTimer: React.FC = () => {
           <>
             {/* Active Exercise Header Card */}
             <div className="rounded-3xl bg-white dark:bg-[#191919] border border-[#E5E5E5] dark:border-[#2A2A2A] p-4 flex items-center gap-3.5 shadow-sm">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] shrink-0 flex items-center justify-center">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[var(--surface)] dark:bg-[#151515] border border-[#E5E5E5] dark:border-[#2A2A2A] shrink-0 flex items-center justify-center">
                 {currentExercise?.mediaUrl || currentExercise?.gifUrl ? (
                   <UnifiedExerciseMedia
                     exerciseId={currentExercise.id}

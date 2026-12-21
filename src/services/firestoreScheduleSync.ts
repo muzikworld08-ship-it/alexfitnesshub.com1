@@ -130,6 +130,8 @@ export interface CompletedExerciseDoc {
   id?: string;
   userId: string;
   programId: string;
+  levelId?: "beginner" | "intermediate" | "advanced";
+  entryId?: string;
   dateKey: string;
   dayNumber: number;
   exerciseId: string;
@@ -473,7 +475,9 @@ export async function recordMemberExerciseCompletion(
   }
 
   const progKey = sanitizeFirestoreIdSegment(record.programId);
-  const completionId = makeExerciseCompletionDocId(progKey, record.dateKey, record.exerciseId);
+  const completionId = record.levelId
+    ? `${progKey}_${record.levelId}_${Math.max(1, Math.floor(Number(record.dayNumber) || 1))}_${sanitizeFirestoreIdSegment(record.entryId || record.exerciseId)}`
+    : makeExerciseCompletionDocId(progKey, record.dateKey, record.exerciseId);
   const retryKey = `completedEx:${verifiedUid}:${completionId}`;
 
   return trackedWrite(retryKey, async () => {
@@ -482,6 +486,8 @@ export async function recordMemberExerciseCompletion(
       ...record,
       userId: verifiedUid,
       programId: progKey,
+      ...(record.levelId ? { levelId: record.levelId } : {}),
+      ...(record.entryId ? { entryId: String(record.entryId) } : {}),
       exerciseId: String(record.exerciseId),
       exerciseName: String(record.exerciseName || "Exercise").slice(0, 120),
       completedAtIso: record.completedAtIso || new Date().toISOString()

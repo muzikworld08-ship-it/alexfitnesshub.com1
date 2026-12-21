@@ -31,6 +31,7 @@ import { resolveAthleteTier } from "../utils/athleteContext";
 import { getDeletedExerciseIds, subscribeDeletedExerciseIds } from "../utils/deletedExercisesStore";
 import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveUserTimeZone } from "../utils/timezone";
+import { subscribeProgramLevelDays, makeLevelDrillCompletionKey } from "../services/challengeLevelStorage";
 
 export interface UseUniversalProgramScheduleOptions {
   programId: string;
@@ -79,6 +80,7 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
   const [scheduleLoading, setScheduleLoading] = useState<boolean>(false);
   const [savingPreferences, setSavingPreferences] = useState<boolean>(false);
   const [verifiedAuthUid, setVerifiedAuthUid] = useState<string | null>(() => getVerifiedFirebaseUid());
+  const [levelStorageTick, setLevelStorageTick] = useState<number>(0);
 
   useEffect(() => {
     return subscribeAuthUid((uid) => {
@@ -188,6 +190,15 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     return getTierKey(resolveAthleteTier(user));
   }, [options.tier, user]);
 
+  // Real-time subscription strictly to the user's current level in challenge_programs/{programId}/levels/{levelId}
+  useEffect(() => {
+    if (!firestoreProgramKey || !verifiedAuthUid) return;
+    const unsub = subscribeProgramLevelDays(firestoreProgramKey, effectiveTier, () => {
+      setLevelStorageTick((n) => n + 1);
+    });
+    return () => unsub();
+  }, [firestoreProgramKey, effectiveTier, verifiedAuthUid]);
+
   const effectiveTrack = useMemo(() => {
     if (options.track) return options.track;
     if (canonicalId === "home_180_women" || canonicalId === "women_confidence") return "women";
@@ -229,7 +240,8 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     memberState.weeklySchedule,
     memberState.enrollment,
     deletedExerciseIds,
-    options.allowFallbackDynamicExercises
+    options.allowFallbackDynamicExercises,
+    levelStorageTick
   ]);
 
   const todayRoutineDoc: MemberDailyRoutineDoc | null = useMemo(() => {
@@ -241,9 +253,11 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
   const completedExerciseIdSet = useMemo(() => {
     const ids = new Set<string>();
     for (const rec of completedExercisesList) {
-      if (rec.dateKey === resolvedSchedule.dateKey && rec.exerciseId) {
-        ids.add(String(rec.exerciseId));
-      }
+      if (rec.dateKey !== resolvedSchedule.dateKey) continue;
+      // Separate progress per level: ignore completions explicitly belonging to a different level
+      if (rec.levelId && rec.levelId !== effectiveTier) continue;
+      if (rec.entryId) ids.add(String(rec.entryId));
+      if (rec.exerciseId) ids.add(String(rec.exerciseId));
     }
     if (Array.isArray(todayRoutineDoc?.completedExerciseIds)) {
       for (const id of todayRoutineDoc.completedExerciseIds) {
@@ -251,7 +265,7 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
       }
     }
     return ids;
-  }, [completedExercisesList, resolvedSchedule.dateKey, todayRoutineDoc]);
+  }, [completedExercisesList, resolvedSchedule.dateKey, todayRoutineDoc, effectiveTier]);
 
   const saveWeeklySchedulePreferences = useCallback(
     async (input: SaveWeeklyPreferencesInput): Promise<{ ok: boolean; error?: string }> => {
@@ -363,10 +377,11 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     [user?.uid, firestoreProgramKey, resolvedSchedule, completedExerciseIdSet, effectiveTimeZone]
   );
 
-  // Explicit per-exercise completion action — NEVER invoke on mount
+  // Explicit per-exercise completion action — scoped by {programId}_{levelId}_{day}_{entryId}
   const recordCompletedExercise = useCallback(
     async (ex: {
       id: string;
+      entryId?: string;
       name: string;
       setsCompleted?: number;
       repsCompleted?: string;
@@ -375,19 +390,24 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     }) => {
       const authUid = getVerifiedFirebaseUid(user?.uid);
       if (!authUid || !ex?.id) return { ok: false, pendingSync: false, error: "Not authenticated" };
+      const targetDay = ex.dayNumber || resolvedSchedule.dayNumber;
+      const resolvedEntryId = ex.entryId || ex.id;
+      const completionKey = makeLevelDrillCompletionKey(firestoreProgramKey, effectiveTier, targetDay, resolvedEntryId);
       return recordMemberExerciseCompletion(authUid, {
         programId: firestoreProgramKey,
+        levelId: effectiveTier,
+        entryId: resolvedEntryId,
         dateKey: resolvedSchedule.dateKey,
-        dayNumber: ex.dayNumber || resolvedSchedule.dayNumber,
+        dayNumber: targetDay,
         exerciseId: ex.id,
         exerciseName: ex.name,
         setsCompleted: ex.setsCompleted,
         repsCompleted: ex.repsCompleted,
         durationSeconds: ex.durationSeconds,
         completedAtIso: new Date().toISOString()
-      });
+      }).then((res) => ({ ...res, completionKey }));
     },
-    [user?.uid, firestoreProgramKey, resolvedSchedule.dateKey, resolvedSchedule.dayNumber]
+    [user?.uid, firestoreProgramKey, effectiveTier, resolvedSchedule.dateKey, resolvedSchedule.dayNumber]
   );
 
   return {

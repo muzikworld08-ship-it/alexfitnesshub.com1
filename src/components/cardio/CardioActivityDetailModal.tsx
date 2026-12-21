@@ -423,7 +423,7 @@ export default function CardioActivityDetailModal({
                     key={url}
                     src={url}
                     alt={`Activity snapshot ${idx + 1}`}
-                    className="w-full h-44 object-cover rounded-2xl border border-[#303030]"
+                    className="w-full h-44 object-cover rounded-2xl border border-[var(--border)] dark:border-[#303030]"
                   />
                 ))}
               </div>

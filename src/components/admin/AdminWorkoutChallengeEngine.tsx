@@ -50,6 +50,27 @@ import {
   VALID_ACTIVITY_TYPES
 } from "../../services/firestoreScheduleSync";
 import { CORE_PROGRAM_CATALOG } from "../../services/universalSchedulingEngine";
+import {
+  ALL_DRILL_LEVELS,
+  LEVEL_TITLES,
+  cloneDeep,
+  copyDayBetweenLevels,
+  copyWholeLevel,
+  generateEntryId,
+  getCachedLevelDay,
+  getCachedLevelSummary,
+  hasLevelStorageDocs,
+  loadAllLevelsForProgram,
+  makeLevelDayId,
+  migrateLegacyProgramDrillStorage,
+  saveLevelDayToFirestore,
+  subscribeLevelStorageCache,
+  toChallengeExerciseItem,
+  toLevelDrillEntry,
+  type DrillLevelId,
+  type LevelDayDoc,
+  type MigrationReport
+} from "../../services/challengeLevelStorage";
 
 interface CardioProtocolState {
   isCardio: boolean;
@@ -252,6 +273,29 @@ export default function AdminWorkoutChallengeEngine() {
     });
     return () => unsub();
   }, []);
+
+  // Separate per-level drill storage state
+  const [levelStorageTick, setLevelStorageTick] = useState<number>(0);
+  const [isMigratingLevels, setIsMigratingLevels] = useState<boolean>(false);
+  const [migrationReport, setMigrationReport] = useState<MigrationReport | null>(null);
+  const [copyModalOpen, setCopyModalOpen] = useState<boolean>(false);
+  const [copySourceLevel, setCopySourceLevel] = useState<DrillLevelId>("beginner");
+  const [copyScope, setCopyScope] = useState<"day" | "level">("day");
+  const [isCopyingLevel, setIsCopyingLevel] = useState<boolean>(false);
+
+  useEffect(() => {
+    return subscribeLevelStorageCache(() => setLevelStorageTick((n) => n + 1));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadAllLevelsForProgram(selectedProgramId).then(() => {
+      if (active) setLevelStorageTick((n) => n + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedProgramId]);
 
   // Drag and Drop State
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -525,125 +569,100 @@ export default function AdminWorkoutChallengeEngine() {
     return resolveProgramDayOverride(progOverrides, effectiveDayNumber);
   }, [serverOverrides, selectedProgramId, effectiveDayNumber, effectiveTrack]);
 
-  // Tier counts per difficulty level (Beginner, Intermediate, Advanced only)
-  const tierCounts = useMemo(() => {
+  // Per-level day & drill counts from separate level storage (fallback to legacy ONLY if level has no docs yet)
+  const levelSummaries = useMemo(() => {
     const override = currentDayOverride;
-    const base = baseDayPlan.exercises || [];
-    const fallbackCount = (override && Array.isArray(override.exercises))
-      ? override.exercises.length
-      : base.length;
-
-    const getTierCount = (tier: "beginner" | "intermediate" | "advanced") => {
-      if (tier === "advanced") {
-        if (override?.levels && "advanced" in override.levels && Array.isArray(override.levels.advanced)) {
-          return override.levels.advanced.length;
-        }
-        if (override && "advancedExercises" in override && Array.isArray(override.advancedExercises)) {
-          return override.advancedExercises.length;
-        }
-        return 0;
+    const buildSummary = (tier: DrillLevelId) => {
+      const stored = getCachedLevelSummary(selectedProgramId, tier);
+      const dayDoc = getCachedLevelDay(selectedProgramId, tier, effectiveDayNumber);
+      if (stored.hasDocs) {
+        return {
+          hasDocs: true,
+          dayCount: stored.dayCount,
+          drillCount: dayDoc ? (dayDoc.exercises?.length || 0) : 0,
+          totalDrills: stored.drillCount
+        };
       }
-      if (tier === "intermediate") {
-        const hasCustomInterLevels =
-          override?.levels &&
-          "intermediate" in override.levels &&
-          Array.isArray(override.levels.intermediate) &&
-          (override.levels.intermediate.length > 0 || override.intermediateExplicitlyCleared === true);
-        if (hasCustomInterLevels) return override.levels.intermediate.length;
-
-        const hasCustomInterArray =
-          override &&
-          "intermediateExercises" in override &&
-          Array.isArray(override.intermediateExercises) &&
-          (override.intermediateExercises.length > 0 || override.intermediateExplicitlyCleared === true);
-        if (hasCustomInterArray) return override.intermediateExercises.length;
-
-        if (override?.levels && "beginner" in override.levels && Array.isArray(override.levels.beginner)) {
-          return override.levels.beginner.length;
-        }
-        return fallbackCount;
-      }
+      // Strictly isolated legacy count — NEVER fall back across levels
+      let legacyCount = 0;
       if (override?.levels && tier in override.levels && Array.isArray(override.levels[tier])) {
-        return override.levels[tier].length;
+        legacyCount = override.levels[tier].length;
+      } else {
+        const tierExKey = `${tier}Exercises` as "beginnerExercises" | "intermediateExercises" | "advancedExercises";
+        if (override && tierExKey in override && Array.isArray(override[tierExKey])) {
+          legacyCount = override[tierExKey].length;
+        } else if (tier === "beginner" && override && Array.isArray(override.exercises)) {
+          legacyCount = override.exercises.length;
+        } else if (tier === "beginner") {
+          legacyCount = (baseDayPlan.exercises || []).length;
+        }
       }
-      const tierExKey = `${tier}Exercises` as "beginnerExercises" | "intermediateExercises";
-      if (override && tierExKey in override && Array.isArray(override[tierExKey])) {
-        return override[tierExKey].length;
-      }
-      return fallbackCount;
+      const progOverrides = resolveProgramOverridesObject(serverOverrides, selectedProgramId, effectiveTrack, effectiveDayNumber) || {};
+      const legacyDayKeys = Object.keys(progOverrides).filter((k) => {
+        const d = progOverrides[k];
+        if (!d || typeof d !== "object") return false;
+        if (d.levels && Array.isArray(d.levels[tier])) return true;
+        if (Array.isArray(d[`${tier}Exercises`])) return true;
+        return tier === "beginner" && Array.isArray(d.exercises);
+      });
+      return {
+        hasDocs: false,
+        dayCount: legacyDayKeys.length,
+        drillCount: legacyCount,
+        totalDrills: legacyCount
+      };
     };
 
     return {
-      beginner: getTierCount("beginner"),
-      intermediate: getTierCount("intermediate"),
-      advanced: getTierCount("advanced")
+      beginner: buildSummary("beginner"),
+      intermediate: buildSummary("intermediate"),
+      advanced: buildSummary("advanced")
     };
-  }, [currentDayOverride, baseDayPlan]);
+  }, [selectedProgramId, effectiveDayNumber, currentDayOverride, baseDayPlan, serverOverrides, effectiveTrack, levelStorageTick]);
+
+  // Tier counts per difficulty level (Beginner, Intermediate, Advanced only — strictly isolated)
+  const tierCounts = useMemo(() => ({
+    beginner: levelSummaries.beginner.drillCount,
+    intermediate: levelSummaries.intermediate.drillCount,
+    advanced: levelSummaries.advanced.drillCount
+  }), [levelSummaries]);
 
   // Is the currently selected tier customized with its own distinct routine
   const isTierCustomized = useMemo(() => {
+    if (levelSummaries[selectedDifficultyLevel].hasDocs) return true;
     if (!currentDayOverride) return false;
     const lvl = currentDayOverride.levels?.[selectedDifficultyLevel];
     const tierExKey = `${selectedDifficultyLevel}Exercises` as "beginnerExercises" | "intermediateExercises" | "advancedExercises";
-    if (selectedDifficultyLevel === "advanced") {
-      return Array.isArray(lvl) || Array.isArray(currentDayOverride[tierExKey]);
-    }
-    if (selectedDifficultyLevel === "intermediate") {
-      return (
-        (Array.isArray(lvl) && (lvl.length > 0 || currentDayOverride.intermediateExplicitlyCleared === true)) ||
-        (Array.isArray(currentDayOverride[tierExKey]) && (currentDayOverride[tierExKey].length > 0 || currentDayOverride.intermediateExplicitlyCleared === true))
+    return Array.isArray(lvl) || Array.isArray(currentDayOverride[tierExKey]);
+  }, [currentDayOverride, selectedDifficultyLevel, levelSummaries]);
+
+  // Active exercises list for currently selected tier (strictly isolated — zero cross-level leakage)
+  const activeExercises = useMemo(() => {
+    const storedDayDoc = getCachedLevelDay(selectedProgramId, selectedDifficultyLevel, effectiveDayNumber);
+    if (storedDayDoc) {
+      return (storedDayDoc.exercises || []).map((entry) =>
+        toChallengeExerciseItem(entry, selectedProgramId, selectedDifficultyLevel, effectiveDayNumber)
       );
     }
-    return Array.isArray(lvl) || (Array.isArray(currentDayOverride[tierExKey]) && currentDayOverride[tierExKey].length > 0);
-  }, [currentDayOverride, selectedDifficultyLevel]);
 
-  // Active exercises list for currently selected tier
-  const activeExercises = useMemo(() => {
     let rawList: ChallengeExerciseItem[] = [];
 
     const getTierList = (tier: "beginner" | "intermediate" | "advanced") => {
-      if (tier === "advanced") {
-        if (currentDayOverride?.levels && "advanced" in currentDayOverride.levels && Array.isArray(currentDayOverride.levels.advanced)) {
-          return currentDayOverride.levels.advanced;
-        }
-        if (currentDayOverride && "advancedExercises" in currentDayOverride && Array.isArray(currentDayOverride.advancedExercises)) {
-          return currentDayOverride.advancedExercises;
-        }
-        return [];
+      if (currentDayOverride?.levels && tier in currentDayOverride.levels && Array.isArray(currentDayOverride.levels[tier])) {
+        return cloneDeep(currentDayOverride.levels[tier]);
       }
-      if (tier === "intermediate") {
-        const hasCustomInterLevels =
-          currentDayOverride?.levels &&
-          "intermediate" in currentDayOverride.levels &&
-          Array.isArray(currentDayOverride.levels.intermediate) &&
-          (currentDayOverride.levels.intermediate.length > 0 || currentDayOverride.intermediateExplicitlyCleared === true);
-        if (hasCustomInterLevels) return currentDayOverride.levels.intermediate;
-
-        const hasCustomInterArray =
-          currentDayOverride &&
-          "intermediateExercises" in currentDayOverride &&
-          Array.isArray(currentDayOverride.intermediateExercises) &&
-          (currentDayOverride.intermediateExercises.length > 0 || currentDayOverride.intermediateExplicitlyCleared === true);
-        if (hasCustomInterArray) return currentDayOverride.intermediateExercises;
-
-        if (currentDayOverride?.levels && "beginner" in currentDayOverride.levels && Array.isArray(currentDayOverride.levels.beginner) && currentDayOverride.levels.beginner.length > 0) {
-          return currentDayOverride.levels.beginner;
-        }
-        if (currentDayOverride && "beginnerExercises" in currentDayOverride && Array.isArray(currentDayOverride.beginnerExercises) && currentDayOverride.beginnerExercises.length > 0) {
-          return currentDayOverride.beginnerExercises;
-        }
-      } else {
-        if (currentDayOverride?.levels && tier in currentDayOverride.levels && Array.isArray(currentDayOverride.levels[tier])) {
-          return currentDayOverride.levels[tier];
-        }
-        const tierExKey = `${tier}Exercises` as "beginnerExercises" | "intermediateExercises";
-        if (currentDayOverride && tierExKey in currentDayOverride && Array.isArray(currentDayOverride[tierExKey])) {
-          return currentDayOverride[tierExKey];
-        }
+      const tierExKey = `${tier}Exercises` as "beginnerExercises" | "intermediateExercises" | "advancedExercises";
+      if (currentDayOverride && tierExKey in currentDayOverride && Array.isArray(currentDayOverride[tierExKey])) {
+        return cloneDeep(currentDayOverride[tierExKey]);
       }
-      return (currentDayOverride && Array.isArray(currentDayOverride.exercises))
-        ? currentDayOverride.exercises
-        : (baseDayPlan.exercises || []);
+      // ONLY beginner falls back to legacy top-level exercises/base plan; Intermediate & Advanced NEVER inherit Beginner!
+      if (tier === "beginner") {
+        if (currentDayOverride && Array.isArray(currentDayOverride.exercises)) {
+          return cloneDeep(currentDayOverride.exercises);
+        }
+        return cloneDeep(baseDayPlan.exercises || []);
+      }
+      return [];
     };
 
     const selectedTierList = getTierList(selectedDifficultyLevel);
@@ -688,7 +707,7 @@ export default function AdminWorkoutChallengeEngine() {
     }
 
     return deduplicated;
-  }, [currentDayOverride, baseDayPlan, selectedDifficultyLevel, libraryExercises]);
+  }, [selectedProgramId, effectiveDayNumber, currentDayOverride, baseDayPlan, selectedDifficultyLevel, libraryExercises, levelStorageTick]);
 
   // Sync state whenever selected day, cycle, or override changes
   useEffect(() => {
@@ -784,22 +803,14 @@ export default function AdminWorkoutChallengeEngine() {
       if (Array.isArray(d.exercises)) d.exercises = cleanDrillList(d.exercises);
       if (Array.isArray(d.beginnerExercises)) d.beginnerExercises = cleanDrillList(d.beginnerExercises);
       if (Array.isArray(d.intermediateExercises)) {
-        if (d.intermediateExercises.length === 0 && d.intermediateExplicitlyCleared !== true) {
-          delete d.intermediateExercises;
-        } else {
-          d.intermediateExercises = cleanDrillList(d.intermediateExercises);
-        }
+        d.intermediateExercises = cleanDrillList(d.intermediateExercises);
       }
       if (Array.isArray(d.advancedExercises)) d.advancedExercises = cleanDrillList(d.advancedExercises);
       if (d.levels && typeof d.levels === "object") {
         const levels = { ...d.levels };
         if (Array.isArray(levels.beginner)) levels.beginner = cleanDrillList(levels.beginner);
         if (Array.isArray(levels.intermediate)) {
-          if (levels.intermediate.length === 0 && d.intermediateExplicitlyCleared !== true) {
-            delete levels.intermediate;
-          } else {
-            levels.intermediate = cleanDrillList(levels.intermediate);
-          }
+          levels.intermediate = cleanDrillList(levels.intermediate);
         }
         if (Array.isArray(levels.advanced)) levels.advanced = cleanDrillList(levels.advanced);
         d.levels = levels;
@@ -887,17 +898,47 @@ export default function AdminWorkoutChallengeEngine() {
         ? sanitizedExercises
         : (nextLevels.beginner || sanitizedExercises));
 
-    // Preserve empty intermediate array only if intermediate was explicitly cleared; otherwise remove stale empty placeholder
+    // Never delete levels.intermediate when empty — each level keeps its own explicit array
     const intermediateExplicitlyCleared = targetTier === "intermediate"
       ? sanitizedExercises.length === 0
-      : (Boolean(existingDayData.intermediateExplicitlyCleared) && (!Array.isArray(nextLevels.intermediate) || nextLevels.intermediate.length === 0));
+      : Boolean(existingDayData.intermediateExplicitlyCleared);
 
-    if (!intermediateExplicitlyCleared && Array.isArray(nextLevels.intermediate)) {
-      const hasCustomInter = nextLevels.intermediate.some((d: any) => d && d.addedByAdmin === true);
-      if (!hasCustomInter && targetTier !== "intermediate") {
-        delete nextLevels.intermediate;
-      }
-    }
+    // Dual-write directly to the new separate per-level storage: challenge_programs/{programId}/levels/{levelId}/days/{dayId}
+    const isCycleForLevel = viewMode === "cycle" || applyToAllCycleWeeks;
+    const levelDayId = makeLevelDayId(effectiveDayNumber, isCycleForLevel);
+    const levelEntries = sanitizedExercises.map((ex, idx) => toLevelDrillEntry(ex, targetTier, idx, false));
+    const levelDayDoc: LevelDayDoc = {
+      day: isCycleForLevel ? (((effectiveDayNumber - 1) % 7) + 1) : effectiveDayNumber,
+      dayId: levelDayId,
+      title: splitTitle,
+      focus: splitCategory,
+      category: splitCategory,
+      targetMuscles: splitMuscles.split(",").map((m) => m.trim()).filter(Boolean),
+      activityType: dayActivityType,
+      isRestDay: dayActivityType === "REST",
+      isCardioOnly: cardioState.isCardio,
+      cardioDistance: cardioState.distance,
+      cardioType: cardioState.type,
+      cardioGuidelines: cardioState.guidelines,
+      estimatedDuration: cardioState.durationMinutes,
+      exercises: levelEntries,
+      cardio: {
+        enabled: dayCardio.enabled,
+        sport: dayCardio.sport,
+        targetMinutes: Math.max(1, Number(dayCardio.targetMinutes) || 20),
+        ...(dayCardio.targetDistanceKm && Number(dayCardio.targetDistanceKm) > 0
+          ? { targetDistanceKm: Number(dayCardio.targetDistanceKm) }
+          : {}),
+        notes: dayCardio.notes.trim()
+      },
+      updatedAt: nowIso,
+      updatedBy: user?.email || "admin",
+      ...(isCycleForLevel ? { cycleDay: ((effectiveDayNumber - 1) % 7) + 1 } : { isOneOff: true })
+    };
+    saveLevelDayToFirestore(selectedProgramId, targetTier, levelDayDoc, {
+      durationDays: currentProgramMeta.totalDays || 90,
+      updatedBy: user?.email || "admin"
+    }).catch((err) => console.warn("[AdminWorkoutChallengeEngine] Level storage write notice:", err));
 
     const updatedDayData: any = {
       ...existingDayData,
@@ -1303,8 +1344,11 @@ export default function AdminWorkoutChallengeEngine() {
     }
 
     const nowIso = new Date().toISOString();
+    const newEntryId = generateEntryId();
     const finalEx: ChallengeExerciseItem = {
       ...newEx,
+      id: newEntryId,
+      entryId: newEntryId,
       exerciseId: targetLibraryId,
       name,
       exerciseName: name,
@@ -1448,20 +1492,25 @@ export default function AdminWorkoutChallengeEngine() {
     setIsDeleting(true);
 
     try {
+      const targetEntryId = (target as any).entryId;
       const targetId = target.id;
       const targetExId = target.exerciseId;
       const targetName = (target.exerciseName || target.name || "").toLowerCase().trim();
       const targetNameClean = targetName.replace(/[^a-z0-9]/g, "");
 
+      // Target entryId first so only THIS specific entry in THIS level+day is removed
       const filterOutTarget = (list: ChallengeExerciseItem[]) => {
         if (!Array.isArray(list)) return [];
+        if (targetEntryId && list.some((ex: any) => ex && ex.entryId === targetEntryId)) {
+          return list.filter((ex: any) => ex && ex.entryId !== targetEntryId);
+        }
         return list.filter((ex: ChallengeExerciseItem) => {
           if (!ex) return false;
-          if (targetId && (ex.id === targetId || (ex as any).exerciseId === targetId)) return false;
-          if (targetExId && (ex.id === targetExId || (ex as any).exerciseId === targetExId)) return false;
+          if (targetId && ex.id === targetId) return false;
+          if (targetExId && ex.id === targetExId && (ex as any).exerciseId === targetExId) return false;
           const n = (ex.exerciseName || (ex as any).name || "").toLowerCase().trim();
-          if (targetName && n === targetName) return false;
-          if (targetNameClean && n.replace(/[^a-z0-9]/g, "") === targetNameClean) return false;
+          if (!targetId && targetName && n === targetName) return false;
+          if (!targetId && targetNameClean && n.replace(/[^a-z0-9]/g, "") === targetNameClean) return false;
           return true;
         });
       };
@@ -1469,7 +1518,7 @@ export default function AdminWorkoutChallengeEngine() {
       const updated = filterOutTarget(activeExercises);
 
       // Update ONLY the currently active tier so other tiers stay completely untouched
-      const existingLevels = currentDayOverride?.levels || {};
+      const existingLevels = cloneDeep(currentDayOverride?.levels || {});
       const nextLevels: Record<string, ChallengeExerciseItem[]> = {
         ...existingLevels,
         [selectedDifficultyLevel]: updated
@@ -1713,27 +1762,116 @@ export default function AdminWorkoutChallengeEngine() {
     }
   };
 
-  // Copy drills from another tier into the currently active tier
+  // Copy drills from another tier into the currently active tier (always deep copy + new entryId UUIDs)
   const handleCopyTier = (fromTier: "beginner" | "intermediate" | "advanced") => {
-    const sourceList = (currentDayOverride?.levels?.[fromTier] && Array.isArray(currentDayOverride.levels[fromTier]) && currentDayOverride.levels[fromTier].length > 0)
-      ? currentDayOverride.levels[fromTier]
+    const storedFrom = getCachedLevelDay(selectedProgramId, fromTier, effectiveDayNumber);
+    const sourceList = storedFrom
+      ? (storedFrom.exercises || []).map((e) => toChallengeExerciseItem(e, selectedProgramId, fromTier, effectiveDayNumber))
+      : (currentDayOverride?.levels?.[fromTier] && Array.isArray(currentDayOverride.levels[fromTier]) && currentDayOverride.levels[fromTier].length > 0)
+      ? cloneDeep(currentDayOverride.levels[fromTier])
       : (currentDayOverride?.[`${fromTier}Exercises`] && Array.isArray(currentDayOverride[`${fromTier}Exercises`]) && currentDayOverride[`${fromTier}Exercises`].length > 0)
-      ? currentDayOverride[`${fromTier}Exercises`]
-      : activeExercises;
+      ? cloneDeep(currentDayOverride[`${fromTier}Exercises`])
+      : [];
 
     const formattedTarget = selectedDifficultyLevel.charAt(0).toUpperCase() + selectedDifficultyLevel.slice(1);
-    const copied: ChallengeExerciseItem[] = sourceList.map(ex => ({
-      ...ex,
-      id: `ex_${selectedProgramId}_${selectedDifficultyLevel}_d${effectiveDayNumber}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      difficulty: formattedTarget as any,
-      sets: selectedDifficultyLevel === "beginner" ? 3 : (selectedDifficultyLevel === "advanced" ? 4 : 3),
-      reps: selectedDifficultyLevel === "beginner" ? "10-12 reps" : (selectedDifficultyLevel === "advanced" ? "6-8 heavy reps" : "8-10 reps"),
-      restTime: selectedDifficultyLevel === "beginner" ? "60s" : (selectedDifficultyLevel === "advanced" ? "90s" : "45s")
-    }));
+    const copied: ChallengeExerciseItem[] = sourceList.map((ex: any) => {
+      const freshEntryId = generateEntryId();
+      return {
+        ...cloneDeep(ex),
+        id: freshEntryId,
+        entryId: freshEntryId,
+        difficulty: formattedTarget as any,
+        sets: selectedDifficultyLevel === "beginner" ? 3 : (selectedDifficultyLevel === "advanced" ? 4 : 3),
+        reps: selectedDifficultyLevel === "beginner" ? "10-12 reps" : (selectedDifficultyLevel === "advanced" ? "6-8 heavy reps" : "8-10 reps"),
+        restTime: selectedDifficultyLevel === "beginner" ? "60s" : (selectedDifficultyLevel === "advanced" ? "90s" : "45s")
+      };
+    });
 
     handleReorderExercises(copied, selectedDifficultyLevel);
     setSaveSuccessMsg(`Copied ${copied.length} drills from ${fromTier.toUpperCase()} into ${formattedTarget} routine!`);
     setTimeout(() => setSaveSuccessMsg(null), 3000);
+  };
+
+  // Explicit idempotent migration: copies legacy program_schedules into challenge_programs/{programId}/levels/{levelId}/days/{dayId}
+  const handleMigrateDrillStorage = async () => {
+    setIsMigratingLevels(true);
+    setSaveErrorMsg(null);
+    try {
+      const durationMap: Record<string, number> = {};
+      for (const opt of programOptions) {
+        const meta = (CHALLENGE_PROGRAMS_METADATA as any)[opt.id];
+        durationMap[opt.id] = meta?.totalDays || 90;
+      }
+      const report = await migrateLegacyProgramDrillStorage(user?.email || "admin", durationMap);
+      setMigrationReport(report);
+      if (report.errors.length > 0) {
+        setSaveErrorMsg(`Migration finished with ${report.errors.length} warning(s). Check report below.`);
+      } else {
+        setSaveSuccessMsg(
+          `Migrated drill storage: ${report.programs} programs, ${report.levels} levels, ${report.days} days, ${report.drillsCopied} drills copied (${report.skippedExisting} already migrated).`
+        );
+        setTimeout(() => setSaveSuccessMsg(null), 6000);
+      }
+    } catch (err: any) {
+      setSaveErrorMsg(`Migration failed: ${err?.message || "Unknown error"}`);
+    } finally {
+      setIsMigratingLevels(false);
+    }
+  };
+
+  // Explicit "Copy from another level" handler (day or whole level)
+  const handleConfirmCopyFromLevel = async () => {
+    if (copySourceLevel === selectedDifficultyLevel) return;
+    setIsCopyingLevel(true);
+    setSaveErrorMsg(null);
+    try {
+      if (copyScope === "day") {
+        const srcDoc = getCachedLevelDay(selectedProgramId, copySourceLevel, effectiveDayNumber);
+        if (srcDoc) {
+          const isCycleForLevel = viewMode === "cycle" || applyToAllCycleWeeks;
+          const dayId = makeLevelDayId(effectiveDayNumber, isCycleForLevel);
+          const res = await copyDayBetweenLevels({
+            programId: selectedProgramId,
+            fromLevel: copySourceLevel,
+            toLevel: selectedDifficultyLevel,
+            dayNumber: effectiveDayNumber,
+            dayId,
+            sourceDayDoc: srcDoc,
+            durationDays: currentProgramMeta.totalDays || 90,
+            updatedBy: user?.email || "admin"
+          });
+          if (res.ok) {
+            setSaveSuccessMsg(
+              `Copied Day ${effectiveDayNumber} (${res.copiedDoc.exercises.length} drills) from ${LEVEL_TITLES[copySourceLevel]} to ${LEVEL_TITLES[selectedDifficultyLevel]}.`
+            );
+          } else {
+            setSaveErrorMsg(res.error || "Could not copy day between levels.");
+          }
+        } else {
+          handleCopyTier(copySourceLevel);
+        }
+      } else {
+        const res = await copyWholeLevel({
+          programId: selectedProgramId,
+          fromLevel: copySourceLevel,
+          toLevel: selectedDifficultyLevel,
+          durationDays: currentProgramMeta.totalDays || 90,
+          updatedBy: user?.email || "admin"
+        });
+        if (res.ok) {
+          setSaveSuccessMsg(
+            `Copied entire ${LEVEL_TITLES[copySourceLevel]} level (${res.daysCopied} days, ${res.drillsCopied} drills) into ${LEVEL_TITLES[selectedDifficultyLevel]}.`
+          );
+        } else {
+          setSaveErrorMsg(res.error || "Could not copy whole level.");
+        }
+      }
+      setCopyModalOpen(false);
+    } catch (err: any) {
+      setSaveErrorMsg(err?.message || "Failed copying from another level.");
+    } finally {
+      setIsCopyingLevel(false);
+    }
   };
 
   // Start a fresh blank routine for the active tier
@@ -2292,6 +2430,17 @@ export default function AdminWorkoutChallengeEngine() {
           <div className="flex items-center gap-3 shrink-0 flex-wrap">
             <button
               type="button"
+              onClick={handleMigrateDrillStorage}
+              disabled={isMigratingLevels || isResettingAllPrograms}
+              className="min-h-[40px] px-4 py-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-300 dark:border-emerald-500/50 text-xs font-bold text-emerald-800 dark:text-emerald-200 transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              title="Idempotently copy existing drill data into separate per-level Firestore storage (keeps old data untouched)"
+            >
+              <Layers className={`w-4 h-4 text-emerald-600 dark:text-emerald-400 ${isMigratingLevels ? "animate-pulse" : ""}`} />
+              <span>{isMigratingLevels ? "Migrating..." : "Migrate drill storage"}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleNormalizeCycles}
               disabled={isNormalizingCycles || isResettingAllPrograms || isPurging}
               className="min-h-[40px] px-4 py-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200 dark:border-indigo-500/50 text-xs font-bold text-indigo-700 dark:text-indigo-200 hover:text-indigo-900 dark:hover:text-white transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
@@ -2407,6 +2556,24 @@ export default function AdminWorkoutChallengeEngine() {
           <div className="mt-4 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center gap-2.5 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{saveSuccessMsg}</span>
+          </div>
+        )}
+        {migrationReport && (
+          <div className="mt-3 p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-900 border border-emerald-300 dark:border-emerald-500/40 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-[#171717] dark:text-neutral-100">
+              Migration report: <span className="text-emerald-700 dark:text-emerald-400">{migrationReport.programs}</span> programs,{" "}
+              <span className="text-emerald-700 dark:text-emerald-400">{migrationReport.levels}</span> levels,{" "}
+              <span className="text-emerald-700 dark:text-emerald-400">{migrationReport.days}</span> days,{" "}
+              <span className="text-emerald-700 dark:text-emerald-400">{migrationReport.drillsCopied}</span> drills copied{" "}
+              ({migrationReport.skippedExisting} already migrated)
+            </div>
+            <button
+              type="button"
+              onClick={() => setMigrationReport(null)}
+              className="text-[11px] font-bold px-2.5 py-1 rounded bg-white dark:bg-neutral-800 border border-[#D4D4D4] dark:border-neutral-700 cursor-pointer"
+            >
+              Close
+            </button>
           </div>
         )}
       </div>
@@ -2990,8 +3157,9 @@ export default function AdminWorkoutChallengeEngine() {
                 </div>
                 <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">Form, Joint Prep & Toning</div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shrink-0">
-                {tierCounts.beginner} drills
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shrink-0 text-right leading-tight">
+                <div>{tierCounts.beginner} drills</div>
+                <div className="text-[9px] opacity-80">{levelSummaries.beginner.dayCount} days</div>
               </span>
             </button>
 
@@ -3011,8 +3179,9 @@ export default function AdminWorkoutChallengeEngine() {
                 </div>
                 <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">Progressive Hypertrophy</div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 shrink-0">
-                {tierCounts.intermediate} drills
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 shrink-0 text-right leading-tight">
+                <div>{tierCounts.intermediate} drills</div>
+                <div className="text-[9px] opacity-80">{levelSummaries.intermediate.dayCount} days</div>
               </span>
             </button>
 
@@ -3032,8 +3201,9 @@ export default function AdminWorkoutChallengeEngine() {
                 </div>
                 <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate mt-0.5">High Volume & Compounds</div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 shrink-0">
-                {tierCounts.advanced} drills
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-[#F7F7F7] dark:bg-neutral-950 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 shrink-0 text-right leading-tight">
+                <div>{tierCounts.advanced} drills</div>
+                <div className="text-[9px] opacity-80">{levelSummaries.advanced.dayCount} days</div>
               </span>
             </button>
           </div>
@@ -3114,6 +3284,19 @@ export default function AdminWorkoutChallengeEngine() {
                   <span>Clear Routine</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  const other = ALL_DRILL_LEVELS.find((l) => l !== selectedDifficultyLevel) || "beginner";
+                  setCopySourceLevel(other);
+                  setCopyScope("day");
+                  setCopyModalOpen(true);
+                }}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Copy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>Copy from another level</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(true)}
@@ -3448,6 +3631,77 @@ export default function AdminWorkoutChallengeEngine() {
         }}
         onCancel={() => setTargetToDelete(null)}
       />
+
+      {/* 4. Copy From Another Level Confirm Modal */}
+      {copyModalOpen && (
+        <div className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl text-[#171717] dark:text-neutral-100">
+            <h3 className="text-lg font-black">
+              Copy into {LEVEL_TITLES[selectedDifficultyLevel]}
+            </h3>
+            <p className="text-xs text-neutral-600 dark:text-neutral-400">
+              Creates a completely independent deep copy with new entry IDs. Future edits or deletes will stay isolated per level.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold block mb-1">Source Level</label>
+                <select
+                  value={copySourceLevel}
+                  onChange={(e) => setCopySourceLevel(e.target.value as DrillLevelId)}
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-neutral-950 border border-[#D4D4D4] dark:border-neutral-800 text-sm font-bold"
+                >
+                  {ALL_DRILL_LEVELS.filter((l) => l !== selectedDifficultyLevel).map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {LEVEL_TITLES[lvl]} ({levelSummaries[lvl].dayCount} days, {levelSummaries[lvl].drillCount} drills today)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCopyScope("day")}
+                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
+                    copyScope === "day"
+                      ? "bg-red-600 border-red-600 text-white"
+                      : "bg-[#F7F7F7] dark:bg-neutral-950 border-[#D4D4D4] dark:border-neutral-800"
+                  }`}
+                >
+                  This Day Only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCopyScope("level")}
+                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
+                    copyScope === "level"
+                      ? "bg-red-600 border-red-600 text-white"
+                      : "bg-[#F7F7F7] dark:bg-neutral-950 border-[#D4D4D4] dark:border-neutral-800"
+                  }`}
+                >
+                  Whole Level
+                </button>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCopyModalOpen(false)}
+                className="min-h-[40px] px-4 rounded-xl bg-[#F0F0F2] dark:bg-neutral-800 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isCopyingLevel}
+                onClick={handleConfirmCopyFromLevel}
+                className="min-h-[40px] px-5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+              >
+                {isCopyingLevel ? "Copying..." : "Confirm Copy"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -188,7 +188,7 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
     return (
       <nav
         aria-label="Public Bottom Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 bg-[#08080B] border-t border-white/10 shadow-[0_-6px_24px_rgba(0,0,0,0.6)]"
+        className="fixed inset-x-0 bottom-0 z-30 bg-[var(--surface)] dark:bg-[#08080B] border-t border-[var(--border)] dark:border-white/10 shadow-[0_-4px_18px_rgba(0,0,0,0.08)] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)]"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div className="max-w-lg mx-auto h-[var(--nav-h,60px)] px-1 grid grid-cols-5 items-center">
@@ -213,14 +213,14 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
                 )}
                 <IconComp
                   className={`w-[20px] h-[20px] transition-colors ${
-                    isActive ? "text-[#E53935]" : "text-neutral-400"
+                    isActive ? "text-[#D50000] dark:text-[#E53935]" : "text-[var(--text-muted)] dark:text-neutral-400"
                   }`}
                 />
                 <span
                   className={`text-[10px] leading-none tracking-tight whitespace-nowrap ${
                     isActive
-                      ? "font-bold text-[#E53935]"
-                      : "font-medium text-neutral-400"
+                      ? "font-bold text-[#D50000] dark:text-[#E53935]"
+                      : "font-medium text-[var(--text-muted)] dark:text-neutral-400"
                   }`}
                 >
                   {tab.label}
@@ -264,19 +264,19 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
   const getLabelCls = (id: string) =>
     `text-[10px] leading-none tracking-[-0.02em] whitespace-nowrap ${
       activeTabId === id
-        ? "font-bold text-[#E53935]"
-        : "font-medium text-neutral-400"
+        ? "font-bold text-[#D50000] dark:text-[#E53935]"
+        : "font-medium text-[var(--text-muted)] dark:text-neutral-400"
     }`;
 
   const getIconCls = (id: string) =>
     `w-[18px] h-[18px] shrink-0 transition-colors ${
-      activeTabId === id ? "text-[#E53935]" : "text-neutral-400"
+      activeTabId === id ? "text-[#D50000] dark:text-[#E53935]" : "text-[var(--text-muted)] dark:text-neutral-400"
     }`;
 
   return (
     <nav
       aria-label="Primary Bottom Navigation"
-      className="fixed inset-x-0 bottom-0 z-30 bg-[#08080B] border-t border-white/10 shadow-[0_-6px_24px_rgba(0,0,0,0.6)]"
+      className="fixed inset-x-0 bottom-0 z-30 bg-[var(--surface)] dark:bg-[#08080B] border-t border-[var(--border)] dark:border-white/10 shadow-[0_-4px_18px_rgba(0,0,0,0.08)] dark:shadow-[0_-6px_24px_rgba(0,0,0,0.6)]"
       style={{
         paddingBottom: "env(safe-area-inset-bottom, 0px)"
       }}

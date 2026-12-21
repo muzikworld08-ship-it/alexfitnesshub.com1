@@ -12,9 +12,18 @@ export interface NotificationRoutesDeps {
   isServerAdminEmail: (email?: string | null) => boolean;
 }
 
+type NotificationCategory =
+  | "workout"
+  | "hydration"
+  | "nutrition"
+  | "motivation"
+  | "progress"
+  | "cardio"
+  | "announcements";
+
 interface MessageTemplate {
   id: string;
-  category: "workout" | "hydration" | "nutrition" | "announcements";
+  category: NotificationCategory;
   title: string;
   body: string;
   url: string;
@@ -22,49 +31,75 @@ interface MessageTemplate {
 }
 
 const DEFAULT_TEMPLATES: MessageTemplate[] = [
-  // Workout (8+ templates — free-safe defaults; premium templates explicitly marked)
-  { id: "w1", category: "workout", title: "Ready for today?", body: "Your next session is waiting. Even 20 focused minutes builds momentum.", url: "/free-workout", premiumOnly: false },
-  { id: "w2", category: "workout", title: "Stay consistent today", body: "Show up for today's workout and keep your streak moving forward.", url: "/free-workout", premiumOnly: false },
-  { id: "w3", category: "workout", title: "Move your body", body: "Short sessions add up fast. Open today's training when you're ready.", url: "/cardio", premiumOnly: false },
-  { id: "w4", category: "workout", title: "Time to train", body: "Start with a quick warm-up and focus on clean reps today.", url: "/free-workout", premiumOnly: false },
-  { id: "w5", category: "workout", title: "Cardio check-in", body: "A brisk walk, run, or ride today keeps your energy high.", url: "/cardio", premiumOnly: false },
-  { id: "w6", category: "workout", title: "Your session is ready", body: "Keep the habit simple: press Start and finish one round at a time.", url: "/free-workout", premiumOnly: false },
-  { id: "w7", category: "workout", title: "Build today's win", body: "Consistency beats perfection. Log one workout or cardio session today.", url: "/progress-tracker", premiumOnly: false },
-  { id: "w8", category: "workout", title: "Fresh start today", body: "No pressure to be perfect — just get today's movement in.", url: "/free-workout", premiumOnly: false },
-  { id: "wp1", category: "workout", title: "Today's plan is ready", body: "Open your active challenge and complete today's scheduled drills.", url: "/daily-plan", premiumOnly: true },
-  { id: "wp2", category: "workout", title: "Challenge check-in", body: "Keep your program moving — today's drills are queued for you.", url: "/challenges", premiumOnly: true },
+  // Workout (free-safe defaults; premium templates explicitly marked)
+  { id: "w1", category: "workout", title: "Ready for today, {{name}}?", body: "Your next session is waiting. Even 20 focused minutes builds momentum.", url: "/free-workout", premiumOnly: false },
+  { id: "w2", category: "workout", title: "Stay consistent today, {{name}}", body: "Show up for today's workout and keep your streak moving forward.", url: "/free-workout", premiumOnly: false },
+  { id: "w3", category: "workout", title: "Time to train, {{name}}", body: "Start with a quick warm-up and focus on clean reps today.", url: "/free-workout", premiumOnly: false },
+  { id: "w4", category: "workout", title: "Your session is ready", body: "Keep the habit simple: press Start and finish one round at a time.", url: "/free-workout", premiumOnly: false },
+  { id: "w5", category: "workout", title: "Build today's win, {{name}}", body: "Consistency beats perfection. Complete today's workout session.", url: "/free-workout", premiumOnly: false },
+  { id: "wp1", category: "workout", title: "Today's plan is ready, {{name}}", body: "Open your active challenge and complete today's scheduled drills.", url: "/daily-plan", premiumOnly: true },
+  { id: "wp2", category: "workout", title: "Challenge check-in, {{name}}", body: "Keep your program moving — today's drills are queued for you.", url: "/challenges", premiumOnly: true },
 
-  // Hydration (8 templates)
-  { id: "h1", category: "hydration", title: "Water check", body: "Grab a full glass of water right now to stay sharp and hydrated.", url: "/progress-tracker" },
+  // Nutrition (premium check-in priority #2)
+  { id: "np1", category: "nutrition", title: "Nutrition check-in, {{name}}", body: "Log your meals and stay mindful of your sugar and protein targets today.", url: "/nutrition", premiumOnly: true },
+  { id: "np2", category: "nutrition", title: "Fuel your day, {{name}}", body: "Check your calorie and macro targets inside your Nutrition Hub.", url: "/nutrition", premiumOnly: true },
+  { id: "n1", category: "nutrition", title: "Simple meal tip, {{name}}", body: "Pair lean protein with vegetables or fruit for steady energy.", url: "/progress-tracker", premiumOnly: false },
+  { id: "n2", category: "nutrition", title: "Watch added sugar", body: "Swap one sugary drink for water or unsweetened tea today.", url: "/progress-tracker", premiumOnly: false },
+
+  // Cardio (only sent when admin assigned cardio for today)
+  { id: "c1", category: "cardio", title: "Assigned cardio today, {{name}}", body: "You have a cardio session assigned for today. Open Cardio Center to track it.", url: "/cardio", premiumOnly: false },
+  { id: "c2", category: "cardio", title: "Ready for your cardio, {{name}}?", body: "Your coach-assigned cardio session is waiting in the Cardio Center.", url: "/cardio", premiumOnly: false },
+
+  // Hydration
+  { id: "h1", category: "hydration", title: "Water check, {{name}}", body: "Grab a full glass of water right now to stay sharp and hydrated.", url: "/progress-tracker" },
   { id: "h2", category: "hydration", title: "Hydration reminder", body: "Sip water before your next meal or workout session.", url: "/progress-tracker" },
   { id: "h3", category: "hydration", title: "Top up your bottle", body: "Staying hydrated helps energy, focus, and recovery all day.", url: "/progress-tracker" },
-  { id: "h4", category: "hydration", title: "Quick water break", body: "Pause for 30 seconds and drink a glass of water.", url: "/progress-tracker" },
-  { id: "h5", category: "hydration", title: "Stay refreshed", body: "Small sips throughout the day beat chugging at night.", url: "/progress-tracker" },
-  { id: "h6", category: "hydration", title: "Recovery starts with water", body: "Keep water nearby while you train and recover today.", url: "/progress-tracker" },
-  { id: "h7", category: "hydration", title: "Energy boost tip", body: "Feeling sluggish? Drink a cool glass of water first.", url: "/progress-tracker" },
-  { id: "h8", category: "hydration", title: "Daily hydration goal", body: "A steady water habit supports every workout you do.", url: "/progress-tracker" },
+  { id: "h4", category: "hydration", title: "Quick water break, {{name}}", body: "Pause for 30 seconds and drink a cool glass of water.", url: "/progress-tracker" },
 
-  // Nutrition (8 templates — generic reminders free-safe, Nutrition Hub links premiumOnly)
-  { id: "n1", category: "nutrition", title: "Fuel your day", body: "Aim for protein and whole foods at your next meal.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n2", category: "nutrition", title: "Simple meal tip", body: "Pair lean protein with vegetables or fruit for steady energy.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n3", category: "nutrition", title: "Mindful eating", body: "Slow down at meals and notice when you feel comfortably full.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n4", category: "nutrition", title: "Watch added sugar", body: "Swap one sugary drink for water or unsweetened tea today.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n5", category: "nutrition", title: "Smart snack idea", body: "Fruit, nuts, yogurt, or boiled eggs keep cravings calm.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n6", category: "nutrition", title: "Balance your plate", body: "Fill half your plate with veggies and include quality protein.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n7", category: "nutrition", title: "Prep ahead", body: "Keeping whole-food options ready makes healthy choices easy.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n8", category: "nutrition", title: "Steady fuel", body: "Consistent balanced meals support recovery after training.", url: "/progress-tracker", premiumOnly: false },
-  { id: "np1", category: "nutrition", title: "Log today's meals", body: "Track your food and sugar intake in your Nutrition Hub.", url: "/nutrition", premiumOnly: true },
+  // Motivation
+  { id: "m1", category: "motivation", title: "Keep going strong, {{name}}", body: "Consistency is built one ordinary day at a time. You've got this.", url: "/home" },
+  { id: "m2", category: "motivation", title: "Small wins count, {{name}}", body: "Showing up today keeps your future self proud.", url: "/home" },
+  { id: "m3", category: "motivation", title: "Stay focused today", body: "Progress comes from steady habits, not perfect days.", url: "/home" },
+  { id: "m4", category: "motivation", title: "One step closer, {{name}}", body: "Every focused session moves you closer to your goal.", url: "/home" },
 
-  // Announcements fallback (8 templates)
-  { id: "a1", category: "announcements", title: "Keep going strong", body: "Every logged session moves you closer to your goal.", url: "/home" },
-  { id: "a2", category: "announcements", title: "Small wins count", body: "Track your progress and celebrate showing up today.", url: "/progress-tracker" },
-  { id: "a3", category: "announcements", title: "Community momentum", body: "Stay consistent with your weekly fitness routine.", url: "/home" },
-  { id: "a4", category: "announcements", title: "Check your progress", body: "Review your recent cardio and workout stats anytime.", url: "/progress-tracker" },
-  { id: "a5", category: "announcements", title: "Stay ready", body: "Consistency is built one ordinary day at a time.", url: "/home" },
-  { id: "a6", category: "announcements", title: "Track a cardio session", body: "Log an outdoor run, walk, ride, or indoor session today.", url: "/cardio" },
-  { id: "a7", category: "announcements", title: "Stronger every week", body: "Keep focusing on good form, water, and solid sleep.", url: "/home" },
-  { id: "a8", category: "announcements", title: "AlexFitnessHub tip", body: "Keep your phone screen on while tracking outdoor GPS cardio.", url: "/cardio" }
+  // Progress
+  { id: "p1", category: "progress", title: "Check your progress, {{name}}", body: "Log your latest weight or review your weekly workout streak.", url: "/progress-tracker" },
+  { id: "p2", category: "progress", title: "Track today's win", body: "Take 30 seconds to update your progress tracker.", url: "/progress-tracker" },
+  { id: "p3", category: "progress", title: "See how far you've come", body: "Your recent workouts and logs are ready to review.", url: "/progress-tracker" },
+
+  // Announcements fallback
+  { id: "a1", category: "announcements", title: "AlexFitnessHub update", body: "Stay consistent with your weekly fitness routine.", url: "/home" }
 ];
+
+function formatFirstName(userData: Record<string, any> | undefined): string {
+  const raw = String(userData?.displayName || userData?.firstName || userData?.username || "")
+    .replace(/^@+/, "")
+    .trim();
+  if (!raw) return "Athlete";
+  return raw.split(/\s+/)[0].slice(0, 24);
+}
+
+function interpolateName(text: string, firstName: string): string {
+  return text.replace(/\{\{\s*name\s*\}\}/gi, firstName);
+}
+
+function hasAdminAssignedCardioToday(
+  userData: Record<string, any> | undefined,
+  dateKey: string
+): boolean {
+  if (!userData) return false;
+  const assignedDate = String(
+    userData.assignedCardioDate || userData.cardioAssignedDate || ""
+  ).trim();
+  if (assignedDate === dateKey) return true;
+  if (userData.cardioAssignedToday === true) return true;
+  if (Array.isArray(userData.assignedCardioDates) && userData.assignedCardioDates.includes(dateKey)) {
+    return true;
+  }
+  return false;
+}
+
+const selfTestCooldown = new Map<string, number>();
 
 interface AdminSdkContext {
   app: AdminApp;
@@ -338,137 +373,180 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
       }));
       const pool = customTemplates.length > 0 ? customTemplates : DEFAULT_TEMPLATES;
 
-      // Process paginated enabled user settings
-      let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
-      const pageSize = 200;
-
-      while (true) {
-        let q: FirebaseFirestore.Query = ctx.db
-          .collection("user_notification_settings")
-          .where("enabled", "==", true)
-          .orderBy("__name__")
-          .limit(pageSize);
-        if (lastDoc) q = q.startAfter(lastDoc);
-
-        const snap = await q.get();
-        if (snap.empty) break;
-
-        for (const docSnap of snap.docs) {
-          usersScanned++;
-          const settings = docSnap.data() || {};
-          const uid = settings.userId || docSnap.id;
-          const tz = typeof settings.timezone === "string" && settings.timezone ? settings.timezone : "UTC";
-          const clock = getLocalClock(now, tz);
-
-          if (!isInWindow15(clock.minutes, settings.preferredTime || "07:30")) {
-            skippedCount++;
-            continue;
+      // Collect enabled settings docs across both pushEnabled and legacy enabled fields
+      const seenUserIds = new Set<string>();
+      const settingsDocs: Array<{ id: string; data: Record<string, any> }> = [];
+      for (const field of ["pushEnabled", "enabled"] as const) {
+        let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+        const pageSize = 200;
+        while (true) {
+          let q: FirebaseFirestore.Query = ctx.db
+            .collection("user_notification_settings")
+            .where(field, "==", true)
+            .orderBy("__name__")
+            .limit(pageSize);
+          if (lastDoc) q = q.startAfter(lastDoc);
+          const snap = await q.get();
+          if (snap.empty) break;
+          for (const d of snap.docs) {
+            const data = d.data() || {};
+            const uid = String(data.userId || d.id);
+            if (!seenUserIds.has(uid)) {
+              seenUserIds.add(uid);
+              settingsDocs.push({ id: d.id, data });
+            }
           }
-          if (isInQuietHours(clock.minutes, settings.quietHoursStart, settings.quietHoursEnd)) {
-            skippedCount++;
-            continue;
-          }
+          lastDoc = snap.docs[snap.docs.length - 1];
+          if (snap.size < pageSize) break;
+        }
+      }
 
-          // Idempotent daily lock so retries never duplicate messages
-          const lockRef = ctx.db.collection("notification_history").doc(`daily_${uid}_${clock.dateKey}`);
-          try {
-            await lockRef.create({
-              userId: uid,
-              type: "daily",
-              dateKey: clock.dateKey,
-              status: "processing",
-              read: false,
-              createdAt: FieldValue.serverTimestamp()
-            });
-          } catch {
-            // Already sent or processing today
-            skippedCount++;
-            continue;
-          }
+      for (const docSnap of settingsDocs) {
+        usersScanned++;
+        const settings = docSnap.data || {};
+        const uid = String(settings.userId || docSnap.id);
+        const tz = typeof settings.timezone === "string" && settings.timezone ? settings.timezone : "UTC";
+        const clock = getLocalClock(now, tz);
 
-          const userDoc = await ctx.db.collection("users").doc(uid).get().catch(() => null);
-          const isPaid = userHasPaidAccess(userDoc?.data(), deps.isServerAdminEmail);
-
-          // Skip workout reminder if today's workout is already done
-          const progressSnap = await ctx.db
-            .collection("workout_progress")
-            .doc(`${uid}_${clock.dateKey}`)
-            .get()
-            .catch(() => null);
-          const workoutDoneToday = Boolean(
-            progressSnap?.exists && (progressSnap.data()?.setsCompleted || 0) > 0
-          );
-
-          const cats = settings.categories || {};
-          const allowedCats: Array<MessageTemplate["category"]> = [];
-          if (cats.workout !== false && !workoutDoneToday) allowedCats.push("workout");
-          if (cats.hydration !== false) allowedCats.push("hydration");
-          if (cats.nutrition !== false) allowedCats.push("nutrition");
-          if (cats.announcements !== false) allowedCats.push("announcements");
-
-          if (allowedCats.length === 0) {
-            await lockRef.delete().catch(() => {});
-            skippedCount++;
-            continue;
-          }
-
-          const chosenCat = allowedCats[clock.dayOfYear % allowedCats.length];
-          const candidates = pool.filter(
-            (t) => t.category === chosenCat && (isPaid || !t.premiumOnly)
-          );
-          const tpl = candidates.length > 0
-            ? candidates[clock.dayOfYear % candidates.length]
-            : DEFAULT_TEMPLATES.find((t) => t.category === "hydration")!;
-
-          const tokenSnap = await ctx.db
-            .collection("user_device_tokens")
-            .where("userId", "==", uid)
-            .where("active", "==", true)
-            .limit(20)
-            .get();
-
-          const tokens = tokenSnap.docs
-            .map((t) => ({ id: t.id, token: String(t.data()?.token || "") }))
-            .filter((t) => t.token.length >= 10);
-
-          if (tokens.length === 0) {
-            await lockRef.set({
-              title: tpl.title,
-              body: tpl.body,
-              category: chosenCat,
-              url: tpl.url,
-              status: "no_tokens",
-              delivered: 0,
-              failed: 0
-            }, { merge: true });
-            skippedCount++;
-            continue;
-          }
-
-          const result = await sendMulticastAndCleanup(ctx, uid, tokens, {
-            title: tpl.title,
-            body: tpl.body,
-            url: tpl.url,
-            category: chosenCat,
-            tag: `daily-${clock.dateKey}`
-          });
-
-          await lockRef.set({
-            title: tpl.title,
-            body: tpl.body,
-            category: chosenCat,
-            url: tpl.url,
-            status: result.delivered > 0 ? "delivered" : "failed",
-            delivered: result.delivered,
-            failed: result.failed
-          }, { merge: true });
-
-          sentCount += result.delivered;
-          failedCount += result.failed;
+        if (!isInWindow15(clock.minutes, settings.preferredTime || "08:00")) {
+          skippedCount++;
+          continue;
+        }
+        const qStart = settings.quietHours?.start || settings.quietHoursStart;
+        const qEnd = settings.quietHours?.end || settings.quietHoursEnd;
+        if (isInQuietHours(clock.minutes, qStart, qEnd)) {
+          skippedCount++;
+          continue;
         }
 
-        lastDoc = snap.docs[snap.docs.length - 1];
-        if (snap.size < pageSize) break;
+        // Idempotent daily lock so retries never duplicate messages
+        const lockRef = ctx.db.collection("notification_history").doc(`daily_${uid}_${clock.dateKey}`);
+        try {
+          await lockRef.create({
+            userId: uid,
+            type: "daily",
+            dateKey: clock.dateKey,
+            status: "processing",
+            readStatus: "unread",
+            read: false,
+            createdAt: FieldValue.serverTimestamp()
+          });
+        } catch {
+          skippedCount++;
+          continue;
+        }
+
+        const userDoc = await ctx.db.collection("users").doc(uid).get().catch(() => null);
+        const userData = userDoc?.data();
+        const isPaid = userHasPaidAccess(userData, deps.isServerAdminEmail);
+        const firstName = formatFirstName(userData);
+
+        const progressSnap = await ctx.db
+          .collection("workout_progress")
+          .doc(`${uid}_${clock.dateKey}`)
+          .get()
+          .catch(() => null);
+        const workoutDoneToday = Boolean(
+          progressSnap?.exists && (progressSnap.data()?.setsCompleted || 0) > 0
+        );
+        const assignedCardioToday = hasAdminAssignedCardioToday(userData, clock.dateKey);
+
+        const cats = settings.categories || {};
+
+        // Strict priority order:
+        // 1) unfinished workout today
+        // 2) premium nutrition check-in
+        // 3) cardio only if admin-assigned today
+        // 4) rotating motivation / hydration / progress
+        let chosenCat: NotificationCategory | null = null;
+        if (cats.workout !== false && !workoutDoneToday) {
+          chosenCat = "workout";
+        } else if (cats.nutrition !== false && isPaid) {
+          chosenCat = "nutrition";
+        } else if (cats.cardio !== false && assignedCardioToday) {
+          chosenCat = "cardio";
+        } else {
+          const rotation: NotificationCategory[] = [];
+          if (cats.motivation !== false) rotation.push("motivation");
+          if (cats.hydration !== false) rotation.push("hydration");
+          if (cats.progress !== false) rotation.push("progress");
+          if (rotation.length > 0) {
+            chosenCat = rotation[clock.dayOfYear % rotation.length];
+          }
+        }
+
+        if (!chosenCat) {
+          await lockRef.delete().catch(() => {});
+          skippedCount++;
+          continue;
+        }
+
+        const candidates = pool.filter(
+          (t) => t.category === chosenCat && (isPaid || !t.premiumOnly)
+        );
+        const rawTpl = candidates.length > 0
+          ? candidates[clock.dayOfYear % candidates.length]
+          : DEFAULT_TEMPLATES.find((t) => t.category === chosenCat) ||
+            DEFAULT_TEMPLATES.find((t) => t.category === "hydration")!;
+
+        const finalTitle = interpolateName(rawTpl.title, firstName);
+        const finalBody = interpolateName(rawTpl.body, firstName);
+
+        // Fetch active tokens across both isActive and legacy active fields
+        const tokenMap = new Map<string, string>();
+        for (const activeField of ["isActive", "active"] as const) {
+          const tSnap = await ctx.db
+            .collection("user_device_tokens")
+            .where("userId", "==", uid)
+            .where(activeField, "==", true)
+            .limit(20)
+            .get()
+            .catch(() => null);
+          tSnap?.docs.forEach((t) => {
+            const tok = String(t.data()?.token || "");
+            if (tok.length >= 10) tokenMap.set(t.id, tok);
+          });
+        }
+        const tokens = Array.from(tokenMap.entries()).map(([id, token]) => ({ id, token }));
+
+        if (tokens.length === 0) {
+          await lockRef.set({
+            title: finalTitle,
+            body: finalBody,
+            category: chosenCat,
+            url: rawTpl.url,
+            status: "no_tokens",
+            readStatus: "unread",
+            read: false,
+            delivered: 0,
+            failed: 0
+          }, { merge: true });
+          skippedCount++;
+          continue;
+        }
+
+        const result = await sendMulticastAndCleanup(ctx, uid, tokens, {
+          title: finalTitle,
+          body: finalBody,
+          url: rawTpl.url,
+          category: chosenCat,
+          tag: `daily-${clock.dateKey}`
+        });
+
+        await lockRef.set({
+          title: finalTitle,
+          body: finalBody,
+          category: chosenCat,
+          url: rawTpl.url,
+          status: result.delivered > 0 ? "delivered" : "failed",
+          readStatus: "unread",
+          read: false,
+          delivered: result.delivered,
+          failed: result.failed
+        }, { merge: true });
+
+        sentCount += result.delivered;
+        failedCount += result.failed;
       }
 
       // Process due scheduled announcements
@@ -521,6 +599,7 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
             status: r.delivered > 0 ? "delivered" : "failed",
             delivered: r.delivered,
             failed: r.failed,
+            readStatus: "unread",
             read: false,
             createdAt: FieldValue.serverTimestamp()
           }, { merge: true });
@@ -546,6 +625,96 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
     } catch (err: any) {
       console.error("[Cron Notifications Error]", err);
       return res.status(500).json({ ok: false, error: err?.message || "Cron execution failed" });
+    }
+  });
+
+  // Signed-in user: Send a test push to own registered devices (30s cooldown)
+  app.post("/api/notifications/test-self", async (req: Request, res: Response) => {
+    const authHeader = String(req.headers.authorization || "");
+    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    let decoded: { uid: string; email?: string } | null = null;
+    if (bearer) {
+      decoded = await deps.verifyFirebaseIdToken(bearer).catch(() => null);
+      if (!decoded) {
+        const ctx0 = getAdminSdk();
+        if (ctx0) {
+          try {
+            const verified = await getAdminAuth(ctx0.app).verifyIdToken(bearer);
+            decoded = { uid: verified.uid, email: verified.email };
+          } catch {}
+        }
+      }
+    }
+    if (!decoded?.uid) {
+      return res.status(401).json({ ok: false, error: "Sign in to send a test notification." });
+    }
+
+    const lastAt = selfTestCooldown.get(decoded.uid) || 0;
+    if (Date.now() - lastAt < 15_000) {
+      return res.status(429).json({ ok: false, error: "Please wait a few seconds before sending another test." });
+    }
+
+    const ctx = getAdminSdk();
+    if (!ctx) {
+      return res.status(503).json({
+        ok: false,
+        error: adminInitError || "Push test server is not configured yet (FIREBASE_SERVICE_ACCOUNT_JSON missing)."
+      });
+    }
+
+    try {
+      const tokenMap = new Map<string, string>();
+      for (const field of ["isActive", "active"] as const) {
+        const snap = await ctx.db
+          .collection("user_device_tokens")
+          .where("userId", "==", decoded.uid)
+          .where(field, "==", true)
+          .limit(20)
+          .get()
+          .catch(() => null);
+        snap?.docs.forEach((d) => {
+          const tok = String(d.data()?.token || "");
+          if (tok.length >= 10) tokenMap.set(d.id, tok);
+        });
+      }
+      const tokens = Array.from(tokenMap.entries()).map(([id, token]) => ({ id, token }));
+      if (tokens.length === 0) {
+        return res.status(400).json({
+          ok: false,
+          error: "No active push device registered yet. Tap 'Turn On Push' above first."
+        });
+      }
+
+      selfTestCooldown.set(decoded.uid, Date.now());
+      const userSnap = await ctx.db.collection("users").doc(decoded.uid).get().catch(() => null);
+      const firstName = formatFirstName(userSnap?.data());
+
+      const result = await sendMulticastAndCleanup(ctx, decoded.uid, tokens, {
+        title: `Hey ${firstName}, push is live!`,
+        body: "Your daily AlexFitnessHub reminders will arrive right here.",
+        url: "/settings",
+        category: "announcements",
+        tag: "afh-test"
+      });
+
+      await ctx.db.collection("notification_history").add({
+        userId: decoded.uid,
+        type: "test",
+        title: `Hey ${firstName}, push is live!`,
+        body: "Your daily AlexFitnessHub reminders will arrive right here.",
+        url: "/settings",
+        category: "announcements",
+        status: result.delivered > 0 ? "delivered" : "failed",
+        delivered: result.delivered,
+        failed: result.failed,
+        readStatus: "unread",
+        read: false,
+        createdAt: FieldValue.serverTimestamp()
+      });
+
+      return res.json({ ok: true, ...result });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Test send failed" });
     }
   });
 
@@ -608,6 +777,7 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         status: result.delivered > 0 ? "delivered" : "failed",
         delivered: result.delivered,
         failed: result.failed,
+        readStatus: "unread",
         read: false,
         createdAt: FieldValue.serverTimestamp()
       });
@@ -630,11 +800,19 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
     const title = String(req.body?.title || "").trim().slice(0, 100);
     const body = String(req.body?.body || "").trim().slice(0, 280);
     const url = String(req.body?.url || "/home").trim().slice(0, 200);
-    const audience = ["all", "free", "premium"].includes(req.body?.audience) ? req.body.audience : "all";
+    const audience = ["all", "free", "premium", "selected"].includes(req.body?.audience)
+      ? req.body.audience
+      : "all";
+    const targetUserIds: string[] = Array.isArray(req.body?.targetUserIds)
+      ? req.body.targetUserIds.map((id: unknown) => String(id || "").trim()).filter(Boolean).slice(0, 200)
+      : [];
     const scheduledFor = req.body?.scheduledFor ? String(req.body.scheduledFor).trim() : "";
 
     if (!title || !body) {
       return res.status(400).json({ ok: false, error: "Title and message body are required." });
+    }
+    if (audience === "selected" && targetUserIds.length === 0) {
+      return res.status(400).json({ ok: false, error: "Provide at least one user ID for selected audience." });
     }
 
     try {
@@ -643,6 +821,7 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         body,
         url,
         audience,
+        targetUserIds: audience === "selected" ? targetUserIds : [],
         createdBy: admin.uid,
         status: scheduledFor ? "scheduled" : "sending",
         scheduledFor: scheduledFor || null,
@@ -655,26 +834,32 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         return res.json({ ok: true, id: annRef.id, status: "scheduled" });
       }
 
-      const tokenSnap = await ctx.db
-        .collection("user_device_tokens")
-        .where("active", "==", true)
-        .limit(500)
-        .get();
-
       const byUser = new Map<string, Array<{ id: string; token: string }>>();
-      tokenSnap.docs.forEach((d) => {
-        const data = d.data() || {};
-        const uid = String(data.userId || "");
-        const token = String(data.token || "");
-        if (!uid || token.length < 10) return;
-        if (!byUser.has(uid)) byUser.set(uid, []);
-        byUser.get(uid)!.push({ id: d.id, token });
-      });
+      const seenTokenIds = new Set<string>();
+      for (const activeField of ["isActive", "active"] as const) {
+        const tokenSnap = await ctx.db
+          .collection("user_device_tokens")
+          .where(activeField, "==", true)
+          .limit(500)
+          .get()
+          .catch(() => null);
+        tokenSnap?.docs.forEach((d) => {
+          if (seenTokenIds.has(d.id)) return;
+          seenTokenIds.add(d.id);
+          const data = d.data() || {};
+          const uid = String(data.userId || "");
+          const token = String(data.token || "");
+          if (!uid || token.length < 10) return;
+          if (audience === "selected" && !targetUserIds.includes(uid)) return;
+          if (!byUser.has(uid)) byUser.set(uid, []);
+          byUser.get(uid)!.push({ id: d.id, token });
+        });
+      }
 
       let delivered = 0;
       let failed = 0;
       for (const [uid, tokens] of byUser.entries()) {
-        if (audience !== "all") {
+        if (audience === "premium" || audience === "free") {
           const uSnap = await ctx.db.collection("users").doc(uid).get().catch(() => null);
           const isPaid = userHasPaidAccess(uSnap?.data(), deps.isServerAdminEmail);
           if (audience === "premium" && !isPaid) continue;
@@ -701,6 +886,7 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
           status: r.delivered > 0 ? "delivered" : "failed",
           delivered: r.delivered,
           failed: r.failed,
+          readStatus: "unread",
           read: false,
           createdAt: FieldValue.serverTimestamp()
         }, { merge: true });
@@ -776,7 +962,15 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
     if (!ctx) {
       return res.status(503).json({ ok: false, error: adminInitError || "FIREBASE_SERVICE_ACCOUNT_JSON not configured." });
     }
-    const category = ["workout", "hydration", "nutrition", "announcements"].includes(req.body?.category)
+    const category = [
+      "workout",
+      "hydration",
+      "nutrition",
+      "motivation",
+      "progress",
+      "cardio",
+      "announcements"
+    ].includes(req.body?.category)
       ? req.body.category
       : "workout";
     const title = String(req.body?.title || "").trim().slice(0, 100);

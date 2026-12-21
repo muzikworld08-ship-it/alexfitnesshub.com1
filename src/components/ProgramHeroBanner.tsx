@@ -49,13 +49,13 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
   return (
     <section
       aria-label={`${title} Header`}
-      className="w-full rounded-2xl border border-white/10 bg-[#111116] p-4 space-y-3 text-white"
+      className="w-full rounded-2xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface)] dark:bg-[#111116] p-4 space-y-3 text-[var(--text)] dark:text-white"
     >
       <div className="min-w-0">
-        <h1 className="text-[20px] font-bold tracking-tight text-white line-clamp-2 leading-tight">
+        <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white line-clamp-2 leading-tight">
           {title}
         </h1>
-        <div className="text-xs font-medium text-neutral-300 flex flex-wrap items-center gap-1.5 mt-1">
+        <div className="text-xs font-medium text-[var(--text-muted)] dark:text-neutral-300 flex flex-wrap items-center gap-1.5 mt-1">
           <span>{duration}</span>
           <span aria-hidden="true" className="text-[#E53935]">•</span>
           <span>{difficulty}</span>
@@ -69,7 +69,7 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
       </div>
 
       {shortDescription && (
-        <p className="text-xs text-neutral-300 leading-snug line-clamp-2">
+        <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-snug line-clamp-2">
           {shortDescription}
         </p>
       )}

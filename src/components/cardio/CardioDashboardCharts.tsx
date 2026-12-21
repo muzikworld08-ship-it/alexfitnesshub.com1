@@ -326,10 +326,10 @@ export default function CardioDashboardCharts({
               <YAxis tick={{ fontSize: 11 }} width={36} />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#141416",
-                  borderColor: "#303030",
+                  backgroundColor: "var(--surface)",
+                  borderColor: "var(--border)",
                   borderRadius: "12px",
-                  color: "#FFFFFF",
+                  color: "var(--text)",
                   fontSize: "12px"
                 }}
               />
@@ -482,10 +482,10 @@ export default function CardioDashboardCharts({
                 <YAxis type="category" dataKey="name" width={98} tick={{ fontSize: 10 }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#141416",
-                    borderColor: "#303030",
+                    backgroundColor: "var(--surface)",
+                    borderColor: "var(--border)",
                     borderRadius: "10px",
-                    color: "#FFF",
+                    color: "var(--text)",
                     fontSize: "12px"
                   }}
                 />

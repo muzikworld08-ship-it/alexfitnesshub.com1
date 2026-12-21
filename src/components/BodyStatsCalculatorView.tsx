@@ -866,13 +866,13 @@ export default function BodyStatsCalculatorView() {
               <div className="bg-gradient-to-br from-[#121216] via-[#18181D] to-[#0B0B0F] text-white rounded-3xl p-6 sm:p-8 border border-[#D4AF37]/30 shadow-xl text-left relative overflow-hidden">
                 <div className="absolute right-0 top-0 w-64 h-64 bg-[#E53935]/10 rounded-full blur-3xl pointer-events-none" />
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] dark:border-neutral-800 pb-6">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-[#F4D06F] text-xs font-mono font-bold uppercase tracking-wider">
+                    <div className="flex items-center gap-2 text-[#8A6508] dark:text-[#F4D06F] text-xs font-mono font-bold uppercase tracking-wider">
                       <Zap className="w-4 h-4 text-[#E53935]" />
                       <span>{goalAdjustmentMap[goal].tag}</span>
                     </div>
-                    <h3 className="text-2xl sm:text-3xl font-display font-black uppercase tracking-tight text-white">
+                    <h3 className="text-2xl sm:text-3xl font-display font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
                       Your Target Daily Caloric Intake
                     </h3>
                   </div>
@@ -881,21 +881,21 @@ export default function BodyStatsCalculatorView() {
                     <div className="text-4xl sm:text-5xl font-display font-black text-[#E53935] tracking-tight">
                       {targetCalories.toLocaleString()}
                     </div>
-                    <span className="text-xs font-mono text-neutral-400 uppercase">kcal / day</span>
+                    <span className="text-xs font-mono text-[var(--text-muted)] dark:text-neutral-400 uppercase">kcal / day</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-neutral-400 uppercase">Clinical Weight Recommendation</span>
-                    <p className="text-xs text-neutral-300 font-mono">
+                    <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 uppercase">Clinical Weight Recommendation</span>
+                    <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 font-mono">
                       Healthy range for {effectiveHeightCm}cm: <strong className="text-white">{healthyWeightRange}</strong>
                     </p>
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-neutral-400 uppercase">Optimal Daily Hydration</span>
-                    <p className="text-xs text-neutral-300 font-mono flex items-center gap-1.5">
+                    <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 uppercase">Optimal Daily Hydration</span>
+                    <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 font-mono flex items-center gap-1.5">
                       <Droplets className="w-3.5 h-3.5 text-cyan-400" />
                       <span><strong className="text-white">{waterIntakeLiters} Liters</strong> ({waterGlasses} x 250ml glasses daily)</span>
                     </p>
@@ -1126,13 +1126,13 @@ export default function BodyStatsCalculatorView() {
 
             {/* RECOMMENDED PROGRAM RESULT CARD (intentional dark showcase banner) */}
             <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-[#121216] via-[#18181D] to-[#0B0B0F] text-white border border-[#D4AF37]/40 shadow-xl space-y-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] dark:border-neutral-800 pb-6">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-emerald-400 text-xs font-mono font-bold uppercase tracking-wider">
                     <ShieldCheck className="w-4 h-4" />
                     <span>{recommendedProgram.matchScore}% BIOMECHANICAL MATCH</span>
                   </div>
-                  <h4 className="text-2xl sm:text-3xl font-display font-black uppercase text-white">
+                  <h4 className="text-2xl sm:text-3xl font-display font-black uppercase text-[var(--text)] dark:text-white">
                     {recommendedProgram.name}
                   </h4>
                   <span className="inline-block text-xs font-mono text-[#F4D06F] bg-[#D4AF37]/15 px-2.5 py-0.5 rounded-md border border-[#D4AF37]/30">
@@ -1142,22 +1142,22 @@ export default function BodyStatsCalculatorView() {
 
                 <div className="flex items-center gap-3">
                   <div className="text-right">
-                    <span className="text-[10px] font-mono text-neutral-400 uppercase block">Curriculum Duration</span>
+                    <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 uppercase block">Curriculum Duration</span>
                     <strong className="text-base font-mono text-white flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-[#E53935]" />
                       {recommendedProgram.timeline}
                     </strong>
                   </div>
-                  <div className="text-right pl-4 border-l border-neutral-800">
-                    <span className="text-[10px] font-mono text-neutral-400 uppercase block">Difficulty</span>
+                  <div className="text-right pl-4 border-l border-[var(--border)] dark:border-neutral-800">
+                    <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 uppercase block">Difficulty</span>
                     <strong className="text-base font-mono text-white">{recommendedProgram.difficulty}</strong>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <span className="text-[10px] font-mono text-neutral-400 uppercase">Why this matches your parameters:</span>
-                <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed font-sans">
+                <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 uppercase">Why this matches your parameters:</span>
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed font-sans">
                   {recommendedProgram.reason} Combined with your calculated <strong className="text-white">{targetCalories} kcal/day target</strong> and <strong className="text-white">{macros.proteinGrams}g daily protein</strong>, this roadmap produces steady, joint-safe physical transformation.
                 </p>
               </div>
@@ -1175,9 +1175,9 @@ export default function BodyStatsCalculatorView() {
                 <button
                   type="button"
                   onClick={() => setView("coach")}
-                  className="w-full min-h-[44px] sm:w-auto py-3.5 px-6 rounded-2xl bg-[#18181D] hover:bg-neutral-800 text-[#F4D06F] font-mono font-bold text-xs uppercase tracking-wider transition duration-200 flex items-center justify-center gap-2 cursor-pointer border border-[#D4AF37]/30"
+                  className="w-full min-h-[44px] sm:w-auto py-3.5 px-6 rounded-2xl bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 text-[#F4D06F] font-mono font-bold text-xs uppercase tracking-wider transition duration-200 flex items-center justify-center gap-2 cursor-pointer border border-[#D4AF37]/30"
                 >
-                  <Bot className="w-4 h-4 text-[#F4D06F]" />
+                  <Bot className="w-4 h-4 text-[#8A6508] dark:text-[#F4D06F]" />
                   <span>Fine-Tune with Coach Alex</span>
                 </button>
               </div>

@@ -417,7 +417,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         : "Light Mode";
 
   return (
-    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-white bg-[#050505] transition-colors">
+    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-[var(--text)] dark:text-white bg-[var(--background)] dark:bg-[#050505] transition-colors">
       <GymPageBackdrop tone="obsidian" />
 
       {/* Toast Notification for Username Save */}
@@ -425,7 +425,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#111116] text-white border border-[#E10600]/50 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-wider"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[var(--surface)] dark:bg-[#111116] text-[var(--text)] dark:text-white border border-[#E10600]/50 shadow-2xl flex items-center gap-2 text-xs font-black uppercase tracking-wider"
         >
           <Check className="w-4 h-4 text-[#22C55E] shrink-0" />
           <span>{usernameToast}</span>
@@ -433,13 +433,13 @@ export default function SettingsView({ setView }: SettingsViewProps) {
       )}
 
       {/* Compact Dark App Header */}
-      <div className="bg-[#111116] border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 flex items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
-          <h1 className="text-[20px] font-bold tracking-tight text-white flex items-center gap-2 truncate">
+          <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white flex items-center gap-2 truncate">
             <Sliders className="w-5 h-5 text-[#E10600] shrink-0" />
             <span className="truncate">Settings</span>
           </h1>
-          <p className="text-xs text-[#A3A3A3] truncate">
+          <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] truncate">
             {activeThemeLabel} · Reminders {schedule.enabled ? "On" : "Paused"}
           </p>
         </div>
@@ -447,7 +447,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         <button
           type="button"
           onClick={() => setView(user ? "dashboard" : "home")}
-          className="min-h-[40px] px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+          className="min-h-[40px] px-3 py-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 text-xs font-bold text-[var(--text)] dark:text-white flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-4 h-4 text-[#E10600]" />
           <span>Back</span>

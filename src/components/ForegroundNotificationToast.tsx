@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
-import { subscribeForegroundPushMessages } from "../services/fcmNotificationService";
+import {
+  refreshDevicePushTokenIfGranted,
+  subscribeForegroundPushMessages
+} from "../services/fcmNotificationService";
 import { resolveViewFromPath } from "../constants/routes";
 
 interface ToastMessage {
@@ -23,6 +26,9 @@ export default function ForegroundNotificationToast({
     let active = true;
     let unsub: (() => void) | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
+
+    // Keep FCM token fresh on app open without triggering a permission prompt
+    void refreshDevicePushTokenIfGranted(user.uid);
 
     subscribeForegroundPushMessages((msg) => {
       if (!active) return;
@@ -64,7 +70,7 @@ export default function ForegroundNotificationToast({
 
   return (
     <div
-      className="fixed left-3 right-3 sm:left-auto sm:right-4 sm:w-[360px] z-[125] rounded-2xl bg-[#111116] border border-[#E53935]/60 p-3.5 shadow-2xl text-white flex items-start gap-3"
+      className="fixed left-3 right-3 sm:left-auto sm:right-4 sm:w-[360px] z-[125] rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[#E53935]/60 p-3.5 shadow-2xl text-[var(--text)] dark:text-white flex items-start gap-3"
       style={{ top: "calc(var(--header-h, 60px) + env(safe-area-inset-top, 0px) + 10px)" }}
       role="status"
       aria-live="polite"
@@ -77,16 +83,16 @@ export default function ForegroundNotificationToast({
         onClick={handleOpen}
         className="flex-1 min-w-0 text-left cursor-pointer"
       >
-        <p className="text-xs font-black text-white truncate">{toast.title}</p>
+        <p className="text-xs font-black text-[var(--text)] dark:text-white truncate">{toast.title}</p>
         {toast.body && (
-          <p className="text-xs text-neutral-300 mt-0.5 line-clamp-2">{toast.body}</p>
+          <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 mt-0.5 line-clamp-2">{toast.body}</p>
         )}
       </button>
       <button
         type="button"
         onClick={() => setToast(null)}
         aria-label="Dismiss notification"
-        className="p-1 text-neutral-400 hover:text-white cursor-pointer shrink-0"
+        className="p-1 text-[var(--text-muted)] dark:text-neutral-400 hover:text-[var(--text)] dark:hover:text-white cursor-pointer shrink-0"
       >
         <X className="w-4 h-4" />
       </button>

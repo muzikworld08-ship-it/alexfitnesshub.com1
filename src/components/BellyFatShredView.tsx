@@ -493,7 +493,7 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
             className={`text-[9px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full backdrop-blur-md shadow-sm ${
               isCompleted
                 ? "bg-emerald-500 text-white font-black"
-                : "bg-black/80 text-amber-400 border border-white/15"
+                : "bg-black/80 text-amber-400 border border-[var(--border)] dark:border-white/15"
             }`}
           >
             {isCompleted ? "✔ COMPLETED" : details.intensity}
@@ -502,7 +502,7 @@ const BoldDrillCard: React.FC<BoldDrillCardProps> = React.memo(({
 
         {/* Bottom Prescription & Calorie Overlay on Media */}
         <div className="absolute bottom-2.5 inset-x-3 flex items-end justify-between z-10 pointer-events-none">
-          <div className="bg-black/80 backdrop-blur-md border border-white/15 px-3 py-1 rounded-xl max-w-[70%] truncate shadow-sm">
+          <div className="bg-black/80 backdrop-blur-md border border-[var(--border)] dark:border-white/15 px-3 py-1 rounded-xl max-w-[70%] truncate shadow-sm">
             <span className="text-[10px] font-mono font-bold text-white tracking-wide truncate block">
               ⏱ {details.prescription}
             </span>
@@ -1785,12 +1785,12 @@ export default function BellyFatShredView() {
   };
 
   const isDark = true;
-  const cardBg = "bg-[#121216] border-neutral-800 text-white shadow-xl";
-  const secondaryCardBg = "bg-[#18181D] border-neutral-800 text-neutral-100";
+  const cardBg = "bg-[var(--surface)] dark:bg-[#121216] border-[var(--border)] dark:border-neutral-800 text-[var(--text)] dark:text-white shadow-xl";
+  const secondaryCardBg = "bg-[var(--surface)] dark:bg-[#18181D] border-[var(--border)] dark:border-neutral-800 text-neutral-100";
   const textPrimary = "text-white";
-  const textSecondary = "text-neutral-400";
-  const borderCol = "border-neutral-800";
-  const btnSecondary = "bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-neutral-800";
+  const textSecondary = "text-[var(--text-muted)] dark:text-neutral-400";
+  const borderCol = "border-[var(--border)] dark:border-neutral-800";
+  const btnSecondary = "bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 text-neutral-200 border border-[var(--border)] dark:border-neutral-800";
 
   if (isPlayingHomeWorkout) {
     const allDrillStrings = [
@@ -1877,16 +1877,16 @@ export default function BellyFatShredView() {
         />
 
         {/* Controls & Compact Stats Bar */}
-        <div className="rounded-3xl border border-[#242424] bg-[#141414] p-3.5 sm:p-5 space-y-4">
+        <div className="rounded-3xl border border-[var(--border)] dark:border-[#242424] bg-[var(--surface)] dark:bg-[#141414] p-3.5 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 bg-black rounded-2xl border border-neutral-800">
+            <div className="flex items-center gap-1 p-1 bg-[var(--surface-2)] dark:bg-black rounded-2xl border border-[var(--border)] dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setSelectedTrack("Men")}
                 className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Men"
                     ? "bg-[#E10600] text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[var(--text-muted)] dark:text-neutral-400 hover:text-white"
                 }`}
               >
                 Men Track
@@ -1897,7 +1897,7 @@ export default function BellyFatShredView() {
                 className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   selectedTrack === "Women"
                     ? "bg-rose-600 text-white shadow-xs"
-                    : "text-neutral-400 hover:text-white"
+                    : "text-[var(--text-muted)] dark:text-neutral-400 hover:text-white"
                 }`}
               >
                 Women Track
@@ -1924,7 +1924,7 @@ export default function BellyFatShredView() {
                   </button>
                   <button
                     onClick={() => setConfirmRestartProgram(false)}
-                    className="px-2.5 py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg text-[10px] font-bold uppercase cursor-pointer"
+                    className="px-2.5 py-1 bg-neutral-800 hover:bg-neutral-700 text-[var(--text-muted)] dark:text-neutral-300 rounded-lg text-[10px] font-bold uppercase cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1993,18 +1993,18 @@ export default function BellyFatShredView() {
       )}
 
       {/* Daily Motivation Banner */}
-      <div className="max-w-5xl mx-auto mb-8 bg-[#121216] border border-[#E53935]/30 rounded-2xl p-4 flex items-start gap-3">
+      <div className="max-w-5xl mx-auto mb-8 bg-[var(--surface)] dark:bg-[#121216] border border-[#E53935]/30 rounded-2xl p-4 flex items-start gap-3">
         <Sparkles className="w-5 h-5 text-[#E53935] shrink-0 mt-0.5" />
         <div>
           <span className="text-[9px] font-mono font-black text-[#D4AF37] uppercase tracking-wider block">COACH BRIEFING:</span>
-          <p className="text-xs font-medium italic mt-1 leading-relaxed text-neutral-300">
+          <p className="text-xs font-medium italic mt-1 leading-relaxed text-[var(--text-muted)] dark:text-neutral-300">
             "{getMotivationalMessage()}"
           </p>
         </div>
       </div>
 
       {/* Main Switchboard Navigation Tabs */}
-      <div className="max-w-5xl mx-auto mb-8 border-b border-neutral-800 overflow-x-auto flex gap-1 scrollbar-none">
+      <div className="max-w-5xl mx-auto mb-8 border-b border-[var(--border)] dark:border-neutral-800 overflow-x-auto flex gap-1 scrollbar-none">
         {[
           { id: "dashboard", label: "My Board", icon: Trophy },
           { id: "workouts", label: "Workouts", icon: Dumbbell },
@@ -2028,7 +2028,7 @@ export default function BellyFatShredView() {
               className={`min-h-[44px] flex items-center gap-2 py-3 px-4 sm:px-5 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap cursor-pointer touch-manipulation ${
                 isActive 
                   ? "border-[#E53935] text-[#E53935] bg-[#E53935]/10" 
-                  : "border-transparent text-neutral-400 hover:text-white"
+                  : "border-transparent text-[var(--text-muted)] dark:text-neutral-400 hover:text-white"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -2328,7 +2328,7 @@ export default function BellyFatShredView() {
                               className={`min-h-[44px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation border ${
                                 isChecked
                                   ? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700"
-                                  : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
+                                  : "bg-[var(--surface)] dark:bg-[#1A1A20] border-[var(--border)] dark:border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
                               }`}
                             >
                               {isChecked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Play className="w-3 h-3 fill-current" />}
@@ -2338,14 +2338,14 @@ export default function BellyFatShredView() {
                         }}
                         renderExtraDetails={(ex) => (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                            <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                            <div className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400">
                                 Intensity
                               </span>
                               <span className="font-bold text-amber-400 uppercase">{ex.intensity}</span>
                             </div>
-                            <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400">
+                            <div className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400">
                                 Est. Burn
                               </span>
                               <span className="font-bold text-emerald-400">{ex.caloriesEst}</span>
@@ -2590,11 +2590,11 @@ export default function BellyFatShredView() {
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.workout 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
-                        : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
+                        : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.workout ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.workout ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-[var(--surface)] dark:bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
                         <Dumbbell className="w-4 h-4" />
                       </div>
                       <div>
@@ -2602,7 +2602,7 @@ export default function BellyFatShredView() {
                         <p className="text-[10px] text-slate-500 mt-0.5">Today's active session</p>
                       </div>
                     </div>
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.workout ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-slate-700" : "border-slate-300")}`}>
+                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.workout ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-[var(--border)] dark:border-slate-700" : "border-slate-300")}`}>
                       {dailyHabitState.workout && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
                   </div>
@@ -2613,11 +2613,11 @@ export default function BellyFatShredView() {
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.run 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
-                        : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
+                        : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.run ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.run ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-[var(--surface)] dark:bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
                         <Footprints className="w-4 h-4" />
                       </div>
                       <div>
@@ -2627,7 +2627,7 @@ export default function BellyFatShredView() {
                         </p>
                       </div>
                     </div>
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.run ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-slate-700" : "border-slate-300")}`}>
+                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.run ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-[var(--border)] dark:border-slate-700" : "border-slate-300")}`}>
                       {dailyHabitState.run && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
                   </div>
@@ -2638,11 +2638,11 @@ export default function BellyFatShredView() {
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.water 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
-                        : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
+                        : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.water ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.water ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-[var(--surface)] dark:bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
                         <Droplets className="w-4 h-4" />
                       </div>
                       <div>
@@ -2650,7 +2650,7 @@ export default function BellyFatShredView() {
                         <p className="text-[10px] text-slate-500 mt-0.5">{progress.waterIntake}L / {waterTarget}L Consumed</p>
                       </div>
                     </div>
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.water ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-slate-700" : "border-slate-300")}`}>
+                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.water ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-[var(--border)] dark:border-slate-700" : "border-slate-300")}`}>
                       {dailyHabitState.water && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
                   </div>
@@ -2661,11 +2661,11 @@ export default function BellyFatShredView() {
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.lemonCucumber 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
-                        : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
+                        : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.lemonCucumber ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.lemonCucumber ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-[var(--surface)] dark:bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
                         <Sparkles className="w-4 h-4" />
                       </div>
                       <div>
@@ -2675,7 +2675,7 @@ export default function BellyFatShredView() {
                         </p>
                       </div>
                     </div>
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.lemonCucumber ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-slate-700" : "border-slate-300")}`}>
+                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.lemonCucumber ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-[var(--border)] dark:border-slate-700" : "border-slate-300")}`}>
                       {dailyHabitState.lemonCucumber && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
                   </div>
@@ -2686,11 +2686,11 @@ export default function BellyFatShredView() {
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.healthyMeals 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
-                        : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
+                        : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.healthyMeals ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.healthyMeals ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-[var(--surface)] dark:bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
                         <Apple className="w-4 h-4" />
                       </div>
                       <div>
@@ -2698,7 +2698,7 @@ export default function BellyFatShredView() {
                         <p className="text-[10px] text-slate-500 mt-0.5">Defended calorie-deficit plan</p>
                       </div>
                     </div>
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.healthyMeals ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-slate-700" : "border-slate-300")}`}>
+                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.healthyMeals ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-[var(--border)] dark:border-slate-700" : "border-slate-300")}`}>
                       {dailyHabitState.healthyMeals && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
                   </div>
@@ -2709,11 +2709,11 @@ export default function BellyFatShredView() {
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.sleep 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
-                        : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
+                        : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.sleep ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.sleep ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-[var(--surface)] dark:bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
                         <Clock className="w-4 h-4" />
                       </div>
                       <div>
@@ -2721,7 +2721,7 @@ export default function BellyFatShredView() {
                         <p className="text-[10px] text-slate-500 mt-0.5">Crucial for fat-burning hormones</p>
                       </div>
                     </div>
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.sleep ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-slate-700" : "border-slate-300")}`}>
+                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.sleep ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-[var(--border)] dark:border-slate-700" : "border-slate-300")}`}>
                       {dailyHabitState.sleep && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
                   </div>
@@ -2732,11 +2732,11 @@ export default function BellyFatShredView() {
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.stretch 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
-                        : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
+                        : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300")
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.stretch ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${dailyHabitState.stretch ? "bg-emerald-500/10 text-emerald-500" : (isDark ? "bg-[var(--surface)] dark:bg-slate-900 text-slate-500" : "bg-slate-200 text-slate-400")}`}>
                         <Activity className="w-4 h-4" />
                       </div>
                       <div>
@@ -2744,7 +2744,7 @@ export default function BellyFatShredView() {
                         <p className="text-[10px] text-slate-500 mt-0.5">Soreness reduction and alignment</p>
                       </div>
                     </div>
-                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.stretch ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-slate-700" : "border-slate-300")}`}>
+                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${dailyHabitState.stretch ? "border-emerald-500 bg-emerald-500 text-white" : (isDark ? "border-[var(--border)] dark:border-slate-700" : "border-slate-300")}`}>
                       {dailyHabitState.stretch && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
                   </div>
@@ -2768,7 +2768,7 @@ export default function BellyFatShredView() {
                           className={`py-3 px-3 rounded-xl border text-[10px] font-bold uppercase tracking-wider transition cursor-pointer ${
                             done
                               ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600"
-                              : (isDark ? "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-100 border-slate-200 text-slate-600 hover:border-slate-300")
+                              : (isDark ? "bg-[var(--surface)] dark:bg-slate-950 border-[var(--border)] dark:border-slate-800 text-slate-400 hover:border-slate-700" : "bg-slate-100 border-slate-200 text-slate-600 hover:border-slate-300")
                           }`}
                         >
                           <span className="block font-black uppercase">{meal}</span>
@@ -3316,7 +3316,7 @@ export default function BellyFatShredView() {
                         className={`min-h-[44px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase transition flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation border ${
                           isChecked
                             ? "bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700"
-                            : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
+                            : "bg-[var(--surface)] dark:bg-[#1A1A20] border-[var(--border)] dark:border-neutral-700 text-neutral-100 hover:bg-[#E53935] hover:border-[#E53935] hover:text-white"
                         }`}
                       >
                         {isChecked ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <Play className="w-3 h-3 fill-current" />}
@@ -3472,7 +3472,7 @@ export default function BellyFatShredView() {
                                 <div key={idx} className="rounded-2xl overflow-hidden border flex flex-col justify-between transition-all hover:shadow-md bg-[#F7F7F7] dark:bg-[#121216] border-[#E5E5E5] dark:border-neutral-800">
                                   <div className="w-full aspect-video workout-media-frameless flex items-center justify-center relative overflow-hidden">
                                     <UnifiedExerciseMedia exerciseName={auth.name} mediaUrl={auth.gifUrl} className="w-full h-full object-contain workout-gif-display" />
-                                    <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/80 backdrop-blur-md rounded-md text-[9px] font-mono font-bold text-white z-10 border border-white/10">
+                                    <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/80 backdrop-blur-md rounded-md text-[9px] font-mono font-bold text-white z-10 border border-[var(--border)] dark:border-white/10">
                                       {ex.sets} sets × {ex.reps}
                                     </div>
                                   </div>
@@ -3722,7 +3722,7 @@ export default function BellyFatShredView() {
                           className={`min-h-[44px] min-w-[44px] p-2 rounded-xl border transition cursor-pointer touch-manipulation flex items-center justify-center ${
                             isFav
                               ? "border-red-500/40 bg-red-500/15 text-[#E53935]"
-                              : "border-neutral-700 bg-[#1A1A20] text-neutral-300 hover:text-[#E53935]"
+                              : "border-[var(--border)] dark:border-neutral-700 bg-[var(--surface)] dark:bg-[#1A1A20] text-neutral-300 hover:text-[#E53935]"
                           }`}
                         >
                           <Heart className={`w-4 h-4 ${isFav ? "fill-current" : ""}`} />
@@ -3732,23 +3732,23 @@ export default function BellyFatShredView() {
                     renderExtraDetails={(ex) => (
                       <div className="space-y-3 text-xs">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
+                          <div className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 space-y-1">
                             <span className="text-[10px] font-mono font-bold uppercase text-emerald-400 block">
                               Calorie Burn
                             </span>
                             <p className="text-neutral-200 font-semibold">{ex.caloriesEst}</p>
                           </div>
-                          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
+                          <div className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 space-y-1">
                             <span className="text-[10px] font-mono font-bold uppercase text-amber-400 block">
                               Beginner Mod
                             </span>
-                            <p className="text-neutral-300">{ex.beginnerMod}</p>
+                            <p className="text-[var(--text-muted)] dark:text-neutral-300">{ex.beginnerMod}</p>
                           </div>
-                          <div className="p-3.5 rounded-2xl bg-[#18181D] border border-neutral-800 space-y-1">
+                          <div className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 space-y-1">
                             <span className="text-[10px] font-mono font-bold uppercase text-blue-400 block">
                               Advanced Var
                             </span>
-                            <p className="text-neutral-300">{ex.advancedVar}</p>
+                            <p className="text-[var(--text-muted)] dark:text-neutral-300">{ex.advancedVar}</p>
                           </div>
                         </div>
 
@@ -4137,7 +4137,7 @@ export default function BellyFatShredView() {
                 ) : (
                   progress.progressPhotos.map((photo, idx) => (
                     <div key={idx} className={`border rounded-2xl overflow-hidden group ${secondaryCardBg} ${borderCol}`}>
-                      <div className="h-48 w-full bg-[#121216] overflow-hidden relative">
+                      <div className="h-48 w-full bg-[var(--surface)] dark:bg-[#121216] overflow-hidden relative">
                         {photo.url && photo.url.trim() !== "" ? (
                           <img 
                             src={photo.url} 

@@ -23,7 +23,14 @@ interface HistoryRow {
 
 interface TemplateRow {
   id: string;
-  category: "workout" | "hydration" | "nutrition" | "announcements";
+  category:
+    | "workout"
+    | "hydration"
+    | "nutrition"
+    | "motivation"
+    | "progress"
+    | "cardio"
+    | "announcements";
   title: string;
   body: string;
   url: string;
@@ -44,7 +51,8 @@ export default function AdminNotificationsPanel() {
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [annUrl, setAnnUrl] = useState("/home");
-  const [annAudience, setAnnAudience] = useState<"all" | "free" | "premium">("all");
+  const [annAudience, setAnnAudience] = useState<"all" | "free" | "premium" | "selected">("all");
+  const [annTargetUserIds, setAnnTargetUserIds] = useState("");
   const [annSchedule, setAnnSchedule] = useState("");
 
   const [tplCategory, setTplCategory] = useState<TemplateRow["category"]>("workout");
@@ -123,6 +131,13 @@ export default function AdminNotificationsPanel() {
           body: annBody.trim(),
           url: annUrl.trim() || "/home",
           audience: annAudience,
+          targetUserIds:
+            annAudience === "selected"
+              ? annTargetUserIds
+                  .split(/[\s,;]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : undefined,
           scheduledFor: annSchedule || undefined
         })
       });
@@ -293,12 +308,13 @@ export default function AdminNotificationsPanel() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
           <select
             value={annAudience}
-            onChange={(e) => setAnnAudience(e.target.value as "all" | "free" | "premium")}
+            onChange={(e) => setAnnAudience(e.target.value as "all" | "free" | "premium" | "selected")}
             className="min-h-[42px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-700 text-sm"
           >
             <option value="all">Audience: All opted-in</option>
             <option value="free">Audience: Free users</option>
             <option value="premium">Audience: Premium users</option>
+            <option value="selected">Audience: Selected user IDs</option>
           </select>
           <input
             type="datetime-local"
@@ -316,6 +332,16 @@ export default function AdminNotificationsPanel() {
             <span>{annSchedule ? "Schedule" : "Send now"}</span>
           </button>
         </div>
+        {annAudience === "selected" && (
+          <input
+            type="text"
+            placeholder="Target user IDs (comma-separated UIDs)"
+            value={annTargetUserIds}
+            onChange={(e) => setAnnTargetUserIds(e.target.value)}
+            required
+            className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-700 text-sm"
+          />
+        )}
       </form>
 
       {/* Delivery History */}
@@ -371,8 +397,11 @@ export default function AdminNotificationsPanel() {
             className="min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-700 text-xs"
           >
             <option value="workout">Workout</option>
-            <option value="hydration">Hydration</option>
             <option value="nutrition">Nutrition</option>
+            <option value="hydration">Hydration</option>
+            <option value="motivation">Motivation</option>
+            <option value="progress">Progress</option>
+            <option value="cardio">Cardio</option>
             <option value="announcements">Announcements</option>
           </select>
           <input
@@ -430,7 +459,7 @@ export default function AdminNotificationsPanel() {
                   type="button"
                   onClick={() => void handleDeleteTemplate(tpl.id)}
                   aria-label="Delete template"
-                  className="p-1.5 text-neutral-400 hover:text-[#E53935] cursor-pointer shrink-0"
+                  className="p-1.5 text-[var(--text-muted)] dark:text-neutral-400 hover:text-[#E53935] cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

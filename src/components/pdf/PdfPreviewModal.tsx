@@ -64,7 +64,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
 
         {/* Center Preview Display */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col items-center justify-center bg-[#F0F0F2] dark:bg-[#0B0B0F] min-h-[340px] sm:min-h-[460px]">
-          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden bg-[#141418] group">
+          <div className="relative max-w-md w-full rounded-2xl shadow-xl border border-[#E5E5E5] dark:border-neutral-800 overflow-hidden bg-[var(--surface)] dark:bg-[#141418] group">
             {currentPreview ? (
               <img
                 src={currentPreview}
@@ -74,21 +74,21 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
                 className="w-full h-auto object-cover select-none"
               />
             ) : (
-              <div className="aspect-[3/4] w-full flex flex-col items-center justify-center bg-[#141418] text-neutral-500 p-6 text-center">
+              <div className="aspect-[3/4] w-full flex flex-col items-center justify-center bg-[var(--surface)] dark:bg-[#141418] text-neutral-500 p-6 text-center">
                 <FileText className="w-10 h-10 mb-2 opacity-60" />
-                <span className="text-xs font-bold text-neutral-400">{product.title}</span>
+                <span className="text-xs font-bold text-[var(--text-muted)] dark:text-neutral-400">{product.title}</span>
               </div>
             )}
 
             {/* Professional Watermark Overlay for Digital Rights Protection */}
             <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center bg-black/10">
-              <div className="transform -rotate-25 bg-[#E53935]/90 text-white font-black tracking-widest text-xs sm:text-sm uppercase px-6 py-1.5 rounded-full shadow-lg border border-white/20 select-none">
+              <div className="transform -rotate-25 bg-[#E53935]/90 text-white font-black tracking-widest text-xs sm:text-sm uppercase px-6 py-1.5 rounded-full shadow-lg border border-[var(--border)] dark:border-white/20 select-none">
                 ALEXFITNESSHUB PREVIEW SAMPLE
               </div>
             </div>
 
             {/* Page number badge */}
-            <div className="absolute bottom-3 right-3 bg-black/80 text-white text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg border border-white/15 backdrop-blur-xs">
+            <div className="absolute bottom-3 right-3 bg-black/80 text-white text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg border border-[var(--border)] dark:border-white/15 backdrop-blur-xs">
               Page {currentPageIndex + 1}
             </div>
           </div>

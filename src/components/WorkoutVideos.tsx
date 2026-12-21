@@ -374,13 +374,13 @@ export default function WorkoutVideos() {
       />
 
       {/* Tabs navigation */}
-      <div className="flex border-b border-neutral-800 mb-8 overflow-x-auto custom-scrollbar">
+      <div className="flex border-b border-[var(--border)] dark:border-neutral-800 mb-8 overflow-x-auto custom-scrollbar">
         <button
           onClick={() => setActiveTab("search")}
           className={`flex items-center gap-2 px-6 py-4 min-h-[44px] font-bold text-sm uppercase tracking-wider relative transition-all cursor-pointer ${
             activeTab === "search"
               ? "text-[#E53935] font-extrabold"
-              : "text-neutral-400 hover:text-white"
+              : "text-[var(--text-muted)] dark:text-neutral-400 hover:text-white"
           }`}
         >
           <Compass className="w-4 h-4" />
@@ -399,11 +399,11 @@ export default function WorkoutVideos() {
           }}
           className={`flex items-center gap-2 px-6 py-4 min-h-[44px] font-bold text-sm uppercase tracking-wider relative transition-all cursor-pointer ${
             activeTab === "favorites"
-              ? "text-[#F4D06F] font-extrabold"
-              : "text-neutral-400 hover:text-white"
+              ? "text-[#8A6508] dark:text-[#F4D06F] font-extrabold"
+              : "text-[var(--text-muted)] dark:text-neutral-400 hover:text-white"
           }`}
         >
-          <Star className="w-4 h-4 text-[#F4D06F] fill-[#F4D06F]" />
+          <Star className="w-4 h-4 text-[#8A6508] dark:text-[#F4D06F] fill-[#F4D06F]" />
           My Saved Videos ({favoritesList.length})
           {activeTab === "favorites" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#F4D06F] rounded-full" />
@@ -635,7 +635,7 @@ export default function WorkoutVideos() {
                       className="group bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-4 flex flex-col justify-between hover:border-[#E53935]/50 hover:bg-[#FAFAFA] dark:hover:bg-[#18181D] transition-all duration-300 relative"
                     >
                       {/* Image Box */}
-                      <div className="relative overflow-hidden rounded-2xl bg-[#111] aspect-video mb-4 shadow border border-neutral-800">
+                      <div className="relative overflow-hidden rounded-2xl bg-[#111] aspect-video mb-4 shadow border border-[var(--border)] dark:border-neutral-800">
                         {video.thumbnail && video.thumbnail.trim() !== "" ? (
                           <img
                             src={video.thumbnail}
@@ -656,8 +656,8 @@ export default function WorkoutVideos() {
                         </div>
                         
                         {/* Duration badge */}
-                        <div className="absolute bottom-2.5 right-2.5 bg-black/80 px-2 py-1 rounded-md text-[10px] font-bold text-white tracking-wider flex items-center gap-1 border border-white/10">
-                          <Clock className="w-3 h-3 text-neutral-300" />
+                        <div className="absolute bottom-2.5 right-2.5 bg-black/80 px-2 py-1 rounded-md text-[10px] font-bold text-white tracking-wider flex items-center gap-1 border border-[var(--border)] dark:border-white/10">
+                          <Clock className="w-3 h-3 text-[var(--text-muted)] dark:text-neutral-300" />
                           {video.duration}
                         </div>
 
@@ -667,7 +667,7 @@ export default function WorkoutVideos() {
                           className={`absolute top-2.5 right-2.5 p-2 rounded-full border shadow-md transition-all active:scale-90 cursor-pointer ${
                             isSaved 
                               ? "bg-[#D4AF37] text-black border-[#F4D06F]" 
-                              : "bg-black/60 hover:bg-black/80 text-white hover:text-[#F4D06F] border-white/15"
+                              : "bg-black/60 hover:bg-black/80 text-white hover:text-[#F4D06F] border-[var(--border)] dark:border-white/15"
                           }`}
                           title="Favorite this workout"
                         >
@@ -778,7 +778,7 @@ export default function WorkoutVideos() {
                     </button>
 
                     {/* Duration */}
-                    <div className="absolute bottom-2.5 right-2.5 bg-black/80 px-2 py-1 rounded-md text-[10px] font-bold text-white border border-white/10">
+                    <div className="absolute bottom-2.5 right-2.5 bg-black/80 px-2 py-1 rounded-md text-[10px] font-bold text-white border border-[var(--border)] dark:border-white/10">
                       {video.duration}
                     </div>
                   </div>
@@ -831,7 +831,7 @@ export default function WorkoutVideos() {
             <div className="absolute top-4 right-4 z-20">
               <button
                 onClick={() => setCurrentVideo(null)}
-                className="p-2 sm:p-2.5 rounded-full bg-black/70 hover:bg-[#E53935] text-white cursor-pointer transition-colors border border-white/15 shadow"
+                className="p-2 sm:p-2.5 rounded-full bg-black/70 hover:bg-[#E53935] text-white cursor-pointer transition-colors border border-[var(--border)] dark:border-white/15 shadow"
                 title="Exit video player"
               >
                 <X className="w-5 h-5" />

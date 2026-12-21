@@ -740,7 +740,7 @@ export default function CardioCommunityFeed({
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-bold truncate">{cAuthor}</span>
                                   <div className="flex items-center gap-2 shrink-0">
-                                    <span className="text-[10px] font-mono text-neutral-400">
+                                    <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
                                       {new Date(c.createdAt).toLocaleDateString()}
                                     </span>
                                     {uid && c.userId === uid && (
@@ -749,7 +749,7 @@ export default function CardioCommunityFeed({
                                         disabled={deletingCommentId === c.id}
                                         onClick={() => void handleDeleteComment(act, c.id)}
                                         aria-label="Delete comment"
-                                        className="text-neutral-400 hover:text-red-500 cursor-pointer disabled:opacity-40"
+                                        className="text-[var(--text-muted)] dark:text-neutral-400 hover:text-red-500 cursor-pointer disabled:opacity-40"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>

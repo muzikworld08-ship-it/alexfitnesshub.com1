@@ -207,7 +207,7 @@ export default function HybridWarrior180View() {
     scheduleExercises.length > 0;
 
   return (
-    <div className="relative min-h-screen w-full bg-[#08080A] text-white transition-colors">
+    <div className="relative min-h-screen w-full bg-[var(--background)] dark:bg-[#08080A] text-[var(--text)] dark:text-white transition-colors">
       <GymPageBackdrop tone="obsidian" />
 
       <div className={`relative z-10 mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-6 ${showFocusedHybridPlayer ? "max-w-6xl" : "max-w-5xl"}`}>
@@ -258,7 +258,7 @@ export default function HybridWarrior180View() {
         )}
 
         {/* 6-Phase Selector */}
-        <section className="rounded-3xl bg-[#191919] border border-[#2A2A2A] text-white p-3.5 sm:p-5 space-y-3">
+        <section className="rounded-3xl bg-[var(--surface)] dark:bg-[#191919] border border-[var(--border)] dark:border-[#2A2A2A] text-[var(--text)] dark:text-white p-3.5 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-[#E10600]" />
@@ -282,7 +282,7 @@ export default function HybridWarrior180View() {
                   className={`min-h-[54px] px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
                     active
                       ? "bg-[#E10600] border-[#E10600] text-white shadow-sm"
-                      : "bg-[#151515] border-[#2A2A2A] text-white hover:border-[#E10600]/60"
+                      : "bg-[var(--surface)] dark:bg-[#151515] border-[var(--border)] dark:border-[#2A2A2A] text-[var(--text)] dark:text-white hover:border-[#E10600]/60"
                   }`}
                 >
                   <div className="text-[10px] font-black uppercase tracking-wider opacity-85">
@@ -297,7 +297,7 @@ export default function HybridWarrior180View() {
           </div>
 
           {/* Day Stepper inside Active Phase */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A2A2A]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border)] dark:border-[#2A2A2A]">
             <div className="min-w-0">
               <div className="text-xs font-black uppercase text-[#E10600]">
                 {activePhase.title}
@@ -312,7 +312,7 @@ export default function HybridWarrior180View() {
                 type="button"
                 disabled={selectedDay <= 1}
                 onClick={() => setSelectedDay((d) => Math.max(1, d - 1))}
-                className="min-h-[42px] min-w-[42px] rounded-xl bg-[#151515] border border-[#2A2A2A] disabled:opacity-40 flex items-center justify-center cursor-pointer text-white"
+                className="min-h-[42px] min-w-[42px] rounded-xl bg-[var(--surface)] dark:bg-[#151515] border border-[var(--border)] dark:border-[#2A2A2A] disabled:opacity-40 flex items-center justify-center cursor-pointer text-[var(--text)] dark:text-white"
                 aria-label="Previous day"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -322,7 +322,7 @@ export default function HybridWarrior180View() {
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(Number(e.target.value) || 1)}
                 aria-label="Select training day"
-                className="min-h-[42px] px-3 rounded-xl bg-[#151515] border border-[#2A2A2A] text-xs font-mono font-black text-white"
+                className="min-h-[42px] px-3 rounded-xl bg-[var(--surface)] dark:bg-[#151515] border border-[var(--border)] dark:border-[#2A2A2A] text-xs font-mono font-black text-[var(--text)] dark:text-white"
               >
                 {Array.from(
                   { length: activePhase.endDay - activePhase.startDay + 1 },
@@ -338,7 +338,7 @@ export default function HybridWarrior180View() {
                 type="button"
                 disabled={selectedDay >= 180}
                 onClick={() => setSelectedDay((d) => Math.min(180, d + 1))}
-                className="min-h-[42px] min-w-[42px] rounded-xl bg-[#151515] border border-[#2A2A2A] disabled:opacity-40 flex items-center justify-center cursor-pointer text-white"
+                className="min-h-[42px] min-w-[42px] rounded-xl bg-[var(--surface)] dark:bg-[#151515] border border-[var(--border)] dark:border-[#2A2A2A] disabled:opacity-40 flex items-center justify-center cursor-pointer text-[var(--text)] dark:text-white"
                 aria-label="Next day"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -366,7 +366,7 @@ export default function HybridWarrior180View() {
         {/* Active Day Content */}
         <section id="hybrid-warrior-day-content" className="space-y-4">
           {scheduleLoading ? (
-            <div className="rounded-3xl bg-[#191919] border border-[#2A2A2A] p-8 text-center text-xs font-bold uppercase tracking-wider text-[#BDBDBD]">
+            <div className="rounded-3xl bg-[var(--surface)] dark:bg-[#191919] border border-[var(--border)] dark:border-[#2A2A2A] p-8 text-center text-xs font-bold uppercase tracking-wider text-[#BDBDBD]">
               Syncing Day {selectedDay} Schedule...
             </div>
           ) : dayType === "REST" ? (

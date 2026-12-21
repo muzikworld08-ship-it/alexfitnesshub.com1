@@ -231,7 +231,7 @@ export default function MasterLibraryBrowserModal({
                       <Dumbbell className="w-12 h-12 mx-auto text-neutral-600" />
                     </div>
                   )}
-                  <span className="absolute bottom-2 right-2 text-[9px] font-mono font-bold px-2 py-0.5 bg-black/80 text-white border border-white/15 rounded">
+                  <span className="absolute bottom-2 right-2 text-[9px] font-mono font-bold px-2 py-0.5 bg-black/80 text-white border border-[var(--border)] dark:border-white/15 rounded">
                     Admin GIF Asset
                   </span>
                 </div>

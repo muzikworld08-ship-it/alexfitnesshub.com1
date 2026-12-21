@@ -428,8 +428,8 @@ function CustomTooltip({ active, payload, label }: any) {
   if (!active || !payload || !payload.length) return null;
 
   return (
-    <div className="bg-slate-900/95 backdrop-blur-md text-white border border-slate-800 rounded-2xl p-4 shadow-2xl space-y-2 text-xs min-w-44">
-      <div className="font-black text-slate-200 border-b border-slate-800 pb-1.5 flex items-center justify-between">
+    <div className="bg-slate-900/95 backdrop-blur-md text-white border border-[var(--border)] dark:border-slate-800 rounded-2xl p-4 shadow-2xl space-y-2 text-xs min-w-44">
+      <div className="font-black text-slate-200 border-b border-[var(--border)] dark:border-slate-800 pb-1.5 flex items-center justify-between">
         <span>{label}</span>
         <span className="text-[10px] text-slate-400 font-mono">Daily Log</span>
       </div>

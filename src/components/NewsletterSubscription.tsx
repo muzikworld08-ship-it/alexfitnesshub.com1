@@ -44,10 +44,10 @@ export function NewsletterSubscription() {
   return (
     <div id="newsletter-subscription-block" className="space-y-4">
       <div className="space-y-1">
-        <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#F4D06F] flex items-center gap-1.5">
+        <h4 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#8A6508] dark:text-[#F4D06F] flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5" /> Newsletter Dispatch
         </h4>
-        <p className="text-xs text-neutral-300 leading-relaxed font-sans">
+        <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed font-sans">
           Sign up for weekly fitness tips, biomechanical calibration, and exclusive platform feature updates.
         </p>
       </div>
@@ -64,7 +64,7 @@ export function NewsletterSubscription() {
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>You're in!</span>
             </div>
-            <p className="font-medium text-neutral-300 leading-snug">
+            <p className="font-medium text-[var(--text-muted)] dark:text-neutral-300 leading-snug">
               Check your inbox for a beautiful welcome newsletter. Let's conquer your health goals!
             </p>
           </motion.div>
@@ -82,7 +82,7 @@ export function NewsletterSubscription() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={status === "submitting"}
-                className="w-full text-xs font-sans px-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-colors duration-200"
+                className="w-full text-xs font-sans px-3 py-2 rounded-xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 text-[var(--text)] dark:text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-colors duration-200"
               />
             </div>
 
@@ -95,9 +95,9 @@ export function NewsletterSubscription() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={status === "submitting"}
-                  className="w-full text-xs font-sans pl-8 pr-3 py-2 rounded-xl bg-[#18181D] border border-neutral-800 text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-colors duration-200"
+                  className="w-full text-xs font-sans pl-8 pr-3 py-2 rounded-xl bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-neutral-800 text-[var(--text)] dark:text-white placeholder-neutral-500 focus:outline-none focus:border-[#E53935] transition-colors duration-200"
                 />
-                <Mail className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] dark:text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               </div>
 
               <motion.button

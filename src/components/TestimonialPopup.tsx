@@ -285,7 +285,7 @@ export const TestimonialPopup: React.FC<TestimonialPopupProps> = ({ isAuthOpen =
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -24 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className={`fixed z-30 w-[min(88vw,320px)] min-h-[64px] bg-[#0B0B0F]/88 backdrop-blur-xl rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.55)] border border-white/12 px-2.5 py-2 select-none pointer-events-auto overflow-hidden text-white ${getPositionClasses()}`}
+          className={`fixed z-30 w-[min(88vw,320px)] min-h-[64px] bg-[#0B0B0F]/88 backdrop-blur-xl rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.55)] border border-[var(--border)] dark:border-white/12 px-2.5 py-2 select-none pointer-events-auto overflow-hidden text-white ${getPositionClasses()}`}
         >
           <div className="flex items-center gap-2.5">
             {/* Left 32px circular messenger icon */}

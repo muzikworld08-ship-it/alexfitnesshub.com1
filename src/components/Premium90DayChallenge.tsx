@@ -1249,7 +1249,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-left">
               {PREMIUM_CHALLENGES.map((challenge) => (
                 <div key={challenge.id} className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-md dark:shadow-lg flex flex-col justify-between min-h-[400px] group hover:border-[#E53935]/50 transition-all">
-                  <div className="relative h-44 overflow-hidden bg-neutral-900">
+                  <div className="relative h-44 overflow-hidden bg-[var(--surface)] dark:bg-neutral-900">
                     {challenge.image && challenge.image.trim() !== "" ? (
                       <img src={challenge.image} alt={challenge.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" referrerPolicy="no-referrer" />
                     ) : null}
@@ -1817,22 +1817,22 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       <div className={isWorkoutExecutionMode ? "space-y-4" : "lg:col-span-2 space-y-5"}>
                         
                         {/* Active Workout Goal block */}
-                        <div className={isWorkoutExecutionMode ? "space-y-4" : "bg-[#121216] border border-neutral-800 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-lg space-y-4"}>
+                        <div className={isWorkoutExecutionMode ? "space-y-4" : "bg-[var(--surface)] dark:bg-[#121216] border border-[var(--border)] dark:border-neutral-800 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-lg space-y-4"}>
 
                           {!isWorkoutExecutionMode && (
-                          <div className="flex flex-wrap justify-between items-start gap-4 border-b border-neutral-800 pb-5">
+                          <div className="flex flex-wrap justify-between items-start gap-4 border-b border-[var(--border)] dark:border-neutral-800 pb-5">
                             <div>
                               <span className="text-[10px] text-[#D4AF37] font-mono font-black uppercase tracking-widest">
                                 {resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : todayWorkoutDetail.phase}
                               </span>
-                              <h3 className="text-xl sm:text-2xl font-black text-white uppercase mt-0.5">
+                              <h3 className="text-xl sm:text-2xl font-black text-[var(--text)] dark:text-white uppercase mt-0.5">
                                 Day {activeDisplayDay} Focus: {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}
                               </h3>
-                              <p className="text-xs text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
+                              <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400 leading-relaxed font-medium mt-1">{todayWorkoutDetail.phaseDesc}</p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold">
                               <span className="bg-[#E53935]/15 text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
-                              <span className="bg-[#18181D] text-neutral-300 px-3 py-1.5 rounded-full border border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
+                              <span className="bg-[var(--surface)] dark:bg-[#18181D] text-neutral-300 px-3 py-1.5 rounded-full border border-[var(--border)] dark:border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
                               <span className="bg-[#D4AF37]/15 text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
                               <button
                                 type="button"
@@ -2036,7 +2036,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                                       index: idx
                                                     })
                                                   }
-                                                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[#1A1A20] hover:bg-[#23232C] text-neutral-100 border border-neutral-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition touch-manipulation"
+                                                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface)] dark:bg-[#1A1A20] hover:bg-[#23232C] text-neutral-100 border border-[var(--border)] dark:border-neutral-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition touch-manipulation"
                                                   title="Swap workout: get another drill in the same category"
                                                 >
                                                   <ArrowRightLeft className="w-3.5 h-3.5 text-[#E53935]" />
@@ -2054,7 +2054,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                                   className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition touch-manipulation border ${
                                                     isExDone
                                                       ? "bg-emerald-600 border-emerald-500 text-white"
-                                                      : "bg-[#1A1A20] border-neutral-700 text-neutral-100 hover:border-neutral-500"
+                                                      : "bg-[var(--surface)] dark:bg-[#1A1A20] border-[var(--border)] dark:border-neutral-700 text-neutral-100 hover:border-neutral-500"
                                                   }`}
                                                 >
                                                   <CheckCircle2 className="w-4 h-4" />
@@ -2106,7 +2106,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
                                 {/* Actions block (rendered inside player during execution mode) */}
                                 {!isWorkoutExecutionMode && (
-                                <div className="pt-6 border-t border-neutral-800 flex justify-end">
+                                <div className="pt-6 border-t border-[var(--border)] dark:border-neutral-800 flex justify-end">
                                   <button
                                     onClick={() => {
                                       setIsWorkoutExecutionMode(false);
@@ -2207,7 +2207,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                   <CartesianGrid strokeDasharray="3 3" stroke="#525252" opacity={0.25} />
                                   <XAxis dataKey="date" stroke="#737373" fontSize={10} />
                                   <YAxis stroke="#737373" fontSize={10} domain={['auto', 'auto']} />
-                                  <Tooltip contentStyle={{ backgroundColor: '#121216', borderColor: '#26262e', color: '#fff', fontSize: 11, fontWeight: 'bold' }} />
+                                  <Tooltip contentStyle={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)', fontSize: 11, fontWeight: 'bold' }} />
                                   <Legend />
                                   <Line type="monotone" dataKey="weight" name="Weight (kg)" stroke="#E53935" strokeWidth={3} activeDot={{ r: 8 }} />
                                 </LineChart>
@@ -2231,7 +2231,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                   <CartesianGrid strokeDasharray="3 3" stroke="#525252" opacity={0.25} />
                                   <XAxis dataKey="date" stroke="#737373" fontSize={10} />
                                   <YAxis stroke="#737373" fontSize={10} />
-                                  <Tooltip contentStyle={{ backgroundColor: '#121216', borderColor: '#26262e', color: '#fff', fontSize: 11, fontWeight: 'bold' }} />
+                                  <Tooltip contentStyle={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)', fontSize: 11, fontWeight: 'bold' }} />
                                   <Legend />
                                   <Bar dataKey="waist" name="Waist Circumference (cm)" fill="#D4AF37" radius={[4, 4, 0, 0]} />
                                 </BarChart>
@@ -2528,7 +2528,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   <div className="max-w-3xl mx-auto space-y-8">
                     
                     {/* Certificate Board Render */}
-                    <div className="bg-[#121216] text-white border-4 border-[#D4AF37] rounded-3xl p-6 sm:p-12 shadow-2xl relative text-center space-y-8 overflow-hidden font-sans">
+                    <div className="bg-[var(--surface)] dark:bg-[#121216] text-[var(--text)] dark:text-white border-4 border-[#D4AF37] rounded-3xl p-6 sm:p-12 shadow-2xl relative text-center space-y-8 overflow-hidden font-sans">
                       <div className="absolute top-0 bottom-0 left-4 w-px bg-[#D4AF37]/25 pointer-events-none" />
                       <div className="absolute top-0 bottom-0 right-4 w-px bg-[#D4AF37]/25 pointer-events-none" />
 
@@ -2538,37 +2538,37 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           <Crown className="w-12 h-12 text-[#D4AF37]" />
                         </div>
                         <h4 className="text-[10px] font-black tracking-[0.25em] text-[#D4AF37] uppercase font-mono">Official AlexFitnessHub Board</h4>
-                        <h3 className="text-3xl font-black uppercase tracking-tight text-white">Certificate of Completion</h3>
+                        <h3 className="text-3xl font-black uppercase tracking-tight text-[var(--text)] dark:text-white">Certificate of Completion</h3>
                         <div className="w-24 h-1 bg-[#E53935] mx-auto mt-2" />
                       </div>
 
                       {/* Certificate core body */}
                       <div className="space-y-4 relative">
-                        <p className="text-xs font-medium text-neutral-400 italic">This authentic accolade is proudly bestowed upon</p>
-                        <h2 className="text-3xl sm:text-4xl font-serif font-bold text-[#F4D06F] underline decoration-[#E53935] decoration-2 underline-offset-8">
+                        <p className="text-xs font-medium text-[var(--text-muted)] dark:text-neutral-400 italic">This authentic accolade is proudly bestowed upon</p>
+                        <h2 className="text-3xl sm:text-4xl font-serif font-bold text-[#8A6508] dark:text-[#F4D06F] underline decoration-[#E53935] decoration-2 underline-offset-8">
                           {user?.displayName || "Athlete Champion"}
                         </h2>
-                        <p className="text-xs text-neutral-300 max-w-lg mx-auto leading-relaxed">
+                        <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 max-w-lg mx-auto leading-relaxed">
                           For demonstrating exceptional physical resilience, complete mental discipline, and continuous progressive overload output by completing the comprehensive <strong className="text-white">{activeChallengeName}</strong> over 90 consecutive days.
                         </p>
                       </div>
 
                       {/* Audit Metrics */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-b border-neutral-800 py-6 text-center relative">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-b border-[var(--border)] dark:border-neutral-800 py-6 text-center relative">
                         <div>
-                          <span className="block text-[8px] text-neutral-400 font-bold uppercase tracking-wider">Total Workouts</span>
+                          <span className="block text-[8px] text-[var(--text-muted)] dark:text-neutral-400 font-bold uppercase tracking-wider">Total Workouts</span>
                           <span className="block text-base font-black text-white mt-0.5">90 Sessions</span>
                         </div>
                         <div>
-                          <span className="block text-[8px] text-neutral-400 font-bold uppercase tracking-wider">Time Invested</span>
+                          <span className="block text-[8px] text-[var(--text-muted)] dark:text-neutral-400 font-bold uppercase tracking-wider">Time Invested</span>
                           <span className="block text-base font-black text-white mt-0.5">~{totalMinutesTrained || 6750} Mins</span>
                         </div>
                         <div>
-                          <span className="block text-[8px] text-neutral-400 font-bold uppercase tracking-wider">Estimated Burn</span>
+                          <span className="block text-[8px] text-[var(--text-muted)] dark:text-neutral-400 font-bold uppercase tracking-wider">Estimated Burn</span>
                           <span className="block text-base font-black text-white mt-0.5">~{totalCaloriesBurned || 57600} kcal</span>
                         </div>
                         <div>
-                          <span className="block text-[8px] text-neutral-400 font-bold uppercase tracking-wider">Verification ID</span>
+                          <span className="block text-[8px] text-[var(--text-muted)] dark:text-neutral-400 font-bold uppercase tracking-wider">Verification ID</span>
                           <span className="block text-xs font-mono font-bold text-[#D4AF37] mt-1 truncate">CERT-AFH-{user?.uid?.substring(0, 8)?.toUpperCase()}</span>
                         </div>
                       </div>
@@ -2576,17 +2576,17 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       {/* Signatures */}
                       <div className="flex flex-col sm:flex-row justify-between items-center gap-8 relative pt-4">
                         <div className="text-left">
-                          <p className="font-serif font-bold italic text-white text-sm">Alex Admin</p>
-                          <div className="w-32 border-b border-neutral-700 my-1" />
-                          <p className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider">AlexFitnessHub Founder</p>
+                          <p className="font-serif font-bold italic text-[var(--text)] dark:text-white text-sm">Alex Admin</p>
+                          <div className="w-32 border-b border-[var(--border)] dark:border-neutral-700 my-1" />
+                          <p className="text-[9px] font-bold text-[var(--text-muted)] dark:text-neutral-400 uppercase tracking-wider">AlexFitnessHub Founder</p>
                         </div>
 
-                        <div className="h-16 w-16 bg-white border border-neutral-700 p-1 rounded shadow-sm flex items-center justify-center">
+                        <div className="h-16 w-16 bg-white border border-[var(--border)] dark:border-neutral-700 p-1 rounded shadow-sm flex items-center justify-center">
                           <div className="bg-black h-full w-full [background-image:linear-gradient(45deg,#000_25%,transparent_25%,transparent_75%,#000_75%,#000),linear-gradient(45deg,#000_25%,transparent_25%,transparent_75%,#000_75%,#000)] [background-size:8px_8px] [background-position:0_0,4px_4px]" />
                         </div>
 
                         <div className="text-right">
-                          <p className="text-xs text-neutral-300 font-mono">Issued: {formatDate(new Date().toISOString())}</p>
+                          <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 font-mono">Issued: {formatDate(new Date().toISOString())}</p>
                           <p className="text-[9px] font-bold text-[#D4AF37] uppercase tracking-wider mt-1">Authentic Verification</p>
                         </div>
                       </div>
@@ -2616,7 +2616,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       </button>
                       <button
                         onClick={() => setPremiumNotice("Certificate & PDF summary prepared for your account metrics.")}
-                        className="bg-[#18181D] hover:bg-neutral-800 text-white font-bold uppercase text-xs px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 border border-neutral-800 cursor-pointer"
+                        className="bg-[var(--surface)] dark:bg-[#18181D] hover:bg-neutral-800 text-[var(--text)] dark:text-white font-bold uppercase text-xs px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 border border-[var(--border)] dark:border-neutral-800 cursor-pointer"
                       >
                         <Download className="w-4 h-4" />
                         Download PDF Plan

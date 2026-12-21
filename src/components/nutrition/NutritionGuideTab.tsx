@@ -201,15 +201,15 @@ export default function NutritionGuideTab({
   return (
     <div className="space-y-6">
       {/* SECTION A: 7 PROFESSIONAL GUIDE SECTIONS */}
-      <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-3">
+      <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#E10600]" />
-            <h2 className="text-sm font-black uppercase tracking-wider text-white">
+            <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
               Professional Nutrition Guide
             </h2>
           </div>
-          <span className="text-[10px] font-mono uppercase text-neutral-400">7 Pillars</span>
+          <span className="text-[10px] font-mono uppercase text-[var(--text-muted)] dark:text-neutral-400">7 Pillars</span>
         </div>
 
         <div className="space-y-2">
@@ -218,7 +218,7 @@ export default function NutritionGuideTab({
             return (
               <div
                 key={sec.id}
-                className="rounded-2xl bg-white/[0.03] border border-white/10 overflow-hidden"
+                className="rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.03] border border-[var(--border)] dark:border-white/10 overflow-hidden"
               >
                 <button
                   type="button"
@@ -227,16 +227,16 @@ export default function NutritionGuideTab({
                 >
                   <div>
                     <div className="text-xs font-black text-white">{sec.title}</div>
-                    <div className="text-[11px] text-neutral-400 mt-0.5">{sec.summary}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">{sec.summary}</div>
                   </div>
                   <ChevronDown
-                    className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
+                    className={`w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 shrink-0 transition-transform ${
                       isOpen ? "rotate-180 text-[#E10600]" : ""
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <ul className="px-4 pb-3.5 pt-1 space-y-2 border-t border-white/10 text-xs text-neutral-200 list-disc list-inside">
+                  <ul className="px-4 pb-3.5 pt-1 space-y-2 border-t border-[var(--border)] dark:border-white/10 text-xs text-neutral-200 list-disc list-inside">
                     {sec.bullets.map((b, i) => (
                       <li key={i} className="leading-relaxed text-[11px]">
                         {b}
@@ -251,28 +251,28 @@ export default function NutritionGuideTab({
       </div>
 
       {/* SECTION B: NATURAL FOODS BROWSER */}
-      <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-3.5">
+      <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-black uppercase tracking-wider text-white">
+            <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
               Natural Whole-Food Browser
             </h2>
           </div>
-          <span className="text-[10px] font-mono text-neutral-400">
+          <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
             {filteredFoods.length} items shown
           </span>
         </div>
 
         {/* Search Input */}
         <div className="relative">
-          <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search natural foods or local names (e.g. egusi, agbalumo, tiger nuts)..."
-            className="w-full min-h-[42px] pl-10 pr-3 rounded-xl bg-black/50 border border-white/15 text-xs text-white placeholder:text-neutral-500 focus:border-[#E10600] focus:outline-none"
+            className="w-full min-h-[42px] pl-10 pr-3 rounded-xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-xs text-white placeholder:text-neutral-500 focus:border-[#E10600] focus:outline-none"
           />
         </div>
 
@@ -284,7 +284,7 @@ export default function NutritionGuideTab({
             className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
               selectedCategory === "all"
                 ? "bg-[#E10600] text-white border-[#E10600]"
-                : "bg-white/[0.04] text-neutral-300 border-white/10"
+                : "bg-[var(--surface-2)] dark:bg-white/[0.04] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/10"
             }`}
           >
             All ({NATURAL_FOODS_CATALOG.length})
@@ -299,7 +299,7 @@ export default function NutritionGuideTab({
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
                   selectedCategory === cat
                     ? "bg-[#E10600] text-white border-[#E10600]"
-                    : "bg-white/[0.04] text-neutral-300 border-white/10"
+                    : "bg-[var(--surface-2)] dark:bg-white/[0.04] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/10"
                 }`}
               >
                 {NATURAL_FOOD_CATEGORY_LABELS[cat]} ({count})
@@ -314,13 +314,13 @@ export default function NutritionGuideTab({
             <div
               key={item.id}
               onClick={() => setSelectedFood(selectedFood?.id === item.id ? null : item)}
-              className="p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 space-y-2 cursor-pointer transition"
+              className="p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] hover:bg-neutral-200/70 dark:hover:bg-white/[0.07] border border-[var(--border)] dark:border-white/10 space-y-2 cursor-pointer transition"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-xs font-black text-white">{item.name}</div>
                   {item.localNames.length > 0 && (
-                    <div className="text-[10px] text-neutral-400 truncate">
+                    <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
                       Also: {item.localNames.join(", ")}
                     </div>
                   )}
@@ -333,16 +333,16 @@ export default function NutritionGuideTab({
                 </div>
               </div>
 
-              <div className="text-[11px] text-neutral-300 line-clamp-2">{item.benefits}</div>
+              <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 line-clamp-2">{item.benefits}</div>
 
-              <div className="flex items-center justify-between text-[10px] text-neutral-400 pt-1 border-t border-white/10">
+              <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] dark:text-neutral-400 pt-1 border-t border-[var(--border)] dark:border-white/10">
                 <span>Serving: {item.serving}</span>
                 <span className="font-mono">P{item.proteinG}g C{item.carbsG}g F{item.fatG}g</span>
               </div>
 
               {selectedFood?.id === item.id && (
                 <div
-                  className="pt-2 border-t border-white/10 space-y-2 text-[11px]"
+                  className="pt-2 border-t border-[var(--border)] dark:border-white/10 space-y-2 text-[11px]"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-start gap-1.5 text-sky-300">
@@ -373,15 +373,15 @@ export default function NutritionGuideTab({
       </div>
 
       {/* SECTION C: NUTRITION CHALLENGES */}
-      <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 space-y-3.5">
+      <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-[#D4AF37]" />
-            <h2 className="text-sm font-black uppercase tracking-wider text-white">
+            <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
               Nutrition Challenges
             </h2>
           </div>
-          <span className="text-[10px] font-mono text-neutral-400">
+          <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
             {joinedChallengeIds.length} Joined
           </span>
         </div>
@@ -396,7 +396,7 @@ export default function NutritionGuideTab({
             return (
               <div
                 key={ch.id}
-                className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3"
+                className="p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -411,7 +411,7 @@ export default function NutritionGuideTab({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-neutral-400 mt-1">{ch.subtitle}</p>
+                    <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-1">{ch.subtitle}</p>
                   </div>
 
                   <button
@@ -419,7 +419,7 @@ export default function NutritionGuideTab({
                     onClick={() => void onToggleJoinChallenge(ch.id)}
                     className={`min-h-[34px] px-3 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer ${
                       isJoined
-                        ? "bg-white/10 text-neutral-200 border border-white/15"
+                        ? "bg-white/10 text-neutral-200 border border-[var(--border)] dark:border-white/15"
                         : "bg-[#E10600] hover:bg-red-600 text-white"
                     }`}
                   >
@@ -428,7 +428,7 @@ export default function NutritionGuideTab({
                 </div>
 
                 {isJoined && (
-                  <div className="space-y-2 pt-2 border-t border-white/10">
+                  <div className="space-y-2 pt-2 border-t border-[var(--border)] dark:border-white/10">
                     <div className="space-y-1.5">
                       {ch.dailyTasks.map((task, idx) => {
                         const taskKey = `${ch.id}_${idx}`;

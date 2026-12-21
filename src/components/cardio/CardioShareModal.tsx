@@ -138,9 +138,9 @@ export default function CardioShareModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 grid md:grid-cols-12 gap-5 items-start">
           {/* Canvas Image Preview */}
-          <div className="md:col-span-7 flex items-center justify-center rounded-2xl bg-[#09090B] border border-neutral-800 p-4 min-h-[320px]">
+          <div className="md:col-span-7 flex items-center justify-center rounded-2xl bg-[var(--background)] dark:bg-[#09090B] border border-[var(--border)] dark:border-neutral-800 p-4 min-h-[320px]">
             {rendering || !rendered ? (
-              <div className="flex flex-col items-center gap-2 text-neutral-400">
+              <div className="flex flex-col items-center gap-2 text-[var(--text-muted)] dark:text-neutral-400">
                 <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
                 <span className="text-xs font-mono uppercase">Rendering Canvas Card...</span>
               </div>

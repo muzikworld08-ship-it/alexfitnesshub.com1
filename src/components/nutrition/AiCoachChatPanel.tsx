@@ -207,28 +207,28 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
   const remaining = Math.max(0, 40 - usedCount);
 
   return (
-    <div className="bg-[#111116] border border-white/10 rounded-3xl p-4 flex flex-col min-h-[520px] space-y-3 text-left">
+    <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 flex flex-col min-h-[520px] space-y-3 text-left">
       {/* Header & Daily Quota */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)] dark:border-white/10">
         <div className="space-y-0.5">
-          <h2 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
+          <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#E53935]" />
             24/7 AI Coach
           </h2>
-          <p className="text-[11px] text-neutral-400">
+          <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
             Tailored to your body metrics, country, budget &amp; training split.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/15 text-[10px] font-mono text-neutral-200">
+          <span className="px-2.5 py-1 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/15 text-[10px] font-mono text-neutral-200">
             {remaining} / 40 left
           </span>
           {messages.length > 0 && (
             <button
               type="button"
               onClick={() => void handleClearChat()}
-              className="min-h-[32px] px-2.5 rounded-xl bg-white/[0.06] hover:bg-[#E53935] text-neutral-200 hover:text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+              className="min-h-[32px] px-2.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-[#E53935] text-neutral-200 hover:text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear</span>
@@ -240,15 +240,15 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
       {/* Chat Log */}
       <div className="flex-1 overflow-y-auto space-y-3 py-1 max-h-[52vh] pr-1">
         {loadingHistory ? (
-          <div className="py-12 text-center text-xs text-neutral-400">Loading conversation...</div>
+          <div className="py-12 text-center text-xs text-[var(--text-muted)] dark:text-neutral-400">Loading conversation...</div>
         ) : messages.length === 0 && !sending ? (
           <div className="py-6 space-y-4 text-center max-w-md mx-auto">
             <div className="w-11 h-11 rounded-2xl bg-[#E53935]/15 border border-[#E53935]/30 text-[#E53935] flex items-center justify-center mx-auto">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <p className="text-xs font-bold text-white">Ask anything about meals, swaps, cravings, or workouts</p>
-              <p className="text-[11px] text-neutral-400">
+              <p className="text-xs font-bold text-[var(--text)] dark:text-white">Ask anything about meals, swaps, cravings, or workouts</p>
+              <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">
                 Tap a quick prompt below or type your own question.
               </p>
             </div>
@@ -259,7 +259,7 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
                   type="button"
                   disabled={sending || remaining <= 0}
                   onClick={() => void sendMessageText(prompt)}
-                  className="p-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#E53935]/50 text-xs font-bold text-white text-left cursor-pointer transition disabled:opacity-40"
+                  className="p-3 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] hover:bg-neutral-200/70 dark:hover:bg-white/[0.08] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 text-xs font-bold text-[var(--text)] dark:text-white text-left cursor-pointer transition disabled:opacity-40"
                 >
                   {prompt}
                 </button>
@@ -286,13 +286,13 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
                       className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
                         isUser
                           ? "bg-[#E53935] text-white rounded-tr-none"
-                          : "bg-white/[0.06] border border-white/10 text-neutral-100 rounded-tl-none"
+                          : "bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 text-neutral-100 rounded-tl-none"
                       }`}
                     >
                       {msg.message.split("\n").map((line, i) => {
                         if (line.startsWith("### ")) {
                           return (
-                            <div key={i} className="font-black text-[#F4D06F] uppercase text-[11px] mt-2 mb-0.5">
+                            <div key={i} className="font-black text-[#8A6508] dark:text-[#F4D06F] uppercase text-[11px] mt-2 mb-0.5">
                               {line.replace("### ", "")}
                             </div>
                           );
@@ -323,7 +323,7 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
                     <button
                       type="button"
                       onClick={() => void sendMessageText("Tell me more detail about your last answer.")}
-                      className="ml-9 px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] font-bold text-[#F4D06F] cursor-pointer"
+                      className="ml-9 px-2.5 py-1 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.05] hover:bg-neutral-200/70 dark:hover:bg-white/[0.1] border border-[var(--border)] dark:border-white/10 text-[10px] font-bold text-[#8A6508] dark:text-[#F4D06F] cursor-pointer"
                     >
                       Tell me more
                     </button>
@@ -339,11 +339,11 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
             <div className="w-7 h-7 rounded-full bg-[#E53935] text-white text-xs font-black flex items-center justify-center shrink-0 animate-pulse">
               A
             </div>
-            <div className="max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-tl-none bg-white/[0.06] border border-white/10 text-xs text-neutral-100 space-y-2">
+            <div className="max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-tl-none bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/10 text-xs text-neutral-100 space-y-2">
               {streamingText ? (
                 <div className="leading-relaxed whitespace-pre-wrap">{streamingText}</div>
               ) : (
-                <div className="flex items-center gap-2 text-neutral-300">
+                <div className="flex items-center gap-2 text-[var(--text-muted)] dark:text-neutral-300">
                   <RefreshCw className="w-3.5 h-3.5 text-[#E53935] animate-spin" />
                   <span>{takingLong ? "Taking longer than usual..." : "Coach is typing..."}</span>
                 </div>
@@ -393,7 +393,7 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
               type="button"
               disabled={sending || remaining <= 0}
               onClick={() => void sendMessageText(prompt)}
-              className="px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] font-bold text-neutral-200 whitespace-nowrap cursor-pointer disabled:opacity-40"
+              className="px-2.5 py-1 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.05] hover:bg-neutral-200/70 dark:hover:bg-white/[0.1] border border-[var(--border)] dark:border-white/10 text-[10px] font-bold text-neutral-200 whitespace-nowrap cursor-pointer disabled:opacity-40"
             >
               {prompt}
             </button>
@@ -413,7 +413,7 @@ export default function AiCoachChatPanel({ uid, user, onRequireUpgrade }: Props)
               ? "Daily 40-message limit reached — resets tomorrow"
               : "Ask your 24/7 AI Coach..."
           }
-          className="flex-1 min-h-[44px] px-3.5 rounded-2xl bg-black/50 border border-white/15 text-xs text-white placeholder:text-neutral-500 focus:border-[#E53935] focus:outline-none disabled:opacity-50"
+          className="flex-1 min-h-[44px] px-3.5 rounded-2xl bg-black/50 border border-[var(--border)] dark:border-white/15 text-xs text-white placeholder:text-neutral-500 focus:border-[#E53935] focus:outline-none disabled:opacity-50"
         />
         {sending ? (
           <button

@@ -230,7 +230,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
       : null;
 
   return (
-    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-white bg-[#050505] transition-colors">
+    <div className="min-h-screen w-full max-w-5xl mx-auto px-4 py-4 space-y-3 text-[var(--text)] dark:text-white bg-[var(--background)] dark:bg-[#050505] transition-colors">
       <GymPageBackdrop tone="obsidian" />
 
       <input
@@ -242,7 +242,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
       />
 
       {/* Profile Header Card */}
-      <section className="bg-[#111116] border border-white/10 rounded-2xl p-4">
+      <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="relative shrink-0">
@@ -263,7 +263,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
                 onClick={handleAvatarButtonClick}
                 disabled={photoUploading}
                 aria-label="Update profile photo"
-                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[#18181D] border border-white/20 text-white hover:border-[#E10600] flex items-center justify-center shadow-md cursor-pointer"
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[var(--surface)] dark:bg-[#18181D] border border-[var(--border)] dark:border-white/20 text-[var(--text)] dark:text-white hover:border-[#E10600] flex items-center justify-center shadow-md cursor-pointer"
               >
                 <Camera className="w-3.5 h-3.5 text-[#E10600]" />
               </button>
@@ -271,7 +271,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
 
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="text-[20px] font-bold tracking-tight text-white truncate">
+                <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white truncate">
                   {formatAthleteHandle(user, "Athlete Profile")}
                 </h1>
                 {hasPaidAccess(user) && (
@@ -286,7 +286,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
                   {user.displayName}
                 </p>
               )}
-              <p className="text-xs text-[#A3A3A3] truncate">
+              <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] truncate">
                 {user.email}
               </p>
             </div>
@@ -299,7 +299,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
               onClick={() => setView("pricing")}
               className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition ${
                 isPremium
-                  ? "bg-white/[0.06] border border-white/15 text-white hover:border-[#D4AF37]"
+                  ? "bg-[var(--surface-2)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white hover:border-[#D4AF37]"
                   : "bg-[#E10600] hover:bg-[#B80500] text-white"
               }`}
             >

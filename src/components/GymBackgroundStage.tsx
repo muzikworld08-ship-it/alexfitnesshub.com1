@@ -19,7 +19,7 @@ export const GymPageBackdrop: React.FC<GymPageBackdropProps> = () => {
     <div
       aria-hidden="true"
       data-testid="gym-page-backdrop"
-      className="fixed inset-0 -z-10 pointer-events-none select-none overflow-hidden bg-[#050505]"
+      className="fixed inset-0 -z-10 pointer-events-none select-none overflow-hidden bg-[var(--background)] dark:bg-[#050505]"
     >
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(229,57,53,0.08),_transparent_55%)]" />
     </div>
@@ -39,7 +39,7 @@ export const GymHeroBackdrop: React.FC<GymHeroBackdropProps> = () => {
     <div
       aria-hidden="true"
       data-testid="gym-hero-backdrop"
-      className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden bg-[#0E0E13]"
+      className="absolute inset-0 z-0 pointer-events-none select-none overflow-hidden bg-[var(--background)] dark:bg-[#0E0E13]"
     />
   );
 };

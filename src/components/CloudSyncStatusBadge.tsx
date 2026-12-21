@@ -79,7 +79,7 @@ export const CloudSyncStatusBadge: React.FC<CloudSyncStatusBadgeProps> = ({
           type="button"
           onClick={handleRetry}
           disabled={retrying}
-          className="ml-1 inline-flex items-center gap-1 rounded-lg border border-white/20 bg-black/40 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-white/10 active:scale-95 transition-all"
+          className="ml-1 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] dark:border-white/20 bg-black/40 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-white/10 active:scale-95 transition-all"
         >
           <RefreshCw className={`h-3 w-3 ${retrying ? "animate-spin" : ""}`} />
           <span>Retry</span>

@@ -77,7 +77,7 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
       <motion.div 
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-950 to-red-950 border border-slate-800 text-white p-5 sm:p-7 shadow-xl"
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-950 to-red-950 border border-[var(--border)] dark:border-slate-800 text-white p-5 sm:p-7 shadow-xl"
       >
         <div className="absolute top-0 right-0 w-64 h-64 bg-[#D32F2F]/15 rounded-full blur-3xl pointer-events-none" />
         
@@ -111,7 +111,7 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
                 )}
               </div>
 
-              <h3 className="text-lg sm:text-xl font-sans font-black uppercase tracking-tight text-white line-clamp-2 leading-snug">
+              <h3 className="text-lg sm:text-xl font-sans font-black uppercase tracking-tight text-[var(--text)] dark:text-white line-clamp-2 leading-snug">
                 {primaryProgram.programTitle}
               </h3>
 

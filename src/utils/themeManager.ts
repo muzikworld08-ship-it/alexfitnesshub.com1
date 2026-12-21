@@ -7,7 +7,7 @@ export const THEME_PREFERENCE_STORAGE_KEY = "fit_theme_mode";
 export const LEGACY_THEME_STORAGE_KEY = "fit_theme";
 
 export const DARK_THEME_COLOR = "#050505";
-export const LIGHT_THEME_COLOR = "#F7F7F7";
+export const LIGHT_THEME_COLOR = "#F6F6F7";
 
 export function isValidThemePreference(val: unknown): val is ThemePreference {
   return val === "system" || val === "light" || val === "dark";
@@ -71,10 +71,7 @@ export function applyResolvedThemeToDocument(
     'meta[name="apple-mobile-web-app-status-bar-style"]'
   );
   if (appleStatusMeta) {
-    appleStatusMeta.setAttribute(
-      "content",
-      resolved === "dark" ? "black-translucent" : "default"
-    );
+    appleStatusMeta.setAttribute("content", "black-translucent");
   }
 
   if (typeof window !== "undefined") {

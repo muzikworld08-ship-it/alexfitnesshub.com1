@@ -59,7 +59,7 @@ export const StoreLookbookCard: React.FC<StoreLookbookCardProps> = ({
 
           {/* Editorial Badges */}
           <div className="absolute top-4 left-4 flex flex-col gap-2 z-10">
-            <span className="px-3 py-1 rounded-full bg-black/80 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-md border border-white/20">
+            <span className="px-3 py-1 rounded-full bg-black/80 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-md border border-[var(--border)] dark:border-white/20">
               Lookbook 2026 // {product.category}
             </span>
             {product.badge && (
@@ -74,7 +74,7 @@ export const StoreLookbookCard: React.FC<StoreLookbookCardProps> = ({
             <button
               type="button"
               onClick={() => setIsFlipped(!isFlipped)}
-              className="absolute bottom-4 right-4 px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black text-white text-xs font-bold backdrop-blur-md border border-white/20 transition-all cursor-pointer flex items-center gap-1.5"
+              className="absolute bottom-4 right-4 px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black text-white text-xs font-bold backdrop-blur-md border border-[var(--border)] dark:border-white/20 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <RotateCcw className={`w-3.5 h-3.5 transition-transform ${isFlipped ? "rotate-180" : ""}`} />
               <span>{isFlipped ? "Show Front View" : "Show Reverse Angle"}</span>
