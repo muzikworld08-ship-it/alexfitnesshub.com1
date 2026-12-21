@@ -280,8 +280,11 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   // Canonical grouped menu items (keeps Challenges shortcut in MENU sheet per section 4.5)
   const drawerMenuItems: DrawerMenuItem[] = useMemo(() => [
     // 1. Workout Library & Programs
-    { id: "free-workout", label: "Free Foundation Workout", desc: "3 full bodyweight sessions included free", icon: Dumbbell, category: "workout-library", isHighlight: true },
+    ...(!isPremium
+      ? [{ id: "free-workout", label: "Free Foundation Workout", desc: "3 full bodyweight sessions included free", icon: Dumbbell, category: "workout-library" as const, isHighlight: true }]
+      : []),
     { id: "challenges", label: "Challenges Hub", desc: "90-Day Immortal, 180-Day Home & active challenges", icon: Trophy, category: "workout-library", isHighlight: true },
+    { id: "strength", label: "Strength Rankings", desc: "Verified PRs, leaderboards, competitions & badges", icon: Trophy, category: "workout-library", isHighlight: true },
     { id: "library", label: "Workout Library & Drills", desc: "Full exercise directory with form guides", icon: Activity, category: "workout-library" },
     { id: "lifestyle-academy", label: "Programs & Academy", desc: "Structured fitness courses, posture & daily habits", icon: BookOpen, category: "workout-library" },
     { id: "workout-videos", label: "Exercise Video Vault", desc: "HD form demonstrations & workouts", icon: Video, category: "workout-library" },
@@ -321,7 +324,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
           { id: "challenge-engine", label: "Challenge Engine Architect", desc: "Manage 90-Day & all program vertical splits, tiers & drills", icon: Repeat, category: "settings-admin" as const, adminOnly: true }
         ]
       : [])
-  ], [isAdmin]);
+  ], [isAdmin, isPremium]);
 
   const normalizedSearch = menuSearch.trim().toLowerCase();
 
@@ -355,6 +358,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     () => ({
       "free-workout": "Free Workout",
       challenges: "Challenges",
+      strength: "Rankings",
       library: "Workouts",
       "lifestyle-academy": "Programs",
       "workout-videos": "Videos",
@@ -420,19 +424,11 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
 
   return (
     <>
-      {/* iPhone top safe-area strip stays dark in both themes */}
-      {!isPublicWelcomeHeader && (
-        <div
-          aria-hidden="true"
-          className="fixed top-0 left-0 right-0 z-40 bg-[#050505] pointer-events-none"
-          style={{ height: "env(safe-area-inset-top, 0px)" }}
-        />
-      )}
       <header
         className={`fixed top-0 left-0 right-0 z-30 flex items-center w-full max-w-full transition-colors ${
           isPublicWelcomeHeader
             ? "bg-transparent border-b border-transparent text-white"
-            : "bg-[var(--surface)] dark:bg-[#08080B] border-b border-[var(--border)] dark:border-white/10 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.55)] text-[var(--text)] dark:text-white"
+            : "bg-[var(--header)] border-b border-black/15 shadow-[0_2px_12px_rgba(0,0,0,0.16)] text-white"
         }`}
         style={{
           paddingTop: "env(safe-area-inset-top, 0px)",
@@ -448,7 +444,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                 onClick={() => (onBack ? onBack() : triggerAppBack())}
                 aria-label="Go back"
                 title="Back"
-                className="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.16] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white"
+                className="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 bg-white/15 hover:bg-white/25 border border-white/25 text-white"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -491,8 +487,8 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     onClick={() => setIsMenuOpen(!isMenuOpen)}
                     className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0 ${
                       isMenuOpen
-                        ? "bg-[#E53935] text-white border-[#E53935]"
-                        : "bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.14] text-[var(--text)] dark:text-white border-[var(--border)] dark:border-white/15"
+                        ? "bg-white text-[#111111] border-white"
+                        : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                     }`}
                     aria-label="Open Menu"
                     title="Menu"
@@ -500,7 +496,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     {isMenuOpen ? (
                       <X className="w-4 h-4 stroke-[2.5]" />
                     ) : (
-                      <LayoutGrid className="w-4 h-4 text-[#D4AF37]" />
+                      <LayoutGrid className="w-4 h-4 text-white" />
                     )}
                   </button>
                 </>
@@ -512,11 +508,11 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     onClick={() => setIsRemindersOpen(true)}
                     aria-label="Open Today's Reminders"
                     title="Notifications"
-                    className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-[var(--border)] dark:border-white/15 bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.14] text-[var(--text)] dark:text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
+                    className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-white/25 bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
                   >
                     <Bell className="w-4 h-4" />
                     {pendingRemindersCount > 0 && (
-                      <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#E53935] text-white text-[9px] font-black leading-none tabular-nums flex items-center justify-center">
+                      <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#111111] border border-white/40 text-white text-[9px] font-black leading-none tabular-nums flex items-center justify-center">
                         {pendingRemindersCount > 9 ? "9+" : pendingRemindersCount}
                       </span>
                     )}
@@ -529,10 +525,10 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     onClick={() => handleCustomNav("profile")}
                     aria-label="Open Athlete Profile"
                     title={user.username ? `@${user.username}` : user.displayName || "Profile"}
-                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 overflow-hidden ${
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 flex items-center justify-center transition-all cursor-pointer shrink-0 overflow-hidden ${
                       currentView === "profile"
-                        ? "border-[#E53935] ring-2 ring-[#E53935]/40"
-                        : "border-white/20 hover:border-white/40 bg-white/[0.08]"
+                        ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/40"
+                        : "border-white/50 hover:border-white bg-white/15"
                     }`}
                   >
                     {user.photoURL && user.photoURL.trim() !== "" ? (
@@ -543,7 +539,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="w-full h-full bg-[#E53935] text-white text-xs font-black uppercase flex items-center justify-center">
+                      <span className="w-full h-full bg-white/20 text-white text-xs font-black uppercase flex items-center justify-center">
                         {(user.username || user.displayName || user.email || "A").replace(/^@+/, "").charAt(0).toUpperCase() || "A"}
                       </span>
                     )}
@@ -556,8 +552,8 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     onClick={() => setIsMenuOpen(!isMenuOpen)}
                     className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0 ${
                       isMenuOpen
-                        ? "bg-[#E53935] text-white border-[#E53935]"
-                        : "bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-[#E3E3E7] dark:hover:bg-white/[0.14] text-[var(--text)] dark:text-white border-[var(--border)] dark:border-white/15"
+                        ? "bg-white text-[#111111] border-white"
+                        : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                     }`}
                     aria-label={isMenuOpen ? "Close Menu" : "Open Menu"}
                     title={isMenuOpen ? "Close" : "Menu"}
@@ -565,7 +561,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                     {isMenuOpen ? (
                       <X className="w-4 h-4 stroke-[2.5]" />
                     ) : (
-                      <LayoutGrid className="w-4 h-4 text-[#D4AF37]" />
+                      <LayoutGrid className="w-4 h-4 text-white" />
                     )}
                   </button>
                 </>
@@ -805,54 +801,29 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               {/* Athlete Header Card + Search Field */}
               <div className="relative z-10 px-4 pt-3.5 pb-3 space-y-2.5 border-b border-[var(--border)] dark:border-white/10 bg-[var(--background)]/75 dark:bg-black/35 backdrop-blur-md">
                 {user ? (
-                  <div className="p-3 bg-[var(--surface)] dark:bg-white/[0.06] border border-[var(--border)] dark:border-white/12 rounded-2xl flex items-center justify-between gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleCustomNav("profile")}
-                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      {user.photoURL && user.photoURL.trim() !== "" ? (
-                        <OptimizedImage
-                          src={user.photoURL}
-                          alt={user.displayName || "User"}
-                          priority={true}
-                          loading="eager"
-                          fetchPriority="high"
-                          width={96}
-                          height={96}
-                          className="w-12 h-12 rounded-full object-cover border-2 border-[#D50000] dark:border-[#E53935] shrink-0"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-full bg-[#D50000] dark:bg-[#E53935] text-white flex items-center justify-center font-black text-base uppercase shrink-0">
-                          {(user.username || user.displayName || user.email || "A").replace(/^@+/, "")[0] || "A"}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-[var(--text)] dark:text-white truncate">
-                          {formatAthleteHandle(user, "Athlete")}
-                        </h4>
-                        <div className="mt-1">
-                          {hasPaidAccess(user) ? (
-                            <span className="inline-flex items-center gap-1 h-[24px] px-2.5 text-[11px] font-bold leading-none whitespace-nowrap text-[#8A6508] dark:text-[#F4D06F] bg-[#D4AF37]/15 rounded-full border border-[#B48811]/40 dark:border-[#D4AF37]/40">
-                              <Crown className="w-3 h-3 text-[#8A6508] dark:text-[#D4AF37]" /> Premium
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center h-[24px] px-2.5 text-[11px] font-semibold leading-none whitespace-nowrap text-[var(--text-muted)] dark:text-neutral-300 bg-[var(--surface-2)] dark:bg-white/[0.06] rounded-full border border-[var(--border)] dark:border-white/12">
-                              Free
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-
-                    {!isPremium && (
+                  <div className="h-11 px-3 bg-[var(--surface)] border border-[var(--line)] rounded-xl flex items-center justify-between gap-2.5">
+                    {hasPaidAccess(user) ? (
                       <button
                         type="button"
-                        onClick={() => handleCustomNav("pricing")}
-                        className="shrink-0 bg-[#D50000] dark:bg-[#E53935] hover:bg-[#B71C1C] dark:hover:bg-[#D50000] text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                        onClick={() => handleCustomNav("profile")}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8A6508] dark:text-[#F4D06F] cursor-pointer"
                       >
-                        Upgrade
+                        <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        <span>Premium Athlete</span>
                       </button>
+                    ) : (
+                      <>
+                        <span className="text-xs font-semibold text-[var(--fg-muted)]">
+                          Free Plan
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCustomNav("pricing")}
+                          className="shrink-0 bg-[var(--primary)] hover:opacity-90 text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+                        >
+                          Upgrade to Premium
+                        </button>
+                      </>
                     )}
                   </div>
                 ) : (

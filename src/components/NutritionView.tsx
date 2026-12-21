@@ -50,6 +50,12 @@ import TodayMealPlanSection from "./nutrition/TodayMealPlanSection";
 import NutritionGuideTab from "./nutrition/NutritionGuideTab";
 import SugarTrackerTab from "./nutrition/SugarTrackerTab";
 import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
+import HealthyMealsPanel from "./nutrition/HealthyMealsPanel";
+import RecipesPanel from "./nutrition/RecipesPanel";
+import MacrosEducationPanel from "./nutrition/MacrosEducationPanel";
+import BarcodeScannerModal from "./nutrition/BarcodeScannerModal";
+import VoiceMealLogger from "./nutrition/VoiceMealLogger";
+import { Barcode } from "lucide-react";
 import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
 import {
   addDaysToDateKey,
@@ -80,7 +86,7 @@ interface SeedMeal {
   ingredients: string[];
 }
 
-type NutritionSubTab = "home" | "diary" | "charts" | "guide" | "sugar" | "coach";
+type NutritionSubTab = "home" | "diary" | "charts" | "guide" | "sugar" | "coach" | "meals" | "recipes" | "macros";
 
 const MEAL_SLOTS: MealSlot[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -160,6 +166,7 @@ export default function NutritionView() {
 
   // Primary navigation within dark nutrition hub
   const [subTab, setSubTab] = useState<NutritionSubTab>("home");
+  const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [gaugeSlide, setGaugeSlide] = useState<0 | 1 | 2>(0);
   const [deductActive, setDeductActive] = useState<boolean>(true);
@@ -1156,8 +1163,8 @@ export default function NutritionView() {
                 onClick={() => setSubTab(key)}
                 className={`min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#E10600] text-white shadow-sm"
-                    : "text-[var(--text-muted)] dark:text-neutral-300 hover:bg-white/[0.06] hover:text-white"
+                    ? "bg-[var(--primary)] text-white shadow-sm"
+                    : "text-[var(--fg-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -1165,6 +1172,38 @@ export default function NutritionView() {
               </button>
             );
           })}
+        </div>
+
+        {/* Part 2 Nutrition Tools Strip */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { key: "meals", label: "Healthy Meals" },
+              { key: "recipes", label: "Recipes & List" },
+              { key: "macros", label: "Learn Macros" }
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setSubTab(item.key)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                subTab === item.key
+                  ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                  : "bg-[var(--surface)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--primary)]"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setShowBarcodeModal(true)}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-[var(--surface)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--primary)] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Barcode className="w-3.5 h-3.5" />
+            <span>Scan Barcode</span>
+          </button>
         </div>
 
         {toastMsg && (
@@ -1623,6 +1662,27 @@ export default function NutritionView() {
                 );
               })}
             </div>
+
+            {/* Voice & Text Quick Meal Logger */}
+            <VoiceMealLogger
+              onLogMeal={(meal) => {
+                void saveNutritionEntry(uid, {
+                  type: "food",
+                  date: selectedDate,
+                  mealSlot: "Snack",
+                  mealName: meal.name,
+                  calories: Math.round(meal.calories),
+                  proteinG: Math.round(meal.proteinG),
+                  carbsG: Math.round(meal.carbsG),
+                  fatG: Math.round(meal.fatG),
+                  confidence: 0.7,
+                  notes: "Estimated via voice/text log"
+                }).then((saved) => {
+                  setRangeEntries((prev) => [saved.entry, ...prev]);
+                  showToast("Meal logged (Estimated)");
+                });
+              }}
+            />
 
             {/* Personalized Country & Budget Daily Meal Plan */}
             <SectionErrorBoundary resetKey={`meal-plan-${selectedDate}`} fallbackTitle="Something went wrong">
@@ -2252,7 +2312,74 @@ export default function NutritionView() {
             />
           </SectionErrorBoundary>
         )}
+
+        {/* ======================= PART 2: HEALTHY MEALS ======================= */}
+        {subTab === "meals" && (
+          <SectionErrorBoundary resetKey="nutrition-meals" fallbackTitle="Something went wrong">
+            <HealthyMealsPanel
+              onQuickLog={(meal) => {
+                void saveNutritionEntry(uid, {
+                  type: "food",
+                  date: selectedDate,
+                  mealSlot: "Lunch",
+                  mealName: meal.name,
+                  calories: Math.round(meal.calories),
+                  proteinG: Math.round(meal.proteinG),
+                  carbsG: Math.round(meal.carbsG),
+                  fatG: Math.round(meal.fatG),
+                  notes: "Estimated healthy meal idea"
+                }).then((saved) => {
+                  setRangeEntries((prev) => [saved.entry, ...prev]);
+                  showToast("Meal logged (Estimated)");
+                });
+              }}
+            />
+          </SectionErrorBoundary>
+        )}
+
+        {/* ======================= PART 2: RECIPES & SHOPPING LIST ======================= */}
+        {subTab === "recipes" && (
+          <SectionErrorBoundary resetKey="nutrition-recipes" fallbackTitle="Something went wrong">
+            <RecipesPanel userId={uid} />
+          </SectionErrorBoundary>
+        )}
+
+        {/* ======================= PART 2: LEARN ABOUT MACROS ======================= */}
+        {subTab === "macros" && (
+          <SectionErrorBoundary resetKey="nutrition-macros" fallbackTitle="Something went wrong">
+            <MacrosEducationPanel
+              user={user}
+              todayProteinG={dayTotals.proteinG}
+              todayCarbsG={dayTotals.carbsG}
+              todayFatG={dayTotals.fatG}
+              targetProteinG={activeProfile?.proteinTargetG || 120}
+              targetCarbsG={activeProfile?.carbsTargetG || 220}
+              targetFatG={activeProfile?.fatTargetG || 65}
+            />
+          </SectionErrorBoundary>
+        )}
       </div>
+
+      <BarcodeScannerModal
+        open={showBarcodeModal}
+        onClose={() => setShowBarcodeModal(false)}
+        onLogFood={(meal) => {
+          void saveNutritionEntry(uid, {
+            type: "food",
+            date: selectedDate,
+            mealSlot: "Snack",
+            mealName: meal.name,
+            calories: Math.round(meal.calories),
+            proteinG: Math.round(meal.proteinG),
+            carbsG: Math.round(meal.carbsG),
+            fatG: Math.round(meal.fatG),
+            notes: "Scanned via Open Food Facts barcode lookup"
+          }).then((saved) => {
+            setRangeEntries((prev) => [saved.entry, ...prev]);
+            showToast("Scanned food added to diary");
+          });
+        }}
+      />
 
       {/* Floating Quick-Log + Button Positioned 16px Above Global Bottom Nav */}
       <button

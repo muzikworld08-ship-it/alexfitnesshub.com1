@@ -1017,6 +1017,54 @@
     "nutrition_challenges/{challengeId}": {
       "schema": "GenericStateDocument",
       "description": "Starter and admin-managed nutrition habit challenges."
+    },
+    "custom_recipes/{recipeId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner-only user-saved custom recipes."
+    },
+    "progress_photos/{photoId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner-only compressed transformation progress photos."
+    },
+    "user_rewards/{userId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner consistency XP, level, streak, and earned badges."
+    },
+    "coach_checkins/{checkinId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner-only daily sleep, soreness, energy, and stress check-ins."
+    },
+    "strength_exercises/{exerciseId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-managed Strength Rankings exercise catalog."
+    },
+    "strength_settings/{settingId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-managed global Strength Rankings settings."
+    },
+    "strength_records/{recordId}": {
+      "schema": "GenericStateDocument",
+      "description": "Athlete submitted strength performance records and verification status."
+    },
+    "strength_leaderboards/{rowId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-written verified leaderboard standings by exercise and period."
+    },
+    "strength_achievements/{achievementId}": {
+      "schema": "GenericStateDocument",
+      "description": "Verified strength badges and podium achievement records."
+    },
+    "fitness_competitions/{competitionId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-managed timed strength competitions."
+    },
+    "competition_entries/{entryId}": {
+      "schema": "GenericStateDocument",
+      "description": "Athlete entries and scores for strength competitions."
+    },
+    "strength_verification_log/{logId}": {
+      "schema": "GenericStateDocument",
+      "description": "Append-only admin audit log for strength record verification actions."
     }
   }
 }

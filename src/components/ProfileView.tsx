@@ -29,6 +29,7 @@ import { CameraCaptureModal } from "./CameraCaptureModal";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import ThemeModeSelector from "./ThemeModeSelector";
 import PWAInstallButton from "./PWAInstallButton";
+import StrengthProfileSection from "./strength/StrengthProfileSection";
 import { formatAthleteHandle, sanitizeUsernameInput, validateUsername } from "../utils/username";
 
 interface ProfileViewProps {
@@ -608,6 +609,12 @@ export default function ProfileView({ setView }: ProfileViewProps) {
           </div>
         )}
       </section>
+
+      {/* Strength Rankings & Badges Summary */}
+      <StrengthProfileSection
+        userId={user.uid}
+        onOpenStrengthCenter={() => setView("strength")}
+      />
 
       <CameraCaptureModal
         isOpen={showCameraModal}

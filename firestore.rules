@@ -836,6 +836,137 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // =====================================================================
+    // PARTS 2-5: RECIPES, PROGRESS PHOTOS, REWARDS, CHECK-INS & STRENGTH
+    // =====================================================================
+    match /custom_recipes/{recipeId} {
+      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().size() <= 25
+      );
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.keys().size() <= 25
+      );
+    }
+
+    match /progress_photos/{photoId} {
+      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().size() <= 15
+      );
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.keys().size() <= 15
+      );
+    }
+
+    match /user_rewards/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if (isOwner(userId) || isAdmin())
+        && request.resource.data.keys().size() <= 20;
+      allow delete: if isAdmin();
+    }
+
+    match /coach_checkins/{checkinId} {
+      allow get: if isAdmin() || (
+        isSignedIn()
+        && ((resource != null && resource.data.userId == request.auth.uid) || checkinId.matches('^' + request.auth.uid + '_.*$'))
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().size() <= 15
+      );
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.keys().size() <= 15
+      );
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    match /strength_exercises/{exerciseId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /strength_settings/{settingId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /strength_records/{recordId} {
+      allow get: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.userId == request.auth.uid ||
+          resource.data.verificationStatus == 'verified'
+        )
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.userId == request.auth.uid ||
+          resource.data.verificationStatus == 'verified'
+        )
+      );
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.verificationStatus == 'pending'
+        && request.resource.data.keys().size() <= 35
+      );
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.verificationStatus == 'pending'
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.verificationStatus == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'updatedAt'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /strength_leaderboards/{rowId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /strength_achievements/{achievementId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /fitness_competitions/{competitionId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /competition_entries/{entryId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().size() <= 20
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // Append-only strength verification audit log (admin read/create only; never update/delete)
+    match /strength_verification_log/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
     // Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;

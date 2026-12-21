@@ -74,6 +74,7 @@ import {
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
 import { registerNutritionRoutes } from "./src/server/nutritionRoutes";
+import { registerFoodRoutes } from "./src/server/foodRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
 
@@ -160,13 +161,15 @@ app.use(helmet({
   crossOriginOpenerPolicy: false,
   crossOriginResourcePolicy: false,
   xFrameOptions: false,
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
 }));
 
-// Ensure iframes can embed the preview without being blocked by legacy headers and allow camera capture
+// Ensure iframes can embed the preview without being blocked by legacy headers and allow camera/microphone/GPS capture
 app.use((req, res, next) => {
   res.removeHeader("X-Frame-Options");
   res.removeHeader("Cross-Origin-Opener-Policy");
-  res.setHeader("Permissions-Policy", "camera=(self), geolocation=(self), fullscreen=(self)");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
   next();
 });
 
@@ -11225,6 +11228,10 @@ registerNutritionRoutes(app, {
 registerNotificationRoutes(app, {
   verifyFirebaseIdToken,
   isServerAdminEmail
+});
+
+registerFoodRoutes(app, {
+  verifyFirebaseIdToken
 });
 
 // Serve frontend via Vite (development/production fallback configuration)

@@ -7,6 +7,9 @@ import PageHero from "./PageHero";
 import WorkoutVisual from "./WorkoutVisual";
 import PremiumPaywall from "./PremiumPaywall";
 import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
+import BodyNeedsCard from "./coach/BodyNeedsCard";
+import DailyCheckInCard from "./coach/DailyCheckInCard";
+import { bodyNeeds, type DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
 
@@ -19,9 +22,11 @@ interface InspirationItem {
 }
 
 export default function CoachView() {
-  const { user, setView, chatMessages, exercises } = useApp();
+  const { user, setView, chatMessages, exercises, activityLogs } = useApp();
   const [submitting] = useState(false);
   const [activeTab, setActiveTab] = useState<"chat" | "lifestyle" | "art">("chat");
+  const [checkIn, setCheckIn] = useState<DailyCheckInSnapshot | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   
   // Keep position on activeTab change
   
@@ -535,15 +540,42 @@ export default function CoachView() {
         </div>
       )}
 
-      {activeTab === "chat" && (
-        <div className="my-4">
-          <AiCoachChatPanel
-            uid={user?.uid || auth?.currentUser?.uid || "guest"}
-            user={user}
-            onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
-          />
-        </div>
-      )}
+      {activeTab === "chat" && (() => {
+        const recentSessions = Array.isArray(activityLogs) ? Math.min(14, activityLogs.length) : 0;
+        const bodyInput = {
+          sessionsLast7Days: recentSessions,
+          checkIn,
+          loggedDaysWindow: 7,
+        };
+        const computed = bodyNeeds(bodyInput);
+        return (
+          <div className="my-4 space-y-4">
+            <DailyCheckInCard
+              userId={user?.uid}
+              onSaved={(snap) => setCheckIn(snap)}
+              onQuickPrompt={(p) => setPendingPrompt(p)}
+            />
+            <BodyNeedsCard
+              input={bodyInput}
+              onAskCoach={(ctx) =>
+                setPendingPrompt(
+                  ctx
+                    ? `Based on what my body needs today, give me a clear simple game plan:\n${ctx}`
+                    : "What should I focus on today for energy, food, and recovery?"
+                )
+              }
+            />
+            <AiCoachChatPanel
+              uid={user?.uid || auth?.currentUser?.uid || "guest"}
+              user={user}
+              bodyNeedsContext={computed.hasEnoughData ? computed.summaryContext : undefined}
+              pendingPrompt={pendingPrompt}
+              onPendingPromptConsumed={() => setPendingPrompt(null)}
+              onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+            />
+          </div>
+        );
+      })()}
 
       {activeTab === "art" && (
         <div className="flex-1 overflow-y-auto my-4 py-4 space-y-8 px-1 text-left scrollbar-thin">

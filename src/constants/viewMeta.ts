@@ -46,6 +46,7 @@ export const VIEW_META: Record<AppView, ViewMetaEntry> = {
   challenges: { title: "Challenges", icon: Trophy, kind: "tab", showBack: false },
   "progress-tracker": { title: "Progress", icon: Activity, kind: "tab", showBack: false },
   cardio: { title: "Cardio", icon: HeartPulse, kind: "tab", showBack: false },
+  strength: { title: "Strength Rankings", icon: Trophy, kind: "push", showBack: true },
   profile: { title: "Profile", icon: User, kind: "tab", showBack: false },
   nutrition: { title: "Nutrition", icon: Utensils, kind: "tab", showBack: false },
 

@@ -17,6 +17,7 @@ import AdminCardioManager from "./admin/AdminCardioManager";
 import AdminProgramManager from "./admin/AdminProgramManager";
 import AdminTimerSettingsPanel from "./admin/AdminTimerSettingsPanel";
 import AdminNotificationsPanel from "./admin/AdminNotificationsPanel";
+import AdminStrengthPanel from "./admin/AdminStrengthPanel";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { doc } from "firebase/firestore";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
@@ -55,7 +56,7 @@ export default function AdminDashboard() {
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
-  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">("overview");
+  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">("overview");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());
@@ -480,6 +481,7 @@ export default function AdminDashboard() {
     { id: "workouts" as const, label: "Workouts & Catalog", icon: Dumbbell, badge: `${exercises.length}` },
     { id: "media" as const, label: "Media & GIFs Hub", icon: Video, badge: `${mediaCoveragePercent}%` },
     { id: "cardio" as const, label: "Cardio & GPS Hub", icon: Footprints, badge: "GPS" },
+    { id: "strength" as const, label: "Strength Rankings", icon: Trophy, badge: "PRs" },
     { id: "timer-settings" as const, label: "Timer & Rest", icon: Timer, badge: "Auto-Rest" },
     { id: "directory" as const, label: "Athletes Directory", icon: Users, badge: `${totalUsers}` },
     { id: "store" as const, label: "Store & Merch", icon: ShoppingBag },
@@ -1731,6 +1733,13 @@ export default function AdminDashboard() {
       {activeAdminTab === "cardio" && (
         <div className="max-w-6xl mx-auto animate-fade-in">
           <AdminCardioManager />
+        </div>
+      )}
+
+      {/* VIEW: STRENGTH RANKINGS & VERIFICATION */}
+      {activeAdminTab === "strength" && (
+        <div className="max-w-6xl mx-auto animate-fade-in">
+          <AdminStrengthPanel />
         </div>
       )}
 

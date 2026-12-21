@@ -1,12 +1,12 @@
-import React from "react";
-import { AlertCircle, ChevronRight, Lock, RefreshCw } from "lucide-react";
+import React, { useState } from "react";
+import { AlertCircle, CheckCircle2, ChevronRight, Lock, RefreshCw, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import type { ProgramCatalogEntry } from "../constants/programCatalog";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ChallengeListSkeleton } from "./SkeletonLoader";
-import { safeStorageSet } from "../utils/iosCompat";
+import { safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import PremiumPaywall from "./PremiumPaywall";
 import { triggerAppBack } from "../utils/backNavigation";
@@ -20,6 +20,14 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
   const navigate = propSetView || contextSetView;
   const { programs, loading, error, retry } = useProgramCatalog(false);
   const isPaidMember = hasPaidAccess(user);
+  const bannerStorageKey = `afh_prem_challenges_unlocked_${user?.uid || "user"}`;
+  const [bannerDismissed, setBannerDismissed] = useState<boolean>(() => {
+    try {
+      return safeStorageGet(bannerStorageKey) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   if (!isPaidMember) {
     return (
@@ -56,27 +64,51 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
   return (
     <div
       id="challenges-hub-root"
-      className="min-h-screen w-full bg-transparent text-white overflow-x-hidden"
+      className="min-h-screen w-full bg-transparent text-[var(--fg)] overflow-x-hidden"
     >
       <GymPageBackdrop tone="obsidian" />
 
       <div className="max-w-3xl mx-auto px-4 pt-4 pb-12 space-y-3">
         {/* Clean Mobile App Header */}
-        <header className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border)] dark:border-white/10">
-          <h1 className="text-[20px] font-bold tracking-tight text-[var(--text)] dark:text-white truncate leading-tight">
+        <header className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--line)]">
+          <h1 className="text-[20px] font-bold tracking-tight text-[var(--fg)] truncate leading-tight">
             Challenges &amp; Programs
           </h1>
-          {!isPaidMember && (
+          <button
+            type="button"
+            onClick={() => navigate("strength")}
+            className="px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-[11px] font-bold shrink-0 cursor-pointer"
+          >
+            Strength Rankings
+          </button>
+        </header>
+
+        {isPaidMember && !bannerDismissed && (
+          <div className="rounded-2xl border border-[#D4AF37]/45 bg-[var(--surface)] p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <CheckCircle2 className="w-5 h-5 text-[var(--success)] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[var(--fg)]">
+                  All Premium Challenges Unlocked
+                </p>
+                <p className="text-[11px] text-[var(--fg-muted)]">
+                  Your membership includes every multi-month program, drill vault, and daily plan.
+                </p>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => redirectToUpgradePricing("All Challenges & Programs", navigate)}
-              className="px-3 py-1.5 rounded-xl bg-[#E53935] hover:bg-[#D32F2F] text-white text-[11px] font-black uppercase tracking-wider shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+              aria-label="Dismiss message"
+              onClick={() => {
+                setBannerDismissed(true);
+                safeStorageSet(bannerStorageKey, "1");
+              }}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--fg-muted)] hover:bg-[var(--surface-2)] shrink-0 cursor-pointer"
             >
-              <Lock className="w-3 h-3" />
-              <span>Unlock Access</span>
+              <X className="w-4 h-4" />
             </button>
-          )}
-        </header>
+          </div>
+        )}
 
         {/* Honest Error Banner with Retry Action */}
         {error && (

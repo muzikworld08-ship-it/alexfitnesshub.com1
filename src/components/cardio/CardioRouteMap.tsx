@@ -492,14 +492,28 @@ export default function CardioRouteMap({
         </div>
       )}
 
+      {/* Map Tile Offline / Error Fallback Banner */}
+      {tilesDisabled && (
+        <div className="absolute top-3 left-14 right-14 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/85 border border-[var(--warning)]/60 text-white text-[11px] backdrop-blur-md">
+          <span className="truncate">Map tiles unavailable — GPS route still active</span>
+          <button
+            type="button"
+            onClick={() => setTilesDisabled(false)}
+            className="px-2 py-1 rounded-lg bg-[var(--primary)] text-white font-bold shrink-0 cursor-pointer"
+          >
+            Retry Map Tiles
+          </button>
+        </div>
+      )}
+
       {/* Map Empty / Acquiring State (never shows default city) */}
       {!viewport.hasRoute && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center pointer-events-none">
-          <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-[var(--border)] dark:border-white/15 backdrop-blur-md">
-            <p className="text-xs font-mono font-bold uppercase text-[var(--text)] dark:text-white">
+          <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-white/15 backdrop-blur-md">
+            <p className="text-xs font-mono font-bold uppercase text-white">
               {liveTracking ? "Acquiring GPS..." : "No GPS Route Coordinates"}
             </p>
-            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
+            <p className="text-[11px] text-neutral-300 mt-0.5">
               {liveTracking
                 ? "Stay under open sky for a clean satellite lock."
                 : "Indoor or manual sessions track pace, calories & time without outdoor GPS coordinates."}

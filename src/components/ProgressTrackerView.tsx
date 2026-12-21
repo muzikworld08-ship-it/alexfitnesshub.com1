@@ -29,6 +29,9 @@ import ProgressTrendGraph from "./ProgressTrendGraph";
 import AppleHealthSyncCard from "./AppleHealthSyncCard";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { loadUserCardioActivitiesPage } from "../services/cardioService";
+import WatchTheChangePanel from "./progress/WatchTheChangePanel";
+import GoalTrackerPanel from "./progress/GoalTrackerPanel";
+import ConsistencyRewardsPanel from "./progress/ConsistencyRewardsPanel";
 
 export interface CardioLog {
   id: string;
@@ -1937,6 +1940,40 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
             </div>
           </div>
         )}
+
+        {/* Part 3: Watch the Change, Goal Tracker, Consistency Rewards & Strength Rankings */}
+        <div className="space-y-4 pt-4">
+          <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-sm font-black uppercase tracking-tight text-[var(--fg)] flex items-center gap-1.5">
+                <Trophy className="w-4 h-4 text-[#D4AF37]" /> Strength Rankings
+              </h3>
+              <p className="text-xs text-[var(--fg-muted)]">
+                Submit verified PRs, compete on leaderboards, and earn badges.
+              </p>
+            </div>
+            {setView && (
+              <button
+                type="button"
+                onClick={() => setView("strength")}
+                className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-bold shrink-0 cursor-pointer active:scale-95"
+              >
+                Open Rankings
+              </button>
+            )}
+          </div>
+
+          <WatchTheChangePanel userId={user?.uid} />
+          <GoalTrackerPanel
+            user={user}
+            currentWeightKg={
+              weightLogs && weightLogs.length > 0
+                ? Number((weightLogs[weightLogs.length - 1] as { weight?: number; weightKg?: number }).weightKg ?? (weightLogs[weightLogs.length - 1] as { weight?: number }).weight) || null
+                : null
+            }
+          />
+          <ConsistencyRewardsPanel userId={user?.uid} />
+        </div>
       </div>
     </div>
   );

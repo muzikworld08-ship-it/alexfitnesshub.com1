@@ -9,6 +9,7 @@ import { formatAthleteHandle } from "../utils/username";
 import { hasPaidAccess } from "../utils/accessControl";
 import Logo from "./Logo";
 import PWAInstallButton from "./PWAInstallButton";
+import BodyNeedsCard from "./coach/BodyNeedsCard";
 import type { ProgramProgressItem } from "../types";
 
 const LoginVideoBackground = React.lazy(() => import("./auth/LoginVideoBackground"));
@@ -418,6 +419,15 @@ function HomeView({ setView }: HomeViewProps) {
           avatarInitial={avatarInitial}
           isPrem={isPrem}
           onOpenProfile={() => setView("profile")}
+        />
+
+        <BodyNeedsCard
+          compact
+          input={{
+            sessionsLast7Days: Array.isArray(activityLogs) ? Math.min(14, activityLogs.length) : 0,
+            loggedDaysWindow: 7,
+          }}
+          onAskCoach={() => setView("coach")}
         />
 
         <TodaysWorkoutCard

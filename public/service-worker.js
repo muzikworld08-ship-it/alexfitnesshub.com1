@@ -1,7 +1,7 @@
 // ALEX FITNESS HUB Service Worker
-// Version: afh-sw-v6.0.0
+// Version: afh-sw-v7.0.0
 
-const CACHE_VERSION = "v6";
+const CACHE_VERSION = "v7";
 const SHELL_CACHE = `afh-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `afh-static-${CACHE_VERSION}`;
 const MEDIA_CACHE = `afh-media-${CACHE_VERSION}`;
@@ -143,8 +143,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: network-first, fallback to offline.html
-  if (request.mode === "navigate") {
+  // Navigation & index.html requests: always network-first, fallback to offline.html
+  if (request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
     event.respondWith(
       fetch(request, { cache: "no-store" })
         .catch(async () => {

@@ -200,6 +200,15 @@ export function resolveGuardedNavigation(
   }
 
   if (view === "free-workout") {
+    if (hasPaidAccess(user)) {
+      return {
+        allowed: true,
+        targetView: "challenges",
+        redirectedToAuth: false,
+        redirectedToPricing: false,
+        gatedFeatureLabel: null
+      };
+    }
     return {
       allowed: true,
       targetView: "free-workout",

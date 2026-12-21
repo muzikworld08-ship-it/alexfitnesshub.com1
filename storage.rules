@@ -123,5 +123,20 @@ service firebase.storage {
       allow create, update: if isOwner(userId) && isValidImageOrVideoPayload();
       allow delete: if isOwner(userId) || isAdmin();
     }
+
+    // Strength Rankings verification evidence (owner upload image/video <= 50 MB, signed-in read, admin delete)
+    function isValidStrengthEvidencePayload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('^(image/.*|video/.*)$');
+    }
+
+    match /strength-evidence/{userId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(userId) && isValidStrengthEvidencePayload();
+      allow delete: if isAdmin() || isOwner(userId);
+    }
   }
 }

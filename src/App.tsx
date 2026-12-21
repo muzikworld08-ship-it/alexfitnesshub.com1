@@ -35,6 +35,7 @@ import {
   registerOverlayBackHandler,
   REQUEST_BACK_EVENT,
 } from "./utils/backNavigation";
+import { mountContrastCheckerIfRequested } from "./utils/contrastChecker";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
 const TestimonialPopup = lazyWithRetry(() => import("./components/TestimonialPopup").then(m => ({ default: m.TestimonialPopup })), "TestimonialPopup");
@@ -90,6 +91,7 @@ const MyDigitalProductsView = lazyWithRetry(() => import("./components/pdf/MyDig
 const SettingsView = lazyWithRetry(() => import("./components/SettingsView"), "SettingsView");
 const ProfileView = lazyWithRetry(() => import("./components/ProfileView"), "ProfileView");
 const CardioView = lazyWithRetry(() => import("./components/CardioView"), "CardioView");
+const StrengthCenterView = lazyWithRetry(() => import("./components/strength/StrengthCenterView"), "StrengthCenterView");
 const ChallengesHubView = lazyWithRetry(() => import("./components/ChallengesHubView"), "ChallengesHubView");
 const CustomProgramDetailView = lazyWithRetry(() => import("./components/CustomProgramDetailView"), "CustomProgramDetailView");
 const HybridWarrior180View = lazyWithRetry(() => import("./components/HybridWarrior180View"), "HybridWarrior180View");
@@ -139,6 +141,9 @@ function FitnessAppContent() {
   useEffect(() => {
     if (isCheckoutOpen) setHasOpenedCheckout(true);
   }, [isCheckoutOpen]);
+  useEffect(() => {
+    return mountContrastCheckerIfRequested();
+  }, []);
   const [selectedPdfProductId, setSelectedPdfProductId] = useState<string>("afh-journal-weight-loss");
   const [pdfSuccessOrderId, setPdfSuccessOrderId] = useState<string>("");
   const [pdfSuccessReference, setPdfSuccessReference] = useState<string>("");
@@ -1077,6 +1082,10 @@ function FitnessAppContent() {
 
               {currentView === "cardio" && (
                 <CardioView setView={handleSetView} />
+              )}
+
+              {currentView === "strength" && (
+                <StrengthCenterView />
               )}
 
               {currentView === "install" && (

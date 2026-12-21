@@ -48,6 +48,7 @@ export type AppView =
   | "success-stories"
   | "settings"
   | "cardio"
+  | "strength"
   | "profile"
   | "free-workout"
   | "install";
@@ -102,6 +103,7 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   "success-stories": "/success-stories",
   settings: "/settings",
   cardio: "/cardio",
+  strength: "/strength",
   profile: "/profile",
   install: "/install"
 };
@@ -217,6 +219,8 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/settings": "settings",
   "/preferences": "settings",
   "/cardio": "cardio",
+  "/strength": "strength",
+  "/strength-rankings": "strength",
   "/profile": "profile",
   "/account": "profile",
   "/install": "install"

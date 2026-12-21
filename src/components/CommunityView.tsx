@@ -4,7 +4,8 @@ import PageHero from "./PageHero";
 import { uploadMediaToCloud } from "../utils/mediaStorageService";
 import { 
   MessageSquare, Heart, AlertTriangle, Send, ShieldAlert, Check,
-  Sparkles, Filter, PlusCircle, CheckCircle, Tag, Image, Trash, Upload, Loader2 
+  Sparkles, Filter, PlusCircle, CheckCircle, Tag, Image, Trash, Upload, Loader2,
+  Trophy, ChevronRight
 } from "lucide-react";
 
 export default function CommunityView() {
@@ -15,7 +16,8 @@ export default function CommunityView() {
     likePost, 
     commentOnPost, 
     reportPost, 
-    moderatePost 
+    moderatePost,
+    setView
   } = useApp();
 
   const [filter, setFilter] = useState<string>("All");
@@ -108,6 +110,27 @@ export default function CommunityView() {
         imageUrl="https://domf5oio6qrcr.cloudfront.net/medialibrary/2293/conversions/l0908b16207233934035-thumb.jpg"
         category="COMMUNITY ARENA"
       />
+
+      <button
+        type="button"
+        onClick={() => setView("strength")}
+        className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)]/50 transition active:scale-[0.99] text-left cursor-pointer"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
+            <Trophy className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-black uppercase tracking-tight text-[var(--fg)] truncate">
+              Strength Rankings &amp; Competitions
+            </p>
+            <p className="text-xs text-[var(--fg-muted)] truncate">
+              Verify lifts, climb global leaderboards, earn badges, and share PRs.
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="w-5 h-5 text-[var(--fg-muted)] shrink-0" />
+      </button>
 
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-[#1C1C1C] p-4 sm:px-5 sm:py-4 rounded-2xl border border-[#E5E5E5] dark:border-[#303030] w-full max-w-full shadow-xs">
         <div className="text-left">
