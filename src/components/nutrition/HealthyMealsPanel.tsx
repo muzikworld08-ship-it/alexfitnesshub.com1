@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Clock, Plus, Search, Utensils } from "lucide-react";
 import { HEALTHY_MEAL_IDEAS, type HealthyMealIdea } from "../../data/healthyMeals";
 import { EmptyStateCard, triggerRecordHaptic } from "../ui/InteractivePrimitives";
+import { FoodPhotoThumb } from "../../utils/foodPhotos";
 
 interface HealthyMealsPanelProps {
   onQuickLog?: (meal: {
@@ -109,19 +110,27 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
               key={meal.id}
               className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col justify-between gap-3"
             >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--fg-muted)]">
-                  <span>{meal.region} · <span className="capitalize">{meal.mealType}</span></span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" /> {meal.prepMinutes}m
-                  </span>
+              <div className="space-y-2">
+                <div className="flex items-start gap-3">
+                  <FoodPhotoThumb
+                    name={`${meal.name} ${meal.ingredients.slice(0, 2).join(" ")}`}
+                    className="w-20 h-20 rounded-xl"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--fg-muted)]">
+                      <span className="truncate">{meal.region} · <span className="capitalize">{meal.mealType}</span></span>
+                      <span className="inline-flex items-center gap-1 shrink-0">
+                        <Clock className="w-3 h-3" /> {meal.prepMinutes}m
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-bold text-[var(--fg)] leading-snug line-clamp-2">{meal.name}</h3>
+                    <div className="text-[11px] font-semibold text-[var(--fg)] tabular-nums">
+                      ~{meal.estimatedCalories} kcal · P {meal.estimatedProteinG}g · C {meal.estimatedCarbsG}g · F {meal.estimatedFatG}g{" "}
+                      <span className="text-[var(--fg-subtle)] font-normal">(Estimated)</span>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="text-sm font-bold text-[var(--fg)] leading-snug">{meal.name}</h3>
                 <p className="text-xs text-[var(--fg-muted)] leading-relaxed">{meal.summary}</p>
-                <div className="text-[11px] font-semibold text-[var(--fg)] tabular-nums pt-1">
-                  ~{meal.estimatedCalories} kcal · P {meal.estimatedProteinG}g · C {meal.estimatedCarbsG}g · F {meal.estimatedFatG}g{" "}
-                  <span className="text-[var(--fg-subtle)] font-normal">(Estimated)</span>
-                </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">

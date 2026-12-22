@@ -1,17 +1,40 @@
-export const SUBSCRIPTION_PLAN_DURATIONS = [2, 3, 4, 5, 6, 12] as const;
+export const SUBSCRIPTION_PLAN_DURATIONS = [1, 2, 3, 4, 5, 6, 12] as const;
 
 export type SubscriptionDurationMonths = (typeof SUBSCRIPTION_PLAN_DURATIONS)[number];
 
 export type SubscriptionPricingMap = Record<SubscriptionDurationMonths, number>;
 
-export const DEFAULT_SUBSCRIPTION_PRICING_NGN: SubscriptionPricingMap = {
-  2: 2499,
-  3: 3499,
-  4: 4499,
-  5: 5299,
-  6: 5999,
-  12: 9999
+export const BASE_MONTHLY_PRICE_NGN = 9999;
+
+export const SUBSCRIPTION_DISCOUNT_PCT: Record<SubscriptionDurationMonths, number> = {
+  1: 0,
+  2: 5,
+  3: 0,
+  4: 0,
+  5: 0,
+  6: 0,
+  12: 10
 };
+
+function roundToKobo(amountNGN: number): number {
+  return Math.round((Number(amountNGN) || 0) * 100) / 100;
+}
+
+export function buildPricingFromMonthlyRate(monthlyRateNGN: number = BASE_MONTHLY_PRICE_NGN): SubscriptionPricingMap {
+  const safeMonthly = Math.max(500, roundToKobo(monthlyRateNGN));
+  return {
+    1: roundToKobo(safeMonthly * 1),
+    2: roundToKobo(safeMonthly * 2 * (1 - SUBSCRIPTION_DISCOUNT_PCT[2] / 100)),
+    3: roundToKobo(safeMonthly * 3),
+    4: roundToKobo(safeMonthly * 4),
+    5: roundToKobo(safeMonthly * 5),
+    6: roundToKobo(safeMonthly * 6),
+    12: roundToKobo(safeMonthly * 12 * (1 - SUBSCRIPTION_DISCOUNT_PCT[12] / 100))
+  };
+}
+
+export const DEFAULT_SUBSCRIPTION_PRICING_NGN: SubscriptionPricingMap =
+  buildPricingFromMonthlyRate(BASE_MONTHLY_PRICE_NGN);
 
 export function normalizeSubscriptionPricing(
   raw: unknown
@@ -22,7 +45,7 @@ export function normalizeSubscriptionPricing(
   for (const months of SUBSCRIPTION_PLAN_DURATIONS) {
     const val = Number(source[String(months)] ?? source[months]);
     if (Number.isFinite(val) && val >= 500 && val <= 10_000_000) {
-      result[months] = Math.round(val);
+      result[months] = roundToKobo(val);
     }
   }
 
@@ -43,6 +66,7 @@ export function getSubscriptionPlanAmountNGN(
 
   const numMonths = Number(months);
   if (
+    numMonths === 1 ||
     numMonths === 2 ||
     numMonths === 3 ||
     numMonths === 4 ||
@@ -53,32 +77,69 @@ export function getSubscriptionPlanAmountNGN(
     return normalized[numMonths];
   }
 
-  if (cleanPlan === "monthly" || numMonths === 1) {
-    return Math.max(500, Math.round(normalized[2] / 2));
+  if (cleanPlan === "monthly") {
+    return normalized[1];
   }
 
   return normalized[3];
 }
 
+export function getSubscriptionPlanAmountKobo(
+  plan: string,
+  months?: number,
+  pricing: SubscriptionPricingMap = DEFAULT_SUBSCRIPTION_PRICING_NGN
+): number {
+  return Math.round(getSubscriptionPlanAmountNGN(plan, months, pricing) * 100);
+}
+
 export function getMonthlyEquivalentNGN(amount: number, months: number): number {
   if (!Number.isFinite(amount) || !Number.isFinite(months) || months <= 0) return 0;
-  return Math.round(amount / months);
+  return roundToKobo(amount / months);
+}
+
+export function getSubscriptionPricingBreakdown(
+  months: SubscriptionDurationMonths,
+  pricing: SubscriptionPricingMap = DEFAULT_SUBSCRIPTION_PRICING_NGN
+): {
+  months: SubscriptionDurationMonths;
+  regularTotal: number;
+  discountPct: number;
+  saved: number;
+  finalAmount: number;
+  finalAmountKobo: number;
+  monthlyEquivalent: number;
+} {
+  const normalized = normalizeSubscriptionPricing(pricing);
+  const baseMonthly = normalized[1] || BASE_MONTHLY_PRICE_NGN;
+  const regularTotal = roundToKobo(baseMonthly * months);
+  const finalAmount = normalized[months];
+  const saved = Math.max(0, roundToKobo(regularTotal - finalAmount));
+  const discountPct =
+    saved > 0 && regularTotal > 0 ? Math.round((saved / regularTotal) * 100) : 0;
+  return {
+    months,
+    regularTotal,
+    discountPct,
+    saved,
+    finalAmount,
+    finalAmountKobo: Math.round(finalAmount * 100),
+    monthlyEquivalent: getMonthlyEquivalentNGN(finalAmount, months)
+  };
 }
 
 export function getSavingsVsBaseRateNGN(
   months: SubscriptionDurationMonths,
   pricing: SubscriptionPricingMap
 ): { saved: number; pct: number } {
-  if (months <= 2) return { saved: 0, pct: 0 };
-  const baseMonthly = pricing[2] / 2;
-  const undiscounted = Math.round(baseMonthly * months);
-  const actual = pricing[months];
-  const saved = Math.max(0, undiscounted - actual);
-  const pct = undiscounted > 0 ? Math.round((saved / undiscounted) * 100) : 0;
-  return { saved, pct };
+  const breakdown = getSubscriptionPricingBreakdown(months, pricing);
+  return { saved: breakdown.saved, pct: breakdown.discountPct };
 }
 
 export function formatNGN(amount: number): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return `₦${safe.toLocaleString("en-NG")}`;
+  const safe = Number.isFinite(amount) ? roundToKobo(amount) : 0;
+  const hasKobo = Math.abs(safe - Math.round(safe)) >= 0.005;
+  return `₦${safe.toLocaleString("en-NG", {
+    minimumFractionDigits: hasKobo ? 2 : 0,
+    maximumFractionDigits: hasKobo ? 2 : 0
+  })}`;
 }

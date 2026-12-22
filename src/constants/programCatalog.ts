@@ -1,3 +1,6 @@
+export type ProgramEnvironment = "home" | "gym" | "both";
+export type FreeWorkoutTrackKey = "men_home" | "men_gym" | "women_home" | "women_gym";
+
 export interface ProgramCatalogEntry {
   id: string;
   programId: string;
@@ -9,6 +12,7 @@ export interface ProgramCatalogEntry {
   totalDays: number;
   difficulty: string;
   category: string;
+  environment?: ProgramEnvironment;
   isPremium: boolean;
   published: boolean;
   sortOrder: number;
@@ -20,6 +24,185 @@ export interface ProgramCatalogEntry {
   customWorkouts?: any[];
   updatedAt?: string;
 }
+
+export const FREE_FOUNDATION_TRACK_WORKOUTS: Record<FreeWorkoutTrackKey, any[]> = {
+  men_home: [
+    {
+      id: "free_mh_day_1",
+      dayNumber: 1,
+      title: "Day 1: Men's Home Upper Push & Core",
+      focus: "Chest, Shoulders & Core (Home)",
+      duration: "25 min",
+      notes: "Zero-equipment bodyweight foundation designed for home strength and upper-body control.",
+      exercises: [
+        { id: "fmh_1", name: "Push-Ups", sets: "3 Sets", reps: "12-15 reps", restTime: "45s", targetMuscle: "Chest, Triceps", equipment: "Bodyweight" },
+        { id: "fmh_2", name: "Pike Push-Ups", sets: "3 Sets", reps: "8-10 reps", restTime: "60s", targetMuscle: "Shoulders, Triceps", equipment: "Bodyweight" },
+        { id: "fmh_3", name: "Diamond Push-Ups", sets: "3 Sets", reps: "8-12 reps", restTime: "45s", targetMuscle: "Triceps, Chest", equipment: "Bodyweight" },
+        { id: "fmh_4", name: "Forearm Plank Hold", sets: "3 Sets", reps: "40 sec", restTime: "45s", targetMuscle: "Abs, Core", equipment: "Bodyweight" }
+      ]
+    },
+    {
+      id: "free_mh_day_2",
+      dayNumber: 2,
+      title: "Day 2: Men's Home Lower Body Power",
+      focus: "Legs & Athletic Stamina (Home)",
+      duration: "25 min",
+      notes: "Slow down each lowering phase to build leg strength without gym machines.",
+      exercises: [
+        { id: "fmh_5", name: "Bodyweight Squats", sets: "4 Sets", reps: "15-20 reps", restTime: "45s", targetMuscle: "Quads, Glutes", equipment: "Bodyweight" },
+        { id: "fmh_6", name: "Alternating Reverse Lunges", sets: "3 Sets", reps: "12/leg", restTime: "45s", targetMuscle: "Quads, Hamstrings, Glutes", equipment: "Bodyweight" },
+        { id: "fmh_7", name: "Standing Calf Raises", sets: "3 Sets", reps: "20 reps", restTime: "30s", targetMuscle: "Calves", equipment: "Bodyweight" },
+        { id: "fmh_8", name: "Controlled Mountain Climbers", sets: "3 Sets", reps: "35 sec", restTime: "45s", targetMuscle: "Core, Abs", equipment: "Bodyweight" }
+      ]
+    },
+    {
+      id: "free_mh_day_3",
+      dayNumber: 3,
+      title: "Day 3: Men's Home Back, Pull & Conditioning",
+      focus: "Back Posture & Fat Burn (Home)",
+      duration: "25 min",
+      notes: "Use a sturdy table or floor towel slides to reinforce upper back posture.",
+      exercises: [
+        { id: "fmh_9", name: "Table Inverted Row", sets: "3 Sets", reps: "8-12 reps", restTime: "60s", targetMuscle: "Upper Back, Biceps, Lats", equipment: "Sturdy Table" },
+        { id: "fmh_10", name: "Superman Back Extensions", sets: "3 Sets", reps: "15 reps", restTime: "40s", targetMuscle: "Lower Back, Glutes", equipment: "Bodyweight" },
+        { id: "fmh_11", name: "Jumping Jacks", sets: "3 Sets", reps: "45 sec", restTime: "30s", targetMuscle: "Full Body", equipment: "Bodyweight" },
+        { id: "fmh_12", name: "Dead Bug Core Bracing", sets: "3 Sets", reps: "12 reps", restTime: "40s", targetMuscle: "Abs, Core", equipment: "Bodyweight" }
+      ]
+    }
+  ],
+  men_gym: [
+    {
+      id: "free_mg_day_1",
+      dayNumber: 1,
+      title: "Day 1: Men's Gym Push Foundation",
+      focus: "Chest, Shoulders & Triceps (Gym)",
+      duration: "35 min",
+      notes: "Controlled progressive overload with foundational free-weight gym movements.",
+      exercises: [
+        { id: "fmg_1", name: "Dumbbell Bench Press", sets: "3 Sets", reps: "10-12 reps", restTime: "60s", targetMuscle: "Chest, Triceps, Shoulders", equipment: "Dumbbells, Bench" },
+        { id: "fmg_2", name: "Seated Dumbbell Shoulder Press", sets: "3 Sets", reps: "10 reps", restTime: "60s", targetMuscle: "Shoulders, Triceps", equipment: "Dumbbells, Bench" },
+        { id: "fmg_3", name: "Dumbbell Lateral Raise", sets: "3 Sets", reps: "12-15 reps", restTime: "45s", targetMuscle: "Shoulders", equipment: "Dumbbells" },
+        { id: "fmg_4", name: "Cable Tricep Pushdown", sets: "3 Sets", reps: "12-15 reps", restTime: "45s", targetMuscle: "Triceps", equipment: "Cable Machine" }
+      ]
+    },
+    {
+      id: "free_mg_day_2",
+      dayNumber: 2,
+      title: "Day 2: Men's Gym Pull Foundation",
+      focus: "Back & Biceps (Gym)",
+      duration: "35 min",
+      notes: "Drive elbows down and back on every pulling rep to protect the shoulders.",
+      exercises: [
+        { id: "fmg_5", name: "Lat Pulldown", sets: "3 Sets", reps: "10-12 reps", restTime: "60s", targetMuscle: "Lats, Upper Back, Biceps", equipment: "Cable Machine" },
+        { id: "fmg_6", name: "Seated Cable Row", sets: "3 Sets", reps: "10-12 reps", restTime: "60s", targetMuscle: "Upper Back, Lats, Biceps", equipment: "Cable Machine" },
+        { id: "fmg_7", name: "Dumbbell Bicep Curl", sets: "3 Sets", reps: "12 reps", restTime: "45s", targetMuscle: "Biceps, Forearms", equipment: "Dumbbells" },
+        { id: "fmg_8", name: "Hanging Knee Raises", sets: "3 Sets", reps: "12 reps", restTime: "45s", targetMuscle: "Abs, Core", equipment: "Pull-Up Bar" }
+      ]
+    },
+    {
+      id: "free_mg_day_3",
+      dayNumber: 3,
+      title: "Day 3: Men's Gym Lower Body Strength",
+      focus: "Quads, Hamstrings & Calves (Gym)",
+      duration: "35 min",
+      notes: "Keep your spine neutral and brace your core before every squat or hinge.",
+      exercises: [
+        { id: "fmg_9", name: "Goblet Squat", sets: "3 Sets", reps: "12 reps", restTime: "60s", targetMuscle: "Quads, Glutes, Core", equipment: "Dumbbell" },
+        { id: "fmg_10", name: "Dumbbell Romanian Deadlift", sets: "3 Sets", reps: "10-12 reps", restTime: "60s", targetMuscle: "Hamstrings, Glutes, Lower Back", equipment: "Dumbbells" },
+        { id: "fmg_11", name: "Leg Press or Walking Lunges", sets: "3 Sets", reps: "12 reps", restTime: "60s", targetMuscle: "Quads, Glutes", equipment: "Leg Press Machine" },
+        { id: "fmg_12", name: "Standing Calf Raises", sets: "3 Sets", reps: "15-20 reps", restTime: "40s", targetMuscle: "Calves", equipment: "Dumbbells" }
+      ]
+    }
+  ],
+  women_home: [
+    {
+      id: "free_wh_day_1",
+      dayNumber: 1,
+      title: "Day 1: Women's Home Glute & Core Sculpt",
+      focus: "Glutes, Lower Body & Waist (Home)",
+      duration: "25 min",
+      notes: "Equipment-free sculpting focused on glute activation, posture, and core stability.",
+      exercises: [
+        { id: "fwh_1", name: "Glute Bridges", sets: "3 Sets", reps: "15-20 reps", restTime: "45s", targetMuscle: "Glutes, Hamstrings", equipment: "Bodyweight" },
+        { id: "fwh_2", name: "Bodyweight Squats", sets: "3 Sets", reps: "15 reps", restTime: "45s", targetMuscle: "Glutes, Quads", equipment: "Bodyweight" },
+        { id: "fwh_3", name: "Alternating Reverse Lunges", sets: "3 Sets", reps: "10/leg", restTime: "45s", targetMuscle: "Glutes, Quads, Hamstrings", equipment: "Bodyweight" },
+        { id: "fwh_4", name: "Dead Bug Core Bracing", sets: "3 Sets", reps: "12 reps", restTime: "40s", targetMuscle: "Abs, Core", equipment: "Bodyweight" }
+      ]
+    },
+    {
+      id: "free_wh_day_2",
+      dayNumber: 2,
+      title: "Day 2: Women's Home Posture & Upper Tone",
+      focus: "Upper Body, Back & Arms (Home)",
+      duration: "20 min",
+      notes: "Light, controlled movements to strengthen shoulders, arms, and spinal posture.",
+      exercises: [
+        { id: "fwh_5", name: "Incline or Knee Push-Ups", sets: "3 Sets", reps: "10-12 reps", restTime: "45s", targetMuscle: "Chest, Shoulders, Triceps", equipment: "Bodyweight" },
+        { id: "fwh_6", name: "Bird-Dog Hold", sets: "3 Sets", reps: "10/side", restTime: "40s", targetMuscle: "Lower Back, Core, Glutes", equipment: "Bodyweight" },
+        { id: "fwh_7", name: "Superman Back Extensions", sets: "3 Sets", reps: "12-15 reps", restTime: "40s", targetMuscle: "Upper Back, Lower Back", equipment: "Bodyweight" },
+        { id: "fwh_8", name: "Forearm Plank Hold", sets: "3 Sets", reps: "30-40 sec", restTime: "45s", targetMuscle: "Core, Abs", equipment: "Bodyweight" }
+      ]
+    },
+    {
+      id: "free_wh_day_3",
+      dayNumber: 3,
+      title: "Day 3: Women's Home Tone & Energy Flow",
+      focus: "Full Body & Low-Impact Cardio (Home)",
+      duration: "25 min",
+      notes: "Steady low-impact pace to elevate heart rate, build stamina, and stay mobile.",
+      exercises: [
+        { id: "fwh_9", name: "Jumping Jacks", sets: "3 Sets", reps: "40 sec", restTime: "30s", targetMuscle: "Full Body", equipment: "Bodyweight" },
+        { id: "fwh_10", name: "Standing Calf Raises", sets: "3 Sets", reps: "20 reps", restTime: "30s", targetMuscle: "Calves", equipment: "Bodyweight" },
+        { id: "fwh_11", name: "Controlled Mountain Climbers", sets: "3 Sets", reps: "30 sec", restTime: "45s", targetMuscle: "Abs, Core", equipment: "Bodyweight" },
+        { id: "fwh_12", name: "Cat-Cow Thoracic Mobility", sets: "2 Sets", reps: "60 sec", restTime: "30s", targetMuscle: "Lower Back, Upper Back", equipment: "Mat / Bodyweight" }
+      ]
+    }
+  ],
+  women_gym: [
+    {
+      id: "free_wg_day_1",
+      dayNumber: 1,
+      title: "Day 1: Women's Gym Glute & Lower Sculpt",
+      focus: "Glutes, Hamstrings & Legs (Gym)",
+      duration: "35 min",
+      notes: "Foundational gym sculpting built around smooth tempo and strong glute lockouts.",
+      exercises: [
+        { id: "fwg_1", name: "Dumbbell Hip Thrust", sets: "3 Sets", reps: "12-15 reps", restTime: "60s", targetMuscle: "Glutes, Hamstrings", equipment: "Dumbbell, Bench" },
+        { id: "fwg_2", name: "Goblet Squat", sets: "3 Sets", reps: "12 reps", restTime: "60s", targetMuscle: "Quads, Glutes", equipment: "Dumbbell" },
+        { id: "fwg_3", name: "Dumbbell Romanian Deadlift", sets: "3 Sets", reps: "12 reps", restTime: "60s", targetMuscle: "Hamstrings, Glutes", equipment: "Dumbbells" },
+        { id: "fwg_4", name: "Cable Glute Kickbacks", sets: "3 Sets", reps: "12/leg", restTime: "45s", targetMuscle: "Glutes", equipment: "Cable Machine" }
+      ]
+    },
+    {
+      id: "free_wg_day_2",
+      dayNumber: 2,
+      title: "Day 2: Women's Gym Upper Posture & Arms",
+      focus: "Back, Shoulders & Arms (Gym)",
+      duration: "30 min",
+      notes: "Focus on pulling shoulder blades back and down for clean upright posture.",
+      exercises: [
+        { id: "fwg_5", name: "Lat Pulldown", sets: "3 Sets", reps: "12 reps", restTime: "60s", targetMuscle: "Lats, Upper Back", equipment: "Cable Machine" },
+        { id: "fwg_6", name: "Seated Cable Row", sets: "3 Sets", reps: "12 reps", restTime: "60s", targetMuscle: "Upper Back, Biceps", equipment: "Cable Machine" },
+        { id: "fwg_7", name: "Dumbbell Lateral Raise", sets: "3 Sets", reps: "12-15 reps", restTime: "45s", targetMuscle: "Shoulders", equipment: "Dumbbells" },
+        { id: "fwg_8", name: "Cable Tricep Pushdown", sets: "3 Sets", reps: "12 reps", restTime: "45s", targetMuscle: "Triceps", equipment: "Cable Machine" }
+      ]
+    },
+    {
+      id: "free_wg_day_3",
+      dayNumber: 3,
+      title: "Day 3: Women's Gym Core & Full-Body Tone",
+      focus: "Legs, Core & Conditioning (Gym)",
+      duration: "30 min",
+      notes: "Finish strong with balanced lower-body stability and focused core control.",
+      exercises: [
+        { id: "fwg_9", name: "Dumbbell Walking Lunges", sets: "3 Sets", reps: "10/leg", restTime: "60s", targetMuscle: "Glutes, Quads", equipment: "Dumbbells" },
+        { id: "fwg_10", name: "Dumbbell Chest Press", sets: "3 Sets", reps: "12 reps", restTime: "60s", targetMuscle: "Chest, Shoulders", equipment: "Dumbbells, Bench" },
+        { id: "fwg_11", name: "Cable Woodchoppers", sets: "3 Sets", reps: "12/side", restTime: "45s", targetMuscle: "Obliques, Core", equipment: "Cable Machine" },
+        { id: "fwg_12", name: "Forearm Plank Hold", sets: "3 Sets", reps: "40 sec", restTime: "45s", targetMuscle: "Abs, Core", equipment: "Mat" }
+      ]
+    }
+  ]
+};
 
 export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
   {
@@ -34,6 +217,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 90,
     difficulty: "All Levels",
     category: "Elite Transformation",
+    environment: "gym",
     isPremium: true,
     published: true,
     sortOrder: 1,
@@ -55,6 +239,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 180,
     difficulty: "Beginner–Advanced",
     category: "Home Bodyweight",
+    environment: "home",
     isPremium: true,
     published: true,
     sortOrder: 2,
@@ -76,6 +261,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 180,
     difficulty: "All Levels",
     category: "Strength & Tone",
+    environment: "both",
     isPremium: true,
     published: true,
     sortOrder: 3,
@@ -97,6 +283,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 150,
     difficulty: "Intermediate",
     category: "Core & Conditioning",
+    environment: "both",
     isPremium: true,
     published: true,
     sortOrder: 4,
@@ -118,6 +305,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 180,
     difficulty: "All Levels",
     category: "Combat & Hybrid Athlete",
+    environment: "gym",
     isPremium: true,
     published: true,
     sortOrder: 5,
@@ -138,6 +326,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 30,
     difficulty: "All Levels",
     category: "Custom Challenge",
+    environment: "both",
     isPremium: true,
     published: false,
     sortOrder: 6,
@@ -160,6 +349,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     totalDays: 84,
     difficulty: "All Levels",
     category: "Education & Technique",
+    environment: "both",
     isPremium: true,
     published: true,
     sortOrder: 99,
@@ -174,13 +364,14 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     programId: "free_foundation_workout",
     progressKey: "free_foundation_workout",
     title: "Free Foundation Workout",
-    shortDescription: "Complimentary full-body bodyweight sessions open to every member.",
+    shortDescription: "Complimentary Home & Gym workouts tailored for Men and Women.",
     description:
-      "Start building consistency with guided bodyweight sessions engineered for zero-equipment home or outdoor training.",
+      "Start building consistency with dedicated Men & Women free workouts structured separately for Home bodyweight training and Gym equipment.",
     duration: "7-Day Cycle",
     totalDays: 7,
     difficulty: "Beginner",
-    category: "Free Bodyweight Foundation",
+    category: "Free Foundation",
+    environment: "both",
     isPremium: false,
     published: true,
     sortOrder: 100,
@@ -189,49 +380,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     routeView: "free-workout",
     isCoreFlagship: false,
     catalogGroup: "academy",
-    customWorkouts: [
-      {
-        id: "free_day_1",
-        dayNumber: 1,
-        title: "Day 1: Full-Body Bodyweight Ignition",
-        focus: "Full Body & Core",
-        duration: "25 min",
-        notes: "Focus on clean form and steady breathing throughout every rep.",
-        exercises: [
-          { id: "free_ex_jumping_jacks", name: "Jumping Jacks", sets: "3 Sets", reps: "40 sec", restTime: "30s", targetMuscle: "Full Body" },
-          { id: "free_ex_bodyweight_squats", name: "Bodyweight Squats", sets: "3 Sets", reps: "15 reps", restTime: "45s", targetMuscle: "Legs" },
-          { id: "free_ex_pushups", name: "Incline or Knee Push-Ups", sets: "3 Sets", reps: "10-12 reps", restTime: "45s", targetMuscle: "Chest" },
-          { id: "free_ex_plank", name: "Forearm Plank Hold", sets: "3 Sets", reps: "30 sec", restTime: "45s", targetMuscle: "Core" }
-        ]
-      },
-      {
-        id: "free_day_2",
-        dayNumber: 2,
-        title: "Day 2: Mobility & Core Control",
-        focus: "Core & Posture",
-        duration: "20 min",
-        notes: "Pair this session with a 20-minute outdoor brisk walk in the Cardio Center.",
-        exercises: [
-          { id: "free_ex_glute_bridge", name: "Glute Bridges", sets: "3 Sets", reps: "15 reps", restTime: "40s", targetMuscle: "Glutes" },
-          { id: "free_ex_bird_dog", name: "Bird-Dog Hold", sets: "3 Sets", reps: "10/side", restTime: "40s", targetMuscle: "Back" },
-          { id: "free_ex_dead_bug", name: "Dead Bug Core Bracing", sets: "3 Sets", reps: "12 reps", restTime: "40s", targetMuscle: "Abs" },
-          { id: "free_ex_cat_cow", name: "Cat-Cow Thoracic Mobility", sets: "2 Sets", reps: "60 sec", restTime: "30s", targetMuscle: "Mobility" }
-        ]
-      },
-      {
-        id: "free_day_3",
-        dayNumber: 3,
-        title: "Day 3: Lower Body & Stamina Builder",
-        focus: "Legs & Conditioning",
-        duration: "25 min",
-        notes: "Keep your chest lifted and control every descent.",
-        exercises: [
-          { id: "free_ex_reverse_lunge", name: "Alternating Reverse Lunges", sets: "3 Sets", reps: "10/leg", restTime: "45s", targetMuscle: "Legs" },
-          { id: "free_ex_calf_raises", name: "Standing Calf Raises", sets: "3 Sets", reps: "20 reps", restTime: "30s", targetMuscle: "Calves" },
-          { id: "free_ex_mountain_climbers", name: "Controlled Mountain Climbers", sets: "3 Sets", reps: "30 sec", restTime: "45s", targetMuscle: "Core" }
-        ]
-      }
-    ],
+    customWorkouts: FREE_FOUNDATION_TRACK_WORKOUTS.men_home,
   },
 ];
 

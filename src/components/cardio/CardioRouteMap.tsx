@@ -20,14 +20,48 @@ interface CardioRouteMapProps {
 
 const DEFAULT_OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
-function resolveTileUrl(zoom: number, x: number, y: number): string {
-  const rawTemplate =
-    (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_MAP_TILE_URL) ||
-    DEFAULT_OSM_TILE_URL;
-  return String(rawTemplate)
-    .replace("{z}", String(zoom))
-    .replace("{x}", String(x))
-    .replace("{y}", String(y));
+function getMapboxToken(): string {
+  return typeof import.meta !== "undefined"
+    ? String((import.meta as any).env?.VITE_MAPBOX_TOKEN || "").trim()
+    : "";
+}
+
+function resolveTileUrl(
+  zoom: number,
+  x: number,
+  y: number,
+  darkStyle: boolean,
+  useOsmFallback: boolean
+): { url: string; isMapbox: boolean } {
+  const customTemplate =
+    typeof import.meta !== "undefined"
+      ? String((import.meta as any).env?.VITE_MAP_TILE_URL || "").trim()
+      : "";
+  if (customTemplate) {
+    return {
+      url: customTemplate
+        .replace("{z}", String(zoom))
+        .replace("{x}", String(x))
+        .replace("{y}", String(y)),
+      isMapbox: false
+    };
+  }
+  if (!useOsmFallback) {
+    const token = getMapboxToken();
+    if (token) {
+      const styleId = darkStyle ? "dark-v11" : "streets-v12";
+      return {
+        url: `https://api.mapbox.com/styles/v1/mapbox/${styleId}/tiles/256/${zoom}/${x}/${y}@2x?access_token=${encodeURIComponent(token)}`,
+        isMapbox: true
+      };
+    }
+  }
+  return {
+    url: DEFAULT_OSM_TILE_URL.replace("{z}", String(zoom))
+      .replace("{x}", String(x))
+      .replace("{y}", String(y)),
+    isMapbox: false
+  };
 }
 
 function latLngToWorld(lat: number, lng: number, zoom: number) {
@@ -63,6 +97,7 @@ export default function CardioRouteMap({
   const [internalDarkStyle, setInternalDarkStyle] = useState(darkTileStyle);
   const [deviceCompassDeg, setDeviceCompassDeg] = useState<number | null>(null);
   const [tilesDisabled, setTilesDisabled] = useState(false);
+  const [useOsmFallback, setUseOsmFallback] = useState(false);
 
   const headingUp = controlledHeadingUp ?? internalHeadingUp;
   const useDarkTiles = onToggleDarkTileStyle ? darkTileStyle : internalDarkStyle;
@@ -211,21 +246,23 @@ export default function CardioRouteMap({
     const minTileY = Math.floor(top / 256);
     const maxTileY = Math.floor((top + size.height) / 256);
 
-    const list: Array<{ key: string; url: string; x: number; y: number }> = [];
+    const list: Array<{ key: string; url: string; x: number; y: number; isMapbox: boolean }> = [];
     for (let tx = minTileX; tx <= maxTileX; tx++) {
       for (let ty = minTileY; ty <= maxTileY; ty++) {
         if (ty < 0 || ty > maxTileIdx) continue;
         const wrappedX = ((tx % (maxTileIdx + 1)) + (maxTileIdx + 1)) % (maxTileIdx + 1);
+        const resolved = resolveTileUrl(viewport.zoom, wrappedX, ty, useDarkTiles, useOsmFallback);
         list.push({
-          key: `${viewport.zoom}_${tx}_${ty}`,
-          url: resolveTileUrl(viewport.zoom, wrappedX, ty),
+          key: `${viewport.zoom}_${tx}_${ty}_${useDarkTiles ? "d" : "l"}_${useOsmFallback ? "o" : "m"}`,
+          url: resolved.url,
+          isMapbox: resolved.isMapbox,
           x: tx * 256 - left,
           y: ty * 256 - top
         });
       }
     }
     return list;
-  }, [viewport.hasRoute, viewport.zoom, centerWorld, size.width, size.height, tilesDisabled]);
+  }, [viewport.hasRoute, viewport.zoom, centerWorld, size.width, size.height, tilesDisabled, useDarkTiles, useOsmFallback]);
 
   const screenPoints = useMemo(() => {
     const halfW = size.width / 2;
@@ -345,18 +382,26 @@ export default function CardioRouteMap({
           transform: headingUp && latestHeading ? `rotate(${-latestHeading}deg)` : undefined
         }}
       >
-        {/* Slippy OpenStreetMap Tiles */}
+        {/* Slippy Mapbox (with OSM fallback) Tiles */}
         {tiles.map((t) => (
           <img
             key={t.key}
             src={t.url}
             alt=""
             draggable={false}
-            onError={() => setTilesDisabled(true)}
+            onError={() => {
+              if (t.isMapbox && !useOsmFallback) {
+                setUseOsmFallback(true);
+              } else {
+                setTilesDisabled(true);
+              }
+            }}
             className={`absolute w-[256px] h-[256px] pointer-events-none transition-[filter] duration-200 ${
-              useDarkTiles
-                ? "opacity-90 brightness-[0.72] invert contrast-[1.08] hue-rotate-180 saturate-50"
-                : "opacity-95"
+              t.isMapbox
+                ? "opacity-100"
+                : useDarkTiles
+                  ? "opacity-90 brightness-[0.72] invert contrast-[1.08] hue-rotate-180 saturate-50"
+                  : "opacity-95"
             }`}
             style={{ left: `${t.x}px`, top: `${t.y}px` }}
           />
@@ -498,7 +543,10 @@ export default function CardioRouteMap({
           <span className="truncate">Map tiles unavailable — GPS route still active</span>
           <button
             type="button"
-            onClick={() => setTilesDisabled(false)}
+            onClick={() => {
+              setUseOsmFallback(false);
+              setTilesDisabled(false);
+            }}
             className="px-2 py-1 rounded-lg bg-[var(--primary)] text-white font-bold shrink-0 cursor-pointer"
           >
             Retry Map Tiles
@@ -589,7 +637,7 @@ export default function CardioRouteMap({
             {headingUp ? "Heading-Up" : "North-Up"} · Z{viewport.zoom}
           </div>
           <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-[var(--border)] dark:border-white/10 text-[10px] font-medium text-neutral-300">
-            © OpenStreetMap contributors
+            {useOsmFallback ? "© OpenStreetMap contributors" : "© Mapbox © OpenStreetMap"}
           </div>
         </div>
       )}

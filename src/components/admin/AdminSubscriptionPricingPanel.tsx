@@ -40,9 +40,12 @@ export default function AdminSubscriptionPricingPanel() {
   }, []);
 
   const updatePrice = (months: SubscriptionDurationMonths, raw: string) => {
-    const cleaned = raw.replace(/[^0-9]/g, "");
-    const value = cleaned ? Number(cleaned) : 0;
-    setPricing((prev) => ({ ...prev, [months]: value }));
+    const cleaned = raw.replace(/[^0-9.]/g, "");
+    const parts = cleaned.split(".");
+    const normalizedStr = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : cleaned;
+    const value = normalizedStr ? Number(normalizedStr) : 0;
+    const rounded = Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
+    setPricing((prev) => ({ ...prev, [months]: rounded }));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -99,7 +102,7 @@ export default function AdminSubscriptionPricingPanel() {
             Subscription Plan Pricing (NGN)
           </h3>
           <p className="text-xs text-[var(--fg-muted)] mt-1">
-            Control all 6 durations (2, 3, 4, 5, 6, and 12 months). Saved prices apply immediately to Pricing and server-side Paystack verification.
+            Control all 7 durations (1, 2, 3, 4, 5, 6, and 12 months). Saved prices apply immediately to Pricing and server-side Paystack kobo verification.
           </p>
         </div>
         <button
@@ -146,7 +149,7 @@ export default function AdminSubscriptionPricingPanel() {
                 <input
                   id={`admin-plan-${months}`}
                   type="text"
-                  inputMode="numeric"
+                  inputMode="decimal"
                   value={amount > 0 ? String(amount) : ""}
                   onChange={(e) => updatePrice(months, e.target.value)}
                   className="w-full min-h-[42px] pl-7 pr-3 rounded-xl afh-input font-mono font-bold text-sm"
@@ -180,7 +183,7 @@ export default function AdminSubscriptionPricingPanel() {
           onClick={() => setPricing({ ...DEFAULT_SUBSCRIPTION_PRICING_NGN })}
           className="text-xs font-bold text-[var(--fg-muted)] hover:text-[var(--fg)] underline cursor-pointer"
         >
-          Reset to defaults (₦9,999 annual)
+          Reset to defaults (₦9,999/mo · 5% off 2M · 10% off 12M)
         </button>
         <button
           type="submit"

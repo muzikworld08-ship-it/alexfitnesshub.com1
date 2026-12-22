@@ -14,6 +14,7 @@ import {
   SwipeableRow,
   triggerRecordHaptic,
 } from "../ui/InteractivePrimitives";
+import { FoodPhotoThumb } from "../../utils/foodPhotos";
 
 interface RecipesPanelProps {
   userId?: string;
@@ -187,23 +188,29 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
               onDelete={recipe.isCustom ? () => void handleDeleteCustom(recipe) : undefined}
             >
               <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col gap-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-semibold text-[var(--fg-muted)] capitalize flex items-center gap-2">
-                      <span>{recipe.category}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> {recipe.prepMinutes}m
-                      </span>
-                      {recipe.isCustom && (
-                        <span className="text-[var(--primary)] font-bold">Saved</span>
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <FoodPhotoThumb
+                      name={`${recipe.title} ${recipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
+                      className="w-16 h-16 rounded-xl"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-semibold text-[var(--fg-muted)] capitalize flex items-center gap-2">
+                        <span>{recipe.category}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3" /> {recipe.prepMinutes}m
+                        </span>
+                        {recipe.isCustom && (
+                          <span className="text-[var(--primary)] font-bold">Saved</span>
+                        )}
+                      </div>
+                      <h3 className="text-sm font-bold text-[var(--fg)] mt-0.5 line-clamp-2">{recipe.title}</h3>
+                      {recipe.estimatedCaloriesPerServing > 0 && (
+                        <p className="text-[11px] text-[var(--fg-muted)] tabular-nums">
+                          ~{recipe.estimatedCaloriesPerServing} kcal/serving (Estimated)
+                        </p>
                       )}
                     </div>
-                    <h3 className="text-sm font-bold text-[var(--fg)] mt-0.5">{recipe.title}</h3>
-                    {recipe.estimatedCaloriesPerServing > 0 && (
-                      <p className="text-[11px] text-[var(--fg-muted)] tabular-nums">
-                        ~{recipe.estimatedCaloriesPerServing} kcal/serving (Estimated)
-                      </p>
-                    )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
@@ -260,6 +267,10 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
       >
         {selectedRecipe && (
           <div className="space-y-4">
+            <FoodPhotoThumb
+              name={`${selectedRecipe.title} ${selectedRecipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
+              className="w-full h-40 rounded-2xl"
+            />
             <div className="text-xs text-[var(--fg-muted)]">
               Prep {selectedRecipe.prepMinutes} min · {selectedRecipe.servings} serving(s)
               {selectedRecipe.estimatedCaloriesPerServing > 0

@@ -8882,71 +8882,108 @@ app.post("/api/gemini/analyze-food", requirePremium, async (req, res) => {
       });
     }
 
-    let contents: any[] = [];
+    const foodSchema = {
+      type: "object",
+      properties: {
+        foodName: { type: "string" },
+        calories: { type: "number" },
+        protein: { type: "number" },
+        carbs: { type: "number" },
+        fat: { type: "number" },
+        fiber: { type: "number" },
+        sugar: { type: "number" },
+        serving: { type: "string" },
+        explanation: { type: "string" }
+      },
+      required: ["foodName", "calories", "protein", "carbs", "fat", "fiber", "sugar", "serving", "explanation"]
+    };
+
+    const inputBlocks: any[] = [];
     if (image && image.data && image.mimeType) {
-      contents.push({
-        inlineData: {
-          mimeType: image.mimeType,
-          data: image.data
-        }
+      inputBlocks.push({
+        type: "image",
+        mime_type: image.mimeType,
+        data: image.data
       });
     }
 
-    contents.push({
-      text: `Identify the food and calculate highly accurate nutritional values.
-      If a food image is provided, recognize it visually.
-      If text description is provided, analyze the text: "${text || "No text description provided"}".
-      
-      Extract: Calories (kcal), Protein (grams), Carbs (grams), Fat (grams), Fiber (grams), Sugar (grams), a standard serving description, and a brief 1-sentence scientific nutrition tip for this food.
-      
-      YOU MUST strictly return only valid, parseable JSON in this format:
-      {
-        "foodName": "Name of the Identified Food",
-        "calories": number,
-        "protein": number,
-        "carbs": number,
-        "fat": number,
-        "fiber": number,
-        "sugar": number,
-        "serving": "Standard serving size (e.g., 1 plate, 150g, 1 cup)",
-        "explanation": "Scientific nutritional advice for this food."
-      }`
+    inputBlocks.push({
+      type: "text",
+      text: `Identify the food and estimate accurate nutritional values quickly.
+${image?.data ? "A food photo is attached; identify it visually." : ""}
+${text ? `Description: "${text}".` : ""}
+Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), sugar (g), serving description, and a concise 1-sentence nutrition tip.`
     });
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents,
-      config: {
-        responseMimeType: "application/json",
-        systemInstruction: "You are an expert clinical dietitian and sports biomechanics nutritionist. Return ONLY valid JSON that matches the requested schema. Never include markdown codeblocks or extra text outside the JSON.",
-        temperature: 0.2
-      }
-    });
+    const timeoutMs = 15000;
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: "gemini-helium",
+        input: inputBlocks,
+        system_instruction: "You are an expert clinical dietitian and sports nutritionist. Be concise, realistic, and accurate. Return ONLY valid JSON matching the requested schema.",
+        generation_config: {
+          thinking_level: "minimal"
+        },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: foodSchema
+        },
+        store: false
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("AI food analysis timed out after 15s")), timeoutMs)
+      )
+    ]);
 
-    const rawText = response.text || "";
-    const parsed = JSON.parse(rawText.trim());
+    const rawText = (interaction.output_text || "").trim();
+    const cleanedJson = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    const parsed = JSON.parse(cleanedJson);
 
     return res.json({
       success: true,
-      method: "Gemini 3.7 Neural Analysis",
-      result: parsed
+      method: "Gemini Fast Nutrition Analysis",
+      result: {
+        foodName: parsed.foodName || text || "Logged Food Portion",
+        calories: Math.max(0, Math.round(Number(parsed.calories) || 0)),
+        protein: Math.max(0, Math.round(Number(parsed.protein) || 0)),
+        carbs: Math.max(0, Math.round(Number(parsed.carbs) || 0)),
+        fat: Math.max(0, Math.round(Number(parsed.fat) || 0)),
+        fiber: Math.max(0, Math.round(Number(parsed.fiber) || 0)),
+        sugar: Math.max(0, Math.round(Number(parsed.sugar) || 0)),
+        serving: parsed.serving || "1 standard serving",
+        explanation: parsed.explanation || "Estimated from your food description."
+      }
     });
 
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { text, imageSnippet: image ? { mimeType: image.mimeType, dataSize: image.data ? image.data.length : 0 } : null });
+    const lowerText = String(text || "food").toLowerCase();
+    let estCalories = 320, estProtein = 15, estCarbs = 42, estFat = 9, estFiber = 3, estSugar = 4;
+    if (lowerText.includes("chicken") || lowerText.includes("turkey") || lowerText.includes("meat")) {
+      estCalories = 240; estProtein = 32; estCarbs = 0; estFat = 11; estFiber = 0; estSugar = 0;
+    } else if (lowerText.includes("jollof") || lowerText.includes("rice") || lowerText.includes("pasta")) {
+      estCalories = 380; estProtein = 7; estCarbs = 76; estFat = 5; estFiber = 3; estSugar = 2;
+    } else if (lowerText.includes("egg")) {
+      estCalories = 140; estProtein = 12; estCarbs = 1; estFat = 10; estFiber = 0; estSugar = 0;
+    } else if (lowerText.includes("yam") || lowerText.includes("plantain") || lowerText.includes("swallow")) {
+      estCalories = 320; estProtein = 3; estCarbs = 72; estFat = 1; estFiber = 6; estSugar = 4;
+    } else if (lowerText.includes("shake") || lowerText.includes("whey") || lowerText.includes("protein")) {
+      estCalories = 180; estProtein = 26; estCarbs = 8; estFat = 2; estFiber = 1; estSugar = 2;
+    }
     return res.json({
       success: true,
-      method: "Fail-Safe Default Recovery Engine",
+      method: "Estimated Macro Recovery Engine",
       result: {
         foodName: text || "Logged Food Portion",
-        calories: 320,
-        protein: 15,
-        carbs: 45,
-        fat: 8,
-        fiber: 2,
-        sugar: 4,
+        calories: estCalories,
+        protein: estProtein,
+        carbs: estCarbs,
+        fat: estFat,
+        fiber: estFiber,
+        sugar: estSugar,
         serving: "1 standard serving",
-        explanation: "Dynamic fail-safe fallback triggered. Ensure image data is clear and API credentials are live."
+        explanation: "Estimated instantly using standard macro references while live recognition recovers."
       }
     });
   }
@@ -9018,19 +9055,25 @@ Proper hydration is the foundation of peak performance. To maximize your results
       });
     }
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: prompt,
-      config: {
-        systemInstruction,
-        temperature: 0.7,
-      }
-    });
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: "gemini-helium",
+        input: prompt,
+        system_instruction: systemInstruction,
+        generation_config: {
+          thinking_level: "minimal"
+        },
+        store: false
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("AI nutrition planner timed out after 15s")), 15000)
+      )
+    ]);
 
     return res.json({
       success: true,
-      method: "Gemini 3.7 AI Advisor",
-      text: response.text || "Ensure your whole-food targets are met daily."
+      method: "Gemini Fast Nutrition Planner",
+      text: interaction.output_text || "Ensure your whole-food targets are met daily."
     });
 
   } catch (error: any) {
@@ -9049,15 +9092,21 @@ Proper hydration is the foundation of peak performance. To maximize your results
 });
 
 // Authoritative subscription pricing helper (NGN), backed by Firestore system_settings/subscription_pricing
-const SERVER_SUBSCRIPTION_DURATIONS = [2, 3, 4, 5, 6, 12] as const;
+const SERVER_SUBSCRIPTION_DURATIONS = [1, 2, 3, 4, 5, 6, 12] as const;
 type ServerSubDuration = (typeof SERVER_SUBSCRIPTION_DURATIONS)[number];
+
+function roundServerNGN(amount: number): number {
+  return Math.round((Number(amount) || 0) * 100) / 100;
+}
+
 const DEFAULT_SERVER_SUB_PRICING_NGN: Record<ServerSubDuration, number> = {
-  2: 2499,
-  3: 3499,
-  4: 4499,
-  5: 5299,
-  6: 5999,
-  12: 9999
+  1: 9999,
+  2: 18998.1, // 5% discount off ₦19,998
+  3: 29997,
+  4: 39996,
+  5: 49995,
+  6: 59994,
+  12: 107989.2 // 10% discount off ₦119,988
 };
 
 let cachedSubscriptionPricingNGN: Record<ServerSubDuration, number> = {
@@ -9072,7 +9121,7 @@ function normalizeServerSubscriptionPricing(raw: any): Record<ServerSubDuration,
   for (const months of SERVER_SUBSCRIPTION_DURATIONS) {
     const val = Number(source[String(months)] ?? source[months]);
     if (Number.isFinite(val) && val >= 500 && val <= 10_000_000) {
-      result[months] = Math.round(val);
+      result[months] = roundServerNGN(val);
     }
   }
   return result;
@@ -9103,13 +9152,21 @@ function computeExpectedSubscriptionAmountNGN(
   const cleanPlan = String(plan || "multi").toLowerCase().trim();
   const numMonths = Number(months || (cleanPlan === "yearly" || cleanPlan === "annual" ? 12 : cleanPlan === "multi" ? 3 : 1));
   if (cleanPlan === "yearly" || cleanPlan === "annual" || numMonths === 12) return pricing[12];
-  if (numMonths === 2 || numMonths === 3 || numMonths === 4 || numMonths === 5 || numMonths === 6) {
+  if (numMonths === 1 || numMonths === 2 || numMonths === 3 || numMonths === 4 || numMonths === 5 || numMonths === 6) {
     return pricing[numMonths];
   }
-  if (cleanPlan === "monthly" || numMonths === 1) {
-    return Math.max(500, Math.round(pricing[2] / 2));
+  if (cleanPlan === "monthly") {
+    return pricing[1];
   }
   return pricing[3];
+}
+
+function computeExpectedSubscriptionAmountKobo(
+  plan: string,
+  months?: number,
+  pricing: Record<ServerSubDuration, number> = cachedSubscriptionPricingNGN
+): number {
+  return Math.round(computeExpectedSubscriptionAmountNGN(plan, months, pricing) * 100);
 }
 
 // Public subscription plan pricing endpoint (always reflects Firestore overrides)
@@ -9137,10 +9194,10 @@ app.put("/api/admin/subscription-plans", requireAdmin, async (req: any, res) => 
       if (!Number.isFinite(value) || value < 500 || value > 10_000_000) {
         return res.status(400).json({
           success: false,
-          error: `Price for ${months} months must be a valid NGN amount between ₦500 and ₦10,000,000.`
+          error: `Price for ${months} month${months === 1 ? "" : "s"} must be a valid NGN amount between ₦500 and ₦10,000,000.`
         });
       }
-      validated[months] = Math.round(value);
+      validated[months] = roundServerNGN(value);
     }
 
     const updatedAt = new Date().toISOString();
@@ -9621,7 +9678,7 @@ app.get("/api/user/profile-status", async (req: any, res: any) => {
               if (successfulTx) {
                 const activePricing = await loadSubscriptionPricingFromFirestore();
                 const healPlan = successfulTx.metadata?.plan || "multi";
-                const expectedKobo = computeExpectedSubscriptionAmountNGN(healPlan, successfulTx.metadata?.months, activePricing) * 100;
+                const expectedKobo = computeExpectedSubscriptionAmountKobo(healPlan, successfulTx.metadata?.months, activePricing);
                 if (typeof successfulTx.amount === "number" && successfulTx.amount >= expectedKobo) {
                   console.log(`[Auto-Healing Paystack API] Found confirmed Paystack transaction ${successfulTx.reference} for email ${userEmail}. Restoring Premium.`);
                   const healResult = await processSuccessfulPayment(successfulTx.reference, successfulTx, {
@@ -9790,7 +9847,7 @@ app.post("/api/payments/initialize", async (req, res) => {
   const activePricing = await loadSubscriptionPricingFromFirestore();
   const numMonths = Number(months || (plan === "yearly" ? 12 : plan === "multi" ? 3 : 1));
   const amountNGN = computeExpectedSubscriptionAmountNGN(plan, numMonths, activePricing);
-  const amountInKobo = amountNGN * 100;
+  const amountInKobo = computeExpectedSubscriptionAmountKobo(plan, numMonths, activePricing);
   const reference = "ref_ps_" + crypto.randomBytes(8).toString("hex").toUpperCase();
 
   const requestBaseUrl = APP_URL || `${req.protocol}://${req.get("host")}`;
@@ -10157,7 +10214,7 @@ app.post("/api/payments/verify", async (req, res) => {
     const activePricing = await loadSubscriptionPricingFromFirestore();
     const effectivePlan = pendingPayment?.plan || tx.metadata?.plan || requestedPlan || "multi";
     const effectiveMonths = Number(pendingPayment?.months || tx.metadata?.months || (effectivePlan === "yearly" ? 12 : effectivePlan === "multi" ? 3 : 1));
-    const expectedAmountKobo = computeExpectedSubscriptionAmountNGN(effectivePlan, effectiveMonths, activePricing) * 100;
+    const expectedAmountKobo = computeExpectedSubscriptionAmountKobo(effectivePlan, effectiveMonths, activePricing);
     if (typeof tx.amount !== "number" || tx.amount < expectedAmountKobo) {
       console.warn(`[Payment Amount Mismatch] Expected >= ${expectedAmountKobo} kobo for ${effectivePlan}, received ${tx.amount} kobo`);
       return res.status(400).json({
@@ -10565,7 +10622,7 @@ app.post(["/api/payments/webhook", "/api/paystack/webhook", "/api/webhook"], asy
       const activePricing = await loadSubscriptionPricingFromFirestore();
       const hookPlan = pendingPayment?.plan || txFinal.metadata?.plan || "multi";
       const hookMonths = Number(pendingPayment?.months || txFinal.metadata?.months || (hookPlan === "yearly" ? 12 : hookPlan === "multi" ? 3 : 1));
-      const expectedSubKobo = computeExpectedSubscriptionAmountNGN(hookPlan, hookMonths, activePricing) * 100;
+      const expectedSubKobo = computeExpectedSubscriptionAmountKobo(hookPlan, hookMonths, activePricing);
       if (typeof txFinal.amount === "number" && txFinal.amount < expectedSubKobo) {
         console.warn(`[Paystack Webhook Blocked] Subscription paid amount ${txFinal.amount} kobo < expected ${expectedSubKobo} kobo for ${hookPlan}.`);
         return res.status(200).json({ status: "rejected", reason: "Subscription amount mismatch" });

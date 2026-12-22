@@ -127,6 +127,9 @@ export default function AddWorkoutModal({
   const [targetAudience, setTargetAudience] = useState<"Women" | "Unisex" | "Men">(
     isWomenProgram ? "Women" : "Unisex"
   );
+  const [targetEnvironment, setTargetEnvironment] = useState<"Home" | "Gym" | "Both">(
+    isHomeProgram ? "Home" : "Both"
+  );
 
   const filteredExercises = useMemo(() => {
     const seen = new Set<string>();
@@ -225,9 +228,11 @@ export default function AddWorkoutModal({
       gifUpdatedAt: new Date().toISOString(),
       addedByAdmin: true,
       coachingCues: ex.movementExecution ? [ex.movementExecution] : ["Maintain rigid core stability and steady breathing."],
-      genderSuitability: isWomenProgram || ex.genderSuitability === "Women" ? "Women" : (ex.genderSuitability || "Unisex"),
-      womenCategories: isWomenProgram ? (ex.womenCategories?.length ? ex.womenCategories : ["Full Body Tone"]) : ex.womenCategories
-    };
+      genderSuitability: isWomenProgram || ex.genderSuitability === "Women" ? "Women" : (targetAudience || ex.genderSuitability || "Unisex"),
+      womenCategories: isWomenProgram ? (ex.womenCategories?.length ? ex.womenCategories : ["Full Body Tone"]) : ex.womenCategories,
+      environment: targetEnvironment,
+      trainingLocation: targetEnvironment
+    } as ChallengeExerciseItem;
     onAddExercise(newEx, activeTier);
     onClose();
   };
@@ -330,8 +335,10 @@ export default function AddWorkoutModal({
       addedByAdmin: true,
       coachingCues: ["Maintain core tension and controlled eccentric phase."],
       genderSuitability: isWomenProgram || targetAudience === "Women" ? "Women" : targetAudience,
-      womenCategories: (isWomenProgram || targetAudience === "Women") ? [customCategory] : undefined
-    };
+      womenCategories: (isWomenProgram || targetAudience === "Women") ? [customCategory] : undefined,
+      environment: targetEnvironment,
+      trainingLocation: targetEnvironment
+    } as ChallengeExerciseItem;
 
     onAddExercise(newEx, activeTier);
     onClose();
@@ -803,6 +810,27 @@ export default function AddWorkoutModal({
                   <Heart className="w-3.5 h-3.5" />
                   <span>🌸 Women</span>
                 </button>
+              </div>
+              <div className="pt-2 border-t border-[#E5E5E5] dark:border-neutral-800 space-y-2">
+                <label className="text-xs font-bold text-[#525252] dark:text-neutral-300 block">
+                  Training Environment (Home vs Gym)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["Home", "Gym", "Both"] as const).map((envOption) => (
+                    <button
+                      key={envOption}
+                      type="button"
+                      onClick={() => setTargetEnvironment(envOption)}
+                      className={`min-h-[38px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                        targetEnvironment === envOption
+                          ? "bg-[#E10600] text-white border-[#E10600] shadow-xs"
+                          : "bg-white dark:bg-neutral-900 text-[#525252] dark:text-neutral-400 border-[#E5E5E5] dark:border-neutral-800 hover:text-[#171717] dark:hover:text-white"
+                      }`}
+                    >
+                      <span>{envOption === "Home" ? "🏠 Home" : envOption === "Gym" ? "🏋️ Gym" : "🌐 Both"}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 

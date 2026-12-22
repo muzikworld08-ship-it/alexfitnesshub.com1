@@ -792,16 +792,20 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     };
   };
 
-  // Auto-lead directly to where the user stopped (or Start Workout) on challenge open
+  // Land on the Challenge Overview page on open unless explicitly resuming straight to the GIF player
   useEffect(() => {
     if (hasAutoLedRef.current) return;
     if (!isPremiumUser || loadingDb || !dbState?.onboarding) return;
     hasAutoLedRef.current = true;
     setActiveSubTab("workout");
+    let shouldFocusPlayer = false;
     try {
+      shouldFocusPlayer = window.sessionStorage.getItem("afh_focus_gif_player") === "1";
       window.sessionStorage.removeItem("afh_focus_gif_player");
     } catch {}
-    scrollToGifPlayer("p90-gif-player-stage");
+    if (shouldFocusPlayer) {
+      scrollToGifPlayer("p90-gif-player-stage");
+    }
   }, [isPremiumUser, loadingDb, dbState?.onboarding]);
 
   // Sync stop point to central AppContext whenever currentDay, challengeId, or exercise index updates
@@ -1162,7 +1166,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   })) || [];
 
   return (
-    <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-16 overflow-x-hidden">
+    <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-[calc(var(--nav-h,60px)+28px+env(safe-area-inset-bottom,0px))] overflow-x-hidden">
       <GymPageBackdrop tone="obsidian" />
 
       {/* 1. Unobstructed Program Hero Banner */}

@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Clock,
   Compass,
   Dumbbell,
@@ -22,6 +23,7 @@ import {
   RotateCcw,
   Sliders,
   Target,
+  Timer,
   Trophy,
   Weight,
   Wrench
@@ -693,137 +695,169 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           className={`p-3.5 sm:p-5 space-y-3 ${
             isFullscreenFocus
               ? "pb-6"
-              : "pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:pb-6"
+              : "pb-[calc(var(--nav-h,60px)+32px+env(safe-area-inset-bottom,0px))] sm:pb-8"
           }`}
         >
-          {/* 1. HEADER ROW: N OF M, difficulty level, progress %, expand button */}
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line)]">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <div className="w-6 h-6 rounded-md bg-[#E10600]/12 border border-[#E10600]/35 text-[#E10600] flex items-center justify-center shrink-0">
-                <Dumbbell className="w-3.5 h-3.5" />
+          {/* 1. EXERCISE HEADING ROW (Reference Image 2 Style) */}
+          <div className="flex items-start justify-between gap-2.5 pb-1">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-9 h-9 rounded-xl bg-[#E10600]/12 border border-[#E10600]/30 text-[#E10600] flex items-center justify-center shrink-0">
+                <Dumbbell className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] sm:text-xs font-mono font-black uppercase tracking-wider text-[#E10600] tabular-nums whitespace-nowrap">
-                  {currentIndex + 1} OF {totalExercises}
-                </div>
-                {(currentExercise.sectionLabel || subtitle || workoutTitle) && (
-                  <div className="text-[10px] sm:text-[11px] text-[var(--fg-muted)] font-semibold truncate">
-                    {currentExercise.sectionLabel || subtitle || workoutTitle}
-                  </div>
-                )}
+                <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[var(--fg)] dark:text-white leading-tight line-clamp-2 break-words">
+                  {displayName}
+                </h3>
+                <p className="text-[11px] sm:text-xs font-semibold text-[var(--fg-muted)] dark:text-neutral-400 truncate mt-0.5">
+                  {currentExercise.sectionLabel || subtitle || workoutTitle}
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-mono font-black uppercase text-[var(--fg)] px-2 py-1 rounded-lg bg-[var(--surface-2)] border border-[var(--line)]">
-                <BarChart3 className="w-3 h-3 text-amber-500" />
+              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[var(--fg)] dark:text-white px-2.5 py-1.5 rounded-xl bg-[var(--surface-2)] dark:bg-[#19191E] border border-[#E10600]/55 shadow-xs">
+                <BarChart3 className="w-3.5 h-3.5 text-[#E10600]" />
                 <span className="whitespace-nowrap">{difficultyLabel}</span>
-              </span>
-              <span className="px-2 py-0.5 rounded-full border border-amber-500/60 bg-[var(--surface-2)] text-amber-600 dark:text-[#D4AF37] text-[10px] sm:text-[11px] font-mono font-black tabular-nums">
-                {progressPercent}%
               </span>
               <button
                 type="button"
                 onClick={() => setIsFullscreenFocus((v) => !v)}
                 aria-label={isFullscreenFocus ? "Exit focused workout view" : "Expand focused workout view"}
                 title={isFullscreenFocus ? "Exit Focus Mode" : "Distraction-Free Focus Mode"}
-                className="min-w-[36px] min-h-[36px] px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--line)] hover:border-[#E10600] text-[var(--fg)] flex items-center justify-center cursor-pointer transition"
+                className="min-w-[34px] min-h-[34px] rounded-xl bg-[var(--surface-2)] dark:bg-[#19191E] border border-[var(--line)] dark:border-white/10 hover:border-[#E10600] text-[var(--fg)] flex items-center justify-center cursor-pointer transition"
               >
                 {isFullscreenFocus ? (
                   <Minimize2 className="w-4 h-4 text-[#E10600]" />
                 ) : (
-                  <Maximize2 className="w-4 h-4 text-amber-600 dark:text-[#D4AF37]" />
+                  <Maximize2 className="w-3.5 h-3.5 text-amber-500 dark:text-[#D4AF37]" />
                 )}
               </button>
             </div>
           </div>
 
-          {/* 2. EXERCISE NAME */}
-          <h3 className="w-full text-lg sm:text-2xl font-black uppercase tracking-tight text-[var(--fg)] leading-snug line-clamp-2 break-words">
-            {displayName}
-          </h3>
-
-          {/* 3. TARGET MUSCLE CHIPS */}
-          {muscleChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5" data-testid="target-muscle-chips">
-              {muscleChips.map((muscle, idx) => (
-                <span
-                  key={`${muscle}-${idx}`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border border-[#E10600]/35 bg-[var(--surface-2)] text-[10px] font-mono font-black uppercase tracking-wider text-[var(--fg)]"
-                >
-                  <Target className="w-3 h-3 text-[#E10600] shrink-0" />
-                  <span>{muscle}</span>
-                </span>
-              ))}
+          {/* 2. FULL-WIDTH EXERCISE GIF STAGE + SWIPE HINT */}
+          <div className="rounded-3xl border border-[var(--line)] dark:border-white/10 bg-[var(--surface)] dark:bg-gradient-to-br dark:from-[#1A1A1F] dark:via-[#141418] dark:to-[#1F0A0B] p-3 sm:p-4 shadow-lg space-y-2.5">
+            <div
+              onTouchStart={handleMediaTouchStart}
+              onTouchEnd={handleMediaTouchEnd}
+              data-testid="workout-player-media"
+              className="w-full aspect-[4/3] rounded-2xl bg-white border border-[var(--line)] dark:border-white/15 overflow-hidden relative flex items-center justify-center shadow-sm"
+            >
+              <UnifiedExerciseMedia
+                key={`${currentExercise.id || displayName}-${currentIndex}`}
+                exerciseId={currentExercise.id}
+                exerciseName={displayName}
+                mediaUrl={rawMedia}
+                fitContainer={true}
+                className="w-full h-full object-contain workout-gif-display"
+                mediaScaleClassName="scale-100"
+                stageBackgroundClassName="!bg-white"
+                aspectRatio="4/3"
+                priority={true}
+                fallbackType="dumbbell"
+                showInteractiveControls={true}
+              />
             </div>
-          )}
-
-          {/* 4. 4:3 FULL-WIDTH MEDIA PANEL */}
-          <div
-            onTouchStart={handleMediaTouchStart}
-            onTouchEnd={handleMediaTouchEnd}
-            data-testid="workout-player-media"
-            className="w-full aspect-[4/3] rounded-2xl bg-white border border-[var(--line)] overflow-hidden relative flex items-center justify-center shadow-sm"
-          >
-            <UnifiedExerciseMedia
-              key={`${currentExercise.id || displayName}-${currentIndex}`}
-              exerciseId={currentExercise.id}
-              exerciseName={displayName}
-              mediaUrl={rawMedia}
-              fitContainer={true}
-              className="w-full h-full object-contain workout-gif-display"
-              mediaScaleClassName="scale-110"
-              stageBackgroundClassName="!bg-white"
-              aspectRatio="4/3"
-              priority={true}
-              fallbackType="dumbbell"
-              showInteractiveControls={true}
-            />
+            <div
+              className="flex items-center justify-center gap-2 text-[11px] font-semibold text-[var(--fg-muted)] dark:text-neutral-300 select-none"
+              aria-label="Swipe hint"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
+              <span>
+                {exercises.length > 1
+                  ? "Swipe left or right to see the next GIF workout"
+                  : "Single workout drill for this session"}
+              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
+            </div>
           </div>
 
-          {/* 5. COMPACT SETS / REPS / REST STRIP */}
+          {/* 3. THREE INDIVIDUAL METRIC CARDS (SETS / REPS / REST) */}
           <div
             data-testid="workout-metrics-strip"
-            className="w-full bg-[var(--surface-2)] border border-[var(--line)] rounded-2xl grid grid-cols-3 divide-x divide-[var(--line)] overflow-hidden"
+            className="grid grid-cols-3 gap-2.5"
           >
-            <div className="py-2 px-2 text-center flex flex-col items-center justify-center min-w-0">
-              <span className="text-base sm:text-lg font-black text-[var(--fg)] font-mono tabular-nums leading-tight break-words">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#17171B] border border-[var(--line)] dark:border-white/10 py-3.5 px-2 text-center flex flex-col items-center justify-center shadow-sm min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#E10600] text-white flex items-center justify-center mb-1.5 shadow-md shadow-[#E10600]/30">
+                <Dumbbell className="w-4 h-4" />
+              </div>
+              <span className="text-lg sm:text-xl font-black text-[var(--fg)] dark:text-white font-mono tabular-nums leading-tight break-words">
                 {setsMetricValue}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--fg-muted)] mt-0.5">
-                SETS
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)] dark:text-neutral-400 mt-0.5">
+                Sets
               </span>
             </div>
 
-            <div className="py-2 px-2 text-center flex flex-col items-center justify-center min-w-0">
-              <span className="text-base sm:text-lg font-black text-[var(--fg)] font-mono tabular-nums leading-tight break-words">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#17171B] border border-[var(--line)] dark:border-white/10 py-3.5 px-2 text-center flex flex-col items-center justify-center shadow-sm min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#E10600] text-white flex items-center justify-center mb-1.5 shadow-md shadow-[#E10600]/30">
+                <Repeat className="w-4 h-4" />
+              </div>
+              <span className="text-lg sm:text-xl font-black text-[var(--fg)] dark:text-white font-mono tabular-nums leading-tight break-words">
                 {repsMetricValue}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--fg-muted)] mt-0.5">
-                REPS
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)] dark:text-neutral-400 mt-0.5">
+                Reps
               </span>
             </div>
 
-            <div className="py-2 px-2 text-center flex flex-col items-center justify-center min-w-0">
-              <span className="text-base sm:text-lg font-black text-[#E10600] font-mono tabular-nums leading-tight break-words">
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#17171B] border border-[var(--line)] dark:border-white/10 py-3.5 px-2 text-center flex flex-col items-center justify-center shadow-sm min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#E10600] text-white flex items-center justify-center mb-1.5 shadow-md shadow-[#E10600]/30">
+                <Timer className="w-4 h-4" />
+              </div>
+              <span className="text-lg sm:text-xl font-black text-[var(--fg)] dark:text-white font-mono tabular-nums leading-tight break-words">
                 {hasRest || resolvedRestLabel ? resolvedRestLabel : "60s"}
               </span>
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--fg-muted)] mt-0.5">
-                REST
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)] dark:text-neutral-400 mt-0.5">
+                Rest
               </span>
             </div>
           </div>
 
-          {/* 6. PROMINENT PREVIOUS / NEXT WORKOUT / N of M NAVIGATION */}
+          {/* 4. DEDICATED WORKOUT DETAILS CARD */}
+          <div className="rounded-3xl bg-[var(--surface)] dark:bg-gradient-to-br dark:from-[#17171C] dark:via-[#141418] dark:to-[#220B0C] border border-[var(--line)] dark:border-white/10 p-4 space-y-2.5 shadow-sm">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-[#E10600]/15 text-[#E10600] flex items-center justify-center shrink-0">
+                <ClipboardList className="w-4 h-4" />
+              </div>
+              <h4 className="text-xs sm:text-sm font-black tracking-wide text-[var(--fg)] dark:text-white">
+                Workout Details
+              </h4>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
+                <span className="text-[var(--fg-muted)] dark:text-neutral-400 font-semibold">Difficulty Level</span>
+                <div>
+                  <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#E10600] text-white text-[10px] font-black uppercase tracking-wider">
+                    {difficultyLabel}
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-[110px_minmax(0,1fr)] items-start gap-2">
+                <span className="text-[var(--fg-muted)] dark:text-neutral-400 font-semibold">Equipment</span>
+                <span className="text-[var(--fg)] dark:text-white font-bold break-words">
+                  {equipmentPreview || "Bodyweight"}
+                </span>
+              </div>
+              <div className="grid grid-cols-[110px_minmax(0,1fr)] items-start gap-2">
+                <span className="text-[var(--fg-muted)] dark:text-neutral-400 font-semibold">Instructions</span>
+                <span className="text-[var(--fg-muted)] dark:text-neutral-300 leading-relaxed break-words">
+                  {savedFormInstructions || howToPreview}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 5. PROMINENT PREVIOUS / NEXT WORKOUT / N of M NAVIGATION */}
           <div
             data-testid="workout-player-nav"
-            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2.5"
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"
           >
             <button
               type="button"
               onClick={handlePrevious}
               disabled={currentIndex === 0}
-              className="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-full border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg)] text-[11px] sm:text-xs font-black uppercase tracking-wide flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-3 sm:px-4 py-2 rounded-full border border-[var(--line)] dark:border-white/15 bg-[var(--surface-2)] dark:bg-[#19191E] hover:border-[#E10600]/60 text-[var(--fg)] dark:text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation whitespace-nowrap shrink-0"
             >
               <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
               <span>Previous</span>
@@ -832,25 +866,25 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             <button
               type="button"
               onClick={handleNext}
-              className="min-h-[46px] min-w-0 px-3 sm:px-5 py-2 rounded-full bg-[#E10600] hover:bg-[#C40500] active:scale-[0.99] text-white text-[11px] sm:text-xs font-black uppercase tracking-wide shadow-md shadow-red-600/20 flex items-center justify-center gap-1 transition cursor-pointer touch-manipulation whitespace-nowrap"
+              className="min-h-[46px] min-w-0 px-3 sm:px-5 py-2 rounded-full bg-[#E10600] hover:bg-[#C40500] active:scale-[0.99] text-white text-xs sm:text-sm font-black shadow-lg shadow-[#E10600]/30 flex items-center justify-center gap-1 transition cursor-pointer touch-manipulation whitespace-nowrap"
             >
-              <span>NEXT WORKOUT</span>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+              <span>Next Workout</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
             </button>
 
-            <div className="min-h-[44px] px-2.5 sm:px-3.5 rounded-full border border-amber-500/50 bg-[var(--surface-2)] flex items-center justify-center gap-1 text-[11px] sm:text-xs font-mono font-black text-[var(--fg)] tabular-nums shrink-0 whitespace-nowrap">
-              <Trophy className="w-3 h-3 text-amber-500 shrink-0" />
+            <div className="min-h-[44px] px-3 sm:px-3.5 rounded-full border border-amber-500/70 bg-[var(--surface-2)] dark:bg-[#19191E] flex items-center justify-center gap-1 text-[11px] sm:text-xs font-mono font-black text-[var(--fg)] dark:text-white tabular-nums shrink-0 whitespace-nowrap">
+              <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-[#D4AF37] shrink-0" />
               <span>
                 {currentIndex + 1} of {totalExercises}
               </span>
             </div>
           </div>
 
-          {/* 7. SIDE-BY-SIDE SWAP DRILL & MARK DONE BUTTONS */}
+          {/* 6. SIDE-BY-SIDE SWAP DRILL & MARK DONE BUTTONS */}
           {renderHeaderActions && (
             <div
               data-testid="workout-header-actions-row"
-              className="grid grid-cols-2 gap-2.5 [&>*]:w-full [&>*]:min-h-[42px] [&>*]:justify-center [&>*:only-child]:col-span-2"
+              className="grid grid-cols-2 gap-2.5 [&>*]:w-full [&>*]:min-h-[44px] [&>*]:justify-center [&>*]:rounded-full [&>*:only-child]:col-span-2"
             >
               {renderHeaderActions(currentExercise, currentIndex)}
             </div>
@@ -921,14 +955,14 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             );
           })()}
 
-          {/* 8. GUIDED TIMER & AUTO-REST CTA */}
+          {/* 7. FULL-WIDTH RED-BORDERED GUIDED TIMER & AUTO-REST CTA */}
           <button
             type="button"
             onClick={handleLaunchGuidedTimer}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[#E10600]/45 text-[var(--fg)] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full min-h-[48px] px-4 py-3 rounded-full bg-[var(--surface)] dark:bg-[#17171B] hover:bg-[#E10600]/10 border-2 border-[#E10600]/80 text-[var(--fg)] dark:text-white text-xs sm:text-sm font-black tracking-wide flex items-center justify-center gap-2 transition cursor-pointer shadow-sm shadow-[#E10600]/15"
           >
             <Play className="w-4 h-4 text-[#E10600] fill-current shrink-0" />
-            <span>START GUIDED TIMER &amp; AUTO-REST</span>
+            <span>Start Guided Timer &amp; Auto-Rest</span>
           </button>
 
           {savedFormInstructions && (

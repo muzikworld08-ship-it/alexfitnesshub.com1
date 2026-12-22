@@ -20,6 +20,7 @@ import {
   formatNGN,
   getMonthlyEquivalentNGN,
   getSavingsVsBaseRateNGN,
+  getSubscriptionPricingBreakdown,
   normalizeSubscriptionPricing,
   type SubscriptionDurationMonths,
   type SubscriptionPricingMap
@@ -207,7 +208,8 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     }
   };
 
-  const activeAmountNGN = pricing[selectedMonths];
+  const activeBreakdown = getSubscriptionPricingBreakdown(selectedMonths, pricing);
+  const activeAmountNGN = activeBreakdown.finalAmount;
   const activeDisplayAmount =
     selectedMonths === 12 && nativeIapReady && nativeOfferings.yearly?.priceString
       ? nativeOfferings.yearly.priceString
@@ -215,7 +217,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
         ? nativeOfferings.multi.priceString
         : formatNGN(activeAmountNGN);
 
-  const activeSavings = getSavingsVsBaseRateNGN(selectedMonths, pricing);
+  const activeSavings = { saved: activeBreakdown.saved, pct: activeBreakdown.discountPct };
 
   const comparisonRows: { label: string; free: string; premium: string; freeIncluded: boolean }[] = [
     {
@@ -281,7 +283,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     },
     {
       q: "What plan durations are available?",
-      a: `You can choose 2, 3, 4, 5, 6, or 12 months upfront. The 12-month Annual plan is our best value at ${formatNGN(pricing[12])} (${formatNGN(getMonthlyEquivalentNGN(pricing[12], 12))}/month) with no hidden recurring charges on Paystack.`
+      a: `You can choose 1, 2, 3, 4, 5, 6, or 12 months upfront starting from ${formatNGN(pricing[1])}/month. Choose 2 months to save 5% (${formatNGN(pricing[2])}) or 12 months Annual to save 10% (${formatNGN(pricing[12])}) with zero hidden recurring charges on Paystack.`
     },
     {
       q: "Is Paystack checkout secure?",
@@ -348,7 +350,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                   Unlock {upgradeReason}
                 </h4>
                 <p className="text-[11px] text-white/90 mt-0.5">
-                  Choose any plan below (2, 3, 4, 5, 6, or 12 months) for instant Elite access.
+                  Choose any plan below (1, 2, 3, 4, 5, 6, or 12 months) for instant Elite access.
                 </p>
               </div>
             </div>
@@ -366,24 +368,22 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
           </div>
         )}
 
-        {/* 6 Duration Plan Cards (2, 3, 4, 5, 6, 12 Months) */}
+        {/* 7 Duration Plan Cards (1, 2, 3, 4, 5, 6, 12 Months) */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-black uppercase tracking-wider text-[var(--header-color)]">
               Choose Your Plan Duration
             </h2>
             <span className="text-[11px] font-semibold text-[var(--fg-muted)]">
-              One-time Paystack payment • No hidden auto-billing
+              Base {formatNGN(pricing[1])}/mo • One-time Paystack payment
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {SUBSCRIPTION_PLAN_DURATIONS.map((months) => {
               const isSelected = selectedMonths === months;
               const isAnnual = months === 12;
-              const price = pricing[months];
-              const perMonth = getMonthlyEquivalentNGN(price, months);
-              const { pct } = getSavingsVsBaseRateNGN(months, pricing);
+              const bd = getSubscriptionPricingBreakdown(months, pricing);
 
               return (
                 <motion.button
@@ -391,26 +391,32 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   onClick={() => setSelectedMonths(months)}
-                  className={`relative text-left rounded-2xl p-4 border-2 transition cursor-pointer flex flex-col justify-between gap-2 min-h-[130px] ${
+                  className={`relative text-left rounded-2xl p-4 border-2 transition cursor-pointer flex flex-col justify-between gap-2 min-h-[136px] ${
+                    isAnnual ? "col-span-2 sm:col-span-1 lg:col-span-2" : ""
+                  } ${
                     isSelected
                       ? isAnnual
                         ? "border-[#D4AF37] bg-[#D4AF37]/12 shadow-md"
-                        : "border-[#E10600] bg-[var(--surface)] shadow-md"
+                        : "border-[#E10600] bg-[#E10600]/8 dark:bg-[#E10600]/12 shadow-md"
                       : isAnnual
                         ? "border-[#D4AF37]/60 bg-[var(--surface)] hover:border-[#D4AF37]"
                         : "border-[var(--line)] bg-[var(--surface)] hover:border-[var(--fg-muted)]"
                   }`}
                 >
                   {isAnnual && (
-                    <span className="absolute -top-2.5 right-3 rounded-full bg-[#D4AF37] text-black text-[9px] font-black uppercase tracking-wider px-2 py-0.5 shadow-xs">
-                      Best Value
+                    <span className="absolute -top-2.5 right-3 rounded-full bg-[#D4AF37] text-black text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 shadow-xs">
+                      Best Value · Save {bd.discountPct}%
                     </span>
                   )}
 
                   <div>
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-[11px] font-black uppercase text-[var(--fg-muted)]">
-                        {isAnnual ? "12 Months · Annual" : `${months} Months`}
+                        {isAnnual
+                          ? "12 Months · Annual"
+                          : months === 1
+                            ? "1 Month"
+                            : `${months} Months`}
                       </span>
                       {isSelected && (
                         <CheckCircle
@@ -420,21 +426,26 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                         />
                       )}
                     </div>
-                    <div className="text-xl sm:text-2xl font-black text-[var(--fg)] mt-1.5 tabular-nums">
-                      {formatNGN(price)}
+                    {bd.saved > 0 && (
+                      <div className="text-[11px] text-[var(--fg-muted)] line-through tabular-nums mt-1">
+                        {formatNGN(bd.regularTotal)}
+                      </div>
+                    )}
+                    <div className="text-lg sm:text-xl font-black text-[var(--fg)] mt-0.5 tabular-nums">
+                      {formatNGN(bd.finalAmount)}
                     </div>
                     <div className="text-[11px] text-[var(--fg-muted)] font-semibold tabular-nums">
-                      {formatNGN(perMonth)} / month
+                      {formatNGN(bd.monthlyEquivalent)} / month
                     </div>
                   </div>
 
-                  {pct > 0 ? (
+                  {bd.discountPct > 0 ? (
                     <span className="inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-                      Save {pct}%
+                      Save {bd.discountPct}% ({formatNGN(bd.saved)})
                     </span>
                   ) : (
                     <span className="inline-block w-fit text-[10px] font-semibold text-[var(--fg-muted)]">
-                      Flexible starter
+                      Standard rate
                     </span>
                   )}
                 </motion.button>
@@ -470,29 +481,37 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
             </p>
           </div>
 
-          <div className="lg:col-span-5 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-4 sm:p-5 space-y-3.5">
+          <div className="lg:col-span-5 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
-              <span>Selected Plan</span>
+              <span>Selected Duration</span>
               <span className="font-black text-[var(--fg)] uppercase">
-                {selectedMonths === 12 ? "Annual Elite (12M)" : `${selectedMonths}-Month Elite`}
+                {selectedMonths === 12
+                  ? "12 Months (Annual)"
+                  : selectedMonths === 1
+                    ? "1 Month"
+                    : `${selectedMonths} Months`}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
+              <span>Original Amount</span>
+              <span className={`font-bold tabular-nums ${activeSavings.saved > 0 ? "line-through text-[var(--fg-muted)]" : "text-[var(--fg)]"}`}>
+                {formatNGN(activeBreakdown.regularTotal)}
               </span>
             </div>
             <div className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
               <span>Monthly Equivalent</span>
               <span className="font-bold text-[var(--fg)] tabular-nums">
-                {formatNGN(getMonthlyEquivalentNGN(activeAmountNGN, selectedMonths))}/mo
+                {formatNGN(activeBreakdown.monthlyEquivalent)}/mo
               </span>
             </div>
             {activeSavings.saved > 0 && (
               <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400 font-bold">
-                <span>Estimated Savings</span>
-                <span className="tabular-nums">
-                  {formatNGN(activeSavings.saved)} ({activeSavings.pct}% off)
-                </span>
+                <span>Discount ({activeSavings.pct}% off)</span>
+                <span className="tabular-nums">-{formatNGN(activeSavings.saved)}</span>
               </div>
             )}
             <div className="pt-2.5 border-t border-dashed border-[var(--line)] flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-[var(--fg)]">Total Due Today</span>
+              <span className="text-xs font-black uppercase text-[var(--fg)]">Final Payable Today</span>
               <span className="text-lg font-black text-[#E10600] tabular-nums">{activeDisplayAmount}</span>
             </div>
 

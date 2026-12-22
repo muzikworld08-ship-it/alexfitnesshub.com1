@@ -14,6 +14,7 @@ import { triggerAppBack } from "../utils/backNavigation";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { getProgramWaitState, recordDailyWorkoutCompletionAsync } from "../utils/programWaitManager";
 import { getUserTimeZone, msUntilNextMidnight } from "../utils/timezone";
+import { FREE_FOUNDATION_TRACK_WORKOUTS, type FreeWorkoutTrackKey } from "../constants/programCatalog";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
@@ -107,9 +108,32 @@ export function CustomProgramDetailView({
     return getProgramWaitState(programKey, activeTimeZone);
   }, [programKey, activeTimeZone, unlockTick]);
 
+  const userGenderTrack: "men" | "women" = useMemo(() => {
+    const g = String((user as any)?.gender || "").toLowerCase().trim();
+    return g === "female" || g === "woman" || g === "f" ? "women" : "men";
+  }, [user]);
+
+  const userDefaultEnv: "home" | "gym" = useMemo(() => {
+    const loc = String((user as any)?.trainingLocation || (user as any)?.workoutLocation || "").toLowerCase().trim();
+    return loc.includes("gym") ? "gym" : "home";
+  }, [user]);
+
+  const [freeEnvOverride, setFreeEnvOverride] = useState<"home" | "gym" | null>(null);
+  const activeFreeEnv: "home" | "gym" = freeEnvOverride || userDefaultEnv;
+  const freeTrackKey: FreeWorkoutTrackKey = `${userGenderTrack}_${activeFreeEnv}` as FreeWorkoutTrackKey;
+
   const workoutItems = useMemo(() => {
     if (!entry) return [];
-    const overrideEntry = scheduleOverrides?.[entry.id] || scheduleOverrides?.[entry.programId];
+    const isFreeFoundation = entry.id === "free_foundation_workout" || entry.programId === "free_foundation_workout";
+    const overrideEntry = isFreeFoundation
+      ? scheduleOverrides?.[`free_foundation_workout_${userGenderTrack}_${activeFreeEnv}`] ||
+        scheduleOverrides?.[`free_foundation_workout_${userGenderTrack}`] ||
+        scheduleOverrides?.[entry.id] ||
+        scheduleOverrides?.[entry.programId]
+      : scheduleOverrides?.[`${entry.id}_${userGenderTrack}`] ||
+        scheduleOverrides?.[entry.id] ||
+        scheduleOverrides?.[entry.programId];
+
     if (overrideEntry && typeof overrideEntry === "object") {
       const overrideKeys = Object.keys(overrideEntry)
         .filter((k) => overrideEntry[k] && Array.isArray(overrideEntry[k].exercises) && overrideEntry[k].exercises.length > 0)
@@ -119,7 +143,7 @@ export function CustomProgramDetailView({
           const item = overrideEntry[k];
           const dayNum = Number(item.dayNumber || k.replace(/\D/g, "") || idx + 1);
           return {
-            id: String(item.id || `${entry.id}_day_${dayNum}`),
+            id: String(item.id || `${entry.id}_${userGenderTrack}_${activeFreeEnv}_day_${dayNum}`),
             dayNumber: dayNum,
             title: String(item.dayTitle || item.title || `Day ${dayNum} Training Session`),
             focus: String(item.focus || entry.category || "Full Body"),
@@ -131,6 +155,21 @@ export function CustomProgramDetailView({
         });
       }
     }
+
+    if (isFreeFoundation) {
+      const trackSessions = FREE_FOUNDATION_TRACK_WORKOUTS[freeTrackKey] || FREE_FOUNDATION_TRACK_WORKOUTS.men_home;
+      return trackSessions.map((w: any, idx: number) => ({
+        id: String(w.id || `free_${freeTrackKey}_day_${idx + 1}`),
+        dayNumber: Number(w.dayNumber || idx + 1),
+        title: String(w.title || `Day ${idx + 1} Session`),
+        focus: String(w.focus || "Foundation"),
+        duration: String(w.duration || "25 min"),
+        exercises: Array.isArray(w.exercises) ? w.exercises : [],
+        notes: String(w.notes || ""),
+        cardio: w.cardio || null,
+      }));
+    }
+
     if (Array.isArray(entry.customWorkouts) && entry.customWorkouts.length > 0) {
       return entry.customWorkouts.map((w: any, idx: number) => ({
         id: String(w.id || `${entry.id}_day_${idx + 1}`),
@@ -145,7 +184,7 @@ export function CustomProgramDetailView({
     }
     // Strict Empty Initial Policy: never synthesize dummy sessions when admin has not assigned workouts
     return [];
-  }, [entry, scheduleOverrides]);
+  }, [entry, scheduleOverrides, userGenderTrack, activeFreeEnv, freeTrackKey]);
 
   const handleBackNavigation = () => {
     if (isFreeEntry && !isPaidMember) {
@@ -417,6 +456,42 @@ export function CustomProgramDetailView({
 
       {/* Isolated Program Schedule */}
       <section id="custom-program-schedule" className="space-y-3">
+        {(entry.id === "free_foundation_workout" || entry.programId === "free_foundation_workout") && (
+          <div className="rounded-2xl border border-[var(--border)] dark:border-[#242424] bg-[var(--surface)] dark:bg-[#141414] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-wider text-[var(--fg)] dark:text-white">
+                {userGenderTrack === "women" ? "Women's" : "Men's"} Free Workout Track
+              </span>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300">
+                {userGenderTrack === "women" ? "Women" : "Men"} • {activeFreeEnv === "home" ? "Home" : "Gym"}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setFreeEnvOverride("home")}
+                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition cursor-pointer ${
+                  activeFreeEnv === "home"
+                    ? "bg-[#E10600] text-white border-[#E10600] shadow-md shadow-[#E10600]/25"
+                    : "bg-[var(--surface-2)] dark:bg-[#1B1B1F] text-[var(--fg-muted)] dark:text-neutral-300 border-[var(--line)] dark:border-white/10"
+                }`}
+              >
+                Home Workout
+              </button>
+              <button
+                type="button"
+                onClick={() => setFreeEnvOverride("gym")}
+                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition cursor-pointer ${
+                  activeFreeEnv === "gym"
+                    ? "bg-[#E10600] text-white border-[#E10600] shadow-md shadow-[#E10600]/25"
+                    : "bg-[var(--surface-2)] dark:bg-[#1B1B1F] text-[var(--fg-muted)] dark:text-neutral-300 border-[var(--line)] dark:border-white/10"
+                }`}
+              >
+                Gym Workout
+              </button>
+            </div>
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
             <Dumbbell className="w-4 h-4 text-[#E10600]" />

@@ -1,8 +1,8 @@
-import React, { useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronRight, Lock, RefreshCw, Sparkles, X } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { AlertCircle, CheckCircle2, ChevronRight, Dumbbell, Home, Lock, RefreshCw, Sparkles, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
-import { FREE_FOUNDATION_PROGRAM, type ProgramCatalogEntry } from "../constants/programCatalog";
+import { FREE_FOUNDATION_PROGRAM, getCoreProgramCatalogEntry, type ProgramCatalogEntry, type ProgramEnvironment } from "../constants/programCatalog";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ChallengeListSkeleton } from "./SkeletonLoader";
@@ -29,13 +29,48 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
     }
   });
 
+  const envStorageKey = "afh_challenges_env";
+  const [selectedEnv, setSelectedEnv] = useState<"home" | "gym">(() => {
+    try {
+      const saved = window.sessionStorage.getItem(envStorageKey) || safeStorageGet(envStorageKey);
+      if (saved === "gym" || saved === "home") return saved;
+    } catch {}
+    return "home";
+  });
+
+  const handleSelectEnv = (env: "home" | "gym") => {
+    setSelectedEnv(env);
+    try {
+      window.sessionStorage.setItem(envStorageKey, env);
+    } catch {}
+    safeStorageSet(envStorageKey, env);
+  };
+
   // Ensure the free foundation workout appears in the browsable catalog if not already present
-  const catalogList: ProgramCatalogEntry[] = (() => {
+  const catalogList: ProgramCatalogEntry[] = useMemo(() => {
     const hasFree = programs.some(
       (p) => p.id === FREE_FOUNDATION_PROGRAM.id || p.isPremium === false
     );
-    return hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
-  })();
+    const fullList = hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
+
+    const resolveEnv = (p: ProgramCatalogEntry): ProgramEnvironment => {
+      if (p.environment === "home" || p.environment === "gym" || p.environment === "both") {
+        return p.environment;
+      }
+      const core = getCoreProgramCatalogEntry(p.id);
+      if (core && core.id === p.id && core.environment) return core.environment;
+      const text = `${p.id} ${p.title} ${p.category} ${p.description}`.toLowerCase();
+      if (text.includes("home") && !text.includes("gym")) return "home";
+      if (text.includes("gym") && !text.includes("home")) return "gym";
+      if (text.includes("immortal") || text.includes("hybrid")) return "gym";
+      return "both";
+    };
+
+    return fullList.filter((p) => {
+      const env = resolveEnv(p);
+      return env === "both" || env === selectedEnv;
+    });
+  }, [programs, selectedEnv]);
 
   const isProgramFree = (entry: ProgramCatalogEntry) =>
     entry.isPremium === false ||
@@ -120,6 +155,42 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
           </button>
         </header>
 
+        {/* Large Persistent HOME WORKOUT vs GYM Selector */}
+        <div
+          role="tablist"
+          aria-label="Training environment filter"
+          className="grid grid-cols-2 gap-3 pt-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedEnv === "home"}
+            onClick={() => handleSelectEnv("home")}
+            className={`min-h-[54px] px-4 py-3 rounded-2xl border-2 font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.98] ${
+              selectedEnv === "home"
+                ? "bg-[#E10600] border-[#E10600] text-white shadow-lg shadow-[#E10600]/30"
+                : "bg-[var(--surface)] dark:bg-[#17171A] border-[var(--line)] dark:border-white/10 text-[var(--fg)] dark:text-neutral-200 hover:border-[#E10600]/60"
+            }`}
+          >
+            <Home className="w-4 h-4 shrink-0" />
+            <span>Home Workout</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedEnv === "gym"}
+            onClick={() => handleSelectEnv("gym")}
+            className={`min-h-[54px] px-4 py-3 rounded-2xl border-2 font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.98] ${
+              selectedEnv === "gym"
+                ? "bg-[#E10600] border-[#E10600] text-white shadow-lg shadow-[#E10600]/30"
+                : "bg-[var(--surface)] dark:bg-[#17171A] border-[var(--line)] dark:border-white/10 text-[var(--fg)] dark:text-neutral-200 hover:border-[#E10600]/60"
+            }`}
+          >
+            <Dumbbell className="w-4 h-4 shrink-0" />
+            <span>Gym</span>
+          </button>
+        </div>
+
         {/* Free User Info Strip */}
         {!isPaidMember && (
           <div className="rounded-2xl border border-[var(--accent-green)]/35 bg-[var(--surface)] p-3.5 flex items-center justify-between gap-3 shadow-xs">
@@ -130,7 +201,7 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
                   Free &amp; Premium Plans Available
                 </p>
                 <p className="text-[11px] text-[var(--fg-muted)]">
-                  Train free with Foundation, Cardio GPS &amp; Video Library, or upgrade anytime for ₦9,999/year.
+                  Train free with Foundation, Cardio GPS &amp; Video Library, or upgrade anytime from ₦9,999/month.
                 </p>
               </div>
             </div>

@@ -318,16 +318,20 @@ export default function HomeWorkoutChallengeView() {
     return () => { isMounted = false; };
   }, [user?.uid]);
 
-  // Auto-lead directly to stopped workout day / Start Workout GIF player on open
+  // Land on the Challenge Overview page on open unless explicitly resuming straight to the GIF player
   useEffect(() => {
     if (hasAutoLedRef.current) return;
     if (!isPremium || loading || !state.onboarding) return;
     hasAutoLedRef.current = true;
     setActiveTab("workout");
+    let shouldFocusPlayer = false;
     try {
+      shouldFocusPlayer = window.sessionStorage.getItem("afh_focus_gif_player") === "1";
       window.sessionStorage.removeItem("afh_focus_gif_player");
     } catch {}
-    scrollToGifPlayer("home-workout-player-section");
+    if (shouldFocusPlayer) {
+      scrollToGifPlayer("home-workout-player-section");
+    }
   }, [isPremium, loading, state.onboarding]);
 
   // Persist stop point whenever day or active exercise index changes

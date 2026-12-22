@@ -26,6 +26,7 @@ import {
   Scale,
   SlidersHorizontal,
   Sparkles,
+  Target,
   Trash2,
   TrendingUp,
   UploadCloud,
@@ -43,6 +44,7 @@ import { calculateNutritionTargets } from "../utils/nutritionTargets";
 import { setCameraActive } from "../utils/workoutFocusSignal";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
+import { FoodPhotoThumb } from "../utils/foodPhotos";
 import AppPageHeader from "./AppPageHeader";
 import { SectionErrorBoundary } from "./ErrorBoundary";
 import PremiumPaywall from "./PremiumPaywall";
@@ -173,7 +175,6 @@ export default function NutritionView() {
     hasPaidAccess(user) ? "home" : "guide"
   );
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
-  const [shortcutsExpanded, setShortcutsExpanded] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [gaugeSlide, setGaugeSlide] = useState<0 | 1 | 2>(0);
   const [deductActive, setDeductActive] = useState<boolean>(true);
@@ -1101,7 +1102,7 @@ export default function NutritionView() {
     return (
       <PremiumPaywall
         title="Unlock Premium Nutrition Hub"
-        subtitle="Free members can read our Nutrition Guide and Macros guide. Upgrade to Elite Premium (₦9,999/year) for personalized targets, food diary, charts, and 24/7 AI nutrition coaching."
+        subtitle="Free members can read our Nutrition Guide and Macros guide. Upgrade to Elite Premium (from ₦9,999/month) for personalized targets, food diary, charts, and 24/7 AI nutrition coaching."
         badge="Elite Nutrition & Coaching"
         benefits={[
           "Personal calorie and macro targets from your profile",
@@ -1123,7 +1124,7 @@ export default function NutritionView() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--fg)] pb-28 transition-colors">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--fg)] pb-[calc(var(--nav-h,60px)+96px+env(safe-area-inset-bottom,0px))] transition-colors">
       <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 space-y-3">
         <AppPageHeader
           title="Nutrition"
@@ -1149,109 +1150,7 @@ export default function NutritionView() {
           }
         />
 
-        {/* Primary Nutrition Sub-Tab Bar */}
-        <div
-          role="tablist"
-          aria-label="Nutrition Sections"
-          className="grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-xs"
-        >
-          {(
-            [
-              { key: "home", label: "Today", Icon: Home },
-              { key: "diary", label: "Diary", Icon: BookOpen },
-              { key: "charts", label: "Charts", Icon: BarChart3 },
-              { key: "guide", label: "Guide", Icon: Leaf },
-              { key: "sugar", label: "Sugar", Icon: Sparkles },
-              { key: "coach", label: "Coach", Icon: MessageCircle }
-            ] as const
-          ).map(({ key, label, Icon }) => {
-            const active = subTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSubTab(key)}
-                className={`min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[var(--nav-active)] text-white shadow-xs"
-                    : "text-[var(--fg-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="text-[10px] font-bold leading-tight whitespace-nowrap">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Compact Collapsible Shortcuts Tray */}
-        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setShortcutsExpanded((v) => !v)}
-            aria-expanded={shortcutsExpanded}
-            className="w-full min-h-[40px] px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-[var(--surface-2)]/70 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] font-black uppercase tracking-wider text-[var(--fg)] shrink-0">
-                Shortcuts
-              </span>
-              <span className="text-[11px] text-[var(--fg-muted)] truncate">
-                Meals · Recipes · Macros · Barcode
-              </span>
-            </div>
-            {shortcutsExpanded ? (
-              <ChevronUp className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
-            )}
-          </button>
-
-          {shortcutsExpanded && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 px-2.5 pb-2.5 pt-1 border-t border-[var(--line)]">
-              {(
-                [
-                  { key: "meals", label: "Healthy Meals", Icon: Apple },
-                  { key: "recipes", label: "Recipes & Lists", Icon: Utensils },
-                  { key: "macros", label: "Learn Macros", Icon: TrendingUp }
-                ] as const
-              ).map(({ key, label, Icon }) => {
-                const isActive = subTab === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSubTab(key)}
-                    className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                      isActive
-                        ? "bg-[var(--nav-active)] text-white border-[var(--nav-active)]"
-                        : "bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--nav-active)]"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isPaidMember) {
-                    redirectToUpgradePricing("Barcode Scanner", setView);
-                    return;
-                  }
-                  setShowBarcodeModal(true);
-                }}
-                className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-bold border bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--accent-red)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Barcode className="w-3.5 h-3.5 shrink-0 text-[var(--accent-red)]" />
-                <span className="truncate">Barcode Scan</span>
-              </button>
-            </div>
-          )}
-        </div>
+        {/* Sub-tab navigation is docked cleanly at the bottom above MobileBottomNav */}
 
         {toastMsg && (
           <div className="p-3 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
@@ -1305,9 +1204,101 @@ export default function NutritionView() {
         {/* ======================= TAB 1: HOME ======================= */}
         {subTab === "home" && (
           <div className="space-y-3">
-            {/* Week Strip */}
-            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3">
-              <div className="flex items-center justify-between mb-2 px-1">
+            {/* 1. Hero Calories Overview Card (TOP of Nutrition Page) */}
+            <div className="rounded-3xl border border-[var(--line)] dark:border-[#E10600]/35 bg-[var(--surface)] dark:bg-gradient-to-br dark:from-[#1A1214] dark:via-[#141417] dark:to-[#2B0809] p-4 sm:p-5 shadow-lg">
+              {!hasCompleteProfile ? (
+                <div className="py-5 text-center space-y-3">
+                  <p className="text-xs font-bold text-[var(--text)] dark:text-white">
+                    Complete your profile to see your daily calorie, macro, and hydration targets.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setView("onboarding")}
+                    className="min-h-[40px] px-5 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    Complete Your Profile
+                  </button>
+                </div>
+              ) : (() => {
+                const goalKcal = Math.max(1, activeProfile.calorieTarget || 2000);
+                const eatenKcal = Math.round(dayTotals.netCalories || 0);
+                const remainingKcal = Math.max(0, Math.round(dayTotals.remainingCalories || 0));
+                const ringPct = Math.min(1, Math.max(0, eatenKcal / goalKcal));
+                const ringR = 54;
+                const ringC = 2 * Math.PI * ringR;
+                const ringOffset = ringC * (1 - ringPct);
+                return (
+                  <div className="grid grid-cols-[auto_1px_minmax(0,1fr)] items-center gap-3.5 sm:gap-5">
+                    {/* Left Circular Calorie Progress Ring */}
+                    <div className="flex flex-col items-center justify-center shrink-0">
+                      <div className="relative w-28 h-28 sm:w-36 sm:h-36 flex items-center justify-center">
+                        <svg viewBox="0 0 128 128" className="w-full h-full -rotate-90">
+                          <circle
+                            cx="64"
+                            cy="64"
+                            r={ringR}
+                            fill="none"
+                            strokeWidth="10"
+                            className="stroke-neutral-200 dark:stroke-white/12"
+                          />
+                          <circle
+                            cx="64"
+                            cy="64"
+                            r={ringR}
+                            fill="none"
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            stroke={eatenKcal > goalKcal ? "#EF4444" : "#E10600"}
+                            strokeDasharray={ringC}
+                            strokeDashoffset={ringOffset}
+                            className="transition-all duration-500 ease-out"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                          <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-[#E10600] mb-0.5" />
+                          <span className="text-xl sm:text-[26px] font-black text-[var(--fg)] dark:text-white leading-none tabular-nums">
+                            {eatenKcal}
+                          </span>
+                          <span className="text-[10px] sm:text-[11px] font-bold text-[var(--fg-muted)] dark:text-neutral-400 tabular-nums mt-0.5">
+                            /{goalKcal}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-bold text-[var(--fg)] dark:text-neutral-200 mt-1">
+                        Calories Eaten
+                      </span>
+                    </div>
+
+                    {/* Vertical Divider */}
+                    <div className="self-stretch bg-[var(--line)] dark:bg-white/12 my-2" />
+
+                    {/* Right Remaining + Daily Goal Pill */}
+                    <div className="min-w-0 space-y-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[var(--fg-muted)] dark:text-neutral-300">
+                          Remaining Calories
+                        </p>
+                        <p className="text-2xl sm:text-4xl font-black text-[var(--fg)] dark:text-white tracking-tight tabular-nums leading-tight">
+                          {remainingKcal}{" "}
+                          <span className="text-sm sm:text-lg font-bold text-[var(--fg-muted)] dark:text-neutral-300">
+                            kcal
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E10600]/65 bg-[#E10600]/8 dark:bg-[#E10600]/12 text-[11px] font-bold text-[var(--fg)] dark:text-white max-w-full">
+                        <Target className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
+                        <span className="truncate tabular-nums">Daily Goal: {goalKcal} kcal</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* 2. Compact Responsive Weekly Calendar (Directly Below Calories Overview) */}
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-2.5 sm:p-3">
+              <div className="flex items-center justify-between mb-1.5 px-1">
                 <button
                   type="button"
                   onClick={() => setSelectedDate(addDaysToDateKey(selectedDate, -7))}
@@ -1340,7 +1331,7 @@ export default function NutritionView() {
                       key={dKey}
                       type="button"
                       onClick={() => setSelectedDate(dKey)}
-                      className={`py-2 rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                      className={`py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
                         isSel
                           ? "bg-[var(--accent-red)] text-white shadow-sm"
                           : isToday
@@ -1348,7 +1339,7 @@ export default function NutritionView() {
                             : "bg-[var(--surface-2)]/60 text-[var(--fg-muted)] hover:bg-[var(--surface-2)]"
                       }`}
                     >
-                      <span className="text-[10px] font-bold uppercase">{WEEKDAY_LABELS[idx]}</span>
+                      <span className="text-[9px] font-bold uppercase">{WEEKDAY_LABELS[idx]}</span>
                       <span className="text-xs font-black tabular-nums">{dayNum}</span>
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${
@@ -1365,214 +1356,198 @@ export default function NutritionView() {
               </div>
             </div>
 
-            {/* Swipeable Semicircle Gauge Card (Calories / Macros / Water) */}
-            <div
-              className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-5 select-none"
-              onTouchStart={(e) => {
-                touchStartXRef.current = e.touches[0]?.clientX ?? null;
-              }}
-              onTouchEnd={(e) => {
-                if (touchStartXRef.current === null) return;
-                const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-                const dx = endX - touchStartXRef.current;
-                touchStartXRef.current = null;
-                if (Math.abs(dx) > 40) {
-                  setGaugeSlide((prev) =>
-                    dx < 0 ? (Math.min(2, prev + 1) as 0 | 1 | 2) : (Math.max(0, prev - 1) as 0 | 1 | 2)
-                  );
-                }
-              }}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-widest text-[var(--text-muted)] dark:text-neutral-300">
-                    {gaugeSlide === 0
-                      ? "Calories Overview"
-                      : gaugeSlide === 1
-                        ? "Macronutrients"
-                        : "Hydration Goal"}
-                  </span>
+            {/* 3. Remaining Calories Overview Strip (Directly Underneath Weekly Calendar) */}
+            {hasCompleteProfile && (
+              <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#E10600]/12 text-[#E10600] flex items-center justify-center shrink-0">
+                    <Flame className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-[var(--fg)] dark:text-white tabular-nums leading-tight">
+                      {Math.max(0, Math.round(dayTotals.remainingCalories || 0))} kcal remaining
+                    </p>
+                    <p className="text-[10px] font-semibold text-[var(--fg-muted)] dark:text-neutral-400 tabular-nums">
+                      Food <strong className="text-emerald-600 dark:text-emerald-400">{dayTotals.foodCalories}</strong>
+                      {" · "}
+                      Active <strong className="text-sky-600 dark:text-sky-400">-{dayTotals.activeCalories}</strong>
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setDeductActive((v) => !v)}
+                  className={`px-2.5 py-1 rounded-full border text-[10px] uppercase font-black cursor-pointer transition shrink-0 ${
+                    deductActive
+                      ? "bg-[#E10600]/15 border-[#E10600]/45 text-[#E10600]"
+                      : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
+                  }`}
+                >
+                  Deduct {deductActive ? "ON" : "OFF"}
+                </button>
+              </div>
+            )}
+
+            {/* 3 Separate Circular Ring Macro Cards (Protein Red / Carbs Gold / Fats Blue) */}
+            {hasCompleteProfile && (
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  {
+                    label: "Protein",
+                    value: Math.round(dayTotals.proteinG || 0),
+                    target: Math.max(1, Math.round(activeProfile.proteinTargetG || 120)),
+                    stroke: "#E10600",
+                    iconColor: "text-[#E10600]",
+                    Icon: Dumbbell
+                  },
+                  {
+                    label: "Carbs",
+                    value: Math.round(dayTotals.carbsG || 0),
+                    target: Math.max(1, Math.round(activeProfile.carbsTargetG || 220)),
+                    stroke: "#F59E0B",
+                    iconColor: "text-amber-500",
+                    Icon: Leaf
+                  },
+                  {
+                    label: "Fats",
+                    value: Math.round(dayTotals.fatG || 0),
+                    target: Math.max(1, Math.round(activeProfile.fatTargetG || 65)),
+                    stroke: "#2563EB",
+                    iconColor: "text-blue-500",
+                    Icon: Droplet
+                  }
+                ].map(({ label, value, target, stroke, iconColor, Icon }) => {
+                  const pct = Math.min(1, Math.max(0, value / target));
+                  const r = 28;
+                  const c = 2 * Math.PI * r;
+                  const dashOffset = c * (1 - pct);
+                  const rem = Math.max(0, target - value);
+                  return (
+                    <div
+                      key={label}
+                      className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 p-3 flex flex-col items-center justify-center text-center shadow-sm"
+                    >
+                      <div className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] flex items-center justify-center mb-1.5">
+                        <svg viewBox="0 0 72 72" className="w-full h-full -rotate-90">
+                          <circle
+                            cx="36"
+                            cy="36"
+                            r={r}
+                            fill="none"
+                            strokeWidth="6.5"
+                            className="stroke-neutral-200 dark:stroke-white/12"
+                          />
+                          <circle
+                            cx="36"
+                            cy="36"
+                            r={r}
+                            fill="none"
+                            strokeWidth="6.5"
+                            strokeLinecap="round"
+                            stroke={stroke}
+                            strokeDasharray={c}
+                            strokeDashoffset={dashOffset}
+                            className="transition-all duration-500 ease-out"
+                          />
+                        </svg>
+                        <Icon className={`w-5 h-5 absolute ${iconColor}`} />
+                      </div>
+                      <div className="text-xs sm:text-sm font-black text-[var(--fg)] dark:text-white tabular-nums leading-tight">
+                        {value}
+                        <span className="text-[11px] font-semibold text-[var(--fg-muted)] dark:text-neutral-400">
+                          /{target}g
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-semibold text-[var(--fg-muted)] dark:text-neutral-400 mt-0.5">
+                        {label}
+                      </div>
+                      <div className="text-[9px] font-bold text-[var(--fg-muted)]/80 dark:text-neutral-500 tabular-nums mt-0.5">
+                        {rem}g left
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Compact Hydration Strip (Preserves 1-Tap Water Tracking) */}
+            {hasCompleteProfile && (
+              <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
+                    <Droplet className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--fg)] dark:text-white truncate">
+                      Water: {dayTotals.waterGlasses} / {activeProfile.waterTargetGlasses} glasses
+                    </p>
+                    <p className="text-[10px] text-[var(--fg-muted)] tabular-nums">
+                      {dayTotals.waterGlasses * 250} / {activeProfile.waterTargetGlasses * 250} ml
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setGaugeSlide((p) => (p === 0 ? 2 : ((p - 1) as 0 | 1 | 2)))}
-                    aria-label="Previous gauge"
-                    className="w-7 h-7 rounded-full bg-[var(--surface-2)] dark:bg-white/5 hover:bg-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                    onClick={() => void handleAdjustWater(-1)}
+                    disabled={dayTotals.waterGlasses <= 0}
+                    className="w-8 h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--line)] text-xs font-black text-[var(--fg)] disabled:opacity-40 cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    -
                   </button>
                   <button
                     type="button"
-                    onClick={() => setGaugeSlide((p) => (p === 2 ? 0 : ((p + 1) as 0 | 1 | 2)))}
-                    aria-label="Next gauge"
-                    className="w-7 h-7 rounded-full bg-[var(--surface-2)] dark:bg-white/5 hover:bg-white/10 flex items-center justify-center text-[var(--text-muted)] dark:text-neutral-300 cursor-pointer"
+                    onClick={() => void handleAdjustWater(1)}
+                    className="min-h-[32px] px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black cursor-pointer"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    +250ml
                   </button>
                 </div>
               </div>
+            )}
 
-              {!hasCompleteProfile ? (
-                <div className="py-6 text-center space-y-3">
-                  <p className="text-xs font-bold text-[var(--text)] dark:text-white">
-                    Complete your profile to see your daily calorie, macro, and hydration targets.
-                  </p>
+            {/* 5. Nutrition Shortcuts (Meals, Recipes, Macros, Barcode & Nutrition Guide) */}
+            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 p-3 shadow-sm">
+              <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-[var(--fg)] dark:text-white">
+                  Shortcuts
+                </span>
+                <span className="text-[10px] font-semibold text-[var(--fg-muted)] dark:text-neutral-400 truncate">
+                  Meals · Recipes · Macros · Barcode · Nutrition Guide
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(
+                  [
+                    { key: "meals", label: "Meals", Icon: Apple, action: () => setSubTab("meals") },
+                    { key: "recipes", label: "Recipes", Icon: Utensils, action: () => setSubTab("recipes") },
+                    { key: "macros", label: "Macros", Icon: TrendingUp, action: () => setSubTab("macros") },
+                    {
+                      key: "barcode",
+                      label: "Barcode",
+                      Icon: Barcode,
+                      action: () => {
+                        if (!isPaidMember) {
+                          redirectToUpgradePricing("Barcode Scanner", setView);
+                          return;
+                        }
+                        setShowBarcodeModal(true);
+                      }
+                    },
+                    { key: "guide", label: "Guide", Icon: Leaf, action: () => setSubTab("guide") }
+                  ] as const
+                ).map(({ key, label, Icon, action }) => (
                   <button
+                    key={key}
                     type="button"
-                    onClick={() => setView("onboarding")}
-                    className="min-h-[40px] px-5 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                    onClick={action}
+                    className="min-h-[54px] px-1 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer bg-[var(--surface-2)] dark:bg-[#1B1B22] text-[var(--fg)] dark:text-neutral-200 border-[var(--line)] dark:border-white/10 hover:border-[#E10600]"
                   >
-                    Complete Your Profile
+                    <Icon className="w-4 h-4 shrink-0 text-[#E10600]" />
+                    <span className="text-[10px] font-bold leading-none truncate max-w-full">{label}</span>
                   </button>
-                </div>
-              ) : (
-                <>
-                  {gaugeSlide === 0 && (
-                    <div className="space-y-3.5">
-                      <SemicircleGauge
-                        value={dayTotals.netCalories}
-                        max={activeProfile.calorieTarget}
-                        color={dayTotals.netCalories > activeProfile.calorieTarget ? "#E10600" : "var(--nav-active)"}
-                        centerLabel="Remaining"
-                        centerValue={`${dayTotals.remainingCalories}`}
-                        subLabel={`kcal of ${activeProfile.calorieTarget} goal`}
-                      />
-
-                      <div className="grid grid-cols-4 gap-2 pt-3 border-t border-[var(--line)] text-center">
-                        <div className="p-2 rounded-xl bg-[var(--surface-2)]">
-                          <div className="text-[10px] text-[var(--fg-muted)] uppercase font-bold">Goal</div>
-                          <div className="text-sm font-black text-[var(--fg)] tabular-nums mt-0.5">
-                            {activeProfile.calorieTarget}
-                          </div>
-                        </div>
-                        <div className="p-2 rounded-xl bg-[var(--surface-2)]">
-                          <div className="text-[10px] text-[var(--fg-muted)] uppercase font-bold">Food</div>
-                          <div className="text-sm font-black text-[var(--success)] tabular-nums mt-0.5">
-                            {dayTotals.foodCalories}
-                          </div>
-                        </div>
-                        <div className="p-2 rounded-xl bg-[var(--surface-2)]">
-                          <div className="text-[10px] text-[var(--fg-muted)] uppercase font-bold">Active</div>
-                          <div className="text-sm font-black text-[var(--info)] tabular-nums mt-0.5">
-                            -{dayTotals.activeCalories}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setDeductActive((v) => !v)}
-                          className={`p-2 rounded-xl border text-center transition cursor-pointer ${
-                            deductActive
-                              ? "bg-[var(--accent-red)]/12 border-[var(--accent-red)]/45 text-[var(--accent-red)]"
-                              : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
-                          }`}
-                        >
-                          <div className="text-[10px] uppercase font-bold">Deducted</div>
-                          <div className="text-xs font-black mt-0.5">
-                            {deductActive ? "ON" : "OFF"}
-                          </div>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {gaugeSlide === 1 && (
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-3 gap-2.5">
-                        {[
-                          {
-                            label: "Protein",
-                            value: dayTotals.proteinG,
-                            target: activeProfile.proteinTargetG,
-                            color: "bg-emerald-500",
-                            text: "text-emerald-700 dark:text-emerald-400"
-                          },
-                          {
-                            label: "Carbs",
-                            value: dayTotals.carbsG,
-                            target: activeProfile.carbsTargetG,
-                            color: "bg-amber-500",
-                            text: "text-amber-700 dark:text-amber-300"
-                          },
-                          {
-                            label: "Fat",
-                            value: dayTotals.fatG,
-                            target: activeProfile.fatTargetG,
-                            color: "bg-rose-500",
-                            text: "text-rose-700 dark:text-rose-400"
-                          }
-                        ].map((m) => {
-                          const pct = Math.min(100, Math.round((m.value / Math.max(1, m.target)) * 100));
-                          return (
-                            <div key={m.label} className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
-                              <div className="flex items-center justify-between text-[11px] font-bold">
-                                <span className={m.text}>{m.label}</span>
-                                <span className="text-[var(--fg-muted)] tabular-nums">{pct}%</span>
-                              </div>
-                              <div className="text-base sm:text-lg font-black text-[var(--fg)] tabular-nums">
-                                {m.value}g{" "}
-                                <span className="text-[11px] font-normal text-[var(--fg-muted)]">/ {m.target}g</span>
-                              </div>
-                              <div className="h-2 w-full rounded-full bg-[var(--line)] overflow-hidden">
-                                <div className={`h-full rounded-full ${m.color}`} style={{ width: `${pct}%` }} />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <div className="text-[11px] text-[var(--fg-muted)] text-center">
-                        Target split calibrated from your bodyweight &amp; {activeProfile.goal} goal
-                      </div>
-                    </div>
-                  )}
-
-                  {gaugeSlide === 2 && (
-                    <div className="space-y-4">
-                      <SemicircleGauge
-                        value={dayTotals.waterGlasses}
-                        max={activeProfile.waterTargetGlasses}
-                        color="var(--info)"
-                        centerLabel="Water Today"
-                        centerValue={`${dayTotals.waterGlasses} / ${activeProfile.waterTargetGlasses}`}
-                        subLabel={`${dayTotals.waterGlasses * 250} / ${activeProfile.waterTargetGlasses * 250} ml (250ml glasses)`}
-                      />
-                      <div className="flex items-center justify-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => void handleAdjustWater(-1)}
-                          disabled={dayTotals.waterGlasses <= 0}
-                          className="min-h-[42px] px-4 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] disabled:opacity-40 cursor-pointer"
-                        >
-                          -1 Glass
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleAdjustWater(1)}
-                          className="min-h-[42px] px-5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Droplet className="w-4 h-4" />
-                          +1 Glass (250 ml)
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Carousel Dots */}
-                  <div className="flex items-center justify-center gap-2 mt-4">
-                    {[0, 1, 2].map((idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        aria-label={`Show slide ${idx + 1}`}
-                        onClick={() => setGaugeSlide(idx as 0 | 1 | 2)}
-                        className={`h-2 rounded-full transition-all cursor-pointer ${
-                          gaugeSlide === idx ? "w-6 bg-[#E10600]" : "w-2 bg-[var(--line)] hover:bg-[var(--fg-muted)]"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
+                ))}
+              </div>
             </div>
 
             {/* Active Burn & Weight Check-In Strip */}
@@ -1629,85 +1604,171 @@ export default function NutritionView() {
               </div>
             )}
 
-            {/* Today's Meals Grouped by Slot */}
+            {/* Your Meals Section (Reference Image 1 Style) */}
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-sm font-black uppercase tracking-wider text-[var(--header-color)] flex items-center gap-2">
-                  <Utensils className="w-4 h-4 text-[#E10600]" />
-                  {selectedDate === todayKey ? "Today's Meals" : `Meals • ${formatShortDayHeader(selectedDate)}`}
+                <h2 className="text-lg sm:text-xl font-black tracking-tight text-[var(--fg)] dark:text-white flex items-center gap-2">
+                  <span>{selectedDate === todayKey ? "Your Meals" : `Meals • ${formatShortDayHeader(selectedDate)}`}</span>
+                  {isLoadingEntries && <span className="text-[11px] font-normal text-[var(--fg-muted)]">Syncing...</span>}
                 </h2>
-                {isLoadingEntries && <span className="text-[11px] text-[var(--fg-muted)]">Syncing...</span>}
+                <button
+                  type="button"
+                  onClick={() => openFoodCamera("Lunch")}
+                  className="min-h-[38px] px-4 rounded-full bg-[var(--surface)] dark:bg-[#1E1E24] hover:bg-[#E10600] hover:text-white border border-[var(--line)] dark:border-white/15 text-xs font-bold text-[var(--fg)] dark:text-white flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Meal</span>
+                </button>
               </div>
 
-              {MEAL_SLOTS.map((slot) => {
-                const items = dayTotals.foodsBySlot[slot];
-                const slotKcal = items.reduce((a, b) => a + (Number(b.calories) || 0), 0);
-                return (
-                  <div key={slot} className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-3.5 space-y-2.5 shadow-sm">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-sm font-bold text-[var(--fg)]">{slot}</div>
-                        <div className="text-[11px] text-[var(--fg-muted)]">
-                          {items.length === 0 ? "No foods logged" : `${slotKcal} kcal`}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openFoodCamera(slot)}
-                        className="min-h-[36px] px-3 rounded-xl bg-[#E10600]/10 hover:bg-[#E10600]/20 border border-[#E10600]/35 text-[#E10600] dark:text-[#FF6B6B] text-xs font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Camera className="w-3.5 h-3.5" />
-                        <span>Snap</span>
-                      </button>
-                    </div>
-
-                    {items.length > 0 && (
-                      <div className="space-y-2 pt-1 border-t border-[var(--line)]">
-                        {items.map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex items-center justify-between gap-3 p-2 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)]/70 transition"
+              {/* Sleek Horizontal Meal Cards */}
+              {(() => {
+                const allDayMeals = MEAL_SLOTS.flatMap((slot) =>
+                  (dayTotals.foodsBySlot[slot] || []).map((item) => ({ item, slot }))
+                );
+                if (allDayMeals.length === 0) {
+                  return (
+                    <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 p-5 text-center space-y-2.5">
+                      <p className="text-xs font-semibold text-[var(--fg-muted)] dark:text-neutral-400">
+                        No meals logged yet for {selectedDate === todayKey ? "today" : formatShortDayHeader(selectedDate)}.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {MEAL_SLOTS.map((slot) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            onClick={() => openFoodCamera(slot)}
+                            className="min-h-[36px] px-3 rounded-full bg-[#E10600]/10 hover:bg-[#E10600]/20 border border-[#E10600]/35 text-[#E10600] dark:text-[#FF6B6B] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <button
-                              type="button"
-                              onClick={() => setEditingEntry(item)}
-                              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
-                            >
-                              {item.photoDataUrl ? (
-                                <img
-                                  src={item.photoDataUrl}
-                                  alt={item.mealName || slot}
-                                  className="w-12 h-12 rounded-xl object-cover border border-[var(--line)] shrink-0"
-                                />
-                              ) : (
-                                <div className="w-12 h-12 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0">
-                                  <Utensils className="w-4 h-4 text-[var(--fg-muted)]" />
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <div className="text-sm font-bold text-[var(--fg)] truncate">
-                                  {item.mealName || `${slot} Meal`}
-                                </div>
-                                <div className="text-[11px] text-[var(--fg-muted)] font-mono">
-                                  {item.calories || 0} kcal • P {item.proteinG || 0}g • C {item.carbsG || 0}g • F {item.fatG || 0}g
-                                </div>
-                              </div>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteEntry(item.id)}
-                              aria-label="Delete meal"
-                              className="p-2 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                            <Camera className="w-3 h-3" />
+                            <span>+ {slot}</span>
+                          </button>
                         ))}
                       </div>
-                    )}
+                    </div>
+                  );
+                }
+                return (
+                  <div className="space-y-2.5">
+                    {allDayMeals.map(({ item, slot }) => (
+                      <div
+                        key={item.id}
+                        className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 p-2.5 sm:p-3 flex items-center gap-3 shadow-sm"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setEditingEntry(item)}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <FoodPhotoThumb
+                            name={item.mealName || slot}
+                            photoUrl={item.photoDataUrl}
+                            className="w-16 h-14 sm:w-20 sm:h-16 rounded-xl"
+                          />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-black text-[var(--fg)] dark:text-white truncate">
+                                {item.mealName || `${slot} Meal`}
+                              </span>
+                              <span className="text-[10px] font-semibold text-[var(--fg-muted)] dark:text-neutral-400 whitespace-nowrap shrink-0">
+                                {slot}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-bold tabular-nums">
+                              <span className="inline-flex items-center gap-1 text-[var(--fg)] dark:text-neutral-200">
+                                <Flame className="w-3 h-3 text-amber-500" />
+                                {item.calories || 0} kcal
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[var(--fg)] dark:text-neutral-200">
+                                <Dumbbell className="w-3 h-3 text-[#E10600]" />
+                                {item.proteinG || 0}g
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[var(--fg)] dark:text-neutral-200">
+                                <Leaf className="w-3 h-3 text-amber-400" />
+                                {item.carbsG || 0}g
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[var(--fg)] dark:text-neutral-200">
+                                <Droplet className="w-3 h-3 text-blue-500" />
+                                {item.fatG || 0}g
+                              </span>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteEntry(item.id)}
+                          aria-label="Delete meal"
+                          className="p-2 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 );
-              })}
+              })()}
+
+              {/* Quick Slot Snap Row */}
+              <div className="grid grid-cols-4 gap-1.5">
+                {MEAL_SLOTS.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => openFoodCamera(slot)}
+                    className="min-h-[36px] px-2 rounded-xl bg-[var(--surface)] dark:bg-[#141418] hover:border-[#E10600]/60 border border-[var(--line)] dark:border-white/10 text-[10px] font-bold text-[var(--fg-muted)] dark:text-neutral-300 flex items-center justify-center gap-1 cursor-pointer transition"
+                  >
+                    <Camera className="w-3 h-3 text-[#E10600]" />
+                    <span className="truncate">{slot}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Green On Track! Status Banner (Reference Image 1 Style) */}
+              {hasCompleteProfile && (() => {
+                const isOver = dayTotals.netCalories > activeProfile.calorieTarget;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setSubTab("charts")}
+                    className={`w-full rounded-2xl border p-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+                      isOver
+                        ? "border-amber-500/45 bg-amber-500/10 dark:bg-gradient-to-r dark:from-[#2B1F0A] dark:to-[#181414]"
+                        : "border-emerald-500/45 bg-emerald-500/10 dark:bg-gradient-to-r dark:from-[#0C2E1E] dark:to-[#171213]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                          isOver ? "bg-amber-500 text-white" : "bg-emerald-500 text-white"
+                        }`}
+                      >
+                        <Check className="w-5 h-5 stroke-[3]" />
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-sm font-black leading-tight ${
+                            isOver
+                              ? "text-amber-700 dark:text-amber-400"
+                              : "text-emerald-700 dark:text-emerald-400"
+                          }`}
+                        >
+                          {isOver ? "Slightly Above Goal" : "On Track!"}
+                        </p>
+                        <p className="text-[11px] font-medium text-[var(--fg-muted)] dark:text-neutral-300 truncate">
+                          {isOver
+                            ? "Balance your next meal with lean protein and water."
+                            : "You're doing great. Keep going!"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <BarChart3 className="w-4 h-4 text-[var(--fg-muted)] dark:text-neutral-300" />
+                      <ChevronRight className="w-4 h-4 text-[var(--fg-muted)] dark:text-neutral-300" />
+                    </div>
+                  </button>
+                );
+              })()}
             </div>
 
             {/* Voice & Text Quick Meal Logger */}
@@ -2079,11 +2140,11 @@ export default function NutritionView() {
                           onClick={() => setEditingEntry(entry)}
                           className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                         >
-                          {entry.type === "food" && entry.photoDataUrl ? (
-                            <img
-                              src={entry.photoDataUrl}
-                              alt={entry.mealName || "Meal"}
-                              className="w-14 h-14 rounded-xl object-cover border border-[var(--line)] shrink-0"
+                          {entry.type === "food" ? (
+                            <FoodPhotoThumb
+                              name={entry.mealName || entry.mealSlot || "Meal"}
+                              photoUrl={entry.photoDataUrl}
+                              className="w-14 h-14 rounded-xl"
                             />
                           ) : (
                             <div className="w-12 h-12 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center shrink-0">
@@ -2091,10 +2152,8 @@ export default function NutritionView() {
                                 <Droplet className="w-5 h-5 text-sky-500" />
                               ) : entry.type === "exercise" ? (
                                 <Dumbbell className="w-5 h-5 text-sky-500" />
-                              ) : entry.type === "weight" ? (
-                                <Scale className="w-5 h-5 text-[var(--accent-green)]" />
                               ) : (
-                                <Utensils className="w-5 h-5 text-[#E10600]" />
+                                <Scale className="w-5 h-5 text-[var(--accent-green)]" />
                               )}
                             </div>
                           )}
@@ -2406,6 +2465,48 @@ export default function NutritionView() {
           </SectionErrorBoundary>
         )}
       </div>
+
+      {/* Fixed Nutrition Sub-Navigation Bar (Docked neatly ABOVE main MobileBottomNav) */}
+      <nav
+        role="tablist"
+        aria-label="Nutrition Sections"
+        className="fixed inset-x-0 z-20 bottom-[calc(var(--nav-h,60px)+env(safe-area-inset-bottom,0px))] px-2.5 pb-1.5 pt-1 pointer-events-none"
+      >
+        <div className="max-w-3xl mx-auto grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[var(--surface)]/95 dark:bg-[#0E0E13]/95 backdrop-blur-md border border-[var(--line)] dark:border-white/12 shadow-xl pointer-events-auto">
+          {(
+            [
+              { key: "home", label: "Today", Icon: Home },
+              { key: "diary", label: "Diary", Icon: BookOpen },
+              { key: "charts", label: "Charts", Icon: BarChart3 },
+              { key: "guide", label: "Guide", Icon: Leaf },
+              { key: "sugar", label: "Sugar", Icon: Sparkles },
+              { key: "coach", label: "Coach", Icon: MessageCircle }
+            ] as const
+          ).map(({ key, label, Icon }) => {
+            const active = subTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setSubTab(key);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className={`min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#E10600] text-white shadow-sm"
+                    : "text-[var(--fg-muted)] dark:text-neutral-300 hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="text-[10px] font-bold leading-tight whitespace-nowrap">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <BarcodeScannerModal
         open={showBarcodeModal}

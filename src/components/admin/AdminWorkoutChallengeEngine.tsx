@@ -248,6 +248,7 @@ export default function AdminWorkoutChallengeEngine() {
   // Selected Program & Mode
   const [selectedProgramId, setSelectedProgramId] = useState<string>("immortal_90");
   const [adminTrack, setAdminTrack] = useState<"men" | "women">("men");
+  const [adminEnvironment, setAdminEnvironment] = useState<"home" | "gym">("home");
   const [viewMode, setViewMode] = useState<"cycle" | "day">("cycle");
   const [selectedCycleDay, setSelectedCycleDay] = useState<number>(1);
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(1);
@@ -473,7 +474,8 @@ export default function AdminWorkoutChallengeEngine() {
     "home_180",
     "belly_fat_shred",
     "posture_vitality",
-    "lifestyle_academy"
+    "lifestyle_academy",
+    "free_foundation_workout"
   ]);
 
   const isMultiTrackProgram = useMemo(() => {
@@ -558,8 +560,80 @@ export default function AdminWorkoutChallengeEngine() {
     return getWorkoutForProgramAndDay(selectedProgramId as ProgramId, effectiveDayNumber, undefined, effectiveTrack);
   }, [selectedProgramId, effectiveDayNumber, effectiveTrack, allChallenges, libraryExercises, serverOverrides]);
 
+  const isFreeFoundationSelected = normalizeProgramId(selectedProgramId).startsWith("free_foundation_workout");
+
+  const defaultEnvironmentForProgram = useMemo<"home" | "gym">(() => {
+    const norm = normalizeProgramId(selectedProgramId).replace(/_(women|men)(_(home|gym))?$/i, "");
+    if (
+      norm === "home_180" ||
+      norm === "belly_fat_shred" ||
+      norm === "free_foundation_workout" ||
+      norm === "posture_vitality" ||
+      norm === "lifestyle_academy"
+    ) {
+      return "home";
+    }
+    return "gym";
+  }, [selectedProgramId]);
+
+  useEffect(() => {
+    setAdminEnvironment(defaultEnvironmentForProgram);
+  }, [defaultEnvironmentForProgram]);
+
+  const isDefaultEnvironmentSelected = adminEnvironment === defaultEnvironmentForProgram;
+
+  const resolveEnvOverrideKeys = (
+    progId: string,
+    track: "men" | "women",
+    env: "home" | "gym",
+    multiTrack: boolean,
+    isDefaultEnv: boolean
+  ): { targetProgKey: string; keysToUpdate: string[] } => {
+    const normBaseProg = normalizeProgramId(progId).replace(/_(women|men)(_(home|gym))?$/i, "");
+    if (normBaseProg === "free_foundation_workout") {
+      const k = `free_foundation_workout_${track}_${env}`;
+      return { targetProgKey: k, keysToUpdate: [k] };
+    }
+    if (!isDefaultEnv) {
+      const envKey = multiTrack
+        ? `${normBaseProg}_${track}_${env}`
+        : `${normBaseProg}_${env}`;
+      return { targetProgKey: envKey, keysToUpdate: [envKey] };
+    }
+    const targetProgKey = multiTrack ? `${normBaseProg}_${track}` : progId;
+    const keysToUpdate = multiTrack
+      ? (track === "women"
+          ? [`${normBaseProg}_women`]
+          : normBaseProg === "home_180"
+          ? ["home_180", "home_180_men"]
+          : [`${normBaseProg}_men`, normBaseProg])
+      : [progId];
+    return { targetProgKey, keysToUpdate };
+  };
+
   // Check if override exists for this day or cycle using shared canonical public-view precedence
   const currentDayOverride = useMemo(() => {
+    const normBaseProg = normalizeProgramId(selectedProgramId).replace(/_(women|men)(_(home|gym))?$/i, "");
+    if (isFreeFoundationSelected) {
+      const envKey = `free_foundation_workout_${adminTrack}_${adminEnvironment}`;
+      const genderKey = `free_foundation_workout_${adminTrack}`;
+      const progOverrides =
+        serverOverrides?.[envKey] ||
+        serverOverrides?.[genderKey] ||
+        serverOverrides?.free_foundation_workout ||
+        {};
+      return resolveProgramDayOverride(progOverrides, effectiveDayNumber);
+    }
+    const envSpecificKey = isMultiTrackProgram
+      ? `${normBaseProg}_${adminTrack}_${adminEnvironment}`
+      : `${normBaseProg}_${adminEnvironment}`;
+    if (serverOverrides?.[envSpecificKey]) {
+      const envDay = resolveProgramDayOverride(serverOverrides[envSpecificKey], effectiveDayNumber);
+      if (envDay) return envDay;
+    }
+    if (!isDefaultEnvironmentSelected) {
+      return null;
+    }
     const progOverrides = resolveProgramOverridesObject(
       serverOverrides,
       selectedProgramId,
@@ -567,7 +641,17 @@ export default function AdminWorkoutChallengeEngine() {
       effectiveDayNumber
     );
     return resolveProgramDayOverride(progOverrides, effectiveDayNumber);
-  }, [serverOverrides, selectedProgramId, effectiveDayNumber, effectiveTrack]);
+  }, [
+    serverOverrides,
+    selectedProgramId,
+    effectiveDayNumber,
+    effectiveTrack,
+    isFreeFoundationSelected,
+    isMultiTrackProgram,
+    isDefaultEnvironmentSelected,
+    adminTrack,
+    adminEnvironment
+  ]);
 
   // Per-level day & drill counts from separate level storage (fallback to legacy ONLY if level has no docs yet)
   const levelSummaries = useMemo(() => {
@@ -950,6 +1034,7 @@ export default function AdminWorkoutChallengeEngine() {
       cardioType: cardioState.type,
       cardioGuidelines: cardioState.guidelines,
       estimatedDuration: cardioState.durationMinutes,
+      environment: adminEnvironment,
       exercises: baselineExercises,
       levels: nextLevels,
       intermediateExplicitlyCleared,
@@ -964,18 +1049,14 @@ export default function AdminWorkoutChallengeEngine() {
       delete updatedDayData.intermediateExercises;
     }
 
-    // Strict Men vs Women track key isolation across all multi-gender programs/challenges
-    const normBaseProg = normalizeProgramId(selectedProgramId).replace(/_(women|men)$/i, "");
-    const targetProgKey = isMultiTrackProgram
-      ? `${normBaseProg}_${adminTrack}`
-      : selectedProgramId;
-    const keysToUpdate = isMultiTrackProgram
-      ? (adminTrack === "women"
-          ? [`${normBaseProg}_women`]
-          : normBaseProg === "home_180"
-          ? ["home_180", "home_180_men"]
-          : [`${normBaseProg}_men`, normBaseProg])
-      : [selectedProgramId];
+    // Strict Men/Women & Home/Gym track key isolation for EVERY program
+    const { targetProgKey, keysToUpdate } = resolveEnvOverrideKeys(
+      selectedProgramId,
+      adminTrack,
+      adminEnvironment,
+      isMultiTrackProgram,
+      isDefaultEnvironmentSelected
+    );
 
     const dayKey = String(effectiveDayNumber);
     const cycleKey = `cycle_${((effectiveDayNumber - 1) % 7) + 1}`;
@@ -1524,15 +1605,13 @@ export default function AdminWorkoutChallengeEngine() {
         [selectedDifficultyLevel]: updated
       };
 
-      const normBaseProg = normalizeProgramId(selectedProgramId).replace(/_(women|men)$/i, "");
-      const targetProgKey = isMultiTrackProgram ? `${normBaseProg}_${adminTrack}` : selectedProgramId;
-      const keysToUpdate = isMultiTrackProgram
-        ? (adminTrack === "women"
-            ? [`${normBaseProg}_women`]
-            : normBaseProg === "home_180"
-            ? ["home_180", "home_180_men"]
-            : [`${normBaseProg}_men`, normBaseProg])
-        : [selectedProgramId];
+      const { targetProgKey, keysToUpdate } = resolveEnvOverrideKeys(
+        selectedProgramId,
+        adminTrack,
+        adminEnvironment,
+        isMultiTrackProgram,
+        isDefaultEnvironmentSelected
+      );
       const computedCycleDay = ((effectiveDayNumber - 1) % 7) + 1;
       const isCycleMode = viewMode === "cycle" || applyToAllCycleWeeks;
 
@@ -1948,17 +2027,13 @@ export default function AdminWorkoutChallengeEngine() {
         ...(savedLevels.intermediate !== undefined ? { intermediateExercises: hasNoLiftingDrills ? [] : savedLevels.intermediate } : {})
       };
 
-      const normBaseProgSave = normalizeProgramId(selectedProgramId).replace(/_(women|men)$/i, "");
-      const targetProgKey = isMultiTrackProgram
-        ? `${normBaseProgSave}_${adminTrack}`
-        : selectedProgramId;
-      const pidsToSave = isMultiTrackProgram
-        ? (adminTrack === "women"
-            ? [`${normBaseProgSave}_women`]
-            : normBaseProgSave === "home_180"
-            ? ["home_180", "home_180_men"]
-            : [`${normBaseProgSave}_men`, normBaseProgSave])
-        : [selectedProgramId];
+      const { targetProgKey, keysToUpdate: pidsToSave } = resolveEnvOverrideKeys(
+        selectedProgramId,
+        adminTrack,
+        adminEnvironment,
+        isMultiTrackProgram,
+        isDefaultEnvironmentSelected
+      );
 
       const res = await fetchWithFirebaseAuth("/api/admin/programs/save-day-override", {
         method: "POST",
@@ -2691,6 +2766,42 @@ export default function AdminWorkoutChallengeEngine() {
             </div>
           </div>
         )}
+
+        {/* Home vs Gym Environment Switcher (Available for ALL Challenges & Programs) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-[#F7F7F7] dark:bg-neutral-950 rounded-2xl border border-[#E5E5E5] dark:border-neutral-800">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-black uppercase tracking-wider text-neutral-800 dark:text-neutral-300">
+              Training Environment:
+            </span>
+            <span className="text-xs text-neutral-600 dark:text-neutral-400">
+              Manage separate Home Workout and Gym Workout exercises for this program
+            </span>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setAdminEnvironment("home")}
+              className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                adminEnvironment === "home"
+                  ? "bg-[#E10600] text-white shadow-sm font-black"
+                  : "bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-400 border border-[#D4D4D4] dark:border-neutral-800"
+              }`}
+            >
+              🏠 Home Workout
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminEnvironment("gym")}
+              className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                adminEnvironment === "gym"
+                  ? "bg-[#E10600] text-white shadow-sm font-black"
+                  : "bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-400 border border-[#D4D4D4] dark:border-neutral-800"
+              }`}
+            >
+              🏋️ Gym Workout
+            </button>
+          </div>
+        </div>
 
         {/* 7-Day Cycle Cadence Bar */}
         {viewMode === "cycle" ? (

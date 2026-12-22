@@ -978,16 +978,20 @@ export default function BellyFatShredView() {
     setLoadingDb(false);
   };
 
-  // Auto-lead directly to where the user stopped / Start Workout GIF player on open
+  // Land on the Challenge Overview page on open unless explicitly resuming straight to the GIF player
   useEffect(() => {
     if (hasAutoLedRef.current) return;
     if (loadingDb || !progress) return;
     hasAutoLedRef.current = true;
     setActiveTab("workouts");
+    let shouldFocusPlayer = false;
     try {
+      shouldFocusPlayer = window.sessionStorage.getItem("afh_focus_gif_player") === "1";
       window.sessionStorage.removeItem("afh_focus_gif_player");
     } catch {}
-    scrollToGifPlayer("belly-gif-player-stage");
+    if (shouldFocusPlayer) {
+      scrollToGifPlayer("belly-gif-player-stage");
+    }
   }, [loadingDb, Boolean(progress)]);
 
   // Sync stop point to central AppContext whenever week/day/exercise updates

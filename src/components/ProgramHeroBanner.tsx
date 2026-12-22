@@ -62,7 +62,7 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
           {enrolled && (
             <>
               <span aria-hidden="true" className="text-[#E53935]">•</span>
-              <span className="text-white font-semibold">Day {Math.max(1, currentDay)}</span>
+              <span className="text-[var(--text)] dark:text-white font-semibold">Day {Math.max(1, currentDay)}</span>
             </>
           )}
         </div>
@@ -74,16 +74,16 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
         </p>
       )}
 
-      {enrolled && progressPercent > 0 && (
+      {enrolled && (
         <div>
-          <div className="flex items-center justify-between text-xs font-semibold text-neutral-200 mb-1">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text)] dark:text-neutral-200 mb-1">
             <span>Progress</span>
-            <span>{Math.min(100, Math.round(progressPercent))}%</span>
+            <span className="tabular-nums">{Math.min(100, Math.max(0, Math.round(progressPercent)))}%</span>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-neutral-200 dark:bg-white/12 overflow-hidden">
             <div
               className="h-full bg-[#E53935] rounded-full transition-all duration-300"
-              style={{ width: `${Math.min(100, Math.max(4, progressPercent))}%` }}
+              style={{ width: `${progressPercent > 0 ? Math.min(100, Math.max(4, progressPercent)) : 0}%` }}
             />
           </div>
         </div>
