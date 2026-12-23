@@ -17,6 +17,7 @@ import {
   Home,
   Image as ImageIcon,
   Leaf,
+  Menu,
   MessageCircle,
   Pencil,
   Plus,
@@ -45,7 +46,7 @@ import { setCameraActive } from "../utils/workoutFocusSignal";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
 import { FoodPhotoThumb } from "../utils/foodPhotos";
-import AppPageHeader from "./AppPageHeader";
+import ModuleShell, { syncModuleRouteUrl, type ModuleNavItem } from "./ModuleShell";
 import { SectionErrorBoundary } from "./ErrorBoundary";
 import PremiumPaywall from "./PremiumPaywall";
 import TodayMealPlanSection from "./nutrition/TodayMealPlanSection";
@@ -88,7 +89,75 @@ interface SeedMeal {
   ingredients: string[];
 }
 
-type NutritionSubTab = "home" | "diary" | "charts" | "guide" | "sugar" | "coach" | "meals" | "recipes" | "macros";
+type NutritionSubTab =
+  | "home"
+  | "diary"
+  | "charts"
+  | "more"
+  | "weight"
+  | "guide"
+  | "sugar"
+  | "coach"
+  | "meals"
+  | "recipes"
+  | "macros";
+
+const NUTRITION_NAV_ITEMS: ModuleNavItem[] = [
+  { id: "home", label: "Home", icon: Home, route: "/nutrition/home" },
+  { id: "diary", label: "Diary", icon: BookOpen, route: "/nutrition/diary" },
+  { id: "add", label: "Log meal", icon: Plus, route: "/nutrition/home", isPrimaryAction: true },
+  { id: "charts", label: "Charts", icon: BarChart3, route: "/nutrition/charts" },
+  { id: "more", label: "More", icon: Menu, route: "/nutrition/more" }
+];
+
+const NUTRITION_TAB_ORDER: Record<string, number> = {
+  home: 0,
+  diary: 1,
+  charts: 2,
+  more: 3,
+  recipes: 4,
+  weight: 4,
+  meals: 4,
+  macros: 4,
+  guide: 4,
+  sugar: 4,
+  coach: 4
+};
+
+function resolveNutritionTabFromPath(pathname: string, paid: boolean): NutritionSubTab {
+  const normalized =
+    pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (normalized === "/nutrition/diary") return "diary";
+  if (normalized === "/nutrition/charts") return "charts";
+  if (normalized === "/nutrition/more") return "more";
+  if (normalized === "/nutrition/recipes") return "recipes";
+  if (normalized === "/nutrition/weight") return "weight";
+  if (normalized === "/nutrition/daily-meals" || normalized === "/nutrition/meals") return "meals";
+  if (normalized === "/nutrition/macros") return "macros";
+  if (normalized === "/nutrition/home") return "home";
+  return paid ? "home" : "guide";
+}
+
+function getNutritionRouteForTab(tab: NutritionSubTab): string {
+  switch (tab) {
+    case "diary":
+      return "/nutrition/diary";
+    case "charts":
+      return "/nutrition/charts";
+    case "more":
+      return "/nutrition/more";
+    case "recipes":
+      return "/nutrition/recipes";
+    case "weight":
+      return "/nutrition/weight";
+    case "meals":
+      return "/nutrition/daily-meals";
+    case "macros":
+      return "/nutrition/macros";
+    default:
+      return "/nutrition/home";
+  }
+}
 
 const MEAL_SLOTS: MealSlot[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -165,16 +234,50 @@ function SemicircleGauge({
   );
 }
 
-export default function NutritionView() {
-  const { user, setView, updateProfileDetails, addWeightLogAction } = useApp();
+export default function NutritionView({ setView: propSetView }: { setView?: (view: string) => void } = {}) {
+  const { user, setView: ctxSetView, updateProfileDetails, addWeightLogAction } = useApp();
+  const setView = propSetView || ctxSetView;
   const uid = user?.uid || auth?.currentUser?.uid || "guest";
   const todayKey = getLocalDateKey();
 
-  // Primary navigation within nutrition hub
-  const [subTab, setSubTab] = useState<NutritionSubTab>(() =>
-    hasPaidAccess(user) ? "home" : "guide"
-  );
+  // Primary navigation within nutrition hub (URL-synced via ModuleShell)
+  const [subTab, setSubTab] = useState<NutritionSubTab>(() => {
+    const paid = hasPaidAccess(user);
+    if (typeof window === "undefined") return paid ? "home" : "guide";
+    return resolveNutritionTabFromPath(window.location.pathname, paid);
+  });
+  const [slideDir, setSlideDir] = useState<number>(1);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
+
+  const navigateNutritionTab = useCallback(
+    (next: NutritionSubTab) => {
+      setSlideDir(
+        (NUTRITION_TAB_ORDER[next] ?? 0) >= (NUTRITION_TAB_ORDER[subTab] ?? 0) ? 1 : -1
+      );
+      setSubTab(next);
+      syncModuleRouteUrl(getNutritionRouteForTab(next), { view: "nutrition", nutritionTab: next });
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+    },
+    [subTab]
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = resolveNutritionTabFromPath(window.location.pathname, hasPaidAccess(user));
+      setSubTab((prev) => {
+        if (prev !== next) {
+          setSlideDir(
+            (NUTRITION_TAB_ORDER[next] ?? 0) >= (NUTRITION_TAB_ORDER[prev] ?? 0) ? 1 : -1
+          );
+        }
+        return next;
+      });
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [user]);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [gaugeSlide, setGaugeSlide] = useState<0 | 1 | 2>(0);
   const [deductActive, setDeductActive] = useState<boolean>(true);
@@ -1123,34 +1226,109 @@ export default function NutritionView() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--fg)] pb-[calc(var(--nav-h,60px)+96px+env(safe-area-inset-bottom,0px))] transition-colors">
-      <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 space-y-3">
-        <AppPageHeader
-          title="Nutrition"
-          rightSlot={
-            <div className="flex items-center gap-2">
-              {isPaidMember && streakDays > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--accent-red)]/10 border border-[var(--accent-red)]/30 text-[var(--accent-red)] text-[11px] font-bold tabular-nums">
-                  <Flame className="w-3.5 h-3.5" />
-                  {streakDays}d
-                </span>
-              )}
-              {isPaidMember && (
-                <button
-                  type="button"
-                  onClick={() => setShowTargetsModal(true)}
-                  className="min-h-[36px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)]/60 border border-[var(--line)] text-xs font-bold text-[var(--fg)] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-red)]" />
-                  <span>Targets</span>
-                </button>
-              )}
-            </div>
-          }
-        />
+  const nutritionTitle = useMemo(() => {
+    switch (subTab) {
+      case "diary":
+        return "Diary";
+      case "charts":
+        return "Charts";
+      case "more":
+        return "More";
+      case "recipes":
+        return "Find Recipes";
+      case "weight":
+        return "Weight Tracker";
+      case "meals":
+        return "Daily Meals";
+      case "macros":
+        return "Macros";
+      case "guide":
+        return "Nutrition Guide";
+      case "sugar":
+        return "Sugar Tracker";
+      case "coach":
+        return "Nutrition Coach";
+      default:
+        return "Nutrition";
+    }
+  }, [subTab]);
 
-        {/* Sub-tab navigation is docked cleanly at the bottom above MobileBottomNav */}
+  const shellActiveId =
+    subTab === "home" || subTab === "diary" || subTab === "charts" ? subTab : "more";
+
+  const isMoreChildTab =
+    subTab === "recipes" ||
+    subTab === "weight" ||
+    subTab === "meals" ||
+    subTab === "macros";
+
+  const weightEntries = useMemo(
+    () =>
+      rangeEntries
+        .filter((e) => e.type === "weight" && typeof e.weightKg === "number")
+        .sort((a, b) => (b.date || "").localeCompare(a.date || "")),
+    [rangeEntries]
+  );
+
+  const handleModuleNavigate = (item: ModuleNavItem) => {
+    if (item.id === "add") {
+      if (!isPaidMember) {
+        redirectToUpgradePricing("Food Logging", setView);
+        return;
+      }
+      setShowAddMenu(true);
+      return;
+    }
+    navigateNutritionTab(item.id as NutritionSubTab);
+  };
+
+  const handleHeaderBack = () => {
+    if (isMoreChildTab) {
+      navigateNutritionTab("more");
+      return;
+    }
+    if (setView) {
+      setView("home");
+    } else {
+      triggerAppBack();
+    }
+  };
+
+  return (
+    <ModuleShell
+      title={nutritionTitle}
+      subtitle="Nutrition Hub"
+      onBackToMain={handleHeaderBack}
+      backLabel={isMoreChildTab ? "Back to More" : "Back to main site"}
+      navItems={NUTRITION_NAV_ITEMS}
+      activeId={shellActiveId}
+      onNavigate={handleModuleNavigate}
+      transitionKey={subTab}
+      direction={slideDir}
+      hideBottomNav={showFoodCameraFlow}
+      headerRight={
+        <div className="flex items-center gap-2">
+          {isPaidMember && streakDays > 0 && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 border border-white/25 text-white text-[11px] font-bold tabular-nums">
+              <Flame className="w-3.5 h-3.5" />
+              {streakDays}d
+            </span>
+          )}
+          {isPaidMember && (
+            <button
+              type="button"
+              onClick={() => setShowTargetsModal(true)}
+              aria-label="Open calorie and macro targets"
+              className="min-h-[36px] px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Targets</span>
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 pb-4 space-y-3 w-full">
 
         {toastMsg && (
           <div className="p-3 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
@@ -1506,22 +1684,22 @@ export default function NutritionView() {
               </div>
             )}
 
-            {/* 5. Nutrition Shortcuts (Meals, Recipes, Macros, Barcode & Nutrition Guide) */}
-            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 p-3 shadow-sm">
+            {/* 5. Nutrition Shortcuts (Daily Meals, Recipes, Macros, Barcode) */}
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3 shadow-sm">
               <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-[var(--fg)] dark:text-white">
+                <span className="text-[11px] font-black uppercase tracking-wider text-[var(--fg)]">
                   Shortcuts
                 </span>
-                <span className="text-[10px] font-semibold text-[var(--fg-muted)] dark:text-neutral-400 truncate">
-                  Meals · Recipes · Macros · Barcode · Nutrition Guide
+                <span className="text-[10px] font-semibold text-[var(--fg-muted)] truncate">
+                  Meals · Recipes · Macros · Barcode
                 </span>
               </div>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5">
                 {(
                   [
-                    { key: "meals", label: "Meals", Icon: Apple, action: () => setSubTab("meals") },
-                    { key: "recipes", label: "Recipes", Icon: Utensils, action: () => setSubTab("recipes") },
-                    { key: "macros", label: "Macros", Icon: TrendingUp, action: () => setSubTab("macros") },
+                    { key: "meals", label: "Daily Meals", Icon: Apple, action: () => navigateNutritionTab("meals") },
+                    { key: "recipes", label: "Recipes", Icon: Utensils, action: () => navigateNutritionTab("recipes") },
+                    { key: "macros", label: "Macros", Icon: TrendingUp, action: () => navigateNutritionTab("macros") },
                     {
                       key: "barcode",
                       label: "Barcode",
@@ -1533,17 +1711,16 @@ export default function NutritionView() {
                         }
                         setShowBarcodeModal(true);
                       }
-                    },
-                    { key: "guide", label: "Guide", Icon: Leaf, action: () => setSubTab("guide") }
+                    }
                   ] as const
                 ).map(({ key, label, Icon, action }) => (
                   <button
                     key={key}
                     type="button"
                     onClick={action}
-                    className="min-h-[54px] px-1 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer bg-[var(--surface-2)] dark:bg-[#1B1B22] text-[var(--fg)] dark:text-neutral-200 border-[var(--line)] dark:border-white/10 hover:border-[#E10600]"
+                    className="min-h-[54px] px-1 py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition cursor-pointer bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)] hover:border-[var(--primary)]"
                   >
-                    <Icon className="w-4 h-4 shrink-0 text-[#E10600]" />
+                    <Icon className="w-4 h-4 shrink-0 text-[var(--primary)]" />
                     <span className="text-[10px] font-bold leading-none truncate max-w-full">{label}</span>
                   </button>
                 ))}
@@ -2464,49 +2641,124 @@ export default function NutritionView() {
             />
           </SectionErrorBoundary>
         )}
+        {/* ======================= MORE MENU (EXACTLY 4 ITEMS) ======================= */}
+        {subTab === "more" && (
+          <section className="space-y-3" aria-label="More Nutrition tools">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] divide-y divide-[var(--line)] overflow-hidden">
+              {[
+                {
+                  id: "recipes",
+                  title: "Find Recipes",
+                  subtitle: "Browse healthy meals and build your shopping list",
+                  Icon: Utensils,
+                  onClick: () => navigateNutritionTab("recipes")
+                },
+                {
+                  id: "weight",
+                  title: "Weight Tracker",
+                  subtitle: user?.weight
+                    ? `Current weight: ${user.weight} kg · view history & log`
+                    : "Log your weigh-ins and track progress",
+                  Icon: Scale,
+                  onClick: () => navigateNutritionTab("weight")
+                },
+                {
+                  id: "targets",
+                  title: "Calorie and Macro Targets",
+                  subtitle: `${activeProfile.calorieTarget} kcal · P ${activeProfile.proteinTargetG}g · C ${activeProfile.carbsTargetG}g · F ${activeProfile.fatTargetG}g`,
+                  Icon: Target,
+                  onClick: () => setShowTargetsModal(true)
+                },
+                {
+                  id: "meals",
+                  title: "Daily Meals",
+                  subtitle: "Explore balanced daily meal ideas & quick-log",
+                  Icon: Apple,
+                  onClick: () => navigateNutritionTab("meals")
+                }
+              ].map(({ id, title, subtitle, Icon, onClick }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={onClick}
+                  className="w-full min-h-[68px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--surface-2)]/70 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[var(--fg)] leading-tight">{title}</p>
+                      <p className="text-xs text-[var(--fg-muted)] truncate mt-0.5">{subtitle}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ======================= WEIGHT TRACKER ======================= */}
+        {subTab === "weight" && (
+          <section className="space-y-3">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Current Weight
+                </p>
+                <p className="text-2xl font-black text-[var(--fg)] tabular-nums mt-0.5">
+                  {weightEntries[0]?.weightKg ?? user?.weight ?? "—"}{" "}
+                  {(weightEntries[0]?.weightKg ?? user?.weight) ? "kg" : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWeightModal(true)}
+                className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Log Weight</span>
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-2.5">
+              <h2 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                Recent Weigh-Ins
+              </h2>
+              {weightEntries.length === 0 ? (
+                <div className="p-5 rounded-xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] text-center space-y-1">
+                  <p className="text-sm font-bold text-[var(--fg)]">No weight logs yet</p>
+                  <p className="text-xs text-[var(--fg-muted)]">
+                    Tap Log Weight to record your first check-in and keep your calorie goals accurate.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--line)]">
+                  {weightEntries.slice(0, 12).map((entry) => (
+                    <div key={entry.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[var(--fg)] tabular-nums">
+                          {entry.weightKg} kg
+                        </p>
+                        {entry.notes && (
+                          <p className="text-xs text-[var(--fg-muted)] truncate">{entry.notes}</p>
+                        )}
+                      </div>
+                      <span className="text-xs font-mono text-[var(--fg-muted)] shrink-0">
+                        {formatShortDayHeader(entry.date)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
       </div>
 
-      {/* Fixed Nutrition Sub-Navigation Bar (Docked neatly ABOVE main MobileBottomNav) */}
-      <nav
-        role="tablist"
-        aria-label="Nutrition Sections"
-        className="fixed inset-x-0 z-20 bottom-[calc(var(--nav-h,60px)+env(safe-area-inset-bottom,0px))] px-2.5 pb-1.5 pt-1 pointer-events-none"
-      >
-        <div className="max-w-3xl mx-auto grid grid-cols-6 gap-1 p-1 rounded-2xl bg-[var(--surface)]/95 dark:bg-[#0E0E13]/95 backdrop-blur-md border border-[var(--line)] dark:border-white/12 shadow-xl pointer-events-auto">
-          {(
-            [
-              { key: "home", label: "Today", Icon: Home },
-              { key: "diary", label: "Diary", Icon: BookOpen },
-              { key: "charts", label: "Charts", Icon: BarChart3 },
-              { key: "guide", label: "Guide", Icon: Leaf },
-              { key: "sugar", label: "Sugar", Icon: Sparkles },
-              { key: "coach", label: "Coach", Icon: MessageCircle }
-            ] as const
-          ).map(({ key, label, Icon }) => {
-            const active = subTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setSubTab(key);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                className={`min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[#E10600] text-white shadow-sm"
-                    : "text-[var(--fg-muted)] dark:text-neutral-300 hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="text-[10px] font-bold leading-tight whitespace-nowrap">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Note: ModuleShell owns the single fixed 5-item bottom menu (Home, Diary, +, Charts, More). */}
+      {/* Guide & Sugar components/data remain intact in the repository and removed from menus per Phase 8. */}
 
       <BarcodeScannerModal
         open={showBarcodeModal}
@@ -2528,16 +2780,6 @@ export default function NutritionView() {
           });
         }}
       />
-
-      {/* Floating Quick-Log + Button Positioned 16px Above Global Bottom Nav */}
-      <button
-        type="button"
-        onClick={() => setShowAddMenu(true)}
-        aria-label="Add nutrition log"
-        className="fixed right-4 bottom-[calc(var(--nav-h,60px)+env(safe-area-inset-bottom,0px)+16px)] z-[35] w-13 h-13 rounded-full bg-[#E10600] hover:bg-red-600 text-white shadow-[0_8px_24px_rgba(225,6,0,0.5)] border-2 border-[var(--border)] dark:border-white/20 flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
-      >
-        <Plus className="w-6 h-6" />
-      </button>
 
       {/* ======================= + ACTION MENU OVERLAY ======================= */}
       {showAddMenu && (
@@ -3225,6 +3467,6 @@ export default function NutritionView() {
           setAnalyzerError("");
         }}
       />
-    </div>
+    </ModuleShell>
   );
 }

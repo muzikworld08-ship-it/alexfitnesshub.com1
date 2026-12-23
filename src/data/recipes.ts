@@ -1,9 +1,11 @@
 export interface RecipeItem {
   id: string;
   title: string;
+  description?: string;
   category: "breakfast" | "lunch" | "dinner" | "snack" | "smoothie";
   dietary: string[];
   prepMinutes: number;
+  cookMinutes?: number;
   servings: number;
   tags: string[];
   ingredients: Array<{ name: string; quantity: string; group: string }>;
@@ -12,8 +14,11 @@ export interface RecipeItem {
   estimatedProteinG: number;
   estimatedCarbsG: number;
   estimatedFatG: number;
+  estimatedFiberG?: number;
+  photos?: string[];
   nutritionLabel: "Estimated";
   isCustom?: boolean;
+  isAdminCatalog?: boolean;
   userId?: string;
 }
 

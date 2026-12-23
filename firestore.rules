@@ -967,6 +967,147 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // =====================================================================
+    // PHASE 9: ADMIN-MANAGED RECIPES & DAILY MEALS (Max 3 photos each)
+    // =====================================================================
+    function isValidCatalogId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhotoList(listVal) {
+      return listVal is list
+        && listVal.size() <= 3
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() > 0 && listVal[0].size() <= 2000));
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 800));
+    }
+
+    function isValidNutritionMacros(data) {
+      return data.prepMinutes is number && data.prepMinutes >= 0 && data.prepMinutes <= 1440
+        && data.cookMinutes is number && data.cookMinutes >= 0 && data.cookMinutes <= 1440
+        && data.servings is number && data.servings >= 1 && data.servings <= 100
+        && data.calories is number && data.calories >= 0 && data.calories <= 20000
+        && data.proteinG is number && data.proteinG >= 0 && data.proteinG <= 2000
+        && data.carbsG is number && data.carbsG >= 0 && data.carbsG <= 2000
+        && data.fatG is number && data.fatG >= 0 && data.fatG <= 2000
+        && data.fiberG is number && data.fiberG >= 0 && data.fiberG <= 500;
+    }
+
+    function isValidAdminRecipe(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'dietary', 'tags',
+          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
+          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
+          'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'dietary', 'tags',
+          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
+          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
+          'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidCatalogId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1200
+        && data.category in ['breakfast', 'lunch', 'dinner', 'snack', 'smoothie']
+        && isValidStringList(data.dietary, 12)
+        && isValidStringList(data.tags, 15)
+        && isValidNutritionMacros(data)
+        && data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 60
+        && data.ingredients[0] is map
+        && isValidStringList(data.steps, 40)
+        && isValidPhotoList(data.photos)
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminDailyMeal(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'region', 'mealType', 'tags',
+          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
+          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
+          'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'region', 'mealType', 'tags',
+          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
+          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
+          'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidCatalogId(data.id)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1200
+        && data.region in ['African', 'International']
+        && data.mealType in ['breakfast', 'lunch', 'dinner', 'snack']
+        && isValidStringList(data.tags, 15)
+        && isValidNutritionMacros(data)
+        && isValidStringList(data.ingredients, 60) && data.ingredients.size() >= 1
+        && isValidStringList(data.steps, 40)
+        && isValidPhotoList(data.photos)
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /recipes/{recipeId} {
+      allow get: if isValidCatalogId(recipeId) && (isAdmin() || resource.data.published == true);
+      allow list: if isAdmin() || resource.data.published == true;
+      allow create: if isAdmin()
+        && isValidCatalogId(recipeId)
+        && isValidAdminRecipe(request.resource.data)
+        && request.resource.data.id == recipeId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidCatalogId(recipeId)
+        && isValidAdminRecipe(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'dietary', 'tags',
+          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
+          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
+          'published', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidCatalogId(recipeId);
+    }
+
+    match /daily_meals/{mealId} {
+      allow get: if isValidCatalogId(mealId) && (isAdmin() || resource.data.published == true);
+      allow list: if isAdmin() || resource.data.published == true;
+      allow create: if isAdmin()
+        && isValidCatalogId(mealId)
+        && isValidAdminDailyMeal(request.resource.data)
+        && request.resource.data.id == mealId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidCatalogId(mealId)
+        && isValidAdminDailyMeal(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'description', 'region', 'mealType', 'tags',
+          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
+          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
+          'published', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidCatalogId(mealId);
+    }
+
     // Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;

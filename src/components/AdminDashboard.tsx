@@ -5,7 +5,7 @@ import {
   Check, Copy, Link, Cpu, Globe, Activity, ChevronRight, AlertTriangle, Terminal, Settings, CreditCard, RefreshCw,
   Upload, Image as ImageIcon, Video, Search, Filter, Play, RotateCcw, CheckCircle2, Trophy, Layers, Edit3,
   SlidersHorizontal, CheckSquare, Eye, ExternalLink, ShoppingBag, Calendar, FileText, MessageSquareQuote,
-  LayoutDashboard, Menu, X, PanelLeftClose, PanelLeftOpen, Footprints, Timer, Bell
+  LayoutDashboard, Menu, X, PanelLeftClose, PanelLeftOpen, Footprints, Timer, Bell, ChefHat
 } from "lucide-react";
 import { TestimonialAdminManager } from "./TestimonialAdminManager";
 import AdminAssetManager from "./AdminAssetManager";
@@ -19,6 +19,7 @@ import AdminTimerSettingsPanel from "./admin/AdminTimerSettingsPanel";
 import AdminNotificationsPanel from "./admin/AdminNotificationsPanel";
 import AdminStrengthPanel from "./admin/AdminStrengthPanel";
 import AdminSubscriptionPricingPanel from "./admin/AdminSubscriptionPricingPanel";
+import AdminNutritionCatalogManager from "./admin/AdminNutritionCatalogManager";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { doc } from "firebase/firestore";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
@@ -57,7 +58,7 @@ export default function AdminDashboard() {
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
-  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">("overview");
+  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">("overview");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());
@@ -483,6 +484,7 @@ export default function AdminDashboard() {
     { id: "media" as const, label: "Media & GIFs Hub", icon: Video, badge: `${mediaCoveragePercent}%` },
     { id: "cardio" as const, label: "Cardio & GPS Hub", icon: Footprints, badge: "GPS" },
     { id: "strength" as const, label: "Strength Rankings", icon: Trophy, badge: "PRs" },
+    { id: "nutrition-catalog" as const, label: "Recipes & Meals", icon: ChefHat, badge: "Nutrition" },
     { id: "timer-settings" as const, label: "Timer & Rest", icon: Timer, badge: "Auto-Rest" },
     { id: "directory" as const, label: "Athletes Directory", icon: Users, badge: `${totalUsers}` },
     { id: "store" as const, label: "Store & Merch", icon: ShoppingBag },
@@ -757,6 +759,13 @@ export default function AdminDashboard() {
       {activeAdminTab === "programs" && (
         <div className="space-y-6 animate-fade-in">
           <AdminProgramManager onEditSchedule={() => setActiveAdminTab("workouts")} />
+        </div>
+      )}
+
+      {/* VIEW: RECIPES & DAILY MEALS MANAGER */}
+      {activeAdminTab === "nutrition-catalog" && (
+        <div className="space-y-6 animate-fade-in">
+          <AdminNutritionCatalogManager />
         </div>
       )}
 

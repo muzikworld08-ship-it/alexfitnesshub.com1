@@ -228,9 +228,9 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
 
 /**
  * Views rendered inside the standalone full-page ModuleShell frame.
- * Phase 2 opts in "challenges" (Workouts module); Phase 7 opts in "cardio"; Nutrition opts in during Phase 8.
+ * Phase 2 opts in "challenges" (Workouts module); Phase 7 opts in "cardio"; Phase 8 opts in "nutrition".
  */
-export const MODULE_SHELL_VIEWS = new Set<string>(["challenges", "cardio"]);
+export const MODULE_SHELL_VIEWS = new Set<string>(["challenges", "cardio", "nutrition"]);
 
 export function isModuleShellView(view: string): boolean {
   return MODULE_SHELL_VIEWS.has(view);

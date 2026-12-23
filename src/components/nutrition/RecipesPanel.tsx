@@ -6,6 +6,7 @@ import {
   deleteCustomRecipe,
   listCustomRecipes,
 } from "../../services/customRecipesService";
+import { listPublishedRecipes } from "../../services/nutritionCatalogService";
 import {
   DraggableBottomSheet,
   EmptyStateCard,
@@ -22,6 +23,8 @@ interface RecipesPanelProps {
 
 export default function RecipesPanel({ userId }: RecipesPanelProps) {
   const [customRecipes, setCustomRecipes] = useState<RecipeItem[]>([]);
+  const [adminRecipes, setAdminRecipes] = useState<RecipeItem[]>([]);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [selectedRecipe, setSelectedRecipe] = useState<RecipeItem | null>(null);
   const [shoppingIds, setShoppingIds] = useState<string[]>([]);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
@@ -41,6 +44,25 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    listPublishedRecipes()
+      .then((items) => {
+        if (active) {
+          setAdminRecipes(items);
+          setCatalogError(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setCatalogError("Live coach recipes could not be loaded right now. Showing built-in recipes.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!userId) return;
     let active = true;
     listCustomRecipes(userId).then((items) => {
@@ -52,8 +74,8 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
   }, [userId]);
 
   const allRecipes = useMemo(
-    () => [...customRecipes, ...BUILTIN_RECIPES],
-    [customRecipes]
+    () => [...customRecipes, ...adminRecipes, ...BUILTIN_RECIPES],
+    [customRecipes, adminRecipes]
   );
 
   const shoppingList = useMemo(() => {
@@ -179,9 +201,16 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
         </div>
       </div>
 
+      {catalogError && (
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--fg-muted)]">
+          {catalogError}
+        </div>
+      )}
+
       <div className="space-y-2.5">
         {allRecipes.map((recipe) => {
           const inList = shoppingIds.includes(recipe.id);
+          const firstPhoto = recipe.photos && recipe.photos.length > 0 ? recipe.photos[0] : null;
           return (
             <SwipeableRow
               key={recipe.id}
@@ -190,21 +219,44 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
               <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col gap-2">
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <FoodPhotoThumb
-                      name={`${recipe.title} ${recipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
-                      className="w-16 h-16 rounded-xl"
-                    />
+                    <div className="relative w-16 h-16 shrink-0">
+                      {firstPhoto ? (
+                        <img
+                          src={firstPhoto}
+                          alt={recipe.title}
+                          className="w-16 h-16 rounded-xl object-cover border border-[var(--line)]"
+                        />
+                      ) : (
+                        <FoodPhotoThumb
+                          name={`${recipe.title} ${recipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
+                          className="w-16 h-16 rounded-xl"
+                        />
+                      )}
+                      {recipe.photos && recipe.photos.length > 1 && (
+                        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[var(--bg)]/85 text-[9px] font-bold text-[var(--fg)]">
+                          {recipe.photos.length} photos
+                        </span>
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[11px] font-semibold text-[var(--fg-muted)] capitalize flex items-center gap-2">
+                      <div className="text-[11px] font-semibold text-[var(--fg-muted)] capitalize flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span>{recipe.category}</span>
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {recipe.prepMinutes}m
+                          <Clock className="w-3 h-3" /> {recipe.prepMinutes + (recipe.cookMinutes || 0)}m
                         </span>
                         {recipe.isCustom && (
                           <span className="text-[var(--primary)] font-bold">Saved</span>
                         )}
+                        {recipe.isAdminCatalog && (
+                          <span className="text-[var(--primary)] font-bold">Official</span>
+                        )}
                       </div>
                       <h3 className="text-sm font-bold text-[var(--fg)] mt-0.5 line-clamp-2">{recipe.title}</h3>
+                      {recipe.description && (
+                        <p className="text-[11px] text-[var(--fg-muted)] line-clamp-1 mt-0.5">
+                          {recipe.description}
+                        </p>
+                      )}
                       {recipe.estimatedCaloriesPerServing > 0 && (
                         <p className="text-[11px] text-[var(--fg-muted)] tabular-nums">
                           ~{recipe.estimatedCaloriesPerServing} kcal/serving (Estimated)
@@ -267,15 +319,59 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
       >
         {selectedRecipe && (
           <div className="space-y-4">
-            <FoodPhotoThumb
-              name={`${selectedRecipe.title} ${selectedRecipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
-              className="w-full h-40 rounded-2xl"
-            />
-            <div className="text-xs text-[var(--fg-muted)]">
-              Prep {selectedRecipe.prepMinutes} min · {selectedRecipe.servings} serving(s)
-              {selectedRecipe.estimatedCaloriesPerServing > 0
-                ? ` · ~${selectedRecipe.estimatedCaloriesPerServing} kcal (Estimated)`
-                : ""}
+            {selectedRecipe.photos && selectedRecipe.photos.length > 0 ? (
+              <div
+                className={
+                  selectedRecipe.photos.length === 1
+                    ? "grid grid-cols-1"
+                    : selectedRecipe.photos.length === 2
+                    ? "grid grid-cols-2 gap-2"
+                    : "grid grid-cols-2 gap-2"
+                }
+              >
+                {selectedRecipe.photos.slice(0, 3).map((url, idx) => (
+                  <img
+                    key={`${url}_${idx}`}
+                    src={url}
+                    alt={`${selectedRecipe.title} photo ${idx + 1}`}
+                    className={`w-full object-cover rounded-2xl border border-[var(--line)] ${
+                      selectedRecipe.photos!.length === 3 && idx === 0
+                        ? "col-span-2 h-44"
+                        : selectedRecipe.photos!.length === 1
+                        ? "h-44"
+                        : "h-28"
+                    }`}
+                  />
+                ))}
+              </div>
+            ) : (
+              <FoodPhotoThumb
+                name={`${selectedRecipe.title} ${selectedRecipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
+                className="w-full h-40 rounded-2xl"
+              />
+            )}
+            {selectedRecipe.description && (
+              <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
+                {selectedRecipe.description}
+              </p>
+            )}
+            <div className="text-xs text-[var(--fg-muted)] space-y-1">
+              <p>
+                Prep {selectedRecipe.prepMinutes} min
+                {selectedRecipe.cookMinutes ? ` · Cook ${selectedRecipe.cookMinutes} min` : ""} ·{" "}
+                {selectedRecipe.servings} serving(s)
+              </p>
+              {(selectedRecipe.estimatedCaloriesPerServing > 0 ||
+                selectedRecipe.estimatedProteinG > 0 ||
+                selectedRecipe.estimatedCarbsG > 0 ||
+                selectedRecipe.estimatedFatG > 0) && (
+                <p className="font-semibold text-[var(--fg)] tabular-nums">
+                  ~{selectedRecipe.estimatedCaloriesPerServing} kcal · P {selectedRecipe.estimatedProteinG}g · C{" "}
+                  {selectedRecipe.estimatedCarbsG}g · F {selectedRecipe.estimatedFatG}g
+                  {selectedRecipe.estimatedFiberG ? ` · Fiber ${selectedRecipe.estimatedFiberG}g` : ""}{" "}
+                  <span className="font-normal text-[var(--fg-muted)]">(Estimated)</span>
+                </p>
+              )}
             </div>
             <div>
               <h4 className="text-xs font-black uppercase tracking-wider text-[var(--fg)] mb-2">

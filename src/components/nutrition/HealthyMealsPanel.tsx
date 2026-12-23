@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Clock, Plus, Search, Utensils } from "lucide-react";
 import { HEALTHY_MEAL_IDEAS, type HealthyMealIdea } from "../../data/healthyMeals";
+import { listPublishedDailyMeals } from "../../services/nutritionCatalogService";
 import { EmptyStateCard, triggerRecordHaptic } from "../ui/InteractivePrimitives";
 import { FoodPhotoThumb } from "../../utils/foodPhotos";
 
@@ -19,10 +20,36 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
   const [mealType, setMealType] = useState<"all" | "breakfast" | "lunch" | "dinner" | "snack">("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<HealthyMealIdea | null>(null);
+  const [adminMeals, setAdminMeals] = useState<HealthyMealIdea[]>([]);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listPublishedDailyMeals()
+      .then((items) => {
+        if (active) {
+          setAdminMeals(items);
+          setCatalogError(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setCatalogError("Live daily meals could not be loaded right now. Showing built-in meals.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allMeals = useMemo(
+    () => [...adminMeals, ...HEALTHY_MEAL_IDEAS],
+    [adminMeals]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return HEALTHY_MEAL_IDEAS.filter((m) => {
+    return allMeals.filter((m) => {
       if (region !== "All" && m.region !== region) return false;
       if (mealType !== "all" && m.mealType !== mealType) return false;
       if (!q) return true;
@@ -33,7 +60,7 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
         m.ingredients.some((i) => i.toLowerCase().includes(q))
       );
     });
-  }, [region, mealType, query]);
+  }, [allMeals, region, mealType, query]);
 
   return (
     <section className="space-y-4">
@@ -91,6 +118,12 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
         ))}
       </div>
 
+      {catalogError && (
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--fg-muted)]">
+          {catalogError}
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <EmptyStateCard
           icon={Utensils}
@@ -105,71 +138,127 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {filtered.map((meal) => (
-            <div
-              key={meal.id}
-              className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-2">
-                <div className="flex items-start gap-3">
-                  <FoodPhotoThumb
-                    name={`${meal.name} ${meal.ingredients.slice(0, 2).join(" ")}`}
-                    className="w-20 h-20 rounded-xl"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--fg-muted)]">
-                      <span className="truncate">{meal.region} · <span className="capitalize">{meal.mealType}</span></span>
-                      <span className="inline-flex items-center gap-1 shrink-0">
-                        <Clock className="w-3 h-3" /> {meal.prepMinutes}m
-                      </span>
+          {filtered.map((meal) => {
+            const firstPhoto = meal.photos && meal.photos.length > 0 ? meal.photos[0] : null;
+            const isExpanded = selected?.id === meal.id;
+            return (
+              <div
+                key={meal.id}
+                className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start gap-3">
+                    <div className="relative w-20 h-20 shrink-0">
+                      {firstPhoto ? (
+                        <img
+                          src={firstPhoto}
+                          alt={meal.name}
+                          className="w-20 h-20 rounded-xl object-cover border border-[var(--line)]"
+                        />
+                      ) : (
+                        <FoodPhotoThumb
+                          name={`${meal.name} ${meal.ingredients.slice(0, 2).join(" ")}`}
+                          className="w-20 h-20 rounded-xl"
+                        />
+                      )}
+                      {meal.photos && meal.photos.length > 1 && (
+                        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[var(--bg)]/85 text-[9px] font-bold text-[var(--fg)]">
+                          {meal.photos.length} photos
+                        </span>
+                      )}
                     </div>
-                    <h3 className="text-sm font-bold text-[var(--fg)] leading-snug line-clamp-2">{meal.name}</h3>
-                    <div className="text-[11px] font-semibold text-[var(--fg)] tabular-nums">
-                      ~{meal.estimatedCalories} kcal · P {meal.estimatedProteinG}g · C {meal.estimatedCarbsG}g · F {meal.estimatedFatG}g{" "}
-                      <span className="text-[var(--fg-subtle)] font-normal">(Estimated)</span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--fg-muted)]">
+                        <span className="truncate">
+                          {meal.region} · <span className="capitalize">{meal.mealType}</span>
+                          {meal.isAdminCatalog && (
+                            <span className="ml-1.5 text-[var(--primary)] font-bold">Official</span>
+                          )}
+                        </span>
+                        <span className="inline-flex items-center gap-1 shrink-0">
+                          <Clock className="w-3 h-3" /> {meal.prepMinutes + (meal.cookMinutes || 0)}m
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-bold text-[var(--fg)] leading-snug line-clamp-2">{meal.name}</h3>
+                      <div className="text-[11px] font-semibold text-[var(--fg)] tabular-nums">
+                        ~{meal.estimatedCalories} kcal · P {meal.estimatedProteinG}g · C {meal.estimatedCarbsG}g · F {meal.estimatedFatG}g
+                        {meal.estimatedFiberG ? ` · Fiber ${meal.estimatedFiberG}g` : ""}{" "}
+                        <span className="text-[var(--fg-subtle)] font-normal">(Estimated)</span>
+                      </div>
                     </div>
                   </div>
+                  <p className="text-xs text-[var(--fg-muted)] leading-relaxed">{meal.summary}</p>
                 </div>
-                <p className="text-xs text-[var(--fg-muted)] leading-relaxed">{meal.summary}</p>
-              </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
-                <button
-                  type="button"
-                  onClick={() => setSelected(selected?.id === meal.id ? null : meal)}
-                  className="text-xs font-bold text-[var(--primary)] cursor-pointer"
-                >
-                  {selected?.id === meal.id ? "Hide ingredients" : "Ingredients"}
-                </button>
-                {onQuickLog && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
                   <button
                     type="button"
-                    onClick={() => {
-                      triggerRecordHaptic(15);
-                      onQuickLog({
-                        name: meal.name,
-                        calories: meal.estimatedCalories,
-                        proteinG: meal.estimatedProteinG,
-                        carbsG: meal.estimatedCarbsG,
-                        fatG: meal.estimatedFatG,
-                      });
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-bold cursor-pointer active:scale-95"
+                    onClick={() => setSelected(isExpanded ? null : meal)}
+                    className="text-xs font-bold text-[var(--primary)] cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Log
+                    {isExpanded ? "Hide details" : "Details"}
                   </button>
+                  {onQuickLog && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerRecordHaptic(15);
+                        onQuickLog({
+                          name: meal.name,
+                          calories: meal.estimatedCalories,
+                          proteinG: meal.estimatedProteinG,
+                          carbsG: meal.estimatedCarbsG,
+                          fatG: meal.estimatedFatG,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-bold cursor-pointer active:scale-95"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Log
+                    </button>
+                  )}
+                </div>
+
+                {isExpanded && (
+                  <div className="space-y-2.5 pt-2 border-t border-[var(--line)]">
+                    {meal.photos && meal.photos.length > 1 && (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {meal.photos.slice(0, 3).map((url, idx) => (
+                          <img
+                            key={`${url}_${idx}`}
+                            src={url}
+                            alt={`${meal.name} photo ${idx + 1}`}
+                            className="w-full h-20 object-cover rounded-lg border border-[var(--line)]"
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg)] mb-1">
+                        Ingredients
+                      </p>
+                      <ul className="text-xs text-[var(--fg-muted)] space-y-1 list-disc list-inside">
+                        {meal.ingredients.map((ing, idx) => (
+                          <li key={`${ing}_${idx}`}>{ing}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    {meal.steps && meal.steps.length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg)] mb-1">
+                          Steps
+                        </p>
+                        <ol className="text-xs text-[var(--fg-muted)] space-y-1 list-decimal list-inside">
+                          {meal.steps.map((step, idx) => (
+                            <li key={idx}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
-
-              {selected?.id === meal.id && (
-                <ul className="text-xs text-[var(--fg-muted)] space-y-1 pt-2 border-t border-[var(--line)] list-disc list-inside">
-                  {meal.ingredients.map((ing) => (
-                    <li key={ing}>{ing}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

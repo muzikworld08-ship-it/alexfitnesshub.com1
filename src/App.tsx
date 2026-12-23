@@ -974,7 +974,7 @@ function FitnessAppContent() {
                 <AdminWorkoutEditor />
               )}
               {currentView === "nutrition" && (
-                <NutritionView />
+                <NutritionView setView={handleSetView} />
               )}
               {currentView === "daily-plan" && (
                 <DailyPlanView />

@@ -4,13 +4,19 @@ export interface HealthyMealIdea {
   region: "African" | "International";
   mealType: "breakfast" | "lunch" | "dinner" | "snack";
   prepMinutes: number;
+  cookMinutes?: number;
+  servings?: number;
   tags: string[];
   summary: string;
   estimatedCalories: number;
   estimatedProteinG: number;
   estimatedCarbsG: number;
   estimatedFatG: number;
+  estimatedFiberG?: number;
   ingredients: string[];
+  steps?: string[];
+  photos?: string[];
+  isAdminCatalog?: boolean;
   nutritionLabel: "Estimated";
 }
 

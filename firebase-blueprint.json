@@ -751,6 +751,64 @@
         "defaultWorkDurationSec": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       }
+    },
+    "AdminRecipe": {
+      "title": "Admin-Managed Recipe",
+      "description": "Official recipe managed strictly by admins with up to 3 photos, structured ingredients, steps, and estimated macros.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "snack", "smoothie"] },
+        "dietary": { "type": "array" },
+        "tags": { "type": "array" },
+        "prepMinutes": { "type": "number" },
+        "cookMinutes": { "type": "number" },
+        "servings": { "type": "number" },
+        "calories": { "type": "number" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "fiberG": { "type": "number" },
+        "ingredients": { "type": "array" },
+        "steps": { "type": "array" },
+        "photos": { "type": "array" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "ingredients", "steps", "photos", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AdminDailyMeal": {
+      "title": "Admin-Managed Daily Meal",
+      "description": "Official daily meal idea managed strictly by admins with up to 3 photos, ingredients, optional steps, and estimated macros.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "region": { "type": "string", "enum": ["African", "International"] },
+        "mealType": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "snack"] },
+        "tags": { "type": "array" },
+        "prepMinutes": { "type": "number" },
+        "cookMinutes": { "type": "number" },
+        "servings": { "type": "number" },
+        "calories": { "type": "number" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "fiberG": { "type": "number" },
+        "ingredients": { "type": "array" },
+        "steps": { "type": "array" },
+        "photos": { "type": "array" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "region", "mealType", "ingredients", "steps", "photos", "published", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1065,6 +1123,14 @@
     "strength_verification_log/{logId}": {
       "schema": "GenericStateDocument",
       "description": "Append-only admin audit log for strength record verification actions."
+    },
+    "recipes/{recipeId}": {
+      "schema": "AdminRecipe",
+      "description": "Admin-managed official recipes (published readable by members, write strictly admin-only)."
+    },
+    "daily_meals/{mealId}": {
+      "schema": "AdminDailyMeal",
+      "description": "Admin-managed official daily meal ideas (published readable by members, write strictly admin-only)."
     }
   }
 }
