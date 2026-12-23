@@ -58,7 +58,37 @@ export default function AdminDashboard() {
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
-  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">("overview");
+  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">(() => {
+    if (typeof window === "undefined") return "overview";
+    try {
+      const requested = window.sessionStorage.getItem("afh_admin_initial_tab");
+      if (requested) {
+        window.sessionStorage.removeItem("afh_admin_initial_tab");
+        const allowed = new Set([
+          "overview",
+          "programs",
+          "workouts",
+          "media",
+          "cardio",
+          "strength",
+          "nutrition-catalog",
+          "timer-settings",
+          "directory",
+          "store",
+          "paystack",
+          "printable-pdfs",
+          "testimonials",
+          "notifications"
+        ]);
+        if (allowed.has(requested)) {
+          return requested as "overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications";
+        }
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+    return "overview";
+  });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());

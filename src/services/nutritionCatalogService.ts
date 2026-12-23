@@ -59,6 +59,7 @@ export interface AdminDailyMealDoc {
   id: string;
   title: string;
   description: string;
+  date: string;
   region: DailyMealRegion;
   mealType: DailyMealType;
   prepMinutes: number;
@@ -77,6 +78,35 @@ export interface AdminDailyMealDoc {
   createdBy: string;
   createdAt?: Timestamp | string | null;
   updatedAt?: Timestamp | string | null;
+}
+
+export const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function formatCatalogDateLabel(dateKey?: string): string {
+  const clean = String(dateKey || "").trim();
+  if (!DATE_KEY_PATTERN.test(clean)) return "";
+  const [y, m, d] = clean.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (Number.isNaN(dt.getTime())) return clean;
+  return dt.toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function toSafeDateKey(val: unknown): string {
+  const clean = String(val ?? "").trim();
+  return DATE_KEY_PATTERN.test(clean) ? clean : "";
 }
 
 export function slugifyCatalogId(value: string, prefix: string): string {
@@ -180,6 +210,7 @@ function mapDocToAdminDailyMeal(id: string, data: Record<string, any>): AdminDai
     id,
     title: String(data.title || "Untitled Meal").slice(0, 160),
     description: String(data.description || "").slice(0, 1200),
+    date: toSafeDateKey(data.date),
     region,
     mealType,
     prepMinutes: toSafeNumber(data.prepMinutes, 0, 0, 1440),
@@ -229,6 +260,7 @@ export function adminMealToHealthyMealIdea(m: AdminDailyMealDoc): HealthyMealIde
   return {
     id: m.id,
     name: m.title,
+    date: m.date || undefined,
     region: m.region,
     mealType: m.mealType,
     prepMinutes: m.prepMinutes,
@@ -344,6 +376,15 @@ export async function deleteAdminRecipe(id: string): Promise<void> {
   await deleteDoc(doc(db, ADMIN_RECIPES_COLLECTION, id));
 }
 
+function sortDailyMeals(a: AdminDailyMealDoc, b: AdminDailyMealDoc): number {
+  if (a.date !== b.date) {
+    if (!a.date) return 1;
+    if (!b.date) return -1;
+    return b.date.localeCompare(a.date);
+  }
+  return sortTimeMs(b.updatedAt) - sortTimeMs(a.updatedAt);
+}
+
 export async function listPublishedDailyMeals(): Promise<HealthyMealIdea[]> {
   const q = query(
     collection(db, ADMIN_DAILY_MEALS_COLLECTION),
@@ -353,7 +394,7 @@ export async function listPublishedDailyMeals(): Promise<HealthyMealIdea[]> {
   const snap = await getDocs(q);
   const docs = snap.docs
     .map((d) => mapDocToAdminDailyMeal(d.id, d.data() as Record<string, any>))
-    .sort((a, b) => sortTimeMs(b.updatedAt) - sortTimeMs(a.updatedAt));
+    .sort(sortDailyMeals);
   return docs.map(adminMealToHealthyMealIdea);
 }
 
@@ -362,7 +403,7 @@ export async function listAllAdminDailyMeals(): Promise<AdminDailyMealDoc[]> {
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => mapDocToAdminDailyMeal(d.id, d.data() as Record<string, any>))
-    .sort((a, b) => sortTimeMs(b.updatedAt) - sortTimeMs(a.updatedAt));
+    .sort(sortDailyMeals);
 }
 
 export async function saveAdminDailyMeal(
@@ -371,10 +412,12 @@ export async function saveAdminDailyMeal(
 ): Promise<AdminDailyMealDoc> {
   const id = options.existingId?.trim() || slugifyCatalogId(input.title, "meal");
   const isNew = !options.existingId;
-  const payload = {
+  const cleanDate = toSafeDateKey(input.date);
+  const basePayload = {
     id,
     title: input.title.trim().slice(0, 160),
     description: input.description.trim().slice(0, 1200),
+    ...(cleanDate ? { date: cleanDate } : {}),
     region: input.region,
     mealType: input.mealType,
     prepMinutes: toSafeNumber(input.prepMinutes, 0, 0, 1440),
@@ -396,33 +439,35 @@ export async function saveAdminDailyMeal(
   };
 
   if (isNew) {
-    await setDoc(doc(db, ADMIN_DAILY_MEALS_COLLECTION, id), payload);
+    await setDoc(doc(db, ADMIN_DAILY_MEALS_COLLECTION, id), basePayload);
   } else {
     const updatePayload = {
-      title: payload.title,
-      description: payload.description,
-      region: payload.region,
-      mealType: payload.mealType,
-      prepMinutes: payload.prepMinutes,
-      cookMinutes: payload.cookMinutes,
-      servings: payload.servings,
-      calories: payload.calories,
-      proteinG: payload.proteinG,
-      carbsG: payload.carbsG,
-      fatG: payload.fatG,
-      fiberG: payload.fiberG,
-      tags: payload.tags,
-      ingredients: payload.ingredients,
-      steps: payload.steps,
-      photos: payload.photos,
-      published: payload.published,
+      title: basePayload.title,
+      description: basePayload.description,
+      ...(cleanDate ? { date: cleanDate } : {}),
+      region: basePayload.region,
+      mealType: basePayload.mealType,
+      prepMinutes: basePayload.prepMinutes,
+      cookMinutes: basePayload.cookMinutes,
+      servings: basePayload.servings,
+      calories: basePayload.calories,
+      proteinG: basePayload.proteinG,
+      carbsG: basePayload.carbsG,
+      fatG: basePayload.fatG,
+      fiberG: basePayload.fiberG,
+      tags: basePayload.tags,
+      ingredients: basePayload.ingredients,
+      steps: basePayload.steps,
+      photos: basePayload.photos,
+      published: basePayload.published,
       updatedAt: serverTimestamp(),
     };
     await updateDoc(doc(db, ADMIN_DAILY_MEALS_COLLECTION, id), updatePayload);
   }
 
   return {
-    ...payload,
+    ...basePayload,
+    date: cleanDate,
     createdAt: isNew ? new Date().toISOString() : options.existingCreatedAt,
     updatedAt: new Date().toISOString(),
   };

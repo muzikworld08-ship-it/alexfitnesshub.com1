@@ -1035,7 +1035,7 @@ service cloud.firestore {
           'published', 'createdBy', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'title', 'description', 'region', 'mealType', 'tags',
+          'id', 'title', 'description', 'date', 'region', 'mealType', 'tags',
           'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
           'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
           'published', 'createdBy', 'createdAt', 'updatedAt'
@@ -1043,6 +1043,7 @@ service cloud.firestore {
         && isValidCatalogId(data.id)
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
         && data.description is string && data.description.size() <= 1200
+        && (!('date' in data) || (data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && data.region in ['African', 'International']
         && data.mealType in ['breakfast', 'lunch', 'dinner', 'snack']
         && isValidStringList(data.tags, 15)
@@ -1100,7 +1101,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'description', 'region', 'mealType', 'tags',
+          'title', 'description', 'date', 'region', 'mealType', 'tags',
           'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
           'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
           'published', 'updatedAt'

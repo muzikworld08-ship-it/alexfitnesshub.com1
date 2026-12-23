@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Download,
   Droplet,
   Dumbbell,
   Flame,
@@ -41,7 +42,15 @@ import { isCapacitorNative } from "../platform/apiClient";
 import { captureNativePhoto } from "../platform/nativeMedia";
 import type { NutritionGoalKey, NutritionProfile } from "../types";
 import { recalculateNutritionProfileForUser } from "../utils/nutritionCalculator";
-import { calculateNutritionTargets } from "../utils/nutritionTargets";
+import {
+  ACTIVITY_OPTIONS,
+  calculateNutritionTargets,
+  kgToLbs,
+  lbsToKg,
+  resolveActivityKey,
+  type ActivityLevelKey,
+  type NutritionPaceKey
+} from "../utils/nutritionTargets";
 import { setCameraActive } from "../utils/workoutFocusSignal";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
@@ -340,8 +349,88 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   const [exerciseCaloriesInput, setExerciseCaloriesInput] = useState("250");
   const [exerciseDurationInput, setExerciseDurationInput] = useState("30");
   const [exerciseNotesInput, setExerciseNotesInput] = useState("");
+  const [weightUnit, setWeightUnit] = useState<"kg" | "lb">(() => {
+    if (typeof window === "undefined") return "kg";
+    return window.localStorage.getItem("afh_weight_unit") === "lb" ? "lb" : "kg";
+  });
   const [weightKgInput, setWeightKgInput] = useState(() => (user?.weight ? String(user.weight) : ""));
   const [weightNotesInput, setWeightNotesInput] = useState("");
+  const [isEditingGoalWeight, setIsEditingGoalWeight] = useState(false);
+  const [goalWeightInput, setGoalWeightInput] = useState(() =>
+    user?.targetWeight ? String(user.targetWeight) : ""
+  );
+  const [isSavingGoalWeight, setIsSavingGoalWeight] = useState(false);
+
+  const [targetsModalMode, setTargetsModalMode] = useState<"manual" | "guided">("manual");
+  const [guidedStep, setGuidedStep] = useState<1 | 2 | 3>(1);
+  const [guidedForm, setGuidedForm] = useState<{
+    goal: NutritionGoalKey;
+    pace: NutritionPaceKey;
+    weightInput: string;
+    heightCm: string;
+    age: string;
+    gender: string;
+    activityLevel: ActivityLevelKey;
+  }>(() => ({
+    goal: user?.nutritionProfile?.goal || "maintain",
+    pace: (user?.goalPace as NutritionPaceKey) || "steady",
+    weightInput: user?.weight ? String(user.weight) : "",
+    heightCm: user?.height ? String(user.height) : "",
+    age: user?.age ? String(user.age) : "",
+    gender: user?.gender || "Male",
+    activityLevel: resolveActivityKey(user?.activityLevel) || "moderate"
+  }));
+
+  const formatWeightValue = useCallback(
+    (kg: number | undefined | null): string => {
+      if (typeof kg !== "number" || !Number.isFinite(kg) || kg <= 0) return "—";
+      const val = weightUnit === "lb" ? kgToLbs(kg) : Math.round(kg * 10) / 10;
+      return `${val} ${weightUnit}`;
+    },
+    [weightUnit]
+  );
+
+  const switchWeightUnit = useCallback(
+    (nextUnit: "kg" | "lb") => {
+      if (nextUnit === weightUnit) return;
+      const convert = (raw: string) => {
+        const n = Number(raw);
+        if (!raw.trim() || !Number.isFinite(n) || n <= 0) return raw;
+        return String(nextUnit === "lb" ? kgToLbs(n) : lbsToKg(n));
+      };
+      setWeightKgInput((prev) => convert(prev));
+      setGoalWeightInput((prev) => convert(prev));
+      setGuidedForm((prev) => ({ ...prev, weightInput: convert(prev.weightInput) }));
+      setWeightUnit(nextUnit);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("afh_weight_unit", nextUnit);
+      }
+    },
+    [weightUnit]
+  );
+
+  const openTargetsModal = useCallback(
+    (preferredMode?: "manual" | "guided") => {
+      const currentWeightVal = user?.weight
+        ? String(weightUnit === "lb" ? kgToLbs(user.weight) : user.weight)
+        : "";
+      setGuidedForm({
+        goal: user?.nutritionProfile?.goal || "maintain",
+        pace: (user?.goalPace as NutritionPaceKey) || "steady",
+        weightInput: currentWeightVal,
+        heightCm: user?.height ? String(user.height) : "",
+        age: user?.age ? String(user.age) : "",
+        gender: user?.gender || "Male",
+        activityLevel: resolveActivityKey(user?.activityLevel) || "moderate"
+      });
+      setGuidedStep(1);
+      setTargetsModalMode(
+        preferredMode || (user?.weight && user?.height && user?.age ? "manual" : "guided")
+      );
+      setShowTargetsModal(true);
+    },
+    [user, weightUnit]
+  );
 
   // Derived strict targets: never fabricate placeholder targets when user biometric profile is incomplete
   const strictTargets = useMemo(() => calculateNutritionTargets(user), [user]);
@@ -739,8 +828,16 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
 
   const handleSaveWeight = async (e: React.FormEvent) => {
     e.preventDefault();
-    const w = Math.round((Number(weightKgInput) || 0) * 10) / 10;
-    if (w < 30 || w > 250) return;
+    const rawNum = Number(weightKgInput) || 0;
+    const w = weightUnit === "lb" ? lbsToKg(rawNum) : Math.round(rawNum * 10) / 10;
+    if (w < 30 || w > 250) {
+      showToast(
+        weightUnit === "lb"
+          ? "Enter a valid weight between 66 and 551 lb"
+          : "Enter a valid weight between 30 and 250 kg"
+      );
+      return;
+    }
     setIsSavingEntry(true);
     const saved = await saveNutritionEntry(uid, {
       type: "weight",
@@ -758,7 +855,150 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     setIsSavingEntry(false);
     setShowWeightModal(false);
     setWeightNotesInput("");
-    showToast(`Weight updated to ${w} kg & targets recalibrated`);
+    showToast(`Weight updated to ${formatWeightValue(w)} & targets recalibrated`);
+  };
+
+  const handleSaveGoalWeight = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawNum = Number(goalWeightInput) || 0;
+    const targetKg = weightUnit === "lb" ? lbsToKg(rawNum) : Math.round(rawNum * 10) / 10;
+    if (targetKg < 30 || targetKg > 250) {
+      showToast(
+        weightUnit === "lb"
+          ? "Enter a goal weight between 66 and 551 lb"
+          : "Enter a goal weight between 30 and 250 kg"
+      );
+      return;
+    }
+    setIsSavingGoalWeight(true);
+    if (updateProfileDetails && user) {
+      await updateProfileDetails({ targetWeight: targetKg }).catch(() => {});
+    }
+    setIsSavingGoalWeight(false);
+    setIsEditingGoalWeight(false);
+    showToast(`Goal weight set to ${formatWeightValue(targetKg)}`);
+  };
+
+  const guidedPreviewTargets = useMemo(() => {
+    const rawW = Number(guidedForm.weightInput);
+    const weightKg = Number.isFinite(rawW) && rawW > 0 ? (weightUnit === "lb" ? lbsToKg(rawW) : rawW) : NaN;
+    const heightCm = Number(guidedForm.heightCm);
+    const age = Number(guidedForm.age);
+    return calculateNutritionTargets({
+      weightKg,
+      heightCm,
+      age,
+      gender: guidedForm.gender,
+      activityLevel: guidedForm.activityLevel,
+      goal: guidedForm.goal,
+      pace: guidedForm.pace,
+      stapleFoods: activeProfile.stapleFoods,
+      mealsPerDay: activeProfile.mealsPerDay
+    });
+  }, [guidedForm, weightUnit, activeProfile.stapleFoods, activeProfile.mealsPerDay]);
+
+  const handleSaveGuidedTargets = async () => {
+    if (!guidedPreviewTargets) {
+      showToast("Please complete weight, height, and age to calculate your targets.");
+      return;
+    }
+    const rawW = Number(guidedForm.weightInput);
+    const weightKg = Math.round((weightUnit === "lb" ? lbsToKg(rawW) : rawW) * 10) / 10;
+    const heightCm = Math.round(Number(guidedForm.heightCm));
+    const age = Math.floor(Number(guidedForm.age));
+
+    const nextProfile: NutritionProfile = {
+      goal: guidedPreviewTargets.goal,
+      calorieTarget: guidedPreviewTargets.calorieTarget,
+      proteinTargetG: guidedPreviewTargets.proteinTargetG,
+      carbsTargetG: guidedPreviewTargets.carbsTargetG,
+      fatTargetG: guidedPreviewTargets.fatTargetG,
+      waterTargetMl: guidedPreviewTargets.waterTargetMl,
+      waterTargetGlasses: guidedPreviewTargets.waterTargetGlasses,
+      stapleFoods: activeProfile.stapleFoods || [],
+      mealsPerDay: activeProfile.mealsPerDay || 3,
+      bmr: guidedPreviewTargets.bmr,
+      tdee: guidedPreviewTargets.tdee,
+      pace: guidedForm.pace,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (user && updateProfileDetails) {
+      await updateProfileDetails({
+        weight: weightKg,
+        height: heightCm,
+        age,
+        gender: guidedForm.gender,
+        activityLevel: guidedForm.activityLevel,
+        goalPace: guidedForm.pace,
+        nutritionProfile: nextProfile
+      }).catch(() => {});
+    }
+    await saveNutritionEntry(uid, {
+      type: "targets",
+      date: todayKey,
+      goal: nextProfile.goal,
+      calorieTarget: nextProfile.calorieTarget,
+      proteinTargetG: nextProfile.proteinTargetG,
+      carbsTargetG: nextProfile.carbsTargetG,
+      fatTargetG: nextProfile.fatTargetG,
+      waterTargetGlasses: nextProfile.waterTargetGlasses
+    });
+    setShowTargetsModal(false);
+    showToast("Guided nutrition targets saved");
+  };
+
+  const handleExportNutritionCsv = () => {
+    if (rangeEntries.length === 0) {
+      showToast("No nutrition data to export yet");
+      return;
+    }
+    const csvEscape = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      "date",
+      "type",
+      "meal_slot",
+      "name",
+      "calories",
+      "protein_g",
+      "carbs_g",
+      "fat_g",
+      "water_ml",
+      "weight_kg",
+      "notes"
+    ];
+    const sorted = [...rangeEntries].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const rows = sorted.map((e) =>
+      [
+        e.date,
+        e.type,
+        e.mealSlot || "",
+        e.mealName || e.exerciseName || "",
+        e.calories ?? "",
+        e.proteinG ?? "",
+        e.carbsG ?? "",
+        e.fatG ?? "",
+        e.waterMl ?? "",
+        e.weightKg ?? "",
+        e.notes || ""
+      ]
+        .map(csvEscape)
+        .join(",")
+    );
+    const csv = [header.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `alexfitnesshub-nutrition-${chartsWeekStart}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${sorted.length} nutrition entries (CSV)`);
   };
 
   const handleSaveTargets = async (e: React.FormEvent) => {
@@ -1317,7 +1557,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
           {isPaidMember && (
             <button
               type="button"
-              onClick={() => setShowTargetsModal(true)}
+              onClick={() => openTargetsModal()}
               aria-label="Open calorie and macro targets"
               className="min-h-[36px] px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
             >
@@ -2548,6 +2788,24 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                 </div>
               </div>
             </div>
+
+            {/* Export Data Button */}
+            <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[var(--fg)]">Export Nutrition Data</p>
+                <p className="text-[11px] text-[var(--fg-muted)]">
+                  Download your logged meals, water, workouts &amp; weigh-ins as CSV
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportNutritionCsv}
+                className="min-h-[42px] px-3.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[var(--primary)]" />
+                <span>Export CSV</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -2657,8 +2915,8 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   id: "weight",
                   title: "Weight Tracker",
                   subtitle: user?.weight
-                    ? `Current weight: ${user.weight} kg · view history & log`
-                    : "Log your weigh-ins and track progress",
+                    ? `Current weight: ${formatWeightValue(user.weight)} · view trend & log`
+                    : "Log your weigh-ins, goal weight & trend chart",
                   Icon: Scale,
                   onClick: () => navigateNutritionTab("weight")
                 },
@@ -2667,7 +2925,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   title: "Calorie and Macro Targets",
                   subtitle: `${activeProfile.calorieTarget} kcal · P ${activeProfile.proteinTargetG}g · C ${activeProfile.carbsTargetG}g · F ${activeProfile.fatTargetG}g`,
                   Icon: Target,
-                  onClick: () => setShowTargetsModal(true)
+                  onClick: () => openTargetsModal()
                 },
                 {
                   id: "meals",
@@ -2700,61 +2958,269 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
         )}
 
         {/* ======================= WEIGHT TRACKER ======================= */}
-        {subTab === "weight" && (
-          <section className="space-y-3">
-            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
-                  Current Weight
-                </p>
-                <p className="text-2xl font-black text-[var(--fg)] tabular-nums mt-0.5">
-                  {weightEntries[0]?.weightKg ?? user?.weight ?? "—"}{" "}
-                  {(weightEntries[0]?.weightKg ?? user?.weight) ? "kg" : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowWeightModal(true)}
-                className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Log Weight</span>
-              </button>
-            </div>
+        {subTab === "weight" && (() => {
+          const latestKg = weightEntries[0]?.weightKg ?? user?.weight ?? null;
+          const goalKg = typeof user?.targetWeight === "number" && user.targetWeight > 0 ? user.targetWeight : null;
+          const deltaKg = latestKg !== null && goalKg !== null ? Math.round((latestKg - goalKg) * 10) / 10 : null;
+          const chronWeights = [...weightEntries]
+            .slice(0, 20)
+            .reverse()
+            .filter((e): e is NutritionEntry & { weightKg: number } => typeof e.weightKg === "number");
+          const chartValues = [
+            ...chronWeights.map((e) => (weightUnit === "lb" ? kgToLbs(e.weightKg) : e.weightKg)),
+            ...(goalKg !== null ? [weightUnit === "lb" ? kgToLbs(goalKg) : goalKg] : [])
+          ];
+          const minVal = chartValues.length > 0 ? Math.min(...chartValues) : 0;
+          const maxVal = chartValues.length > 0 ? Math.max(...chartValues) : 100;
+          const pad = Math.max(1, (maxVal - minVal) * 0.18);
+          const lo = minVal - pad;
+          const hi = maxVal + pad;
+          const range = Math.max(0.5, hi - lo);
+          const svgW = 320;
+          const svgH = 140;
+          const px = 22;
+          const py = 18;
+          const toX = (idx: number, len: number) =>
+            len <= 1 ? svgW / 2 : px + (idx / (len - 1)) * (svgW - px * 2);
+          const toY = (val: number) => py + (1 - (val - lo) / range) * (svgH - py * 2);
+          const linePath = chronWeights
+            .map((e, i) => {
+              const v = weightUnit === "lb" ? kgToLbs(e.weightKg) : e.weightKg;
+              return `${i === 0 ? "M" : "L"} ${toX(i, chronWeights.length).toFixed(1)} ${toY(v).toFixed(1)}`;
+            })
+            .join(" ");
+          const goalDisplayVal = goalKg !== null ? (weightUnit === "lb" ? kgToLbs(goalKg) : goalKg) : null;
 
-            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-2.5">
-              <h2 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
-                Recent Weigh-Ins
-              </h2>
-              {weightEntries.length === 0 ? (
-                <div className="p-5 rounded-xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] text-center space-y-1">
-                  <p className="text-sm font-bold text-[var(--fg)]">No weight logs yet</p>
-                  <p className="text-xs text-[var(--fg-muted)]">
-                    Tap Log Weight to record your first check-in and keep your calorie goals accurate.
+          return (
+            <section className="space-y-3">
+              {/* Current Weight + Unit Switch */}
+              <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    Current Weight
                   </p>
+                  <div
+                    role="group"
+                    aria-label="Weight unit"
+                    className="inline-flex rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-0.5"
+                  >
+                    {(["kg", "lb"] as const).map((unit) => (
+                      <button
+                        key={unit}
+                        type="button"
+                        onClick={() => switchWeightUnit(unit)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase cursor-pointer transition-colors ${
+                          weightUnit === unit
+                            ? "bg-[var(--primary)] text-white"
+                            : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                        }`}
+                      >
+                        {unit}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              ) : (
-                <div className="divide-y divide-[var(--line)]">
-                  {weightEntries.slice(0, 12).map((entry) => (
-                    <div key={entry.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-[var(--fg)] tabular-nums">
-                          {entry.weightKg} kg
-                        </p>
-                        {entry.notes && (
-                          <p className="text-xs text-[var(--fg-muted)] truncate">{entry.notes}</p>
-                        )}
-                      </div>
-                      <span className="text-xs font-mono text-[var(--fg-muted)] shrink-0">
-                        {formatShortDayHeader(entry.date)}
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-3xl font-black text-[var(--fg)] tabular-nums leading-none">
+                    {formatWeightValue(latestKg)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (latestKg) {
+                        setWeightKgInput(String(weightUnit === "lb" ? kgToLbs(latestKg) : latestKg));
+                      }
+                      setShowWeightModal(true);
+                    }}
+                    className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Log Weight</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Goal Weight Card */}
+              <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                      Goal Weight
+                    </p>
+                    <p className="text-xl font-black text-[var(--fg)] tabular-nums mt-0.5">
+                      {goalKg !== null ? formatWeightValue(goalKg) : "Not set"}
+                    </p>
+                    {deltaKg !== null && (
+                      <p className="text-xs font-semibold text-[var(--fg-muted)] mt-0.5 tabular-nums">
+                        {Math.abs(deltaKg) < 0.2
+                          ? "At your goal weight"
+                          : deltaKg > 0
+                          ? `${formatWeightValue(deltaKg)} to lose`
+                          : `${formatWeightValue(Math.abs(deltaKg))} to gain`}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGoalWeightInput(
+                        goalKg !== null
+                          ? String(weightUnit === "lb" ? kgToLbs(goalKg) : goalKg)
+                          : ""
+                      );
+                      setIsEditingGoalWeight((prev) => !prev);
+                    }}
+                    className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer shrink-0"
+                  >
+                    {isEditingGoalWeight ? "Cancel" : goalKg !== null ? "Edit Goal" : "Set Goal"}
+                  </button>
+                </div>
+
+                {isEditingGoalWeight && (
+                  <form onSubmit={handleSaveGoalWeight} className="flex items-center gap-2 pt-2 border-t border-[var(--line)]">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min={weightUnit === "lb" ? 66 : 30}
+                      max={weightUnit === "lb" ? 551 : 250}
+                      value={goalWeightInput}
+                      onChange={(e) => setGoalWeightInput(e.target.value)}
+                      placeholder={`Goal (${weightUnit})`}
+                      className="flex-1 min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-sm font-bold text-[var(--fg)] tabular-nums"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isSavingGoalWeight}
+                      className="min-h-[42px] px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingGoalWeight ? "Saving..." : "Save"}
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {/* Weight Trend Chart */}
+              <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                    Weight Trend
+                  </h2>
+                  {chronWeights.length >= 2 && (
+                    <span className="text-[11px] font-semibold text-[var(--fg-muted)] tabular-nums">
+                      Last {chronWeights.length} weigh-ins ({weightUnit})
+                    </span>
+                  )}
+                </div>
+
+                {chronWeights.length < 2 ? (
+                  <div className="p-5 rounded-xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] text-center space-y-1">
+                    <p className="text-sm font-bold text-[var(--fg)]">Trend chart needs 2+ weigh-ins</p>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      Log another weigh-in to visualize your progress line{goalKg !== null ? " against your goal." : "."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="w-full overflow-hidden">
+                    <svg
+                      viewBox={`0 0 ${svgW} ${svgH}`}
+                      className="w-full h-36 overflow-visible"
+                      role="img"
+                      aria-label={`Weight trend chart in ${weightUnit}`}
+                    >
+                      {goalDisplayVal !== null && (
+                        <>
+                          <line
+                            x1={px}
+                            x2={svgW - px}
+                            y1={toY(goalDisplayVal)}
+                            y2={toY(goalDisplayVal)}
+                            stroke="var(--accent-green)"
+                            strokeWidth="1.5"
+                            strokeDasharray="4 4"
+                          />
+                          <text
+                            x={svgW - px}
+                            y={Math.max(10, toY(goalDisplayVal) - 4)}
+                            textAnchor="end"
+                            fontSize="9"
+                            fill="var(--accent-green)"
+                            fontWeight="700"
+                          >
+                            Goal {goalDisplayVal}
+                          </text>
+                        </>
+                      )}
+                      <path
+                        d={linePath}
+                        fill="none"
+                        stroke="var(--primary)"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      {chronWeights.map((e, i) => {
+                        const v = weightUnit === "lb" ? kgToLbs(e.weightKg) : e.weightKg;
+                        const cx = toX(i, chronWeights.length);
+                        const cy = toY(v);
+                        return (
+                          <circle
+                            key={e.id}
+                            cx={cx}
+                            cy={cy}
+                            r={i === chronWeights.length - 1 ? 4.5 : 3}
+                            fill="var(--primary)"
+                            stroke="var(--surface)"
+                            strokeWidth="1.5"
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[var(--fg-muted)] px-1">
+                      <span>{formatShortDayHeader(chronWeights[0].date)}</span>
+                      <span>
+                        Range: {Math.round(minVal * 10) / 10}–{Math.round(maxVal * 10) / 10} {weightUnit}
                       </span>
+                      <span>{formatShortDayHeader(chronWeights[chronWeights.length - 1].date)}</span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
+                  </div>
+                )}
+              </div>
+
+              {/* Recent Weigh-Ins */}
+              <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-2.5">
+                <h2 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                  Recent Weigh-Ins
+                </h2>
+                {weightEntries.length === 0 ? (
+                  <div className="p-5 rounded-xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] text-center space-y-1">
+                    <p className="text-sm font-bold text-[var(--fg)]">No weight logs yet</p>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      Tap Log Weight to record your first check-in and keep your calorie goals accurate.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[var(--line)]">
+                    {weightEntries.slice(0, 12).map((entry) => (
+                      <div key={entry.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[var(--fg)] tabular-nums">
+                            {formatWeightValue(entry.weightKg)}
+                          </p>
+                          {entry.notes && (
+                            <p className="text-xs text-[var(--fg-muted)] truncate">{entry.notes}</p>
+                          )}
+                        </div>
+                        <span className="text-xs font-mono text-[var(--fg-muted)] shrink-0">
+                          {formatShortDayHeader(entry.date)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        })()}
       </div>
 
       {/* Note: ModuleShell owns the single fixed 5-item bottom menu (Home, Diary, +, Charts, More). */}
@@ -3196,15 +3662,35 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
             </p>
             <div className="space-y-3">
               <div>
-                <label className="text-[11px] font-bold text-[var(--fg-muted)] block mb-1">Weight (kg)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-[var(--fg-muted)]">
+                    Weight ({weightUnit})
+                  </label>
+                  <div className="inline-flex rounded-lg bg-[var(--surface-2)] border border-[var(--line)] p-0.5">
+                    {(["kg", "lb"] as const).map((unit) => (
+                      <button
+                        key={unit}
+                        type="button"
+                        onClick={() => switchWeightUnit(unit)}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase cursor-pointer ${
+                          weightUnit === unit
+                            ? "bg-[var(--primary)] text-white"
+                            : "text-[var(--fg-muted)]"
+                        }`}
+                      >
+                        {unit}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <input
                   type="number"
                   step="0.1"
-                  min={30}
-                  max={250}
+                  min={weightUnit === "lb" ? 66 : 30}
+                  max={weightUnit === "lb" ? 551 : 250}
                   value={weightKgInput}
                   onChange={(e) => setWeightKgInput(e.target.value)}
-                  className="afh-input w-full min-h-[44px] px-3 rounded-xl text-base font-black"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-base font-black text-[var(--fg)] tabular-nums"
                 />
               </div>
               <div>
@@ -3214,14 +3700,14 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   value={weightNotesInput}
                   onChange={(e) => setWeightNotesInput(e.target.value)}
                   placeholder="Morning weigh-in"
-                  className="afh-input w-full min-h-[40px] px-3 rounded-xl text-xs"
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs text-[var(--fg)]"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={isSavingEntry}
-              className="w-full min-h-[46px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[46px] rounded-2xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
             >
               {isSavingEntry ? "Saving..." : "Save Weight & Recalibrate"}
             </button>
@@ -3229,86 +3715,356 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
         </div>
       )}
 
-      {/* ======================= TARGETS MODAL ======================= */}
+      {/* ======================= TARGETS MODAL (GUIDED + MANUAL) ======================= */}
       {showTargetsModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveTargets}
-            className="w-full max-w-md bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 space-y-4 shadow-2xl"
-          >
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black uppercase text-[var(--fg)] flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[#E10600]" />
+                <SlidersHorizontal className="w-4 h-4 text-[var(--primary)]" />
                 Daily Nutrition Targets
               </h3>
               <button
                 type="button"
                 onClick={() => setShowTargetsModal(false)}
+                aria-label="Close targets modal"
                 className="w-8 h-8 rounded-full bg-[var(--surface-2)] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {(["lose", "maintain", "gain"] as NutritionGoalKey[]).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => {
-                    const recalc = recalculateNutritionProfileForUser(user || {}, undefined, { goal: g });
-                    setTargetForm({
-                      goal: g,
-                      calorieTarget: String(recalc.calorieTarget),
-                      proteinTargetG: String(recalc.proteinTargetG),
-                      carbsTargetG: String(recalc.carbsTargetG),
-                      fatTargetG: String(recalc.fatTargetG),
-                      waterTargetGlasses: String(recalc.waterTargetGlasses)
-                    });
-                  }}
-                  className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
-                    targetForm.goal === g
-                      ? "bg-[#E10600] border-[#E10600] text-white"
-                      : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
-                  }`}
-                >
-                  {g}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetsModalMode("guided");
+                  setGuidedStep(1);
+                }}
+                className={`py-2 rounded-lg text-xs font-bold cursor-pointer ${
+                  targetsModalMode === "guided"
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                Guided Setup
+              </button>
+              <button
+                type="button"
+                onClick={() => setTargetsModalMode("manual")}
+                className={`py-2 rounded-lg text-xs font-bold cursor-pointer ${
+                  targetsModalMode === "manual"
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                Manual Targets
+              </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { key: "calorieTarget", label: "Daily Calories" },
-                { key: "waterTargetGlasses", label: "Water (250ml glasses)" },
-                { key: "proteinTargetG", label: "Protein (g)" },
-                { key: "carbsTargetG", label: "Carbs (g)" },
-                { key: "fatTargetG", label: "Fat (g)" }
-              ].map((item) => (
-                <div key={item.key}>
-                  <label className="text-[10px] font-mono uppercase text-[var(--fg-muted)] block mb-1">
-                    {item.label}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={(targetForm as any)[item.key]}
-                    onChange={(e) =>
-                      setTargetForm({ ...targetForm, [item.key]: e.target.value })
-                    }
-                    className="afh-input w-full min-h-[42px] px-3 rounded-xl text-sm font-bold"
-                  />
+            {targetsModalMode === "guided" ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-1.5" aria-label={`Step ${guidedStep} of 3`}>
+                  {[1, 2, 3].map((step) => (
+                    <div
+                      key={step}
+                      className={`h-1.5 flex-1 rounded-full ${
+                        step <= guidedStep ? "bg-[var(--primary)]" : "bg-[var(--line)]"
+                      }`}
+                    />
+                  ))}
                 </div>
-              ))}
-            </div>
 
-            <button
-              type="submit"
-              className="w-full min-h-[46px] rounded-2xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
-            >
-              Save Targets
-            </button>
-          </form>
+                {guidedStep === 1 && (
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs font-bold text-[var(--fg)] mb-2">1. What is your main goal?</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {([
+                          { key: "lose", label: "Lose fat" },
+                          { key: "maintain", label: "Maintain" },
+                          { key: "gain", label: "Build muscle" }
+                        ] as Array<{ key: NutritionGoalKey; label: string }>).map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setGuidedForm((prev) => ({ ...prev, goal: opt.key }))}
+                            className={`py-3 px-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                              guidedForm.goal === opt.key
+                                ? "bg-[var(--primary)] border-[var(--primary)] text-white"
+                                : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg)]"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {guidedForm.goal !== "maintain" && (
+                      <div>
+                        <p className="text-xs font-bold text-[var(--fg)] mb-2">Choose your pace</p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {([
+                            { key: "slow", label: "Slow" },
+                            { key: "steady", label: "Steady" },
+                            { key: "fast", label: "Focused" }
+                          ] as Array<{ key: NutritionPaceKey; label: string }>).map((opt) => (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setGuidedForm((prev) => ({ ...prev, pace: opt.key }))}
+                              className={`py-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                                guidedForm.pace === opt.key
+                                  ? "bg-[var(--fg)] border-[var(--fg)] text-[var(--bg)]"
+                                  : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {guidedStep === 2 && (
+                  <div className="space-y-3">
+                    <p className="text-xs font-bold text-[var(--fg)]">2. Tell us your current measurements</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-[11px] font-semibold text-[var(--fg-muted)]">
+                            Weight ({weightUnit})
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => switchWeightUnit(weightUnit === "kg" ? "lb" : "kg")}
+                            className="text-[10px] font-bold text-[var(--primary)] cursor-pointer"
+                          >
+                            Use {weightUnit === "kg" ? "lb" : "kg"}
+                          </button>
+                        </div>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={guidedForm.weightInput}
+                          onChange={(e) =>
+                            setGuidedForm((prev) => ({ ...prev, weightInput: e.target.value }))
+                          }
+                          placeholder={weightUnit === "lb" ? "165" : "75"}
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-sm font-bold text-[var(--fg)] tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-[var(--fg-muted)] block mb-1">
+                          Height (cm)
+                        </label>
+                        <input
+                          type="number"
+                          value={guidedForm.heightCm}
+                          onChange={(e) =>
+                            setGuidedForm((prev) => ({ ...prev, heightCm: e.target.value }))
+                          }
+                          placeholder="175"
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-sm font-bold text-[var(--fg)] tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-[var(--fg-muted)] block mb-1">
+                          Age
+                        </label>
+                        <input
+                          type="number"
+                          min={12}
+                          max={100}
+                          value={guidedForm.age}
+                          onChange={(e) =>
+                            setGuidedForm((prev) => ({ ...prev, age: e.target.value }))
+                          }
+                          placeholder="28"
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-sm font-bold text-[var(--fg)] tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-[var(--fg-muted)] block mb-1">
+                          Gender
+                        </label>
+                        <select
+                          value={guidedForm.gender}
+                          onChange={(e) =>
+                            setGuidedForm((prev) => ({ ...prev, gender: e.target.value }))
+                          }
+                          className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-sm font-bold text-[var(--fg)]"
+                        >
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Prefer not to say">Other</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {guidedStep === 3 && (
+                  <div className="space-y-3">
+                    <p className="text-xs font-bold text-[var(--fg)]">3. Activity level &amp; your targets</p>
+                    <div className="space-y-1.5">
+                      {ACTIVITY_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() =>
+                            setGuidedForm((prev) => ({ ...prev, activityLevel: opt.key }))
+                          }
+                          className={`w-full text-left rounded-xl p-2.5 border cursor-pointer transition-colors ${
+                            guidedForm.activityLevel === opt.key
+                              ? "bg-[var(--surface-2)] border-[var(--primary)]"
+                              : "bg-[var(--surface)] border-[var(--line)]"
+                          }`}
+                        >
+                          <p className="text-xs font-bold text-[var(--fg)]">{opt.label}</p>
+                          <p className="text-[11px] text-[var(--fg-muted)]">{opt.description}</p>
+                        </button>
+                      ))}
+                    </div>
+
+                    {guidedPreviewTargets ? (
+                      <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-3.5 space-y-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-green)]">
+                          Calculated Daily Target
+                        </p>
+                        <p className="text-2xl font-black text-[var(--fg)] tabular-nums">
+                          {guidedPreviewTargets.calorieTarget} kcal
+                        </p>
+                        <div className="grid grid-cols-4 gap-2 text-center pt-1">
+                          <div>
+                            <p className="text-[10px] text-[var(--fg-muted)]">Protein</p>
+                            <p className="text-xs font-bold text-[var(--fg)] tabular-nums">
+                              {guidedPreviewTargets.proteinTargetG}g
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-[var(--fg-muted)]">Carbs</p>
+                            <p className="text-xs font-bold text-[var(--fg)] tabular-nums">
+                              {guidedPreviewTargets.carbsTargetG}g
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-[var(--fg-muted)]">Fat</p>
+                            <p className="text-xs font-bold text-[var(--fg)] tabular-nums">
+                              {guidedPreviewTargets.fatTargetG}g
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-[var(--fg-muted)]">Water</p>
+                            <p className="text-xs font-bold text-[var(--fg)] tabular-nums">
+                              {guidedPreviewTargets.waterTargetGlasses} gl
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 text-xs text-[var(--fg-muted)]">
+                        Go back to Step 2 and enter valid weight, height, and age to calculate your targets.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
+                  <button
+                    type="button"
+                    disabled={guidedStep === 1}
+                    onClick={() => setGuidedStep((prev) => (prev > 1 ? ((prev - 1) as 1 | 2 | 3) : 1))}
+                    className="min-h-[44px] px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer disabled:opacity-40"
+                  >
+                    Back
+                  </button>
+                  {guidedStep < 3 ? (
+                    <button
+                      type="button"
+                      onClick={() => setGuidedStep((prev) => (prev < 3 ? ((prev + 1) as 1 | 2 | 3) : 3))}
+                      className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!guidedPreviewTargets}
+                      onClick={() => void handleSaveGuidedTargets()}
+                      className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-40"
+                    >
+                      Use These Targets
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSaveTargets} className="space-y-4">
+                <div className="grid grid-cols-3 gap-2">
+                  {(["lose", "maintain", "gain"] as NutritionGoalKey[]).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        const recalc = recalculateNutritionProfileForUser(user || {}, undefined, { goal: g });
+                        setTargetForm({
+                          goal: g,
+                          calorieTarget: String(recalc.calorieTarget),
+                          proteinTargetG: String(recalc.proteinTargetG),
+                          carbsTargetG: String(recalc.carbsTargetG),
+                          fatTargetG: String(recalc.fatTargetG),
+                          waterTargetGlasses: String(recalc.waterTargetGlasses)
+                        });
+                      }}
+                      className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
+                        targetForm.goal === g
+                          ? "bg-[var(--primary)] border-[var(--primary)] text-white"
+                          : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { key: "calorieTarget", label: "Daily Calories" },
+                    { key: "waterTargetGlasses", label: "Water (250ml glasses)" },
+                    { key: "proteinTargetG", label: "Protein (g)" },
+                    { key: "carbsTargetG", label: "Carbs (g)" },
+                    { key: "fatTargetG", label: "Fat (g)" }
+                  ].map((item) => (
+                    <div key={item.key}>
+                      <label className="text-[10px] font-mono uppercase text-[var(--fg-muted)] block mb-1">
+                        {item.label}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={(targetForm as any)[item.key]}
+                        onChange={(e) =>
+                          setTargetForm({ ...targetForm, [item.key]: e.target.value })
+                        }
+                        className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-sm font-bold text-[var(--fg)] tabular-nums"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full min-h-[46px] rounded-2xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                >
+                  Save Targets
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       )}
 

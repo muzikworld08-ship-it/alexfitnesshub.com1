@@ -209,6 +209,15 @@ export default function CardioView({ setView }: CardioViewProps) {
     if (typeof window === "undefined") return "home";
     return resolveCardioTabFromPath(window.location.pathname);
   });
+  const [cardioFocus, setCardioFocus] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.localStorage.getItem(`afh_cardio_focus_${user?.uid || "guest"}`) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [profileShareMsg, setProfileShareMsg] = useState<string>("");
   const [slideDir, setSlideDir] = useState<number>(1);
   const [activeSection, setActiveSection] = useState<CardioSectionId>("main");
   const [youSubTab, setYouSubTab] = useState<"analytics" | "goals" | "history">("analytics");
@@ -1121,6 +1130,55 @@ export default function CardioView({ setView }: CardioViewProps) {
                 </div>
               </button>
             </div>
+
+            {/* Cardio Focus Preference */}
+            <section className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                    Your Cardio Focus
+                  </h3>
+                  <p className="text-[11px] text-[var(--fg-muted)]">
+                    {cardioFocus
+                      ? `Current focus: ${cardioFocus}`
+                      : "Pick what you are training toward"}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {["Build fitness", "Train for an event", "Stay active", "Recover"].map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      setCardioFocus(opt);
+                      try {
+                        window.localStorage.setItem(`afh_cardio_focus_${user?.uid || "guest"}`, opt);
+                      } catch {
+                        // Ignore storage restrictions
+                      }
+                    }}
+                    className={`min-h-[40px] px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                      cardioFocus === opt
+                        ? "bg-[var(--primary)] border-[var(--primary)] text-white"
+                        : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg)]"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Honest Notifications & Suggestions Strip */}
+            <section className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-1.5">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                Notifications &amp; Suggested
+              </h3>
+              <p className="text-xs text-[var(--fg-muted)]">
+                You are all caught up. Activity notifications and suggested challenges will appear here once published.
+              </p>
+            </section>
           </div>
         )}
 
@@ -1331,34 +1389,103 @@ export default function CardioView({ setView }: CardioViewProps) {
               userPhotoUrl={user?.photoURL}
               onInspectActivity={(act) => setDetailActivity(act)}
             />
+
+            {/* Clubs, Events & Group Challenges (Honest Empty States) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {[
+                {
+                  title: "Clubs",
+                  body: "No clubs created yet. Local running & cycling clubs will appear once enabled."
+                },
+                {
+                  title: "Events & Races",
+                  body: "No upcoming community races published right now."
+                },
+                {
+                  title: "Group Challenges",
+                  body: "Member-created group challenges are not available yet."
+                }
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="rounded-2xl bg-[var(--surface)] border border-dashed border-[var(--line)] p-4 space-y-1"
+                >
+                  <p className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                    {card.title}
+                  </p>
+                  <p className="text-[11px] text-[var(--fg-muted)] leading-relaxed">
+                    {card.body}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
         {/* =================================================================
-            TAB 5: YOU — Analytics, Goals & PRs, Activity History
+            TAB 5: YOU — Profile, Analytics, Goals & PRs, Activity History
            ================================================================= */}
         {activeSection === "main" && activeTab === "you" && (
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
-            {(
-              [
-                { id: "analytics", label: "Analytics" },
-                { id: "goals", label: "Goals & PRs" },
-                { id: "history", label: "History" }
-              ] as const
-            ).map((t) => (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-black text-[var(--fg)] truncate">{displayName}</p>
+                <p className="text-xs text-[var(--fg-muted)] truncate">
+                  {user?.username ? `@${user.username}` : "AlexFitnessHub athlete"}
+                </p>
+                {profileShareMsg && (
+                  <p className="text-[11px] font-semibold text-[var(--success)] mt-0.5">
+                    {profileShareMsg}
+                  </p>
+                )}
+              </div>
               <button
-                key={t.id}
                 type="button"
-                onClick={() => setYouSubTab(t.id)}
-                className={`min-h-[38px] rounded-xl text-xs font-bold transition cursor-pointer ${
-                  youSubTab === t.id
-                    ? "bg-[var(--primary)] text-white"
-                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                }`}
+                onClick={async () => {
+                  const text = `${displayName} on AlexFitnessHub (${weeklySummary.totalDistanceKm.toFixed(1)} km in the last 7 days)`;
+                  try {
+                    if (typeof navigator !== "undefined" && navigator.share) {
+                      await navigator.share({ title: "AlexFitnessHub Profile", text });
+                      return;
+                    }
+                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      await navigator.clipboard.writeText(text);
+                      setProfileShareMsg("Profile summary copied");
+                      window.setTimeout(() => setProfileShareMsg(""), 2500);
+                    }
+                  } catch {
+                    // User dismissed share sheet
+                  }
+                }}
+                className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
-                {t.label}
+                <Share2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+                <span>Share</span>
               </button>
-            ))}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+              {(
+                [
+                  { id: "analytics", label: "Analytics" },
+                  { id: "goals", label: "Goals & PRs" },
+                  { id: "history", label: "History" }
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setYouSubTab(t.id)}
+                  className={`min-h-[38px] rounded-xl text-xs font-bold transition cursor-pointer ${
+                    youSubTab === t.id
+                      ? "bg-[var(--primary)] text-white"
+                      : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

@@ -1,6 +1,7 @@
 export interface HealthyMealIdea {
   id: string;
   name: string;
+  date?: string;
   region: "African" | "International";
   mealType: "breakfast" | "lunch" | "dinner" | "snack";
   prepMinutes: number;

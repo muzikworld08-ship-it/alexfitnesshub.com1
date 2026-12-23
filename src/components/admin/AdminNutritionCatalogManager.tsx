@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  Calendar,
   CheckCircle2,
   ChefHat,
   Clock,
@@ -22,6 +23,9 @@ import { useApp } from "../../context/AppContext";
 import {
   deleteAdminDailyMeal,
   deleteAdminRecipe,
+  DATE_KEY_PATTERN,
+  formatCatalogDateLabel,
+  getTodayDateKey,
   listAllAdminDailyMeals,
   listAllAdminRecipes,
   MAX_NUTRITION_PHOTOS,
@@ -73,6 +77,7 @@ interface DailyMealDraft {
   tempStorageId: string;
   title: string;
   description: string;
+  date: string;
   region: DailyMealRegion;
   mealType: DailyMealType;
   tagsText: string;
@@ -147,6 +152,7 @@ function emptyDailyMealDraft(): DailyMealDraft {
     tempStorageId: slugifyCatalogId("draft", "meal"),
     title: "",
     description: "",
+    date: getTodayDateKey(),
     region: "African",
     mealType: "lunch",
     tagsText: "",
@@ -173,6 +179,7 @@ function mealToDraft(m: AdminDailyMealDoc): DailyMealDraft {
     tempStorageId: m.id,
     title: m.title,
     description: m.description,
+    date: m.date || getTodayDateKey(),
     region: m.region,
     mealType: m.mealType,
     tagsText: m.tags.join(", "),
@@ -544,6 +551,11 @@ export const AdminNutritionCatalogManager: React.FC = () => {
       setFeedback({ type: "error", text: "Enter a meal title (at least 2 characters)." });
       return;
     }
+    const cleanDate = mealDraft.date.trim();
+    if (!DATE_KEY_PATTERN.test(cleanDate)) {
+      setFeedback({ type: "error", text: "Choose a valid meal date." });
+      return;
+    }
     const ingredients = splitLineList(mealDraft.ingredientsText);
     if (ingredients.length === 0) {
       setFeedback({ type: "error", text: "Add at least one ingredient (one per line)." });
@@ -558,6 +570,7 @@ export const AdminNutritionCatalogManager: React.FC = () => {
         {
           title: cleanTitle,
           description: mealDraft.description,
+          date: cleanDate,
           region: mealDraft.region,
           mealType: mealDraft.mealType,
           tags: splitCommaList(mealDraft.tagsText),
@@ -1112,7 +1125,17 @@ export const AdminNutritionCatalogManager: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="text-xs font-bold text-[var(--fg)]">Meal Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={mealDraft.date}
+                  onChange={(e) => setMealDraft({ ...mealDraft, date: e.target.value })}
+                  className="mt-1 w-full h-10 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-sm text-[var(--fg)]"
+                />
+              </div>
               <div>
                 <label className="text-xs font-bold text-[var(--fg)]">Meal Type</label>
                 <select
@@ -1143,7 +1166,7 @@ export const AdminNutritionCatalogManager: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="sm:col-span-2 grid grid-cols-3 gap-2">
               <div>
                 <label className="text-xs font-bold text-[var(--fg)]">Prep (m)</label>
                 <input
@@ -1422,6 +1445,14 @@ export const AdminNutritionCatalogManager: React.FC = () => {
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
+                      {m.date && (
+                        <>
+                          <span className="inline-flex items-center gap-1 font-bold text-[var(--primary)]">
+                            <Calendar className="w-3 h-3" /> {formatCatalogDateLabel(m.date)}
+                          </span>
+                          <span>·</span>
+                        </>
+                      )}
                       <span className="font-bold">{m.region}</span>
                       <span>·</span>
                       <span className="capitalize font-bold">{m.mealType}</span>

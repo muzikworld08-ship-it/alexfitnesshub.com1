@@ -1,21 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  Award,
+  Bell,
   BookOpen,
+  Bookmark,
   Calculator,
   CalendarCheck,
+  CheckCircle2,
   ChevronRight,
   Clock,
   Dumbbell,
   Flame,
+  Footprints,
   HeartPulse,
+  HelpCircle,
+  History,
   LayoutGrid,
   Medal,
   Play,
+  Shield,
   Sparkles,
   Trophy,
-  Video,
-  Bookmark
+  Video
 } from "lucide-react";
 import ModuleShell, {
   ModuleShellSkeleton,
@@ -26,7 +33,7 @@ import ChallengesHubView from "./ChallengesHubView";
 import StrengthCenterView from "./strength/StrengthCenterView";
 import ProgressTrackerView from "./ProgressTrackerView";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
-import { useApp } from "../context/AppContext";
+import { isEmailAdmin, useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import {
   FREE_FOUNDATION_PROGRAM,
@@ -243,6 +250,55 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
     }
   }, [timeZone]);
 
+  const isAdmin = Boolean(
+    user?.role === "admin" || (user?.email && isEmailAdmin(user.email))
+  );
+
+  // Read real Daily Lifestyle Checklist & 5 KM cardio progress from existing challenge storage
+  const challengeSnapshot = useMemo(() => {
+    if (typeof window === "undefined") {
+      return { checklistDone: 0, checklistTotal: 4, hasChecklistData: false, cardioCount: 0, hasCardioProgram: false };
+    }
+    try {
+      const uidKey = user?.uid || "guest";
+      const raw =
+        window.localStorage.getItem(`fit_home_challenge_${uidKey}`) ||
+        window.localStorage.getItem("fit_home_challenge_state");
+      const parsed = raw ? JSON.parse(raw) : null;
+      const todayHabits = parsed?.lifestyleChecklist?.[todayDateKey] || null;
+      const habits = todayHabits
+        ? [
+            Boolean(todayHabits.walkAfterMeals),
+            Boolean(todayHabits.noEatingAfter730PM),
+            Boolean(todayHabits.water3Liters),
+            Boolean(todayHabits.sleep8Hours)
+          ]
+        : [false, false, false, false];
+      const checklistDone = habits.filter(Boolean).length;
+      const cardioCount = Array.isArray(parsed?.cardioLogs) ? parsed.cardioLogs.length : 0;
+      const hasCardioProgram = enrolledPrograms.some((p) => {
+        const key = `${p.id} ${p.routeView} ${p.title}`.toLowerCase();
+        return (
+          key.includes("home_workout") ||
+          key.includes("home-workout") ||
+          key.includes("home-challenge") ||
+          key.includes("180") ||
+          key.includes("5km") ||
+          key.includes("5 km")
+        );
+      });
+      return {
+        checklistDone,
+        checklistTotal: 4,
+        hasChecklistData: Boolean(todayHabits),
+        cardioCount,
+        hasCardioProgram
+      };
+    } catch {
+      return { checklistDone: 0, checklistTotal: 4, hasChecklistData: false, cardioCount: 0, hasCardioProgram: false };
+    }
+  }, [user?.uid, todayDateKey, enrolledPrograms]);
+
   const moreLinks = useMemo(
     () => [
       {
@@ -254,13 +310,25 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
       },
       {
         id: "daily-plan",
-        title: "Daily Plan",
-        description: "Your structured day schedule & checklist",
+        title: "Daily Lifestyle Checklist",
+        description: "Daily schedule, hydration, cut-off time & walking",
         icon: CalendarCheck
       },
       {
+        id: "tab:progress",
+        title: "Workout History",
+        description: "Completed sessions, streaks & calendar",
+        icon: History
+      },
+      {
+        id: "daily-habit-tracker",
+        title: "Achievements & Rewards",
+        description: "View your habit streaks, milestones & badges",
+        icon: Award
+      },
+      {
         id: "library",
-        title: "Exercise Library",
+        title: "Exercise Library & Drills",
         description: "Browse movements & animated form drills",
         icon: Dumbbell
       },
@@ -283,13 +351,36 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
         icon: Calculator
       },
       {
+        id: "settings",
+        title: "Workout Reminders",
+        description: "Configure workout alerts & theme appearance",
+        icon: Bell
+      },
+      {
+        id: "education",
+        title: "Help & Training Guides",
+        description: "Read guides, form tips & program instructions",
+        icon: HelpCircle
+      },
+      {
         id: "coach",
         title: "AI Coach",
         description: "Ask questions about training & recovery",
         icon: HeartPulse
-      }
+      },
+      ...(isAdmin
+        ? [
+            {
+              id: "admin:programs",
+              title: "Programs & Challenges Manager",
+              description: "Admin shortcut to edit catalog, schedules & publish state",
+              icon: Shield,
+              badge: "Admin"
+            }
+          ]
+        : [])
     ],
-    []
+    [isAdmin]
   );
 
   const meta = TAB_META[activeTab];
@@ -483,6 +574,64 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
             )}
           </section>
 
+          {/* Today's Daily Lifestyle Checklist Score */}
+          <button
+            type="button"
+            onClick={() =>
+              setView(
+                challengeSnapshot.hasCardioProgram ? "home-workout-challenge" : "daily-plan"
+              )
+            }
+            className="w-full rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.99] shadow-xs"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5 text-[var(--success)]" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Daily Lifestyle Checklist
+                </p>
+                <p className="text-sm font-black text-[var(--fg)] tabular-nums">
+                  {challengeSnapshot.checklistDone}/{challengeSnapshot.checklistTotal} completed today
+                </p>
+                <p className="text-[11px] text-[var(--fg-muted)] truncate">
+                  {challengeSnapshot.hasChecklistData
+                    ? "Tap to update water, walk, cut-off time & sleep"
+                    : "Not logged yet today — tap to check in"}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-[var(--fg-muted)] shrink-0" />
+          </button>
+
+          {/* 5 KM Run / Walk Card (only when active program includes it) */}
+          {challengeSnapshot.hasCardioProgram && (
+            <button
+              type="button"
+              onClick={() => setView("home-workout-challenge")}
+              className="w-full rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.99] shadow-xs"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                  <Footprints className="w-5 h-5 text-[var(--primary)]" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    5 KM Run / Walk
+                  </p>
+                  <p className="text-sm font-black text-[var(--fg)] tabular-nums">
+                    {challengeSnapshot.cardioCount} session{challengeSnapshot.cardioCount === 1 ? "" : "s"} logged
+                  </p>
+                  <p className="text-[11px] text-[var(--fg-muted)] truncate">
+                    Log your scheduled 5 KM brisk walk or run
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-[var(--fg-muted)] shrink-0" />
+            </button>
+          )}
+
           {/* Quick link to Daily Plan */}
           <button
             type="button"
@@ -498,7 +647,7 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
                   Open Daily Plan
                 </p>
                 <p className="text-[11px] text-[var(--fg-muted)] truncate">
-                  View your full daily training & habit schedule
+                  View your full daily training &amp; habit schedule
                 </p>
               </div>
             </div>
@@ -533,6 +682,19 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
                 type="button"
                 onClick={() => {
                   void triggerHaptic("light");
+                  if (item.id === "tab:progress") {
+                    switchToTab("progress");
+                    return;
+                  }
+                  if (item.id === "admin:programs") {
+                    try {
+                      window.sessionStorage.setItem("afh_admin_initial_tab", "programs");
+                    } catch {
+                      // Ignore storage restrictions
+                    }
+                    setView("admin");
+                    return;
+                  }
                   setView(item.id);
                 }}
                 className="w-full min-h-[60px] rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer active:scale-[0.99] shadow-xs"

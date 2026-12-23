@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Clock, Plus, Search, Utensils } from "lucide-react";
+import { Calendar, Clock, Plus, Search, Utensils } from "lucide-react";
 import { HEALTHY_MEAL_IDEAS, type HealthyMealIdea } from "../../data/healthyMeals";
-import { listPublishedDailyMeals } from "../../services/nutritionCatalogService";
+import { formatCatalogDateLabel, listPublishedDailyMeals } from "../../services/nutritionCatalogService";
 import { EmptyStateCard, triggerRecordHaptic } from "../ui/InteractivePrimitives";
 import { FoodPhotoThumb } from "../../utils/foodPhotos";
 
@@ -180,6 +180,12 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
                         </span>
                       </div>
                       <h3 className="text-sm font-bold text-[var(--fg)] leading-snug line-clamp-2">{meal.name}</h3>
+                      {meal.date && (
+                        <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)]">
+                          <Calendar className="w-3 h-3 shrink-0" />
+                          <span>{formatCatalogDateLabel(meal.date)}</span>
+                        </div>
+                      )}
                       <div className="text-[11px] font-semibold text-[var(--fg)] tabular-nums">
                         ~{meal.estimatedCalories} kcal · P {meal.estimatedProteinG}g · C {meal.estimatedCarbsG}g · F {meal.estimatedFatG}g
                         {meal.estimatedFiberG ? ` · Fiber ${meal.estimatedFiberG}g` : ""}{" "}
