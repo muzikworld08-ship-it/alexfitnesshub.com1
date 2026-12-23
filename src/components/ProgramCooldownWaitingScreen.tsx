@@ -43,16 +43,26 @@ export default function ProgramCooldownWaitingScreen({
   };
 
   const [remainingMs, setRemainingMs] = useState<number>(computeRemaining);
-  const [unlocked, setUnlocked] = useState<boolean>(() => Date.now() >= nextUnlockAt);
+  const [unlocked, setUnlocked] = useState<boolean>(() => computeRemaining() <= 0);
+  const onUnlockedRef = React.useRef(onUnlocked);
+  onUnlockedRef.current = onUnlocked;
 
   useEffect(() => {
+    let unlockedFired = false;
+    setUnlocked(false);
+
     const checkUnlock = () => {
-      const diff = Math.max(0, nextUnlockAt - Date.now());
+      const targetDiff = Math.max(0, nextUnlockAt - Date.now());
+      const midnightDiff = msUntilNextMidnight(Date.now(), activeTimeZone);
+      const diff = Math.min(targetDiff, midnightDiff > 0 ? midnightDiff : targetDiff);
       setRemainingMs(diff);
       if (diff <= 0) {
-        setUnlocked(true);
-        clearProgramWaitState(programId);
-        onUnlocked?.();
+        if (!unlockedFired) {
+          unlockedFired = true;
+          setUnlocked(true);
+          clearProgramWaitState(programId);
+          onUnlockedRef.current?.();
+        }
         return true;
       }
       return false;
@@ -66,10 +76,10 @@ export default function ProgramCooldownWaitingScreen({
       }
     }, 1000);
 
-    const exactMs = Math.max(0, Math.min(msUntilNextMidnight(Date.now(), activeTimeZone), nextUnlockAt - Date.now()));
+    const initialRemaining = computeRemaining();
     const midnightTimer = window.setTimeout(() => {
       checkUnlock();
-    }, exactMs + 50);
+    }, Math.max(0, initialRemaining) + 50);
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
@@ -85,7 +95,8 @@ export default function ProgramCooldownWaitingScreen({
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       window.removeEventListener("focus", handleVisibilityOrFocus);
     };
-  }, [programId, nextUnlockAt, activeTimeZone, onUnlocked]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [programId, nextUnlockAt, activeTimeZone]);
 
   if (unlocked || remainingMs <= 0) {
     return null;
@@ -99,31 +110,31 @@ export default function ProgramCooldownWaitingScreen({
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-6 text-center text-[var(--text)] dark:text-white space-y-5"
+        className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-6 text-center text-[var(--fg)] space-y-5 shadow-xs"
       >
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--success)]/15 border border-[var(--success)]/35 text-[var(--success)] flex items-center justify-center">
           <CheckCircle2 className="w-6 h-6" />
         </div>
 
         <div className="space-y-1">
-          <h2 className="text-xl font-bold tracking-tight text-[var(--text)] dark:text-white">
-            Workout complete
+          <h2 className="text-xl font-bold tracking-tight text-[var(--fg)]">
+            Workout Complete
           </h2>
-          <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3]">
+          <p className="text-xs text-[var(--fg-muted)]">
             {programName} · Day {completedDay} saved
           </p>
         </div>
 
-        <div className="bg-[var(--background)] dark:bg-[#0A0A0D] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+        <div className="bg-[var(--surface-2)] border border-[var(--line)] rounded-2xl p-5 space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--warning)]">
             <Clock className="w-3.5 h-3.5" />
-            <span>Next workout unlocks in {formatClockHMS(remainingMs)}</span>
+            <span>Next workout unlocks in</span>
           </div>
-          <div className="text-4xl font-black font-mono tabular-nums tracking-tight text-white">
+          <div className="text-4xl font-black font-mono tabular-nums tracking-tight text-[var(--fg)]">
             {formatClockHMS(remainingMs)}
           </div>
-          <p className="text-[11px] text-[var(--text-muted)] dark:text-[#A3A3A3] flex items-center justify-center gap-1.5 pt-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+          <p className="text-[11px] text-[var(--fg-muted)] flex items-center justify-center gap-1.5 pt-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--success)]" />
             <span>Unlocks at 00:00 local time ({activeTimeZone})</span>
           </p>
         </div>
@@ -132,7 +143,7 @@ export default function ProgramCooldownWaitingScreen({
           <button
             type="button"
             onClick={onReviewTodayWorkout}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.1] border border-[var(--border)] dark:border-white/10 text-xs font-bold text-[var(--text)] dark:text-white flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)]/60 border border-[var(--line)] text-xs font-bold text-[var(--fg)] flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Review Completed Day {completedDay}</span>

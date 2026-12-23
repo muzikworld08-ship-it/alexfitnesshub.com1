@@ -12,9 +12,13 @@ import PremiumPaywall from "./PremiumPaywall";
 
 export interface ChallengesHubViewProps {
   setView?: (view: string) => void;
+  embedded?: boolean;
 }
 
-export default function ChallengesHubView({ setView: propSetView }: ChallengesHubViewProps) {
+export default function ChallengesHubView({
+  setView: propSetView,
+  embedded = false
+}: ChallengesHubViewProps) {
   const { user, programProgress, setView: contextSetView } = useApp();
   const navigate = propSetView || contextSetView;
   const { programs, loading, error, retry } = useProgramCatalog(false);
@@ -54,11 +58,17 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
     const fullList = hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
 
     const resolveEnv = (p: ProgramCatalogEntry): ProgramEnvironment => {
+      if (p.id === FREE_FOUNDATION_PROGRAM.id || p.programId === FREE_FOUNDATION_PROGRAM.id) {
+        return "both";
+      }
       if (p.environment === "home" || p.environment === "gym" || p.environment === "both") {
         return p.environment;
       }
       const core = getCoreProgramCatalogEntry(p.id);
       if (core && core.id === p.id && core.environment) return core.environment;
+      const cat = String(p.category || "").toLowerCase().trim();
+      if (cat === "gym") return "gym";
+      if (cat === "home workout" || cat === "home") return "home";
       const text = `${p.id} ${p.title} ${p.category} ${p.description}`.toLowerCase();
       if (text.includes("home") && !text.includes("gym")) return "home";
       if (text.includes("gym") && !text.includes("home")) return "gym";
@@ -129,31 +139,33 @@ export default function ChallengesHubView({ setView: propSetView }: ChallengesHu
   return (
     <div
       id="challenges-hub-root"
-      className="min-h-screen w-full bg-transparent text-[var(--fg)] overflow-x-hidden"
+      className={`${embedded ? "w-full" : "min-h-screen w-full"} bg-transparent text-[var(--fg)] overflow-x-hidden`}
     >
-      <GymPageBackdrop tone="obsidian" />
+      {!embedded && <GymPageBackdrop tone="obsidian" />}
 
-      <div className="max-w-3xl mx-auto px-4 pt-4 pb-12 space-y-3">
+      <div className={`max-w-3xl mx-auto px-4 ${embedded ? "pt-3 pb-6" : "pt-4 pb-12"} space-y-3`}>
         {/* Clean Mobile App Header */}
-        <header className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--line)]">
-          <div className="min-w-0">
-            <h1 className="text-[20px] font-black tracking-tight text-[var(--header-color)] truncate leading-tight">
-              Challenges &amp; Programs
-            </h1>
-            <p className="text-[11px] text-[var(--fg-muted)] truncate">
-              {isPaidMember
-                ? "All Free and Elite Premium programs unlocked."
-                : "Browse Free & Premium tracks before you enroll."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate("strength")}
-            className="px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-[11px] font-bold shrink-0 cursor-pointer shadow-xs"
-          >
-            Strength Rankings
-          </button>
-        </header>
+        {!embedded && (
+          <header className="flex items-center justify-between gap-3 pb-2.5 border-b border-[var(--line)]">
+            <div className="min-w-0">
+              <h1 className="text-[20px] font-black tracking-tight text-[var(--header-color)] truncate leading-tight">
+                Challenges &amp; Programs
+              </h1>
+              <p className="text-[11px] text-[var(--fg-muted)] truncate">
+                {isPaidMember
+                  ? "All Free and Elite Premium programs unlocked."
+                  : "Browse Free & Premium tracks before you enroll."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("strength")}
+              className="px-3 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-[11px] font-bold shrink-0 cursor-pointer shadow-xs"
+            >
+              Strength Rankings
+            </button>
+          </header>
+        )}
 
         {/* Large Persistent HOME WORKOUT vs GYM Selector */}
         <div

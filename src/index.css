@@ -57,6 +57,8 @@
   --accent-warning: #D97706;
 
   --overlay-bg: rgba(255, 255, 255, 0.94);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --header-h: 3.75rem;
   --nav-h: 3.75rem;
   --afh-header-h: var(--header-h);

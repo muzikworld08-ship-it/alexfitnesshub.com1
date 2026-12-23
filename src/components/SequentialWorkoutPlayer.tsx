@@ -3,17 +3,12 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
-  BarChart3,
-  Calendar,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
-  Clock,
   Compass,
   Dumbbell,
-  Flame,
   Info,
   Lightbulb,
   Maximize2,
@@ -33,6 +28,7 @@ import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import { normalizeCategoryId, resolveExerciseRestSeconds } from "../services/timerSettingsService";
 import type { TrainingCategoryId } from "../types/timer";
 import { UnifiedExerciseMedia } from "./UnifiedExerciseMedia";
+import ExerciseInfoSheet from "./ExerciseInfoSheet";
 import Logo from "./Logo";
 import {
   SequentialWorkoutExercise,
@@ -42,7 +38,6 @@ import {
   getWorkoutPlayerProgressPercent,
   goToNextWorkoutExercise,
   goToPreviousWorkoutExercise,
-  resolveTargetMuscleLabel,
   returnToWorkoutSummary
 } from "../utils/sequentialWorkoutPlayer";
 import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/formInstructions";
@@ -62,6 +57,15 @@ import { formatAthleteHandle } from "../utils/username";
 import LiveCardioTrackerModal from "./cardio/LiveCardioTrackerModal";
 import ActivityCompletionSheet from "./cardio/ActivityCompletionSheet";
 
+type InfoSheetId =
+  | null
+  | "details"
+  | "how-to"
+  | "tip"
+  | "equipment"
+  | "modifications"
+  | "more";
+
 export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercise> {
   exercises: T[];
   workoutTitle: string;
@@ -70,7 +74,7 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   activeIndex?: number;
   onActiveIndexChange?: (nextIndex: number) => void;
   onReturnToSummary?: () => void;
-  onCompleteWorkout?: () => void;
+  onCompleteWorkout?: () => void | Promise<void>;
   completeWorkoutLabel?: string;
   isWorkoutCompleted?: boolean;
   emptyTitle?: string;
@@ -110,7 +114,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   onActiveIndexChange,
   onReturnToSummary,
   onCompleteWorkout,
-  completeWorkoutLabel = "Complete Workout",
+  completeWorkoutLabel = "Finish Workout",
   isWorkoutCompleted = false,
   emptyTitle = "No Exercises Assigned",
   emptyMessage = "Exercises for this workout will appear here once configured.",
@@ -126,19 +130,16 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   onCardioExerciseCompleted,
   onWorkoutCardioLogged,
   onBackToChallenge,
-  backToChallengeLabel = "Back to Challenge",
-  phaseLabel,
+  backToChallengeLabel = "Back",
   dayLabel,
-  workoutFocus,
   workoutDescription,
-  estimatedDuration,
-  estimatedCalories,
   cardioAssignment
 }: SequentialWorkoutPlayerProps<T>) {
   const effectiveCardioAssignment = useMemo(() => {
     if (cardioAssignment !== undefined) return cardioAssignment;
     return resolveDayCardioAssignment(programId, dayNumber);
   }, [cardioAssignment, programId, dayNumber]);
+
   const { user } = useApp();
   const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const safeExercises = Array.isArray(exercises) ? exercises : [];
@@ -169,30 +170,27 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   const [playerState, setPlayerState] = useState<WorkoutPlayerState>(() =>
     createWorkoutPlayerState(totalExercises, activeIndex ?? 0)
   );
-  const [isFullscreenFocus, setIsFullscreenFocus] = useState<boolean>(defaultFocusMode);
-
-  // "How to Perform" starts open by default; the remaining 4 start collapsed and reset on every exercise change
-  const [showInstructionsPanel, setShowInstructionsPanel] = useState(true);
-  const [showTipPanel, setShowTipPanel] = useState(false);
-  const [showEquipmentPanel, setShowEquipmentPanel] = useState(false);
-  const [showModificationsPanel, setShowModificationsPanel] = useState(false);
-  const [showExtraInfoPanel, setShowExtraInfoPanel] = useState(false);
-
-  const resetAccordionPanels = () => {
-    setShowInstructionsPanel(true);
-    setShowTipPanel(false);
-    setShowEquipmentPanel(false);
-    setShowModificationsPanel(false);
-    setShowExtraInfoPanel(false);
-  };
+  // Active workout sessions with a back callback automatically lock to a single non-scrolling phone screen
+  const [isFullscreenFocus, setIsFullscreenFocus] = useState<boolean>(
+    Boolean(defaultFocusMode || onBackToChallenge)
+  );
+  const [activeSheet, setActiveSheet] = useState<InfoSheetId>(null);
+  const [isSavingCompletion, setIsSavingCompletion] = useState(false);
 
   useEffect(() => {
-    resetAccordionPanels();
+    if (onBackToChallenge) {
+      setIsFullscreenFocus(true);
+    }
+  }, [onBackToChallenge]);
+
+  useEffect(() => {
+    setActiveSheet(null);
   }, [playerState.currentIndex, workoutKey]);
 
   useEffect(() => {
     setPlayerState(createWorkoutPlayerState(totalExercises, 0));
-    resetAccordionPanels();
+    setActiveSheet(null);
+    setIsSavingCompletion(false);
     if (onActiveIndexChange) {
       onActiveIndexChange(0);
     }
@@ -225,17 +223,14 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     };
   }, [isPlayerSessionActive]);
 
-  // Preload the next exercise GIF/image cleanly when advancing
+  // Preload next exercise GIF/image cleanly when advancing
   useEffect(() => {
     if (typeof window === "undefined" || totalExercises <= 1) return;
     const nextIdx = playerState.currentIndex + 1;
     if (nextIdx >= totalExercises) return;
     const nextEx = safeExercises[nextIdx];
     if (!nextEx) return;
-    const nextRawUrl =
-      nextEx.mediaUrl !== undefined
-        ? nextEx.mediaUrl
-        : nextEx.gifUrl;
+    const nextRawUrl = nextEx.mediaUrl !== undefined ? nextEx.mediaUrl : nextEx.gifUrl;
     if (!nextRawUrl || typeof nextRawUrl !== "string") return;
     const trimmed = nextRawUrl.trim();
     if (!trimmed || ["none", "deleted", "null"].includes(trimmed.toLowerCase())) return;
@@ -246,19 +241,24 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     img.src = resolvedNextUrl;
   }, [playerState.currentIndex, totalExercises, safeExercises]);
 
+  // Lock page scrolling while in single-screen exercise mode
   useEffect(() => {
     if (!isFullscreenFocus) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const unregister = registerOverlayBackHandler("workout-fullscreen-focus", () => {
-      setIsFullscreenFocus(false);
+      if (onBackToChallenge) {
+        onBackToChallenge();
+      } else {
+        setIsFullscreenFocus(false);
+      }
       return true;
     });
     return () => {
       unregister();
       document.body.style.overflow = prevOverflow;
     };
-  }, [isFullscreenFocus]);
+  }, [isFullscreenFocus, onBackToChallenge]);
 
   useEffect(() => {
     if (typeof activeIndex === "number" && Number.isFinite(activeIndex)) {
@@ -280,36 +280,26 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     }
   }, [activeIndex, totalExercises]);
 
-  const scrollPlayerIntoView = () => {
-    if (typeof window === "undefined" || !containerRef.current || isFullscreenFocus) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    if (rect.top < 0 || rect.top > window.innerHeight * 0.45) {
-      containerRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  };
-
   const handlePrevious = () => {
-    resetAccordionPanels();
+    setActiveSheet(null);
     const next = goToPreviousWorkoutExercise(playerState);
     setPlayerState(next);
     if (onActiveIndexChange) {
       onActiveIndexChange(next.currentIndex);
     }
-    scrollPlayerIntoView();
   };
 
   const handleNext = () => {
-    resetAccordionPanels();
+    setActiveSheet(null);
     const next = goToNextWorkoutExercise(playerState);
     setPlayerState(next);
     if (!next.isCompletedView && onActiveIndexChange) {
       onActiveIndexChange(next.currentIndex);
     }
-    scrollPlayerIntoView();
   };
 
   const handleReturnToSummary = () => {
-    resetAccordionPanels();
+    setActiveSheet(null);
     const next = returnToWorkoutSummary(playerState);
     setPlayerState(next);
     if (onActiveIndexChange) {
@@ -317,8 +307,6 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     }
     if (onReturnToSummary) {
       onReturnToSummary();
-    } else {
-      scrollPlayerIntoView();
     }
   };
 
@@ -333,9 +321,11 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     if (!start || e.changedTouches.length !== 1) return;
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = Math.abs(e.changedTouches[0].clientY - start.y);
-    if (Math.abs(dx) < 58 || dy > 48) return;
+    if (Math.abs(dx) < 52 || dy > 48) return;
     if (dx < 0) {
-      handleNext();
+      if (playerState.currentIndex < totalExercises - 1) {
+        handleNext();
+      }
     } else if (playerState.currentIndex > 0) {
       handlePrevious();
     }
@@ -347,31 +337,21 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   );
 
   const resolvedDayIndicator = dayLabel || (dayNumber ? `Day ${dayNumber}` : undefined);
-  const resolvedFocusTitle = workoutFocus || workoutTitle;
-  const resolvedDescription = workoutDescription || subtitle;
-  const hasCompactWorkoutHeader = Boolean(
-    onBackToChallenge ||
-      phaseLabel ||
-      resolvedDayIndicator ||
-      estimatedDuration ||
-      estimatedCalories ||
-      workoutDescription
-  );
 
   if (totalExercises === 0) {
     return (
       <div
         ref={containerRef}
-        className="relative z-10 bg-[var(--surface)] text-[var(--fg)] border border-[var(--line)] rounded-2xl sm:rounded-3xl p-5 sm:p-10 text-center space-y-4 w-full max-w-3xl mx-auto overflow-hidden shadow-lg"
+        className="relative z-10 bg-[var(--surface)] text-[var(--fg)] border border-[var(--line)] rounded-2xl p-6 text-center space-y-4 w-full max-w-xl mx-auto shadow-sm"
       >
         {onBackToChallenge && (
           <div className="flex justify-start">
             <button
               type="button"
               onClick={onBackToChallenge}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-[var(--fg)] inline-flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-xs font-bold uppercase tracking-wider text-[var(--fg)] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#E10600]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[var(--primary)]" />
               <span>{backToChallengeLabel}</span>
             </button>
           </div>
@@ -379,17 +359,17 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         <div className="flex justify-center">
           <Logo size="md" variant="gold" showFullEmblemOnly />
         </div>
-        <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--header-color)]">
+        <h3 className="text-base font-black uppercase tracking-tight text-[var(--fg)]">
           {emptyTitle}
         </h3>
-        <p className="text-xs sm:text-sm text-[var(--fg-muted)] max-w-md mx-auto leading-relaxed">
+        <p className="text-xs text-[var(--fg-muted)] max-w-sm mx-auto leading-relaxed">
           {emptyMessage}
         </p>
       </div>
     );
   }
 
-  // Workout Completion Screen after final exercise
+  // Workout Congratulations / Completion Screen after Finish on the last exercise
   if (playerState.isCompletedView) {
     return (
       <div
@@ -397,78 +377,88 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         data-testid="workout-player-completion"
         className={`${
           isFullscreenFocus
-            ? "fixed inset-0 z-[70] overflow-y-auto flex flex-col justify-center p-3 sm:p-8"
-            : "relative z-10 scroll-mt-[calc(var(--afh-header-h,4rem)+0.75rem)] mb-20 sm:mb-8 rounded-2xl sm:rounded-3xl p-5 sm:p-10 border border-[var(--line)] shadow-lg max-w-3xl mx-auto"
-        } bg-[var(--surface)] text-[var(--fg)] w-full min-w-0 overflow-hidden space-y-6`}
+            ? "fixed inset-0 z-[70] h-[100dvh] flex flex-col justify-center px-4"
+            : "relative z-10 rounded-2xl p-5 border border-[var(--line)] max-w-xl mx-auto"
+        } bg-[var(--surface)] text-[var(--fg)] w-full overflow-hidden`}
+        style={
+          isFullscreenFocus
+            ? {
+                paddingTop: "calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 1rem)",
+                paddingBottom: "calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 1rem)"
+              }
+            : undefined
+        }
       >
-        <div className="max-w-3xl mx-auto w-full space-y-6">
+        <div className="max-w-md mx-auto w-full space-y-5 text-center">
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[var(--fg-muted)]">
-              <span className="text-[#E10600]">Workout Complete</span>
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+              <span className="text-[var(--success)]">Workout Complete</span>
               <span className="tabular-nums">
                 {totalExercises} of {totalExercises}
               </span>
             </div>
-            <div className="w-full h-1.5 bg-[var(--line)] rounded-full overflow-hidden">
-              <div className="h-full bg-[#E10600] rounded-full w-full transition-all duration-300" />
+            <div className="w-full h-1.5 bg-[var(--surface-2)] rounded-full overflow-hidden">
+              <div className="h-full bg-[var(--success)] rounded-full w-full" />
             </div>
           </div>
 
-          <div className="py-4 sm:py-6 text-center space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-[#E10600]/12 border border-[#E10600]/35 text-[#E10600] flex items-center justify-center mx-auto">
+          <div className="py-3 space-y-3">
+            <div className="w-16 h-16 rounded-2xl bg-[var(--success)]/15 border border-[var(--success)]/35 text-[var(--success)] flex items-center justify-center mx-auto">
               <Trophy className="w-8 h-8" />
             </div>
-
-            <div className="space-y-2">
-              <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-[var(--header-color)]">
-                {workoutTitle}
-              </h3>
-              <p className="text-sm text-[var(--fg-muted)] max-w-lg mx-auto leading-relaxed">
-                You completed all {totalExercises}{" "}
-                {totalExercises === 1 ? "exercise" : "exercises"} in sequence.
-              </p>
-            </div>
+            <h3 className="text-2xl font-black uppercase tracking-tight text-[var(--fg)]">
+              Congratulations!
+            </h3>
+            <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
+              You finished all {totalExercises}{" "}
+              {totalExercises === 1 ? "exercise" : "exercises"} in{" "}
+              <span className="font-bold text-[var(--fg)]">{workoutTitle}</span>.
+            </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-4 border-t border-[var(--line)]">
-            <button
-              type="button"
-              onClick={handlePrevious}
-              className="min-h-[48px] px-5 py-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg)] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>Previous Workout</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsFullscreenFocus(false);
-                handleReturnToSummary();
-              }}
-              className="min-h-[48px] px-6 py-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg)] text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation"
-            >
-              <RotateCcw className="w-4 h-4 text-[#E10600]" />
-              <span>Return to Workout Summary</span>
-            </button>
-
+          <div className="space-y-2.5 pt-2">
             {onCompleteWorkout && (
+              <button
+                type="button"
+                disabled={isSavingCompletion}
+                onClick={async () => {
+                  if (isSavingCompletion) return;
+                  setIsSavingCompletion(true);
+                  try {
+                    await onCompleteWorkout();
+                    setIsFullscreenFocus(false);
+                  } finally {
+                    setIsSavingCompletion(false);
+                  }
+                }}
+                className="w-full min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isSavingCompletion ? "Saving..." : "Continue"}</span>
+              </button>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handlePrevious}
+                className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Last Exercise</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setIsFullscreenFocus(false);
-                  onCompleteWorkout();
+                  handleReturnToSummary();
                 }}
-                className={`min-h-[48px] px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation shadow-lg ${
-                  isWorkoutCompleted
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                    : "bg-[#E10600] hover:bg-[#C40500] text-white"
-                }`}
+                className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
               >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{isWorkoutCompleted ? "Workout Completed" : completeWorkoutLabel}</span>
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Summary</span>
               </button>
-            )}
+            </div>
           </div>
         </div>
       </div>
@@ -476,15 +466,14 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   }
 
   const currentIndex = Math.min(playerState.currentIndex, totalExercises - 1);
+  const isLastExercise = currentIndex >= totalExercises - 1;
   const currentExercise = safeExercises[currentIndex];
-  const displayName = currentExercise.name || currentExercise.exerciseName || `Exercise ${currentIndex + 1}`;
-  const muscleLabel = resolveTargetMuscleLabel(currentExercise);
+  const displayName =
+    currentExercise.name || currentExercise.exerciseName || `Exercise ${currentIndex + 1}`;
   const instructionsList = formatInstructionsList(currentExercise.instructions);
   const savedFormInstructions = sanitizeFormInstructions(currentExercise.formInstructions);
   const rawMedia =
-    currentExercise.mediaUrl !== undefined
-      ? currentExercise.mediaUrl
-      : currentExercise.gifUrl;
+    currentExercise.mediaUrl !== undefined ? currentExercise.mediaUrl : currentExercise.gifUrl;
 
   const hasSets =
     currentExercise.sets !== undefined &&
@@ -494,22 +483,15 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     currentExercise.reps !== undefined &&
     currentExercise.reps !== null &&
     String(currentExercise.reps).trim() !== "";
-  const hasRest =
-    (typeof currentExercise.restSeconds === "number" && currentExercise.restSeconds > 0) ||
-    (currentExercise.restTime !== undefined && String(currentExercise.restTime).trim() !== "") ||
-    (currentExercise.rest !== undefined &&
-      currentExercise.rest !== null &&
-      String(currentExercise.rest).trim() !== "");
 
   const effectiveCategory = programCategory || timerCategory;
-
   const resolvedRestLabel = (() => {
     const resolvedCat = normalizeCategoryId(effectiveCategory || subtitle || workoutTitle);
     const secs = resolveExerciseRestSeconds(
       {
         restSeconds: currentExercise.restSeconds,
         restTime: currentExercise.restTime,
-        rest: currentExercise.rest,
+        rest: currentExercise.rest
       },
       resolvedCat,
       globalTimerSettings
@@ -540,8 +522,8 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         gifUrl: ex.gifUrl,
         mediaUrl: ex.mediaUrl,
         mediaType: ex.mediaType,
-        muscleGroups: ex.muscleGroups,
-      })),
+        muscleGroups: ex.muscleGroups
+      }))
     });
   };
 
@@ -556,7 +538,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       ? currentExercise.alternativeExercises.map((a) => `Alternative: ${a}`)
       : []),
     ...(Array.isArray(currentExercise.regressionVariations)
-      ? currentExercise.regressionVariations.map((r) => `Easier Option: ${r}`)
+      ? currentExercise.regressionVariations.map((r) => `Easier option: ${r}`)
       : []),
     ...(Array.isArray(currentExercise.progressionVariations)
       ? currentExercise.progressionVariations.map((p) => `Progression: ${p}`)
@@ -570,7 +552,8 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     ...(Array.isArray(currentExercise.safetyTips)
       ? currentExercise.safetyTips.map((s) => `Safety: ${s}`)
       : []),
-    ...(currentExercise.notes ? [`Note: ${currentExercise.notes}`] : [])
+    ...(currentExercise.notes ? [`Note: ${currentExercise.notes}`] : []),
+    ...(workoutDescription ? [`Session: ${workoutDescription}`] : [])
   ];
 
   const commonMistakesList = Array.isArray(currentExercise.commonMistakes)
@@ -579,658 +562,472 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
 
   const recommendedLoadText =
     currentExercise.recommendedLoad || currentExercise.loadGuidance || "";
+  const difficultyLabel = (currentExercise.difficulty || "All Levels").trim();
 
-  const difficultyLabel = (currentExercise.difficulty || "ALL LEVELS").toUpperCase();
-
-  // Collapsed 1-line previews for all 5 coaching accordions
   const howToPreview =
     instructionsList[0] ||
     savedFormInstructions ||
     "Maintain controlled tempo and full range of motion.";
   const tipPreview =
-    currentExercise.tip || "Keep core braced and move through clean joint alignment.";
-  const equipmentPreview = equipmentText || "Bodyweight / Standard Training Floor";
-  const modificationsPreview =
-    modificationItems[0] || "Adjust tempo, reduce load, or scale range of motion as needed.";
-  const extraInfoPreview =
-    additionalInfoItems[0] || "Inhale during lowering phase, exhale powerfully on concentric effort.";
-
-  const muscleChips = muscleLabel
-    ? muscleLabel
-        .split(/[,/&•]+/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
+    currentExercise.tip || "Keep core braced and move with clean joint alignment.";
+  const equipmentPreview = equipmentText || "Bodyweight / training floor";
 
   const setsMetricValue = hasSets
     ? String(currentExercise.sets).replace(/\s*sets?$/i, "").trim() || String(currentExercise.sets)
     : "—";
   const repsMetricValue = hasReps ? String(currentExercise.reps).trim() : "—";
 
+  const infoSheetButtons: {
+    id: Exclude<InfoSheetId, null>;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: "details", label: "Details", icon: ClipboardList },
+    { id: "how-to", label: "How To", icon: Lightbulb },
+    { id: "tip", label: "Tip", icon: Target },
+    { id: "equipment", label: "Equipment", icon: Wrench },
+    { id: "modifications", label: "Modify", icon: Sliders },
+    { id: "more", label: "More Info", icon: Info }
+  ];
+
+  const activeCardioKey = `${String(workoutKey || workoutTitle)}_day_cardio`;
+  const loggedCardioRecord = loggedCardioByKey[activeCardioKey];
+  const hasCardioAssigned = effectiveCardioAssignment?.enabled === true;
+
+  const sheetTitleMap: Record<Exclude<InfoSheetId, null>, string> = {
+    details: "Workout Details",
+    "how-to": "How to Perform",
+    tip: "Coaching Tip",
+    equipment: "Equipment",
+    modifications: "Modifications",
+    more: "More Info"
+  };
+
+  const handlePrimaryRightAction = () => {
+    setActiveSheet(null);
+    if (isLastExercise) {
+      // On the last exercise, Finish moves to the congrats screen
+      setPlayerState({
+        currentIndex: totalExercises - 1,
+        isCompletedView: true,
+        totalExercises
+      });
+      return;
+    }
+    handleNext();
+  };
+
   return (
     <div
       ref={containerRef}
       data-testid="sequential-workout-player"
-      className={`${
+      className={
         isFullscreenFocus
-          ? "fixed inset-0 z-[70] overflow-y-auto p-2.5 sm:p-5 flex flex-col items-center bg-[var(--bg)]"
-          : "relative z-10 scroll-mt-[calc(var(--afh-header-h,4rem)+0.75rem)] mb-4 rounded-2xl border border-[var(--line)] shadow-lg bg-[var(--surface)] max-w-3xl mx-auto"
-      } text-[var(--fg)] w-full min-w-0 overflow-x-hidden`}
+          ? "fixed inset-0 z-[70] h-[100dvh] w-full max-w-full overflow-hidden flex flex-col bg-[var(--background)] text-[var(--fg)]"
+          : "relative z-10 w-full max-w-xl mx-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] overflow-hidden flex flex-col h-[calc(100dvh-10rem)] min-h-[520px] max-h-[760px] shadow-sm"
+      }
+      style={
+        isFullscreenFocus
+          ? {
+              paddingTop: "var(--safe-top, env(safe-area-inset-top, 0px))",
+              paddingBottom: "var(--safe-bottom, env(safe-area-inset-bottom, 0px))"
+            }
+          : undefined
+      }
     >
-      <div
-        className={
-          isFullscreenFocus
-            ? "w-full max-w-3xl my-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-2xl overflow-hidden"
-            : "w-full mx-auto"
-        }
+      {/* 1. COMPACT SINGLE-LINE HEADER */}
+      <header
+        data-testid="compact-workout-header"
+        className="shrink-0 bg-[var(--header)] text-white px-2.5 h-12 flex items-center justify-between gap-2"
       >
-        {/* A. COMPACT WORKOUT HEADER */}
-        {hasCompactWorkoutHeader && (
-          <div
-            data-testid="compact-workout-header"
-            className="px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-[var(--line)] bg-[var(--surface-2)] space-y-1.5 rounded-t-2xl"
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                {onBackToChallenge && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsFullscreenFocus(false);
-                      onBackToChallenge();
-                    }}
-                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] hover:border-[#E10600] text-[11px] font-black uppercase tracking-wider text-[var(--fg)] inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5 text-[#E10600]" />
-                    <span>{backToChallengeLabel}</span>
-                  </button>
-                )}
-
-                {phaseLabel && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#E10600]/12 border border-[#E10600]/35 text-[#E10600] text-[10px] font-mono font-black uppercase tracking-widest">
-                    {phaseLabel}
-                  </span>
-                )}
-              </div>
-
-              {(resolvedDayIndicator || estimatedDuration || estimatedCalories) && (
-                <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono font-bold text-[var(--fg-muted)]">
-                  {resolvedDayIndicator && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--fg)] tabular-nums">
-                      <Calendar className="w-3 h-3 text-[#E10600]" />
-                      <span>{resolvedDayIndicator}</span>
-                    </span>
-                  )}
-                  {estimatedDuration && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--fg)] tabular-nums">
-                      <Clock className="w-3 h-3 text-amber-500" />
-                      <span>{estimatedDuration}</span>
-                    </span>
-                  )}
-                  {estimatedCalories && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--fg)] tabular-nums">
-                      <Flame className="w-3 h-3 text-amber-500" />
-                      <span>{estimatedCalories}</span>
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="min-w-0 space-y-0.5">
-              <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-[var(--header-color)] line-clamp-2">
-                {resolvedFocusTitle}
-              </h2>
-              {resolvedDescription && (
-                <p className="text-[11px] sm:text-xs text-[var(--fg-muted)] line-clamp-2 leading-snug">
-                  {resolvedDescription}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* COMPACT VERTICAL WORKOUT PLAYER */}
-        <div
-          className={`p-3.5 sm:p-5 space-y-3 ${
-            isFullscreenFocus
-              ? "pb-6"
-              : "pb-[calc(var(--nav-h,60px)+32px+env(safe-area-inset-bottom,0px))] sm:pb-8"
-          }`}
-        >
-          {/* 1. EXERCISE HEADING ROW (Reference Image 2 Style) */}
-          <div className="flex items-start justify-between gap-2.5 pb-1">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-9 h-9 rounded-xl bg-[#E10600]/12 border border-[#E10600]/30 text-[#E10600] flex items-center justify-center shrink-0">
-                <Dumbbell className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-lg sm:text-2xl font-black tracking-tight text-[var(--fg)] dark:text-white leading-tight line-clamp-2 break-words">
-                  {displayName}
-                </h3>
-                <p className="text-[11px] sm:text-xs font-semibold text-[var(--fg-muted)] dark:text-neutral-400 truncate mt-0.5">
-                  {currentExercise.sectionLabel || subtitle || workoutTitle}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[var(--fg)] dark:text-white px-2.5 py-1.5 rounded-xl bg-[var(--surface-2)] dark:bg-[#19191E] border border-[#E10600]/55 shadow-xs">
-                <BarChart3 className="w-3.5 h-3.5 text-[#E10600]" />
-                <span className="whitespace-nowrap">{difficultyLabel}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsFullscreenFocus((v) => !v)}
-                aria-label={isFullscreenFocus ? "Exit focused workout view" : "Expand focused workout view"}
-                title={isFullscreenFocus ? "Exit Focus Mode" : "Distraction-Free Focus Mode"}
-                className="min-w-[34px] min-h-[34px] rounded-xl bg-[var(--surface-2)] dark:bg-[#19191E] border border-[var(--line)] dark:border-white/10 hover:border-[#E10600] text-[var(--fg)] flex items-center justify-center cursor-pointer transition"
-              >
-                {isFullscreenFocus ? (
-                  <Minimize2 className="w-4 h-4 text-[#E10600]" />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5 text-amber-500 dark:text-[#D4AF37]" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* 2. FULL-WIDTH EXERCISE GIF STAGE + SWIPE HINT */}
-          <div className="rounded-3xl border border-[var(--line)] dark:border-white/10 bg-[var(--surface)] dark:bg-gradient-to-br dark:from-[#1A1A1F] dark:via-[#141418] dark:to-[#1F0A0B] p-3 sm:p-4 shadow-lg space-y-2.5">
-            <div
-              onTouchStart={handleMediaTouchStart}
-              onTouchEnd={handleMediaTouchEnd}
-              data-testid="workout-player-media"
-              className="w-full aspect-[4/3] rounded-2xl bg-white border border-[var(--line)] dark:border-white/15 overflow-hidden relative flex items-center justify-center shadow-sm"
-            >
-              <UnifiedExerciseMedia
-                key={`${currentExercise.id || displayName}-${currentIndex}`}
-                exerciseId={currentExercise.id}
-                exerciseName={displayName}
-                mediaUrl={rawMedia}
-                fitContainer={true}
-                className="w-full h-full object-contain workout-gif-display"
-                mediaScaleClassName="scale-100"
-                stageBackgroundClassName="!bg-white"
-                aspectRatio="4/3"
-                priority={true}
-                fallbackType="dumbbell"
-                showInteractiveControls={true}
-              />
-            </div>
-            <div
-              className="flex items-center justify-center gap-2 text-[11px] font-semibold text-[var(--fg-muted)] dark:text-neutral-300 select-none"
-              aria-label="Swipe hint"
-            >
-              <ChevronLeft className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
-              <span>
-                {exercises.length > 1
-                  ? "Swipe left or right to see the next GIF workout"
-                  : "Single workout drill for this session"}
-              </span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
-            </div>
-          </div>
-
-          {/* 3. THREE INDIVIDUAL METRIC CARDS (SETS / REPS / REST) */}
-          <div
-            data-testid="workout-metrics-strip"
-            className="grid grid-cols-3 gap-2.5"
-          >
-            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#17171B] border border-[var(--line)] dark:border-white/10 py-3.5 px-2 text-center flex flex-col items-center justify-center shadow-sm min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#E10600] text-white flex items-center justify-center mb-1.5 shadow-md shadow-[#E10600]/30">
-                <Dumbbell className="w-4 h-4" />
-              </div>
-              <span className="text-lg sm:text-xl font-black text-[var(--fg)] dark:text-white font-mono tabular-nums leading-tight break-words">
-                {setsMetricValue}
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)] dark:text-neutral-400 mt-0.5">
-                Sets
-              </span>
-            </div>
-
-            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#17171B] border border-[var(--line)] dark:border-white/10 py-3.5 px-2 text-center flex flex-col items-center justify-center shadow-sm min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#E10600] text-white flex items-center justify-center mb-1.5 shadow-md shadow-[#E10600]/30">
-                <Repeat className="w-4 h-4" />
-              </div>
-              <span className="text-lg sm:text-xl font-black text-[var(--fg)] dark:text-white font-mono tabular-nums leading-tight break-words">
-                {repsMetricValue}
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)] dark:text-neutral-400 mt-0.5">
-                Reps
-              </span>
-            </div>
-
-            <div className="rounded-2xl bg-[var(--surface)] dark:bg-[#17171B] border border-[var(--line)] dark:border-white/10 py-3.5 px-2 text-center flex flex-col items-center justify-center shadow-sm min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#E10600] text-white flex items-center justify-center mb-1.5 shadow-md shadow-[#E10600]/30">
-                <Timer className="w-4 h-4" />
-              </div>
-              <span className="text-lg sm:text-xl font-black text-[var(--fg)] dark:text-white font-mono tabular-nums leading-tight break-words">
-                {hasRest || resolvedRestLabel ? resolvedRestLabel : "60s"}
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)] dark:text-neutral-400 mt-0.5">
-                Rest
-              </span>
-            </div>
-          </div>
-
-          {/* 4. DEDICATED WORKOUT DETAILS CARD */}
-          <div className="rounded-3xl bg-[var(--surface)] dark:bg-gradient-to-br dark:from-[#17171C] dark:via-[#141418] dark:to-[#220B0C] border border-[var(--line)] dark:border-white/10 p-4 space-y-2.5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#E10600]/15 text-[#E10600] flex items-center justify-center shrink-0">
-                <ClipboardList className="w-4 h-4" />
-              </div>
-              <h4 className="text-xs sm:text-sm font-black tracking-wide text-[var(--fg)] dark:text-white">
-                Workout Details
-              </h4>
-            </div>
-            <div className="space-y-2 text-xs">
-              <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
-                <span className="text-[var(--fg-muted)] dark:text-neutral-400 font-semibold">Difficulty Level</span>
-                <div>
-                  <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[#E10600] text-white text-[10px] font-black uppercase tracking-wider">
-                    {difficultyLabel}
-                  </span>
-                </div>
-              </div>
-              <div className="grid grid-cols-[110px_minmax(0,1fr)] items-start gap-2">
-                <span className="text-[var(--fg-muted)] dark:text-neutral-400 font-semibold">Equipment</span>
-                <span className="text-[var(--fg)] dark:text-white font-bold break-words">
-                  {equipmentPreview || "Bodyweight"}
-                </span>
-              </div>
-              <div className="grid grid-cols-[110px_minmax(0,1fr)] items-start gap-2">
-                <span className="text-[var(--fg-muted)] dark:text-neutral-400 font-semibold">Instructions</span>
-                <span className="text-[var(--fg-muted)] dark:text-neutral-300 leading-relaxed break-words">
-                  {savedFormInstructions || howToPreview}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 5. PROMINENT PREVIOUS / NEXT WORKOUT / N of M NAVIGATION */}
-          <div
-            data-testid="workout-player-nav"
-            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2"
-          >
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {onBackToChallenge ? (
             <button
               type="button"
-              onClick={handlePrevious}
-              disabled={currentIndex === 0}
-              className="min-h-[44px] px-3 sm:px-4 py-2 rounded-full border border-[var(--line)] dark:border-white/15 bg-[var(--surface-2)] dark:bg-[#19191E] hover:border-[#E10600]/60 text-[var(--fg)] dark:text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation whitespace-nowrap shrink-0"
+              onClick={() => {
+                setIsFullscreenFocus(false);
+                onBackToChallenge();
+              }}
+              aria-label={backToChallengeLabel}
+              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>Previous</span>
+              <ArrowLeft className="w-4 h-4 text-white" />
             </button>
-
-            <button
-              type="button"
-              onClick={handleNext}
-              className="min-h-[46px] min-w-0 px-3 sm:px-5 py-2 rounded-full bg-[#E10600] hover:bg-[#C40500] active:scale-[0.99] text-white text-xs sm:text-sm font-black shadow-lg shadow-[#E10600]/30 flex items-center justify-center gap-1 transition cursor-pointer touch-manipulation whitespace-nowrap"
-            >
-              <span>Next Workout</span>
-              <ChevronRight className="w-4 h-4 shrink-0" />
-            </button>
-
-            <div className="min-h-[44px] px-3 sm:px-3.5 rounded-full border border-amber-500/70 bg-[var(--surface-2)] dark:bg-[#19191E] flex items-center justify-center gap-1 text-[11px] sm:text-xs font-mono font-black text-[var(--fg)] dark:text-white tabular-nums shrink-0 whitespace-nowrap">
-              <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-[#D4AF37] shrink-0" />
-              <span>
-                {currentIndex + 1} of {totalExercises}
-              </span>
-            </div>
-          </div>
-
-          {/* 6. SIDE-BY-SIDE SWAP DRILL & MARK DONE BUTTONS */}
-          {renderHeaderActions && (
-            <div
-              data-testid="workout-header-actions-row"
-              className="grid grid-cols-2 gap-2.5 [&>*]:w-full [&>*]:min-h-[44px] [&>*]:justify-center [&>*]:rounded-full [&>*:only-child]:col-span-2"
-            >
-              {renderHeaderActions(currentExercise, currentIndex)}
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+              <Dumbbell className="w-4 h-4 text-white" />
             </div>
           )}
 
-          {/* 7B. INTEGRATED CARDIO TRACKER CARD (only when admin enables cardio for this day) */}
-          {effectiveCardioAssignment?.enabled === true && (() => {
-            const sportMap: Record<string, { activityType: CardioActivityType; sportLabel: string; modeLabel: "Outdoor GPS" | "Indoor Timer" }> = {
-              run: { activityType: "running", sportLabel: "Run", modeLabel: "Outdoor GPS" },
-              walk: { activityType: "walking", sportLabel: "Walk", modeLabel: "Outdoor GPS" },
-              ride: { activityType: "cycling", sportLabel: "Ride", modeLabel: "Outdoor GPS" },
-              indoor: { activityType: "cardio_intervals", sportLabel: "Indoor Cardio", modeLabel: "Indoor Timer" }
-            };
-            const mapped = sportMap[effectiveCardioAssignment.sport] || sportMap.walk;
-            const exerciseCardioKey = `${String(workoutKey || workoutTitle)}_day_cardio`;
-            const loggedRecord = loggedCardioByKey[exerciseCardioKey];
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-black tracking-tight truncate leading-tight">
+              {displayName}
+            </h2>
+            <p className="text-[10px] font-medium text-white/85 truncate leading-tight">
+              {[resolvedDayIndicator, `${currentIndex + 1} of ${totalExercises}`]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-mono font-bold tabular-nums whitespace-nowrap">
+            {currentIndex + 1}/{totalExercises}
+          </span>
+          {!onBackToChallenge && (
+            <button
+              type="button"
+              onClick={() => setIsFullscreenFocus((v) => !v)}
+              aria-label={isFullscreenFocus ? "Exit full screen" : "Open full screen"}
+              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center cursor-pointer"
+            >
+              {isFullscreenFocus ? (
+                <Minimize2 className="w-3.5 h-3.5 text-white" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5 text-white" />
+              )}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Progress Hairline */}
+      <div className="shrink-0 h-1 w-full bg-[var(--line)]">
+        <div
+          className="h-full bg-[var(--primary)] transition-all duration-200"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+
+      {/* 2. FLEXIBLE GIF STAGE (absorbs remaining height so nothing scrolls) */}
+      <div className="flex-1 min-h-0 px-3 pt-2.5 pb-1.5 flex flex-col gap-1 max-w-xl mx-auto w-full">
+        <div
+          onTouchStart={handleMediaTouchStart}
+          onTouchEnd={handleMediaTouchEnd}
+          data-testid="workout-player-media"
+          className="flex-1 min-h-0 w-full rounded-2xl bg-white border border-[var(--line)] overflow-hidden relative flex items-center justify-center shadow-xs"
+        >
+          <UnifiedExerciseMedia
+            key={`${currentExercise.id || displayName}-${currentIndex}`}
+            exerciseId={currentExercise.id}
+            exerciseName={displayName}
+            mediaUrl={rawMedia}
+            fitContainer={true}
+            className="w-full h-full object-contain workout-gif-display"
+            mediaScaleClassName="scale-100"
+            stageBackgroundClassName="!bg-white"
+            priority={true}
+            fallbackType="dumbbell"
+            showInteractiveControls={false}
+          />
+        </div>
+
+        <div
+          className="shrink-0 flex items-center justify-center gap-1.5 text-[10px] font-semibold text-[var(--fg-muted)] select-none"
+          aria-label="Swipe hint"
+        >
+          <ChevronLeft className="w-3 h-3 text-[var(--primary)] shrink-0" />
+          <span>
+            {totalExercises > 1
+              ? "Swipe left or right to switch exercise"
+              : "Single drill for this session"}
+          </span>
+          <ChevronRight className="w-3 h-3 text-[var(--primary)] shrink-0" />
+        </div>
+      </div>
+
+      {/* 3. FIXED COMPACT CONTROLS (Metrics + 6 Bottom-Sheet Triggers + Actions + Nav) */}
+      <div className="shrink-0 px-3 pb-2.5 pt-1 space-y-2 max-w-xl mx-auto w-full">
+        {/* Compact Sets / Reps / Rest Strip */}
+        <div
+          data-testid="workout-metrics-strip"
+          className="grid grid-cols-3 gap-2"
+        >
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-1.5 px-2 text-center min-w-0">
+            <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+              <Dumbbell className="w-3 h-3 text-[var(--primary)]" />
+              <span>Sets</span>
+            </div>
+            <div className="text-base font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
+              {setsMetricValue}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-1.5 px-2 text-center min-w-0">
+            <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+              <Repeat className="w-3 h-3 text-[var(--primary)]" />
+              <span>Reps</span>
+            </div>
+            <div className="text-base font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
+              {repsMetricValue}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-1.5 px-2 text-center min-w-0">
+            <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+              <Timer className="w-3 h-3 text-[var(--primary)]" />
+              <span>Rest</span>
+            </div>
+            <div className="text-base font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
+              {resolvedRestLabel}
+            </div>
+          </div>
+        </div>
+
+        {/* 6 Pop-up Bottom Sheet Triggers (2 rows × 3 columns) */}
+        <div
+          data-testid="workout-coaching-sections"
+          className="grid grid-cols-3 gap-1.5"
+        >
+          {infoSheetButtons.map((btn) => {
+            const IconComp = btn.icon;
+            const isOpen = activeSheet === btn.id;
             return (
-              <div
-                data-testid="workout-cardio-launcher-card"
-                className="rounded-2xl bg-[var(--surface-2)] border border-[#E10600]/35 p-3.5 sm:p-4 space-y-2.5 shadow-sm"
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => setActiveSheet(btn.id)}
+                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  isOpen
+                    ? "bg-[var(--primary)] border-[var(--primary)] text-white"
+                    : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg)] hover:border-[var(--primary)]"
+                }`}
               >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-[#E10600]/12 border border-[#E10600]/35 text-[#E10600] flex items-center justify-center shrink-0">
-                      {mapped.modeLabel === "Outdoor GPS" ? (
-                        <Compass className="w-4 h-4" />
-                      ) : (
-                        <Activity className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-mono font-black uppercase tracking-wider text-[var(--fg)] truncate">
-                        {mapped.sportLabel} · {mapped.modeLabel}
-                      </div>
-                      <div className="text-[10px] font-mono text-[var(--fg-muted)]">
-                        {[
-                          effectiveCardioAssignment.targetMinutes ? `Target ${effectiveCardioAssignment.targetMinutes} min` : null,
-                          effectiveCardioAssignment.targetDistanceKm ? `${effectiveCardioAssignment.targetDistanceKm} km` : null,
-                          effectiveCardioAssignment.notes || null
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Assigned day cardio synced to Progress"}
-                      </div>
-                    </div>
-                  </div>
-                  {loggedRecord && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono font-bold">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>
-                        {loggedRecord.distanceKm > 0
-                          ? `${loggedRecord.distanceKm.toFixed(2)} km · `
-                          : ""}
-                        {formatDurationClock(loggedRecord.movingTimeSec)}
-                      </span>
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setCardioTrackerOpen(true)}
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-md"
-                >
-                  <Activity className="w-4 h-4 shrink-0" />
-                  <span>{loggedRecord ? "Cardio Completed · Track Again" : "Start Cardio"}</span>
-                </button>
-              </div>
+                <IconComp className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{btn.label}</span>
+              </button>
             );
-          })()}
+          })}
+        </div>
 
-          {/* 7. FULL-WIDTH RED-BORDERED GUIDED TIMER & AUTO-REST CTA */}
+        {/* Guided Timer + Optional Swap / Mark Done / Cardio Row */}
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleLaunchGuidedTimer}
-            className="w-full min-h-[48px] px-4 py-3 rounded-full bg-[var(--surface)] dark:bg-[#17171B] hover:bg-[#E10600]/10 border-2 border-[#E10600]/80 text-[var(--fg)] dark:text-white text-xs sm:text-sm font-black tracking-wide flex items-center justify-center gap-2 transition cursor-pointer shadow-sm shadow-[#E10600]/15"
+            className="flex-1 min-h-[40px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--primary)] text-[var(--fg)] text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Play className="w-4 h-4 text-[#E10600] fill-current shrink-0" />
-            <span>Start Guided Timer &amp; Auto-Rest</span>
+            <Play className="w-3.5 h-3.5 text-[var(--primary)] fill-current shrink-0" />
+            <span className="truncate">Timer</span>
           </button>
 
-          {savedFormInstructions && (
-            <div
-              data-testid="form-instructions-box"
-              className="rounded-2xl bg-[var(--surface-2)] border border-[#E10600]/30 px-3.5 py-2.5 space-y-1"
+          {hasCardioAssigned && (
+            <button
+              type="button"
+              onClick={() => setCardioTrackerOpen(true)}
+              className={`min-h-[40px] px-3 rounded-xl border text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
+                loggedCardioRecord
+                  ? "bg-[var(--success)]/15 border-[var(--success)]/35 text-[var(--success)]"
+                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg)]"
+              }`}
             >
-              <h4 className="text-[10px] font-mono font-black uppercase tracking-widest text-amber-600 dark:text-[#D4AF37]">
-                {PUBLIC_INSTRUCTIONS_HEADING}
-              </h4>
-              <p className="text-xs text-[var(--fg)] leading-snug whitespace-pre-line break-words font-medium">
-                {savedFormInstructions}
-              </p>
-            </div>
-          )}
-
-          {/* 9. DIRECTIONS ACCORDIONS */}
-          <div className="space-y-2" data-testid="workout-coaching-sections">
-            {/* 1. HOW TO PERFORM */}
-            <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] overflow-hidden">
-              <button
-                type="button"
-                aria-expanded={showInstructionsPanel}
-                onClick={() => setShowInstructionsPanel((prev) => !prev)}
-                className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--line)]/60 transition"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[var(--header-color)] block">
-                      HOW TO PERFORM
-                    </span>
-                    {!showInstructionsPanel && (
-                      <p className="text-[11px] text-[var(--fg-muted)] leading-tight truncate">
-                        {howToPreview}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[var(--fg-muted)] shrink-0 transition-transform ${
-                    showInstructionsPanel ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              {showInstructionsPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--line)]">
-                  {instructionsList.length > 0 ? (
-                    <ol className="space-y-2 text-xs text-[var(--fg)] leading-relaxed">
-                      {instructionsList.map((step, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5">
-                          <span className="w-5 h-5 rounded-full bg-[var(--surface)] border border-[var(--line)] text-[#E10600] font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                            {idx + 1}
-                          </span>
-                          <span className="break-words">{step}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
-                      {howToPreview}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* 2. COACHING TIP */}
-            <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] overflow-hidden">
-              <button
-                type="button"
-                aria-expanded={showTipPanel}
-                onClick={() => setShowTipPanel((prev) => !prev)}
-                className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--line)]/60 transition"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <Target className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[var(--header-color)] block">
-                      COACHING TIP
-                    </span>
-                    {!showTipPanel && (
-                      <p className="text-[11px] text-[var(--fg-muted)] leading-tight truncate">
-                        {tipPreview}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[var(--fg-muted)] shrink-0 transition-transform ${
-                    showTipPanel ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              {showTipPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--line)] text-xs text-[var(--fg)] leading-relaxed break-words">
-                  {tipPreview}
-                </div>
-              )}
-            </div>
-
-            {/* 3. EQUIPMENT */}
-            <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] overflow-hidden">
-              <button
-                type="button"
-                aria-expanded={showEquipmentPanel}
-                onClick={() => setShowEquipmentPanel((v) => !v)}
-                className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--line)]/60 transition"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <Wrench className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[var(--fg)] block">
-                      EQUIPMENT
-                    </span>
-                    {!showEquipmentPanel && (
-                      <p className="text-[11px] text-[var(--fg-muted)] leading-tight truncate">
-                        {equipmentPreview}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[var(--fg-muted)] shrink-0 transition-transform ${
-                    showEquipmentPanel ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              {showEquipmentPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--line)] text-xs text-[var(--fg-muted)]">
-                  {equipmentPreview}
-                </div>
-              )}
-            </div>
-
-            {/* 4. EXERCISE MODIFICATIONS */}
-            <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] overflow-hidden">
-              <button
-                type="button"
-                aria-expanded={showModificationsPanel}
-                onClick={() => setShowModificationsPanel((v) => !v)}
-                className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--line)]/60 transition"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <Sliders className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[var(--fg)] block">
-                      EXERCISE MODIFICATIONS
-                    </span>
-                    {!showModificationsPanel && (
-                      <p className="text-[11px] text-[var(--fg-muted)] leading-tight truncate">
-                        {modificationsPreview}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[var(--fg-muted)] shrink-0 transition-transform ${
-                    showModificationsPanel ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              {showModificationsPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--line)] text-xs text-[var(--fg-muted)] space-y-1">
-                  {modificationItems.length > 0 ? (
-                    modificationItems.map((line, i) => <p key={i}>{line}</p>)
-                  ) : (
-                    <p>{modificationsPreview}</p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* 5. ADDITIONAL COACHING INFORMATION */}
-            <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] overflow-hidden">
-              <button
-                type="button"
-                aria-expanded={showExtraInfoPanel}
-                onClick={() => setShowExtraInfoPanel((v) => !v)}
-                className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--line)]/60 transition"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <Info className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[var(--fg)] block">
-                      ADDITIONAL COACHING INFORMATION
-                    </span>
-                    {!showExtraInfoPanel && (
-                      <p className="text-[11px] text-[var(--fg-muted)] leading-tight truncate">
-                        {extraInfoPreview}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[var(--fg-muted)] shrink-0 transition-transform ${
-                    showExtraInfoPanel ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              {showExtraInfoPanel && (
-                <div className="px-3.5 pb-3 pt-2.5 border-t border-[var(--line)] text-xs text-[var(--fg-muted)] space-y-1">
-                  {additionalInfoItems.length > 0 ? (
-                    additionalInfoItems.map((line, i) => <p key={i}>{line}</p>)
-                  ) : (
-                    <p>{extraInfoPreview}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Recommended Load & Common Mistakes to Avoid Cards */}
-          {(recommendedLoadText || commonMistakesList.length > 0) && (
-            <div
-              data-testid="compact-exercise-details"
-              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5"
-            >
-              {recommendedLoadText && (
-                <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] px-3.5 py-2.5 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-wider text-amber-600 dark:text-[#D4AF37]">
-                    <Weight className="w-3.5 h-3.5 shrink-0" />
-                    <span>Recommended Load</span>
-                  </div>
-                  <p className="text-xs text-[var(--fg)] leading-snug break-words">
-                    {recommendedLoadText}
-                  </p>
-                </div>
-              )}
-
-              {commonMistakesList.length > 0 && (
-                <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] px-3.5 py-2.5 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-wider text-[#E10600]">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>Common Mistakes to Avoid</span>
-                  </div>
-                  <p className="text-xs text-[var(--fg-muted)] leading-snug break-words">
-                    {commonMistakesList.join(" • ")}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {renderExtraDetails && renderExtraDetails(currentExercise, currentIndex)}
-
-          {/* 10. FINISH DAY WORKOUT CTA (clear of bottom nav) */}
-          {onCompleteWorkout && (
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFullscreenFocus(false);
-                  onCompleteWorkout();
-                }}
-                className={`w-full min-h-[50px] px-6 py-3.5 rounded-2xl text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer touch-manipulation shadow-lg active:scale-[0.99] ${
-                  isWorkoutCompleted
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                    : "bg-[#E10600] hover:bg-[#C40500] text-white"
-                }`}
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{isWorkoutCompleted ? "Workout Completed" : completeWorkoutLabel}</span>
-              </button>
-            </div>
+              <Activity className="w-3.5 h-3.5 shrink-0" />
+              <span>{loggedCardioRecord ? "Cardio Done" : "Cardio"}</span>
+            </button>
           )}
         </div>
+
+        {renderHeaderActions && (
+          <div
+            data-testid="workout-header-actions-row"
+            className="grid grid-cols-2 gap-2 [&>*]:w-full [&>*]:min-h-[38px] [&>*]:text-[11px] [&>*]:py-1 [&>*]:justify-center [&>*]:rounded-xl [&>*:only-child]:col-span-2"
+          >
+            {renderHeaderActions(currentExercise, currentIndex)}
+          </div>
+        )}
+
+        {/* Bottom Prev / Next (or Finish ONLY on the last exercise) */}
+        <div
+          data-testid="workout-player-nav"
+          className="grid grid-cols-[1fr_1.4fr] gap-2"
+        >
+          <button
+            type="button"
+            onClick={handlePrevious}
+            disabled={currentIndex === 0}
+            className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 shrink-0" />
+            <span>Previous</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrimaryRightAction}
+            className={`min-h-[44px] px-4 rounded-xl text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              isLastExercise
+                ? "bg-[var(--success)] hover:opacity-90"
+                : "bg-[var(--primary)] hover:opacity-90"
+            }`}
+          >
+            {isLastExercise ? (
+              <>
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{isWorkoutCompleted ? "Done" : "Finish"}</span>
+              </>
+            ) : (
+              <>
+                <span>Next Exercise</span>
+                <ChevronRight className="w-4 h-4 shrink-0" />
+              </>
+            )}
+          </button>
+        </div>
       </div>
+
+      {/* POP-UP BOTTOM SHEET FOR ALL 6 COACHING SECTIONS */}
+      <ExerciseInfoSheet
+        open={activeSheet !== null}
+        title={activeSheet ? sheetTitleMap[activeSheet] : ""}
+        subtitle={displayName}
+        onClose={() => setActiveSheet(null)}
+      >
+        {activeSheet === "details" && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-[108px_minmax(0,1fr)] items-center gap-2 text-xs">
+              <span className="text-[var(--fg-muted)] font-semibold">Difficulty</span>
+              <span className="font-bold text-[var(--fg)]">{difficultyLabel}</span>
+            </div>
+            <div className="grid grid-cols-[108px_minmax(0,1fr)] items-start gap-2 text-xs">
+              <span className="text-[var(--fg-muted)] font-semibold">Equipment</span>
+              <span className="font-bold text-[var(--fg)]">{equipmentPreview}</span>
+            </div>
+            <div className="grid grid-cols-[108px_minmax(0,1fr)] items-start gap-2 text-xs">
+              <span className="text-[var(--fg-muted)] font-semibold">Prescription</span>
+              <span className="font-bold text-[var(--fg)]">
+                {setsMetricValue} sets × {repsMetricValue} · Rest {resolvedRestLabel}
+              </span>
+            </div>
+            {recommendedLoadText && (
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-black uppercase text-[var(--warning)]">
+                  <Weight className="w-3.5 h-3.5" />
+                  <span>Recommended Load</span>
+                </div>
+                <p className="text-xs text-[var(--fg)]">{recommendedLoadText}</p>
+              </div>
+            )}
+            {savedFormInstructions && (
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1">
+                <p className="text-[11px] font-black uppercase text-[var(--primary)]">
+                  {PUBLIC_INSTRUCTIONS_HEADING}
+                </p>
+                <p className="text-xs text-[var(--fg)] whitespace-pre-line leading-relaxed">
+                  {savedFormInstructions}
+                </p>
+              </div>
+            )}
+            {commonMistakesList.length > 0 && (
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-black uppercase text-[var(--danger)]">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Common Mistakes</span>
+                </div>
+                <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--fg-muted)]">
+                  {commonMistakesList.map((m, idx) => (
+                    <li key={idx}>{m}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {hasCardioAssigned && effectiveCardioAssignment && (
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--fg)]">
+                  <Compass className="w-4 h-4 text-[var(--primary)]" />
+                  <span>
+                    Assigned Cardio: {effectiveCardioAssignment.sport.toUpperCase()}
+                    {effectiveCardioAssignment.targetMinutes
+                      ? ` · ${effectiveCardioAssignment.targetMinutes} min`
+                      : ""}
+                    {effectiveCardioAssignment.targetDistanceKm
+                      ? ` · ${effectiveCardioAssignment.targetDistanceKm} km`
+                      : ""}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSheet(null);
+                    setCardioTrackerOpen(true);
+                  }}
+                  className="w-full min-h-[40px] rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+                >
+                  {loggedCardioRecord
+                    ? `Track Again (${formatDurationClock(loggedCardioRecord.movingTimeSec)})`
+                    : "Start Cardio"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeSheet === "how-to" && (
+          <div className="space-y-3">
+            {instructionsList.length > 0 ? (
+              <ol className="space-y-2.5 text-sm leading-relaxed">
+                {instructionsList.map((step, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-[var(--surface-2)] border border-[var(--line)] text-[var(--primary)] font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <span className="text-[var(--fg)]">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-[var(--fg-muted)] leading-relaxed">{howToPreview}</p>
+            )}
+          </div>
+        )}
+
+        {activeSheet === "tip" && (
+          <p className="text-sm text-[var(--fg)] leading-relaxed">{tipPreview}</p>
+        )}
+
+        {activeSheet === "equipment" && (
+          <p className="text-sm text-[var(--fg)] leading-relaxed">{equipmentPreview}</p>
+        )}
+
+        {activeSheet === "modifications" && (
+          <div className="space-y-2">
+            {modificationItems.length > 0 ? (
+              modificationItems.map((line, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 text-xs text-[var(--fg)]"
+                >
+                  {line}
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
+                Adjust tempo, reduce load, or limit range of motion to match your level today.
+              </p>
+            )}
+          </div>
+        )}
+
+        {activeSheet === "more" && (
+          <div className="space-y-2.5">
+            {additionalInfoItems.length > 0 ? (
+              additionalInfoItems.map((line, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 text-xs text-[var(--fg)]"
+                >
+                  {line}
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
+                Inhale during the lowering phase and exhale smoothly through the effort phase. Stop if you feel sharp joint pain.
+              </p>
+            )}
+            {renderExtraDetails && renderExtraDetails(currentExercise, currentIndex)}
+          </div>
+        )}
+      </ExerciseInfoSheet>
 
       {cardioTrackerOpen && effectiveCardioAssignment?.enabled === true && (() => {
         const sportToType: Record<string, CardioActivityType> = {
@@ -1251,7 +1048,9 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               workoutId: resolvedWorkoutId,
               programId,
               dayId: resolvedDayId,
-              exerciseName: effectiveCardioAssignment.notes || `${effectiveCardioAssignment.sport.toUpperCase()} Cardio`,
+              exerciseName:
+                effectiveCardioAssignment.notes ||
+                `${effectiveCardioAssignment.sport.toUpperCase()} Cardio`,
               plannedMinutes: effectiveCardioAssignment.targetMinutes,
               plannedDistanceKm: effectiveCardioAssignment.targetDistanceKm
             }}

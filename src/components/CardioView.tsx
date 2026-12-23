@@ -11,7 +11,10 @@ import {
   Footprints,
   Gauge,
   History,
+  Home,
   Loader2,
+  Lock,
+  Map as MapIcon,
   Mountain,
   Play,
   Plus,
@@ -23,6 +26,7 @@ import {
   Trash2,
   Trees,
   Trophy,
+  User as UserIcon,
   Users,
   X,
   Zap
@@ -30,7 +34,7 @@ import {
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useApp } from "../context/AppContext";
-import AppPageHeader from "./AppPageHeader";
+import ModuleShell, { syncModuleRouteUrl, type ModuleNavItem } from "./ModuleShell";
 import { setCardioLiveActive } from "../utils/workoutFocusSignal";
 import { registerOverlayBackHandler } from "../utils/backNavigation";
 import { formatAthleteHandle } from "../utils/username";
@@ -87,6 +91,7 @@ import CardioShareModal from "./cardio/CardioShareModal";
 import CardioDashboardCharts from "./cardio/CardioDashboardCharts";
 import CardioActivityDetailModal from "./cardio/CardioActivityDetailModal";
 import CardioCommunityFeed from "./cardio/CardioCommunityFeed";
+import CardioRouteMap from "./cardio/CardioRouteMap";
 
 export interface CardioSessionEntry {
   id: string;
@@ -102,6 +107,8 @@ interface CardioViewProps {
   setView?: (view: string) => void;
 }
 
+type CardioTabId = "home" | "maps" | "workout" | "groups" | "you";
+
 type CardioSectionId =
   | "main"
   | "intervals"
@@ -110,6 +117,32 @@ type CardioSectionId =
   | "analytics"
   | "goals"
   | "community";
+
+const CARDIO_NAV_ITEMS: ModuleNavItem[] = [
+  { id: "home", label: "Home", icon: Home, route: "/cardio/home" },
+  { id: "maps", label: "Maps", icon: MapIcon, route: "/cardio/maps" },
+  { id: "workout", label: "Workout", icon: Footprints, route: "/cardio/workout" },
+  { id: "groups", label: "Groups", icon: Users, route: "/cardio/groups" },
+  { id: "you", label: "You", icon: UserIcon, route: "/cardio/you" }
+];
+
+const CARDIO_TAB_ORDER: Record<CardioTabId, number> = {
+  home: 0,
+  maps: 1,
+  workout: 2,
+  groups: 3,
+  you: 4
+};
+
+function resolveCardioTabFromPath(pathname: string): CardioTabId {
+  const normalized =
+    pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (normalized === "/cardio/maps") return "maps";
+  if (normalized === "/cardio/workout") return "workout";
+  if (normalized === "/cardio/groups") return "groups";
+  if (normalized === "/cardio/you") return "you";
+  return "home";
+}
 
 type PermissionGateModalState =
   | { type: "prompt"; sport: CardioActivityType }
@@ -166,16 +199,64 @@ function getActivityIcon(type: CardioActivityType): React.ComponentType<{ classN
   }
 }
 
-export default function CardioView({ setView: _setView }: CardioViewProps) {
+export default function CardioView({ setView }: CardioViewProps) {
   const { user } = useApp();
   const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const uid = user?.uid || "guest";
   const displayName = formatAthleteHandle(user, "ALEXFITNESSHUB Athlete");
 
+  const [activeTab, setActiveTab] = useState<CardioTabId>(() => {
+    if (typeof window === "undefined") return "home";
+    return resolveCardioTabFromPath(window.location.pathname);
+  });
+  const [slideDir, setSlideDir] = useState<number>(1);
   const [activeSection, setActiveSection] = useState<CardioSectionId>("main");
+  const [youSubTab, setYouSubTab] = useState<"analytics" | "goals" | "history">("analytics");
+  const [workoutSubTab, setWorkoutSubTab] = useState<"sports" | "intervals" | "programmes">("sports");
+  const [latestRoutePoints, setLatestRoutePoints] = useState<GpsRoutePoint[]>([]);
+  const [selectedMapActivityId, setSelectedMapActivityId] = useState<string | null>(null);
+  const [mapLoading, setMapLoading] = useState<boolean>(false);
   const [selectedActivityType, setSelectedActivityType] = useState<CardioActivityType>("running");
   const [moreSportsOpen, setMoreSportsOpen] = useState<boolean>(false);
   const [permModal, setPermModal] = useState<PermissionGateModalState>(null);
+
+  const handleCardioTabNavigate = useCallback(
+    (item: ModuleNavItem) => {
+      const nextTab = item.id as CardioTabId;
+      if (nextTab === activeTab && activeSection === "main") return;
+      setSlideDir(CARDIO_TAB_ORDER[nextTab] >= CARDIO_TAB_ORDER[activeTab] ? 1 : -1);
+      setActiveTab(nextTab);
+      setActiveSection("main");
+      syncModuleRouteUrl(item.route, { view: "cardio", cardioTab: nextTab });
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+    },
+    [activeTab, activeSection]
+  );
+
+  const switchCardioTab = useCallback(
+    (tabId: CardioTabId) => {
+      const item = CARDIO_NAV_ITEMS.find((n) => n.id === tabId);
+      if (item) handleCardioTabNavigate(item);
+    },
+    [handleCardioTabNavigate]
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = resolveCardioTabFromPath(window.location.pathname);
+      setActiveTab((prev) => {
+        if (prev !== next) {
+          setSlideDir(CARDIO_TAB_ORDER[next] >= CARDIO_TAB_ORDER[prev] ? 1 : -1);
+        }
+        return next;
+      });
+      setActiveSection("main");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const [programmes, setProgrammes] = useState<CardioProgramme[]>([]);
   const [programmesLoading, setProgrammesLoading] = useState<boolean>(true);
@@ -360,6 +441,36 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
     );
     return () => unsub();
   }, []);
+
+  // Load GPS route points when viewing the Maps tab
+  useEffect(() => {
+    if (activeTab !== "maps") return;
+    const candidate =
+      (selectedMapActivityId
+        ? activities.find((a) => a.id === selectedMapActivityId)
+        : undefined) ||
+      activities.find((a) => a.routePointCount > 1 || a.routePreview.length >= 2) ||
+      activities[0];
+    if (!candidate) {
+      setLatestRoutePoints([]);
+      return;
+    }
+    let active = true;
+    setMapLoading(true);
+    loadActivityRoutePoints(candidate.id)
+      .then((pts) => {
+        if (active) setLatestRoutePoints(pts || []);
+      })
+      .catch(() => {
+        if (active) setLatestRoutePoints([]);
+      })
+      .finally(() => {
+        if (active) setMapLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, selectedMapActivityId, activities]);
 
   const handleLaunchGuidedIntervals = () => {
     const safeRounds = Math.max(1, Math.min(30, Number(intervalRounds) || 6));
@@ -687,41 +798,88 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
     }
   }, [activeSection, historyFilter]);
 
-  return (
-    <div className="min-h-screen w-full bg-[var(--background)] dark:bg-[#050505] text-[var(--text)] dark:text-white">
-      <div className="max-w-3xl mx-auto px-4 py-4 space-y-4 pb-28">
-        <AppPageHeader
-          title={sectionTitle}
-          onBack={
-            activeSection !== "main"
-              ? () => setActiveSection("main")
-              : undefined
-          }
-          rightSlot={
-            activeSection === "main" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setHistoryFilter("all");
-                  setActiveSection("history");
-                }}
-                aria-label="Open activity history"
-                className="w-10 h-10 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/10 flex items-center justify-center text-[var(--text)] dark:text-white cursor-pointer"
-              >
-                <History className="w-4 h-4 text-[#E10600]" />
-              </button>
-            ) : undefined
-          }
-        />
+  const cardioHeaderTitle = useMemo(() => {
+    if (activeSection !== "main") return sectionTitle;
+    switch (activeTab) {
+      case "maps":
+        return "Maps";
+      case "workout":
+        return "Cardio Workout";
+      case "groups":
+        return "Groups";
+      case "you":
+        return "You";
+      default:
+        return "Cardio";
+    }
+  }, [activeSection, activeTab, sectionTitle]);
 
+  const mapActivities = useMemo(
+    () => activities.filter((a) => a.routePointCount > 1 || a.routePreview.length >= 2),
+    [activities]
+  );
+
+  const mapSelectedActivity = useMemo(
+    () =>
+      (selectedMapActivityId
+        ? activities.find((a) => a.id === selectedMapActivityId)
+        : undefined) || mapActivities[0] || activities[0] || null,
+    [activities, mapActivities, selectedMapActivityId]
+  );
+
+  const hasMapboxKey = Boolean(
+    typeof import.meta !== "undefined" &&
+      String((import.meta as any).env?.VITE_MAPBOX_TOKEN || "").trim()
+  );
+
+  const handleBackToMainSite = () => {
+    if (activeSection !== "main") {
+      setActiveSection("main");
+      return;
+    }
+    if (setView) {
+      setView("home");
+    } else if (typeof window !== "undefined") {
+      window.history.back();
+    }
+  };
+
+  return (
+    <ModuleShell
+      title={cardioHeaderTitle}
+      subtitle="Cardio Center"
+      onBackToMain={handleBackToMainSite}
+      backLabel={activeSection !== "main" ? "Back" : "Back to main site"}
+      navItems={CARDIO_NAV_ITEMS}
+      activeId={activeTab}
+      onNavigate={handleCardioTabNavigate}
+      transitionKey={activeSection !== "main" ? `sec-${activeSection}` : activeTab}
+      direction={slideDir}
+      hideBottomNav={liveTrackerOpen}
+      headerRight={
+        <button
+          type="button"
+          onClick={() => {
+            setYouSubTab("history");
+            setHistoryFilter("all");
+            switchCardioTab("you");
+          }}
+          aria-label="Open activity history"
+          className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center text-white cursor-pointer"
+        >
+          <History className="w-4 h-4" />
+        </button>
+      }
+    >
+      <div className="max-w-3xl mx-auto px-3.5 sm:px-5 py-4 space-y-4 w-full">
         {/* Interrupted Session Recovery Banner */}
         {resumableActiveDraft && !liveTrackerOpen && (
-          <div className="p-3.5 rounded-2xl bg-amber-950/50 border border-amber-400/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3.5 rounded-2xl bg-[var(--warning)]/10 border border-[var(--warning)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-black uppercase text-amber-200">
+              <div className="text-xs font-black uppercase text-[var(--fg)]">
                 Unfinished Live Cardio Recording Found
               </div>
-              <p className="text-xs text-amber-300">
+              <p className="text-xs text-[var(--fg-muted)]">
                 {getActivityConfig(resumableActiveDraft.activityType).label} ·{" "}
                 {resumableActiveDraft.distanceKm.toFixed(2)} km logged.
               </p>
@@ -733,14 +891,14 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                   saveActiveCardioDraft(uid, null);
                   setResumableActiveDraft(null);
                 }}
-                className="min-h-[40px] px-3 rounded-xl bg-white/10 border border-amber-400/40 text-xs font-bold cursor-pointer"
+                className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer"
               >
                 Discard
               </button>
               <button
                 type="button"
                 onClick={handleResumeInterruptedSession}
-                className="min-h-[40px] px-4 rounded-xl bg-[#E10600] text-white text-xs font-black uppercase cursor-pointer"
+                className="min-h-[40px] px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase cursor-pointer"
               >
                 Resume Session
               </button>
@@ -751,13 +909,13 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         {/* Slim 1-Line Offline Queue / Sync Error Banner */}
         {(pendingSyncCount > 0 || syncError) && (
           <div
-            className={`px-4 py-2.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border flex items-center justify-between gap-3 ${
-              syncError ? "border-[#E10600]/50" : "border-sky-500/35"
+            className={`px-4 py-2.5 rounded-2xl bg-[var(--surface)] border flex items-center justify-between gap-3 ${
+              syncError ? "border-[var(--primary)]/50" : "border-[var(--line)]"
             }`}
           >
-            <div className="flex items-center gap-2 text-xs font-bold text-white min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--fg)] min-w-0">
               <CloudOff
-                className={`w-4 h-4 shrink-0 ${syncError ? "text-[#E10600]" : "text-sky-400"}`}
+                className={`w-4 h-4 shrink-0 ${syncError ? "text-[var(--primary)]" : "text-[var(--fg-muted)]"}`}
               />
               <span className="line-clamp-2">
                 {syncError || `${pendingSyncCount} activity record(s) queued offline for Cloud sync.`}
@@ -767,7 +925,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               type="button"
               disabled={syncingNow}
               onClick={() => void handleManualFlushSync()}
-              className="min-h-[34px] px-3 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[34px] px-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncingNow ? "animate-spin" : ""}`} />
               <span>{syncingNow ? "Syncing..." : "Sync Now"}</span>
@@ -776,105 +934,64 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         )}
 
         {bannerNotice && (
-          <div className="p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs font-bold flex items-center gap-2">
+          <div className="p-3.5 rounded-2xl bg-[var(--success)]/15 border border-[var(--success)]/40 text-[var(--success)] text-xs font-bold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{bannerNotice}</span>
           </div>
         )}
 
         {/* =================================================================
-            MAIN CARDIO HOME — 3 ICON TILES (RUN/WALK/RIDE) + SINGLE START
+            TAB 1: HOME — Summary, Privacy Notice & Recent Activities
            ================================================================= */}
-        {activeSection === "main" && (
+        {activeSection === "main" && activeTab === "home" && (
           <div className="space-y-4">
-            {/* Compact Sport Selector Card */}
-            <section className="rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 p-4 space-y-3.5">
-              <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Choose cardio activity">
-                {PRIMARY_SPORT_CARDS.map((card) => {
-                  const Icon = getActivityIcon(card.id);
-                  const sportWeekStats = weeklySummary.byCategory[card.id];
-                  const isSelected = selectedActivityType === card.id;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      onClick={() => setSelectedActivityType(card.id)}
-                      className={`min-h-[96px] p-3 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer active:scale-[0.98] ${
-                        isSelected
-                          ? "bg-[#E10600]/15 border-[#E10600] text-white"
-                          : "bg-[var(--surface-2)] dark:bg-white/[0.04] border-[var(--border)] dark:border-white/10 text-[var(--text-muted)] dark:text-neutral-300 hover:border-white/25"
-                      }`}
-                    >
-                      <span
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
-                          isSelected
-                            ? "bg-[#E10600] border-[#E10600] text-white"
-                            : "bg-[var(--surface-2)] dark:bg-white/[0.06] border-[var(--border)] dark:border-white/10 text-[#E10600]"
-                        }`}
-                      >
-                        <Icon className="w-5 h-5" />
-                      </span>
-                      <span className="text-sm font-bold leading-tight text-white">
-                        {card.title}
-                      </span>
-                      <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-300 leading-none tabular-nums">
-                        {sportWeekStats ? `${sportWeekStats.distanceKm.toFixed(1)} km` : "0.0 km"}
-                      </span>
-                    </button>
-                  );
-                })}
+            {/* Weekly Overview + Start Workout CTA */}
+            <section className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    Last 7 Days
+                  </p>
+                  <h2 className="text-2xl font-black tracking-tight text-[var(--fg)] tabular-nums mt-0.5">
+                    {weeklySummary.totalDistanceKm.toFixed(1)} km
+                  </h2>
+                  <p className="text-xs text-[var(--fg-muted)] mt-0.5 tabular-nums">
+                    {weeklySummary.sessionsCount} session{weeklySummary.sessionsCount === 1 ? "" : "s"} ·{" "}
+                    {formatDurationClock(weeklySummary.totalMovingSec)} moving
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchCardioTab("workout")}
+                  className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Start</span>
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleStartNewSession(selectedActivityType)}
-                className="w-full min-h-[50px] rounded-full bg-[#E10600] hover:bg-[#B80500] text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-transform active:scale-[0.99] cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-white" />
+              <div className="flex items-start gap-2 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 text-[11px] text-[var(--fg-muted)]">
+                <Lock className="w-3.5 h-3.5 text-[var(--success)] shrink-0 mt-0.5" />
                 <span>
-                  Start{" "}
-                  {PRIMARY_SPORT_CARDS.find((c) => c.id === selectedActivityType)?.title || "Cardio"}
+                  Privacy default: new activities save as <strong className="text-[var(--fg)]">Private</strong>. If shared publicly, the first &amp; last 150m of your GPS route are hidden.
                 </span>
-              </button>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setMoreSportsOpen(true)}
-                  className="flex-1 min-h-[42px] rounded-full border border-[#E10600]/80 text-[#E10600] hover:bg-[#E10600]/10 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer"
-                >
-                  <span>More sports</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHistoryFilter(selectedActivityType);
-                    setActiveSection("history");
-                  }}
-                  aria-label="View selected sport history"
-                  className="min-h-[42px] px-4 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/10 text-xs font-bold text-neutral-200 flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
-                >
-                  <History className="w-3.5 h-3.5" />
-                  <span>Stats</span>
-                </button>
               </div>
             </section>
 
-            {/* Your Activities + View History */}
-            <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
-                  Your Activities
+            {/* Your Activities */}
+            <section className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-black uppercase tracking-tight text-[var(--fg)]">
+                  Recent Activities
                 </h2>
                 <button
                   type="button"
                   onClick={() => {
                     setHistoryFilter("all");
-                    setActiveSection("history");
+                    setYouSubTab("history");
+                    switchCardioTab("you");
                   }}
-                  className="text-xs font-bold text-[#E10600] hover:underline cursor-pointer"
+                  className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer"
                 >
                   View History →
                 </button>
@@ -882,13 +999,13 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
 
               {loadingInitial && activities.length === 0 ? (
                 <div className="py-6 flex justify-center">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#E10600]" />
+                  <Loader2 className="w-6 h-6 animate-spin text-[var(--primary)]" />
                 </div>
               ) : activities.length === 0 ? (
-                <div className="p-5 text-center rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.03] border border-dashed border-[var(--border)] dark:border-white/10 space-y-1.5">
-                  <p className="text-sm font-bold text-[var(--text)] dark:text-white">No cardio sessions recorded yet</p>
-                  <p className="text-xs text-[var(--text-muted)] dark:text-neutral-400">
-                    Tap Start on Run, Walk, Ride, or choose an indoor sport above to log your first session.
+                <div className="p-5 text-center rounded-2xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] space-y-1.5">
+                  <p className="text-sm font-bold text-[var(--fg)]">No cardio sessions recorded yet</p>
+                  <p className="text-xs text-[var(--fg-muted)]">
+                    Open Workout to choose Run, Walk, Ride, or an indoor sport and log your first session.
                   </p>
                 </div>
               ) : (
@@ -900,7 +1017,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                       <div
                         key={act.id}
                         onClick={() => setDetailActivity(act)}
-                        className="p-3.5 rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/70 flex items-center justify-between gap-3 cursor-pointer transition"
+                        className="p-3.5 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] hover:border-[var(--primary)]/70 flex items-center justify-between gap-3 cursor-pointer transition"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -910,8 +1027,8 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                             <Icon className="w-5 h-5" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-sm font-black truncate text-white">{act.title}</div>
-                            <div className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400 truncate">
+                            <div className="text-sm font-bold truncate text-[var(--fg)]">{act.title}</div>
+                            <div className="text-[11px] font-mono text-[var(--fg-muted)] truncate tabular-nums">
                               {act.distanceKm.toFixed(2)} km · {formatDurationClock(act.movingTimeSec)} ·{" "}
                               {formatPace(act.avgPaceSecPerKm)} /km
                             </div>
@@ -919,7 +1036,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
+                          <span className="text-[11px] font-mono text-[var(--fg-muted)]">
                             {new Date(act.date).toLocaleDateString(undefined, {
                               month: "short",
                               day: "numeric"
@@ -932,7 +1049,7 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                               void handleOpenShareForRecord(act);
                             }}
                             aria-label="Share activity"
-                            className="w-9 h-9 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/10 flex items-center justify-center text-[var(--text)] dark:text-white hover:text-[#E10600] cursor-pointer"
+                            className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--fg)] hover:text-[var(--primary)] cursor-pointer"
                           >
                             <Share2 className="w-3.5 h-3.5" />
                           </button>
@@ -944,78 +1061,312 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
               )}
             </section>
 
-            {/* Quick Access Training Modules (Preserving Analytics, Goals, Intervals, Programmes, Community) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {/* Quick Access Training Modules */}
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => setActiveSection("analytics")}
-                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                onClick={() => {
+                  setYouSubTab("analytics");
+                  switchCardioTab("you");
+                }}
+                className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)]/60 text-left space-y-1 cursor-pointer"
               >
-                <BarChart3 className="w-4 h-4 text-[#E10600]" />
-                <div className="text-xs font-black uppercase text-white">Analytics</div>
-                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
+                <BarChart3 className="w-4 h-4 text-[var(--primary)]" />
+                <div className="text-xs font-black uppercase text-[var(--fg)]">Analytics</div>
+                <div className="text-[11px] text-[var(--fg-muted)] truncate tabular-nums">
                   {weeklySummary.totalDistanceKm.toFixed(1)} km (7d)
                 </div>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveSection("goals")}
-                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                onClick={() => {
+                  setYouSubTab("goals");
+                  switchCardioTab("you");
+                }}
+                className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)]/60 text-left space-y-1 cursor-pointer"
               >
-                <Trophy className="w-4 h-4 text-[#D4AF37]" />
-                <div className="text-xs font-black uppercase text-white">Goals &amp; PRs</div>
-                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
+                <Trophy className="w-4 h-4 text-[var(--warning)]" />
+                <div className="text-xs font-black uppercase text-[var(--fg)]">Goals &amp; PRs</div>
+                <div className="text-[11px] text-[var(--fg-muted)] truncate">
                   {personalRecords[0]?.valueDisplay || "View records"}
                 </div>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveSection("intervals")}
-                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                onClick={() => {
+                  setWorkoutSubTab("intervals");
+                  switchCardioTab("workout");
+                }}
+                className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)]/60 text-left space-y-1 cursor-pointer"
               >
-                <Timer className="w-4 h-4 text-[#E10600]" />
-                <div className="text-xs font-black uppercase text-white">Intervals</div>
-                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">Guided work/rest</div>
+                <Timer className="w-4 h-4 text-[var(--primary)]" />
+                <div className="text-xs font-black uppercase text-[var(--fg)]">Intervals</div>
+                <div className="text-[11px] text-[var(--fg-muted)] truncate">Guided work/rest</div>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveSection("programmes")}
-                className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left space-y-1 cursor-pointer"
+                onClick={() => {
+                  setWorkoutSubTab("programmes");
+                  switchCardioTab("workout");
+                }}
+                className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)]/60 text-left space-y-1 cursor-pointer"
               >
-                <Zap className="w-4 h-4 text-[#E10600]" />
-                <div className="text-xs font-black uppercase text-white">Programmes</div>
-                <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
+                <Zap className="w-4 h-4 text-[var(--primary)]" />
+                <div className="text-xs font-black uppercase text-[var(--fg)]">Programmes</div>
+                <div className="text-[11px] text-[var(--fg-muted)] truncate">
                   {programmes.length} published
                 </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSection("community")}
-                className="col-span-2 sm:col-span-2 p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600]/60 text-left flex items-center justify-between gap-3 cursor-pointer"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-black uppercase text-white">Community Feed</span>
-                  </div>
-                  <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-0.5">
-                    Public runs, rides, kudos &amp; leaderboards
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[var(--text-muted)] dark:text-neutral-400" />
               </button>
             </div>
           </div>
         )}
 
         {/* =================================================================
+            TAB 2: MAPS — Recorded Route Viewer & Honest Capability Notes
+           ================================================================= */}
+        {activeSection === "main" && activeTab === "maps" && (
+          <div className="space-y-4">
+            <section className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-black uppercase tracking-tight text-[var(--fg)]">
+                    Route Map
+                  </h2>
+                  <p className="text-xs text-[var(--fg-muted)]">
+                    {hasMapboxKey
+                      ? "Mapbox map tiles active"
+                      : "Using free OpenStreetMap tiles (no paid map key configured)"}
+                  </p>
+                </div>
+                {mapActivities.length > 0 && (
+                  <select
+                    value={mapSelectedActivity?.id || ""}
+                    onChange={(e) => setSelectedMapActivityId(e.target.value || null)}
+                    className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] max-w-[200px]"
+                  >
+                    {mapActivities.map((act) => (
+                      <option key={act.id} value={act.id}>
+                        {act.title} ({act.distanceKm.toFixed(1)} km)
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {mapLoading ? (
+                <div className="h-64 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center">
+                  <Loader2 className="w-6 h-6 animate-spin text-[var(--primary)]" />
+                </div>
+              ) : latestRoutePoints.length >= 2 ? (
+                <div className="rounded-2xl overflow-hidden border border-[var(--line)]">
+                  <CardioRouteMap
+                    points={latestRoutePoints}
+                    heightClassName="h-72 sm:h-96"
+                    showControls
+                  />
+                </div>
+              ) : (
+                <div className="p-6 text-center rounded-2xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] space-y-2">
+                  <MapIcon className="w-8 h-8 text-[var(--primary)] mx-auto" />
+                  <p className="text-sm font-bold text-[var(--fg)]">No GPS route recorded yet</p>
+                  <p className="text-xs text-[var(--fg-muted)] max-w-sm mx-auto">
+                    Start an outdoor Run, Walk, or Ride from the Workout tab to record and inspect your route here.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => switchCardioTab("workout")}
+                    className="mt-2 min-h-[42px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Open Workout</span>
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Honest capability checklist */}
+            <section className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-2.5">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                What Requires Extra Setup
+              </h3>
+              <ul className="space-y-1.5 text-xs text-[var(--fg-muted)] list-disc pl-4 leading-relaxed">
+                <li>
+                  <strong className="text-[var(--fg)]">Premium map styles &amp; route planning:</strong> require a paid map provider key (such as Mapbox) configured in server/build environment settings.
+                </li>
+                <li>
+                  <strong className="text-[var(--fg)]">Lock-screen / background GPS tracking:</strong> works best in the native mobile app rather than a mobile browser tab.
+                </li>
+                <li>
+                  <strong className="text-[var(--fg)]">Curated city routes &amp; cardio programmes:</strong> appear once published by the admin team.
+                </li>
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 3: WORKOUT — Vertical Run/Walk/Ride/More Sports + Intervals/Programmes
+           ================================================================= */}
+        {activeSection === "main" && activeTab === "workout" && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+              {(
+                [
+                  { id: "sports", label: "Sports" },
+                  { id: "intervals", label: "Intervals" },
+                  { id: "programmes", label: "Programmes" }
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setWorkoutSubTab(t.id)}
+                  className={`min-h-[38px] rounded-xl text-xs font-bold transition cursor-pointer ${
+                    workoutSubTab === t.id
+                      ? "bg-[var(--primary)] text-white"
+                      : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {workoutSubTab === "sports" && (
+              <section className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-3">
+                <div className="space-y-2" role="radiogroup" aria-label="Choose cardio activity">
+                  {PRIMARY_SPORT_CARDS.map((card) => {
+                    const Icon = getActivityIcon(card.id);
+                    const sportWeekStats = weeklySummary.byCategory[card.id];
+                    const isSelected = selectedActivityType === card.id;
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => setSelectedActivityType(card.id)}
+                        className={`w-full min-h-[68px] px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 text-left transition cursor-pointer active:scale-[0.99] ${
+                          isSelected
+                            ? "bg-[var(--primary)]/10 border-[var(--primary)]"
+                            : "bg-[var(--surface-2)] border-[var(--line)] hover:border-[var(--primary)]/40"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center border shrink-0 ${
+                              isSelected
+                                ? "bg-[var(--primary)] border-[var(--primary)] text-white"
+                                : "bg-[var(--surface)] border-[var(--line)] text-[var(--primary)]"
+                            }`}
+                          >
+                            <Icon className="w-5 h-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-sm font-black text-[var(--fg)] leading-tight">
+                              {card.title}
+                            </div>
+                            <div className="text-[11px] text-[var(--fg-muted)] truncate mt-0.5">
+                              {card.subtitle}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-xs font-mono font-bold text-[var(--fg-muted)] tabular-nums shrink-0">
+                          {sportWeekStats ? `${sportWeekStats.distanceKm.toFixed(1)} km` : "0.0 km"}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setMoreSportsOpen(true)}
+                    className="w-full min-h-[54px] px-4 py-3 rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--primary)]/50 flex items-center justify-between gap-3 text-left transition cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                        <Plus className="w-5 h-5" />
+                      </span>
+                      <div>
+                        <div className="text-sm font-bold text-[var(--fg)] leading-tight">
+                          More Sports
+                        </div>
+                        <div className="text-[11px] text-[var(--fg-muted)]">
+                          Hiking, Trail Run, Indoor Run, Cycling, Jump Rope &amp; more
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleStartNewSession(selectedActivityType)}
+                  className="w-full min-h-[50px] rounded-full bg-[var(--primary)] hover:opacity-90 text-white font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-transform active:scale-[0.99] cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-white" />
+                  <span>
+                    Start{" "}
+                    {PRIMARY_SPORT_CARDS.find((c) => c.id === selectedActivityType)?.title || "Cardio"}
+                  </span>
+                </button>
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 4: GROUPS — Public Community Feed & Honest Empty Notes
+           ================================================================= */}
+        {activeSection === "main" && activeTab === "groups" && (
+          <div className="space-y-4">
+            <CardioCommunityFeed
+              uid={user?.uid}
+              userDisplayName={displayName}
+              userUsername={user?.username}
+              userPhotoUrl={user?.photoURL}
+              onInspectActivity={(act) => setDetailActivity(act)}
+            />
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 5: YOU — Analytics, Goals & PRs, Activity History
+           ================================================================= */}
+        {activeSection === "main" && activeTab === "you" && (
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+            {(
+              [
+                { id: "analytics", label: "Analytics" },
+                { id: "goals", label: "Goals & PRs" },
+                { id: "history", label: "History" }
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setYouSubTab(t.id)}
+                className={`min-h-[38px] rounded-xl text-xs font-bold transition cursor-pointer ${
+                  youSubTab === t.id
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* =================================================================
             SUBVIEW: GUIDED CARDIO INTERVALS BUILDER
            ================================================================= */}
-        {activeSection === "intervals" && (
+        {(activeSection === "intervals" ||
+          (activeSection === "main" && activeTab === "workout" && workoutSubTab === "intervals")) && (
           <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-5">
             <div className="space-y-1">
               <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#E10600] flex items-center gap-1.5">
@@ -1123,7 +1474,8 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         {/* =================================================================
             SUBVIEW: STRUCTURED CARDIO PROGRAMMES
            ================================================================= */}
-        {activeSection === "programmes" && (
+        {(activeSection === "programmes" ||
+          (activeSection === "main" && activeTab === "workout" && workoutSubTab === "programmes")) && (
           <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-4">
             <div className="space-y-1">
               <h2 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
@@ -1216,7 +1568,8 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         {/* =================================================================
             SUBVIEW: PAGINATED CARDIO HISTORY
            ================================================================= */}
-        {activeSection === "history" && (
+        {(activeSection === "history" ||
+          (activeSection === "main" && activeTab === "you" && youSubTab === "history")) && (
           <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-base font-black uppercase tracking-tight">
@@ -1319,7 +1672,8 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         {/* =================================================================
             SUBVIEW: PERFORMANCE ANALYTICS & PACE ZONES
            ================================================================= */}
-        {activeSection === "analytics" && (
+        {(activeSection === "analytics" ||
+          (activeSection === "main" && activeTab === "you" && youSubTab === "analytics")) && (
           <CardioDashboardCharts
             uid={uid}
             activities={activities}
@@ -1335,7 +1689,8 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
         {/* =================================================================
             SUBVIEW: PERSONAL RECORDS & CARDIO GOALS
            ================================================================= */}
-        {activeSection === "goals" && (
+        {(activeSection === "goals" ||
+          (activeSection === "main" && activeTab === "you" && youSubTab === "goals")) && (
           <div className="space-y-5">
             <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-5 space-y-4">
               <h2 className="text-base font-black uppercase tracking-tight flex items-center gap-2">
@@ -1568,8 +1923,8 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="text-left">
-                        <div className="text-sm font-bold text-white">{item.title}</div>
-                        <div className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400">{item.tag}</div>
+                        <div className="text-sm font-bold text-[var(--fg)]">{item.title}</div>
+                        <div className="text-[11px] text-[var(--fg-muted)]">{item.tag}</div>
                       </div>
                     </div>
                     <span className="px-3.5 py-1.5 rounded-full bg-[#E10600] text-white text-[11px] font-black uppercase">
@@ -1816,6 +2171,6 @@ export default function CardioView({ setView: _setView }: CardioViewProps) {
           onClose={() => setSharePayload(null)}
         />
       )}
-    </div>
+    </ModuleShell>
   );
 }

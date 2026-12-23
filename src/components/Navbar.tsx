@@ -425,17 +425,17 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-30 flex items-center w-full max-w-full transition-colors ${
+        className={`fixed top-0 left-0 right-0 z-30 flex flex-col justify-end w-full max-w-full transition-colors ${
           isPublicWelcomeHeader
             ? "bg-transparent border-b border-transparent text-white"
             : "bg-[var(--header)] border-b border-black/15 shadow-[0_2px_12px_rgba(0,0,0,0.16)] text-white"
         }`}
         style={{
-          paddingTop: "env(safe-area-inset-top, 0px)",
-          height: "calc(var(--header-h, 3.75rem) + env(safe-area-inset-top, 0px))"
+          paddingTop: "var(--safe-top, env(safe-area-inset-top, 0px))",
+          height: "calc(var(--header-h, 3.75rem) + var(--safe-top, env(safe-area-inset-top, 0px)))"
         }}
       >
-        <div className="max-w-[1400px] mx-auto w-full px-2.5 sm:px-6 flex items-center justify-between h-[var(--header-h,3.75rem)] gap-1.5 min-w-0">
+        <div className="max-w-[1400px] mx-auto w-full px-2.5 sm:px-6 flex items-center justify-between h-[var(--header-h,3.75rem)] gap-1.5 min-w-0 shrink-0">
           {/* Far Left: Back Button + Gold AF Logo Mark */}
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
             {!isPublicWelcomeHeader && (

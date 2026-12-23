@@ -10,6 +10,12 @@ import {
   NOTIFICATION_CLICK_NAV_EVENT,
   syncNativeNotificationPermission
 } from "../utils/pushNotificationService";
+import {
+  DARK_THEME_COLOR,
+  LIGHT_THEME_COLOR,
+  getStoredThemePreference,
+  resolveTheme
+} from "../utils/themeManager";
 
 let bridgeInitialized = false;
 
@@ -24,11 +30,15 @@ export async function initializeNativeBridge(): Promise<void> {
 
   const platform = getNativePlatform();
 
-  // 1. Align native status bar with ALEXFITNESSHUB light header branding (#FFFFFF background, dark icons)
+  // 1. Align native status bar with active ALEXFITNESSHUB theme header color
   try {
-    await StatusBar.setStyle({ style: Style.Light });
+    const resolvedTheme = resolveTheme(getStoredThemePreference());
+    const statusColor = resolvedTheme === "dark" ? DARK_THEME_COLOR : LIGHT_THEME_COLOR;
+    await StatusBar.setStyle({
+      style: resolvedTheme === "dark" ? Style.Dark : Style.Light
+    });
     if (platform === "android") {
-      await StatusBar.setBackgroundColor({ color: "#FFFFFF" });
+      await StatusBar.setBackgroundColor({ color: statusColor });
     }
   } catch {
     // Ignore on unsupported runtimes

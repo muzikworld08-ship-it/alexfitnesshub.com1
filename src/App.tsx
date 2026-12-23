@@ -14,7 +14,13 @@ import GlobalSkeletonLoader, { DashboardSkeleton, CardGridSkeleton, ListSkeleton
 import { preloadCriticalFitnessAssets } from "./utils/imageCache";
 import { WorkoutTimerProvider, useWorkoutTimer } from "./context/WorkoutTimerContext";
 import { StoreProvider, useStore } from "./context/StoreContext";
-import { PATH_TO_VIEW_MAP, VIEW_TO_PATH_MAP, resolveViewFromPath } from "./constants/routes";
+import {
+  PATH_TO_VIEW_MAP,
+  VIEW_TO_PATH_MAP,
+  isModuleShellView,
+  isModuleSubRoutePath,
+  resolveViewFromPath
+} from "./constants/routes";
 import SocialLinksBar from "./components/SocialLinksBar";
 import { BRAND_CONTACTS } from "./constants/socialLinks";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
@@ -92,7 +98,7 @@ const SettingsView = lazyWithRetry(() => import("./components/SettingsView"), "S
 const ProfileView = lazyWithRetry(() => import("./components/ProfileView"), "ProfileView");
 const CardioView = lazyWithRetry(() => import("./components/CardioView"), "CardioView");
 const StrengthCenterView = lazyWithRetry(() => import("./components/strength/StrengthCenterView"), "StrengthCenterView");
-const ChallengesHubView = lazyWithRetry(() => import("./components/ChallengesHubView"), "ChallengesHubView");
+const WorkoutsModuleView = lazyWithRetry(() => import("./components/WorkoutsModuleView"), "WorkoutsModuleView");
 const CustomProgramDetailView = lazyWithRetry(() => import("./components/CustomProgramDetailView"), "CustomProgramDetailView");
 const HybridWarrior180View = lazyWithRetry(() => import("./components/HybridWarrior180View"), "HybridWarrior180View");
 
@@ -402,11 +408,15 @@ function FitnessAppContent() {
       return;
     }
 
-    const targetPath = VIEW_TO_PATH_MAP[currentView] || "/";
+    const canonicalPath = VIEW_TO_PATH_MAP[currentView] || "/";
+    const currentPath = window.location.pathname;
+    const preserveModulePath =
+      isModuleSubRoutePath(currentPath) && resolveViewFromPath(currentPath) === currentView;
+    const targetPath = preserveModulePath ? currentPath : canonicalPath;
     const replaceMeta = consumeNextNavigationReplace();
 
     const currentUrlSuffix =
-      window.location.pathname === targetPath
+      currentPath === targetPath
         ? window.location.search + window.location.hash
         : "";
 
@@ -551,11 +561,14 @@ function FitnessAppContent() {
     const handlePopState = (event: PopStateEvent) => {
       // If an overlay is open during browser/swipe back, close it first and stay on current view
       if (dismissTopOverlay()) {
-        const targetPath = VIEW_TO_PATH_MAP[currentView] || "/";
+        const currentPath = window.location.pathname;
+        const preserveModulePath =
+          isModuleSubRoutePath(currentPath) && resolveViewFromPath(currentPath) === currentView;
+        const targetPath = preserveModulePath ? currentPath : VIEW_TO_PATH_MAP[currentView] || "/";
         window.history.pushState(
           { view: currentView, afhIndex: historyIndexRef.current },
           "",
-          targetPath
+          targetPath + (preserveModulePath ? window.location.search + window.location.hash : "")
         );
         return;
       }
@@ -694,7 +707,11 @@ function FitnessAppContent() {
   const handleSetView = React.useCallback((targetView: string) => {
     let resolvedView = targetView;
     if (targetView.startsWith("/")) {
-      resolvedView = PATH_TO_VIEW_MAP[targetView] || targetView.replace(/^\/premium\//, "").replace(/^\//, "");
+      if (isModuleSubRoutePath(targetView)) {
+        resolvedView = resolveViewFromPath(targetView.split("?")[0].split("#")[0]);
+      } else {
+        resolvedView = PATH_TO_VIEW_MAP[targetView] || targetView.replace(/^\/premium\//, "").replace(/^\//, "");
+      }
     }
 
     if (resolvedView === "pricing") {
@@ -872,11 +889,13 @@ function FitnessAppContent() {
 
   const isAuthFullView = ["login", "signin", "signup", "register", "auth"].includes(currentView);
   const isGuestWelcomeView = !user && currentView === "home";
+  const usesModuleShell = isModuleShellView(currentView);
   const hideBottomClearance =
     currentView === "admin" ||
     currentView === "onboarding" ||
     isAuthFullView ||
-    isGuestWelcomeView;
+    isGuestWelcomeView ||
+    usesModuleShell;
 
   return (
     <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#050505] text-[#171717] dark:text-white transition-colors duration-200">
@@ -896,7 +915,7 @@ function FitnessAppContent() {
           aria-hidden="true"
           className="md:hidden fixed left-1/2 -translate-x-1/2 z-50 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#101014] border border-[#E5E5E5] dark:border-white/10 shadow-lg text-xs font-bold text-[#171717] dark:text-white"
           style={{
-            top: `calc(var(--afh-header-h, 3.75rem) + env(safe-area-inset-top, 0px) + ${Math.round(Math.min(24, pullDistance * 0.35))}px)`,
+            top: `calc(var(--afh-header-h, 3.75rem) + var(--safe-top, env(safe-area-inset-top, 0px)) + ${Math.round(Math.min(24, pullDistance * 0.35))}px)`,
           }}
         >
           <RefreshCw className={`w-3.5 h-3.5 text-[#E53935] ${isRefreshing ? "animate-spin" : ""}`} />
@@ -904,8 +923,8 @@ function FitnessAppContent() {
         </div>
       )}
       
-      {/* Dynamic Header Navbar navigation (omitted on admin, full-screen auth views, and Get Started screen) */}
-      {currentView !== "admin" && !isAuthFullView && !isGuestWelcomeView && (
+      {/* Dynamic Header Navbar navigation (omitted on admin, full-screen auth views, Get Started screen, and ModuleShell views) */}
+      {currentView !== "admin" && !isAuthFullView && !isGuestWelcomeView && !usesModuleShell && (
         <Navbar 
           currentView={currentView} 
           setView={handleSetView} 
@@ -918,12 +937,13 @@ function FitnessAppContent() {
       <main
         className="min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-clip relative"
         style={{
-          paddingTop: currentView === "admin" || isAuthFullView || isGuestWelcomeView
-            ? "0px"
-            : "calc(var(--afh-header-h, 3.75rem) + env(safe-area-inset-top, 0px))",
+          paddingTop:
+            currentView === "admin" || isAuthFullView || isGuestWelcomeView || usesModuleShell
+              ? "0px"
+              : "calc(var(--afh-header-h, 3.75rem) + var(--safe-top, env(safe-area-inset-top, 0px)))",
           paddingBottom: hideBottomClearance
             ? "0px"
-            : "calc(var(--afh-bottom-clearance, 5.75rem) + env(safe-area-inset-bottom, 0px))"
+            : "calc(var(--afh-bottom-clearance, 5.75rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)))"
         }}
       >
         <AnimatePresence custom={navDirection} initial={false} mode="wait">
@@ -987,7 +1007,7 @@ function FitnessAppContent() {
                 <WomenConfidenceProgram />
               )}
               {currentView === "challenges" && (
-                <ChallengesHubView setView={handleSetView} />
+                <WorkoutsModuleView setView={handleSetView} />
               )}
               {currentView === "custom-program" && (
                 <CustomProgramDetailView setView={handleSetView} />

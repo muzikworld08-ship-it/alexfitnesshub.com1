@@ -67,7 +67,11 @@ const CATEGORY_LABELS: Record<StrengthCategory, string> = {
   conditioning: "Conditioning",
 };
 
-export default function StrengthCenterView() {
+export default function StrengthCenterView({
+  embedded = false
+}: {
+  embedded?: boolean;
+} = {}) {
   const { user, updateProfileDetails } = useApp();
   const [tab, setTab] = useState<StrengthTab>("overview");
   const [exercises, setExercises] = useState<StrengthExercise[]>([]);
@@ -294,8 +298,8 @@ export default function StrengthCenterView() {
   };
 
   return (
-    <div className="min-h-screen w-full max-w-4xl mx-auto px-4 pt-4 pb-24 space-y-4 text-[var(--fg)]">
-      <AppPageHeader title="Strength Rankings" />
+    <div className={`${embedded ? "w-full max-w-3xl mx-auto px-4 pt-3 pb-6" : "min-h-screen w-full max-w-4xl mx-auto px-4 pt-4 pb-24"} space-y-4 text-[var(--fg)]`}>
+      {!embedded && <AppPageHeader title="Strength Rankings" />}
 
       {/* Navigation Strip */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">

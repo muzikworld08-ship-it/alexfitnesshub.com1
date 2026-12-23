@@ -11,6 +11,7 @@ import {
   User as UserIcon,
   Utensils
 } from "lucide-react";
+import { isModuleShellView } from "../constants/routes";
 import { useAuthUser } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
 import { safeScrollToTop } from "../utils/iosCompat";
@@ -151,6 +152,7 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
   const isGuestWelcome = !user && currentView === "home";
   const isHidden =
     HIDDEN_VIEWS.has(currentView) ||
+    isModuleShellView(currentView) ||
     isGuestWelcome ||
     isWorkoutActive ||
     isCameraOpen;
@@ -189,7 +191,7 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
       <nav
         aria-label="Public Bottom Navigation"
         className="fixed inset-x-0 bottom-0 z-30 bg-[var(--nav)] border-t border-[var(--line)] shadow-[0_-4px_18px_rgba(0,0,0,0.08)]"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        style={{ paddingBottom: "var(--safe-bottom, env(safe-area-inset-bottom, 0px))" }}
       >
         <div className="max-w-lg mx-auto h-[var(--nav-h,60px)] px-1 grid grid-cols-5 items-center">
           {publicTabs.map((tab) => {
@@ -278,7 +280,7 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
       aria-label="Primary Bottom Navigation"
       className="fixed inset-x-0 bottom-0 z-30 bg-[var(--nav)] border-t border-[var(--line)] shadow-[0_-4px_18px_rgba(0,0,0,0.08)]"
       style={{
-        paddingBottom: "env(safe-area-inset-bottom, 0px)"
+        paddingBottom: "var(--safe-bottom, env(safe-area-inset-bottom, 0px))"
       }}
     >
       <div className="max-w-lg mx-auto h-[var(--nav-h,60px)] px-0.5 grid grid-cols-6 items-center">

@@ -12,8 +12,20 @@ import { hasPaidAccess, isFreeProgramId, redirectToUpgradePricing } from "../uti
 import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { triggerAppBack } from "../utils/backNavigation";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
-import { getProgramWaitState, recordDailyWorkoutCompletionAsync } from "../utils/programWaitManager";
+import {
+  PROGRAM_UNLOCKED_EVENT,
+  getProgramWaitState,
+  recordDailyWorkoutCompletionAsync
+} from "../utils/programWaitManager";
 import { getUserTimeZone, msUntilNextMidnight } from "../utils/timezone";
+import { formatProgramStartDate, getProgramDayDateInfo } from "../utils/programDates";
+import {
+  ProgramChecklistPanel,
+  ProgramStatsPanel,
+  ProgramTabBar,
+  ProgramTabPanel,
+  type ProgramTabId
+} from "./ProgramPageTabs";
 import { FREE_FOUNDATION_TRACK_WORKOUTS, type FreeWorkoutTrackKey } from "../constants/programCatalog";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
@@ -37,6 +49,7 @@ export function CustomProgramDetailView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [completingDayId, setCompletingDayId] = useState<string | null>(null);
   const [activeWorkoutSessionId, setActiveWorkoutSessionId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<ProgramTabId>("overview");
   const [scheduleOverrides, setScheduleOverrides] = useState<Record<string, any>>(() =>
     getScheduleOverrides()
   );
@@ -86,27 +99,34 @@ export function CustomProgramDetailView({
   const activeTimeZone = getUserTimeZone(user?.timeZone);
   const [unlockTick, setUnlockTick] = useState(0);
 
-  React.useEffect(() => {
-    const refresh = () => setUnlockTick((t) => t + 1);
-    const ms = msUntilNextMidnight(Date.now(), activeTimeZone);
-    const timer = window.setTimeout(refresh, Math.max(1000, ms + 100));
-    const onVis = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [activeTimeZone, unlockTick]);
-
   const waitState = useMemo(() => {
     if (!programKey) return null;
     void unlockTick;
     return getProgramWaitState(programKey, activeTimeZone);
   }, [programKey, activeTimeZone, unlockTick]);
+
+  const isCoolingDownWait = Boolean(waitState?.isWaiting && waitState.completedDay > 0);
+
+  React.useEffect(() => {
+    const refresh = () => setUnlockTick((t) => t + 1);
+    const ms = msUntilNextMidnight(Date.now(), activeTimeZone);
+    const timer = window.setTimeout(refresh, Math.max(250, ms + 100));
+    const interval = isCoolingDownWait ? window.setInterval(refresh, 1000) : null;
+    const onVis = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const onUnlockedEvent = () => refresh();
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", refresh);
+    window.addEventListener(PROGRAM_UNLOCKED_EVENT, onUnlockedEvent);
+    return () => {
+      window.clearTimeout(timer);
+      if (interval !== null) window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener(PROGRAM_UNLOCKED_EVENT, onUnlockedEvent);
+    };
+  }, [activeTimeZone, isCoolingDownWait]);
 
   const userGenderTrack: "men" | "women" = useMemo(() => {
     const g = String((user as any)?.gender || "").toLowerCase().trim();
@@ -126,11 +146,9 @@ export function CustomProgramDetailView({
     if (!entry) return [];
     const isFreeFoundation = entry.id === "free_foundation_workout" || entry.programId === "free_foundation_workout";
     const overrideEntry = isFreeFoundation
-      ? scheduleOverrides?.[`free_foundation_workout_${userGenderTrack}_${activeFreeEnv}`] ||
-        scheduleOverrides?.[`free_foundation_workout_${userGenderTrack}`] ||
-        scheduleOverrides?.[entry.id] ||
-        scheduleOverrides?.[entry.programId]
-      : scheduleOverrides?.[`${entry.id}_${userGenderTrack}`] ||
+      ? scheduleOverrides?.[`free_foundation_workout_${userGenderTrack}_${activeFreeEnv}`]
+      : scheduleOverrides?.[`${entry.id}_${userGenderTrack}_${activeFreeEnv}`] ||
+        scheduleOverrides?.[`${entry.id}_${userGenderTrack}`] ||
         scheduleOverrides?.[entry.id] ||
         scheduleOverrides?.[entry.programId];
 
@@ -227,6 +245,12 @@ export function CustomProgramDetailView({
       return;
     }
 
+    const isCoolingDownNow = Boolean(waitState?.isWaiting && waitState.completedDay > 0);
+    if (isCoolingDownNow) {
+      setActiveTab("schedule");
+      return;
+    }
+
     const nextSession =
       workoutItems.find((s) => !completedIds.includes(s.id) && s.exercises.length > 0) ||
       workoutItems.find((s) => s.exercises.length > 0);
@@ -236,10 +260,7 @@ export function CustomProgramDetailView({
       return;
     }
 
-    const listEl = document.getElementById("custom-program-schedule");
-    if (listEl) {
-      listEl.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    setActiveTab("schedule");
   };
 
   const handleToggleDayComplete = async (workoutId: string, dayNumber: number, title: string) => {
@@ -388,7 +409,9 @@ export function CustomProgramDetailView({
           completeWorkoutLabel={`Finish Day ${activeSession.dayNumber}`}
           onCompleteWorkout={async () => {
             await handleToggleDayComplete(activeSession.id, activeSession.dayNumber, activeSession.title);
+            setActiveTab("schedule");
             setActiveWorkoutSessionId(null);
+            window.scrollTo({ top: 0, behavior: "auto" });
           }}
           onReturnToSummary={() => {
             setActiveWorkoutSessionId(null);
@@ -399,8 +422,22 @@ export function CustomProgramDetailView({
     );
   }
 
+  const isEnrolled = Boolean(progress?.enrolled);
+  const enrolledAt = progress?.enrolledAt || null;
+  const startDateLabel = isEnrolled ? formatProgramStartDate(enrolledAt, activeTimeZone) : null;
+  const firstUncompleted = workoutItems.find((w) => !completedIds.includes(w.id));
+  const activeDayNumber = firstUncompleted ? firstUncompleted.dayNumber : Number.MAX_SAFE_INTEGER;
+  const isCoolingDown = Boolean(waitState?.isWaiting && waitState.completedDay > 0);
+  const totalSessionsCount = Math.max(workoutItems.length, entry.totalDays || 0);
+  const resolvedProgressPct =
+    typeof progress?.progressPercent === "number"
+      ? progress.progressPercent
+      : workoutItems.length > 0
+      ? Math.round((completedIds.length / workoutItems.length) * 100)
+      : 0;
+
   return (
-    <div className="min-h-screen bg-[var(--background)] dark:bg-[#0A0A0A] text-[var(--text)] dark:text-white px-2 sm:px-6 lg:px-8 py-4 sm:py-8 max-w-5xl mx-auto space-y-5 sm:space-y-6">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--fg)] px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-4xl mx-auto space-y-4">
       <ProgramHeroBanner
         title={entry.title}
         shortDescription={entry.shortDescription || entry.description}
@@ -409,116 +446,156 @@ export function CustomProgramDetailView({
         duration={entry.duration}
         difficulty={entry.difficulty}
         isPremium={!isFreeEntry && entry.isPremium}
-        enrolled={Boolean(progress?.enrolled)}
+        enrolled={isEnrolled}
         currentDay={progress?.currentDay || 1}
-        progressPercent={progress?.progressPercent || 0}
+        progressPercent={resolvedProgressPct}
         onBackToChallenges={handleBackNavigation}
         onPrimaryCta={handlePrimaryCta}
-        primaryCtaLabel={progress?.enrolled && workoutItems.some((s) => s.exercises.length > 0) ? "Start Workout" : undefined}
+        primaryCtaLabel={
+          isEnrolled
+            ? isCoolingDown && waitState
+              ? `Next Workout Unlocks in ${waitState.remainingFormatted}`
+              : workoutItems.some((s) => s.exercises.length > 0)
+              ? "Start Workout"
+              : undefined
+            : undefined
+        }
         ctaLoading={enrolling}
         ctaError={actionError}
       />
 
-      {/* Overview Card */}
-      <section className="rounded-2xl border border-[var(--border)] dark:border-[#242424] bg-[var(--surface)] dark:bg-[#141414] p-5 sm:p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-black uppercase tracking-wider text-[var(--text)] dark:text-white">
-            Program Overview
-          </h2>
-          <span className="text-xs font-semibold text-[var(--text-muted)] dark:text-neutral-400">
-            {entry.category}
-          </span>
-        </div>
-        <p className="text-sm text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
-          {entry.description}
-        </p>
+      {/* 4-Tab Navigation: Overview | Schedule | Stats | Checklist */}
+      <ProgramTabBar activeTab={activeTab} onChange={setActiveTab} />
 
-        {isLocked && (
-          <div className="mt-3 rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <Lock className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
-              <p className="text-xs text-[#222222] dark:text-neutral-200 font-medium">
-                {user
-                  ? "This is a Premium challenge. Upgrade your membership to unlock all daily workouts."
-                  : "Sign in or upgrade to Premium to unlock and track this challenge."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setView(user ? "pricing" : "login")}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider shrink-0"
-            >
-              {user ? "Unlock Premium" : "Sign In"}
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Isolated Program Schedule */}
-      <section id="custom-program-schedule" className="space-y-3">
-        {(entry.id === "free_foundation_workout" || entry.programId === "free_foundation_workout") && (
-          <div className="rounded-2xl border border-[var(--border)] dark:border-[#242424] bg-[var(--surface)] dark:bg-[#141414] p-4 space-y-3">
+      {/* OVERVIEW TAB */}
+      {activeTab === "overview" && (
+        <ProgramTabPanel panelKey="overview">
+          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 space-y-3 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-[var(--fg)] dark:text-white">
-                {userGenderTrack === "women" ? "Women's" : "Men's"} Free Workout Track
-              </span>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300">
-                {userGenderTrack === "women" ? "Women" : "Men"} • {activeFreeEnv === "home" ? "Home" : "Gym"}
+              <h2 className="text-sm font-black uppercase tracking-wider text-[var(--fg)]">
+                Program Overview
+              </h2>
+              <span className="text-xs font-semibold text-[var(--fg-muted)]">
+                {entry.category}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setFreeEnvOverride("home")}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition cursor-pointer ${
-                  activeFreeEnv === "home"
-                    ? "bg-[#E10600] text-white border-[#E10600] shadow-md shadow-[#E10600]/25"
-                    : "bg-[var(--surface-2)] dark:bg-[#1B1B1F] text-[var(--fg-muted)] dark:text-neutral-300 border-[var(--line)] dark:border-white/10"
-                }`}
-              >
-                Home Workout
-              </button>
-              <button
-                type="button"
-                onClick={() => setFreeEnvOverride("gym")}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition cursor-pointer ${
-                  activeFreeEnv === "gym"
-                    ? "bg-[#E10600] text-white border-[#E10600] shadow-md shadow-[#E10600]/25"
-                    : "bg-[var(--surface-2)] dark:bg-[#1B1B1F] text-[var(--fg-muted)] dark:text-neutral-300 border-[var(--line)] dark:border-white/10"
-                }`}
-              >
-                Gym Workout
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white flex items-center gap-2">
-            <Dumbbell className="w-4 h-4 text-[#E10600]" />
-            <span>Training Schedule ({workoutItems.length} Sessions)</span>
-          </h2>
-          <span className="text-xs font-semibold text-[#555555] dark:text-neutral-400">
-            {completedIds.length} Completed
-          </span>
-        </div>
+            <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
+              {entry.description}
+            </p>
 
-        <div className="space-y-2.5">
-          {workoutItems.length === 0 ? (
-            <div className="rounded-2xl border border-[#E5E5E5] dark:border-[#2A2A2A] bg-white dark:bg-[#191919] p-6 sm:p-8 text-center space-y-2">
-              <Dumbbell className="w-8 h-8 text-[#E10600] mx-auto" />
-              <h3 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white">
-                No Workouts Published Yet
-              </h3>
-              <p className="text-xs text-[#666666] dark:text-[#BDBDBD] max-w-md mx-auto">
-                Your coach has not added daily sessions or exercise drills to this challenge slot yet.
-              </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[var(--line)] text-xs">
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Sessions
+                </p>
+                <p className="text-sm font-black text-[var(--fg)] mt-0.5 tabular-nums">
+                  {workoutItems.length > 0 ? workoutItems.length : entry.totalDays || "—"}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Level
+                </p>
+                <p className="text-sm font-black text-[var(--fg)] mt-0.5 truncate">
+                  {entry.difficulty}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 col-span-2 sm:col-span-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Start Date
+                </p>
+                <p className="text-sm font-black text-[var(--fg)] mt-0.5 truncate">
+                  {startDateLabel || "Not started"}
+                </p>
+              </div>
             </div>
-          ) : (() => {
-            const firstUncompleted = workoutItems.find((w) => !completedIds.includes(w.id));
-            const activeDayNumber = firstUncompleted ? firstUncompleted.dayNumber : Number.MAX_SAFE_INTEGER;
-            const isCoolingDown = Boolean(waitState?.isWaiting && waitState.completedDay > 0);
-            return (
-              <>
+
+            {isLocked && (
+              <div className="mt-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <Lock className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
+                  <p className="text-xs text-[var(--fg)] font-medium">
+                    {user
+                      ? "This is a Premium challenge. Upgrade your membership to unlock all daily workouts."
+                      : "Sign in or upgrade to Premium to unlock and track this challenge."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setView(user ? "pricing" : "login")}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider shrink-0 cursor-pointer"
+                >
+                  {user ? "Unlock Premium" : "Sign In"}
+                </button>
+              </div>
+            )}
+          </section>
+
+          {(entry.id === "free_foundation_workout" || entry.programId === "free_foundation_workout") && (
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                  {userGenderTrack === "women" ? "Women's" : "Men's"} Free Workout Track
+                </span>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--success)]/15 border border-[var(--success)]/35 text-[var(--success)]">
+                  {userGenderTrack === "women" ? "Women" : "Men"} • {activeFreeEnv === "home" ? "Home" : "Gym"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setFreeEnvOverride("home")}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition cursor-pointer ${
+                    activeFreeEnv === "home"
+                      ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                      : "bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)]"
+                  }`}
+                >
+                  Home Workout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFreeEnvOverride("gym")}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition cursor-pointer ${
+                    activeFreeEnv === "gym"
+                      ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                      : "bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)]"
+                  }`}
+                >
+                  Gym Workout
+                </button>
+              </div>
+            </div>
+          )}
+        </ProgramTabPanel>
+      )}
+
+      {/* SCHEDULE TAB */}
+      {activeTab === "schedule" && (
+        <ProgramTabPanel panelKey="schedule">
+          <section id="custom-program-schedule" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-[var(--fg)] flex items-center gap-2">
+                <Dumbbell className="w-4 h-4 text-[var(--primary)]" />
+                <span>Schedule ({workoutItems.length} Sessions)</span>
+              </h2>
+              <span className="text-xs font-semibold text-[var(--fg-muted)] tabular-nums">
+                {completedIds.length} Completed
+              </span>
+            </div>
+
+            {workoutItems.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8 text-center space-y-2">
+                <Dumbbell className="w-8 h-8 text-[var(--primary)] mx-auto" />
+                <h3 className="text-sm font-black uppercase tracking-wider text-[var(--fg)]">
+                  No Workouts Published Yet
+                </h3>
+                <p className="text-xs text-[var(--fg-muted)] max-w-md mx-auto">
+                  Your coach has not added daily sessions or exercise drills to this challenge slot yet.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
                 {isCoolingDown && waitState && (
                   <ProgramCooldownWaitingScreen
                     programId={programKey}
@@ -528,25 +605,41 @@ export function CustomProgramDetailView({
                     onUnlocked={() => setUnlockTick((t) => t + 1)}
                   />
                 )}
+
                 {workoutItems.map((session) => {
                   const isDone = completedIds.includes(session.id);
                   const isFutureLocked =
                     session.dayNumber > activeDayNumber ||
                     (isCoolingDown && session.dayNumber >= activeDayNumber && !isDone);
                   const isSaving = completingDayId === session.id;
+                  const dateInfo = isEnrolled
+                    ? getProgramDayDateInfo(enrolledAt, session.dayNumber, activeTimeZone)
+                    : null;
 
+                  // Hide next-day workout details while locked / cooling down
                   if (isFutureLocked) {
                     return (
                       <div
                         key={session.id}
                         aria-disabled="true"
-                        className="rounded-2xl border border-[var(--border)] dark:border-white/10 bg-[var(--surface-2)] dark:bg-[#111116]/70 px-4 py-3.5 flex items-center justify-between gap-3 opacity-75 select-none"
+                        className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)]/70 px-4 py-3.5 flex items-center justify-between gap-3 select-none"
                       >
-                        <div className="flex items-center gap-2.5 text-sm font-bold text-[var(--text-muted)] dark:text-[#A3A3A3]">
+                        <div className="flex items-center gap-2.5 text-sm font-bold text-[var(--fg-muted)] min-w-0">
                           <Lock className="w-4 h-4 shrink-0" />
-                          <span>Day {session.dayNumber}</span>
+                          <div className="min-w-0">
+                            <p className="truncate">Day {session.dayNumber}</p>
+                            {dateInfo && (
+                              <p className="text-[11px] font-medium text-[var(--fg-subtle)]">
+                                {dateInfo.fullLabel}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <span className="text-[11px] font-semibold text-[#737373]">Locked</span>
+                        <span className="text-[11px] font-semibold text-[var(--fg-muted)] shrink-0">
+                          {isCoolingDown && session.dayNumber === activeDayNumber
+                            ? "Unlocks at 00:00"
+                            : "Locked"}
+                        </span>
                       </div>
                     );
                   }
@@ -554,139 +647,195 @@ export function CustomProgramDetailView({
                   return (
                     <div
                       key={session.id}
-                      className="rounded-2xl border border-black/10 dark:border-[#242424] bg-white dark:bg-[#141414] p-4 flex flex-col gap-3"
+                      className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 flex flex-col gap-3 shadow-xs"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1 min-w-0">
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#E10600]">
-                            Day {session.dayNumber} · {session.focus} · {session.duration}
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--primary)]">
+                            Day {session.dayNumber}
+                            {dateInfo ? ` · ${dateInfo.fullLabel}` : ""}
+                            {dateInfo?.isToday ? " (Today)" : ""}
+                            {` · ${session.focus} · ${session.duration}`}
                           </div>
-                          <h3 className="text-sm sm:text-base font-bold text-[#171717] dark:text-white">
+                          <h3 className="text-sm sm:text-base font-bold text-[var(--fg)]">
                             {session.title}
                           </h3>
                           {session.notes && (
-                            <p className="text-xs text-[#555555] dark:text-neutral-400 line-clamp-2">
+                            <p className="text-xs text-[var(--fg-muted)] line-clamp-2">
                               {session.notes}
                             </p>
                           )}
                           {session.cardio?.enabled === true && (
-                            <p className="text-[11px] font-bold text-[#E10600]">
+                            <p className="text-[11px] font-bold text-[var(--primary)]">
                               Cardio assigned: {session.cardio.sport.toUpperCase()} · {session.cardio.targetMinutes} min
                               {session.cardio.targetDistanceKm ? ` · ${session.cardio.targetDistanceKm} km` : ""}
                             </p>
                           )}
                         </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {!isLocked && Array.isArray(session.exercises) && session.exercises.length > 0 && (
-                        <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveWorkoutSessionId(session.id);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
-                          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                          <span>Start Workout</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            startGuidedWorkout({
-                              title: session.title,
-                              category: entry.category || "home_workout",
-                              programId: entry.id,
-                              dayNumber: session.dayNumber,
-                              exercises: session.exercises.map((ex: any, idx: number) => ({
-                                id: ex.id || `${session.id}_ex_${idx}`,
-                                name: String(ex.name || ex.exerciseName || `Exercise ${idx + 1}`),
-                                sets: Number(ex.sets) || 3,
-                                reps: ex.reps,
-                                restSeconds:
-                                  typeof ex.restSeconds === "number" ? ex.restSeconds : undefined,
-                                restTime: ex.restTime || ex.rest,
-                                gifUrl: ex.gifUrl || ex.mediaUrl,
-                                mediaUrl: ex.mediaUrl || ex.gifUrl,
-                              })),
-                            })
-                          }
-                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#151515] dark:bg-[#222222] border border-[#E10600]/50 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Play className="w-3.5 h-3.5 text-[#E10600] fill-current" />
-                          <span>Timer</span>
-                        </button>
-                        </>
-                      )}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {!isLocked && Array.isArray(session.exercises) && session.exercises.length > 0 && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveWorkoutSessionId(session.id);
+                                  window.scrollTo({ top: 0, behavior: "smooth" });
+                                }}
+                                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                                <span>Start Workout</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  startGuidedWorkout({
+                                    title: session.title,
+                                    category: entry.category || "home_workout",
+                                    programId: entry.id,
+                                    dayNumber: session.dayNumber,
+                                    exercises: session.exercises.map((ex: any, idx: number) => ({
+                                      id: ex.id || `${session.id}_ex_${idx}`,
+                                      name: String(ex.name || ex.exerciseName || `Exercise ${idx + 1}`),
+                                      sets: Number(ex.sets) || 3,
+                                      reps: ex.reps,
+                                      restSeconds:
+                                        typeof ex.restSeconds === "number" ? ex.restSeconds : undefined,
+                                      restTime: ex.restTime || ex.rest,
+                                      gifUrl: ex.gifUrl || ex.mediaUrl,
+                                      mediaUrl: ex.mediaUrl || ex.gifUrl,
+                                    })),
+                                  })
+                                }
+                                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Play className="w-3.5 h-3.5 text-[var(--primary)] fill-current" />
+                                <span>Timer</span>
+                              </button>
+                            </>
+                          )}
 
-                      <button
-                        type="button"
-                        disabled={isSaving}
-                        onClick={() => handleToggleDayComplete(session.id, session.dayNumber, session.title)}
-                        className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
-                          isDone
-                            ? "bg-emerald-600/15 text-emerald-500 border border-emerald-500/35"
-                            : isLocked
-                            ? "bg-neutral-200 dark:bg-[#222222] text-[#333333] dark:text-neutral-300"
-                            : "bg-[#E10600] hover:bg-[#c50500] text-white"
-                        }`}
-                      >
-                        {isDone ? (
-                          <>
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>Completed</span>
-                          </>
-                        ) : isLocked ? (
-                          <>
-                            <Lock className="w-3.5 h-3.5" />
-                            <span>Unlock</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                            <span>{isSaving ? "Saving..." : "Mark Complete"}</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {Array.isArray(session.exercises) && session.exercises.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/5 dark:border-white/5">
-                      {session.exercises.map((ex: any, exIdx: number) => (
-                        <div
-                          key={`${session.id}_ex_${exIdx}`}
-                          className="flex items-center gap-3 p-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#1C1C1C]"
-                        >
-                          <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-black/20">
-                            <UnifiedExerciseMedia
-                              exerciseName={String(ex.name || ex.exerciseName || "Exercise")}
-                              mediaUrl={ex.gifUrl || ex.mediaUrl}
-                              fitContainer
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#171717] dark:text-white truncate">
-                              {ex.name || ex.exerciseName || "Exercise"}
-                            </p>
-                            <p className="text-[11px] text-[#555555] dark:text-neutral-400">
-                              {ex.sets ? `${ex.sets} sets` : "3 sets"} · {ex.reps || "12 reps"}
-                            </p>
-                          </div>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => handleToggleDayComplete(session.id, session.dayNumber, session.title)}
+                            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                              isDone
+                                ? "bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/35"
+                                : isLocked
+                                ? "bg-[var(--surface-2)] text-[var(--fg)] border border-[var(--line)]"
+                                : "bg-[var(--primary)] hover:opacity-90 text-white"
+                            }`}
+                          >
+                            {isDone ? (
+                              <>
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>Completed</span>
+                              </>
+                            ) : isLocked ? (
+                              <>
+                                <Lock className="w-3.5 h-3.5" />
+                                <span>Unlock</span>
+                              </>
+                            ) : (
+                              <>
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                                <span>{isSaving ? "Saving..." : "Mark Complete"}</span>
+                              </>
+                            )}
+                          </button>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      </div>
+
+                      {Array.isArray(session.exercises) && session.exercises.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--line)]">
+                          {session.exercises.map((ex: any, exIdx: number) => (
+                            <div
+                              key={`${session.id}_ex_${exIdx}`}
+                              className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--line)]"
+                            >
+                              <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-[var(--surface)] border border-[var(--line)]">
+                                <UnifiedExerciseMedia
+                                  exerciseName={String(ex.name || ex.exerciseName || "Exercise")}
+                                  mediaUrl={ex.gifUrl || ex.mediaUrl}
+                                  fitContainer
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[var(--fg)] truncate">
+                                  {ex.name || ex.exerciseName || "Exercise"}
+                                </p>
+                                <p className="text-[11px] text-[var(--fg-muted)]">
+                                  {ex.sets ? `${ex.sets} sets` : "3 sets"} · {ex.reps || "12 reps"}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
-              </>
-            );
-          })()}
-        </div>
-      </section>
+              </div>
+            )}
+          </section>
+        </ProgramTabPanel>
+      )}
+
+      {/* STATS TAB */}
+      {activeTab === "stats" && (
+        <ProgramTabPanel panelKey="stats">
+          <ProgramStatsPanel
+            totalSessions={totalSessionsCount}
+            completedCount={completedIds.length}
+            currentDay={progress?.currentDay || 1}
+            progressPercent={resolvedProgressPct}
+            enrolled={isEnrolled}
+            enrolledAt={enrolledAt}
+            timeZone={activeTimeZone}
+            isCoolingDown={isCoolingDown}
+            unlockCountdown={waitState?.remainingFormatted}
+          />
+        </ProgramTabPanel>
+      )}
+
+      {/* CHECKLIST TAB */}
+      {activeTab === "checklist" && (
+        <ProgramTabPanel panelKey="checklist">
+          <ProgramChecklistPanel
+            enrolled={isEnrolled}
+            enrolledAt={enrolledAt}
+            timeZone={activeTimeZone}
+            savingId={completingDayId}
+            items={workoutItems.map((session) => {
+              const isDone = completedIds.includes(session.id);
+              const isFutureLocked =
+                session.dayNumber > activeDayNumber ||
+                (isCoolingDown && session.dayNumber >= activeDayNumber && !isDone);
+              return {
+                id: session.id,
+                dayNumber: session.dayNumber,
+                title: isFutureLocked ? "Locked session" : session.title,
+                completed: isDone,
+                locked: isFutureLocked
+              };
+            })}
+            onSelectDay={(item) => {
+              if (item.locked) return;
+              const match = workoutItems.find((w) => w.id === item.id);
+              if (!match) return;
+              if (!isLocked && match.exercises.length > 0 && !item.completed) {
+                setActiveWorkoutSessionId(match.id);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } else {
+                setActiveTab("schedule");
+              }
+            }}
+          />
+        </ProgramTabPanel>
+      )}
     </div>
   );
 }

@@ -5,7 +5,19 @@ import {
   CORE_PROGRAM_CATALOG_UI,
   normalizeProgramCatalogKey,
   type ProgramCatalogEntry,
+  type ProgramEnvironment,
 } from "../constants/programCatalog";
+
+function parseEnvironment(raw: unknown): ProgramEnvironment | undefined {
+  if (raw === "home" || raw === "gym" || raw === "both") return raw;
+  if (typeof raw === "string") {
+    const clean = raw.trim().toLowerCase();
+    if (clean === "home" || clean === "home workout") return "home";
+    if (clean === "gym" || clean === "gym workout") return "gym";
+    if (clean === "both" || clean === "home & gym") return "both";
+  }
+  return undefined;
+}
 
 const CATALOG_CACHE_TTL_MS = 3 * 60 * 1000;
 let cachedProgramsDocs: Record<string, any> | null = null;
@@ -189,6 +201,10 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             typeof data.category === "string" && data.category.trim()
               ? data.category.trim()
               : existing.category,
+          environment:
+            existing.id === "free_foundation_workout"
+              ? "both"
+              : parseEnvironment(data.environment) || existing.environment,
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
@@ -216,6 +232,10 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           totalDays,
           difficulty: String(data.difficulty || "All Levels"),
           category: String(data.category || "Custom Challenge"),
+          environment:
+            docId === "free_foundation_workout"
+              ? "both"
+              : parseEnvironment(data.environment) || parseEnvironment(data.category),
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
@@ -273,6 +293,10 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             typeof data.category === "string" && data.category.trim()
               ? data.category.trim()
               : existing.category,
+          environment:
+            targetKey === "free_foundation_workout"
+              ? "both"
+              : parseEnvironment(data.environment) || existing.environment,
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
@@ -300,6 +324,10 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           totalDays,
           difficulty: String(data.difficulty || "All Levels"),
           category: String(data.category || "Program"),
+          environment:
+            docId === "free_foundation_workout"
+              ? "both"
+              : parseEnvironment(data.environment) || parseEnvironment(data.category),
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,

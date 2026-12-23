@@ -227,6 +227,32 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
 };
 
 /**
+ * Views rendered inside the standalone full-page ModuleShell frame.
+ * Phase 2 opts in "challenges" (Workouts module); Phase 7 opts in "cardio"; Nutrition opts in during Phase 8.
+ */
+export const MODULE_SHELL_VIEWS = new Set<string>(["challenges", "cardio"]);
+
+export function isModuleShellView(view: string): boolean {
+  return MODULE_SHELL_VIEWS.has(view);
+}
+
+/**
+ * Checks whether a pathname belongs to a module sub-route prefix that should be
+ * preserved in the browser URL instead of flattened back to a top-level view path.
+ */
+export function isModuleSubRoutePath(pathname: string): boolean {
+  const normalized = pathname.length > 1 && pathname.endsWith("/")
+    ? pathname.slice(0, -1)
+    : pathname;
+  return (
+    normalized === "/workouts" ||
+    normalized.startsWith("/workouts/") ||
+    normalized.startsWith("/cardio/") ||
+    normalized.startsWith("/nutrition/")
+  );
+}
+
+/**
  * Deterministic URL Path -> View Resolver
  * Used on initial app mount and browser history events across all devices.
  */
@@ -238,6 +264,17 @@ export function resolveViewFromPath(pathname: string): string {
 
   if (PATH_TO_VIEW_MAP[normalized]) {
     return PATH_TO_VIEW_MAP[normalized];
+  }
+
+  // Nested standalone module routes
+  if (normalized === "/workouts" || normalized.startsWith("/workouts/")) {
+    return "challenges";
+  }
+  if (normalized.startsWith("/cardio/")) {
+    return "cardio";
+  }
+  if (normalized.startsWith("/nutrition/")) {
+    return "nutrition";
   }
 
   // Fallback: Default to "home" view

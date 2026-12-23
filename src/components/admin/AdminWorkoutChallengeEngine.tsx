@@ -616,12 +616,7 @@ export default function AdminWorkoutChallengeEngine() {
     const normBaseProg = normalizeProgramId(selectedProgramId).replace(/_(women|men)(_(home|gym))?$/i, "");
     if (isFreeFoundationSelected) {
       const envKey = `free_foundation_workout_${adminTrack}_${adminEnvironment}`;
-      const genderKey = `free_foundation_workout_${adminTrack}`;
-      const progOverrides =
-        serverOverrides?.[envKey] ||
-        serverOverrides?.[genderKey] ||
-        serverOverrides?.free_foundation_workout ||
-        {};
+      const progOverrides = serverOverrides?.[envKey] || {};
       return resolveProgramDayOverride(progOverrides, effectiveDayNumber);
     }
     const envSpecificKey = isMultiTrackProgram

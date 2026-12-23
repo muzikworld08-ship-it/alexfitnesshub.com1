@@ -122,7 +122,13 @@ function toDateKey(isoOrDate: string | Date): string {
   }
 }
 
-export default function ProgressTrackerView({ setView }: { setView?: (view: string) => void }) {
+export default function ProgressTrackerView({
+  setView,
+  embedded = false
+}: {
+  setView?: (view: string) => void;
+  embedded?: boolean;
+}) {
   const {
     user,
     activityLogs,
@@ -714,54 +720,77 @@ export default function ProgressTrackerView({ setView }: { setView?: (view: stri
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden pb-28 sm:pb-16 bg-[var(--bg)] text-[var(--fg)]">
-      <GymPageBackdrop tone="obsidian" />
+    <div className={`relative w-full overflow-x-hidden ${embedded ? "pb-6" : "min-h-screen pb-28 sm:pb-16"} bg-[var(--bg)] text-[var(--fg)]`}>
+      {!embedded && <GymPageBackdrop tone="obsidian" />}
 
-      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 py-4 space-y-3">
+      <div className={`relative z-10 w-full ${embedded ? "max-w-3xl px-4 py-3" : "max-w-6xl px-4 py-4"} mx-auto space-y-3`}>
         {/* Compact Athlete Progress Title Bar */}
-        <header className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 shadow-xs">
-          <div className="min-w-0">
-            <h1 className="text-[20px] font-black tracking-tight text-[var(--header-color)] leading-tight truncate">
-              Progress Tracker
-            </h1>
-            <p className="text-xs text-[var(--fg-muted)] truncate">
-              Overview, training, cardio, habits &amp; challenge streaks.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setView?.("challenges")}
-              aria-label="Open Challenges Hub"
-              title="Challenges Hub"
-              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <Trophy className="w-4 h-4 text-amber-500" />
-              <span className="hidden sm:inline">Challenges</span>
-            </button>
+        {embedded ? (
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setView?.("cardio")}
               aria-label="Open Cardio Center"
-              title="Cardio Center"
-              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="min-h-[36px] px-3 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
             >
-              <Heart className="w-4 h-4 text-[#E10600]" />
-              <span className="hidden md:inline">Cardio</span>
+              <Heart className="w-3.5 h-3.5 text-[var(--primary)]" />
+              <span>Cardio</span>
             </button>
             <button
               type="button"
               onClick={handleTriggerAudit}
               aria-label="Run 7-Day Audit"
-              title="7-Day Audit"
-              className="afh-btn-red-glow min-h-[40px] px-3 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
+              className="afh-btn-red-glow min-h-[36px] px-3 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5" />
-              <span className="hidden min-[420px]:inline">7-Day Audit</span>
+              <span>7-Day Audit</span>
             </button>
           </div>
-        </header>
+        ) : (
+          <header className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 shadow-xs">
+            <div className="min-w-0">
+              <h1 className="text-[20px] font-black tracking-tight text-[var(--header-color)] leading-tight truncate">
+                Progress Tracker
+              </h1>
+              <p className="text-xs text-[var(--fg-muted)] truncate">
+                Overview, training, cardio, habits &amp; challenge streaks.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setView?.("challenges")}
+                aria-label="Open Challenges Hub"
+                title="Challenges Hub"
+                className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Trophy className="w-4 h-4 text-amber-500" />
+                <span className="hidden sm:inline">Challenges</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setView?.("cardio")}
+                aria-label="Open Cardio Center"
+                title="Cardio Center"
+                className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Heart className="w-4 h-4 text-[#E10600]" />
+                <span className="hidden md:inline">Cardio</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleTriggerAudit}
+                aria-label="Run 7-Day Audit"
+                title="7-Day Audit"
+                className="afh-btn-red-glow min-h-[40px] px-3 text-white rounded-xl text-[11px] font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span className="hidden min-[420px]:inline">7-Day Audit</span>
+              </button>
+            </div>
+          </header>
+        )}
 
         {/* Notices */}
         {auditMsg && (

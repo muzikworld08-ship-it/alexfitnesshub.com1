@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { db, safeFirestoreSetDocWithResult, storage } from "../../lib/firebase";
 import { useProgramCatalog } from "../../hooks/useProgramCatalog";
-import { ProgramCatalogEntry } from "../../constants/programCatalog";
+import { ProgramCatalogEntry, type ProgramEnvironment } from "../../constants/programCatalog";
 import { ProgramThumbnailImage } from "../ProgramThumbnailImage";
 import type { DayCardioAssignment, CardioAssignmentSport } from "../../types/challengeEngine";
 
@@ -50,6 +50,7 @@ interface ProgramFormDraft {
   totalDays: number;
   difficulty: string;
   category: string;
+  environment: ProgramEnvironment;
   isPremium: boolean;
   published: boolean;
   sortOrder: number;
@@ -122,7 +123,20 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
     duration: entry.duration,
     totalDays: entry.totalDays || 30,
     difficulty: entry.difficulty || "All Levels",
-    category: entry.category || "Fitness Program",
+    category: entry.category || "Home Workout",
+    environment:
+      entry.id === "free_foundation_workout"
+        ? "both"
+        : entry.environment === "gym"
+        ? "gym"
+        : entry.environment === "home"
+        ? "home"
+        : `${entry.id} ${entry.title} ${entry.category}`.toLowerCase().includes("gym") &&
+          !`${entry.id} ${entry.title} ${entry.category}`.toLowerCase().includes("home")
+        ? "gym"
+        : `${entry.id}`.includes("immortal") || `${entry.id}`.includes("hybrid")
+        ? "gym"
+        : "home",
     isPremium: Boolean(entry.isPremium),
     published: entry.published !== false,
     sortOrder: typeof entry.sortOrder === "number" ? entry.sortOrder : 10,
@@ -184,7 +198,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       duration: "30 Days",
       totalDays: 30,
       difficulty: "All Levels",
-      category: "Custom Challenge",
+      category: "Home Workout",
+      environment: "home",
       isPremium: false,
       published: !prefillSlot6,
       sortOrder: prefillSlot6 ? 6 : nextDefaultOrder,
@@ -333,6 +348,18 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         ? editingDraft.routeView
         : `custom-program:${cleanId}`;
 
+      const isFreeFoundationEntry = cleanId === "free_foundation_workout";
+      const resolvedEnv: ProgramEnvironment = isFreeFoundationEntry
+        ? "both"
+        : editingDraft.environment === "gym"
+        ? "gym"
+        : "home";
+      const resolvedCategoryLabel = isFreeFoundationEntry
+        ? "Free Foundation"
+        : resolvedEnv === "gym"
+        ? "Gym"
+        : "Home Workout";
+
       const payload: Record<string, any> = {
         id: cleanId,
         programId: cleanId,
@@ -348,7 +375,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         duration: editingDraft.duration.trim() || `${Math.max(1, editingDraft.totalDays || 30)} Days`,
         totalDays: Math.max(1, Number(editingDraft.totalDays) || 30),
         difficulty: editingDraft.difficulty.trim() || "All Levels",
-        category: editingDraft.category.trim() || "Custom Challenge",
+        category: resolvedCategoryLabel,
+        environment: resolvedEnv,
         isPremium: Boolean(editingDraft.isPremium),
         published: Boolean(editingDraft.published),
         sortOrder: Number(editingDraft.sortOrder) || 10,
@@ -406,6 +434,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           totalDays: payload.totalDays,
           difficulty: payload.difficulty,
           category: payload.category,
+          environment: payload.environment,
           isPremium: payload.isPremium,
           published: payload.published,
           sortOrder: payload.sortOrder,
@@ -755,16 +784,41 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
-                Category
+                Challenge Category
               </label>
-              <input
-                type="text"
-                value={editingDraft.category}
-                onChange={(e) =>
-                  setEditingDraft((prev) => (prev ? { ...prev, category: e.target.value } : prev))
-                }
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
-              />
+              {editingDraft.id === "free_foundation_workout" ? (
+                <div className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#EFEFEF] dark:bg-black/60 border border-[#D4D4D4] dark:border-neutral-800 text-xs font-bold text-[#171717] dark:text-white flex items-center justify-between gap-2">
+                  <span>Home Workout &amp; Gym (Both)</span>
+                  <span className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 shrink-0">
+                    Auto-Matched
+                  </span>
+                </div>
+              ) : (
+                <select
+                  value={editingDraft.environment === "gym" ? "gym" : "home"}
+                  onChange={(e) => {
+                    const nextEnv = e.target.value === "gym" ? "gym" : "home";
+                    setEditingDraft((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            environment: nextEnv,
+                            category: nextEnv === "gym" ? "Gym" : "Home Workout",
+                          }
+                        : prev
+                    );
+                  }}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+                >
+                  <option value="home">Home Workout</option>
+                  <option value="gym">Gym</option>
+                </select>
+              )}
+              {editingDraft.id === "free_foundation_workout" && (
+                <p className="text-[11px] text-[#555555] dark:text-neutral-400 mt-1">
+                  Appears in both tabs. Gym members see the Gym Free Foundation workouts; Home members see the Home Workout track.
+                </p>
+              )}
             </div>
 
             {/* Access & Publish Flags */}
@@ -1247,6 +1301,15 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                       <span className="text-[#555555] dark:text-neutral-400">· {entry.difficulty}</span>
                       <span className={entry.isPremium ? "text-[#D4AF37]" : "text-emerald-500"}>
                         · {entry.isPremium ? "Premium" : "Free"}
+                      </span>
+                      <span className="text-[#555555] dark:text-neutral-400">
+                        · {entry.id === "free_foundation_workout" || entry.environment === "both"
+                          ? "Home & Gym"
+                          : entry.environment === "gym"
+                          ? "Gym"
+                          : entry.environment === "home"
+                          ? "Home Workout"
+                          : entry.category}
                       </span>
                       <span className={isPublished ? "text-emerald-500" : "text-amber-500"}>
                         · {isPublished ? "Published" : "Hidden"}
