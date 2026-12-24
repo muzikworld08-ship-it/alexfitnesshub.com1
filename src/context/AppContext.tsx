@@ -5221,11 +5221,13 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       if (existingSnap.exists() && existingSnap.data()?.uid !== authUid) {
         throw new Error(`Username @${rawUsername} is already taken.`);
       }
-      await setDoc(targetRef, {
-        uid: authUid,
-        username: nextLower,
-        createdAt: new Date().toISOString()
-      });
+      if (!existingSnap.exists()) {
+        await setDoc(targetRef, {
+          uid: authUid,
+          username: nextLower,
+          createdAt: new Date().toISOString()
+        });
+      }
       if (prevLower && prevLower !== nextLower) {
         const oldRef = doc(db, "usernames", prevLower);
         const oldSnap = await getDoc(oldRef).catch(() => null);

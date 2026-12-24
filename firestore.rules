@@ -757,6 +757,9 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidUsername(name)
         && request.resource.data.uid == request.auth.uid
         && !exists(/databases/$(database)/documents/usernames/$(name));
+      allow update: if isSignedIn() && isValidUsername(name)
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
 
