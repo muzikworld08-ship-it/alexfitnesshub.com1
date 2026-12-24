@@ -20,6 +20,14 @@ export interface RecipeItem {
   isCustom?: boolean;
   isAdminCatalog?: boolean;
   userId?: string;
+  source?: "builtin" | "custom" | "admin" | "themealdb";
+  externalId?: string;
+  area?: string;
+  mealCategoryLabel?: string;
+  youtubeUrl?: string;
+  sourceUrl?: string;
+  hasNutritionData?: boolean;
+  isSummaryOnly?: boolean;
 }
 
 export const BUILTIN_RECIPES: RecipeItem[] = [

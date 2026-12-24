@@ -38,6 +38,7 @@ import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
+import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
@@ -162,6 +163,8 @@ export default function HomeWorkoutChallengeView() {
     dayNumber: selectedDayNumber,
     track: selectedTrack.toLowerCase()
   });
+  const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
+    useCombinedCardioDone("home_180", selectedDayNumber);
 
   // Drill completed state for workouts in straight line
   const [completedDrills, setCompletedDrills] = useState<Record<string, boolean>>(() => {
@@ -1734,76 +1737,8 @@ export default function HomeWorkoutChallengeView() {
                 </div>
               )}
 
-              {/* Built-in Interval Rest & Work Timer Bar */}
-              {!showFocusedPlayer && (
-              <div className="bg-white dark:bg-[#0B0B0F] text-[#171717] dark:text-white p-4 sm:p-6 rounded-3xl shadow-md dark:shadow-xl flex flex-col md:flex-row items-center justify-between gap-5 sticky top-2 z-20 backdrop-blur-md border border-[#E5E5E5] dark:border-neutral-800">
-                <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-start">
-                  <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase text-[#333333] dark:text-neutral-300">
-                    <Clock className="w-4 h-4 text-[#E53935]" />
-                    <span>Interval Timer</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                      isTimerRunning ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30" : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#555555] dark:text-neutral-400 border border-[#E5E5E5] dark:border-neutral-800"
-                    }`}>
-                      {isTimerRunning ? "Running" : "Ready"}
-                    </span>
-                  </div>
-
-                  <div className="text-4xl sm:text-5xl font-black font-mono tracking-tight text-[#171717] dark:text-white">
-                    {String(Math.floor(timerSeconds / 60)).padStart(2, "0")}:{String(timerSeconds % 60).padStart(2, "0")}
-                  </div>
-                </div>
-
-                {/* Preset Timer Buttons & Controls */}
-                <div className="flex items-center gap-2 flex-wrap justify-center w-full md:w-auto">
-                  <div className="flex items-center gap-1.5 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 p-1 rounded-xl">
-                    {[30, 45, 60, 90].map((sec) => (
-                      <button
-                        key={sec}
-                        type="button"
-                        onClick={() => startTimer(sec)}
-                        className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer ${
-                          timerInitial === sec && isTimerRunning 
-                            ? "bg-[#E53935] text-white shadow-xs" 
-                            : "text-[#333333] dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-800"
-                        }`}
-                      >
-                        {sec}s
-                      </button>
-                    ))}
-                  </div>
-
-                  {isTimerRunning ? (
-                    <button
-                      type="button"
-                      onClick={stopTimer}
-                      className="min-h-[40px] px-4 py-2 bg-[#D4AF37] hover:bg-[#F4D06F] text-black rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-xs"
-                    >
-                      Pause
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => startTimer(timerSeconds || 45)}
-                      className="min-h-[40px] px-4 py-2 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition shadow-xs"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>Start</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={resetTimer}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center p-2 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-[#333333] dark:text-neutral-300 rounded-xl cursor-pointer transition"
-                    title="Reset Timer"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-              )}
-
-              {/* Single-Exercise Workout Player */}
+              {/* Single-Exercise Workout Player (full-screen only when started) */}
+              {showFocusedPlayer ? (
               <div id="home-workout-player-section" className="max-w-6xl mx-auto w-full pt-1 scroll-mt-20">
                 {(() => {
                   const playerExercises = effectiveHomeExercises.map((rawEx: any, exIdx: number) => {
@@ -1836,12 +1771,13 @@ export default function HomeWorkoutChallengeView() {
                       programId="home_180"
                       timerCategory="calisthenics"
                       dayNumber={selectedDayNumber}
-                      onBackToChallenge={showFocusedPlayer ? () => setIsWorkoutExecutionMode(false) : undefined}
+                      onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
                       backToChallengeLabel="Back to Challenge"
                       phaseLabel={`Phase ${currentWorkout.phaseNumber} · ${currentWorkout.phaseName.split(":")[1]?.trim() || currentWorkout.phaseName}`}
                       dayLabel={`Day ${selectedDayNumber} of 180`}
                       workoutFocus={resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.focus}
                       workoutDescription={currentWorkout.motivationalQuote}
+                      nextWorkoutLabel={selectedDayNumber < 180 ? `Day ${selectedDayNumber + 1} of 180` : undefined}
                       estimatedDuration={`~${currentWorkout.estimatedMinutes} min`}
                       activeIndex={activeExerciseIndex}
                       onActiveIndexChange={setActiveExerciseIndex}
@@ -1900,25 +1836,45 @@ export default function HomeWorkoutChallengeView() {
                   );
                 })()}
               </div>
-
-              {/* Dedicated Combined Cardio Protocol Block */}
-              {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                <div className="bg-white dark:bg-[#121216] border border-[#D4AF37]/35 rounded-3xl p-5 sm:p-6 space-y-3 shadow-sm dark:shadow-none">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono font-black uppercase tracking-wider text-[#8A6D12] dark:text-[#D4AF37] flex items-center gap-1.5">
-                      <Footprints className="w-4 h-4 text-[#E53935]" />
-                      Combined Session Cardio Finisher
-                    </span>
-                    <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#F7F7F7] dark:bg-black border border-[#E5E5E5] dark:border-neutral-800 text-[#222222] dark:text-neutral-200">
-                      {resolvedSchedule.cardioPlan.durationMinutes} Mins • {resolvedSchedule.cardioPlan.targetZone}
-                    </span>
+              ) : resolvedSchedule.isCombined ? (
+                <CardioDayCard
+                  programId="home_180"
+                  programName="180 Day Home Workout Challenge"
+                  dayNumber={selectedDayNumber}
+                  totalDays={180}
+                  mode="combined"
+                  cardioDone={combinedCardioDone}
+                  onFinishCardio={markCombinedCardioDone}
+                  onStartWorkout={() => {
+                    setIsWorkoutExecutionMode(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  startWorkoutLabel="Start Workout"
+                />
+              ) : (
+                <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                      Day {selectedDayNumber} of 180
+                    </p>
+                    <h3 className="text-base font-black text-[var(--fg)]">
+                      {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
+                    </h3>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      {effectiveHomeExercises.length} {effectiveHomeExercises.length === 1 ? "exercise" : "exercises"} ready in full-screen workout view.
+                    </p>
                   </div>
-                  <h3 className="text-base sm:text-lg font-black text-[#171717] dark:text-white uppercase">
-                    {resolvedSchedule.cardioPlan.title}
-                  </h3>
-                  <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed">
-                    {resolvedSchedule.cardioPlan.notes}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsWorkoutExecutionMode(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>{state.completedDays.includes(selectedDayNumber) || isDayCompleted ? "Replay Workout" : "Start Workout"}</span>
+                  </button>
                 </div>
               )}
             </div>

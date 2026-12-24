@@ -41,6 +41,7 @@ import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
+import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
@@ -1082,6 +1083,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     dayNumber: activeDisplayDay,
     track: isMultiTrackChallenge ? selectedTrack.toLowerCase() : (normCurrentChallengeKey === "women_confidence" ? "women" : "men")
   });
+  const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
+    useCombinedCardioDone(currentChallengeKey, activeDisplayDay);
 
   const todayWorkoutDetail = React.useMemo(() => {
     return getDailyWorkoutDetail(activeDisplayDay, currentChallengeKey, isMultiTrackChallenge ? selectedTrack.toLowerCase() : undefined);
@@ -1981,7 +1984,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                     };
                                   });
 
-                                  return (
+                                  return isWorkoutExecutionMode ? (
                                     <div id="p90-gif-player-stage" className="scroll-mt-20">
                                       <SequentialWorkoutPlayer
                                         exercises={playerExercises}
@@ -1996,12 +1999,13 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         programId={dbState?.challengeId || "immortal_90"}
                                         timerCategory={dbState?.challengeId === "posture_vitality" ? "mobility" : "bodybuilding"}
                                         dayNumber={activeDisplayDay}
-                                        onBackToChallenge={isWorkoutExecutionMode ? () => setIsWorkoutExecutionMode(false) : undefined}
+                                        onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
                                         backToChallengeLabel="Back to Challenge"
                                         phaseLabel={resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : todayWorkoutDetail.phase}
                                         dayLabel={`Day ${activeDisplayDay} of 90`}
                                         workoutFocus={`Day ${activeDisplayDay} Focus: ${resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}`}
                                         workoutDescription={todayWorkoutDetail.phaseDesc}
+                                        nextWorkoutLabel={activeDisplayDay < 90 ? `Day ${activeDisplayDay + 1} of 90` : undefined}
                                         estimatedDuration={`${todayWorkoutDetail.estTime} min`}
                                         estimatedCalories={`~${todayWorkoutDetail.estCalories} kcal`}
                                         activeIndex={activeExerciseIndex}
@@ -2010,7 +2014,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                           setIsWorkoutExecutionMode(false);
                                           handleCompleteWorkout();
                                         }}
-                                        completeWorkoutLabel={`Finish Day ${dbState.currentDay} Workout`}
+                                        completeWorkoutLabel={`Finish Day ${activeDisplayDay} Workout`}
                                         isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
                                         dayId={`day_${activeDisplayDay}`}
                                         onCardioExerciseCompleted={(item) => {
@@ -2069,25 +2073,46 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                           }}
                                         />
                                       </div>
+                                    ) : resolvedSchedule.isCombined ? (
+                                      <CardioDayCard
+                                        programId={dbState?.challengeId || "immortal_90"}
+                                        programName={activeChallengeName}
+                                        dayNumber={activeDisplayDay}
+                                        totalDays={90}
+                                        mode="combined"
+                                        cardioDone={combinedCardioDone}
+                                        onFinishCardio={markCombinedCardioDone}
+                                        onStartWorkout={() => {
+                                          setIsWorkoutExecutionMode(true);
+                                          window.scrollTo({ top: 0, behavior: "smooth" });
+                                        }}
+                                        startWorkoutLabel="Start Workout"
+                                      />
+                                    ) : (
+                                      <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                        <div className="space-y-1 min-w-0">
+                                          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                                            Day {activeDisplayDay} · {resolvedSchedule.weekdayLabel}
+                                          </p>
+                                          <p className="text-sm font-black text-[var(--fg)]">
+                                            {playerExercises.length} {playerExercises.length === 1 ? "exercise" : "exercises"} ready in full-screen view.
+                                          </p>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setIsWorkoutExecutionMode(true);
+                                            window.scrollTo({ top: 0, behavior: "smooth" });
+                                          }}
+                                          className="min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                                        >
+                                          <Play className="w-4 h-4 fill-current" />
+                                          <span>{(dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted) ? "Replay Workout" : "Start Workout"}</span>
+                                        </button>
+                                      </div>
                                     );
                                   })()}
                                 </div>
-
-                                {/* Dedicated Combined Cardio Finisher Block */}
-                                {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                                  <div className="bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4AF37]/35 rounded-2xl p-5 space-y-2">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <span className="text-[11px] font-mono font-black uppercase tracking-wider text-[#9A7B1C] dark:text-[#D4AF37]">
-                                        Combined Cardio Protocol
-                                      </span>
-                                      <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white dark:bg-black border border-[#E5E5E5] dark:border-neutral-800 text-[#171717] dark:text-neutral-200">
-                                        {resolvedSchedule.cardioPlan.durationMinutes} Mins • {resolvedSchedule.cardioPlan.targetZone}
-                                      </span>
-                                    </div>
-                                    <h5 className="text-sm font-black text-[#171717] dark:text-white uppercase">{resolvedSchedule.cardioPlan.title}</h5>
-                                    <p className="text-xs text-[#555555] dark:text-neutral-400">{resolvedSchedule.cardioPlan.notes}</p>
-                                  </div>
-                                )}
 
                                 {/* Cool down */}
                                 {!isWorkoutExecutionMode && todayWorkoutDetail.coolDown.length > 0 && (
@@ -2108,21 +2133,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                 </div>
                                 )}
 
-                                {/* Actions block (rendered inside player during execution mode) */}
-                                {!isWorkoutExecutionMode && (
-                                <div className="pt-6 border-t border-[var(--border)] dark:border-neutral-800 flex justify-end">
-                                  <button
-                                    onClick={() => {
-                                      setIsWorkoutExecutionMode(false);
-                                      handleCompleteWorkout();
-                                    }}
-                                    className="w-full sm:w-auto min-h-[48px] bg-[#E53935] hover:bg-[#C62828] text-white font-black uppercase tracking-wider text-xs px-8 py-3.5 rounded-xl shadow-md cursor-pointer flex items-center justify-center gap-2 transition-all active:scale-95"
-                                  >
-                                    <CheckCircle2 className="w-5 h-5 text-white" />
-                                    Finish Day {dbState.currentDay} Workout
-                                  </button>
-                                </div>
-                                )}
+
                               </>
                             )}
                         </div>

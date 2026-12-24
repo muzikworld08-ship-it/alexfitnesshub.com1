@@ -27,6 +27,7 @@ import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
+import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import {
   PROGRAM_UNLOCKED_EVENT,
@@ -141,6 +142,8 @@ export default function HybridWarrior180View() {
   const completedWorkoutIds = progress?.completedWorkoutIds || [];
   const dayWorkoutId = `hybrid_warrior_180_day_${selectedDay}`;
   const isDayCompleted = completedWorkoutIds.includes(dayWorkoutId);
+  const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
+    useCombinedCardioDone("hybrid_warrior_180", selectedDay);
 
   const scheduleExercises: SequentialWorkoutExercise[] = useMemo(() => {
     const raw = Array.isArray(resolvedSchedule?.exercises)
@@ -571,6 +574,8 @@ export default function HybridWarrior180View() {
                 programName="Hybrid Warrior 180"
                 dayNumber={selectedDay}
                 totalDays={180}
+                isCompleted={isDayCompleted}
+                onComplete={handleCompleteDay}
                 notes={resolvedSchedule?.cardioPlan?.notes || resolvedSchedule?.notes}
               />
             ) : scheduleExercises.length === 0 ? (
@@ -579,7 +584,7 @@ export default function HybridWarrior180View() {
                 totalDays={180}
                 programName="Hybrid Warrior 180"
               />
-            ) : (
+            ) : showFocusedHybridPlayer ? (
               <div className="space-y-4">
                 <SequentialWorkoutPlayer
                   exercises={scheduleExercises}
@@ -589,11 +594,14 @@ export default function HybridWarrior180View() {
                   programCategory="boxing"
                   programId="hybrid_warrior_180"
                   dayNumber={selectedDay}
-                  onBackToChallenge={showFocusedHybridPlayer ? () => setIsWorkoutExecutionMode(false) : undefined}
+                  onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
                   backToChallengeLabel="Back to Challenge"
                   phaseLabel={activePhase.title}
                   dayLabel={`Day ${selectedDay} of 180`}
                   workoutFocus={resolvedSchedule?.title || activePhase.focus}
+                  nextWorkoutLabel={
+                    selectedDay < 180 ? `Day ${selectedDay + 1} of 180 · Hybrid Warrior` : undefined
+                  }
                   isWorkoutCompleted={isDayCompleted}
                   completeWorkoutLabel={completing ? "Saving..." : "Complete Day"}
                   onCompleteWorkout={async () => {
@@ -607,30 +615,48 @@ export default function HybridWarrior180View() {
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                 />
-
-                {!showFocusedHybridPlayer && (
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={completing}
-                      onClick={handleCompleteDay}
-                      className={`min-h-[48px] px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer ${
-                        isDayCompleted
-                          ? "bg-[var(--success)] text-white"
-                          : "bg-[var(--primary)] hover:opacity-90 text-white"
-                      }`}
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>
-                        {isDayCompleted
-                          ? `Day ${selectedDay} Completed`
-                          : completing
-                          ? "Recording Progress..."
-                          : `Complete Day ${selectedDay}`}
-                      </span>
-                    </button>
-                  </div>
-                )}
+              </div>
+            ) : (resolvedSchedule?.isCombined || dayType === "COMBINED") ? (
+              <div className="space-y-4">
+                <CardioDayCard
+                  programId="hybrid_warrior_180"
+                  programName="Hybrid Warrior 180"
+                  dayNumber={selectedDay}
+                  totalDays={180}
+                  mode="combined"
+                  cardioDone={combinedCardioDone}
+                  onFinishCardio={markCombinedCardioDone}
+                  onStartWorkout={() => {
+                    setIsWorkoutExecutionMode(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  startWorkoutLabel="Start Workout"
+                />
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    {activePhase.title}
+                  </p>
+                  <h3 className="text-base font-black text-[var(--fg)]">
+                    {resolvedSchedule?.title || `Day ${selectedDay} · Hybrid Warrior`}
+                  </h3>
+                  <p className="text-xs text-[var(--fg-muted)]">
+                    {scheduleExercises.length} {scheduleExercises.length === 1 ? "exercise" : "exercises"} ready in full-screen workout view.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsWorkoutExecutionMode(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>{isDayCompleted ? "Replay Workout" : "Start Workout"}</span>
+                </button>
               </div>
             )}
           </section>

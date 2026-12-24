@@ -29,6 +29,7 @@ import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import UnassignedDayCard from "./UnassignedDayCard";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
+import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
@@ -499,6 +500,8 @@ export default function LifestyleFitnessAcademy() {
     track: selectedTrack.toLowerCase(),
     tier: resolvedTier
   });
+  const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
+    useCombinedCardioDone("lifestyle_academy", selectedAcademyDayIdx + 1);
 
   // Keep position on activeTab change
   const [showSubscriptionAlert, setShowSubscriptionAlert] = useState<string | null>(null);
@@ -1467,18 +1470,23 @@ export default function LifestyleFitnessAcademy() {
                                 <div className="p-5 rounded-xl bg-white dark:bg-black border border-dashed border-[#D4D4D4] dark:border-neutral-700 text-center text-xs text-[#555555] dark:text-neutral-400 font-medium">
                                   No workouts currently assigned to this routine. Drills added by the admin in the dashboard will appear here.
                                 </div>
-                              ) : (
+                              ) : showAcademyExecutionMode ? (
                                 <div id="academy-gif-player-stage" className="scroll-mt-20">
                                   <SequentialWorkoutPlayer
                                     workoutKey={`lfa-${activeChallenge.id}-day-${safeDayIdx}-${userLevel}-${userLocation}-${selectedTrack}`}
                                     workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
                                     subtitle={`${selectedTrack} Track • ${userLevel} • ${userLocation}`}
                                     dayNumber={resolvedSchedule.dayNumber}
-                                    onBackToChallenge={showAcademyExecutionMode ? () => setIsWorkoutExecutionMode(false) : undefined}
+                                    onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
                                     backToChallengeLabel="Back to Academy Course"
                                     phaseLabel={`Module ${activeChallenge.id} · ${activeChallenge.title}`}
                                     dayLabel={`Day ${safeDayIdx + 1} of ${academyDays.length}`}
                                     workoutFocus={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : dayProg.day}
+                                    nextWorkoutLabel={
+                                      safeDayIdx + 1 < academyDays.length
+                                        ? `Day ${safeDayIdx + 2} of ${academyDays.length}`
+                                        : undefined
+                                    }
                                     exercises={playerExercises}
                                     onCompleteWorkout={() => {
                                       setIsWorkoutExecutionMode(false);
@@ -1492,21 +1500,45 @@ export default function LifestyleFitnessAcademy() {
                                     }}
                                   />
                                 </div>
+                              ) : resolvedSchedule.isCombined ? (
+                                <CardioDayCard
+                                  programId="lifestyle_academy"
+                                  programName="Lifestyle Fitness Academy"
+                                  dayNumber={resolvedSchedule.dayNumber}
+                                  totalDays={academyDays.length}
+                                  mode="combined"
+                                  cardioDone={combinedCardioDone}
+                                  onFinishCardio={markCombinedCardioDone}
+                                  onStartWorkout={() => {
+                                    setIsWorkoutExecutionMode(true);
+                                    window.scrollTo({ top: 0, behavior: "smooth" });
+                                  }}
+                                  startWorkoutLabel="Start Workout"
+                                />
+                              ) : (
+                                <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                  <div className="space-y-1 min-w-0">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                                      Day {safeDayIdx + 1} of {academyDays.length} · {resolvedSchedule.weekdayLabel}
+                                    </p>
+                                    <p className="text-sm font-black text-[var(--fg)]">
+                                      {playerExercises.length} {playerExercises.length === 1 ? "exercise" : "exercises"} ready in full-screen workout view.
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsWorkoutExecutionMode(true);
+                                      window.scrollTo({ top: 0, behavior: "smooth" });
+                                    }}
+                                    className="min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                                  >
+                                    <Play className="w-4 h-4 fill-current" />
+                                    <span>{progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted ? "Replay Workout" : "Start Workout"}</span>
+                                  </button>
+                                </div>
                               )}
                             </div>
-
-                            {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                              <div className="p-4 rounded-xl bg-white dark:bg-black border border-[#D4AF37]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div>
-                                  <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#9A7B1C] dark:text-[#D4AF37]">
-                                    COMBINED CARDIO FINISHER
-                                  </span>
-                                  <p className="text-xs text-[#333333] dark:text-neutral-300 mt-0.5">
-                                    {resolvedSchedule.cardioPlan.title} — {resolvedSchedule.cardioPlan.distanceKm} KM ({resolvedSchedule.cardioPlan.durationMinutes} mins)
-                                  </p>
-                                </div>
-                              </div>
-                            )}
 
                             {!showAcademyExecutionMode && (
                               <>
@@ -1523,23 +1555,6 @@ export default function LifestyleFitnessAcademy() {
                       </div>
                     );
                   })()}
-
-                  {!showAcademyExecutionMode && (
-                  <div className="pt-4 border-t border-[#E5E5E5] dark:border-neutral-800">
-                    <button
-                      onClick={() => {
-                        if (!isWorkoutCompleted) {
-                          toggleCheck(`c${activeChallenge.id}_workout_complete`);
-                        }
-                        setActiveTab("habits");
-                      }}
-                      className="w-full min-h-[48px] py-4 bg-[#E53935] hover:bg-[#C62828] text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span>Mark Workout Completed &amp; Go to Daily Action Plan</span>
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  </div>
-                  )}
 
                 </div>
               )}

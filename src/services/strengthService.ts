@@ -13,7 +13,13 @@ import {
   where,
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { db, handleFirestoreError, OperationType, storage } from "../lib/firebase";
+import {
+  db,
+  handleFirestoreError,
+  OperationType,
+  storage,
+  waitForVerifiedFirebaseUid,
+} from "../lib/firebase";
 import { STRENGTH_EXERCISES_SEED } from "../data/strengthExercisesSeed";
 import type {
   CompetitionEntry,
@@ -41,7 +47,32 @@ const COL_ACHIEVEMENTS = "strength_achievements";
 const COL_VERIFY_LOG = "strength_verification_log";
 const COL_SETTINGS = "strength_settings";
 
-const MAX_EVIDENCE_BYTES = 50 * 1024 * 1024; // 50 MB
+const MAX_EVIDENCE_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_EVIDENCE_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
+const ALLOWED_IMAGE_MIME = /^image\/(png|jpeg|jpg|gif|webp|heic|heif)$/i;
+const ALLOWED_VIDEO_MIME = /^video\/(mp4|webm|quicktime|x-m4v|3gpp)$/i;
+
+function inferEvidenceMimeType(file: File): string {
+  if (file.type && (ALLOWED_IMAGE_MIME.test(file.type) || ALLOWED_VIDEO_MIME.test(file.type))) {
+    return file.type.toLowerCase();
+  }
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const map: Record<string, string> = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    heic: "image/heic",
+    heif: "image/heif",
+    mp4: "video/mp4",
+    webm: "video/webm",
+    mov: "video/quicktime",
+    m4v: "video/x-m4v",
+    "3gp": "video/3gpp",
+  };
+  return map[ext] || "";
+}
 
 export function getPeriodBucketKey(period: StrengthPeriod, isoDate = new Date().toISOString()): string {
   if (period === "all_time") return "all_time";
@@ -106,20 +137,43 @@ export async function uploadStrengthEvidence(
   file: File
 ): Promise<{ url: string; type: "image" | "video" }> {
   if (!storage) throw new Error("Storage is not available right now.");
-  if (file.size > MAX_EVIDENCE_BYTES) {
-    throw new Error("Evidence file must be 50 MB or smaller.");
+  const verifiedUid = await waitForVerifiedFirebaseUid(userId, 4000);
+  if (!verifiedUid || verifiedUid !== userId) {
+    throw new Error("Please sign in again before uploading evidence.");
   }
-  const isVideo = file.type.startsWith("video/");
-  const isImage = file.type.startsWith("image/");
+
+  const contentType = inferEvidenceMimeType(file);
+  const isVideo = ALLOWED_VIDEO_MIME.test(contentType);
+  const isImage = ALLOWED_IMAGE_MIME.test(contentType);
   if (!isVideo && !isImage) {
-    throw new Error("Evidence must be an image or video file.");
+    throw new Error("Evidence must be a supported image (PNG, JPG, WebP, GIF, HEIC) or video (MP4, MOV, WebM).");
   }
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
-  const path = `strength-evidence/${userId}/${Date.now()}_${safeName}`;
+  if (isImage && file.size > MAX_EVIDENCE_IMAGE_BYTES) {
+    throw new Error("Image evidence must be 10 MB or smaller.");
+  }
+  if (isVideo && file.size > MAX_EVIDENCE_VIDEO_BYTES) {
+    throw new Error("Video evidence must be 50 MB or smaller.");
+  }
+  if (file.size <= 0) {
+    throw new Error("Selected evidence file is empty.");
+  }
+
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60) || "evidence";
+  const path = `strength-evidence/${verifiedUid}/${Date.now()}_${safeName}`;
   const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, file, { contentType: file.type });
-  const url = await getDownloadURL(storageRef);
-  return { url, type: isVideo ? "video" : "image" };
+  try {
+    await uploadBytes(storageRef, file, { contentType });
+    const url = await getDownloadURL(storageRef);
+    return { url, type: isVideo ? "video" : "image" };
+  } catch (err: unknown) {
+    const code = typeof err === "object" && err && "code" in err ? String((err as { code?: unknown }).code) : "";
+    if (code === "storage/unauthorized") {
+      throw new Error(
+        "Upload blocked by Firebase Storage rules. Make sure you are signed in and the updated storage.rules file is published in Firebase Console."
+      );
+    }
+    throw err instanceof Error ? err : new Error("Evidence upload failed. Please try again.");
+  }
 }
 
 export async function submitStrengthRecord(params: {
@@ -211,8 +265,13 @@ export async function submitStrengthRecord(params: {
     createdAt: serverTimestamp(),
   };
 
-  const docRef = await addDoc(collection(db, COL_RECORDS), payload);
-  return { ...payload, id: docRef.id };
+  try {
+    const docRef = await addDoc(collection(db, COL_RECORDS), payload);
+    return { ...payload, id: docRef.id };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, COL_RECORDS);
+    throw new Error("Evidence uploaded, but saving the strength record failed. Please check your connection and try again.");
+  }
 }
 
 export async function listUserStrengthRecords(userId: string): Promise<StrengthRecord[]> {

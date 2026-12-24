@@ -573,10 +573,19 @@ export async function saveNutritionEntry(
     return { entry, synced: false };
   }
 
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2500);
+  if (!verifiedUid || verifiedUid !== uid) {
+    return {
+      entry,
+      synced: false,
+      error: "Saved on this device. Please sign in to sync calorie targets and entries to the cloud."
+    };
+  }
+
   try {
-    const payload = sanitizeEntryForFirestore(entry);
+    const payload = sanitizeEntryForFirestore({ ...entry, userId: verifiedUid });
     await setDoc(doc(db, "nutrition_entries", id), payload);
-    return { entry, synced: true };
+    return { entry: { ...entry, userId: verifiedUid }, synced: true };
   } catch (err: any) {
     const classified = classifyFirestoreError(err, `nutrition_entries/${id}`);
     if (classified.isQuota) markFirestoreQuotaExhausted();
@@ -601,10 +610,19 @@ export async function updateNutritionEntry(
     return { entry: updated, synced: false };
   }
 
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2500);
+  if (!verifiedUid || verifiedUid !== uid) {
+    return {
+      entry: updated,
+      synced: false,
+      error: "Updated on this device. Please sign in to sync changes to the cloud."
+    };
+  }
+
   try {
-    const payload = sanitizeEntryForFirestore(updated);
+    const payload = sanitizeEntryForFirestore({ ...updated, userId: verifiedUid });
     await setDoc(doc(db, "nutrition_entries", updated.id), payload, { merge: true });
-    return { entry: updated, synced: true };
+    return { entry: { ...updated, userId: verifiedUid }, synced: true };
   } catch (err: any) {
     const classified = classifyFirestoreError(err, `nutrition_entries/${updated.id}`);
     if (classified.isQuota) markFirestoreQuotaExhausted();
@@ -621,6 +639,14 @@ export async function deleteNutritionEntry(
 
   if (!db || !uid || isFirestoreQuotaExhausted()) {
     return { synced: false };
+  }
+
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2500);
+  if (!verifiedUid || verifiedUid !== uid) {
+    return {
+      synced: false,
+      error: "Removed on this device. Please sign in to sync deletion to the cloud."
+    };
   }
 
   try {

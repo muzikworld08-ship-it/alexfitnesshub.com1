@@ -24,6 +24,7 @@ import GlobalSkeletonLoader, { DashboardSkeleton } from "./SkeletonLoader";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
+import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { resolveAthleteTier } from "../utils/athleteContext";
@@ -1128,6 +1129,8 @@ export default function BellyFatShredView() {
     track: selectedTrack.toLowerCase(),
     tier: athleteLevel as "beginner" | "intermediate" | "advanced"
   });
+  const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
+    useCombinedCardioDone("belly_fat_shred", currentSeqDay);
 
   const shredScheduleData = useMemo(() => {
     type ShredPlayerExercise = SequentialWorkoutExercise & {
@@ -3272,6 +3275,7 @@ export default function BellyFatShredView() {
                   </div>
                 )}
 
+                {showFocusedShredPlayer ? (
                 <div id="belly-gif-player-stage" className="max-w-6xl mx-auto w-full scroll-mt-20">
                 <SequentialWorkoutPlayer
                   workoutKey={`belly-schedule-${progress.currentWeek}-${progress.currentDay}-${selectedTrack}`}
@@ -3280,11 +3284,12 @@ export default function BellyFatShredView() {
                   workoutTitle={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
                   subtitle={`Day ${(progress.currentWeek - 1) * 7 + progress.currentDay} of 140 • ${selectedTrack} Track${resolvedSchedule.weekdayLabel ? ` • ${resolvedSchedule.weekdayLabel}` : ""}`}
                   dayNumber={currentSeqDay}
-                  onBackToChallenge={showFocusedShredPlayer ? () => setIsWorkoutExecutionMode(false) : undefined}
+                  onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
                   backToChallengeLabel="Back to Challenge"
                   phaseLabel={workoutInfo.phase.split(":")[0]}
                   dayLabel={`Day ${currentSeqDay} of 140`}
                   workoutFocus={resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
+                  nextWorkoutLabel={currentSeqDay < 140 ? `Day ${currentSeqDay + 1} of 140` : undefined}
                   estimatedDuration={workoutInfo.duration}
                   estimatedCalories={workoutInfo.calBurn}
                   exercises={shredScheduleData.exercises}
@@ -3330,20 +3335,49 @@ export default function BellyFatShredView() {
                   }}
                 />
                 </div>
-
-                {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                  <div className="rounded-2xl border border-[#D4AF37]/30 bg-white dark:bg-[#18181D] p-5 space-y-2 shadow-sm dark:shadow-none max-w-6xl mx-auto w-full">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#8A6D12] dark:text-[#D4AF37]">
-                        Combined Cardio Finisher • {resolvedSchedule.weekdayLabel}
-                      </span>
-                      <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                        {resolvedSchedule.cardioPlan.distanceKm || 5} KM • {resolvedSchedule.cardioPlan.durationMinutes || 30} min
-                      </span>
+                ) : resolvedSchedule.isCombined ? (
+                  <CardioDayCard
+                    programId="belly_fat_shred"
+                    programName="5-Month Belly Fat Shred Program"
+                    dayNumber={resolvedSchedule.dayNumber}
+                    totalDays={140}
+                    mode="combined"
+                    cardioDone={combinedCardioDone}
+                    onFinishCardio={markCombinedCardioDone}
+                    onStartWorkout={() => {
+                      setIsWorkoutExecutionMode(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    startWorkoutLabel="Start Workout"
+                  />
+                ) : (
+                  <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                        Day {currentSeqDay} of 140 · {resolvedSchedule.weekdayLabel}
+                      </p>
+                      <h3 className="text-base font-black text-[var(--fg)]">
+                        {resolvedSchedule.isMemberCustomized ? resolvedSchedule.title : workoutInfo.title}
+                      </h3>
+                      <p className="text-xs text-[var(--fg-muted)]">
+                        {shredScheduleData.exercises.length} {shredScheduleData.exercises.length === 1 ? "exercise" : "exercises"} ready in full-screen workout view.
+                      </p>
                     </div>
-                    <p className="text-xs text-[#333333] dark:text-neutral-300 leading-relaxed">
-                      {resolvedSchedule.cardioPlan.notes}
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsWorkoutExecutionMode(true);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      className="min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>
+                        {progress.completedWorkouts.includes(`week_${progress.currentWeek}_day_${progress.currentDay}`) || isDayCompleted
+                          ? "Replay Workout"
+                          : "Start Workout"}
+                      </span>
+                    </button>
                   </div>
                 )}
               </div>

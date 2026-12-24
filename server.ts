@@ -75,6 +75,7 @@ import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/chall
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
 import { registerNutritionRoutes } from "./src/server/nutritionRoutes";
 import { registerFoodRoutes } from "./src/server/foodRoutes";
+import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
 
@@ -11410,6 +11411,8 @@ registerNotificationRoutes(app, {
 registerFoodRoutes(app, {
   verifyFirebaseIdToken
 });
+
+registerMealDbRoutes(app);
 
 // Serve frontend via Vite (development/production fallback configuration)
 async function startServer() {

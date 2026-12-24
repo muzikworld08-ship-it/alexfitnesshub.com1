@@ -211,11 +211,26 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     [user?.timeZone]
   );
 
+  const resolvedTargetDate = useMemo(() => {
+    if (options.targetDate) return options.targetDate;
+    if (typeof options.dayNumber === "number" && Number.isFinite(options.dayNumber) && options.dayNumber >= 1) {
+      const targetDay = Math.floor(options.dayNumber);
+      const baseKey =
+        memberState.enrollment?.startDateKey && /^\d{4}-\d{2}-\d{2}$/.test(memberState.enrollment.startDateKey)
+          ? memberState.enrollment.startDateKey
+          : toLocalDateKey(new Date(), effectiveTimeZone);
+      const [y, m, d] = baseKey.split("-").map(Number);
+      const shifted = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + (targetDay - 1), 12, 0, 0));
+      return toLocalDateKey(shifted, "UTC");
+    }
+    return undefined;
+  }, [options.targetDate, options.dayNumber, memberState.enrollment?.startDateKey, effectiveTimeZone]);
+
   const resolvedSchedule: ResolvedDailySchedule = useMemo(() => {
     return resolveDailySchedule({
       programId: canonicalId === "home_180_women" ? "home_180" : canonicalId,
       dayNumber: options.dayNumber,
-      targetDate: options.targetDate,
+      targetDate: resolvedTargetDate,
       timeZone: effectiveTimeZone,
       track: effectiveTrack,
       tier: effectiveTier,
@@ -230,7 +245,7 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
   }, [
     canonicalId,
     options.dayNumber,
-    options.targetDate,
+    resolvedTargetDate,
     effectiveTimeZone,
     effectiveTrack,
     effectiveTier,
@@ -245,10 +260,25 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
   ]);
 
   const todayRoutineDoc: MemberDailyRoutineDoc | null = useMemo(() => {
-    return memberState.dailyRoutines[resolvedSchedule.dateKey] || null;
-  }, [memberState.dailyRoutines, resolvedSchedule.dateKey]);
+    const byDate = memberState.dailyRoutines[resolvedSchedule.dateKey] || null;
+    if (typeof options.dayNumber === "number" && Number.isFinite(options.dayNumber)) {
+      if (byDate && (typeof byDate.dayNumber !== "number" || byDate.dayNumber === options.dayNumber)) {
+        return byDate;
+      }
+      const matchByDay = Object.values(memberState.dailyRoutines).find(
+        (doc) => doc && doc.dayNumber === options.dayNumber
+      );
+      return matchByDay || null;
+    }
+    return byDate;
+  }, [memberState.dailyRoutines, resolvedSchedule.dateKey, options.dayNumber]);
 
-  const isDayCompleted = Boolean(todayRoutineDoc?.completed);
+  const isDayCompleted = Boolean(
+    todayRoutineDoc?.completed &&
+      (typeof options.dayNumber !== "number" ||
+        typeof todayRoutineDoc.dayNumber !== "number" ||
+        todayRoutineDoc.dayNumber === options.dayNumber)
+  );
 
   const completedExerciseIdSet = useMemo(() => {
     const ids = new Set<string>();

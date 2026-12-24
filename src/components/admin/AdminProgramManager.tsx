@@ -26,6 +26,11 @@ import { useProgramCatalog } from "../../hooks/useProgramCatalog";
 import { ProgramCatalogEntry, type ProgramEnvironment } from "../../constants/programCatalog";
 import { ProgramThumbnailImage } from "../ProgramThumbnailImage";
 import type { DayCardioAssignment, CardioAssignmentSport } from "../../types/challengeEngine";
+import {
+  DEFAULT_CARDIO_DAY_IMAGE_URL,
+  saveCardioDayImageUrl,
+  useCardioDayImageUrl,
+} from "../../services/cardioDayMediaService";
 
 interface AdminProgramManagerProps {
   onEditSchedule?: (programId: string) => void;
@@ -125,8 +130,11 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
     difficulty: entry.difficulty || "All Levels",
     category: entry.category || "Home Workout",
     environment:
+      entry.environment === "both" ||
       entry.id === "free_foundation_workout"
         ? "both"
+        : entry.id === "women_confidence"
+        ? "gym"
         : entry.environment === "gym"
         ? "gym"
         : entry.environment === "home"
@@ -181,6 +189,96 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const currentCardioImageUrl = useCardioDayImageUrl();
+  const [cardioImageDraft, setCardioImageDraft] = useState("");
+  const [uploadingCardioImage, setUploadingCardioImage] = useState(false);
+  const [savingCardioImage, setSavingCardioImage] = useState(false);
+
+  const handleUploadCardioDayImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!storage) {
+      setFeedback({ type: "error", text: "Firebase Storage is not initialized." });
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      setFeedback({ type: "error", text: "Please select a valid image file." });
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setFeedback({ type: "error", text: "Cardio image must be 15 MB or smaller." });
+      return;
+    }
+    setUploadingCardioImage(true);
+    setFeedback(null);
+    try {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const storageRef = ref(storage, `programs/cardio/cardio_day_${Date.now()}.${ext || "jpg"}`);
+      const task = uploadBytesResumable(storageRef, file, { contentType: file.type || "image/jpeg" });
+      const downloadUrl = await new Promise<string>((resolve, reject) => {
+        task.on(
+          "state_changed",
+          () => {},
+          (err) => reject(err),
+          async () => {
+            try {
+              resolve(await getDownloadURL(task.snapshot.ref));
+            } catch (err) {
+              reject(err);
+            }
+          }
+        );
+      });
+      const saveRes = await saveCardioDayImageUrl(downloadUrl, "admin");
+      if (!saveRes.success) {
+        setFeedback({ type: "error", text: saveRes.error || "Image uploaded, but saving setting failed." });
+      } else {
+        setCardioImageDraft(downloadUrl);
+        setFeedback({ type: "success", text: "Global Cardio Day image updated for all programs." });
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        text: err?.message || "Failed to upload cardio image. Verify Storage rules are published.",
+      });
+    } finally {
+      setUploadingCardioImage(false);
+    }
+  };
+
+  const handleSaveCardioImageUrl = async () => {
+    const candidate = cardioImageDraft.trim() || currentCardioImageUrl;
+    setSavingCardioImage(true);
+    setFeedback(null);
+    try {
+      const res = await saveCardioDayImageUrl(candidate, "admin");
+      if (res.success) {
+        setCardioImageDraft("");
+        setFeedback({ type: "success", text: "Global Cardio Day image saved." });
+      } else {
+        setFeedback({ type: "error", text: res.error || "Could not save Cardio Day image URL." });
+      }
+    } finally {
+      setSavingCardioImage(false);
+    }
+  };
+
+  const handleResetCardioImage = async () => {
+    setSavingCardioImage(true);
+    setFeedback(null);
+    try {
+      const res = await saveCardioDayImageUrl(DEFAULT_CARDIO_DAY_IMAGE_URL, "admin");
+      if (res.success) {
+        setCardioImageDraft("");
+        setFeedback({ type: "success", text: "Global Cardio Day image reset to default." });
+      } else {
+        setFeedback({ type: "error", text: res.error || "Could not reset Cardio Day image." });
+      }
+    } finally {
+      setSavingCardioImage(false);
+    }
+  };
 
   const nextDefaultOrder = useMemo(
     () => allProgramsIncludingHidden.reduce((max, p) => Math.max(max, p.sortOrder || 0), 0) + 1,
@@ -348,17 +446,20 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         ? editingDraft.routeView
         : `custom-program:${cleanId}`;
 
-      const isFreeFoundationEntry = cleanId === "free_foundation_workout";
-      const resolvedEnv: ProgramEnvironment = isFreeFoundationEntry
-        ? "both"
-        : editingDraft.environment === "gym"
-        ? "gym"
-        : "home";
-      const resolvedCategoryLabel = isFreeFoundationEntry
-        ? "Free Foundation"
-        : resolvedEnv === "gym"
-        ? "Gym"
-        : "Home Workout";
+      const resolvedEnv: ProgramEnvironment =
+        editingDraft.environment === "both"
+          ? "both"
+          : editingDraft.environment === "gym"
+          ? "gym"
+          : "home";
+      const resolvedCategoryLabel =
+        cleanId === "free_foundation_workout" && resolvedEnv === "both"
+          ? "Free Foundation"
+          : resolvedEnv === "both"
+          ? "Both"
+          : resolvedEnv === "gym"
+          ? "Gym"
+          : "Home Workout";
 
       const payload: Record<string, any> = {
         id: cleanId,
@@ -607,6 +708,71 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         </div>
       )}
 
+      {/* Global Cardio Day Image Control */}
+      <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-[#E10600]" />
+            <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white">
+              Global Cardio Day Image
+            </h3>
+          </div>
+          <button
+            type="button"
+            disabled={savingCardioImage || uploadingCardioImage}
+            onClick={() => void handleResetCardioImage()}
+            className="text-[11px] font-bold text-[#555555] dark:text-neutral-400 hover:text-[#E10600] cursor-pointer disabled:opacity-50"
+          >
+            Reset to Default
+          </button>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+          <div className="w-full sm:w-44 rounded-xl overflow-hidden border border-[#E5E5E5] dark:border-neutral-800 bg-black/10 shrink-0">
+            <img
+              src={cardioImageDraft.trim() || currentCardioImageUrl}
+              alt="Global Cardio Day preview"
+              className="w-full h-auto block object-cover"
+            />
+          </div>
+          <div className="flex-1 w-full min-w-0 space-y-2.5">
+            <p className="text-xs text-[#555555] dark:text-neutral-400">
+              Displayed cleanly with no text overlay on all Cardio Days across every challenge.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <label className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploadingCardioImage ? "Uploading..." : "Replace Image"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingCardioImage || savingCardioImage}
+                  onChange={(e) => void handleUploadCardioDayImage(e)}
+                  className="hidden"
+                />
+              </label>
+              {cardioImageDraft.trim() && (
+                <button
+                  type="button"
+                  disabled={savingCardioImage || uploadingCardioImage}
+                  onClick={() => void handleSaveCardioImageUrl()}
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#171717] dark:bg-white text-white dark:text-black text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {savingCardioImage ? "Saving..." : "Save URL"}
+                </button>
+              )}
+            </div>
+            <input
+              type="text"
+              value={cardioImageDraft}
+              onChange={(e) => setCardioImageDraft(e.target.value)}
+              placeholder={currentCardioImageUrl}
+              aria-label="Global Cardio Day image URL"
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-[11px] font-mono text-[#171717] dark:text-neutral-200"
+            />
+          </div>
+        </div>
+      </div>
+
       {/* Editor Panel */}
       {editingDraft && (
         <form
@@ -786,37 +952,44 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
                 Challenge Category
               </label>
-              {editingDraft.id === "free_foundation_workout" ? (
-                <div className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#EFEFEF] dark:bg-black/60 border border-[#D4D4D4] dark:border-neutral-800 text-xs font-bold text-[#171717] dark:text-white flex items-center justify-between gap-2">
-                  <span>Home Workout &amp; Gym (Both)</span>
-                  <span className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 shrink-0">
-                    Auto-Matched
-                  </span>
-                </div>
-              ) : (
-                <select
-                  value={editingDraft.environment === "gym" ? "gym" : "home"}
-                  onChange={(e) => {
-                    const nextEnv = e.target.value === "gym" ? "gym" : "home";
-                    setEditingDraft((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            environment: nextEnv,
-                            category: nextEnv === "gym" ? "Gym" : "Home Workout",
-                          }
-                        : prev
-                    );
-                  }}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
-                >
-                  <option value="home">Home Workout</option>
-                  <option value="gym">Gym</option>
-                </select>
-              )}
-              {editingDraft.id === "free_foundation_workout" && (
+              <select
+                value={
+                  editingDraft.environment === "both"
+                    ? "both"
+                    : editingDraft.environment === "gym"
+                    ? "gym"
+                    : "home"
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const nextEnv: ProgramEnvironment =
+                    val === "both" ? "both" : val === "gym" ? "gym" : "home";
+                  setEditingDraft((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          environment: nextEnv,
+                          category:
+                            nextEnv === "both"
+                              ? prev.id === "free_foundation_workout"
+                                ? "Free Foundation"
+                                : "Both"
+                              : nextEnv === "gym"
+                              ? "Gym"
+                              : "Home Workout",
+                        }
+                      : prev
+                  );
+                }}
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+              >
+                <option value="gym">Gym</option>
+                <option value="home">Home Workout</option>
+                <option value="both">Both (Gym &amp; Home Workout)</option>
+              </select>
+              {editingDraft.environment === "both" && (
                 <p className="text-[11px] text-[#555555] dark:text-neutral-400 mt-1">
-                  Appears in both tabs. Gym members see the Gym Free Foundation workouts; Home members see the Home Workout track.
+                  Appears in both Gym and Home Workout tabs.
                 </p>
               )}
             </div>

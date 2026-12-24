@@ -923,6 +923,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       updatedAt: new Date().toISOString()
     };
 
+    let profileSyncFailed = false;
     if (user && updateProfileDetails) {
       await updateProfileDetails({
         weight: weightKg,
@@ -932,9 +933,11 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
         activityLevel: guidedForm.activityLevel,
         goalPace: guidedForm.pace,
         nutritionProfile: nextProfile
-      }).catch(() => {});
+      }).catch(() => {
+        profileSyncFailed = true;
+      });
     }
-    await saveNutritionEntry(uid, {
+    const saveRes = await saveNutritionEntry(uid, {
       type: "targets",
       date: todayKey,
       goal: nextProfile.goal,
@@ -945,7 +948,13 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       waterTargetGlasses: nextProfile.waterTargetGlasses
     });
     setShowTargetsModal(false);
-    showToast("Guided nutrition targets saved");
+    if (!saveRes.synced && saveRes.error) {
+      showToast(saveRes.error);
+    } else if (profileSyncFailed) {
+      showToast("Targets saved locally; profile sync will retry when online.");
+    } else {
+      showToast("Guided nutrition targets saved");
+    }
   };
 
   const handleExportNutritionCsv = () => {
@@ -1015,10 +1024,13 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       updatedAt: new Date().toISOString()
     };
 
+    let profileSyncFailed = false;
     if (user && updateProfileDetails) {
-      await updateProfileDetails({ nutritionProfile: nextProfile }).catch(() => {});
+      await updateProfileDetails({ nutritionProfile: nextProfile }).catch(() => {
+        profileSyncFailed = true;
+      });
     }
-    await saveNutritionEntry(uid, {
+    const saveRes = await saveNutritionEntry(uid, {
       type: "targets",
       date: todayKey,
       goal: nextProfile.goal,
@@ -1029,7 +1041,13 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       waterTargetGlasses: nextProfile.waterTargetGlasses
     });
     setShowTargetsModal(false);
-    showToast("Daily nutrition targets updated");
+    if (!saveRes.synced && saveRes.error) {
+      showToast(saveRes.error);
+    } else if (profileSyncFailed) {
+      showToast("Targets saved locally; profile sync will retry when online.");
+    } else {
+      showToast("Daily nutrition targets updated");
+    }
   };
 
   const handleUpdateEditedEntry = async (e: React.FormEvent) => {

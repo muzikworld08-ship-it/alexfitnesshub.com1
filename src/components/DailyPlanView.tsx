@@ -23,6 +23,7 @@ import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
+import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import { CORE_PROGRAM_CATALOG } from "../services/universalSchedulingEngine";
 import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
@@ -107,6 +108,7 @@ export default function DailyPlanView() {
     return saved ? parseInt(saved, 10) : 1;
   });
   const [customizerOpenTrigger, setCustomizerOpenTrigger] = useState<number>(0);
+  const [isWorkoutExecutionMode, setIsWorkoutExecutionMode] = useState<boolean>(false);
 
   const activeProgId = resolveActiveProgramId(user);
   const activeProgramMeta =
@@ -125,6 +127,8 @@ export default function DailyPlanView() {
     programId: activeProgId,
     dayNumber: currentPlanDay
   });
+  const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
+    useCombinedCardioDone(activeProgId, currentPlanDay);
 
   useEffect(() => {
     syncCooldownWithBackend("daily_plan", user?.email || undefined, user?.timeZone)
@@ -862,15 +866,23 @@ export default function DailyPlanView() {
                 )}
 
                 {resolvedSchedule.workoutExercises.length > 0 ? (
+                  isWorkoutExecutionMode ? (
                   <div id="daily-plan-gif-player" className="mb-6 scroll-mt-20">
                     <SequentialWorkoutPlayer
                       workoutKey={`daily-plan-${resolvedSchedule.programId}-day-${resolvedSchedule.dayNumber}`}
                       programId={resolvedSchedule.programId}
                       timerCategory="bodybuilding"
                       dayNumber={resolvedSchedule.dayNumber}
+                      onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
+                      backToChallengeLabel="Back to Daily Plan"
                       phaseLabel={activeProgramMeta.name}
                       dayLabel={`Day ${resolvedSchedule.dayNumber} · ${resolvedSchedule.weekdayLabel}`}
                       workoutFocus={resolvedSchedule.title}
+                      nextWorkoutLabel={
+                        resolvedSchedule.dayNumber < activeProgramMeta.totalDays
+                          ? `Day ${resolvedSchedule.dayNumber + 1} of ${activeProgramMeta.totalDays} · ${activeProgramMeta.shortName}`
+                          : undefined
+                      }
                       estimatedDuration={plan?.workoutDurationMinutes ? `${plan.workoutDurationMinutes} min` : "45 min"}
                       workoutTitle={`Day ${resolvedSchedule.dayNumber}: ${resolvedSchedule.title}`}
                       subtitle={resolvedSchedule.weekdayLabel}
@@ -890,7 +902,14 @@ export default function DailyPlanView() {
                           formInstructions: resolveExerciseFormInstructions(ex as any, exercises)
                         };
                       })}
-                      onCompleteWorkout={handleFinishDailyWorkout}
+                      onCompleteWorkout={() => {
+                        setIsWorkoutExecutionMode(false);
+                        handleFinishDailyWorkout();
+                      }}
+                      onReturnToSummary={() => {
+                        setIsWorkoutExecutionMode(false);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
                       completeWorkoutLabel={`Finish Day ${resolvedSchedule.dayNumber} Workout`}
                       isWorkoutCompleted={isDayCompleted}
                       dayId={`day_${resolvedSchedule.dayNumber}`}
@@ -921,6 +940,50 @@ export default function DailyPlanView() {
                       }}
                     />
                   </div>
+                  ) : resolvedSchedule.isCombined ? (
+                    <div className="mb-6">
+                      <CardioDayCard
+                        programId={resolvedSchedule.programId}
+                        programName={activeProgramMeta.name}
+                        dayNumber={resolvedSchedule.dayNumber}
+                        totalDays={activeProgramMeta.totalDays}
+                        mode="combined"
+                        cardioDone={combinedCardioDone}
+                        onFinishCardio={markCombinedCardioDone}
+                        onStartWorkout={() => {
+                          setIsWorkoutExecutionMode(true);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        startWorkoutLabel="Start Workout"
+                      />
+                    </div>
+                  ) : (
+                    <div className="mb-6 rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                          Day {resolvedSchedule.dayNumber} · {resolvedSchedule.weekdayLabel}
+                        </p>
+                        <h4 className="text-base font-black text-[var(--fg)]">
+                          {resolvedSchedule.title}
+                        </h4>
+                        <p className="text-xs text-[var(--fg-muted)]">
+                          {resolvedSchedule.workoutExercises.length}{" "}
+                          {resolvedSchedule.workoutExercises.length === 1 ? "exercise" : "exercises"} ready in full-screen workout view.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsWorkoutExecutionMode(true);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>{isDayCompleted ? "Replay Workout" : "Start Workout"}</span>
+                      </button>
+                    </div>
+                  )
                 ) : (
                   <div className="col-span-2 text-center py-10 px-4 bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl mb-6">
                     <ShieldAlert className="w-8 h-8 text-[#9A7B1C] dark:text-[#D4AF37] mx-auto mb-2" />

@@ -3452,6 +3452,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const syncPayload = cleanFirestoreData({ ...updated });
       delete (syncPayload as any).role;
       delete (syncPayload as any).onboarded;
+      if ("onboardingStep" in syncPayload) {
+        const step = Number((syncPayload as any).onboardingStep);
+        if (!Number.isFinite(step) || step < 1 || step > 5) {
+          delete (syncPayload as any).onboardingStep;
+        }
+      }
+      if (
+        "nutritionProfile" in syncPayload &&
+        ((syncPayload as any).nutritionProfile === null ||
+          typeof (syncPayload as any).nutritionProfile !== "object" ||
+          Array.isArray((syncPayload as any).nutritionProfile))
+      ) {
+        delete (syncPayload as any).nutritionProfile;
+      }
       // Fire-and-forget background synchronization to prevent UI main-thread latency or blockage from TCP offline retries
       setDoc(doc(db, "users", authUid), syncPayload, { merge: true })
         .catch(err => {

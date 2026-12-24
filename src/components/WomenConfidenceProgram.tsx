@@ -32,6 +32,7 @@ import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import UnassignedDayCard from "./UnassignedDayCard";
+import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
@@ -161,6 +162,8 @@ export default function WomenConfidenceProgram() {
     track: "women",
     tier: progState.onboarding?.fitnessLevel
   });
+  const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
+    useCombinedCardioDone("women_confidence", selectedDayNumber);
   
   // Workout execution state
   const [timerSeconds, setTimerSeconds] = useState<number>(45);
@@ -1949,6 +1952,7 @@ export default function WomenConfidenceProgram() {
                   </div>
                   )}
 
+                  {showExecutionMode ? (
                   <div id="women-gif-player-stage" className="max-w-6xl mx-auto w-full scroll-mt-20">
                   <SequentialWorkoutPlayer
                     exercises={playerExercises}
@@ -1958,12 +1962,13 @@ export default function WomenConfidenceProgram() {
                     programId="women_confidence"
                     timerCategory="calisthenics"
                     dayNumber={selectedDayNumber}
-                    onBackToChallenge={showExecutionMode ? () => setIsWorkoutExecutionMode(false) : undefined}
+                    onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
                     backToChallengeLabel="Back to Program"
                     phaseLabel={`Phase ${activePhase.phaseNumber} · ${activePhase.title}`}
                     dayLabel={`Day ${selectedDayNumber} of 180`}
                     workoutFocus={currentWorkout.focus}
                     workoutDescription={currentWorkout.subtitle}
+                    nextWorkoutLabel={selectedDayNumber < 180 ? `Day ${selectedDayNumber + 1} of 180` : undefined}
                     estimatedDuration={`${currentWorkout.estimatedMinutes} min`}
                     activeIndex={activeExerciseIndex}
                     onActiveIndexChange={(idx) => {
@@ -2022,44 +2027,48 @@ export default function WomenConfidenceProgram() {
                     }}
                   />
                   </div>
-                </div>
-
-                {resolvedSchedule.isCombined && resolvedSchedule.cardioPlan && (
-                  <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#121216] border border-[#D4AF37]/40 dark:border-[#D4AF37]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm dark:shadow-lg max-w-6xl mx-auto w-full">
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-mono font-black uppercase tracking-widest text-[#8A6D12] dark:text-[#D4AF37]">
-                        Combined Cardio Finisher
-                      </span>
-                      <h4 className="text-sm sm:text-base font-black text-[#171717] dark:text-white">
-                        {resolvedSchedule.cardioPlan.modality || "Low-Impact Conditioning Walk / Jog"} ({resolvedSchedule.cardioPlan.distanceKm || 3} KM)
-                      </h4>
-                      {resolvedSchedule.cardioPlan.notes && (
-                        <p className="text-xs text-[#555555] dark:text-neutral-400">{resolvedSchedule.cardioPlan.notes}</p>
-                      )}
+                  ) : resolvedSchedule.isCombined ? (
+                    <CardioDayCard
+                      programId="women_confidence"
+                      programName="Women Confidence Program"
+                      dayNumber={selectedDayNumber}
+                      totalDays={180}
+                      mode="combined"
+                      cardioDone={combinedCardioDone}
+                      onFinishCardio={markCombinedCardioDone}
+                      onStartWorkout={() => {
+                        setIsWorkoutExecutionMode(true);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      startWorkoutLabel="Start Workout"
+                    />
+                  ) : (
+                    <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                          Day {selectedDayNumber} of 180 · {resolvedSchedule.weekdayLabel}
+                        </p>
+                        <h4 className="text-base font-black text-[var(--fg)]">
+                          {resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : currentWorkout.title}
+                        </h4>
+                        <p className="text-xs text-[var(--fg-muted)]">
+                          {playerExercises.length} {playerExercises.length === 1 ? "exercise" : "exercises"} ready in full-screen workout view.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsWorkoutExecutionMode(true);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>{isSelectedDayCompleted || isUniversalDayCompleted ? "Replay Workout" : "Start Workout"}</span>
+                      </button>
                     </div>
-                    <span className="px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
-                      {resolvedSchedule.cardioPlan.durationMinutes || 30} min target
-                    </span>
-                  </div>
-                )}
-
-                {/* Complete Day Workout Button */}
-                {!showExecutionMode && (
-                <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-sm dark:shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 w-full">
-                  <div className="space-y-0.5 min-w-0 flex-1">
-                    <div className="font-bold text-[#171717] dark:text-white text-sm sm:text-base">Finished all exercises for Day {selectedDayNumber}?</div>
-                    <p className="text-xs text-[#555555] dark:text-neutral-400">Completing this day will record your progress, log your streak, and start the 24-hour countdown for Day {selectedDayNumber + 1}.</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCompleteFullDay(selectedDayNumber)}
-                    className="w-full sm:w-auto min-h-[44px] px-6 sm:px-8 py-3.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform flex-shrink-0 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-5 h-5 flex-shrink-0" /> Mark Day {selectedDayNumber} Complete
-                  </button>
+                  )}
                 </div>
-                )}
               </>
             );
           })()}

@@ -103,6 +103,7 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   estimatedDuration?: string;
   estimatedCalories?: string;
   cardioAssignment?: DayCardioAssignment | null;
+  nextWorkoutLabel?: string;
 }
 
 export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
@@ -133,7 +134,8 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   backToChallengeLabel = "Back",
   dayLabel,
   workoutDescription,
-  cardioAssignment
+  cardioAssignment,
+  nextWorkoutLabel
 }: SequentialWorkoutPlayerProps<T>) {
   const effectiveCardioAssignment = useMemo(() => {
     if (cardioAssignment !== undefined) return cardioAssignment;
@@ -414,6 +416,16 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               {totalExercises === 1 ? "exercise" : "exercises"} in{" "}
               <span className="font-bold text-[var(--fg)]">{workoutTitle}</span>.
             </p>
+            {nextWorkoutLabel && (
+              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-4 py-3 text-center">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Next Workout
+                </span>
+                <span className="block text-sm font-black text-[var(--fg)] mt-0.5">
+                  {nextWorkoutLabel}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2.5 pt-2">
