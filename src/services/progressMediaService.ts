@@ -10,7 +10,12 @@ import {
   serverTimestamp,
   where,
 } from "firebase/firestore";
-import { db, handleFirestoreError, OperationType } from "../lib/firebase";
+import {
+  db,
+  handleFirestoreError,
+  OperationType,
+  waitForVerifiedFirebaseUid,
+} from "../lib/firebase";
 
 export interface ProgressPhotoItem {
   id: string;
@@ -72,10 +77,12 @@ export async function compressProgressPhoto(file: File): Promise<string> {
 
 export async function listProgressPhotos(userId: string): Promise<ProgressPhotoItem[]> {
   if (!userId) return [];
+  const verifiedUid = await waitForVerifiedFirebaseUid(userId);
+  if (!verifiedUid) return [];
   try {
     const q = query(
       collection(db, COLLECTION),
-      where("userId", "==", userId),
+      where("userId", "==", verifiedUid),
       orderBy("capturedDate", "asc"),
       limit(MAX_PHOTOS_PER_USER)
     );
@@ -83,10 +90,10 @@ export async function listProgressPhotos(userId: string): Promise<ProgressPhotoI
     return snap.docs.map((d) => ({
       ...(d.data() as Omit<ProgressPhotoItem, "id">),
       id: d.id,
-      userId,
+      userId: verifiedUid,
     }));
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, `${COLLECTION}?userId=${userId}`);
+    handleFirestoreError(err, OperationType.LIST, `${COLLECTION}?userId=${verifiedUid}`);
     return [];
   }
 }
@@ -98,12 +105,16 @@ export async function uploadProgressPhoto(
   weightLabel?: string,
   existingCount = 0
 ): Promise<ProgressPhotoItem> {
+  const verifiedUid = await waitForVerifiedFirebaseUid(userId);
+  if (!verifiedUid) {
+    throw new Error("Please sign in to upload private transformation photos.");
+  }
   if (existingCount >= MAX_PHOTOS_PER_USER) {
     throw new Error(`Maximum of ${MAX_PHOTOS_PER_USER} transformation photos reached. Remove an old photo first.`);
   }
   const dataUrl = await compressProgressPhoto(file);
   const payload = {
-    userId,
+    userId: verifiedUid,
     dataUrl,
     capturedDate,
     ...(weightLabel ? { weightLabel: weightLabel.trim().slice(0, 32) } : {}),
@@ -112,7 +123,7 @@ export async function uploadProgressPhoto(
   const ref = await addDoc(collection(db, COLLECTION), payload);
   return {
     id: ref.id,
-    userId,
+    userId: verifiedUid,
     dataUrl,
     capturedDate,
     weightLabel: weightLabel?.trim().slice(0, 32),
@@ -120,5 +131,9 @@ export async function uploadProgressPhoto(
 }
 
 export async function deleteProgressPhoto(photoId: string): Promise<void> {
+  const verifiedUid = await waitForVerifiedFirebaseUid();
+  if (!verifiedUid) {
+    throw new Error("Please sign in to manage your transformation photos.");
+  }
   await deleteDoc(doc(db, COLLECTION, photoId));
 }

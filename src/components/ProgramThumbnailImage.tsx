@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { OFFICIAL_LOGO_URL } from "../constants/branding";
 
 export interface ProgramThumbnailImageProps {
@@ -10,8 +10,8 @@ export interface ProgramThumbnailImageProps {
 }
 
 /**
- * 1:1 rounded square program thumbnail with lazy loading, shimmer placeholder,
- * and automatic branded fallback if an image URL fails to resolve.
+ * 1:1 rounded square program thumbnail with eager loading, instant cached-image
+ * reveal, and automatic branded fallback if an image URL is empty or fails.
  */
 export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
   src,
@@ -20,6 +20,7 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
   className = "",
   sizeClassName = "w-[76px] h-[76px] sm:w-[88px] sm:h-[88px]",
 }) => {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const resolvedInitial = src?.trim() || fallbackSrc;
   const [currentSrc, setCurrentSrc] = useState<string>(resolvedInitial);
   const [loaded, setLoaded] = useState<boolean>(false);
@@ -28,13 +29,27 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
   useEffect(() => {
     const next = src?.trim() || fallbackSrc;
     setCurrentSrc(next);
-    setLoaded(false);
     setFailed(false);
+    // Immediately reveal already-cached images so they never get stuck as grey boxes
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0 && el.getAttribute("src") === next) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
   }, [src, fallbackSrc]);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [currentSrc]);
 
   const handleError = () => {
     if (fallbackSrc && currentSrc !== fallbackSrc) {
       setCurrentSrc(fallbackSrc);
+      setLoaded(false);
     } else {
       setFailed(true);
       setLoaded(true);
@@ -43,23 +58,24 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
 
   return (
     <div
-      className={`relative aspect-square ${sizeClassName} rounded-xl overflow-hidden shrink-0 bg-[var(--surface)] dark:bg-[#181818] border border-black/10 dark:border-[#2C2C2C] ${className}`}
+      className={`relative aspect-square ${sizeClassName} rounded-xl overflow-hidden shrink-0 bg-[var(--surface-2)] border border-[var(--line)] ${className}`}
     >
       {!loaded && !failed && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#232323] via-[#2C2C2C] to-[#1A1A1A]"
+          className="absolute inset-0 animate-pulse bg-[var(--surface-2)]"
         />
       )}
       {failed ? (
-        <div className="w-full h-full flex items-center justify-center bg-[var(--surface)] dark:bg-[#141414] text-[#E10600] font-black text-xs tracking-wider">
+        <div className="w-full h-full flex items-center justify-center bg-[var(--surface)] text-[var(--primary)] font-black text-xs tracking-wider">
           AFH
         </div>
       ) : (
         <img
+          ref={imgRef}
           src={currentSrc}
           alt={alt}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           onLoad={() => setLoaded(true)}
           onError={handleError}

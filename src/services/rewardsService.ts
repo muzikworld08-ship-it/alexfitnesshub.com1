@@ -1,5 +1,10 @@
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db, handleFirestoreError, OperationType } from "../lib/firebase";
+import {
+  db,
+  handleFirestoreError,
+  OperationType,
+  waitForVerifiedFirebaseUid,
+} from "../lib/firebase";
 
 export interface ConsistencyRewardState {
   userId: string;
@@ -46,8 +51,10 @@ export async function loadUserRewards(userId: string): Promise<ConsistencyReward
     unlockedBadges: [],
   };
   if (!userId) return fallback;
+  const verifiedUid = await waitForVerifiedFirebaseUid(userId);
+  if (!verifiedUid) return fallback;
   try {
-    const snap = await getDoc(doc(db, "user_rewards", userId));
+    const snap = await getDoc(doc(db, "user_rewards", verifiedUid));
     if (!snap.exists()) return fallback;
     const d = snap.data() as Partial<ConsistencyRewardState>;
     const xp = Number(d.xp) || 0;
@@ -95,14 +102,16 @@ export async function awardConsistencyXp(
     unlockedBadges: Array.from(unlocked),
   };
 
+  const verifiedUid = await waitForVerifiedFirebaseUid(userId);
+  if (!verifiedUid) return next;
   try {
     await setDoc(
-      doc(db, "user_rewards", userId),
-      { ...next, updatedAt: serverTimestamp() },
+      doc(db, "user_rewards", verifiedUid),
+      { ...next, userId: verifiedUid, updatedAt: serverTimestamp() },
       { merge: true }
     );
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `user_rewards/${userId}`);
+    handleFirestoreError(err, OperationType.WRITE, `user_rewards/${verifiedUid}`);
   }
   return next;
 }

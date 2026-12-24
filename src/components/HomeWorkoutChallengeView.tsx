@@ -43,6 +43,7 @@ import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import ProgramTodayStage from "./ProgramTodayStage";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
@@ -583,7 +584,7 @@ export default function HomeWorkoutChallengeView() {
   };
 
   // Toggle workout completion
-  const handleToggleWorkoutComplete = (dayNum: number) => {
+  const handleToggleWorkoutComplete = (dayNum: number, skipCelebrationModal = false) => {
     const isCompleted = state.completedDays.includes(dayNum);
     let newCompletedDays: number[];
     let newAchievements = [...state.achievements];
@@ -650,14 +651,16 @@ export default function HomeWorkoutChallengeView() {
         durationMinutes: currentWorkout.estimatedMinutes || 35,
         dayNumber: dayNum
       }).catch(() => {});
-      setCelebrationModalData({
-        isOpen: true,
-        completedDay: dayNum,
-        totalDays: 180,
-        streakCount: newStreak,
-        caloriesBurned: 350,
-        exercisesCount: effectiveHomeExercises.length || currentWorkout.exercises?.length || 12
-      });
+      if (!skipCelebrationModal) {
+        setCelebrationModalData({
+          isOpen: true,
+          completedDay: dayNum,
+          totalDays: 180,
+          streakCount: newStreak,
+          caloriesBurned: 350,
+          exercisesCount: effectiveHomeExercises.length || currentWorkout.exercises?.length || 12
+        });
+      }
     }
   };
 
@@ -1299,6 +1302,61 @@ export default function HomeWorkoutChallengeView() {
     (resolvedSchedule.isMemberCustomized || (!currentWorkout.isRestDay && !currentWorkout.is5KmCardioDay)) &&
     effectiveHomeExercises.length > 0;
   const showFocusedPlayer = isWorkoutExecutionMode && activeTab === "workout" && hasRunnableHomeWorkout;
+  const shouldShowHomeStage = (): boolean => !showFocusedPlayer;
+
+  if (shouldShowHomeStage()) {
+    const homeWait = getProgramWaitState("home_180_challenge", user?.timeZone);
+    const isHomeStrictLocked = Boolean(
+      homeWait.isWaiting && homeWait.completedDay > 0
+    );
+    const isRestResolved =
+      resolvedSchedule.isRestDay ||
+      (!resolvedSchedule.isMemberCustomized && currentWorkout.isRestDay);
+    const isCardioOnlyResolved =
+      resolvedSchedule.isCardioOnly ||
+      (!resolvedSchedule.isMemberCustomized && currentWorkout.is5KmCardioDay);
+    return (
+      <div className="min-h-[calc(100dvh-var(--header-h,3.75rem)-var(--nav-h,3.75rem)-var(--safe-top,0px)-var(--safe-bottom,0px))] w-full flex flex-col justify-center bg-transparent">
+        <GymPageBackdrop tone="obsidian" />
+        <ProgramTodayStage
+          programId="home_180_challenge"
+          programName={homeCatalogEntry?.title || "180 Day Home Workout Challenge"}
+          dayNumber={selectedDayNumber}
+          totalDays={180}
+          weekdayLabel={resolvedSchedule.weekdayLabel}
+          dateKey={resolvedSchedule.dateKey}
+          exerciseCount={effectiveHomeExercises.length}
+          isCompleted={state.completedDays.includes(selectedDayNumber) || isDayCompleted}
+          track={selectedTrack}
+          onTrackChange={setSelectedTrack}
+          isLockedCooldown={isHomeStrictLocked}
+          completedDay={homeWait.completedDay}
+          nextDay={homeWait.nextDay}
+          nextUnlockAt={homeWait.nextUnlockAt}
+          onUnlocked={() => setSelectedDayNumber(homeWait.nextDay)}
+          isRestDay={isRestResolved}
+          restNotes={resolvedSchedule.restNotes}
+          isCardioOnly={isCardioOnlyResolved}
+          cardioDistanceKm={5}
+          cardioNotes={resolvedSchedule.cardioPlan?.notes}
+          isCombined={Boolean(resolvedSchedule.isCombined)}
+          combinedCardioDone={combinedCardioDone}
+          onFinishCardio={markCombinedCardioDone}
+          onCompleteSpecialDay={() => handleToggleWorkoutComplete(selectedDayNumber)}
+          onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+          nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+          nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+          onStartWorkout={() => {
+            setActiveTab("workout");
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onChatWithCoach={() => setView("coach")}
+          coachDescription="Need a modification, macro advice, or custom guidance for today's home workout? Launch your AI coach with your 180-day progress metrics."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-transparent text-white py-4 sm:py-8 px-2 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-5 sm:space-y-6 overflow-x-hidden">
@@ -1779,11 +1837,14 @@ export default function HomeWorkoutChallengeView() {
                       workoutDescription={currentWorkout.motivationalQuote}
                       nextWorkoutLabel={selectedDayNumber < 180 ? `Day ${selectedDayNumber + 1} of 180` : undefined}
                       estimatedDuration={`~${currentWorkout.estimatedMinutes} min`}
+                      caloriesBurned={Math.round((currentWorkout.estimatedMinutes || 35) * 7)}
+                      exercisesCompletedCount={playerExercises.length}
+                      streakCount={(state.streaks.currentStreak || 0) + (state.completedDays.includes(selectedDayNumber) ? 0 : 1)}
                       activeIndex={activeExerciseIndex}
                       onActiveIndexChange={setActiveExerciseIndex}
                       onCompleteWorkout={() => {
                         setIsWorkoutExecutionMode(false);
-                        handleToggleWorkoutComplete(selectedDayNumber);
+                        handleToggleWorkoutComplete(selectedDayNumber, true);
                       }}
                       completeWorkoutLabel={`Finish Day ${selectedDayNumber} Workout`}
                       isWorkoutCompleted={state.completedDays.includes(selectedDayNumber) || isDayCompleted}

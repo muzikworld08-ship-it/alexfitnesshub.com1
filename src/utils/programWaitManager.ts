@@ -41,6 +41,19 @@ export interface ProgramWaitState {
 
 const STORAGE_PREFIX = "fit_program_cooldown_";
 
+export function getServerNowMs(): number {
+  try {
+    const raw = localStorage.getItem("afh_server_clock_offset_ms");
+    if (raw !== null) {
+      const offset = Number(raw);
+      if (Number.isFinite(offset) && Math.abs(offset) < 1000 * 60 * 60 * 24 * 365 * 10) {
+        return Date.now() + offset;
+      }
+    }
+  } catch {}
+  return Date.now();
+}
+
 export function getProgramWaitState(
   programId: string,
   preferredTimeZone?: string | null
@@ -72,7 +85,7 @@ export function getProgramWaitState(
     }
 
     const data: ProgramWaitState = JSON.parse(raw);
-    const now = Date.now();
+    const now = getServerNowMs();
     const completionMarker = data.completedAt || data.completedDateStr;
     const midnightPassed = completionMarker
       ? hasLocalMidnightPassed(completionMarker, now, tz)
@@ -151,15 +164,21 @@ export async function syncCooldownWithBackend(
     if (res.ok) {
       const data = await res.json();
       if (data && typeof data.isWaiting === "boolean") {
+        if (typeof data.serverNow === "number" && Number.isFinite(data.serverNow)) {
+          try {
+            localStorage.setItem("afh_server_clock_offset_ms", String(data.serverNow - Date.now()));
+          } catch {}
+        }
+        const serverNow = getServerNowMs();
         if (data.isWaiting && data.nextUnlockAt) {
-          const completedAtMs = data.completedAt || Date.now();
-          if (hasLocalMidnightPassed(completedAtMs, Date.now(), tz)) {
+          const completedAtMs = data.completedAt || serverNow;
+          if (hasLocalMidnightPassed(completedAtMs, serverNow, tz)) {
             localStorage.removeItem(`${STORAGE_PREFIX}${programId}`);
             return getProgramWaitState(programId, tz);
           }
 
           const midnightUnlockAt = getNextLocalMidnightMs(completedAtMs, tz);
-          const remainingMs = Math.max(0, midnightUnlockAt - Date.now());
+          const remainingMs = Math.max(0, midnightUnlockAt - serverNow);
           const state: ProgramWaitState = {
             programId,
             completedDay: data.completedDay,
@@ -186,7 +205,24 @@ export async function syncCooldownWithBackend(
             timeZone: tz
           };
         } else if (!data.isWaiting) {
-          localStorage.removeItem(`${STORAGE_PREFIX}${programId}`);
+          // Avoid clearing a brand-new local cooldown while POST /api/workout/complete-day is still in flight
+          let keepFreshLocal = false;
+          try {
+            const existingRaw = localStorage.getItem(`${STORAGE_PREFIX}${programId}`);
+            if (existingRaw) {
+              const existing: ProgramWaitState = JSON.parse(existingRaw);
+              if (
+                existing?.completedAt &&
+                Date.now() - existing.completedAt < 30_000 &&
+                !hasLocalMidnightPassed(existing.completedAt, serverNow, tz)
+              ) {
+                keepFreshLocal = true;
+              }
+            }
+          } catch {}
+          if (!keepFreshLocal) {
+            localStorage.removeItem(`${STORAGE_PREFIX}${programId}`);
+          }
         }
       }
     }
@@ -282,6 +318,11 @@ export async function recordDailyWorkoutCompletionAsync(options: {
     });
 
     const data = await res.json().catch(() => ({}));
+    if (typeof data?.serverNow === "number" && Number.isFinite(data.serverNow)) {
+      try {
+        localStorage.setItem("afh_server_clock_offset_ms", String(data.serverNow - Date.now()));
+      } catch {}
+    }
     if (!res.ok) {
       if (res.status === 409 || data.isDuplicate) {
         return {

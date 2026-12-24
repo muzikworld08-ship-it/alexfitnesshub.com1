@@ -389,8 +389,14 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
     <ModuleShell
       title={meta.title}
       subtitle={meta.subtitle}
-      onBackToMain={() => setView("home")}
-      backLabel="Back to home"
+      onBackToMain={() => {
+        if (activeTab !== "today") {
+          setActiveTab("today");
+          return;
+        }
+        setView("home");
+      }}
+      backLabel={activeTab !== "today" ? "Back to Workouts" : "Back to main site"}
       navItems={WORKOUTS_NAV_ITEMS}
       activeId={activeTab}
       onNavigate={handleTabNavigate}

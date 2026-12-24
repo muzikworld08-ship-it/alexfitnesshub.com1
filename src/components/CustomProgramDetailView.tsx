@@ -12,6 +12,7 @@ import { hasPaidAccess, isFreeProgramId, redirectToUpgradePricing } from "../uti
 import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { triggerAppBack } from "../utils/backNavigation";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import ProgramTodayStage from "./ProgramTodayStage";
 import {
   PROGRAM_UNLOCKED_EVENT,
   getProgramWaitState,
@@ -435,6 +436,46 @@ export function CustomProgramDetailView({
       : workoutItems.length > 0
       ? Math.round((completedIds.length / workoutItems.length) * 100)
       : 0;
+
+  // Single-screen no-scroll launcher for enrolled or free programs
+  if (!isLocked && (isEnrolled || isFreeEntry) && workoutItems.length > 0) {
+    const nextSession =
+      workoutItems.find((s) => !completedIds.includes(s.id) && s.exercises.length > 0) ||
+      workoutItems.find((s) => s.exercises.length > 0) ||
+      workoutItems[0];
+    const displayDayNum = nextSession?.dayNumber || progress?.currentDay || 1;
+    const dateInfo = isEnrolled
+      ? getProgramDayDateInfo(enrolledAt, displayDayNum, activeTimeZone)
+      : null;
+    const isCompletedToday = Boolean(nextSession && completedIds.includes(nextSession.id));
+    return (
+      <div className="min-h-[calc(100dvh-var(--header-h,3.75rem)-var(--nav-h,3.75rem)-var(--safe-top,0px)-var(--safe-bottom,0px))] w-full flex flex-col justify-center bg-[var(--background)] text-[var(--fg)]">
+        <ProgramTodayStage
+          programId={programKey || entry.id}
+          programName={entry.title}
+          dayNumber={displayDayNum}
+          totalDays={totalSessionsCount || workoutItems.length}
+          weekdayLabel={dateInfo?.weekday || undefined}
+          dateKey={dateInfo?.dateKey || undefined}
+          exerciseCount={nextSession?.exercises?.length || 0}
+          isCompleted={isCompletedToday}
+          isLockedCooldown={isCoolingDown}
+          completedDay={waitState?.completedDay || displayDayNum}
+          nextDay={waitState?.nextDay}
+          nextUnlockAt={waitState?.nextUnlockAt || 0}
+          onUnlocked={() => setUnlockTick((t) => t + 1)}
+          onStartWorkout={() => {
+            if (nextSession && nextSession.exercises.length > 0) {
+              setActiveWorkoutSessionId(nextSession.id);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          }}
+          onChatWithCoach={() => setView("coach")}
+          coachDescription={`Need a modification, form cue, or guidance for today's ${entry.title} session? Chat with your AI coach.`}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--fg)] px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-4xl mx-auto space-y-4">

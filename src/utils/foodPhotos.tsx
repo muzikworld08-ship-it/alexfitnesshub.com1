@@ -130,18 +130,22 @@ export interface FoodPhotoThumbProps {
   name: string;
   photoUrl?: string | null;
   className?: string;
+  /** When false (used in Diary), never substitutes a stock photo when photoUrl is empty. */
+  allowStockFallback?: boolean;
 }
 
 /**
- * Crisp food photo thumbnail with automatic fallback to a clean styled icon if offline.
+ * Crisp food photo thumbnail with automatic fallback to a clean styled icon if offline or unphotographed.
  */
 export const FoodPhotoThumb: React.FC<FoodPhotoThumbProps> = ({
   name,
   photoUrl,
-  className = "w-16 h-14 sm:w-20 sm:h-16 rounded-xl"
+  className = "w-16 h-14 sm:w-20 sm:h-16 rounded-xl",
+  allowStockFallback = true
 }) => {
   const [failed, setFailed] = useState(false);
-  const resolved = resolveFoodPhotoUrl(name, photoUrl);
+  const cleanUserPhoto = photoUrl && photoUrl.trim().length > 0 ? photoUrl.trim() : "";
+  const resolved = allowStockFallback ? resolveFoodPhotoUrl(name, cleanUserPhoto) : cleanUserPhoto;
 
   if (failed || !resolved) {
     return (
@@ -149,7 +153,7 @@ export const FoodPhotoThumb: React.FC<FoodPhotoThumbProps> = ({
         className={`${className} bg-[var(--surface-2)] dark:bg-[#1F1F25] border border-[var(--line)] flex items-center justify-center shrink-0`}
         aria-label={name}
       >
-        <Utensils className="w-5 h-5 text-[#E10600]" />
+        <Utensils className="w-5 h-5 text-[var(--primary)]" />
       </div>
     );
   }

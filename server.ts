@@ -3908,6 +3908,7 @@ app.get("/api/workout/cooldown-status", (req: any, res: any) => {
     const remainingMs = effectiveUnlockAt - now;
     return res.json({
       isWaiting: true,
+      serverNow: now,
       programId,
       userKey,
       completedDay: record.completedDay || 1,
@@ -3921,6 +3922,7 @@ app.get("/api/workout/cooldown-status", (req: any, res: any) => {
 
   return res.json({
     isWaiting: false,
+    serverNow: now,
     programId,
     userKey,
     completedDay: record?.completedDay || 0,
@@ -3966,6 +3968,7 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
       message: `Workout for Day ${completedDayNum} is already completed. Day ${nextDayNum} unlocks at midnight (${tzUsed}).`,
       remainingMs,
       nextUnlockAt: existing.nextUnlockAt,
+      serverNow: now,
       waitDurationHours: waitHours
     });
   }
@@ -4111,6 +4114,7 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
     completedDay: completedDayNum,
     nextDay: nextDayNum,
     nextUnlockAt,
+    serverNow: now,
     remainingMs: waitDurationMs,
     waitDurationHours: waitHours,
     reminderScheduled: userKey.includes("@"),

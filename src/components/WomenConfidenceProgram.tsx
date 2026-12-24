@@ -37,6 +37,7 @@ import { MemberScheduleCustomizer } from "./MemberScheduleCustomizer";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import ProgramTodayStage from "./ProgramTodayStage";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
@@ -577,7 +578,7 @@ export default function WomenConfidenceProgram() {
   };
 
   // Complete Full Day Workout
-  const handleCompleteFullDay = (dayNum: number) => {
+  const handleCompleteFullDay = (dayNum: number, skipCelebrationModal = false) => {
     const workoutKey = `wc_day_${dayNum}`;
     const allExIds = currentWorkout.exercises.map(e => e.id);
     const dayKey = `day_${dayNum}`;
@@ -644,14 +645,16 @@ export default function WomenConfidenceProgram() {
       completedExerciseIds: allExIds
     });
 
-    setCelebrationModalData({
-      isOpen: true,
-      completedDay: dayNum,
-      totalDays: 180,
-      streakCount: currentStreak,
-      caloriesBurned: 320,
-      exercisesCount: currentWorkout.exercises?.length || 6
-    });
+    if (!skipCelebrationModal) {
+      setCelebrationModalData({
+        isOpen: true,
+        completedDay: dayNum,
+        totalDays: 180,
+        streakCount: currentStreak,
+        caloriesBurned: 320,
+        exercisesCount: currentWorkout.exercises?.length || 6
+      });
+    }
 
     if (dayNum === 180) {
       setShowCompletionModal(true);
@@ -1358,6 +1361,69 @@ export default function WomenConfidenceProgram() {
   const currentDaySteps = progState.dailySteps[todayStr] || (progState.dailyChecklist[todayStr]?.steps ? currentLifestyle.stepTarget : 0);
 
   const showExecutionMode = isWorkoutExecutionMode && activeTab === "workout";
+  const shouldShowWomenStage = (): boolean => !showExecutionMode;
+
+  if (shouldShowWomenStage()) {
+    const wcWait = getProgramWaitState("women_confidence", user?.timeZone);
+    const isWcStrictLocked = Boolean(
+      wcWait.isWaiting && wcWait.completedDay > 0
+    );
+    const isLegacyRestDay =
+      currentWorkout.dayType === "rest" ||
+      currentWorkout.dayType === "active_recovery" ||
+      currentWorkout.title.toLowerCase().includes("rest") ||
+      currentWorkout.title.toLowerCase().includes("recovery") ||
+      currentWorkout.focus.toLowerCase().includes("rest");
+    const isLegacyCardioDay =
+      currentWorkout.dayType === "walking" ||
+      currentWorkout.title.toLowerCase().includes("cardio") ||
+      currentWorkout.focus.toLowerCase().includes("cardio") ||
+      currentWorkout.title.toLowerCase().includes("walk") ||
+      currentWorkout.title.toLowerCase().includes("run");
+    const wcExercises =
+      resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0
+        ? resolvedSchedule.workoutExercises
+        : currentWorkout.exercises;
+    return (
+      <div className="min-h-[calc(100dvh-var(--header-h,3.75rem)-var(--nav-h,3.75rem)-var(--safe-top,0px)-var(--safe-bottom,0px))] w-full flex flex-col justify-center bg-transparent">
+        <GymPageBackdrop tone="obsidian" />
+        <ProgramTodayStage
+          programId="women_confidence"
+          programName={womenCatalogEntry?.title || "Women Confidence Program"}
+          dayNumber={selectedDayNumber}
+          totalDays={180}
+          weekdayLabel={resolvedSchedule.weekdayLabel}
+          dateKey={resolvedSchedule.dateKey}
+          exerciseCount={wcExercises.length}
+          isCompleted={isSelectedDayCompleted || isUniversalDayCompleted}
+          isLockedCooldown={isWcStrictLocked}
+          completedDay={wcWait.completedDay}
+          nextDay={wcWait.nextDay}
+          nextUnlockAt={wcWait.nextUnlockAt}
+          onUnlocked={() => setSelectedDayNumber(wcWait.nextDay)}
+          isRestDay={resolvedSchedule.isRestDay || (!resolvedSchedule.isMemberCustomized && isLegacyRestDay)}
+          restNotes={resolvedSchedule.restNotes}
+          isCardioOnly={resolvedSchedule.isCardioOnly || (!resolvedSchedule.isMemberCustomized && isLegacyCardioDay)}
+          cardioDistanceKm={5}
+          cardioNotes={resolvedSchedule.cardioPlan?.notes}
+          isCombined={Boolean(resolvedSchedule.isCombined)}
+          combinedCardioDone={combinedCardioDone}
+          onFinishCardio={markCombinedCardioDone}
+          onCompleteSpecialDay={() => handleCompleteFullDay(selectedDayNumber)}
+          onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+          nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+          nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+          onStartWorkout={() => {
+            setActiveTab("workout");
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onChatWithCoach={() => setView("coach")}
+          coachDescription="Need a modification, macro advice, or confidence coaching for today's session? Chat with your AI coach using your progress metrics."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-transparent text-white pb-20 pt-3 sm:pt-6 px-2 sm:px-6 max-w-5xl mx-auto w-full overflow-x-hidden space-y-5 sm:space-y-6">
@@ -1970,6 +2036,9 @@ export default function WomenConfidenceProgram() {
                     workoutDescription={currentWorkout.subtitle}
                     nextWorkoutLabel={selectedDayNumber < 180 ? `Day ${selectedDayNumber + 1} of 180` : undefined}
                     estimatedDuration={`${currentWorkout.estimatedMinutes} min`}
+                    caloriesBurned={Math.round((currentWorkout.estimatedMinutes || 35) * 6.5)}
+                    exercisesCompletedCount={playerExercises.length}
+                    streakCount={progState.streaks.currentStreak + (isSelectedDayCompleted ? 0 : 1)}
                     activeIndex={activeExerciseIndex}
                     onActiveIndexChange={(idx) => {
                       setActiveExerciseIndex(idx);
@@ -1986,7 +2055,7 @@ export default function WomenConfidenceProgram() {
                     }}
                     onCompleteWorkout={() => {
                       setIsWorkoutExecutionMode(false);
-                      handleCompleteFullDay(selectedDayNumber);
+                      handleCompleteFullDay(selectedDayNumber, true);
                     }}
                     completeWorkoutLabel={`Mark Day ${selectedDayNumber} Complete`}
                     isWorkoutCompleted={isSelectedDayCompleted || isUniversalDayCompleted}

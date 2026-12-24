@@ -49,7 +49,12 @@ import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import { CloudSyncStatusBadge } from "./CloudSyncStatusBadge";
 import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedule";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
-import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
+import ProgramTodayStage from "./ProgramTodayStage";
+import {
+  recordDailyWorkoutCompletion,
+  recordDailyWorkoutCompletionAsync,
+  getProgramWaitState
+} from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
 import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
 
@@ -834,7 +839,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   }, [dbState?.currentDay, dbState?.challengeId, dbState?.completedDays?.length, activeExerciseIndex]);
 
   // Mark Today's Workout completed
-  const handleCompleteWorkout = async () => {
+  const handleCompleteWorkout = async (skipCelebrationModal = false) => {
     if (!dbState || !user) return;
     const currentDay = dbState.currentDay;
     const completedWorkout = getDailyWorkoutDetail(currentDay, dbState.challengeId);
@@ -931,26 +936,36 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
         );
       }
 
-      // Record 5-hour mandatory cooldown
-      recordDailyWorkoutCompletion("90_day_immortal", currentDay);
+      // Record local-midnight cooldown locally + on server (tamper-resistant)
+      recordDailyWorkoutCompletion("90_day_immortal", currentDay, user?.timeZone);
       if (dbState?.challengeId) {
-        recordDailyWorkoutCompletion(dbState.challengeId, currentDay);
+        recordDailyWorkoutCompletion(dbState.challengeId, currentDay, user?.timeZone);
       }
+      recordDailyWorkoutCompletionAsync({
+        programId: "90_day_immortal",
+        completedDay: currentDay,
+        caloriesBurned: completedWorkout.estCalories || 360,
+        durationMinutes: completedWorkout.estTime || 45,
+        userEmail: user?.email || undefined,
+        timeZone: user?.timeZone
+      }).catch(() => {});
       recordCompletedDay({
         caloriesBurned: completedWorkout.estCalories || 360,
         durationMinutes: completedWorkout.estTime || 45,
         dayNumber: currentDay
       }).catch(() => {});
 
-      // Display completed day with celebratory animation and next day morning alert
-      setCelebrationModalData({
-        isOpen: true,
-        completedDay: currentDay,
-        totalDays: 90,
-        streakCount: newStreak,
-        caloriesBurned: completedWorkout.estCalories || 360,
-        exercisesCount: completedWorkout.exercises?.length || 8
-      });
+      // Only open WorkoutCelebrationModal for non-player completions (avoid double congrats pop-up)
+      if (!skipCelebrationModal) {
+        setCelebrationModalData({
+          isOpen: true,
+          completedDay: currentDay,
+          totalDays: 90,
+          streakCount: newStreak,
+          caloriesBurned: completedWorkout.estCalories || 360,
+          exercisesCount: completedWorkout.exercises?.length || 8
+        });
+      }
     } catch (err) {
       console.error("Error logging workout completion:", err);
     } finally {
@@ -1172,8 +1187,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     <div id="premium_90_day_root" className="min-h-screen bg-transparent text-white font-sans pb-[calc(var(--nav-h,60px)+28px+env(safe-area-inset-bottom,0px))] overflow-x-hidden">
       <GymPageBackdrop tone="obsidian" />
 
-      {/* 1. Unobstructed Program Hero Banner */}
-      {!(isWorkoutExecutionMode && isPremiumUser && dbState?.onboarding) && (
+      {/* 1. Unobstructed Program Hero Banner (hidden for enrolled users so screen stays pure & no-scroll) */}
+      {!(isPremiumUser && dbState?.onboarding) && (
       <div className="max-w-5xl mx-auto px-2 sm:px-6 pt-3 sm:pt-6">
         <ProgramHeroBanner
           title={heroCatalogEntry?.title || "Immortal 90-Day Challenge"}
@@ -1540,8 +1555,89 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
             </div>
           ) : (
             // B. ACTIVE ENROLLED USER DASHBOARD
+            (() => {
+              const waitState = getProgramWaitState("90_day_immortal", user?.timeZone);
+              const isStrictLocked =
+                !previewModeUnlocked &&
+                !isWorkoutExecutionMode &&
+                waitState.isWaiting &&
+                waitState.completedDay > 0;
+
+              if (isStrictLocked) {
+                return (
+                  <ProgramTodayStage
+                    programId="90_day_immortal"
+                    programName={activeChallengeName}
+                    dayNumber={activeDisplayDay}
+                    totalDays={90}
+                    exerciseCount={0}
+                    isLockedCooldown={true}
+                    completedDay={waitState.completedDay}
+                    nextDay={waitState.nextDay}
+                    nextUnlockAt={waitState.nextUnlockAt}
+                    onUnlocked={() => {
+                      setPreviewModeUnlocked(true);
+                      setBrowsingDay(waitState.nextDay);
+                    }}
+                  />
+                );
+              }
+
+              // Single-screen no-scroll launcher matching uploaded app design
+              if (!isWorkoutExecutionMode && activeSubTab === "workout") {
+                const sourceList =
+                  resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0
+                    ? resolvedSchedule.workoutExercises
+                    : todayWorkoutDetail.exercises;
+                const isRestDayResolved =
+                  resolvedSchedule.isRestDay ||
+                  (!resolvedSchedule.isMemberCustomized &&
+                    (todayWorkoutDetail.isRestDay ||
+                      todayWorkoutDetail.focus.toLowerCase().includes("rest") ||
+                      todayWorkoutDetail.focus.toLowerCase().includes("recovery")));
+                const isCardioOnlyResolved =
+                  resolvedSchedule.isCardioOnly ||
+                  (!resolvedSchedule.isMemberCustomized &&
+                    (todayWorkoutDetail.isCardioDay ||
+                      todayWorkoutDetail.focus.toLowerCase().includes("cardio") ||
+                      todayWorkoutDetail.focus.toLowerCase().includes("running") ||
+                      todayWorkoutDetail.focus.toLowerCase().includes("walking")));
+                return (
+                  <ProgramTodayStage
+                    programId={dbState?.challengeId || "immortal_90"}
+                    programName={activeChallengeName}
+                    dayNumber={activeDisplayDay}
+                    totalDays={90}
+                    weekdayLabel={resolvedSchedule.weekdayLabel}
+                    dateKey={resolvedSchedule.dateKey}
+                    exerciseCount={sourceList.length}
+                    isCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
+                    track={isMultiTrackChallenge ? selectedTrack : undefined}
+                    onTrackChange={isMultiTrackChallenge ? setSelectedTrack : undefined}
+                    isRestDay={isRestDayResolved}
+                    restNotes={resolvedSchedule.restNotes}
+                    isCardioOnly={isCardioOnlyResolved}
+                    cardioDistanceKm={5}
+                    cardioNotes={resolvedSchedule.cardioPlan?.notes}
+                    isCombined={Boolean(resolvedSchedule.isCombined)}
+                    combinedCardioDone={combinedCardioDone}
+                    onFinishCardio={markCombinedCardioDone}
+                    onCompleteSpecialDay={handleCompleteWorkout}
+                    nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+                    nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                    onStartWorkout={() => {
+                      setIsWorkoutExecutionMode(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    onChatWithCoach={() => setView?.("coach")}
+                    coachDescription="Need a modification, macro advice, or custom advice for today's focus? Launch our live AI coach configured with your 90-day progress metrics."
+                  />
+                );
+              }
+
+              return (
             <div className="space-y-6">
-              {!isWorkoutExecutionMode && (
+              {!isWorkoutExecutionMode && !isStrictLocked && (
                 <>
               {/* Stats Overview */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-left">
@@ -1620,18 +1716,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       </button>
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSubTab("workout");
-                      setIsWorkoutExecutionMode(true);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-[#E53935]/25 cursor-pointer transition active:scale-[0.98]"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Start Workout</span>
-                  </button>
                   <CloudSyncStatusBadge compact />
                 </div>
               </div>
@@ -1680,10 +1764,51 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
               {/* TAB CONTENTS */}
               <div className="transition-all duration-300">
                 {/* 1. Workout Day Tab */}
-                {activeSubTab === "workout" && (
+                {activeSubTab === "workout" && (() => {
+                  const isChallengeAdmin = user?.role === "admin" || isEmailAdmin(user?.email);
+                  const waitState = getProgramWaitState("90_day_immortal", user?.timeZone);
+                  const isStrictLocked =
+                    !previewModeUnlocked &&
+                    !isWorkoutExecutionMode &&
+                    waitState.isWaiting &&
+                    waitState.completedDay > 0;
+
+                  if (isStrictLocked) {
+                    return (
+                      <div className="py-4">
+                        <ProgramCooldownWaitingScreen
+                          programId="90_day_immortal"
+                          programName={PREMIUM_CHALLENGES.find(c => c.id === dbState?.challengeId)?.title || "90 Day Immortal Challenge"}
+                          completedDay={waitState.completedDay}
+                          nextDay={waitState.nextDay}
+                          nextUnlockAt={waitState.nextUnlockAt}
+                          onUnlocked={() => {
+                            setPreviewModeUnlocked(true);
+                            setBrowsingDay(waitState.nextDay);
+                          }}
+                        />
+                      </div>
+                    );
+                  }
+
+                  const isResolvedRestDay =
+                    resolvedSchedule.isRestDay ||
+                    (!resolvedSchedule.isMemberCustomized &&
+                      (todayWorkoutDetail.isRestDay ||
+                        todayWorkoutDetail.focus.toLowerCase().includes("rest") ||
+                        todayWorkoutDetail.focus.toLowerCase().includes("recovery")));
+                  const isResolvedCardioOnly =
+                    resolvedSchedule.isCardioOnly ||
+                    (!resolvedSchedule.isMemberCustomized &&
+                      (todayWorkoutDetail.isCardioDay ||
+                        todayWorkoutDetail.focus.toLowerCase().includes("cardio") ||
+                        todayWorkoutDetail.focus.toLowerCase().includes("running") ||
+                        todayWorkoutDetail.focus.toLowerCase().includes("walking")));
+
+                  return (
                   <div className="space-y-5">
                     {/* Member Weekly Schedule Customizer */}
-                    {!isWorkoutExecutionMode && (
+                    {!isWorkoutExecutionMode && isChallengeAdmin && (
                     <MemberScheduleCustomizer
                       programName={activeChallengeName}
                       weeklySchedule={memberState.weeklySchedule}
@@ -1693,28 +1818,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       onSavePreferences={saveWeeklySchedulePreferences}
                     />
                     )}
-
-                    {/* 5-Hour Cooldown Recovery Guard */}
-                    {(() => {
-                      const waitState = getProgramWaitState("90_day_immortal");
-                      if (!previewModeUnlocked && waitState.isWaiting && activeDisplayDay > waitState.completedDay) {
-                        return (
-                          <ProgramCooldownWaitingScreen
-                            programId="90_day_immortal"
-                            programName={PREMIUM_CHALLENGES.find(c => c.id === dbState?.challengeId)?.title || "90 Day Immortal Challenge"}
-                            completedDay={waitState.completedDay}
-                            nextDay={waitState.nextDay}
-                            nextUnlockAt={waitState.nextUnlockAt}
-                            onReviewTodayWorkout={() => setBrowsingDay(waitState.completedDay)}
-                            onUnlocked={() => {
-                              setPreviewModeUnlocked(true);
-                              setBrowsingDay(waitState.nextDay);
-                            }}
-                          />
-                        );
-                      }
-                      return null;
-                    })()}
 
                     {/* Single Active Day Navigator */}
                     {!isWorkoutExecutionMode && (
@@ -1732,8 +1835,9 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           </h4>
                         </div>
 
-                        {/* Compact Day selection controls */}
+                        {/* Compact Day selection controls (previous/future day browsing is admin-only) */}
                         <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+                          {isChallengeAdmin && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1745,6 +1849,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           >
                             ← Prev Day
                           </button>
+                          )}
                           <span className="text-xs font-mono font-bold text-[#9A7B1C] dark:text-[#D4AF37] bg-[#F7F7F7] dark:bg-black border border-[#E5E5E5] dark:border-neutral-800 px-2.5 py-1.5 rounded-lg tabular-nums">
                             Day {activeDisplayDay} / 90
                           </span>
@@ -1826,7 +1931,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                         {/* Active Workout Goal block */}
                         <div className={isWorkoutExecutionMode ? "space-y-4" : "bg-[var(--surface)] dark:bg-[#121216] border border-[var(--border)] dark:border-neutral-800 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-lg space-y-4"}>
 
-                          {!isWorkoutExecutionMode && (
+                          {!isWorkoutExecutionMode && !resolvedSchedule.isUnassigned && !isResolvedRestDay && !isResolvedCardioOnly && (
                           <div className="flex flex-wrap justify-between items-start gap-4 border-b border-[var(--border)] dark:border-neutral-800 pb-5">
                             <div>
                               <span className="text-[10px] text-[#D4AF37] font-mono font-black uppercase tracking-widest">
@@ -1841,17 +1946,6 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                               <span className="bg-[#E53935]/15 text-[#FF8A80] px-3 py-1.5 rounded-full border border-[#E53935]/30">Day {activeDisplayDay}</span>
                               <span className="bg-[var(--surface)] dark:bg-[#18181D] text-neutral-300 px-3 py-1.5 rounded-full border border-[var(--border)] dark:border-neutral-800">{todayWorkoutDetail.estTime} Mins</span>
                               <span className="bg-[#D4AF37]/15 text-[#F4D06F] px-3 py-1.5 rounded-full border border-[#D4AF37]/30">~{todayWorkoutDetail.estCalories} kcal expected</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsWorkoutExecutionMode(true);
-                                  window.scrollTo({ top: 0, behavior: "smooth" });
-                                }}
-                                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white font-sans text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
-                              >
-                                <Play className="w-3.5 h-3.5 fill-current" />
-                                <span>Start Workout</span>
-                              </button>
                             </div>
                           </div>
                           )}
@@ -2006,13 +2100,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         workoutFocus={`Day ${activeDisplayDay} Focus: ${resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}`}
                                         workoutDescription={todayWorkoutDetail.phaseDesc}
                                         nextWorkoutLabel={activeDisplayDay < 90 ? `Day ${activeDisplayDay + 1} of 90` : undefined}
+                                        caloriesBurned={todayWorkoutDetail.estCalories || 360}
+                                        exercisesCompletedCount={playerExercises.length}
+                                        streakCount={(dbState?.streaks?.currentStreak || 0) + (dbState?.completedDays?.includes(activeDisplayDay) ? 0 : 1)}
                                         estimatedDuration={`${todayWorkoutDetail.estTime} min`}
                                         estimatedCalories={`~${todayWorkoutDetail.estCalories} kcal`}
                                         activeIndex={activeExerciseIndex}
                                         onActiveIndexChange={setActiveExerciseIndex}
                                         onCompleteWorkout={() => {
                                           setIsWorkoutExecutionMode(false);
-                                          handleCompleteWorkout();
+                                          handleCompleteWorkout(true);
                                         }}
                                         completeWorkoutLabel={`Finish Day ${activeDisplayDay} Workout`}
                                         isWorkoutCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
@@ -2202,7 +2299,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       )}
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* 2. Analytics & History */}
                 {activeSubTab === "analytics" && (
@@ -2641,6 +2739,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                 )}
               </div>
             </div>
+              );
+            })()
           )}
           
           {/* Admin Coach Assignment Console */}

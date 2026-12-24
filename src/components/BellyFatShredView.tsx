@@ -26,6 +26,7 @@ import RestDayCard from "./RestDayCard";
 import CardioDayCard from "./CardioDayCard";
 import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import ProgramTodayStage from "./ProgramTodayStage";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { resolveAthleteTier } from "../utils/athleteContext";
 import { cleanFirestoreData, getFirebaseIdToken } from "../lib/firebase";
@@ -1346,7 +1347,7 @@ export default function BellyFatShredView() {
   };
 
   // Workout Completion
-  const handleToggleWorkout = () => {
+  const handleToggleWorkout = (skipCelebrationModal = false) => {
     const wKey = `week_${progress.currentWeek}_day_${progress.currentDay}`;
     let nextWorkouts = [...progress.completedWorkouts];
     let isCompleted = false;
@@ -1401,14 +1402,16 @@ export default function BellyFatShredView() {
         durationMinutes: 45,
         dayNumber: daySeq
       });
-      setCelebrationModalData({
-        isOpen: true,
-        completedDay: daySeq,
-        totalDays: 140,
-        streakCount: nextWorkoutStreak,
-        caloriesBurned: 380,
-        exercisesCount: 8
-      });
+      if (!skipCelebrationModal) {
+        setCelebrationModalData({
+          isOpen: true,
+          completedDay: daySeq,
+          totalDays: 140,
+          streakCount: nextWorkoutStreak,
+          caloriesBurned: 380,
+          exercisesCount: 8
+        });
+      }
     }
   };
 
@@ -1843,6 +1846,66 @@ export default function BellyFatShredView() {
   }
 
   const showFocusedShredPlayer = isWorkoutExecutionMode && activeTab === "workouts";
+  const shouldShowShredStage = (): boolean => !showFocusedShredPlayer;
+
+  if (shouldShowShredStage()) {
+    const shredWait = getProgramWaitState("belly_fat_shred", user?.timeZone);
+    const isShredStrictLocked = Boolean(
+      shredWait.isWaiting && shredWait.completedDay > 0
+    );
+    const isShredRestDay =
+      resolvedSchedule.isRestDay || (!resolvedSchedule.isMemberCustomized && workoutInfo.isRestDay);
+    const isShredCardioOnly =
+      resolvedSchedule.isCardioOnly || (!resolvedSchedule.isMemberCustomized && workoutInfo.isCardioDay);
+    const dayKey = `week_${progress.currentWeek}_day_${progress.currentDay}`;
+    return (
+      <div className="min-h-[calc(100dvh-var(--header-h,3.75rem)-var(--nav-h,3.75rem)-var(--safe-top,0px)-var(--safe-bottom,0px))] w-full flex flex-col justify-center bg-transparent">
+        <GymPageBackdrop tone="obsidian" />
+        <ProgramTodayStage
+          programId="belly_fat_shred"
+          programName={shredCatalogEntry?.title || "Belly Fat Shred System"}
+          dayNumber={currentSeqDay}
+          totalDays={140}
+          weekdayLabel={resolvedSchedule.weekdayLabel}
+          dateKey={resolvedSchedule.dateKey}
+          exerciseCount={shredScheduleData.exercises.length}
+          isCompleted={progress.completedWorkouts.includes(dayKey) || isDayCompleted}
+          track={selectedTrack}
+          onTrackChange={setSelectedTrack}
+          isLockedCooldown={isShredStrictLocked}
+          completedDay={shredWait.completedDay}
+          nextDay={shredWait.nextDay}
+          nextUnlockAt={shredWait.nextUnlockAt}
+          onUnlocked={() => setIsWorkoutExecutionMode(false)}
+          isRestDay={isShredRestDay}
+          restNotes={resolvedSchedule.notes}
+          isCardioOnly={isShredCardioOnly}
+          cardioDistanceKm={resolvedSchedule.cardioPlan?.distanceKm || 5}
+          cardioNotes={resolvedSchedule.cardioPlan?.notes || resolvedSchedule.notes}
+          isCombined={Boolean(resolvedSchedule.isCombined)}
+          combinedCardioDone={combinedCardioDone}
+          onFinishCardio={markCombinedCardioDone}
+          onCompleteSpecialDay={() =>
+            isShredCardioOnly ? handleToggleRun() : handleToggleWorkout()
+          }
+          onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+          nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+          nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+          onStartWorkout={() => {
+            if (shredCatalogEntry?.isPremium && !isPremiumUser) {
+              setView("pricing");
+              return;
+            }
+            setActiveTab("workouts");
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onChatWithCoach={() => setView("coach")}
+          coachDescription="Need a modification, macro target check, or fat-loss guidance for today's session? Chat with your AI coach using your progress metrics."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen py-4 sm:py-8 px-2 sm:px-6 lg:px-8 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white space-y-5 sm:space-y-6">
@@ -2545,7 +2608,7 @@ export default function BellyFatShredView() {
 
                   <div className="flex gap-3 pt-2">
                     <button
-                      onClick={handleToggleWorkout}
+                      onClick={() => handleToggleWorkout()}
                       className={`flex-1 py-3 px-5 rounded-xl font-sans font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer ${
                         dailyHabitState.workout
                           ? "bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -2593,7 +2656,7 @@ export default function BellyFatShredView() {
                   
                   {/* Workout Habit Card */}
                   <div 
-                    onClick={handleToggleWorkout}
+                    onClick={() => handleToggleWorkout()}
                     className={`p-4 rounded-2xl border transition duration-150 cursor-pointer flex items-center justify-between select-none ${
                       dailyHabitState.workout 
                         ? (isDark ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-400" : "bg-emerald-50 border-emerald-300 text-emerald-800") 
@@ -3292,12 +3355,15 @@ export default function BellyFatShredView() {
                   nextWorkoutLabel={currentSeqDay < 140 ? `Day ${currentSeqDay + 1} of 140` : undefined}
                   estimatedDuration={workoutInfo.duration}
                   estimatedCalories={workoutInfo.calBurn}
+                  caloriesBurned={parseInt(String(workoutInfo.calBurn || "380").replace(/[^\d]/g, ""), 10) || 380}
+                  exercisesCompletedCount={shredScheduleData.exercises.length}
+                  streakCount={progress.streaks.workoutStreak + (progress.completedWorkouts.includes(`week_${progress.currentWeek}_day_${progress.currentDay}`) ? 0 : 1)}
                   exercises={shredScheduleData.exercises}
                   activeIndex={workoutPlayerIndex}
                   onActiveIndexChange={setWorkoutPlayerIndex}
                   onCompleteWorkout={() => {
                     setIsWorkoutExecutionMode(false);
-                    handleToggleWorkout();
+                    handleToggleWorkout(true);
                   }}
                   completeWorkoutLabel={`Finish Day ${(progress.currentWeek - 1) * 7 + progress.currentDay}`}
                   isWorkoutCompleted={

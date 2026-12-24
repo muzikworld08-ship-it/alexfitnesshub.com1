@@ -27,6 +27,7 @@ import {
   NotificationHistoryItem
 } from "../services/fcmNotificationService";
 import { resolveViewFromPath } from "../constants/routes";
+import { subscribeAuthUid } from "../lib/firebase";
 
 interface NavbarProps {
   currentView: string;
@@ -202,11 +203,19 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
       return;
     }
     let active = true;
-    loadNotificationHistory(user.uid, 20).then((items) => {
-      if (active) setInboxItems(items);
+    const unsubscribe = subscribeAuthUid((authUid) => {
+      if (!active) return;
+      if (!authUid || authUid !== user.uid) {
+        setInboxItems([]);
+        return;
+      }
+      loadNotificationHistory(authUid, 20).then((items) => {
+        if (active) setInboxItems(items);
+      });
     });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [user?.uid, isRemindersOpen]);
 

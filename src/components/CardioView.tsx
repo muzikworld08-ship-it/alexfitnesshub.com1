@@ -846,6 +846,10 @@ export default function CardioView({ setView }: CardioViewProps) {
       setActiveSection("main");
       return;
     }
+    if (activeTab !== "home") {
+      switchCardioTab("home");
+      return;
+    }
     if (setView) {
       setView("home");
     } else if (typeof window !== "undefined") {

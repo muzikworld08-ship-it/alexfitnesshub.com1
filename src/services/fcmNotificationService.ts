@@ -12,7 +12,13 @@ import {
   updateDoc,
   where
 } from "firebase/firestore";
-import { app, db, fetchWithFirebaseAuth, logFirebaseError } from "../lib/firebase";
+import {
+  app,
+  db,
+  fetchWithFirebaseAuth,
+  logFirebaseError,
+  waitForVerifiedFirebaseUid
+} from "../lib/firebase";
 import { isCapacitorNative } from "../platform/apiClient";
 import { isIOSDevice, isStandalonePWA } from "../utils/iosCompat";
 
@@ -503,10 +509,12 @@ export async function loadNotificationHistory(
   maxItems = 20
 ): Promise<NotificationHistoryItem[]> {
   if (!db || !uid) return [];
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
+  if (!verifiedUid) return [];
   try {
     const q = query(
       collection(db, "notification_history"),
-      where("userId", "==", uid),
+      where("userId", "==", verifiedUid),
       orderBy("createdAt", "desc"),
       limit(maxItems)
     );
@@ -523,6 +531,8 @@ export async function loadNotificationHistory(
 
 export async function markNotificationRead(notifId: string): Promise<void> {
   if (!db || !notifId) return;
+  const verifiedUid = await waitForVerifiedFirebaseUid();
+  if (!verifiedUid) return;
   try {
     await updateDoc(doc(db, "notification_history", notifId), {
       readStatus: "read",

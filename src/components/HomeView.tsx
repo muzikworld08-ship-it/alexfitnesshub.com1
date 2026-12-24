@@ -102,8 +102,12 @@ const TodaysWorkoutCard = React.memo(function TodaysWorkoutCard({
             {todayProgramLabel}
           </h2>
           <p className="text-xs text-[var(--text-muted)] dark:text-[#A3A3A3] truncate">
-            {todayTargetTitle}
-            {primaryActiveProgram ? ` · Day ${primaryActiveProgram.currentDay || 1}` : ""}
+            {(() => {
+              const cleaned = String(todayTargetTitle || "").replace(/^(?:day\s+\d+\s*[:·-]\s*)+/i, "").trim();
+              const dayNum = primaryActiveProgram?.currentDay || 1;
+              if (!primaryActiveProgram) return cleaned || todayTargetTitle;
+              return cleaned ? `Day ${dayNum}: ${cleaned}` : `Day ${dayNum}`;
+            })()}
           </p>
         </div>
 

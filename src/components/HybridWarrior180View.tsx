@@ -16,6 +16,7 @@ import { useUniversalProgramSchedule } from "../hooks/useUniversalProgramSchedul
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import { ProgramHeroBanner } from "./ProgramHeroBanner";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import ProgramTodayStage from "./ProgramTodayStage";
 import {
   ProgramChecklistPanel,
   ProgramStatsPanel,
@@ -280,6 +281,47 @@ export default function HybridWarrior180View() {
     typeof progress?.progressPercent === "number"
       ? progress.progressPercent
       : Math.round((completedWorkoutIds.length / 180) * 100);
+
+  if (isEnrolled && !isLocked && !showFocusedHybridPlayer && !scheduleLoading) {
+    return (
+      <div className="relative min-h-[calc(100dvh-var(--header-h,3.75rem)-var(--nav-h,3.75rem)-var(--safe-top,0px)-var(--safe-bottom,0px))] w-full flex flex-col justify-center bg-[var(--background)] text-[var(--fg)] transition-colors">
+        <GymPageBackdrop tone="obsidian" />
+        <div className="relative z-10 w-full">
+          <ProgramTodayStage
+            programId="hybrid_warrior_180"
+            programName={programMeta?.title || "Hybrid Warrior 180"}
+            dayNumber={selectedDay}
+            totalDays={180}
+            weekdayLabel={selectedDayDate?.weekday || resolvedSchedule?.weekdayLabel}
+            dateKey={selectedDayDate?.dateKey || resolvedSchedule?.dateKey}
+            exerciseCount={scheduleExercises.length}
+            isCompleted={isDayCompleted}
+            isLockedCooldown={isCoolingDown}
+            completedDay={waitState.completedDay}
+            nextDay={waitState.nextDay}
+            nextUnlockAt={waitState.nextUnlockAt}
+            onUnlocked={() => setUnlockTick((t) => t + 1)}
+            isRestDay={dayType === "REST"}
+            restNotes={resolvedSchedule?.restNotes || resolvedSchedule?.notes}
+            isCardioOnly={dayType === "CARDIO"}
+            cardioDistanceKm={5}
+            cardioNotes={resolvedSchedule?.cardioPlan?.notes || resolvedSchedule?.notes}
+            isCombined={Boolean(resolvedSchedule?.isCombined || dayType === "COMBINED")}
+            combinedCardioDone={combinedCardioDone}
+            onFinishCardio={markCombinedCardioDone}
+            onCompleteSpecialDay={handleCompleteDay}
+            onStartWorkout={() => {
+              setActiveTab("schedule");
+              setIsWorkoutExecutionMode(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onChatWithCoach={() => setView("coach")}
+            coachDescription="Need round pacing, boxing cues, or conditioning tweaks for today's Hybrid Warrior session? Chat with your AI coach."
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen w-full bg-[var(--background)] text-[var(--fg)] transition-colors">

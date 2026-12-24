@@ -7,6 +7,7 @@ import {
   type ConsistencyRewardState,
 } from "../../services/rewardsService";
 import { AnimatedCounter } from "../ui/InteractivePrimitives";
+import { subscribeAuthUid } from "../../lib/firebase";
 
 interface ConsistencyRewardsPanelProps {
   userId?: string;
@@ -18,11 +19,27 @@ export default function ConsistencyRewardsPanel({ userId }: ConsistencyRewardsPa
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    loadUserRewards(userId).then((res) => {
-      if (active) setState(res);
+    const unsubscribe = subscribeAuthUid((authUid) => {
+      if (!active) return;
+      if (!authUid || authUid !== userId) {
+        setState({
+          userId,
+          xp: 0,
+          level: 1,
+          currentStreak: 0,
+          longestStreak: 0,
+          totalCheckIns: 0,
+          unlockedBadges: [],
+        });
+        return;
+      }
+      loadUserRewards(authUid).then((res) => {
+        if (active) setState(res);
+      });
     });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [userId]);
 

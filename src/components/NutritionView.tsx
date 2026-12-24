@@ -1159,11 +1159,11 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     };
   }, [chartsWeekStart, rangeEntries, deductActive, activeProfile.calorieTarget]);
 
-  // Grouped diary entries by date
+  // Grouped diary entries by date (water stays counted in water total, hidden from diary list)
   const groupedDiary = useMemo(() => {
     const map = new Map<string, NutritionEntry[]>();
     diaryEntries
-      .filter((e) => e.type !== "targets")
+      .filter((e) => e.type !== "targets" && e.type !== "water")
       .forEach((e) => {
         const list = map.get(e.date) || [];
         list.push(e);
@@ -1545,6 +1545,10 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       navigateNutritionTab("more");
       return;
     }
+    if (subTab !== "home") {
+      navigateNutritionTab("home");
+      return;
+    }
     if (setView) {
       setView("home");
     } else {
@@ -1557,7 +1561,13 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       title={nutritionTitle}
       subtitle="Nutrition Hub"
       onBackToMain={handleHeaderBack}
-      backLabel={isMoreChildTab ? "Back to More" : "Back to main site"}
+      backLabel={
+        isMoreChildTab
+          ? "Back to More"
+          : subTab !== "home"
+            ? "Back to Nutrition"
+            : "Back to main site"
+      }
       navItems={NUTRITION_NAV_ITEMS}
       activeId={shellActiveId}
       onNavigate={handleModuleNavigate}
@@ -2579,6 +2589,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                             <FoodPhotoThumb
                               name={entry.mealName || entry.mealSlot || "Meal"}
                               photoUrl={entry.photoDataUrl}
+                              allowStockFallback={false}
                               className="w-14 h-14 rounded-xl"
                             />
                           ) : (

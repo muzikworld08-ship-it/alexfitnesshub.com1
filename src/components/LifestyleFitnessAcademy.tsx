@@ -16,6 +16,7 @@ import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { findMatchingExercise, isExerciseMatch } from "../utils/exerciseMatching";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import ProgramTodayStage from "./ProgramTodayStage";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
@@ -607,7 +608,7 @@ export default function LifestyleFitnessAcademy() {
     } catch (e) {}
   };
 
-  const toggleCheck = (id: string) => {
+  const toggleCheck = (id: string, skipCelebrationModal = false) => {
     const updated = { ...progress, [id]: !progress[id] };
     saveProgress(updated);
 
@@ -638,14 +639,16 @@ export default function LifestyleFitnessAcademy() {
         durationMinutes: 40,
         dayNumber: selectedAcademyDayIdx + 1
       });
-      setCelebrationModalData({
-        isOpen: true,
-        completedDay: dayNum,
-        totalDays: 12,
-        streakCount: Math.max(1, streak),
-        caloriesBurned: 350,
-        exercisesCount: 6
-      });
+      if (!skipCelebrationModal) {
+        setCelebrationModalData({
+          isOpen: true,
+          completedDay: dayNum,
+          totalDays: 12,
+          streakCount: Math.max(1, streak),
+          caloriesBurned: 350,
+          exercisesCount: 6
+        });
+      }
     }
   };
 
@@ -736,6 +739,75 @@ export default function LifestyleFitnessAcademy() {
     "/assets/programs/programs-academy.jpg";
 
   const showAcademyExecutionMode = isWorkoutExecutionMode && Boolean(activeChallenge) && activeTab === "workout";
+  const shouldShowAcademyStage = (): boolean => !showAcademyExecutionMode;
+
+  if (shouldShowAcademyStage()) {
+    const targetChallenge = activeChallenge || LIFESTYLE_CHALLENGES[0];
+    const academyDays = getDynamicWorkoutProgram(
+      targetChallenge.title,
+      userLevel,
+      userLocation,
+      selectedTrack.toLowerCase()
+    );
+    const safeDayIdx = Math.min(selectedAcademyDayIdx, Math.max(0, academyDays.length - 1));
+    const dayProg = academyDays[safeDayIdx];
+    const activeSourceExercises =
+      resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0
+        ? resolvedSchedule.workoutExercises
+        : dayProg?.exercises || [];
+    const lfaWait = getProgramWaitState("programs_academy", user?.timeZone);
+    const isLfaStrictLocked = Boolean(
+      lfaWait.isWaiting && lfaWait.completedDay > 0
+    );
+    return (
+      <div className="min-h-[calc(100dvh-var(--header-h,3.75rem)-var(--nav-h,3.75rem)-var(--safe-top,0px)-var(--safe-bottom,0px))] w-full flex flex-col justify-center bg-transparent">
+        <GymPageBackdrop tone="obsidian" />
+        <ProgramTodayStage
+          programId="programs_academy"
+          programName={academyTitle}
+          dayNumber={safeDayIdx + 1}
+          totalDays={Math.max(academyDays.length, 1)}
+          weekdayLabel={resolvedSchedule.weekdayLabel}
+          dateKey={resolvedSchedule.dateKey}
+          exerciseCount={activeSourceExercises.length}
+          isCompleted={Boolean(progress[`c${targetChallenge.id}_workout_complete`] || isDayCompleted)}
+          track={selectedTrack}
+          onTrackChange={setSelectedTrack}
+          isLockedCooldown={isLfaStrictLocked}
+          completedDay={lfaWait.completedDay}
+          nextDay={lfaWait.nextDay}
+          nextUnlockAt={lfaWait.nextUnlockAt}
+          onUnlocked={() => setSelectedAcademyDayIdx(Math.max(0, lfaWait.nextDay - 1))}
+          isRestDay={Boolean(resolvedSchedule.isRestDay)}
+          restNotes={resolvedSchedule.notes}
+          isCardioOnly={Boolean(resolvedSchedule.isCardioOnly)}
+          cardioDistanceKm={resolvedSchedule.cardioPlan?.distanceKm || 5}
+          cardioNotes={resolvedSchedule.cardioPlan?.notes || resolvedSchedule.notes}
+          isCombined={Boolean(resolvedSchedule.isCombined)}
+          combinedCardioDone={combinedCardioDone}
+          onFinishCardio={markCombinedCardioDone}
+          onCompleteSpecialDay={() => toggleCheck(`c${targetChallenge.id}_workout_complete`)}
+          onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+          nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+          nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+          onStartWorkout={() => {
+            if (!activeChallenge) {
+              if (!hasPaidAccess(user)) {
+                redirectToUpgradePricing(academyTitle, setView);
+                return;
+              }
+              handleChallengeClick(targetChallenge);
+            }
+            setActiveTab("workout");
+            setIsWorkoutExecutionMode(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          onChatWithCoach={() => setView("coach")}
+          coachDescription="Need form cues, posture fixes, or lifestyle coaching for today's academy session? Chat with your AI coach."
+        />
+      </div>
+    );
+  }
 
   return (
     <div id="academy-root-container" className="max-w-5xl mx-auto px-2 sm:px-6 lg:px-8 py-4 sm:py-10 font-sans w-full max-w-full overflow-x-hidden bg-transparent text-white space-y-5 sm:space-y-8">
@@ -1488,9 +1560,12 @@ export default function LifestyleFitnessAcademy() {
                                         : undefined
                                     }
                                     exercises={playerExercises}
+                                    caloriesBurned={350}
+                                    exercisesCompletedCount={playerExercises.length}
+                                    streakCount={Math.max(1, streak)}
                                     onCompleteWorkout={() => {
                                       setIsWorkoutExecutionMode(false);
-                                      toggleCheck(`c${activeChallenge.id}_workout_complete`);
+                                      toggleCheck(`c${activeChallenge.id}_workout_complete`, true);
                                     }}
                                     completeWorkoutLabel="Mark Workout Done"
                                     isWorkoutCompleted={Boolean(progress[`c${activeChallenge.id}_workout_complete`] || isDayCompleted)}

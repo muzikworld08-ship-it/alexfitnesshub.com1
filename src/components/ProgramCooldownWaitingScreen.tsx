@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Clock, CheckCircle2, RotateCcw, ShieldCheck } from "lucide-react";
-import { clearProgramWaitState } from "../utils/programWaitManager";
+import { Clock, CheckCircle2, ShieldCheck, Utensils, ArrowRight } from "lucide-react";
+import { clearProgramWaitState, getServerNowMs, syncCooldownWithBackend } from "../utils/programWaitManager";
 import { getUserTimeZone, msUntilNextMidnight } from "../utils/timezone";
 import { useApp } from "../context/AppContext";
+import { triggerHaptic } from "../platform/nativeBridge";
 
 interface ProgramCooldownWaitingScreenProps {
   programId: string;
@@ -13,6 +14,7 @@ interface ProgramCooldownWaitingScreenProps {
   nextUnlockAt: number;
   onReviewTodayWorkout?: () => void;
   onUnlocked?: () => void;
+  onOpenNutrition?: () => void;
 }
 
 function formatClockHMS(ms: number): string {
@@ -30,15 +32,16 @@ export default function ProgramCooldownWaitingScreen({
   programName,
   completedDay,
   nextUnlockAt,
-  onReviewTodayWorkout,
-  onUnlocked
+  onUnlocked,
+  onOpenNutrition
 }: ProgramCooldownWaitingScreenProps) {
-  const { user } = useApp();
+  const { user, setView } = useApp();
   const activeTimeZone = getUserTimeZone(user?.timeZone);
 
   const computeRemaining = () => {
-    const targetDiff = Math.max(0, nextUnlockAt - Date.now());
-    const midnightDiff = msUntilNextMidnight(Date.now(), activeTimeZone);
+    const nowMs = getServerNowMs();
+    const targetDiff = Math.max(0, nextUnlockAt - nowMs);
+    const midnightDiff = msUntilNextMidnight(nowMs, activeTimeZone);
     return Math.min(targetDiff, midnightDiff > 0 ? midnightDiff : targetDiff);
   };
 
@@ -47,13 +50,35 @@ export default function ProgramCooldownWaitingScreen({
   const onUnlockedRef = React.useRef(onUnlocked);
   onUnlockedRef.current = onUnlocked;
 
+  const [effectiveUnlockAt, setEffectiveUnlockAt] = useState<number>(nextUnlockAt);
+
+  useEffect(() => {
+    setEffectiveUnlockAt(nextUnlockAt);
+  }, [nextUnlockAt]);
+
+  useEffect(() => {
+    let active = true;
+    syncCooldownWithBackend(programId, user?.email, activeTimeZone)
+      .then((synced) => {
+        if (!active) return;
+        if (synced.isWaiting && synced.nextUnlockAt > 0) {
+          setEffectiveUnlockAt(synced.nextUnlockAt);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [programId, user?.email, activeTimeZone]);
+
   useEffect(() => {
     let unlockedFired = false;
     setUnlocked(false);
 
     const checkUnlock = () => {
-      const targetDiff = Math.max(0, nextUnlockAt - Date.now());
-      const midnightDiff = msUntilNextMidnight(Date.now(), activeTimeZone);
+      const nowMs = getServerNowMs();
+      const targetDiff = Math.max(0, effectiveUnlockAt - nowMs);
+      const midnightDiff = msUntilNextMidnight(nowMs, activeTimeZone);
       const diff = Math.min(targetDiff, midnightDiff > 0 ? midnightDiff : targetDiff);
       setRemainingMs(diff);
       if (diff <= 0) {
@@ -96,7 +121,7 @@ export default function ProgramCooldownWaitingScreen({
       window.removeEventListener("focus", handleVisibilityOrFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programId, nextUnlockAt, activeTimeZone]);
+  }, [programId, effectiveUnlockAt, activeTimeZone]);
 
   if (unlocked || remainingMs <= 0) {
     return null;
@@ -139,16 +164,22 @@ export default function ProgramCooldownWaitingScreen({
           </p>
         </div>
 
-        {onReviewTodayWorkout && (
-          <button
-            type="button"
-            onClick={onReviewTodayWorkout}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)]/60 border border-[var(--line)] text-xs font-bold text-[var(--fg)] flex items-center justify-center gap-2 transition cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Review Completed Day {completedDay}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            void triggerHaptic("light");
+            if (onOpenNutrition) {
+              onOpenNutrition();
+            } else {
+              setView("nutrition");
+            }
+          }}
+          className="w-full min-h-[50px] px-5 py-3 rounded-2xl bg-[var(--primary)] hover:opacity-90 active:scale-[0.99] text-white text-xs sm:text-[13px] font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer transition touch-manipulation"
+        >
+          <Utensils className="w-4 h-4 shrink-0" />
+          <span>Go to Nutrition</span>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+        </button>
       </motion.div>
     </div>
   );

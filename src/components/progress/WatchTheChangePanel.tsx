@@ -7,6 +7,7 @@ import {
   type ProgressPhotoItem,
 } from "../../services/progressMediaService";
 import { EmptyStateCard, InlineToast, InlineValidationText, triggerRecordHaptic } from "../ui/InteractivePrimitives";
+import { subscribeAuthUid } from "../../lib/firebase";
 
 interface WatchTheChangePanelProps {
   userId?: string;
@@ -28,21 +29,30 @@ export default function WatchTheChangePanel({ userId }: WatchTheChangePanelProps
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    setLoading(true);
-    listProgressPhotos(userId)
-      .then((list) => {
-        if (!active) return;
-        setPhotos(list);
-        if (list.length > 0) {
-          setBeforeId(list[0].id);
-          setAfterId(list[list.length - 1].id);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const unsubscribe = subscribeAuthUid((authUid) => {
+      if (!active) return;
+      if (!authUid || authUid !== userId) {
+        setPhotos([]);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      listProgressPhotos(authUid)
+        .then((list) => {
+          if (!active) return;
+          setPhotos(list);
+          if (list.length > 0) {
+            setBeforeId(list[0].id);
+            setAfterId(list[list.length - 1].id);
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [userId]);
 

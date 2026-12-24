@@ -7,6 +7,7 @@ import {
   Trash2, Bell, ArrowUpRight, ShieldAlert, Footprints, Play
 } from "lucide-react";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
+import ProgramTodayStage from "./ProgramTodayStage";
 import { 
   getProgramWaitState, 
   recordDailyWorkoutCompletion, 
@@ -77,7 +78,7 @@ interface LoggedMeal {
 }
 
 export default function DailyPlanView() {
-  const { user, exercises, activityLogs, logWorkoutCompletion, updateWaterIntake, addWeightLogAction } = useApp();
+  const { user, setView, exercises, activityLogs, logWorkoutCompletion, updateWaterIntake, addWeightLogAction } = useApp();
   const [loading, setLoading] = useState(false);
   const [plan, setPlan] = useState<DailyPlanSchema | null>(null);
   const [method, setMethod] = useState("");
@@ -521,6 +522,58 @@ export default function DailyPlanView() {
   };
 
   const currentMacros = sumMacros();
+
+  if (!isWorkoutExecutionMode) {
+    return (
+      <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">
+        <div className="min-h-[calc(100dvh-var(--header-h,3.75rem)-var(--nav-h,3.75rem)-var(--safe-top,0px)-var(--safe-bottom,0px))] w-full flex flex-col justify-center bg-[var(--background)] text-[var(--fg)]">
+          <GymPageBackdrop tone="obsidian" />
+          <ProgramTodayStage
+            programId={resolvedSchedule.programId}
+            programName={activeProgramMeta.name}
+            dayNumber={resolvedSchedule.dayNumber}
+            totalDays={activeProgramMeta.totalDays}
+            weekdayLabel={resolvedSchedule.weekdayLabel}
+            dateKey={resolvedSchedule.dateKey}
+            exerciseCount={resolvedSchedule.workoutExercises.length}
+            isCompleted={isDayCompleted}
+            isLockedCooldown={Boolean(cooldownState.isWaiting)}
+            completedDay={cooldownState.completedDay}
+            nextDay={cooldownState.nextDay}
+            nextUnlockAt={cooldownState.nextUnlockAt}
+            onUnlocked={handleBypassDailyCooldown}
+            isRestDay={resolvedSchedule.isRestDay}
+            restNotes={resolvedSchedule.restNotes}
+            isCardioOnly={resolvedSchedule.isCardioOnly}
+            cardioDistanceKm={resolvedSchedule.cardioPlan?.distanceKm || 5}
+            cardioNotes={resolvedSchedule.cardioPlan?.instructions}
+            isCombined={Boolean(resolvedSchedule.isCombined)}
+            combinedCardioDone={combinedCardioDone}
+            onFinishCardio={markCombinedCardioDone}
+            onCompleteSpecialDay={() => {
+              if (resolvedSchedule.isRestDay) {
+                recordCompletedDay({ caloriesBurned: 80, durationMinutes: 20 });
+              } else {
+                recordCompletedDay({
+                  caloriesBurned: 380,
+                  durationMinutes: resolvedSchedule.cardioPlan?.durationMinutes || 45
+                });
+              }
+            }}
+            onCustomizeSchedule={() => setCustomizerOpenTrigger((c) => c + 1)}
+            nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
+            nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+            onStartWorkout={() => {
+              setIsWorkoutExecutionMode(true);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onChatWithCoach={() => setView("coach")}
+            coachDescription="Need a modification, macro advice, or custom guidance for today's workout? Launch your AI coach with your real progress metrics."
+          />
+        </div>
+      </SectionErrorBoundary>
+    );
+  }
 
   return (
     <SectionErrorBoundary fallbackTitle="My Daily Plan Engine">

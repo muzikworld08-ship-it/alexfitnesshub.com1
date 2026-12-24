@@ -32,6 +32,7 @@ import { loadUserCardioActivitiesPage } from "../services/cardioService";
 import WatchTheChangePanel from "./progress/WatchTheChangePanel";
 import GoalTrackerPanel from "./progress/GoalTrackerPanel";
 import ConsistencyRewardsPanel from "./progress/ConsistencyRewardsPanel";
+import ProgramsProgressHub from "./progress/ProgramsProgressHub";
 
 export interface CardioLog {
   id: string;
@@ -1478,6 +1479,8 @@ export default function ProgressTrackerView({
            ============================================================ */}
         {activeTab === "challenges" && (
           <div className="space-y-4">
+            <ProgramsProgressHub setView={setView} />
+
             <div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1 gap-1">
               <button
                 type="button"

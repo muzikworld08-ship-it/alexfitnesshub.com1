@@ -121,7 +121,11 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
                   <span>Stopped at:</span>
                 </span>
                 <span className="text-amber-300 font-bold break-words">
-                  {primaryProgram.lastStoppedWorkoutName || `Day ${primaryProgram.currentDay || 1} workout`}
+                  {(() => {
+                    const raw = String(primaryProgram.lastStoppedWorkoutName || "").trim();
+                    if (!raw) return `Day ${primaryProgram.currentDay || 1} workout`;
+                    return raw.replace(/^(day\s+\d+\s*[:·-]\s*){2,}/i, "$1");
+                  })()}
                 </span>
               </div>
 

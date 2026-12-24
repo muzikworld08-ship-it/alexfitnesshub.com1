@@ -104,6 +104,9 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   estimatedCalories?: string;
   cardioAssignment?: DayCardioAssignment | null;
   nextWorkoutLabel?: string;
+  caloriesBurned?: number;
+  exercisesCompletedCount?: number;
+  streakCount?: number;
 }
 
 export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
@@ -135,7 +138,10 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   dayLabel,
   workoutDescription,
   cardioAssignment,
-  nextWorkoutLabel
+  nextWorkoutLabel,
+  caloriesBurned,
+  exercisesCompletedCount,
+  streakCount
 }: SequentialWorkoutPlayerProps<T>) {
   const effectiveCardioAssignment = useMemo(() => {
     if (cardioAssignment !== undefined) return cardioAssignment;
@@ -225,22 +231,24 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     };
   }, [isPlayerSessionActive]);
 
-  // Preload next exercise GIF/image cleanly when advancing
+  // Preload next 2 exercise GIF/images early so transitions feel instant
   useEffect(() => {
     if (typeof window === "undefined" || totalExercises <= 1) return;
-    const nextIdx = playerState.currentIndex + 1;
-    if (nextIdx >= totalExercises) return;
-    const nextEx = safeExercises[nextIdx];
-    if (!nextEx) return;
-    const nextRawUrl = nextEx.mediaUrl !== undefined ? nextEx.mediaUrl : nextEx.gifUrl;
-    if (!nextRawUrl || typeof nextRawUrl !== "string") return;
-    const trimmed = nextRawUrl.trim();
-    if (!trimmed || ["none", "deleted", "null"].includes(trimmed.toLowerCase())) return;
-    if (/\.(mp4|webm|mov)(\?|$)/i.test(trimmed)) return;
-    const resolvedNextUrl = resolveAdminMediaUrl(trimmed) || trimmed;
-    const img = new Image();
-    img.decoding = "async";
-    img.src = resolvedNextUrl;
+    for (const offset of [1, 2]) {
+      const nextIdx = playerState.currentIndex + offset;
+      if (nextIdx >= totalExercises) continue;
+      const nextEx = safeExercises[nextIdx];
+      if (!nextEx) continue;
+      const nextRawUrl = nextEx.mediaUrl !== undefined ? nextEx.mediaUrl : nextEx.gifUrl;
+      if (!nextRawUrl || typeof nextRawUrl !== "string") continue;
+      const trimmed = nextRawUrl.trim();
+      if (!trimmed || ["none", "deleted", "null"].includes(trimmed.toLowerCase())) continue;
+      if (/\.(mp4|webm|mov)(\?|$)/i.test(trimmed)) continue;
+      const resolvedNextUrl = resolveAdminMediaUrl(trimmed) || trimmed;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = resolvedNextUrl;
+    }
   }, [playerState.currentIndex, totalExercises, safeExercises]);
 
   // Lock page scrolling while in single-screen exercise mode
@@ -412,10 +420,38 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               Congratulations!
             </h3>
             <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
-              You finished all {totalExercises}{" "}
-              {totalExercises === 1 ? "exercise" : "exercises"} in{" "}
+              You finished all {exercisesCompletedCount ?? totalExercises}{" "}
+              {(exercisesCompletedCount ?? totalExercises) === 1 ? "exercise" : "exercises"} in{" "}
               <span className="font-bold text-[var(--fg)]">{workoutTitle}</span>.
             </p>
+            {(typeof caloriesBurned === "number" || typeof streakCount === "number") && (
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-2 py-2.5 text-center">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    Calories
+                  </span>
+                  <span className="block text-sm font-black text-[var(--fg)] tabular-nums mt-0.5">
+                    {typeof caloriesBurned === "number" ? `${caloriesBurned}` : "—"}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-2 py-2.5 text-center">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    Exercises
+                  </span>
+                  <span className="block text-sm font-black text-[var(--fg)] tabular-nums mt-0.5">
+                    {exercisesCompletedCount ?? totalExercises}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-2 py-2.5 text-center">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    Streak
+                  </span>
+                  <span className="block text-sm font-black text-[var(--fg)] tabular-nums mt-0.5">
+                    {typeof streakCount === "number" ? `${streakCount}d` : "—"}
+                  </span>
+                </div>
+              </div>
+            )}
             {nextWorkoutLabel && (
               <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-4 py-3 text-center">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">

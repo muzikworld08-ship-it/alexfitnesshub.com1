@@ -44,7 +44,6 @@ import {
 import { mountContrastCheckerIfRequested } from "./utils/contrastChecker";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
-const TestimonialPopup = lazyWithRetry(() => import("./components/TestimonialPopup").then(m => ({ default: m.TestimonialPopup })), "TestimonialPopup");
 const DailyNotificationController = lazyWithRetry(() => import("./components/DailyNotificationController"), "DailyNotificationController");
 const ProductDetailModal = lazyWithRetry(() => import("./components/store/ProductDetailModal").then(m => ({ default: m.ProductDetailModal })), "ProductDetailModal");
 const CartDrawer = lazyWithRetry(() => import("./components/store/CartDrawer").then(m => ({ default: m.CartDrawer })), "CartDrawer");
@@ -1131,12 +1130,7 @@ function FitnessAppContent() {
         </React.Suspense>
       )}
 
-      {/* Customer Reviews & Testimonial Popup (Omitted on Admin page to prevent overlapping admin desks and modals) */}
-      {currentView !== "admin" && (
-        <React.Suspense fallback={null}>
-          <TestimonialPopup isAuthOpen={isAuthOpen} />
-        </React.Suspense>
-      )}
+      {/* Marketing Testimonial Popup removed for clean native-app experience */}
 
       {/* Official Merchandise & Store Modals (Only fetched/mounted on interaction) */}
       {selectedProductForDetail && currentView !== "product-detail" && (
@@ -1191,10 +1185,18 @@ function FitnessAppContent() {
         <MobileBottomNav currentView={currentView} setView={handleSetView} />
       </React.Suspense>
 
-      {/* Thin Right-Edge Half-Circle Chat Handle */}
-      <React.Suspense fallback={null}>
-        <ChatEdgeTab currentView={currentView} />
-      </React.Suspense>
+      {/* Floating chat edge tab hidden on challenge/program screens where AI Coach card is built-in */}
+      {![
+        "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90",
+        "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture",
+        "home-workout-challenge", "180-day-challenge", "home-challenge",
+        "belly-fat-shred", "women-confidence", "hybrid-warrior-180", "hybrid_warrior_180", "hybrid-warrior",
+        "lifestyle-academy", "custom-program", "free-workout", "daily-plan"
+      ].includes(currentView) && (
+        <React.Suspense fallback={null}>
+          <ChatEdgeTab currentView={currentView} />
+        </React.Suspense>
+      )}
 
       {/* Android Root Double-Back Exit Toast */}
       <AnimatePresence>
