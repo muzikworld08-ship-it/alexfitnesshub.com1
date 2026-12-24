@@ -1109,6 +1109,11 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidCatalogId(mealId);
     }
 
+    // Admins have unlimited read, create, update, and delete permissions across all collections
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+
     // Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;

@@ -198,10 +198,30 @@ export async function uploadCardioPhoto(
     throw new Error("Sign in to upload workout photos to cloud storage.");
   }
   const safeName = (file.name || `photo_${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const lowerName = safeName.toLowerCase();
+  const inferredContentType =
+    file.type && file.type !== "application/octet-stream"
+      ? file.type
+      : lowerName.endsWith(".png")
+        ? "image/png"
+        : lowerName.endsWith(".webp")
+          ? "image/webp"
+          : lowerName.endsWith(".gif")
+            ? "image/gif"
+            : lowerName.endsWith(".heic")
+              ? "image/heic"
+              : lowerName.endsWith(".heif")
+                ? "image/heif"
+                : lowerName.endsWith(".avif")
+                  ? "image/avif"
+                  : "image/jpeg";
   const baseFolder = visibility === "public" ? "community" : "users";
   const path = `${baseFolder}/${verifiedUid}/cardio/${activityId}/${Date.now()}_${safeName}`;
   const storageRef = ref(storage, path);
-  const uploadTask = uploadBytesResumable(storageRef, file);
+  const uploadTask = uploadBytesResumable(storageRef, file, {
+    contentType: inferredContentType,
+    cacheControl: "public,max-age=31536000",
+  });
 
   return await new Promise<string>((resolve, reject) => {
     uploadTask.on(

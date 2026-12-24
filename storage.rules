@@ -1,11 +1,6 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Default-deny safety net
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-
     function isSignedIn() {
       return request.auth != null;
     }
@@ -16,17 +11,19 @@ service firebase.storage {
         request.auth.token.email_verified == true;
     }
 
+    // Note: Firebase Storage rules can only query the (default) Firestore database,
+    // not named databases. Use verified admin emails and/or Auth custom claims.
     function isAdmin() {
       return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
         (hasVerifiedEmail() && request.auth.token.email.lower() in [
           'alexfitnesshub@gmail.com',
           'muzikworld08@gmail.com',
           'admin@alexfitnesshub.com',
           'admin@alexfitness.com',
           'coach@alexfitness.com'
-        ]) ||
-        (firestore.exists(/databases/ai-studio-alexfitnesshub-fda7b410-4865-432e-8e96-51f159c2d9f9/documents/users/$(request.auth.uid)) &&
-         firestore.get(/databases/ai-studio-alexfitnesshub-fda7b410-4865-432e-8e96-51f159c2d9f9/documents/users/$(request.auth.uid)).data.role == 'admin')
+        ])
       );
     }
 
@@ -34,124 +31,140 @@ service firebase.storage {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isValidMediaPayload() {
+    function isValidPhotoPayload() {
       return request.resource != null &&
         request.resource.size > 0 &&
         request.resource.size <= 25 * 1024 * 1024 &&
         request.resource.contentType != null &&
-        request.resource.contentType.matches('^(image/(png|jpeg|jpg|gif|webp)|video/(mp4|webm|quicktime)|application/pdf)$');
+        request.resource.contentType.matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$');
     }
 
     function isValidImageOrVideoPayload() {
       return request.resource != null &&
         request.resource.size > 0 &&
-        request.resource.size <= 25 * 1024 * 1024 &&
+        request.resource.size <= 50 * 1024 * 1024 &&
         request.resource.contentType != null &&
-        request.resource.contentType.matches('^(image/(png|jpeg|jpg|gif|webp)|video/(mp4|webm|quicktime))$');
+        request.resource.contentType.matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp))$');
     }
 
-    // Public catalog exercise GIFs & demo videos
+    function isValidStrengthEvidencePayload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.contentType != null && (
+          (request.resource.size <= 10 * 1024 * 1024 &&
+           request.resource.contentType.matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$')) ||
+          (request.resource.size <= 50 * 1024 * 1024 &&
+           request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|3gpp)$'))
+        );
+    }
+
+    // Default-deny safety net for unauthenticated / unauthorized callers
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Admins have unlimited read, create, update, and delete permissions to everything
+    match /{allPaths=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // Public catalog exercise GIFs & demo videos (signed-in users may upload images/videos; admins unlimited)
     match /exercises/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isSignedIn() && isValidImageOrVideoPayload();
+      allow create, update: if isAdmin() || (isSignedIn() && isValidImageOrVideoPayload());
       allow delete: if isAdmin();
     }
 
     match /exercise_media/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isValidImageOrVideoPayload();
-      allow delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
+    // Shared signed-in uploads (photos/videos uploaded by any user; admins unlimited)
     match /uploads/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isSignedIn() && isValidImageOrVideoPayload();
+      allow create, update: if isAdmin() || (isSignedIn() && isValidImageOrVideoPayload());
       allow delete: if isAdmin();
     }
 
     // Canonical Challenge & Program Thumbnails / Hero Banners (Admin-managed)
     match /programs/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin() && (request.resource == null || isValidImageOrVideoPayload());
+      allow write: if isAdmin();
     }
 
-    function isValidProductImagePayload() {
-      return request.resource != null &&
-        request.resource.size > 0 &&
-        request.resource.size <= 10 * 1024 * 1024 &&
-        request.resource.contentType != null &&
-        request.resource.contentType.matches('^image/.*');
-    }
-
-    // Store product photography & Printable PDF product images (Public read, Admin-only image write/delete <= 10MB)
+    // Store product photography & Printable PDF product images (Public read, Admin unlimited)
     match /products/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isValidProductImagePayload();
-      allow delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
     match /pdf-products/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isValidProductImagePayload();
-      allow delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
-    // Admin-managed Nutrition Recipes & Daily Meals photos (Public read, Admin-only image write/delete <= 10MB)
+    // Admin-managed Nutrition Recipes & Daily Meals photos (Public read, Admin unlimited)
     match /recipes/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isValidProductImagePayload();
-      allow delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
     match /daily-meals/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isValidProductImagePayload();
-      allow delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
     match /printable_pdfs/{allPaths=**} {
       allow read: if isSignedIn();
-      allow write: if isAdmin() && (request.resource == null || isValidMediaPayload());
+      allow write: if isAdmin();
     }
 
     match /admin/{allPaths=**} {
-      allow read, write: if isAdmin() && (request.resource == null || isValidMediaPayload());
+      allow read, write: if isAdmin();
     }
 
-    // Athlete-owned uploads (profile photos, transformation check-ins, community posts)
+    // Athlete-owned uploads: every signed-in user can upload/manage photos in their own folder
     match /users/{userId}/{allPaths=**} {
       allow read: if isOwner(userId) || isAdmin();
-      allow create, update: if isOwner(userId) && isValidImageOrVideoPayload();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidImageOrVideoPayload());
       allow delete: if isOwner(userId) || isAdmin();
     }
 
     match /avatars/{userId}/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isOwner(userId) && isValidImageOrVideoPayload();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidPhotoPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /progress_photos/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidPhotoPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /progress-photos/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidPhotoPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /photos/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidPhotoPayload());
       allow delete: if isOwner(userId) || isAdmin();
     }
 
     match /community/{userId}/{allPaths=**} {
       allow read: if isSignedIn();
-      allow create, update: if isOwner(userId) && isValidImageOrVideoPayload();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidImageOrVideoPayload());
       allow delete: if isOwner(userId) || isAdmin();
     }
 
     // Strength Rankings verification evidence (owner upload image <= 10 MB or video <= 50 MB, owner/admin read & delete)
-    function isValidStrengthEvidencePayload() {
-      return request.resource != null &&
-        request.resource.size > 0 &&
-        request.resource.contentType != null && (
-          (request.resource.size <= 10 * 1024 * 1024 &&
-           request.resource.contentType.matches('^image/(png|jpeg|jpg|gif|webp|heic|heif)$')) ||
-          (request.resource.size <= 50 * 1024 * 1024 &&
-           request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|3gpp)$'))
-        );
-    }
-
     match /strength-evidence/{userId}/{allPaths=**} {
       allow read: if isOwner(userId) || isAdmin();
-      allow create, update: if isOwner(userId) && isValidStrengthEvidencePayload();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidStrengthEvidencePayload());
       allow delete: if isOwner(userId) || isAdmin();
     }
   }
