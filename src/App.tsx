@@ -1151,6 +1151,11 @@ function FitnessAppContent() {
               {currentView === "admin" && (
                 <AdminDashboard />
               )}
+
+              {/* Catch-all route fallback to ensure zero broken or unavailable buttons */}
+              {!["home", "education", "onboarding", "start", "payment-success", "library", "workout-generator", "nutrition", "daily-plan", "dashboard", "weekly-reports", "daily-habit-tracker", "daily-calibration-desk", "handbook", "weight-trajectory", "progress-tracker", "tracker", "activity-tracker", "coach", "community", "success-stories", "saved-exercises", "workout-videos", "belly-fat-shred", "women-confidence", "challenges", "training-hub", "custom-program", "free-workout", "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90", "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture", "challenge-engine", "workout-engine", "admin-challenge-engine", "home-workout-challenge", "180-day-challenge", "home-challenge", "hybrid-warrior-180", "hybrid_warrior_180", "hybrid-warrior", "lifestyle-academy", "pricing", "bmiCalculator", "calculator", "body-calculator", "macro-calculator", "body-stats", "body-stats-calculator", "bmi-calculator", "assessment", "physique-assessment", "login", "signin", "signup", "register", "auth", "store", "product-detail", "printable-pdfs", "printable", "printables", "pdf", "pdfs", "journals", "printable-pdf-detail", "printable-pdf-success", "printable-pdfs/success", "my-digital-products", "digital-products", "my-pdfs", "settings", "preferences", "profile", "account", "cardio", "strength", "install", "admin"].includes(currentView) && (
+                <WorkoutsModuleView setView={handleSetView} />
+              )}
               </React.Suspense>
             </SectionErrorBoundary>
           </AppScreen>

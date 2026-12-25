@@ -309,9 +309,12 @@ export async function requestLocationPermission(): Promise<LocationPermissionRes
   };
 
   let attempt = await getCurrentPositionOnce(posOptions);
-  // Retry once automatically on timeout (code 3) before surfacing an error
-  if (attempt.ok === false && attempt.code === 3) {
-    attempt = await getCurrentPositionOnce(posOptions);
+  if (attempt.ok === false) {
+    attempt = await getCurrentPositionOnce({
+      enableHighAccuracy: false,
+      timeout: 15000,
+      maximumAge: 60000
+    });
   }
 
   if (attempt.ok === true) {
@@ -549,9 +552,9 @@ export async function startRealtimeGpsTracking(callbacks: {
         }
       },
       {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 20000
+        enableHighAccuracy: false,
+        maximumAge: 10000,
+        timeout: 25000
       }
     );
   };
