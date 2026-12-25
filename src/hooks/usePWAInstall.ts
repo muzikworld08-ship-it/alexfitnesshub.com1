@@ -79,7 +79,9 @@ export function isAppInstalled(): boolean {
 }
 
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+    return typeof window !== "undefined" ? (window as any).__afhDeferredPrompt || null : null;
+  });
   const [isInstalled, setIsInstalled] = useState<boolean>(() => isAppInstalled());
   const [isIOS, setIsIOS] = useState(false);
 
@@ -93,6 +95,18 @@ export function usePWAInstall() {
     };
 
     verifyInstalled();
+
+    if (typeof window !== "undefined" && (window as any).__afhDeferredPrompt && !deferredPrompt) {
+      setDeferredPrompt((window as any).__afhDeferredPrompt);
+    }
+
+    const handlePromptReady = () => {
+      const prompt = (window as any).__afhDeferredPrompt;
+      if (prompt && !cancelled) {
+        setDeferredPrompt(prompt);
+      }
+    };
+    window.addEventListener("afh:pwa-prompt-ready", handlePromptReady);
 
     const navWithRelated = navigator as Navigator & {
       getInstalledRelatedApps?: () => Promise<RelatedApplication[]>;
@@ -149,6 +163,7 @@ export function usePWAInstall() {
       }
       e.preventDefault();
       writeInstalledFlag(false);
+      (window as any).__afhDeferredPrompt = e as BeforeInstallPromptEvent;
       if (!cancelled) {
         setIsInstalled(false);
         setDeferredPrompt(e as BeforeInstallPromptEvent);
@@ -157,6 +172,7 @@ export function usePWAInstall() {
 
     const handleAppInstalled = () => {
       writeInstalledFlag(true);
+      (window as any).__afhDeferredPrompt = null;
       if (!cancelled) {
         setIsInstalled(true);
         setDeferredPrompt(null);
@@ -168,28 +184,62 @@ export function usePWAInstall() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener("afh:pwa-prompt-ready", handlePromptReady);
       queries.forEach((mq) => {
         if (mq.removeEventListener) mq.removeEventListener("change", handleMediaChange);
       });
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
-  }, []);
+  }, [deferredPrompt]);
 
-  const install = async () => {
-    if (!deferredPrompt) return false;
-    try {
-      await deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === "accepted") {
-        writeInstalledFlag(true);
-        setIsInstalled(true);
-        setDeferredPrompt(null);
+  const install = async (): Promise<boolean> => {
+    if (isCapacitorNative()) {
+      writeInstalledFlag(true);
+      setIsInstalled(true);
+      return true;
+    }
+
+    const prompt = deferredPrompt || (typeof window !== "undefined" ? (window as any).__afhDeferredPrompt : null);
+
+    // 1. Android / Chromium / Desktop native beforeinstallprompt
+    if (prompt) {
+      try {
+        await prompt.prompt();
+        const { outcome } = await prompt.userChoice;
+        if (outcome === "accepted") {
+          writeInstalledFlag(true);
+          setIsInstalled(true);
+          setDeferredPrompt(null);
+          if (typeof window !== "undefined") (window as any).__afhDeferredPrompt = null;
+          return true;
+        }
+        return false;
+      } catch (err) {
+        console.warn("[PWA] Install prompt failed or was dismissed:", err);
+      }
+    }
+
+    // 2. iOS (iPhone / iPad) automatic system action trigger
+    if (isIOS) {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+          await navigator.share({
+            title: "AlexFitnessHub",
+            text: "Install AlexFitnessHub App",
+            url: window.location.origin
+          });
+          return true;
+        } catch {
+          window.location.href = "/api/pwa/ios-profile";
+          return true;
+        }
+      } else {
+        window.location.href = "/api/pwa/ios-profile";
         return true;
       }
-    } catch (err) {
-      console.warn("[PWA] Install prompt failed or was dismissed:", err);
     }
+
     return false;
   };
 
@@ -197,10 +247,14 @@ export function usePWAInstall() {
     writeInstalledFlag(true);
     setIsInstalled(true);
     setDeferredPrompt(null);
+    if (typeof window !== "undefined") (window as any).__afhDeferredPrompt = null;
   };
 
+  const hasPrompt = !!deferredPrompt || (typeof window !== "undefined" && !!(window as any).__afhDeferredPrompt);
+  const isInstallable = (hasPrompt || isIOS) && !isInstalled;
+
   return {
-    isInstallable: !!deferredPrompt && !isInstalled,
+    isInstallable,
     isInstalled,
     isIOS,
     install,

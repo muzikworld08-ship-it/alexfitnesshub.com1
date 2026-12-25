@@ -568,6 +568,8 @@ function HomeView({ setView }: HomeViewProps) {
           <button
             type="button"
             onClick={() => setView("store")}
+            title="ALEXFITNESSHUB Store"
+            aria-label="ALEXFITNESSHUB Store"
             className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-[var(--border)] dark:border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
           >
             <span className="w-11 h-11 rounded-xl bg-[#E53935]/15 border border-[#E53935]/40 text-[#E53935] flex items-center justify-center">
@@ -581,6 +583,8 @@ function HomeView({ setView }: HomeViewProps) {
           <button
             type="button"
             onClick={() => setView("printable-pdfs")}
+            title="ALEXFITNESSHUB Printable PDF Journal"
+            aria-label="ALEXFITNESSHUB Printable PDF Journal"
             className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-[var(--border)] dark:border-white/15 hover:border-[#D4AF37]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"
           >
             <span className="w-11 h-11 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F4D06F] flex items-center justify-center">
@@ -605,6 +609,18 @@ function HomeView({ setView }: HomeViewProps) {
             <span className="text-[14px] font-bold text-white leading-tight whitespace-nowrap">
               Sign In
             </span>
+          </button>
+        </div>
+
+        {/* Explore Education quick action */}
+        <div className="text-center pt-2">
+          <button
+            type="button"
+            onClick={() => setView("education")}
+            aria-label="Explore Education"
+            className="text-xs font-semibold text-white/70 hover:text-white underline underline-offset-4 cursor-pointer transition"
+          >
+            Explore Education &amp; Workout Guides
           </button>
         </div>
       </div>

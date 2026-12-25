@@ -475,6 +475,61 @@ const handleCdnImageProxy = async (req: any, res: any) => {
 
 app.get("/api/cdn-image", handleCdnImageProxy);
 
+// Apple WebClip configuration profile endpoint for direct 1-tap iOS PWA home screen installation
+app.get("/api/pwa/ios-profile", (req: any, res: any) => {
+  const host = req.get("host") || "alexfitnesshub.com";
+  const protocol = req.protocol === "https" || req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
+  const appUrl = `${protocol}://${host}`;
+
+  const profileXml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>PayloadContent</key>
+    <array>
+        <dict>
+            <key>FullScreen</key>
+            <true/>
+            <key>IsRemovable</key>
+            <true/>
+            <key>Label</key>
+            <string>AlexFitnessHub</string>
+            <key>PayloadDescription</key>
+            <string>Installs AlexFitnessHub web application on your Home Screen</string>
+            <key>PayloadDisplayName</key>
+            <string>AlexFitnessHub</string>
+            <key>PayloadIdentifier</key>
+            <string>com.alexfitnesshub.webclip</string>
+            <key>PayloadType</key>
+            <string>com.apple.webClip.managed</string>
+            <key>PayloadUUID</key>
+            <string>94d7620a-6f0a-4e2b-bb47-92e106001234</string>
+            <key>PayloadVersion</key>
+            <integer>1</integer>
+            <key>URL</key>
+            <string>${appUrl}</string>
+        </dict>
+    </array>
+    <key>PayloadDisplayName</key>
+    <string>AlexFitnessHub Web App</string>
+    <key>PayloadIdentifier</key>
+    <string>com.alexfitnesshub.profile</string>
+    <key>PayloadRemovalDisallowed</key>
+    <false/>
+    <key>PayloadType</key>
+    <string>Configuration</string>
+    <key>PayloadUUID</key>
+    <string>f5c87123-5e92-4f8a-9390-e10600567890</string>
+    <key>PayloadVersion</key>
+    <integer>1</integer>
+</dict>
+</plist>`;
+
+  res.setHeader("Content-Type", "application/x-apple-aspen-config; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="AlexFitnessHub.mobileconfig"');
+  return res.send(profileXml);
+});
+
 // Configure high payload limits to allow massive Base64 images/videos to save correctly
 app.use(express.json({
   limit: "50mb",

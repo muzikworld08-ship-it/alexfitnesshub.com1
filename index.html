@@ -175,6 +175,22 @@
       })();
     </script>
     <script>
+      // Early PWA installation prompt capture to guarantee 1-tap install works instantly
+      window.__afhDeferredPrompt = null;
+      window.addEventListener("beforeinstallprompt", function(e) {
+        e.preventDefault();
+        window.__afhDeferredPrompt = e;
+        window.dispatchEvent(new CustomEvent("afh:pwa-prompt-ready"));
+      });
+      window.addEventListener("appinstalled", function() {
+        window.__afhDeferredPrompt = null;
+        try {
+          localStorage.setItem("afh_pwa_installed", "true");
+          localStorage.setItem("pwa_installed", "true");
+        } catch (_) {}
+      });
+    </script>
+    <script>
       // Build Hash Version Identifier - Unified Single Codebase
       window.__APP_BUILD_ID__ = "__BUILD_ID__";
 

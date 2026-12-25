@@ -1,15 +1,15 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
-  Shield, CheckCircle, ArrowRight, Crown, X, ChevronDown, ChevronUp, AlertCircle, Check, Lock
+  Shield, Check, ArrowLeft, Crown, X, AlertCircle, Lock
 } from "lucide-react";
-import { motion } from "motion/react";
+import Logo from "./Logo";
 import { useApp, checkIsUserPremium } from "../context/AppContext";
 import { getFirebaseIdToken } from "../lib/firebase";
 import { launchPaystackCheckout } from "../utils/paystackCheckout";
 import { getNativePlatform, isCapacitorNative } from "../platform/apiClient";
 import { safeStorageGet, safeStorageRemove } from "../utils/iosCompat";
 import { resolvePostUpgradeDestination } from "../utils/trainingRecommendationEngine";
-import { GymPageBackdrop } from "./GymBackgroundStage";
+import { triggerAppBack } from "../utils/backNavigation";
 import {
   getNativeStoreOfferings,
   isNativeIapConfigured,
@@ -18,10 +18,7 @@ import {
 } from "../platform/nativeBilling";
 import {
   DEFAULT_SUBSCRIPTION_PRICING_NGN,
-  SUBSCRIPTION_PLAN_DURATIONS,
   formatNGN,
-  getMonthlyEquivalentNGN,
-  getSavingsVsBaseRateNGN,
   getSubscriptionPricingBreakdown,
   normalizeSubscriptionPricing,
   type SubscriptionDurationMonths,
@@ -32,6 +29,26 @@ interface PricingViewProps {
   setView: (view: string) => void;
   onOpenAuth: () => void;
 }
+
+const PRIMARY_PLAN_DURATIONS: SubscriptionDurationMonths[] = [12, 6, 1];
+const WEEKS_BY_MONTHS: Record<number, number> = {
+  12: 52,
+  6: 26,
+  1: 52 / 12,
+  2: 52 / 6,
+  3: 13,
+  4: 52 / 3,
+  5: (5 * 52) / 12
+};
+
+const INCLUDED_FEATURES = [
+  "Personal workout plan",
+  "Meal plans & macro targets",
+  "Full exercise library & swaps",
+  "Challenges & progress tracking",
+  "24/7 AI Nutrition & Fitness Coach",
+  "Complete 1,200+ Slow-Mo Drill Library"
+];
 
 export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
   const { user, syncNativeIapSubscription } = useApp();
@@ -44,13 +61,13 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     ...DEFAULT_SUBSCRIPTION_PRICING_NGN
   });
   const [selectedMonths, setSelectedMonths] = useState<SubscriptionDurationMonths>(12);
+  const [showAllDurations, setShowAllDurations] = useState(false);
   const [submittingPlan, setSubmittingPlan] = useState<string | null>(null);
   const [activePaymentModal, setActivePaymentModal] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [restoreFeedback, setRestoreFeedback] = useState<string | null>(null);
   const [isRestoringPurchases, setIsRestoringPurchases] = useState(false);
   const [nativeOfferings, setNativeOfferings] = useState<Partial<Record<NativeBillingPlan, NativeOfferingPackageInfo>>>({});
-  const [openFAQ, setOpenFAQ] = useState<number | null>(null);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(() => {
     return typeof window !== "undefined" ? localStorage.getItem("fit_upgrade_reason") : null;
   });
@@ -71,9 +88,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
           setPricing(normalizeSubscriptionPricing(data.pricing));
         }
       })
-      .catch(() => {
-        // Keep shared defaults if offline
-      });
+      .catch(() => {});
 
     if (nativeIapReady) {
       getNativeStoreOfferings(user?.uid)
@@ -90,31 +105,50 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     };
   }, [nativeIapReady, user?.uid]);
 
-  useEffect(() => {
-    if (activePaymentModal) {
-      const originalStyle = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = originalStyle;
-      };
-    }
-  }, [activePaymentModal]);
+  const planCards = useMemo(() => {
+    const list = showAllDurations
+      ? ([12, 6, 5, 4, 3, 2, 1] as SubscriptionDurationMonths[])
+      : PRIMARY_PLAN_DURATIONS;
 
-  const handleInitiatePayment = async (months: SubscriptionDurationMonths) => {
+    return list.map((months) => {
+      const bd = getSubscriptionPricingBreakdown(months, pricing);
+      const weeks = WEEKS_BY_MONTHS[months] || (months * 52) / 12;
+      const perWeek = Math.round((bd.finalAmount / weeks) * 100) / 100;
+      const title =
+        months === 12
+          ? "Yearly"
+          : months === 1
+            ? "Monthly"
+            : `${months} Months`;
+      return {
+        months,
+        title,
+        perWeek,
+        ...bd
+      };
+    });
+  }, [pricing, showAllDurations]);
+
+  const activeCard = planCards.find((c) => c.months === selectedMonths) || planCards[0];
+
+  const handleInitiatePayment = async (planType?: "yearly" | "multi" | "monthly", overrideMonths?: number) => {
     if (!user) {
       onOpenAuth();
       return;
     }
 
-    const plan: "yearly" | "multi" = months === 12 ? "yearly" : "multi";
+    const effectiveMonths = overrideMonths ?? selectedMonths;
+    const resolvedPlan: "yearly" | "multi" =
+      planType === "yearly" || effectiveMonths === 12 ? "yearly" : "multi";
+
     setCheckoutError(null);
     setRestoreFeedback(null);
-    setActivePaymentModal(plan);
-    setSubmittingPlan(`${months}`);
+    setActivePaymentModal(resolvedPlan);
+    setSubmittingPlan(`${effectiveMonths}`);
 
     if (nativeIapReady) {
       try {
-        const iapResult = await syncNativeIapSubscription({ plan, restoreOnly: false });
+        const iapResult = await syncNativeIapSubscription({ plan: resolvedPlan, restoreOnly: false });
         if (iapResult.cancelled) {
           setSubmittingPlan(null);
           setActivePaymentModal(null);
@@ -146,10 +180,10 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
         method: "POST",
         headers,
         body: JSON.stringify({
-          plan,
+          plan: resolvedPlan,
           email: user.email,
           userId: user.uid,
-          months
+          months: effectiveMonths
         })
       });
       const data = await res.json();
@@ -179,6 +213,16 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
       console.error("Error initiating checkout:", err);
       setCheckoutError(err.message || "Failed to initialize secure checkout. Please try again.");
       setSubmittingPlan(null);
+    }
+  };
+
+  const handleCheckoutClick = () => {
+    if (selectedMonths === 12) {
+      void handleInitiatePayment("yearly");
+    } else if (selectedMonths === 1) {
+      void handleInitiatePayment("monthly", 1);
+    } else {
+      void handleInitiatePayment("multi", selectedMonths);
     }
   };
 
@@ -212,149 +256,81 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     }
   };
 
-  const activeBreakdown = getSubscriptionPricingBreakdown(selectedMonths, pricing);
-  const activeAmountNGN = activeBreakdown.finalAmount;
-  const activeDisplayAmount =
-    selectedMonths === 12 && nativeIapReady && nativeOfferings.yearly?.priceString
-      ? nativeOfferings.yearly.priceString
-      : selectedMonths !== 12 && nativeIapReady && nativeOfferings.multi?.priceString
-        ? nativeOfferings.multi.priceString
-        : formatNGN(activeAmountNGN);
-
-  const activeSavings = { saved: activeBreakdown.saved, pct: activeBreakdown.discountPct };
-
-  const comparisonRows: { label: string; free: string; premium: string; freeIncluded: boolean }[] = [
-    {
-      label: "Free Workout Programs & Designated Free Challenges",
-      free: "Included Free",
-      premium: "All Programs & Challenges",
-      freeIncluded: true
-    },
-    {
-      label: "Full Cardio Center, Live GPS Tracking & Community Feed",
-      free: "Included Free",
-      premium: "Included Free",
-      freeIncluded: true
-    },
-    {
-      label: "YouTube Workout & Educational Video Library",
-      free: "Included Free",
-      premium: "Included Free",
-      freeIncluded: true
-    },
-    {
-      label: "Basic Workout History & Progress Tracking",
-      free: "Included Free",
-      premium: "Full Analytics & PR Board",
-      freeIncluded: true
-    },
-    {
-      label: "Basic Nutrition Guides & Educational Content",
-      free: "Included Free",
-      premium: "Full Suite + AI Meal Coach",
-      freeIncluded: true
-    },
-    {
-      label: "All Premium Multi-Day Challenges (Beginner / Int / Adv)",
-      free: "Browse Only",
-      premium: "Full Access",
-      freeIncluded: false
-    },
-    {
-      label: "Interactive Nutrition Tracker, Diary, Charts & Barcode",
-      free: "Locked",
-      premium: "Unlimited Access",
-      freeIncluded: false
-    },
-    {
-      label: "24/7 AI Coach & Personalized Daily Calibrations",
-      free: "Locked",
-      premium: "Unlimited Access",
-      freeIncluded: false
-    },
-    {
-      label: "Complete 1,200+ Slow-Mo Exercise Library",
-      free: "Free Starter Drills",
-      premium: "Full Vault Access",
-      freeIncluded: false
-    }
-  ];
-
-  const faqsList = [
-    {
-      q: "What stays free forever on AlexFitnessHub?",
-      a: "Cardio Center with live GPS route tracking, the community cardio feed, YouTube workout and educational videos, designated free workout programs and challenges, basic workout history and progress tracking, and basic nutrition guides remain free for every account."
-    },
-    {
-      q: "What plan durations are available?",
-      a: `You can choose 1, 2, 3, 4, 5, 6, or 12 months upfront starting from ${formatNGN(pricing[1])}/month. Choose 6 months to save 5% (${formatNGN(pricing[6])}) or 12 months Annual to save 10% (${formatNGN(pricing[12])}) with zero hidden recurring charges on Paystack.`
-    },
-    {
-      q: "Is Paystack checkout secure?",
-      a: "Yes. Every transaction is initialized and verified server-side via Paystack using the authoritative plan price. We never store your card or bank details."
-    },
-    {
-      q: "Can I renew or extend before my membership ends?",
-      a: "Yes. Renewing adds your new duration directly onto your existing expiry date so you never lose active days."
-    }
-  ];
+  const handleClose = () => {
+    localStorage.removeItem("fit_upgrade_reason");
+    triggerAppBack();
+  };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)] pb-28">
-      <GymPageBackdrop tone="obsidian" />
-      <div className="max-w-5xl mx-auto px-4 pt-4 pb-3 space-y-5 relative z-10">
-        <header className="afh-card rounded-2xl p-4 sm:p-5 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--header-color)]">
-                Membership Plans
-              </h1>
-              <p className="text-xs text-[var(--fg-muted)] mt-0.5">
-                Start free with Cardio, GPS, YouTube videos &amp; guides — upgrade anytime for all programs, full Nutrition tools, and AI Coach.
+    <div
+      id="unified-pricing-screen"
+      className="min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--fg)] flex flex-col font-sans pb-12"
+    >
+      {/* Top Header Bar */}
+      <header
+        className="w-full max-w-lg mx-auto px-4 pt-3 pb-2 flex items-center justify-between"
+        style={{ paddingTop: "calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 0.75rem)" }}
+      >
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Back"
+          className="w-10 h-10 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--fg-muted)] hover:text-[var(--fg)] flex items-center justify-center cursor-pointer active:scale-95 transition"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+
+        <Logo variant="gold" size="sm" showText={true} showSubtext={false} />
+
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Close"
+          className="w-10 h-10 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--fg-muted)] hover:text-[var(--fg)] flex items-center justify-center cursor-pointer active:scale-95 transition"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 w-full max-w-lg mx-auto px-4 pt-2 pb-6 flex flex-col gap-5">
+        {/* Active subscription status if user already upgraded */}
+        {isPremium && user && (
+          <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-emerald-600 text-white shrink-0">
+              <Crown className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-xs font-black uppercase text-emerald-700 dark:text-emerald-400">
+                Active Elite Member
+              </h4>
+              <p className="text-[11px] text-[var(--fg-muted)] truncate">
+                Expires:{" "}
+                {user.subscriptionExpiry
+                  ? new Date(user.subscriptionExpiry).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric"
+                    })
+                  : "Active Unlimited"}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/50 px-3 py-1 text-[11px] font-black text-[#8B6B00] dark:text-[#F4D06F]">
-              <Crown className="w-3.5 h-3.5" />
-              Annual {formatNGN(pricing[12])}
-            </span>
           </div>
+        )}
 
-          {isPremium && user && (
-            <div className="mt-2 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-emerald-600 text-white shrink-0">
-                <Crown className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">
-                  Active Elite Member
-                </h4>
-                <p className="text-[11px] text-[var(--fg-muted)] truncate">
-                  Expires:{" "}
-                  {user.subscriptionExpiry
-                    ? new Date(user.subscriptionExpiry).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric"
-                      })
-                    : "Active Unlimited"}
-                </p>
-              </div>
-            </div>
-          )}
-        </header>
-
+        {/* Upgrade reason notice banner */}
         {upgradeReason && !isPremium && (
-          <div className="p-4 rounded-2xl bg-[#E10600] text-white shadow-md flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 rounded-xl bg-black/25 shrink-0">
-                <Crown className="w-5 h-5 text-[#F4D06F]" />
+          <div className="p-3.5 rounded-2xl bg-[#E10600] text-white shadow-md flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 rounded-lg bg-black/25 shrink-0">
+                <Crown className="w-4 h-4 text-[#F4D06F]" />
               </div>
               <div className="min-w-0">
-                <h4 className="text-xs sm:text-sm font-black uppercase truncate">
+                <h4 className="text-xs font-black uppercase truncate">
                   Unlock {upgradeReason}
                 </h4>
-                <p className="text-[11px] text-white/90 mt-0.5">
-                  Choose any plan below (1, 2, 3, 4, 5, 6, or 12 months) for instant Elite access.
+                <p className="text-[10px] text-white/90 leading-tight">
+                  Choose any plan below for instant Elite access.
                 </p>
               </div>
             </div>
@@ -365,298 +341,225 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                 localStorage.removeItem("fit_upgrade_reason");
                 setUpgradeReason(null);
               }}
-              className="p-1.5 rounded-lg bg-black/20 hover:bg-black/35 text-white shrink-0 cursor-pointer"
+              className="p-1 rounded-lg bg-black/20 hover:bg-black/35 text-white shrink-0 cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
 
-        {/* 7 Duration Plan Cards (1, 2, 3, 4, 5, 6, 12 Months) */}
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-black uppercase tracking-wider text-[var(--header-color)]">
-              Choose Your Plan Duration
-            </h2>
-            <span className="text-[11px] font-semibold text-[var(--fg-muted)]">
-              Base {formatNGN(pricing[1])}/mo • One-time Paystack payment
-            </span>
-          </div>
+        {/* Hero offer block matching post-signup preference */}
+        <div className="text-center space-y-1.5 pt-1">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[var(--primary)]">
+            Membership plans
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-[var(--fg)] leading-tight text-balance">
+            Save up to <span className="text-[var(--primary)]">10%</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--fg-muted)] leading-snug max-w-sm mx-auto">
+            5% off 6 months and 10% off 1 full year. Personal workouts, nutrition tools &amp; AI Coach included.
+          </p>
+        </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {SUBSCRIPTION_PLAN_DURATIONS.map((months) => {
-              const isSelected = selectedMonths === months;
-              const isAnnual = months === 12;
-              const bd = getSubscriptionPricingBreakdown(months, pricing);
+        {/* Stacked Radio-Card Pricing List */}
+        <div
+          className="flex flex-col gap-3"
+          role="radiogroup"
+          aria-label="Choose a subscription plan"
+        >
+          {planCards.map((card) => {
+            const selected = selectedMonths === card.months;
+            const isBestDeal = card.months === 12;
 
-              return (
-                <motion.button
-                  key={months}
+            return (
+              <div key={card.months} className="relative pt-2.5">
+                {isBestDeal && (
+                  <span className="absolute top-0 left-4 z-10 px-2.5 py-0.5 rounded-md bg-[var(--primary)] text-white text-[10px] font-black uppercase tracking-wider shadow-xs">
+                    Best Deal
+                  </span>
+                )}
+
+                <button
+                  id={`pricing-plan-${card.months}m`}
                   type="button"
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => setSelectedMonths(months)}
-                  className={`relative text-left rounded-2xl p-4 border-2 transition cursor-pointer flex flex-col justify-between gap-2 min-h-[136px] ${
-                    isAnnual ? "col-span-2 sm:col-span-1 lg:col-span-2" : ""
-                  } ${
-                    isSelected
-                      ? isAnnual
-                        ? "border-[#D4AF37] bg-[#D4AF37]/12 shadow-md"
-                        : "border-[#E10600] bg-[#E10600]/8 dark:bg-[#E10600]/12 shadow-md"
-                      : isAnnual
-                        ? "border-[#D4AF37]/60 bg-[var(--surface)] hover:border-[#D4AF37]"
-                        : "border-[var(--line)] bg-[var(--surface)] hover:border-[var(--fg-muted)]"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={`SELECT PLAN ${card.title}`}
+                  onClick={() => setSelectedMonths(card.months)}
+                  className={`w-full min-h-[86px] px-4 py-4 rounded-2xl border-2 text-left flex items-center gap-3.5 transition duration-150 cursor-pointer active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[var(--primary)] ${
+                    selected
+                      ? "bg-[var(--surface)] border-[var(--fg)] shadow-sm"
+                      : "bg-[var(--surface)] border-[var(--line)] hover:border-[var(--fg-muted)]"
                   }`}
                 >
-                  {isAnnual && (
-                    <span className="absolute -top-2.5 right-3 rounded-full bg-[#D4AF37] text-black text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 shadow-xs">
-                      Best Value · Save {bd.discountPct}%
-                    </span>
-                  )}
+                  {/* Radio indicator */}
+                  <span
+                    aria-hidden="true"
+                    className={`w-6 h-6 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
+                      selected
+                        ? "border-[var(--fg)] bg-transparent"
+                        : "border-[var(--line)] bg-transparent"
+                    }`}
+                  >
+                    {selected && (
+                      <span className="w-3 h-3 rounded-full bg-[var(--fg)]" />
+                    )}
+                  </span>
 
-                  <div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-black uppercase text-[var(--fg-muted)]">
-                        {isAnnual
-                          ? "12 Months · Annual"
-                          : months === 1
-                            ? "1 Month"
-                            : `${months} Months`}
+                  {/* Left: Plan title & total */}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[17px] font-black text-[var(--fg)] leading-none">
+                        {card.title}
                       </span>
-                      {isSelected && (
-                        <CheckCircle
-                          className={`w-4 h-4 shrink-0 ${
-                            isAnnual ? "text-[#9A7B1C] dark:text-[#F4D06F]" : "text-[#E10600]"
-                          }`}
-                        />
+                      {card.discountPct > 0 && (
+                        <span className="text-[11px] font-extrabold text-[var(--success)]">
+                          Save {card.discountPct}%
+                        </span>
                       )}
                     </div>
-                    {bd.saved > 0 && (
-                      <div className="text-[11px] text-[var(--fg-muted)] line-through tabular-nums mt-1">
-                        {formatNGN(bd.regularTotal)}
-                      </div>
-                    )}
-                    <div className="text-lg sm:text-xl font-black text-[var(--fg)] mt-0.5 tabular-nums">
-                      {formatNGN(bd.finalAmount)}
-                    </div>
-                    <div className="text-[11px] text-[var(--fg-muted)] font-semibold tabular-nums">
-                      {formatNGN(bd.monthlyEquivalent)} / month
+
+                    <div className="flex items-baseline gap-2 flex-wrap tabular-nums">
+                      {card.discountPct > 0 && (
+                        <span className="text-xs font-semibold text-[var(--fg-muted)] line-through">
+                          {formatNGN(card.regularTotal)}
+                        </span>
+                      )}
+                      <span className="text-sm font-extrabold text-[var(--fg)]">
+                        {formatNGN(card.finalAmount)}
+                      </span>
                     </div>
                   </div>
 
-                  {bd.discountPct > 0 ? (
-                    <span className="inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-                      Save {bd.discountPct}% ({formatNGN(bd.saved)})
+                  {/* Right: Per-week equivalent */}
+                  <div className="text-right shrink-0 tabular-nums">
+                    <span className="block text-[17px] font-black text-[var(--fg)] leading-tight">
+                      {formatNGN(card.perWeek)}
                     </span>
-                  ) : (
-                    <span className="inline-block w-fit text-[10px] font-semibold text-[var(--fg-muted)]">
-                      Standard rate
+                    <span className="block text-[11px] font-semibold text-[var(--fg-muted)]">
+                      per week
                     </span>
-                  )}
-                </motion.button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Checkout Summary Card */}
-        <section className="afh-card rounded-3xl p-5 sm:p-6 grid lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7 space-y-3">
-            <h3 className="text-base font-black uppercase text-[var(--header-color)] flex items-center gap-2">
-              <Crown className="w-4 h-4 text-[#D4AF37]" />
-              Everything Unlocked With Elite
-            </h3>
-            <div className="grid sm:grid-cols-2 gap-2.5 text-xs text-[var(--fg)]">
-              {[
-                "All Premium Multi-Day Challenges",
-                "Beginner, Intermediate & Advanced Tracks",
-                "Full Nutrition Diary, Charts & Barcode",
-                "24/7 AI Nutrition & Fitness Coach",
-                "Complete 1,200+ Slow-Mo Drill Library",
-                "Advanced Body Metrics & PR Analytics"
-              ].map((item) => (
-                <div key={item} className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-[#168447] dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <span className="font-medium">{item}</span>
-                </div>
-              ))}
-            </div>
-            <p className="text-[11px] text-[var(--fg-muted)] pt-1">
-              Note: Cardio Center, GPS tracking, YouTube workout &amp; educational videos, free programs, basic progress tracking, and basic nutrition guides remain free even without upgrading.
-            </p>
-          </div>
-
-          <div className="lg:col-span-5 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
-              <span>Selected Duration</span>
-              <span className="font-black text-[var(--fg)] uppercase">
-                {selectedMonths === 12
-                  ? "12 Months (Annual)"
-                  : selectedMonths === 1
-                    ? "1 Month"
-                    : `${selectedMonths} Months`}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
-              <span>Original Amount</span>
-              <span className={`font-bold tabular-nums ${activeSavings.saved > 0 ? "line-through text-[var(--fg-muted)]" : "text-[var(--fg)]"}`}>
-                {formatNGN(activeBreakdown.regularTotal)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
-              <span>Monthly Equivalent</span>
-              <span className="font-bold text-[var(--fg)] tabular-nums">
-                {formatNGN(activeBreakdown.monthlyEquivalent)}/mo
-              </span>
-            </div>
-            {activeSavings.saved > 0 && (
-              <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400 font-bold">
-                <span>Discount ({activeSavings.pct}% off)</span>
-                <span className="tabular-nums">-{formatNGN(activeSavings.saved)}</span>
+                  </div>
+                </button>
               </div>
-            )}
-            <div className="pt-2.5 border-t border-dashed border-[var(--line)] flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-[var(--fg)]">Final Payable Today</span>
-              <span className="text-lg font-black text-[#E10600] tabular-nums">{activeDisplayAmount}</span>
-            </div>
+            );
+          })}
+        </div>
 
-            <button
-              type="button"
-              disabled={submittingPlan !== null}
-              onClick={() => void handleInitiatePayment(selectedMonths)}
-              className="w-full min-h-[48px] py-3 rounded-xl bg-[#E10600] hover:bg-[#C00500] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {submittingPlan ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  <span>{nativeIapReady ? "Connecting Store..." : "Opening Paystack..."}</span>
-                </>
-              ) : (
-                <>
-                  <span>
-                    {nativeIapReady
-                      ? nativePlatform === "ios"
-                        ? "Subscribe via App Store"
-                        : "Subscribe via Google Play"
-                      : `Continue to Paystack (${activeDisplayAmount})`}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+        {/* Toggle to view intermediate durations (2, 3, 4, 5 months) */}
+        <div className="text-center pt-0.5">
+          <button
+            type="button"
+            onClick={() => setShowAllDurations(!showAllDurations)}
+            className="text-[11px] font-bold text-[var(--fg-muted)] hover:text-[var(--fg)] underline underline-offset-4 cursor-pointer transition"
+          >
+            {showAllDurations ? "Show flagship plans only" : "View all durations (1 to 12 months)"}
+          </button>
+        </div>
 
-            <div className="flex items-center gap-2 text-[10px] text-[var(--fg-muted)]">
-              <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>
-                {nativeIapReady
-                  ? "Managed securely through your device app store."
-                  : "Verified server-side with Paystack encrypted checkout."}
-              </span>
-            </div>
-
-            {isNativeDevice && (
-              <button
-                type="button"
-                onClick={() => void handleRestoreStorePurchases()}
-                disabled={isRestoringPurchases}
-                className="w-full min-h-[40px] rounded-xl border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--fg)] cursor-pointer disabled:opacity-50"
-              >
-                {isRestoringPurchases
-                  ? "Restoring..."
-                  : nativePlatform === "ios"
-                    ? "Restore App Store Purchases"
-                    : "Restore Google Play Purchases"}
-              </button>
-            )}
-
-            {restoreFeedback && (
-              <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[11px] text-[var(--fg)]">
-                {restoreFeedback}
-              </div>
-            )}
-
-            {checkoutError && (
-              <div className="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 text-[11px] text-red-700 dark:text-red-300 flex items-center gap-2 font-semibold">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{checkoutError}</span>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Free vs Elite Comparison Table */}
-        <section className="space-y-3">
-          <h3 className="text-lg font-black uppercase text-[var(--header-color)]">
-            Free vs. Elite Premium
-          </h3>
-          <div className="overflow-x-auto afh-card rounded-2xl">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="bg-[var(--surface-2)] border-b border-[var(--line)] text-[var(--fg-muted)] uppercase font-black">
-                  <th className="p-3.5">Feature</th>
-                  <th className="p-3.5 text-center">Free</th>
-                  <th className="p-3.5 text-center text-[#E10600]">Elite</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {comparisonRows.map((row) => (
-                  <tr key={row.label}>
-                    <td className="p-3.5 font-semibold text-[var(--fg)]">{row.label}</td>
-                    <td className="p-3.5 text-center">
-                      {row.freeIncluded ? (
-                        <span className="inline-flex items-center gap-1 font-bold text-[#168447] dark:text-emerald-400">
-                          <Check className="w-3.5 h-3.5" />
-                          {row.free}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[var(--fg-muted)]">
-                          <Lock className="w-3 h-3" />
-                          {row.free}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-3.5 text-center font-bold text-[#168447] dark:text-emerald-400">
-                      {row.premium}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* FAQs */}
-        <section className="space-y-2.5 max-w-3xl">
-          <h3 className="text-lg font-black uppercase text-[var(--header-color)]">
-            Frequently Asked Questions
-          </h3>
-          {faqsList.map((item, idx) => (
-            <div key={item.q} className="afh-card rounded-2xl overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setOpenFAQ(openFAQ === idx ? null : idx)}
-                className="w-full text-left p-4 flex items-center justify-between gap-3 text-xs font-bold text-[var(--fg)] cursor-pointer"
-              >
-                <span>{item.q}</span>
-                {openFAQ === idx ? (
-                  <ChevronUp className="w-4 h-4 text-[#E10600] shrink-0" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
-                )}
-              </button>
-              {openFAQ === idx && (
-                <div className="px-4 pb-4 pt-2 border-t border-[var(--line)] text-xs text-[var(--fg-muted)] leading-relaxed">
-                  {item.a}
-                </div>
-              )}
+        {/* 2-Column Features Checklist */}
+        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-4 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
+          {INCLUDED_FEATURES.map((feat) => (
+            <div key={feat} className="flex items-center gap-2 text-xs sm:text-[13px] text-[var(--fg)]">
+              <Check className="w-4 h-4 text-[var(--success)] stroke-[3] shrink-0" />
+              <span className="leading-snug font-semibold">{feat}</span>
             </div>
           ))}
-        </section>
-      </div>
+        </div>
 
-      {/* Payment Modal */}
+        {/* Secure Billing Guarantee */}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-medium text-[var(--fg-muted)] text-center px-2">
+          <span className="inline-flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            {nativeIapReady ? "App Store / Google Play" : "Secure Paystack payment"}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>No auto-renewal</span>
+          <span aria-hidden="true">·</span>
+          <span>One-time billing</span>
+        </div>
+
+        {/* Native IAP Store Restore */}
+        {isNativeDevice && (
+          <button
+            type="button"
+            onClick={() => void handleRestoreStorePurchases()}
+            disabled={isRestoringPurchases}
+            className="w-full min-h-[40px] rounded-xl border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--fg)] cursor-pointer disabled:opacity-50"
+          >
+            {isRestoringPurchases
+              ? "Restoring..."
+              : nativePlatform === "ios"
+                ? "Restore App Store Purchases"
+                : "Restore Google Play Purchases"}
+          </button>
+        )}
+
+        {restoreFeedback && (
+          <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[11px] text-[var(--fg)] text-center">
+            {restoreFeedback}
+          </div>
+        )}
+
+        {checkoutError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-[var(--danger)]/50 bg-[var(--danger)]/10 px-4 py-3 flex items-start gap-2.5 text-xs font-semibold text-[var(--fg)] leading-relaxed"
+          >
+            <AlertCircle className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
+            <span>{checkoutError}</span>
+          </div>
+        )}
+      </main>
+
+      {/* Sticky Bottom Checkout Footer */}
+      <footer
+        className="sticky bottom-0 z-30 w-full bg-[var(--bg)] border-t border-[var(--line)]/70 shadow-lg"
+        style={{
+          paddingBottom: "calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 0.875rem)"
+        }}
+      >
+        <div className="max-w-lg mx-auto px-4 pt-3 flex flex-col gap-2">
+          <button
+            id="pricing-cta-btn"
+            type="button"
+            disabled={submittingPlan !== null}
+            onClick={handleCheckoutClick}
+            aria-label={`SELECT PLAN ${activeCard.title}`}
+            className="w-full min-h-[54px] px-6 rounded-2xl bg-[var(--primary)] hover:bg-[#c62828] text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition disabled:opacity-60 shadow-sm"
+          >
+            {submittingPlan !== null ? (
+              <span className="w-5 h-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+            ) : (
+              <span>
+                {activeCard.discountPct > 0
+                  ? `CLAIM ${activeCard.discountPct}% OFF · ${activeCard.title.toUpperCase()}`
+                  : `SELECT PLAN · ${activeCard.title.toUpperCase()}`}
+              </span>
+            )}
+          </button>
+
+          <p className="text-center text-[11px] font-medium text-[var(--fg-muted)] tabular-nums">
+            {formatNGN(activeCard.finalAmount)} billed once for {activeCard.months}{" "}
+            {activeCard.months === 1 ? "month" : "months"}
+          </p>
+
+          <button
+            id="pricing-free-btn"
+            type="button"
+            disabled={submittingPlan !== null}
+            onClick={handleClose}
+            className="w-full min-h-[44px] px-4 rounded-xl text-sm font-bold text-[var(--fg-muted)] hover:text-[var(--fg)] underline underline-offset-4 cursor-pointer transition"
+          >
+            Continue with free version
+          </button>
+        </div>
+      </footer>
+
+      {/* Payment Processing Modal */}
       {activePaymentModal && (
         <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl afh-card overflow-hidden shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--line)] overflow-hidden shadow-2xl">
             <div className="bg-[var(--surface-2)] px-4 py-3.5 flex items-center justify-between border-b border-[var(--line)]">
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-[#E10600]" />
@@ -700,7 +603,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
                 <div className="py-4 text-center space-y-3">
                   <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#E10600] border-t-transparent" />
                   <p className="font-black uppercase text-[var(--fg)]">
-                    Preparing {selectedMonths}-Month Elite Plan ({activeDisplayAmount})
+                    Preparing {activeCard.title} Plan ({formatNGN(activeCard.finalAmount)})
                   </p>
                   <p className="text-[var(--fg-muted)]">
                     Redirecting to encrypted checkout...
