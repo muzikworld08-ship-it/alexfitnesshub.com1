@@ -21,7 +21,15 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { db, safeFirestoreSetDocWithResult, storage } from "../../lib/firebase";
+import {
+  db,
+  fetchWithFirebaseAuth,
+  getFirebaseIdToken,
+  logFirebaseError,
+  safeFirestoreSetDocWithResult,
+  storage,
+  waitForVerifiedFirebaseUid,
+} from "../../lib/firebase";
 import { useProgramCatalog } from "../../hooks/useProgramCatalog";
 import { ProgramCatalogEntry, type ProgramEnvironment } from "../../constants/programCatalog";
 import { ProgramThumbnailImage } from "../ProgramThumbnailImage";
@@ -76,6 +84,242 @@ function slugifyProgramId(value: string): string {
     .slice(0, 48);
 }
 
+const IMAGE_EXT_TO_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  bmp: "image/bmp",
+  heic: "image/heic",
+  heif: "image/heif",
+  svg: "image/svg+xml",
+};
+
+const MIME_TO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/pjpeg": "jpg",
+  "image/png": "png",
+  "image/x-png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+  "image/bmp": "bmp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+};
+
+function normalizeImageFileMeta(file: File): {
+  isImage: boolean;
+  contentType: string;
+  extension: string;
+  canCrop: boolean;
+} {
+  const rawType = String(file.type || "").toLowerCase().trim();
+  const normalizedType =
+    rawType === "image/jpg" || rawType === "image/pjpeg"
+      ? "image/jpeg"
+      : rawType === "image/x-png"
+      ? "image/png"
+      : rawType;
+
+  const name = String(file.name || "");
+  const dotIdx = name.lastIndexOf(".");
+  const rawExt = dotIdx >= 0 ? name.slice(dotIdx + 1).toLowerCase().replace(/[^a-z0-9]/g, "") : "";
+  const inferredMime = normalizedType || IMAGE_EXT_TO_MIME[rawExt] || "";
+  const isImage = inferredMime.startsWith("image/") || Boolean(IMAGE_EXT_TO_MIME[rawExt]);
+  const contentType = inferredMime || "image/jpeg";
+  const extension = MIME_TO_EXT[contentType] || (IMAGE_EXT_TO_MIME[rawExt] ? rawExt : "jpg");
+  const canCrop = isImage && contentType !== "image/gif" && contentType !== "image/heic" && contentType !== "image/heif";
+  return { isImage, contentType, extension, canCrop };
+}
+
+function formatStorageUploadError(err: unknown): string {
+  const e = err as { code?: string; message?: string } | null;
+  const code = String(e?.code || "").toLowerCase();
+  if (code.includes("unauthorized")) {
+    return "Firebase Storage permission denied. Ensure you are signed in as a verified admin and storage.rules is published.";
+  }
+  if (code.includes("unauthenticated")) {
+    return "Your sign-in session expired. Please refresh or sign in again.";
+  }
+  if (code.includes("bucket-not-found") || code.includes("project-not-found")) {
+    return "Firebase Storage bucket was not found. Check your Firebase project configuration.";
+  }
+  if (code.includes("retry-limit-exceeded") || code.includes("canceled")) {
+    return "Firebase Storage upload timed out.";
+  }
+  return e?.message || "Image upload failed.";
+}
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read image data."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function uploadBlobToStorageWithTimeout(
+  storagePath: string,
+  payload: Blob | File,
+  contentType: string,
+  onProgress?: (pct: number) => void,
+  timeoutMs = 12000
+): Promise<string> {
+  if (!storage) {
+    throw new Error("Firebase Storage is not initialized.");
+  }
+  return new Promise<string>((resolve, reject) => {
+    let settled = false;
+    let lastActivityAt = Date.now();
+    const storageRef = ref(storage, storagePath);
+    const task = uploadBytesResumable(storageRef, payload, {
+      contentType,
+      cacheControl: "public,max-age=31536000",
+    });
+
+    const stallTimer = setInterval(() => {
+      if (settled) return;
+      if (Date.now() - lastActivityAt > timeoutMs) {
+        settled = true;
+        clearInterval(stallTimer);
+        try {
+          task.cancel();
+        } catch {}
+        reject(new Error("Firebase Storage upload timed out or bucket is unreachable."));
+      }
+    }, 2000);
+
+    task.on(
+      "state_changed",
+      (snap) => {
+        lastActivityAt = Date.now();
+        const pct = Math.round((snap.bytesTransferred / Math.max(snap.totalBytes, 1)) * 100);
+        onProgress?.(pct);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearInterval(stallTimer);
+        logFirebaseError("storage", "uploadBytesResumable", storagePath, err);
+        reject(err);
+      },
+      async () => {
+        if (settled) return;
+        settled = true;
+        clearInterval(stallTimer);
+        try {
+          resolve(await getDownloadURL(task.snapshot.ref));
+        } catch (urlErr) {
+          logFirebaseError("storage", "getDownloadURL", storagePath, urlErr);
+          reject(urlErr);
+        }
+      }
+    );
+  });
+}
+
+async function uploadProgramImageViaServer(
+  payload: Blob | File,
+  filename: string,
+  contentType: string
+): Promise<{ url: string; warning?: string }> {
+  const dataUrl = await blobToDataUrl(payload);
+  const res = await fetchWithFirebaseAuth("/api/media/upload", {
+    method: "POST",
+    body: JSON.stringify({
+      fileData: dataUrl,
+      filename,
+      mimeType: contentType,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (
+    res.ok &&
+    data?.success &&
+    typeof data?.url === "string" &&
+    (data.url.startsWith("https://") ||
+      data.url.startsWith("http://") ||
+      data.url.startsWith("/assets/"))
+  ) {
+    return {
+      url: data.url,
+      warning: typeof data.warning === "string" ? data.warning : undefined,
+    };
+  }
+  throw new Error(data?.error || `Server upload returned HTTP ${res.status}`);
+}
+
+async function uploadProgramImageResilient(params: {
+  primaryPath: string;
+  fallbackStoragePath: string;
+  payload: Blob | File;
+  filename: string;
+  contentType: string;
+  onProgress?: (pct: number) => void;
+}): Promise<{ url: string; source: "storage" | "storage_uploads" | "server"; warning?: string }> {
+  const { primaryPath, fallbackStoragePath, payload, filename, contentType, onProgress } = params;
+
+  // Ensure Firebase Auth state & ID token are hydrated before Storage/API requests
+  await waitForVerifiedFirebaseUid(undefined, 2500).catch(() => null);
+  await getFirebaseIdToken(false).catch(() => null);
+
+  let lastErr: unknown = null;
+
+  // 1. Primary: Canonical admin-managed Storage path (`programs/...`)
+  if (storage) {
+    try {
+      const url = await uploadBlobToStorageWithTimeout(
+        primaryPath,
+        payload,
+        contentType,
+        onProgress,
+        12000
+      );
+      return { url, source: "storage" };
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[AdminProgramManager] Primary upload (${primaryPath}) failed, trying uploads/ fallback:`, err);
+    }
+
+    // 2. Secondary: Signed-in valid image Storage path (`uploads/programs/...`)
+    try {
+      onProgress?.(20);
+      const url = await uploadBlobToStorageWithTimeout(
+        fallbackStoragePath,
+        payload,
+        contentType,
+        onProgress,
+        12000
+      );
+      return { url, source: "storage_uploads" };
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[AdminProgramManager] Secondary upload (${fallbackStoragePath}) failed, trying server fallback:`, err);
+    }
+  }
+
+  // 3. Tertiary: Authenticated backend `/api/media/upload` (Firebase Storage REST + deduplicated /assets fallback)
+  try {
+    onProgress?.(60);
+    const serverRes = await uploadProgramImageViaServer(payload, filename, contentType);
+    onProgress?.(100);
+    return { url: serverRes.url, source: "server", warning: serverRes.warning };
+  } catch (serverErr) {
+    const primaryMsg = lastErr ? formatStorageUploadError(lastErr) : "";
+    const serverMsg = serverErr instanceof Error ? serverErr.message : String(serverErr);
+    throw new Error(
+      primaryMsg && serverMsg
+        ? `${primaryMsg} Server fallback also failed: ${serverMsg}`
+        : serverMsg || primaryMsg || "Failed to upload image."
+    );
+  }
+}
+
 async function cropSquareImageBlob(file: File, targetSize = 640): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
@@ -94,6 +338,8 @@ async function cropSquareImageBlob(file: File, targetSize = 640): Promise<Blob> 
           reject(new Error("Canvas context unavailable"));
           return;
         }
+        ctx.fillStyle = "#0B0B10";
+        ctx.fillRect(0, 0, targetSize, targetSize);
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
         canvas.toBlob(
           (blob) => {
@@ -106,6 +352,49 @@ async function cropSquareImageBlob(file: File, targetSize = 640): Promise<Blob> 
           },
           "image/jpeg",
           0.9
+        );
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not decode selected image"));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function compressHeroImageBlob(file: File, maxDimension = 1600): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const ratio = Math.min(1, maxDimension / Math.max(img.width, img.height, 1));
+        const w = Math.max(1, Math.round(img.width * ratio));
+        const h = Math.max(1, Math.round(img.height * ratio));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("Canvas context unavailable"));
+          return;
+        }
+        ctx.fillStyle = "#0B0B10";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (blob) resolve(blob);
+            else reject(new Error("Failed to compress image"));
+          },
+          "image/jpeg",
+          0.86
         );
       } catch (err) {
         URL.revokeObjectURL(objectUrl);
@@ -191,6 +480,9 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [slotFeedback, setSlotFeedback] = useState<
+    Partial<Record<"thumbnail" | "hero", { type: "success" | "error"; text: string }>>
+  >({});
   const currentCardioImageUrl = useCardioDayImageUrl();
   const [cardioImageDraft, setCardioImageDraft] = useState("");
   const [uploadingCardioImage, setUploadingCardioImage] = useState(false);
@@ -200,11 +492,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!storage) {
-      setFeedback({ type: "error", text: "Firebase Storage is not initialized." });
-      return;
-    }
-    if (!file.type.startsWith("image/")) {
+    const meta = normalizeImageFileMeta(file);
+    if (!meta.isImage) {
       setFeedback({ type: "error", text: "Please select a valid image file." });
       return;
     }
@@ -215,34 +504,40 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     setUploadingCardioImage(true);
     setFeedback(null);
     try {
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const storageRef = ref(storage, `programs/cardio/cardio_day_${Date.now()}.${ext || "jpg"}`);
-      const task = uploadBytesResumable(storageRef, file, { contentType: file.type || "image/jpeg" });
-      const downloadUrl = await new Promise<string>((resolve, reject) => {
-        task.on(
-          "state_changed",
-          () => {},
-          (err) => reject(err),
-          async () => {
-            try {
-              resolve(await getDownloadURL(task.snapshot.ref));
-            } catch (err) {
-              reject(err);
-            }
-          }
-        );
+      let uploadPayload: Blob | File = file;
+      let ext = meta.extension;
+      let contentType = meta.contentType;
+      if (meta.canCrop && (file.size > 3 * 1024 * 1024 || contentType === "image/svg+xml")) {
+        try {
+          uploadPayload = await compressHeroImageBlob(file, 1600);
+          ext = "jpg";
+          contentType = "image/jpeg";
+        } catch {}
+      }
+      const ts = Date.now();
+      const uploaded = await uploadProgramImageResilient({
+        primaryPath: `programs/cardio/cardio_day_${ts}.${ext}`,
+        fallbackStoragePath: `uploads/programs/cardio_day_${ts}.${ext}`,
+        payload: uploadPayload,
+        filename: `cardio_day_${ts}.${ext}`,
+        contentType,
       });
-      const saveRes = await saveCardioDayImageUrl(downloadUrl, "admin");
+      const saveRes = await saveCardioDayImageUrl(uploaded.url, "admin");
       if (!saveRes.success) {
         setFeedback({ type: "error", text: saveRes.error || "Image uploaded, but saving setting failed." });
       } else {
-        setCardioImageDraft(downloadUrl);
-        setFeedback({ type: "success", text: "Global Cardio Day image updated for all programs." });
+        setCardioImageDraft(uploaded.url);
+        setFeedback({
+          type: "success",
+          text: uploaded.warning
+            ? "Global Cardio Day image saved via server backup."
+            : "Global Cardio Day image updated for all programs.",
+        });
       }
     } catch (err: any) {
       setFeedback({
         type: "error",
-        text: err?.message || "Failed to upload cardio image. Verify Storage rules are published.",
+        text: err?.message || "Failed to upload cardio image. Verify Storage rules or paste an image URL.",
       });
     } finally {
       setUploadingCardioImage(false);
@@ -289,6 +584,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
 
   const openNewProgramForm = (prefillSlot6 = false) => {
     setFeedback(null);
+    setSlotFeedback({});
     setIsCreatingNew(true);
     setEditingDraft({
       id: prefillSlot6 ? "challenge_slot_6" : "",
@@ -314,6 +610,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
 
   const openEditProgramForm = (entry: ProgramCatalogEntry) => {
     setFeedback(null);
+    setSlotFeedback({});
     setIsCreatingNew(false);
     setEditingDraft(toDraft(entry));
   };
@@ -326,16 +623,18 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     e.target.value = "";
     if (!file || !editingDraft) return;
 
-    if (!storage) {
-      setFeedback({
-        type: "error",
-        text: "Firebase Storage is not initialized. Check Firebase configuration or paste an asset URL.",
-      });
+    const meta = normalizeImageFileMeta(file);
+    if (!meta.isImage) {
+      const msg = "Please select a valid image file (JPG, PNG, WebP, GIF, AVIF, or HEIC).";
+      setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "error", text: msg } }));
+      setFeedback({ type: "error", text: msg });
       return;
     }
 
     if (file.size > 15 * 1024 * 1024) {
-      setFeedback({ type: "error", text: "Image exceeds 15 MB limit. Please pick a compressed image." });
+      const msg = "Image exceeds 15 MB limit. Please pick a compressed image.";
+      setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "error", text: msg } }));
+      setFeedback({ type: "error", text: msg });
       return;
     }
 
@@ -343,47 +642,54 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       editingDraft.id.trim() || slugifyProgramId(editingDraft.title) || `program_${Date.now()}`;
 
     setFeedback(null);
+    setSlotFeedback((prev) => {
+      const next = { ...prev };
+      delete next[slot];
+      return next;
+    });
     setUploadingSlot(slot);
     setUploadProgress(5);
 
     try {
       let uploadPayload: Blob | File = file;
-      let extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      let contentType = file.type || "image/jpeg";
+      let extension = meta.extension;
+      let contentType = meta.contentType;
 
-      if (slot === "thumbnail" && autoSquareCrop && file.type.startsWith("image/") && file.type !== "image/gif") {
+      if (slot === "thumbnail" && autoSquareCrop && meta.canCrop) {
         try {
           uploadPayload = await cropSquareImageBlob(file, 640);
           extension = "jpg";
           contentType = "image/jpeg";
         } catch (cropErr) {
           console.warn("[AdminProgramManager] Square crop fallback to original image:", cropErr);
+          if (contentType === "image/svg+xml") {
+            throw new Error("Could not convert SVG thumbnail. Please upload a PNG or JPG image.");
+          }
+        }
+      } else if (meta.canCrop && (file.size > 3 * 1024 * 1024 || contentType === "image/svg+xml")) {
+        try {
+          uploadPayload = await compressHeroImageBlob(file, 1600);
+          extension = "jpg";
+          contentType = "image/jpeg";
+        } catch (compErr) {
+          console.warn("[AdminProgramManager] Image compression fallback to original file:", compErr);
+          if (contentType === "image/svg+xml") {
+            throw new Error("Could not convert SVG image. Please upload a PNG or JPG image.");
+          }
         }
       }
 
-      const storagePath = `programs/${effectiveId}/${slot}_${Date.now()}.${extension}`;
-      const storageRef = ref(storage, storagePath);
-      const task = uploadBytesResumable(storageRef, uploadPayload, { contentType });
-
-      const downloadUrl = await new Promise<string>((resolve, reject) => {
-        task.on(
-          "state_changed",
-          (snap) => {
-            const pct = Math.round((snap.bytesTransferred / Math.max(snap.totalBytes, 1)) * 100);
-            setUploadProgress(pct);
-          },
-          (err) => reject(err),
-          async () => {
-            try {
-              const url = await getDownloadURL(task.snapshot.ref);
-              resolve(url);
-            } catch (urlErr) {
-              reject(urlErr);
-            }
-          }
-        );
+      const ts = Date.now();
+      const uploaded = await uploadProgramImageResilient({
+        primaryPath: `programs/${effectiveId}/${slot}_${ts}.${extension}`,
+        fallbackStoragePath: `uploads/programs/${effectiveId}_${slot}_${ts}.${extension}`,
+        payload: uploadPayload,
+        filename: `${effectiveId}_${slot}_${ts}.${extension}`,
+        contentType,
+        onProgress: (pct) => setUploadProgress(pct),
       });
 
+      const downloadUrl = uploaded.url;
       setEditingDraft((prev) => {
         if (!prev) return prev;
         const resolvedId = prev.id.trim() || effectiveId;
@@ -392,10 +698,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
             ...prev,
             id: resolvedId,
             thumbnailUrl: downloadUrl,
-            heroImageUrl:
-              !prev.heroImageUrl.trim()
-                ? downloadUrl
-                : prev.heroImageUrl,
+            heroImageUrl: !prev.heroImageUrl.trim() ? downloadUrl : prev.heroImageUrl,
           };
         }
         return {
@@ -405,15 +708,23 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         };
       });
 
-      setFeedback({
-        type: "success",
-        text: `${slot === "thumbnail" ? "1:1 Thumbnail" : "Hero Banner"} uploaded to Firebase Storage.`,
-      });
+      const slotLabel = slot === "thumbnail" ? "1:1 Thumbnail" : "Hero Banner";
+      const successMsg =
+        uploaded.source === "storage"
+          ? `${slotLabel} uploaded to Firebase Storage.`
+          : uploaded.source === "storage_uploads"
+          ? `${slotLabel} uploaded to Firebase Storage.`
+          : uploaded.warning
+          ? `${slotLabel} saved via server backup.`
+          : `${slotLabel} uploaded via server to Firebase Storage.`;
+
+      setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "success", text: successMsg } }));
+      setFeedback({ type: "success", text: successMsg });
     } catch (err: any) {
-      setFeedback({
-        type: "error",
-        text: err?.message || "Failed to upload image to Firebase Storage. Verify Storage rules and try again.",
-      });
+      const errMsg =
+        err?.message || "Failed to upload image. Verify Storage rules or paste an image URL.";
+      setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "error", text: errMsg } }));
+      setFeedback({ type: "error", text: errMsg });
     } finally {
       setUploadingSlot(null);
       setUploadProgress(0);
@@ -1080,7 +1391,11 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                   className="w-20 h-20"
                 />
                 <div className="flex-1 min-w-0 space-y-2">
-                  <label className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer">
+                  <label
+                    className={`min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-bold inline-flex items-center gap-2 ${
+                      uploadingSlot !== null ? "opacity-70 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+                    }`}
+                  >
                     <Upload className="w-3.5 h-3.5" />
                     <span>
                       {uploadingSlot === "thumbnail"
@@ -1108,6 +1423,23 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                   />
                 </div>
               </div>
+              {slotFeedback.thumbnail && (
+                <p
+                  role="alert"
+                  className={`text-[11px] font-bold flex items-start gap-1.5 ${
+                    slotFeedback.thumbnail.type === "error"
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-emerald-600 dark:text-emerald-400"
+                  }`}
+                >
+                  {slotFeedback.thumbnail.type === "error" ? (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  )}
+                  <span>{slotFeedback.thumbnail.text}</span>
+                </p>
+              )}
             </div>
 
             {/* Hero Banner Uploader */}
@@ -1132,7 +1464,11 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                   )}
                 </div>
                 <div className="flex-1 min-w-0 space-y-2">
-                  <label className="min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer border border-[var(--border)] dark:border-white/10">
+                  <label
+                    className={`min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 border border-[var(--border)] dark:border-white/10 ${
+                      uploadingSlot !== null ? "opacity-70 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+                    }`}
+                  >
                     <Upload className="w-3.5 h-3.5 text-[#E10600]" />
                     <span>
                       {uploadingSlot === "hero"
@@ -1160,6 +1496,23 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                   />
                 </div>
               </div>
+              {slotFeedback.hero && (
+                <p
+                  role="alert"
+                  className={`text-[11px] font-bold flex items-start gap-1.5 ${
+                    slotFeedback.hero.type === "error"
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-emerald-600 dark:text-emerald-400"
+                  }`}
+                >
+                  {slotFeedback.hero.type === "error" ? (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  )}
+                  <span>{slotFeedback.hero.text}</span>
+                </p>
+              )}
             </div>
           </div>
 

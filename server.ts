@@ -4659,19 +4659,31 @@ async function uploadFileToFirebaseStorageServer(
   const encodedName = encodeURIComponent(`uploads/${deterministicFilename}`);
   const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?name=${encodedName}&uploadType=media`;
 
-  try {
+  const tryRestUpload = async (authToken: string) => {
     const headers: Record<string, string> = {
       "Content-Type": mimeType
     };
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
+    if (authToken) {
+      headers["Authorization"] = `Bearer ${authToken}`;
     }
-
-    const uploadRes = await fetch(uploadUrl, {
+    return fetch(uploadUrl, {
       method: "POST",
       headers,
       body: new Uint8Array(buffer)
     });
+  };
+
+  try {
+    let uploadRes = await tryRestUpload(token);
+
+    // If metadata service-account token is rejected (401/403) and caller supplied a user Firebase ID token,
+    // mark metadata denied and retry once with the user's token (passes storage.rules /uploads/*).
+    if (!uploadRes.ok && saToken && (uploadRes.status === 401 || uploadRes.status === 403)) {
+      markMetadataRestPermissionDenied(uploadRes.status);
+      if (userToken && userToken !== saToken) {
+        uploadRes = await tryRestUpload(userToken);
+      }
+    }
 
     if (uploadRes.ok) {
       const data: any = await uploadRes.json();
@@ -4680,8 +4692,6 @@ async function uploadFileToFirebaseStorageServer(
       setMediaHashMapping(sha256, publicUrl);
       console.log(`[Server Cloud Storage OK] Uploaded deduplicated URL: ${publicUrl}`);
       return publicUrl;
-    } else if (saToken && (uploadRes.status === 401 || uploadRes.status === 403)) {
-      markMetadataRestPermissionDenied(uploadRes.status);
     } else {
       const errText = await uploadRes.text().catch(() => "");
       console.warn(`[Server Cloud Storage REST Notice] Status ${uploadRes.status}: ${extractConciseApiError(errText, uploadRes.status)}`);
@@ -4694,10 +4704,16 @@ async function uploadFileToFirebaseStorageServer(
 
 const ALLOWED_MEDIA_MIME_TYPES = new Set([
   "image/png",
+  "image/x-png",
   "image/jpeg",
   "image/jpg",
+  "image/pjpeg",
   "image/gif",
   "image/webp",
+  "image/avif",
+  "image/bmp",
+  "image/heic",
+  "image/heif",
   "video/mp4",
   "video/webm"
 ]);
@@ -4753,10 +4769,14 @@ app.post("/api/media/upload", async (req: any, res: any) => {
 
     let ext = "png";
     if (detectedMime.includes("gif")) ext = "gif";
-    else if (detectedMime.includes("jpeg") || detectedMime.includes("jpg")) ext = "jpg";
+    else if (detectedMime.includes("jpeg") || detectedMime.includes("jpg") || detectedMime.includes("pjpeg")) ext = "jpg";
     else if (detectedMime.includes("mp4")) ext = "mp4";
     else if (detectedMime.includes("webm")) ext = "webm";
     else if (detectedMime.includes("webp")) ext = "webp";
+    else if (detectedMime.includes("avif")) ext = "avif";
+    else if (detectedMime.includes("bmp")) ext = "bmp";
+    else if (detectedMime.includes("heic")) ext = "heic";
+    else if (detectedMime.includes("heif")) ext = "heif";
 
     const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
     const cloudUrl = await uploadFileToFirebaseStorageServer(buffer, detectedMime, fullFilename, reqToken, sha256);
