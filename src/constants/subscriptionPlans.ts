@@ -8,11 +8,11 @@ export const BASE_MONTHLY_PRICE_NGN = 9999;
 
 export const SUBSCRIPTION_DISCOUNT_PCT: Record<SubscriptionDurationMonths, number> = {
   1: 0,
-  2: 5,
+  2: 0,
   3: 0,
   4: 0,
   5: 0,
-  6: 0,
+  6: 5,
   12: 10
 };
 
@@ -24,11 +24,11 @@ export function buildPricingFromMonthlyRate(monthlyRateNGN: number = BASE_MONTHL
   const safeMonthly = Math.max(500, roundToKobo(monthlyRateNGN));
   return {
     1: roundToKobo(safeMonthly * 1),
-    2: roundToKobo(safeMonthly * 2 * (1 - SUBSCRIPTION_DISCOUNT_PCT[2] / 100)),
+    2: roundToKobo(safeMonthly * 2),
     3: roundToKobo(safeMonthly * 3),
     4: roundToKobo(safeMonthly * 4),
     5: roundToKobo(safeMonthly * 5),
-    6: roundToKobo(safeMonthly * 6),
+    6: roundToKobo(safeMonthly * 6 * (1 - SUBSCRIPTION_DISCOUNT_PCT[6] / 100)),
     12: roundToKobo(safeMonthly * 12 * (1 - SUBSCRIPTION_DISCOUNT_PCT[12] / 100))
   };
 }

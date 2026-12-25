@@ -207,7 +207,9 @@ const MyProgramsSection = React.memo(function MyProgramsSection({
   isPrem: boolean;
   setView: (v: string) => void;
 }) {
-  const visible = isPrem ? programs.slice(0, 2) : [];
+  const visible = isPrem
+    ? programs.slice(0, 2)
+    : programs.filter((p) => String(p.programId || "").startsWith("free_")).slice(0, 2);
 
   return (
     <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 space-y-3">
@@ -218,10 +220,10 @@ const MyProgramsSection = React.memo(function MyProgramsSection({
         </div>
         <button
           type="button"
-          onClick={() => setView("challenges")}
+          onClick={() => setView("training-hub")}
           className="text-xs font-bold text-[#D50000] dark:text-[#E53935] hover:text-[#B71C1C] dark:hover:text-[#ff605d] flex items-center gap-0.5 shrink-0 cursor-pointer"
         >
-          <span>See all</span>
+          <span>Training Hub</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -230,15 +232,15 @@ const MyProgramsSection = React.memo(function MyProgramsSection({
         <div className="rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.03] border border-dashed border-[var(--border)] dark:border-white/10 p-3.5 flex items-center justify-between gap-3">
           <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-snug">
             {isPrem
-              ? "You haven't joined a program yet."
-              : "Start with the Free Workout or unlock full programs."}
+              ? "Explore your personalized Training Hub to pick a program."
+              : "See your personalized recommendation, start Free Workout, or explore Premium plans."}
           </p>
           <button
             type="button"
-            onClick={() => setView(isPrem ? "challenges" : "free-workout")}
+            onClick={() => setView("training-hub")}
             className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-neutral-200/70 dark:hover:bg-white/[0.14] border border-[var(--border)] dark:border-white/15 text-xs font-bold text-[var(--text)] dark:text-white cursor-pointer"
           >
-            {isPrem ? "Browse" : "Start Free"}
+            Training Hub
           </button>
         </div>
       ) : (
@@ -384,17 +386,22 @@ function HomeView({ setView }: HomeViewProps) {
 
   if (user) {
     const isPrem = hasPaidAccess(user);
-    const todayTargetTitle = !isPrem
-      ? "Bodyweight Fundamentals · Day 1"
-      : primaryActiveProgram
-      ? primaryActiveProgram.lastStoppedWorkoutName || `Day ${primaryActiveProgram.currentDay || 1}`
-      : "Today's Scheduled Training";
-    const todayProgramLabel = !isPrem
-      ? "Free Foundation Workout"
-      : primaryActiveProgram
-      ? primaryActiveProgram.programTitle
-      : "My Daily Plan";
-    const continueView = !isPrem ? "free-workout" : (primaryActiveProgram?.viewName || "daily-plan");
+    const activeForTier = isPrem
+      ? primaryActiveProgram
+      : activeJoinedPrograms.find((p) => String(p.programId || "").startsWith("free_")) || null;
+    const todayTargetTitle = activeForTier
+      ? activeForTier.lastStoppedWorkoutName || `Day ${activeForTier.currentDay || 1}`
+      : !isPrem
+        ? "Bodyweight Fundamentals · Day 1"
+        : "Today's Scheduled Training";
+    const todayProgramLabel = activeForTier
+      ? activeForTier.programTitle
+      : !isPrem
+        ? "Free Foundation Workout"
+        : "My Daily Plan";
+    const continueView = !isPrem
+      ? (activeForTier?.viewName || "free-workout")
+      : (activeForTier?.viewName || "training-hub");
 
     return (
       <div
@@ -437,7 +444,7 @@ function HomeView({ setView }: HomeViewProps) {
         <TodaysWorkoutCard
           todayProgramLabel={todayProgramLabel}
           todayTargetTitle={todayTargetTitle}
-          primaryActiveProgram={isPrem ? primaryActiveProgram : null}
+          primaryActiveProgram={activeForTier}
           isPrem={isPrem}
           onContinue={() => {
             try {
@@ -542,10 +549,7 @@ function HomeView({ setView }: HomeViewProps) {
         <button
           id="get-started-cta-btn"
           type="button"
-          onClick={() => {
-            setAuthSheetMode("signin");
-            setIsAuthSheetOpen(true);
-          }}
+          onClick={() => setView("start")}
           className="w-full max-w-[320px] min-h-[52px] py-3 px-6 rounded-full afh-btn-red-glow flex items-center justify-center gap-3 text-base sm:text-lg font-black italic uppercase tracking-wider text-white cursor-pointer active:scale-[0.98] transition-transform"
         >
           <span>GET STARTED</span>

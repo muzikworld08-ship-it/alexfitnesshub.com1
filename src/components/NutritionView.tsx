@@ -18,6 +18,7 @@ import {
   Home,
   Image as ImageIcon,
   Leaf,
+  Lock,
   Menu,
   MessageCircle,
   Pencil,
@@ -67,6 +68,10 @@ import RecipesPanel from "./nutrition/RecipesPanel";
 import MacrosEducationPanel from "./nutrition/MacrosEducationPanel";
 import BarcodeScannerModal from "./nutrition/BarcodeScannerModal";
 import VoiceMealLogger from "./nutrition/VoiceMealLogger";
+import EditableEstimatedIngredients, {
+  sumMealIngredients,
+  type EditableMealIngredient,
+} from "./nutrition/EditableEstimatedIngredients";
 import { Barcode } from "lucide-react";
 import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
 import {
@@ -84,6 +89,7 @@ import {
   type MealSlot,
   type NutritionEntry
 } from "../services/nutritionService";
+import { buildAiCoachUserContext } from "../utils/aiCoachContextBuilder";
 
 interface SeedMeal {
   name: string;
@@ -143,6 +149,9 @@ function resolveNutritionTabFromPath(pathname: string, paid: boolean): Nutrition
   if (normalized === "/nutrition/weight") return "weight";
   if (normalized === "/nutrition/daily-meals" || normalized === "/nutrition/meals") return "meals";
   if (normalized === "/nutrition/macros") return "macros";
+  if (normalized === "/nutrition/guide") return "guide";
+  if (normalized === "/nutrition/sugar") return "sugar";
+  if (normalized === "/nutrition/coach") return "coach";
   if (normalized === "/nutrition/home") return "home";
   return paid ? "home" : "guide";
 }
@@ -163,6 +172,12 @@ function getNutritionRouteForTab(tab: NutritionSubTab): string {
       return "/nutrition/daily-meals";
     case "macros":
       return "/nutrition/macros";
+    case "guide":
+      return "/nutrition/guide";
+    case "sugar":
+      return "/nutrition/sugar";
+    case "coach":
+      return "/nutrition/coach";
     default:
       return "/nutrition/home";
   }
@@ -244,7 +259,17 @@ function SemicircleGauge({
 }
 
 export default function NutritionView({ setView: propSetView }: { setView?: (view: string) => void } = {}) {
-  const { user, setView: ctxSetView, updateProfileDetails, addWeightLogAction } = useApp();
+  const {
+    user,
+    setView: ctxSetView,
+    updateProfileDetails,
+    addWeightLogAction,
+    activityLogs,
+    weightLogs,
+    vitalsLogs,
+    programProgress,
+    activeProgramId
+  } = useApp();
   const setView = propSetView || ctxSetView;
   const uid = user?.uid || auth?.currentUser?.uid || "guest";
   const todayKey = getLocalDateKey();
@@ -1405,7 +1430,21 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       if (!response.ok || !data?.success || !data?.result) {
         throw new Error(data?.error || `Server returned status ${response.status}`);
       }
-      setAnalyzerResult(data.result);
+      const rawResult = data.result;
+      const normalizedIngredients: EditableMealIngredient[] =
+        Array.isArray(rawResult.ingredients) && rawResult.ingredients.length > 0
+          ? rawResult.ingredients
+          : [
+              {
+                name: String(rawResult.foodName || "Meal"),
+                portion: String(rawResult.serving || "1 serving"),
+                calories: Number(rawResult.calories) || 0,
+                proteinG: Number(rawResult.protein) || 0,
+                carbsG: Number(rawResult.carbs) || 0,
+                fatG: Number(rawResult.fat) || 0,
+              },
+            ];
+      setAnalyzerResult({ ...rawResult, ingredients: normalizedIngredients });
     } catch (err: any) {
       setAnalyzerError(err?.message || "Food Analysis failed.");
     } finally {
@@ -1478,7 +1517,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
         onMaybeLater={() => triggerAppBack()}
         secondaryAction={{
           label: "Open Free Nutrition Guide",
-          onClick: () => setSubTab("guide")
+          onClick: () => navigateNutritionTab("guide")
         }}
       />
     );
@@ -1995,6 +2034,44 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
               </div>
             </div>
 
+            {/* AI COACH Entry in Nutrition Hub */}
+            <button
+              type="button"
+              data-testid="nutrition-hub-ai-coach-card"
+              onClick={() => {
+                if (!isPaidMember) {
+                  redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView);
+                  return;
+                }
+                navigateNutritionTab("coach");
+              }}
+              className="w-full rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] p-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer shadow-sm"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 flex items-center justify-center shrink-0">
+                  {isPaidMember ? (
+                    <Sparkles className="w-5 h-5 text-[var(--primary)]" />
+                  ) : (
+                    <Lock className="w-5 h-5 text-[var(--fg-muted)]" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-black uppercase tracking-tight text-[var(--fg)]">
+                      AI COACH
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--line)] text-[10px] font-black uppercase tracking-wider text-[var(--fg-muted)]">
+                      {isPaidMember ? "Synced with Meals" : "Premium"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-[var(--fg-muted)] truncate">
+                    Your personal training &amp; nutrition assistant — log meals, adjust macros &amp; workouts
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+            </button>
+
             {/* Active Burn & Weight Check-In Strip */}
             {(dayTotals.exercises.length > 0 || dayTotals.latestWeight) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2366,22 +2443,46 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                     </div>
                     {analyzerError && <p className="text-xs text-rose-500">{analyzerError}</p>}
                     {analyzerResult && (
-                      <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-2 text-xs">
-                        <div className="flex justify-between font-bold text-[var(--fg)]">
+                      <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-2.5 text-xs">
+                        <div className="flex justify-between items-center gap-2 font-bold text-[var(--fg)]">
                           <span>{analyzerResult.foodName}</span>
-                          <span className="text-[var(--accent-green)]">{analyzerResult.calories} kcal</span>
+                          <span className="text-[var(--accent-green)] tabular-nums">{analyzerResult.calories} kcal</span>
                         </div>
-                        <div className="text-[var(--fg-muted)]">
-                          P: {analyzerResult.protein}g • C: {analyzerResult.carbs}g • F: {analyzerResult.fat}g
+                        <div className="text-[var(--fg-muted)] tabular-nums">
+                          P: {analyzerResult.protein}g • C: {analyzerResult.carbs}g • F: {analyzerResult.fat}g{" "}
+                          <span className="text-[10px] font-black uppercase text-[var(--warning)] ml-1">Estimated</span>
                         </div>
+                        <EditableEstimatedIngredients
+                          items={Array.isArray(analyzerResult.ingredients) ? analyzerResult.ingredients : []}
+                          onChange={(nextItems: EditableMealIngredient[]) => {
+                            const totals = sumMealIngredients(nextItems);
+                            setAnalyzerResult((prev: any) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    ingredients: nextItems,
+                                    calories: totals.calories,
+                                    protein: totals.proteinG,
+                                    carbs: totals.carbsG,
+                                    fat: totals.fatG,
+                                  }
+                                : prev
+                            );
+                          }}
+                        />
                         <button
                           type="button"
                           onClick={async () => {
+                            const cleanIngs = (Array.isArray(analyzerResult.ingredients) ? analyzerResult.ingredients : [])
+                              .filter((i: EditableMealIngredient) => i.name.trim())
+                              .map((i: EditableMealIngredient) => `${i.name.trim()} (${i.portion.trim() || "1 serving"})`)
+                              .slice(0, 12);
                             await saveNutritionEntry(uid, {
                               type: "food",
                               date: selectedDate,
                               mealSlot: "Snack",
                               mealName: analyzerResult.foodName || "Analyzed Meal",
+                              ...(cleanIngs.length ? { ingredients: cleanIngs } : {}),
                               calories: Number(analyzerResult.calories) || 0,
                               proteinG: Number(analyzerResult.protein) || 0,
                               carbsG: Number(analyzerResult.carbs) || 0,
@@ -2878,6 +2979,36 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
             <AiCoachChatPanel
               uid={uid}
               user={user}
+              coachContext={buildAiCoachUserContext({
+                user,
+                activeProgramId,
+                programProgress,
+                activityLogs,
+                weightLogs,
+                vitalsLogs,
+                nutritionEntries: rangeEntries
+              })}
+              nutritionEntries={rangeEntries}
+              onLogMeal={async (meal) => {
+                const saved = await saveNutritionEntry(uid, {
+                  type: "food",
+                  date: selectedDate,
+                  mealSlot: (meal.mealSlot as MealSlot) || "Lunch",
+                  mealName: meal.dishName,
+                  calories: Math.max(0, Math.round(meal.calories || 0)),
+                  proteinG: Math.max(0, Math.round(meal.proteinG || 0)),
+                  carbsG: Math.max(0, Math.round(meal.carbsG || 0)),
+                  fatG: Math.max(0, Math.round(meal.fatG || 0)),
+                  notes: "Logged via AI Coach"
+                });
+                setRangeEntries((prev) => [saved.entry, ...prev]);
+                showToast(`Logged "${saved.entry.mealName}" (${saved.entry.calories} kcal)`);
+              }}
+              onAddWater={async () => {
+                await handleAdjustWater(1);
+              }}
+              onOpenSettings={() => setView("settings")}
+              onOpenWorkout={(viewName) => setView(viewName || "challenges")}
               onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
             />
           </SectionErrorBoundary>

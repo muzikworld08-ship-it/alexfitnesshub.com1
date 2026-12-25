@@ -42,6 +42,8 @@ import {
   REQUEST_BACK_EVENT,
 } from "./utils/backNavigation";
 import { mountContrastCheckerIfRequested } from "./utils/contrastChecker";
+import { getPrimaryTabIndex, useNavPreview } from "./utils/navPreview";
+import { useTabSwipeNavigation } from "./hooks/useTabSwipeNavigation";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
 const DailyNotificationController = lazyWithRetry(() => import("./components/DailyNotificationController"), "DailyNotificationController");
@@ -67,6 +69,7 @@ const AdminWorkoutEditor = lazyWithRetry(() => import("./components/admin/AdminW
 const CoachView = lazyWithRetry(() => import("./components/CoachView"), "CoachView");
 const AdminDashboard = lazyWithRetry(() => import("./components/AdminDashboard"), "AdminDashboard");
 const OnboardingWizard = lazyWithRetry(() => import("./components/OnboardingWizard"), "OnboardingWizard");
+const OnboardingFlow = lazyWithRetry(() => import("./components/onboarding/OnboardingFlow"), "OnboardingFlow");
 const AuthModal = lazyWithRetry(() => import("./components/AuthModal"), "AuthModal");
 const AuthView = lazyWithRetry(() => import("./components/AuthView"), "AuthView");
 const NutritionView = lazyWithRetry(() => import("./components/NutritionView"), "NutritionView");
@@ -136,6 +139,7 @@ function FitnessAppContent() {
     lastAddedItem
   } = useStore();
   const shouldReduceMotion = useReducedMotion();
+  const isNewNavEnabled = useNavPreview();
   const [navDirection, setNavDirection] = useState<1 | -1>(1);
   const [showBackExitToast, setShowBackExitToast] = useState(false);
   const [hasOpenedCart, setHasOpenedCart] = useState(false);
@@ -172,7 +176,7 @@ function FitnessAppContent() {
         </div>
       );
     }
-    if (["community", "challenges"].includes(view)) {
+    if (["community", "challenges", "training-hub"].includes(view)) {
       return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-6 mt-4">
           <div className="space-y-2 pb-4">
@@ -195,6 +199,7 @@ function FitnessAppContent() {
     () =>
       new Set([
         "challenges",
+        "training-hub",
         "immortal-90",
         "immortal_90",
         "90-day-immortal",
@@ -287,7 +292,7 @@ function FitnessAppContent() {
       if (currentUid) {
         setIsAuthOpen(false);
         const isAuthEntryView = currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth" || !currentView;
-        if (needsOnboarding && currentView !== "onboarding") {
+        if (needsOnboarding && currentView !== "onboarding" && currentView !== "start") {
           setView("onboarding");
         } else if (isAuthEntryView) {
           setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
@@ -303,7 +308,7 @@ function FitnessAppContent() {
     if (currentUid && !previousUid) {
       setIsAuthOpen(false);
       const isEntryOrAuthView = currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth" || !currentView;
-      if (needsOnboarding) {
+      if (needsOnboarding && currentView !== "start") {
         setView("onboarding");
       } else if (isEntryOrAuthView) {
         const nextView = resolveAndConsumeAttemptedView(user, "progress-tracker");
@@ -321,7 +326,7 @@ function FitnessAppContent() {
     if (loading || (user && !profileLoaded)) return;
     const needsOnboarding = doesUserNeedOnboarding(user, profileLoaded);
 
-    if (needsOnboarding && currentView !== "onboarding") {
+    if (needsOnboarding && currentView !== "onboarding" && currentView !== "start") {
       setView("onboarding");
       return;
     }
@@ -743,9 +748,30 @@ function FitnessAppContent() {
       return;
     }
 
+    const fromTabIdx = getPrimaryTabIndex(currentView);
+    const toTabIdx = getPrimaryTabIndex(decision.targetView);
+    if (fromTabIdx !== -1 && toTabIdx !== -1 && fromTabIdx !== toTabIdx) {
+      setNavDirection(toTabIdx > fromTabIdx ? 1 : -1);
+    }
+
     setView(decision.targetView);
     safeScrollToTop();
-  }, [user, setView]);
+  }, [user, currentView, setView]);
+
+  const handleSwipeTab = React.useCallback(
+    (targetTabView: string, dir: 1 | -1) => {
+      setNavDirection(dir);
+      handleSetView(targetTabView);
+    },
+    [handleSetView]
+  );
+
+  const mainSwipeRef = useTabSwipeNavigation({
+    enabled: isNewNavEnabled,
+    isAuthenticated: Boolean(user),
+    currentView,
+    onNavigateTab: handleSwipeTab
+  });
 
 
 
@@ -889,9 +915,11 @@ function FitnessAppContent() {
   const isAuthFullView = ["login", "signin", "signup", "register", "auth"].includes(currentView);
   const isGuestWelcomeView = !user && currentView === "home";
   const usesModuleShell = isModuleShellView(currentView);
+  const isStartFlowView = currentView === "start";
   const hideBottomClearance =
     currentView === "admin" ||
     currentView === "onboarding" ||
+    isStartFlowView ||
     isAuthFullView ||
     isGuestWelcomeView ||
     usesModuleShell;
@@ -922,8 +950,8 @@ function FitnessAppContent() {
         </div>
       )}
       
-      {/* Dynamic Header Navbar navigation (omitted on admin, full-screen auth views, Get Started screen, and ModuleShell views) */}
-      {currentView !== "admin" && !isAuthFullView && !isGuestWelcomeView && !usesModuleShell && (
+      {/* Dynamic Header Navbar navigation (omitted on admin, full-screen auth views, Get Started screen, /start onboarding, and ModuleShell views) */}
+      {currentView !== "admin" && !isAuthFullView && !isGuestWelcomeView && !usesModuleShell && !isStartFlowView && (
         <Navbar 
           currentView={currentView} 
           setView={handleSetView} 
@@ -934,10 +962,11 @@ function FitnessAppContent() {
 
       {/* Main Switchboard Route Mounting with directional slide transition (~250ms, reduced-motion safe) */}
       <main
+        ref={mainSwipeRef}
         className="min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-clip relative"
         style={{
           paddingTop:
-            currentView === "admin" || isAuthFullView || isGuestWelcomeView || usesModuleShell
+            currentView === "admin" || isAuthFullView || isGuestWelcomeView || usesModuleShell || isStartFlowView
               ? "0px"
               : "calc(var(--afh-header-h, 3.75rem) + var(--safe-top, env(safe-area-inset-top, 0px)))",
           paddingBottom: hideBottomClearance
@@ -951,6 +980,7 @@ function FitnessAppContent() {
             view={currentView}
             direction={navDirection}
             reducedMotion={Boolean(shouldReduceMotion)}
+            slideTabs={isNewNavEnabled}
           >
             <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Something went wrong">
               <React.Suspense fallback={renderSkeletonForView(currentView)}>
@@ -962,6 +992,13 @@ function FitnessAppContent() {
               )}
               {currentView === "onboarding" && (
                 <OnboardingWizard />
+              )}
+              {currentView === "start" && (
+                <OnboardingFlow
+                  onExitToHome={() => handleSetView("home")}
+                  onLoginClick={() => handleSetView("login")}
+                  onFinishOnboarding={(dest) => handleSetView(dest)}
+                />
               )}
               {currentView === "payment-success" && (
                 <PaymentSuccessView />
@@ -1005,7 +1042,7 @@ function FitnessAppContent() {
               {currentView === "women-confidence" && (
                 <WomenConfidenceProgram />
               )}
-              {currentView === "challenges" && (
+              {["challenges", "training-hub"].includes(currentView) && (
                 <WorkoutsModuleView setView={handleSetView} />
               )}
               {currentView === "custom-program" && (
@@ -1180,13 +1217,17 @@ function FitnessAppContent() {
       {/* Persistent Floating Workout Rest Timer Overlay (Isolated so timer ticks don't re-render root app) */}
       <WorkoutTimerFloatingMount currentView={currentView} />
 
-      {/* Mobile-Only Floating Bottom Dock & Quick-Action Sheet */}
-      <React.Suspense fallback={null}>
-        <MobileBottomNav currentView={currentView} setView={handleSetView} />
-      </React.Suspense>
+      {/* Mobile-Only Floating Bottom Dock & Quick-Action Sheet (completely excluded during onboarding) */}
+      {!isStartFlowView && currentView !== "onboarding" && (
+        <React.Suspense fallback={null}>
+          <MobileBottomNav currentView={currentView} setView={handleSetView} />
+        </React.Suspense>
+      )}
 
-      {/* Floating chat edge tab hidden on challenge/program screens where AI Coach card is built-in */}
-      {![
+      {/* Floating chat edge tab hidden during onboarding and challenge/program screens where AI Coach card is built-in */}
+      {!isStartFlowView &&
+        currentView !== "onboarding" &&
+        ![
         "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90",
         "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture",
         "home-workout-challenge", "180-day-challenge", "home-challenge",

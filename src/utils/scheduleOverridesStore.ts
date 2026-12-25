@@ -1,4 +1,5 @@
 import { sanitizeFormInstructions } from "./formInstructions";
+import { getFirestoreDiagnostics, type FirestoreSyncState } from "../lib/firestoreDiagnostics";
 // The canonical localStorage key for schedule overrides cache.
 // Per project requirement, this string must ONLY exist in this store file.
 const STORAGE_KEY = "fit_program_schedule_overrides";
@@ -10,6 +11,11 @@ export interface ScheduleSyncStatus {
   source: ScheduleSource;
   updatedAt: string | null;
   degraded: boolean;
+  state: FirestoreSyncState;
+  errorCode: string | null;
+  errorCollection: string | null;
+  errorMessage: string | null;
+  errorAt: string | null;
 }
 
 type Subscriber = (overrides: Record<string, any>) => void;
@@ -333,14 +339,19 @@ export function subscribeScheduleOverrides(cb: Subscriber): () => void {
 export const subscribe = subscribeScheduleOverrides;
 
 /**
- * Returns current sync status: source ("remote" | "cache" | "bundled"), updatedAt, degraded.
+ * Returns real current sync status backed by firestoreDiagnostics (auto-resets on successful sync).
  */
 export function getSyncStatus(): ScheduleSyncStatus {
-  const degraded = typeof window !== "undefined" ? Boolean((window as any).__AFH_SYNC_DEGRADED__) : false;
+  const diag = getFirestoreDiagnostics();
   return {
     source: currentSource,
     updatedAt: lastUpdatedAt,
-    degraded
+    degraded: diag.state !== "healthy",
+    state: diag.state,
+    errorCode: diag.errorCode,
+    errorCollection: diag.errorCollection,
+    errorMessage: diag.errorMessage,
+    errorAt: diag.errorAt,
   };
 }
 

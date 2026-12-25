@@ -6,6 +6,7 @@ export interface AppScreenProps {
   view: string;
   direction: number;
   reducedMotion?: boolean;
+  slideTabs?: boolean;
   children: React.ReactNode;
 }
 
@@ -13,6 +14,7 @@ export const AppScreen: React.FC<AppScreenProps> = ({
   view,
   direction,
   reducedMotion = false,
+  slideTabs = false,
   children
 }) => {
   const meta = getViewMeta(view);
@@ -26,11 +28,17 @@ export const AppScreen: React.FC<AppScreenProps> = ({
           exit: { opacity: 0 }
         }
       : kind === "tab"
-        ? {
-            enter: { opacity: 0 },
-            center: { opacity: 1 },
-            exit: { opacity: 0 }
-          }
+        ? slideTabs
+          ? {
+              enter: (dir: number) => ({ x: dir >= 0 ? "18%" : "-18%", opacity: 0.35 }),
+              center: { x: 0, opacity: 1 },
+              exit: (dir: number) => ({ x: dir >= 0 ? "-10%" : "10%", opacity: 0 })
+            }
+          : {
+              enter: { opacity: 0 },
+              center: { opacity: 1 },
+              exit: { opacity: 0 }
+            }
         : kind === "sheet"
           ? {
               enter: { y: "100%", opacity: 0.6 },
@@ -43,7 +51,7 @@ export const AppScreen: React.FC<AppScreenProps> = ({
               exit: (dir: number) => ({ x: dir >= 0 ? "-32%" : "100%", opacity: 0 })
             };
 
-  const duration = reducedMotion ? 0.01 : kind === "tab" ? 0.15 : 0.25;
+  const duration = reducedMotion ? 0.01 : kind === "tab" ? (slideTabs ? 0.22 : 0.15) : 0.25;
 
   return (
     <motion.div

@@ -62,6 +62,14 @@ const coachDailyUsageMemory = new Map<string, number>();
 const PREMIUM_CACHE_TTL_MS = 60_000;
 const premiumProfileCache = new Map<string, { expiresAt: number; isPaid: boolean; profile: any }>();
 
+export function invalidateNutritionPremiumCache(uid?: string): void {
+  if (uid && uid.trim()) {
+    premiumProfileCache.delete(uid.trim());
+    return;
+  }
+  premiumProfileCache.clear();
+}
+
 const MAX_IMAGE_BYTES = 400 * 1024;
 const MAX_NOTES_LENGTH = 400;
 
@@ -90,17 +98,26 @@ export function hasPremiumSubscriptionProfile(
   if (!profile || typeof profile !== "object") return false;
   if (profile.role === "admin") return true;
 
+  const status = String(profile.subscriptionStatus || "").toLowerCase().trim();
+  const sub = String(profile.subscription || "").toLowerCase().trim();
+  const tier = String(profile.membershipTier ?? profile.subscriptionTier ?? "").toLowerCase().trim();
+  const paymentStatus = String(profile.paymentStatus ?? "").toLowerCase().trim();
+
   const isPremiumStatus =
-    profile.subscriptionStatus === "premium" ||
-    profile.subscriptionStatus === "active" ||
-    profile.subscription === "premium" ||
-    profile.subscription === "active" ||
+    status === "premium" ||
+    status === "active" ||
+    status === "elite" ||
+    status === "vip" ||
+    sub === "premium" ||
+    sub === "active" ||
+    sub === "elite" ||
+    sub === "vip" ||
+    tier === "elite" ||
+    tier === "vip" ||
+    tier === "premium" ||
     profile.isPremium === true ||
     profile.premiumAccess === true ||
-    profile.isFreeTrial === true ||
-    profile.freeTrialStatus === "active" ||
-    profile.subscriptionTier === "trial" ||
-    profile.paymentStatus === "paid";
+    paymentStatus === "paid";
 
   if (!isPremiumStatus) return false;
   if (profile.subscriptionExpiry) {
@@ -898,21 +915,31 @@ ${extraExclusionWarning}`,
       const isMinor = Number.isFinite(ageNum) && ageNum > 0 && ageNum < 18;
       const targets = mergedProfile.nutritionProfile || {};
 
+      const coachContextSummary =
+        typeof req.body?.coachContextSummary === "string"
+          ? req.body.coachContextSummary.trim().slice(0, 2400)
+          : "";
+
       const historyList = Array.isArray(req.body?.history)
         ? req.body.history
-            .slice(-6)
-            .map((h: any) => `${h?.role === "user" ? "User" : "Coach"}: ${String(h?.message || h?.content || "").slice(0, 350)}`)
+            .slice(-8)
+            .map((h: any) => `${h?.role === "user" ? "User" : "Coach"}: ${String(h?.message || h?.content || "").slice(0, 400)}`)
             .join("\n")
         : "";
 
-      const systemInstruction = `You are the 24/7 AI Nutrition & Fitness Coach in AlexFitnessHub.
-Give crisp, practical advice grounded in exercise science and whole foods.
-CRITICAL SAFETY RULES:
+      const systemInstruction = `You are Coach Aura, the 24/7 AI Fitness & Nutrition Coach inside AlexFitnessHub.
+Give crisp, actionable, science-backed guidance tailored to the user's real profile, active program, onboarding answers, workout history, progress records, and nutrition data.
+CRITICAL RULES:
 1. NEVER recommend foods listed under allergies (${mergedProfile.foodAllergies || "None"}) or dislikes (${mergedProfile.foodDislikes || "None"}).
-2. Respect budget (${mergedProfile.foodBudget || "affordable"}), country (${mergedProfile.country || mergedProfile.countryRegion || "Nigeria"}), currency (${mergedProfile.currency || "NGN"}), training (${mergedProfile.trainingLocation || "Home"}, ${mergedProfile.availableEquipment || "Bodyweight"}).
-${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. Focus on nourishing whole foods, hydration, joyful movement, and healthy strength." : "3. Keep guidance realistic and sustainable."}
-4. Do NOT diagnose or treat medical conditions; note briefly when relevant that guidance is educational.
-5. Default length: 150 words or fewer using short bullets. Only expand if the user asks for more detail.`;
+2. Respect budget (${mergedProfile.foodBudget || "affordable"}), country (${mergedProfile.country || mergedProfile.countryRegion || "Nigeria"}), currency (${mergedProfile.currency || "NGN"}), training location (${mergedProfile.trainingLocation || "Home"}), and equipment (${mergedProfile.availableEquipment || (Array.isArray(mergedProfile.equipment) ? mergedProfile.equipment.join(", ") : "Bodyweight")}).
+${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. Focus on nourishing whole foods, hydration, joyful movement, and healthy strength." : "3. Keep guidance realistic, sustainable, and grounded strictly in facts provided in the user's context. Never invent or fabricate progress numbers, workouts, or calories that are not in their data."}
+4. Do NOT diagnose or treat medical conditions; advise seeing a healthcare professional for pain or injury concerns.
+5. INTERACTIVE CARDS:
+- When proposing a specific exercise substitution/tweak, you may append ONE compact block at the end:
+[WORKOUT_TWEAK]{"title":"Workout Tweak","badge":"Joint-Friendly","replaceExercise":"...","withExercise":"...","prescription":"3 sets x 10 reps • 90s rest","cue":"Short form cue"}[/WORKOUT_TWEAK]
+- When proposing a specific concrete meal/snack with macros, you may append ONE compact block at the end (strictly safe for allergies/dislikes):
+[MEAL_CARD]{"dishName":"...","subtitle":"Brief note","calories":520,"proteinG":40,"carbsG":50,"fatG":15,"mealSlot":"Lunch"}[/MEAL_CARD]
+6. Default text length: under 170 words in clean markdown bullets unless user asks for detailed breakdown.`;
 
       const profileSummary = [
         mergedProfile.displayName ? `Name: ${mergedProfile.displayName}` : "",
@@ -923,6 +950,10 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
           ? `Targets: ${targets.calorieTarget}kcal (${targets.proteinTargetG}P/${targets.carbsTargetG}C/${targets.fatTargetG}F)`
           : "",
         mergedProfile.fitnessGoals ? `Goal: ${mergedProfile.fitnessGoals}` : "",
+        mergedProfile.workoutExperience || mergedProfile.fitnessLevel
+          ? `Experience: ${mergedProfile.fitnessLevel || mergedProfile.workoutExperience}`
+          : "",
+        mergedProfile.activeProgramId ? `ActiveProgram: ${mergedProfile.activeProgramId}` : "",
         mergedProfile.country ? `Loc: ${mergedProfile.country} (${mergedProfile.currency || "NGN"})` : "",
         mergedProfile.foodBudget ? `Budget: ${mergedProfile.foodBudget}` : "",
         mergedProfile.foodAllergies ? `Allergies: ${mergedProfile.foodAllergies}` : "",
@@ -932,8 +963,8 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
         .filter(Boolean)
         .join(" | ");
 
-      const promptInput = `${profileSummary ? `[PROFILE] ${profileSummary}\n` : ""}${
-        historyList ? `[CHAT]\n${historyList}\n` : ""
+      const promptInput = `${coachContextSummary ? `[AUTHENTICATED USER DATA & LIVE LOGS]\n${coachContextSummary}\n\n` : profileSummary ? `[PROFILE] ${profileSummary}\n\n` : ""}${
+        historyList ? `[RECENT CHAT]\n${historyList}\n\n` : ""
       }[USER] ${userMessage}`;
 
       const nextCount = usedToday + 1;
@@ -973,28 +1004,42 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
           clientClosed = true;
         });
 
-        // Fire-and-forget usage save once stream starts
         persistUsageFireAndForget();
 
         let fullText = "";
         let firstTokenMs: number | null = null;
-        const stream = await ai.models.generateContentStream({
-          model: "gemini-3.8-flash",
-          contents: promptInput,
-          config: {
-            systemInstruction,
-            maxOutputTokens: 400,
-            thinkingConfig: { thinkingBudget: 0 }
+        const stream = await ai.interactions.create({
+          model: "gemini-helium",
+          system_instruction: systemInstruction,
+          input: promptInput,
+          store: false,
+          stream: true,
+          generation_config: {
+            max_output_tokens: 600,
+            temperature: 0.65
           }
         });
 
-        for await (const chunk of stream) {
+        for await (const event of stream) {
           if (clientClosed) break;
-          const delta = typeof chunk?.text === "string" ? chunk.text : "";
-          if (delta) {
-            if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
-            fullText += delta;
-            res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+          if (event.event_type === "step.delta" && event.delta?.type === "text") {
+            const delta = typeof event.delta.text === "string" ? event.delta.text : "";
+            if (delta) {
+              if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
+              fullText += delta;
+              res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+            }
+          } else if (
+            event.event_type === "interaction.completed" &&
+            !fullText.trim() &&
+            Array.isArray(event.interaction?.steps)
+          ) {
+            // Safeguard if server emitted completed without prior text deltas
+            const fallbackOutput = (event.interaction as any)?.output_text;
+            if (typeof fallbackOutput === "string" && fallbackOutput.trim()) {
+              fullText = fallbackOutput;
+              res.write(`data: ${JSON.stringify({ delta: fallbackOutput })}\n\n`);
+            }
           }
         }
 
@@ -1019,19 +1064,20 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
         return;
       }
 
-      // Non-streaming fallback for callers requesting JSON
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: promptInput,
-        config: {
-          systemInstruction,
-          maxOutputTokens: 400,
-          thinkingConfig: { thinkingBudget: 0 }
+      // Non-streaming path
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        system_instruction: systemInstruction,
+        input: promptInput,
+        store: false,
+        generation_config: {
+          max_output_tokens: 600,
+          temperature: 0.65
         }
       });
 
       const replyText =
-        response?.text?.trim() ||
+        interaction?.output_text?.trim() ||
         "Let's adjust that together. Share your meal or training question and we will tailor it to your goals. (Educational guidance, not medical advice.)";
 
       persistUsageFireAndForget();

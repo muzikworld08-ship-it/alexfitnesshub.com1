@@ -12,6 +12,7 @@ import {
   startAfter,
   updateDoc,
   where,
+  writeBatch,
   type QueryDocumentSnapshot
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
@@ -21,6 +22,7 @@ import {
   getVerifiedFirebaseUid,
   handleFirestoreError,
   isMockFirebase,
+  isQuotaErrorObject,
   logFirebaseError,
   OperationType,
   safeFirestoreBatchCommit,
@@ -29,6 +31,13 @@ import {
   storage,
   waitForVerifiedFirebaseUid
 } from "../lib/firebase";
+import {
+  recordFirestoreError,
+  recordFirestoreRead,
+  recordFirestoreSuccess,
+  recordFirestoreWrite,
+  registerFirestoreListener
+} from "../lib/firestoreDiagnostics";
 import {
   CardioActivityRecord,
   CardioActivityType,
@@ -869,24 +878,35 @@ export async function toggleCardioKudo(
 
   try {
     const existing = await getDoc(kudoRef);
+    recordFirestoreRead("cardio_kudos", 1);
     const nowIso = new Date().toISOString();
+    const batch = writeBatch(db);
     if (existing.exists()) {
-      await deleteDoc(kudoRef);
       const nextCount = Math.max(0, (activity.kudosCount || 1) - 1);
-      await updateDoc(actRef, { kudosCount: nextCount, updatedAt: nowIso });
+      batch.delete(kudoRef);
+      batch.update(actRef, { kudosCount: nextCount, updatedAt: nowIso });
+      await batch.commit();
+      recordFirestoreWrite("cardio_kudos", 1);
+      recordFirestoreWrite("cardio_activities", 1);
+      recordFirestoreSuccess();
       return { ok: true, hasKudo: false, newCount: nextCount };
     } else {
-      await setDoc(kudoRef, {
+      const nextCount = (activity.kudosCount || 0) + 1;
+      batch.set(kudoRef, {
         activityId: activity.id,
         userId: verifiedUid,
         userDisplayName: displayName.slice(0, 120),
         createdAt: nowIso
       });
-      const nextCount = (activity.kudosCount || 0) + 1;
-      await updateDoc(actRef, { kudosCount: nextCount, updatedAt: nowIso });
+      batch.update(actRef, { kudosCount: nextCount, updatedAt: nowIso });
+      await batch.commit();
+      recordFirestoreWrite("cardio_kudos", 1);
+      recordFirestoreWrite("cardio_activities", 1);
+      recordFirestoreSuccess();
       return { ok: true, hasKudo: true, newCount: nextCount };
     }
   } catch (err: any) {
+    recordFirestoreError("cardio_kudos", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     handleFirestoreError(err, OperationType.WRITE, `cardio_kudos/${kudoId}`);
     return {
       ok: false,
@@ -962,13 +982,19 @@ export async function addCardioComment(
   };
 
   try {
-    await setDoc(doc(db, "cardio_comments", commentId), cleanFirestoreData(comment));
-    await updateDoc(doc(db, "cardio_activities", activity.id), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "cardio_comments", commentId), cleanFirestoreData(comment));
+    batch.update(doc(db, "cardio_activities", activity.id), {
       commentCount: (activity.commentCount || 0) + 1,
       updatedAt: nowIso
     });
+    await batch.commit();
+    recordFirestoreWrite("cardio_comments", 1);
+    recordFirestoreWrite("cardio_activities", 1);
+    recordFirestoreSuccess();
     return comment;
-  } catch (err) {
+  } catch (err: any) {
+    recordFirestoreError("cardio_comments", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     handleFirestoreError(err, OperationType.CREATE, `cardio_comments/${commentId}`);
     return null;
   }
@@ -987,14 +1013,20 @@ export async function deleteCardioComment(
     return { ok: false, newCount: activity.commentCount || 0, error: "Sign in required." };
   }
   try {
-    await deleteDoc(doc(db, "cardio_comments", commentId));
     const nextCount = Math.max(0, (activity.commentCount || 1) - 1);
-    await updateDoc(doc(db, "cardio_activities", activity.id), {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "cardio_comments", commentId));
+    batch.update(doc(db, "cardio_activities", activity.id), {
       commentCount: nextCount,
       updatedAt: new Date().toISOString()
     });
+    await batch.commit();
+    recordFirestoreWrite("cardio_comments", 1);
+    recordFirestoreWrite("cardio_activities", 1);
+    recordFirestoreSuccess();
     return { ok: true, newCount: nextCount };
   } catch (err: any) {
+    recordFirestoreError("cardio_comments", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     handleFirestoreError(err, OperationType.DELETE, `cardio_comments/${commentId}`);
     return {
       ok: false,
@@ -1371,9 +1403,12 @@ export function subscribePublishedCardioProgrammes(
     limit(50)
   );
 
-  return onSnapshot(
+  const unregister = registerFirestoreListener("cardio_programmes");
+  const unsub = onSnapshot(
     q,
     (snap) => {
+      recordFirestoreRead("cardio_programmes", snap.size || 1);
+      recordFirestoreSuccess();
       const items = snap.docs
         .map((d) => ({
           ...(d.data() as CardioProgramme),
@@ -1385,10 +1420,15 @@ export function subscribePublishedCardioProgrammes(
       onUpdate(items);
     },
     (err) => {
+      recordFirestoreError("cardio_programmes", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
       onUpdate([]);
       if (onError) onError(err?.message || "Unable to load cardio programmes.");
     }
   );
+  return () => {
+    try { unsub(); } catch {}
+    unregister();
+  };
 }
 
 export async function fetchAllCardioProgrammes(): Promise<CardioProgramme[]> {

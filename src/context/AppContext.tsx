@@ -15,7 +15,8 @@ import {
 } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, deleteDoc, onSnapshot, limit, runTransaction } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
-import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFirestoreData, isFirestoreQuotaExhausted, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, clearFirebaseIdToken, getVerifiedFirebaseUid } from "../lib/firebase";
+import { auth, db, isMockFirebase, handleFirestoreError, OperationType, cleanFirestoreData, isFirestoreQuotaExhausted, isQuotaErrorObject, safeFirestoreSetDoc, safeFirestoreDeleteDoc, getFirebaseIdToken, clearFirebaseIdToken, getVerifiedFirebaseUid } from "../lib/firebase";
+import { recordFirestoreError, recordFirestoreRead, recordFirestoreSuccess, registerFirestoreListener } from "../lib/firestoreDiagnostics";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { resolveAthleteTier, persistAthleteTier } from "../utils/athleteContext";
 import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isIOSDevice, isStandalonePWA, isInCrossOriginFrame } from "../utils/iosCompat";
@@ -98,6 +99,7 @@ import { isRestrictedHomeWorkout } from "../utils/adminWorkoutCleaner";
 import { sanitizeFormInstructions } from "../utils/formInstructions";
 import { updatePublicAthleteProfileSummary } from "../services/cardioService";
 import { getLocalDateKey, resolveUserTimeZone, setStoredTimeZone } from "../utils/timezone";
+import { normalizeProgramCatalogKey } from "../constants/programCatalog";
 
 export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
   "90_day_immortal": {
@@ -360,6 +362,8 @@ interface AppContextType {
 
   // Program Progress & Resume Tracking
   programProgress: Record<string, ProgramProgressItem>;
+  activeProgramId: string | null;
+  setActiveTrainingProgram: (programId: string, details?: Partial<ProgramProgressItem>) => Promise<void>;
   enrollProgram: (programId: string, details?: Partial<ProgramProgressItem>) => Promise<void>;
   updateProgramProgress: (programId: string, updates: Partial<ProgramProgressItem>) => Promise<void>;
   recordProgramStopPoint: (programId: string, workoutName: string, workoutId?: string, day?: number, week?: number, extra?: Partial<ProgramProgressItem>) => Promise<void>;
@@ -995,7 +999,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user?.uid) : null;
     if (!isMockFirebase && authUid) {
       try {
-        const snap = await getDocs(collection(db, "users"));
+        const snap = await getDocs(query(collection(db, "users"), limit(250)));
+        recordFirestoreRead("users", snap.size || 1);
+        recordFirestoreSuccess();
         if (!snap.empty) {
           snap.forEach(d => {
             const u = d.data() as UserProfile;
@@ -1007,7 +1013,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }
           });
         }
-      } catch (err) {
+      } catch (err: any) {
+        recordFirestoreError("users", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
         console.warn("Could not fetch users from Firestore:", err);
       }
     }
@@ -1149,26 +1156,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             console.warn("Persistent media fetch warning:", pErr);
           }
           try {
-            for (const colName of ["exercises", "generated_exercises"]) {
-              const colSnap = await Promise.race([
-                getDocs(collection(db, colName)),
-                new Promise<null>(resolve => setTimeout(() => resolve(null), 1500))
-              ]);
-              if (colSnap) {
-                colSnap.forEach((docSnap: any) => {
-                  const docData = docSnap.data();
-                  const canonicalDocId = isCustomExerciseId(docData?.id)
-                    ? String(docData.id).trim()
-                    : docSnap.id;
-                  if (docData?.isDeleted) {
-                    if (isCustomExerciseId(canonicalDocId)) firestoreDeletedIds.push(canonicalDocId);
-                  } else if (isCustomExerciseId(canonicalDocId) && docData && (docData.name || docData.customMediaUrl || docData.gifUrl)) {
-                    firestoreOverrides[canonicalDocId] = { ...docData, id: canonicalDocId };
-                  }
-                });
+            const FALLBACK_CACHE_KEY = "afh_ex_fallback_ts";
+            let shouldQueryFallback = true;
+            try {
+              const lastTs = Number(sessionStorage.getItem(FALLBACK_CACHE_KEY) || "0");
+              if (lastTs > 0 && Date.now() - lastTs < 3 * 60 * 1000) {
+                shouldQueryFallback = false;
+              }
+            } catch {}
+
+            if (shouldQueryFallback) {
+              try {
+                sessionStorage.setItem(FALLBACK_CACHE_KEY, String(Date.now()));
+              } catch {}
+              for (const colName of ["exercises", "generated_exercises"]) {
+                const colSnap = await Promise.race([
+                  getDocs(query(collection(db, colName), limit(300))),
+                  new Promise<null>(resolve => setTimeout(() => resolve(null), 1500))
+                ]);
+                if (colSnap) {
+                  recordFirestoreRead(colName, colSnap.size || 1);
+                  recordFirestoreSuccess();
+                  colSnap.forEach((docSnap: any) => {
+                    const docData = docSnap.data();
+                    const canonicalDocId = isCustomExerciseId(docData?.id)
+                      ? String(docData.id).trim()
+                      : docSnap.id;
+                    if (docData?.isDeleted) {
+                      if (isCustomExerciseId(canonicalDocId)) firestoreDeletedIds.push(canonicalDocId);
+                    } else if (isCustomExerciseId(canonicalDocId) && docData && (docData.name || docData.customMediaUrl || docData.gifUrl)) {
+                      firestoreOverrides[canonicalDocId] = { ...docData, id: canonicalDocId };
+                    }
+                  });
+                }
               }
             }
-          } catch (fsErr) {
+          } catch (fsErr: any) {
+            recordFirestoreError("exercises", String(fsErr?.code || "unknown"), String(fsErr?.message || fsErr), isQuotaErrorObject(fsErr));
             console.warn("Firestore exercises fallback notice:", fsErr);
           }
         }
@@ -1667,36 +1691,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
 
       if (isAdminCatalogLive) {
-        const unsub = onSnapshot(collection(db, "exercises"), (snap) => handleCollectionSnapshot(snap, false), (err) => {
-          console.warn("Real-time Firestore exercise listener notice:", err?.message || err);
-        });
-        const unsubGenerated = onSnapshot(collection(db, "generated_exercises"), (snap) => handleCollectionSnapshot(snap, true), (err) => {
-          console.warn("Real-time Firestore generated_exercises listener notice:", err?.message || err);
-        });
-        const manifestUnsub = onSnapshot(collection(db, "assets_manifest"), applyAssetsManifestSnap, (err) => {
-          console.warn("Real-time Firestore assets_manifest listener notice:", err?.message || err);
-        });
-        const challengesUnsub = onSnapshot(collection(db, "challenges"), applyChallengesSnap, (err) => {
-          console.warn("Real-time Firestore challenges listener notice:", err?.message || err);
-        });
-        const deletedUnsub = onSnapshot(collection(db, "deleted_exercises"), applyDeletedSnap, (err) => {
-          console.warn("Real-time deleted_exercises listener notice:", err?.message || err);
-        });
-        const progSchedulesUnsub = onSnapshot(collection(db, "program_schedules"), applyProgramSchedulesSnap, (err) => {
-          console.warn("Real-time program_schedules collection listener notice:", err?.message || err);
-        });
-        const sysSettingsUnsub = onSnapshot(doc(db, "system_settings", "program_schedule_overrides"), applySysSettingsSnap, (err) => {
-          console.warn("Real-time program_schedule_overrides listener notice:", err?.message || err);
-        });
+        const recordSnapErr = (colName: string) => (err: any) => {
+          recordFirestoreError(colName, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+          console.warn(`Real-time ${colName} listener notice:`, err?.message || err);
+        };
+
+        const unregEx = registerFirestoreListener("exercises");
+        const unsub = onSnapshot(collection(db, "exercises"), (snap) => {
+          recordFirestoreRead("exercises", snap.docChanges().length || snap.size || 1);
+          recordFirestoreSuccess();
+          handleCollectionSnapshot(snap, false);
+        }, recordSnapErr("exercises"));
+
+        const unregGen = registerFirestoreListener("generated_exercises");
+        const unsubGenerated = onSnapshot(collection(db, "generated_exercises"), (snap) => {
+          recordFirestoreRead("generated_exercises", snap.docChanges().length || snap.size || 1);
+          recordFirestoreSuccess();
+          handleCollectionSnapshot(snap, true);
+        }, recordSnapErr("generated_exercises"));
+
+        const unregManifest = registerFirestoreListener("assets_manifest");
+        const manifestUnsub = onSnapshot(collection(db, "assets_manifest"), (snap) => {
+          recordFirestoreRead("assets_manifest", snap.docChanges().length || snap.size || 1);
+          recordFirestoreSuccess();
+          applyAssetsManifestSnap(snap);
+        }, recordSnapErr("assets_manifest"));
+
+        const unregChallenges = registerFirestoreListener("challenges");
+        const challengesUnsub = onSnapshot(collection(db, "challenges"), (snap) => {
+          recordFirestoreRead("challenges", snap.docChanges().length || snap.size || 1);
+          recordFirestoreSuccess();
+          applyChallengesSnap(snap);
+        }, recordSnapErr("challenges"));
+
+        const unregDeleted = registerFirestoreListener("deleted_exercises");
+        const deletedUnsub = onSnapshot(collection(db, "deleted_exercises"), (snap) => {
+          recordFirestoreRead("deleted_exercises", snap.docChanges().length || snap.size || 1);
+          recordFirestoreSuccess();
+          applyDeletedSnap(snap);
+        }, recordSnapErr("deleted_exercises"));
+
+        const unregProgSchedules = registerFirestoreListener("program_schedules");
+        const progSchedulesUnsub = onSnapshot(collection(db, "program_schedules"), (snap) => {
+          recordFirestoreRead("program_schedules", snap.docChanges().length || snap.size || 1);
+          recordFirestoreSuccess();
+          applyProgramSchedulesSnap(snap);
+        }, recordSnapErr("program_schedules"));
+
+        const unregSysSettings = registerFirestoreListener("system_settings");
+        const sysSettingsUnsub = onSnapshot(doc(db, "system_settings", "program_schedule_overrides"), (snap) => {
+          recordFirestoreRead("system_settings", 1);
+          recordFirestoreSuccess();
+          applySysSettingsSnap(snap);
+        }, recordSnapErr("system_settings"));
 
         cleanupListeners = () => {
-          unsub();
-          unsubGenerated();
-          manifestUnsub();
-          challengesUnsub();
-          deletedUnsub();
-          progSchedulesUnsub();
-          sysSettingsUnsub();
+          unsub(); unregEx();
+          unsubGenerated(); unregGen();
+          manifestUnsub(); unregManifest();
+          challengesUnsub(); unregChallenges();
+          deletedUnsub(); unregDeleted();
+          progSchedulesUnsub(); unregProgSchedules();
+          sysSettingsUnsub(); unregSysSettings();
         };
       } else {
         // Non-admin / guest members: single bounded cached fetch (3-min TTL) instead of 7 open real-time listeners
@@ -1713,14 +1769,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           try {
             sessionStorage.setItem(CATALOG_SYNC_TS_KEY, String(Date.now()));
           } catch {}
+          const trackedErr = (colName: string) => (err: any) => {
+            recordFirestoreError(colName, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+          };
           void Promise.allSettled([
-            getDocs(query(collection(db, "exercises"), limit(300))).then((snap) => !cancelled && handleCollectionSnapshot(snap, false)),
-            getDocs(query(collection(db, "generated_exercises"), limit(300))).then((snap) => !cancelled && handleCollectionSnapshot(snap, true)),
-            getDocs(query(collection(db, "assets_manifest"), limit(300))).then((snap) => !cancelled && applyAssetsManifestSnap(snap)),
-            getDocs(query(collection(db, "challenges"), limit(60))).then((snap) => !cancelled && applyChallengesSnap(snap)),
-            getDocs(query(collection(db, "deleted_exercises"), limit(300))).then((snap) => !cancelled && applyDeletedSnap(snap)),
-            getDocs(query(collection(db, "program_schedules"), limit(40))).then((snap) => !cancelled && applyProgramSchedulesSnap(snap)),
-            getDoc(doc(db, "system_settings", "program_schedule_overrides")).then((snap) => !cancelled && applySysSettingsSnap(snap))
+            getDocs(query(collection(db, "exercises"), limit(300))).then((snap) => {
+              recordFirestoreRead("exercises", snap.size || 1);
+              recordFirestoreSuccess();
+              if (!cancelled) handleCollectionSnapshot(snap, false);
+            }).catch(trackedErr("exercises")),
+            getDocs(query(collection(db, "generated_exercises"), limit(300))).then((snap) => {
+              recordFirestoreRead("generated_exercises", snap.size || 1);
+              recordFirestoreSuccess();
+              if (!cancelled) handleCollectionSnapshot(snap, true);
+            }).catch(trackedErr("generated_exercises")),
+            getDocs(query(collection(db, "assets_manifest"), limit(300))).then((snap) => {
+              recordFirestoreRead("assets_manifest", snap.size || 1);
+              recordFirestoreSuccess();
+              if (!cancelled) applyAssetsManifestSnap(snap);
+            }).catch(trackedErr("assets_manifest")),
+            getDocs(query(collection(db, "challenges"), limit(60))).then((snap) => {
+              recordFirestoreRead("challenges", snap.size || 1);
+              recordFirestoreSuccess();
+              if (!cancelled) applyChallengesSnap(snap);
+            }).catch(trackedErr("challenges")),
+            getDocs(query(collection(db, "deleted_exercises"), limit(300))).then((snap) => {
+              recordFirestoreRead("deleted_exercises", snap.size || 1);
+              recordFirestoreSuccess();
+              if (!cancelled) applyDeletedSnap(snap);
+            }).catch(trackedErr("deleted_exercises")),
+            getDocs(query(collection(db, "program_schedules"), limit(40))).then((snap) => {
+              recordFirestoreRead("program_schedules", snap.size || 1);
+              recordFirestoreSuccess();
+              if (!cancelled) applyProgramSchedulesSnap(snap);
+            }).catch(trackedErr("program_schedules")),
+            getDoc(doc(db, "system_settings", "program_schedule_overrides")).then((snap) => {
+              recordFirestoreRead("system_settings", 1);
+              recordFirestoreSuccess();
+              if (!cancelled) applySysSettingsSnap(snap);
+            }).catch(trackedErr("system_settings"))
           ]);
         }
       }
@@ -2956,11 +3043,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [programProgress]);
 
+  const activeProgramId = user?.activeProgramId || null;
+
+  const setActiveTrainingProgram = useCallback(async (
+    programId: string,
+    details?: Partial<ProgramProgressItem>
+  ) => {
+    const cleanId = String(programId || "").trim();
+    if (!cleanId) return;
+    const now = new Date().toISOString();
+
+    await enrollProgram(cleanId, details);
+
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updatedUser: UserProfile = {
+        ...prev,
+        activeProgramId: cleanId,
+        activeProgramUpdatedAt: now,
+      };
+      try {
+        if (updatedUser.uid) {
+          safeSetItem(`fit_user_${updatedUser.uid}`, JSON.stringify(updatedUser));
+          safeSetItem("fit_active_user", JSON.stringify(updatedUser));
+          safeSetItem("fit_last_known_user", JSON.stringify(updatedUser));
+        }
+      } catch {}
+      return updatedUser;
+    });
+
+    const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user?.uid) : null;
+    if (authUid) {
+      safeFirestoreSetDoc(
+        doc(db, "users", authUid),
+        {
+          activeProgramId: cleanId,
+          activeProgramUpdatedAt: now,
+        },
+        { merge: true }
+      ).catch((err) => {
+        console.warn("Could not persist activeProgramId to Firestore:", err);
+      });
+    }
+  }, [enrollProgram, user?.uid]);
+
   const getActiveEnrolledPrograms = useCallback((): ProgramProgressItem[] => {
+    const explicitId = user?.activeProgramId ? String(user.activeProgramId).trim() : "";
+    const explicitNorm = explicitId ? normalizeProgramCatalogKey(explicitId) : "";
+
     return Object.values(programProgress || {})
       .filter(p => Boolean(p && p.enrolled && (p.hasJoined || p.enrolledByUser || (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) || (p.progressPercent && p.progressPercent > 0))))
-      .sort((a, b) => new Date(b?.lastStoppedAt || 0).getTime() - new Date(a?.lastStoppedAt || 0).getTime());
-  }, [programProgress]);
+      .sort((a, b) => {
+        if (explicitNorm) {
+          const aMatch = a.programId === explicitId || normalizeProgramCatalogKey(a.programId) === explicitNorm;
+          const bMatch = b.programId === explicitId || normalizeProgramCatalogKey(b.programId) === explicitNorm;
+          if (aMatch && !bMatch) return -1;
+          if (!aMatch && bMatch) return 1;
+        }
+        return new Date(b?.lastStoppedAt || 0).getTime() - new Date(a?.lastStoppedAt || 0).getTime();
+      });
+  }, [programProgress, user?.activeProgramId]);
 
   const setWorkoutFilters = useCallback((filters: Partial<WorkoutLibraryFilters>) => {
     setWorkoutFiltersState(prev => {
@@ -3372,8 +3514,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     // Load community posts
     if (!isMockFirebase && verifiedAuthUid) {
-      getDocs(collection(db, "community_posts"))
+      getDocs(query(collection(db, "community_posts"), limit(100)))
         .then((snapshot) => {
+          recordFirestoreRead("community_posts", snapshot.size || 1);
+          recordFirestoreSuccess();
           const list: CommunityPost[] = [];
           snapshot.forEach((d) => list.push(d.data() as CommunityPost));
           list.sort((a,b) => b.createdAt.localeCompare(a.createdAt));
@@ -3384,15 +3528,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             loadLocalCommunitySeed();
           }
         })
-        .catch(() => loadLocalCommunitySeed());
+        .catch((err: any) => {
+          recordFirestoreError("community_posts", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+          loadLocalCommunitySeed();
+        });
     } else {
       loadLocalCommunitySeed();
     }
 
     // Load testimonials
     if (!isMockFirebase) {
-      getDocs(collection(db, "testimonials"))
+      getDocs(query(collection(db, "testimonials"), limit(100)))
         .then((snapshot) => {
+          recordFirestoreRead("testimonials", snapshot.size || 1);
+          recordFirestoreSuccess();
           const list: Testimonial[] = [];
           snapshot.forEach((d) => list.push(d.data() as Testimonial));
           list.sort((a,b) => b.createdAt.localeCompare(a.createdAt));
@@ -3403,7 +3552,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             loadLocalTestimonialSeed();
           }
         })
-        .catch(() => loadLocalTestimonialSeed());
+        .catch((err: any) => {
+          recordFirestoreError("testimonials", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+          loadLocalTestimonialSeed();
+        });
     } else {
       loadLocalTestimonialSeed();
     }
@@ -4180,7 +4332,11 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         let resolvedUser: UserProfile;
 
         if (verifiedProfile) {
-          resolvedUser = verifiedProfile;
+          resolvedUser = {
+            ...(user || {}),
+            ...verifiedProfile,
+            onboardingCompleted: Boolean(verifiedProfile.onboardingCompleted ?? user?.onboardingCompleted ?? true),
+          };
         } else {
           let resolvedPlan: "monthly" | "yearly" | "multi" = plan || "monthly";
           let txMetadata = verifyRes.data?.metadata;
@@ -4302,7 +4458,11 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         return { restored: false };
       }
 
-      const verifiedProfile: UserProfile = payload.profile;
+      const verifiedProfile: UserProfile = {
+        ...(user || {}),
+        ...payload.profile,
+        onboardingCompleted: Boolean(payload.profile?.onboardingCompleted ?? user?.onboardingCompleted ?? true),
+      };
       await syncUserToStorageAndPlatform(verifiedProfile);
       return { restored: true, profile: verifiedProfile };
     } finally {
@@ -4314,9 +4474,19 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     if (!user) return;
     const updated: UserProfile = {
       ...user,
+      subscription: "free",
       subscriptionStatus: "free",
       subscriptionTier: "none",
-      subscriptionExpiry: null
+      subscriptionPlan: "none",
+      isPremium: false,
+      premiumAccess: false,
+      accountType: "Free Athlete",
+      badge: "Free Athlete",
+      isFreeTrial: false,
+      freeTrialStatus: "expired",
+      freeTrialDaysRemaining: 0,
+      subscriptionExpiry: null,
+      ...( { paymentStatus: "none" } as Record<string, unknown> )
     };
     await syncUserToStorageAndPlatform(updated);
   };
@@ -5156,7 +5326,9 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
 
     if (!isMockFirebase) {
       try {
-        const querySnapshot = await getDocs(collection(db, "popup_testimonials"));
+        const querySnapshot = await getDocs(query(collection(db, "popup_testimonials"), limit(50)));
+        recordFirestoreRead("popup_testimonials", querySnapshot.size || 1);
+        recordFirestoreSuccess();
         const list: PopupTestimonial[] = [];
         querySnapshot.forEach((doc) => {
           list.push({ ...doc.data() as PopupTestimonial, id: doc.id });
@@ -5169,7 +5341,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           // Only seed Firestore if popup_testimonials collection is completely empty
           await seedFirestorePopupTestimonials();
         }
-      } catch (error) {
+      } catch (error: any) {
+        recordFirestoreError("popup_testimonials", String(error?.code || "unknown"), String(error?.message || error), isQuotaErrorObject(error));
         console.warn("Error reading popup_testimonials from Firestore, falling back to seed:", error);
         seedLocalPopupTestimonials();
       }
@@ -6632,6 +6805,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     setWorkoutFilters,
     getAdminHeaders,
     programProgress,
+    activeProgramId,
+    setActiveTrainingProgram,
     enrollProgram,
     updateProgramProgress,
     recordProgramStopPoint,
@@ -6733,6 +6908,8 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     setWorkoutFilters,
     getAdminHeaders,
     programProgress,
+    activeProgramId,
+    setActiveTrainingProgram,
     enrollProgram,
     updateProgramProgress,
     recordProgramStopPoint,

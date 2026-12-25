@@ -4,6 +4,11 @@ import { initializeFirestore, getFirestore, setLogLevel } from "firebase/firesto
 import { getStorage } from "firebase/storage";
 import firebaseConfig from "../../firebase-applet-config.json";
 import { resolveApiUrl } from "../platform/apiClient";
+import {
+  recordFirestoreError,
+  recordFirestoreSuccess,
+  recordFirestoreWrite,
+} from "./firestoreDiagnostics";
 
 // Silence benign internal gRPC idle stream cancellation messages
 try {
@@ -27,8 +32,14 @@ export function isFirestoreQuotaExhausted(): boolean {
   return firestoreQuotaCooldownUntil > Date.now();
 }
 
-export function markFirestoreQuotaExhausted(): void {
+export function markFirestoreQuotaExhausted(collectionOrPath?: string | null, message?: string): void {
   firestoreQuotaCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
+  recordFirestoreError(
+    collectionOrPath || "firestore",
+    "resource-exhausted",
+    message || "Free Firestore daily quota reached.",
+    true
+  );
 }
 
 if (typeof window !== "undefined") {
@@ -413,12 +424,14 @@ export async function safeFirestoreSetDocWithResult(
     const cleaned = cleanFirestoreData(data);
     await setDoc(docRef, cleaned, options);
     firestoreQuotaCooldownUntil = 0;
+    recordFirestoreWrite(docPath || "unknown", 1);
+    recordFirestoreSuccess();
     return { ok: true, pendingSync: false, docPath: docPath || undefined };
   } catch (err: any) {
     const classified = classifyFirestoreError(err, docPath);
     console.error(`[Firestore Write Error] ${classified.code} on ${docPath || "unknown"}:`, err);
     if (classified.isQuota) {
-      markFirestoreQuotaExhausted();
+      markFirestoreQuotaExhausted(docPath, classified.message);
       console.warn("[Firestore Quota Resiliency] Write quota reached; retrying shortly.");
       return {
         ok: false,
@@ -429,6 +442,7 @@ export async function safeFirestoreSetDocWithResult(
         error: classified.message
       };
     }
+    recordFirestoreError(docPath, classified.code, classified.message, false);
     handleFirestoreError(err, OperationType.WRITE, docPath);
     return {
       ok: false,
@@ -477,14 +491,17 @@ export async function safeFirestoreUpdateDoc(docRef: any, data: any): Promise<bo
     const { updateDoc } = await import("firebase/firestore");
     await updateDoc(docRef, cleanFirestoreData(data));
     firestoreQuotaCooldownUntil = 0;
+    recordFirestoreWrite(docPath || "unknown", 1);
+    recordFirestoreSuccess();
     return true;
   } catch (err: any) {
     const classified = classifyFirestoreError(err, docPath);
     if (classified.isQuota) {
-      markFirestoreQuotaExhausted();
+      markFirestoreQuotaExhausted(docPath, classified.message);
       logFirebaseError("firestore", OperationType.UPDATE, docPath, err);
       return false;
     }
+    recordFirestoreError(docPath, classified.code, classified.message, false);
     handleFirestoreError(err, OperationType.UPDATE, docPath);
     return false;
   }
@@ -502,14 +519,17 @@ export async function safeFirestoreAddDoc(collectionRef: any, data: any): Promis
     const { addDoc } = await import("firebase/firestore");
     const res = await addDoc(collectionRef, cleanFirestoreData(data));
     firestoreQuotaCooldownUntil = 0;
+    recordFirestoreWrite(colPath || "unknown", 1);
+    recordFirestoreSuccess();
     return res.id;
   } catch (err: any) {
     const classified = classifyFirestoreError(err, colPath);
     if (classified.isQuota) {
-      markFirestoreQuotaExhausted();
+      markFirestoreQuotaExhausted(colPath, classified.message);
       logFirebaseError("firestore", OperationType.CREATE, colPath, err);
       return null;
     }
+    recordFirestoreError(colPath, classified.code, classified.message, false);
     handleFirestoreError(err, OperationType.CREATE, colPath);
     return null;
   }
@@ -527,14 +547,17 @@ export async function safeFirestoreDeleteDoc(docRef: any): Promise<boolean> {
     const { deleteDoc } = await import("firebase/firestore");
     await deleteDoc(docRef);
     firestoreQuotaCooldownUntil = 0;
+    recordFirestoreWrite(docPath || "unknown", 1);
+    recordFirestoreSuccess();
     return true;
   } catch (err: any) {
     const classified = classifyFirestoreError(err, docPath);
     if (classified.isQuota) {
-      markFirestoreQuotaExhausted();
+      markFirestoreQuotaExhausted(docPath, classified.message);
       logFirebaseError("firestore", OperationType.DELETE, docPath, err);
       return false;
     }
+    recordFirestoreError(docPath, classified.code, classified.message, false);
     handleFirestoreError(err, OperationType.DELETE, docPath);
     return false;
   }
@@ -602,12 +625,14 @@ export async function safeFirestoreWriteWithResult(
     const cleaned = cleanFirestoreData(payload);
     await setDoc(docRef, cleaned, { merge: options.merge !== false });
     firestoreQuotaCooldownUntil = 0;
+    recordFirestoreWrite(docPath || "unknown", 1);
+    recordFirestoreSuccess();
     return { ok: true, pendingSync: false, docPath: docPath || undefined };
   } catch (err: any) {
     const classified = classifyFirestoreError(err, docPath);
     console.error(`[Firestore Write Error] ${classified.code} on ${docPath || "unknown"}:`, err);
     if (classified.isQuota) {
-      markFirestoreQuotaExhausted();
+      markFirestoreQuotaExhausted(docPath, classified.message);
       return {
         ok: false,
         pendingSync: true,
@@ -616,6 +641,7 @@ export async function safeFirestoreWriteWithResult(
         docPath: docPath || undefined
       };
     }
+    recordFirestoreError(docPath, classified.code, classified.message, false);
     handleFirestoreError(err, OperationType.WRITE, docPath);
     return {
       ok: false,
@@ -660,12 +686,16 @@ export async function safeFirestoreBatchCommit(
     }
     await batch.commit();
     firestoreQuotaCooldownUntil = 0;
+    for (const op of operations) {
+      if (op?.docRef?.path) recordFirestoreWrite(op.docRef.path, 1);
+    }
+    recordFirestoreSuccess();
     return { ok: true, pendingSync: false, docPath: firstDocPath };
   } catch (err: any) {
     const classified = classifyFirestoreError(err, firstDocPath);
     console.error(`[Firestore Write Error] ${classified.code} on ${firstDocPath}:`, err);
     if (classified.isQuota) {
-      markFirestoreQuotaExhausted();
+      markFirestoreQuotaExhausted(firstDocPath, classified.message);
       return {
         ok: false,
         pendingSync: true,
@@ -674,6 +704,7 @@ export async function safeFirestoreBatchCommit(
         docPath: firstDocPath
       };
     }
+    recordFirestoreError(firstDocPath, classified.code, classified.message, false);
     handleFirestoreError(err, OperationType.WRITE, firstDocPath);
     return {
       ok: false,

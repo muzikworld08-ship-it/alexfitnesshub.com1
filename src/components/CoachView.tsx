@@ -9,9 +9,17 @@ import PremiumPaywall from "./PremiumPaywall";
 import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
 import BodyNeedsCard from "./coach/BodyNeedsCard";
 import DailyCheckInCard from "./coach/DailyCheckInCard";
+import InjuryMemoryConsentCard, { type InjuryMemoryState } from "./coach/InjuryMemoryConsentCard";
 import { bodyNeeds, type DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
+import { buildAiCoachUserContext, type CardioLogLite, type CoachMealCardWidget } from "../utils/aiCoachContextBuilder";
+import {
+  getLocalDateKey,
+  loadNutritionEntriesRange,
+  saveNutritionEntry,
+  type NutritionEntry,
+} from "../services/nutritionService";
 
 interface InspirationItem {
   id: string;
@@ -22,11 +30,48 @@ interface InspirationItem {
 }
 
 export default function CoachView() {
-  const { user, setView, chatMessages, exercises, activityLogs } = useApp();
+  const {
+    user,
+    setView,
+    chatMessages,
+    exercises,
+    activityLogs,
+    weightLogs,
+    vitalsLogs,
+    programProgress,
+    activeProgramId,
+    updateWaterIntake,
+  } = useApp();
   const [submitting] = useState(false);
   const [activeTab, setActiveTab] = useState<"chat" | "lifestyle" | "art">("chat");
   const [checkIn, setCheckIn] = useState<DailyCheckInSnapshot | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
+  const [injuryMemory, setInjuryMemory] = useState<InjuryMemoryState>({
+    enabled: false,
+    consentAt: null,
+    injuries: [],
+  });
+  const [todayNutritionEntries, setTodayNutritionEntries] = useState<NutritionEntry[]>([]);
+  const [cardioLogs, setCardioLogs] = useState<CardioLogLite[]>([]);
+
+  const coachUid = user?.uid || auth?.currentUser?.uid || "guest";
+  const todayKey = getLocalDateKey();
+
+  useEffect(() => {
+    let active = true;
+    void loadNutritionEntriesRange(coachUid, todayKey, todayKey)
+      .then((res) => {
+        if (active) setTodayNutritionEntries(res.entries || []);
+      })
+      .catch(() => {});
+    try {
+      const savedCardio = localStorage.getItem(`alexfit_cardio_logs_${coachUid}`);
+      if (savedCardio) setCardioLogs(JSON.parse(savedCardio));
+    } catch {}
+    return () => {
+      active = false;
+    };
+  }, [coachUid, todayKey]);
   
   // Keep position on activeTab change
   
@@ -548,8 +593,69 @@ export default function CoachView() {
           loggedDaysWindow: 7,
         };
         const computed = bodyNeeds(bodyInput);
+        const fullCoachContext = buildAiCoachUserContext({
+          user,
+          activeProgramId,
+          programProgress,
+          activityLogs,
+          weightLogs,
+          vitalsLogs,
+          nutritionEntries: todayNutritionEntries,
+          cardioLogs,
+          checkIn,
+          injuryNotes: injuryMemory.enabled ? injuryMemory.injuries : [],
+          todayDateKey: todayKey,
+        });
+
+        const handleCoachLogMeal = async (meal: CoachMealCardWidget) => {
+          const saved = await saveNutritionEntry(coachUid, {
+            type: "food",
+            date: todayKey,
+            mealSlot: meal.mealSlot || "Lunch",
+            mealName: meal.dishName,
+            calories: meal.calories,
+            proteinG: meal.proteinG,
+            carbsG: meal.carbsG,
+            fatG: meal.fatG,
+            notes: "Logged from AI Coach",
+          });
+          setTodayNutritionEntries((prev) => [saved.entry, ...prev]);
+        };
+
+        const handleCoachAddWater = async (amountMl = 250) => {
+          const saved = await saveNutritionEntry(coachUid, {
+            type: "water",
+            date: todayKey,
+            waterMl: amountMl,
+            notes: "Logged from AI Coach snapshot",
+          });
+          setTodayNutritionEntries((prev) => [saved.entry, ...prev]);
+          try {
+            await updateWaterIntake?.(amountMl);
+          } catch {}
+        };
+
         return (
           <div className="my-4 space-y-4">
+            <AiCoachChatPanel
+              uid={coachUid}
+              user={user}
+              coachContext={fullCoachContext}
+              nutritionEntries={todayNutritionEntries}
+              bodyNeedsContext={computed.hasEnoughData ? computed.summaryContext : undefined}
+              injuryContext={
+                injuryMemory.enabled && injuryMemory.injuries.length > 0
+                  ? `Areas to be cautious with: ${injuryMemory.injuries.join(", ")}`
+                  : undefined
+              }
+              pendingPrompt={pendingPrompt}
+              onPendingPromptConsumed={() => setPendingPrompt(null)}
+              onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+              onLogMeal={handleCoachLogMeal}
+              onAddWater={handleCoachAddWater}
+              onOpenSettings={() => setView("settings")}
+              onOpenWorkout={(viewName) => setView(viewName || "challenges")}
+            />
             <DailyCheckInCard
               userId={user?.uid}
               onSaved={(snap) => setCheckIn(snap)}
@@ -565,13 +671,9 @@ export default function CoachView() {
                 )
               }
             />
-            <AiCoachChatPanel
-              uid={user?.uid || auth?.currentUser?.uid || "guest"}
-              user={user}
-              bodyNeedsContext={computed.hasEnoughData ? computed.summaryContext : undefined}
-              pendingPrompt={pendingPrompt}
-              onPendingPromptConsumed={() => setPendingPrompt(null)}
-              onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+            <InjuryMemoryConsentCard
+              uid={coachUid}
+              onMemoryChange={setInjuryMemory}
             />
           </div>
         );

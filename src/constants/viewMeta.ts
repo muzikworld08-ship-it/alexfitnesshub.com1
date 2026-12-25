@@ -44,6 +44,7 @@ export interface ViewMetaEntry {
 export const VIEW_META: Record<AppView, ViewMetaEntry> = {
   home: { title: "Home", icon: Home, kind: "tab", showBack: false },
   challenges: { title: "Challenges", icon: Trophy, kind: "tab", showBack: false },
+  "training-hub": { title: "Training Hub", icon: Trophy, kind: "tab", showBack: false },
   "progress-tracker": { title: "Progress", icon: Activity, kind: "tab", showBack: false },
   cardio: { title: "Cardio", icon: HeartPulse, kind: "tab", showBack: false },
   strength: { title: "Strength Rankings", icon: Trophy, kind: "push", showBack: true },
@@ -81,6 +82,7 @@ export const VIEW_META: Record<AppView, ViewMetaEntry> = {
   "printable-pdf-success": { title: "Order Ready", icon: CheckCircle2, kind: "sheet", showBack: false },
   "my-digital-products": { title: "My Journals", icon: FileText, kind: "push", showBack: true },
   onboarding: { title: "Welcome Setup", icon: Sparkles, kind: "sheet", showBack: false },
+  start: { title: "My Profile", icon: User, kind: "sheet", showBack: true },
   login: { title: "Sign In", icon: LogIn, kind: "sheet", showBack: true },
   signin: { title: "Sign In", icon: LogIn, kind: "sheet", showBack: true },
   signup: { title: "Create Account", icon: LogIn, kind: "sheet", showBack: true },

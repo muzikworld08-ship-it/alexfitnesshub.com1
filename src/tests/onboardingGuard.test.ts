@@ -141,3 +141,136 @@ test("markOnboardingComplete rejects when server verification does not confirm o
     /Could not verify your saved profile/
   );
 });
+
+test("17-step onboarding validates step progression and builds full training personalization payload", async () => {
+  const {
+    DEFAULT_ONBOARDING_DRAFT,
+    ONBOARDING_STEPS,
+    parseStartStepFromPath,
+    validateTargetWeight
+  } = await import("../components/onboarding/onboardingConfig");
+  const { buildCompletedOnboardingProfilePayload } = await import(
+    "../components/onboarding/onboardingPersistence"
+  );
+
+  assert.equal(ONBOARDING_STEPS.length, 17);
+  assert.equal(parseStartStepFromPath("/start/4"), 4);
+  assert.equal(parseStartStepFromPath("/start/99"), 17);
+
+  // Answers persist across steps and pass validation for every interactive step
+  const completedDraft = {
+    ...DEFAULT_ONBOARDING_DRAFT,
+    currentStep: 15,
+    highestStep: 15,
+    gender: "male" as const,
+    workoutTrack: "male" as const,
+    goal: "gain_muscle" as const,
+    fitnessLevel: "Intermediate" as const,
+    targetZones: ["chest", "back", "legs"] as const,
+    injuries: ["none"] as const,
+    sessionLength: "30-40" as const,
+    units: "metric" as const,
+    heightCm: 178,
+    weightKg: 74,
+    targetWeightKg: 79,
+    waterIntake: "2_to_3" as const,
+    waterReminders: "2h" as const,
+    diet: "General" as const,
+    daysPerWeek: 4 as const,
+    preferredTime: "Morning" as const,
+    trainingLocation: "Home" as const,
+    equipment: ["Dumbbells", "Pull-up bar"],
+    noEquipment: false,
+    name: "David",
+    dateOfBirth: "1996-05-12",
+    age: 30,
+    notificationsChoice: "enabled" as const,
+    marketingOptIn: false
+  };
+
+  assert.equal(validateTargetWeight(completedDraft as any).valid, true);
+  for (const s of ONBOARDING_STEPS) {
+    assert.equal(s.validate(completedDraft as any), true, `Step ${s.id} should validate`);
+  }
+
+  // Invalid under-target weight for lose_weight fails cleanly
+  assert.equal(
+    validateTargetWeight({
+      ...completedDraft,
+      goal: "lose_weight",
+      weightKg: 75,
+      targetWeightKg: 78
+    } as any).valid,
+    false
+  );
+
+  const payload = buildCompletedOnboardingProfilePayload(completedDraft as any, {
+    name: "Existing Athlete Name",
+    displayName: "Existing Athlete"
+  });
+
+  // Never replaces existing custom profile names, and populates every Part 1.C personalization field
+  assert.equal(payload.name, "Existing Athlete Name");
+  assert.equal(payload.displayName, "Existing Athlete");
+  assert.equal(payload.fitnessGoals, "Muscle Gain");
+  assert.equal(payload.workoutExperience, "Intermediate");
+  assert.equal(payload.fitnessLevel, "Intermediate");
+  assert.equal(payload.trainingLocation, "Home");
+  assert.deepEqual(payload.equipment, ["Dumbbells", "Pull-up bar"]);
+  assert.equal(payload.availableEquipment, "Dumbbells, Pull-up bar");
+  assert.equal(payload.daysPerWeek, 4);
+  assert.equal(payload.availableDays, 4);
+  assert.equal(payload.preferredTrainingDays, 4);
+  assert.deepEqual(payload.workoutAvailability, {
+    daysPerWeek: 4,
+    sessionLength: "30-40",
+    preferredTime: "Morning"
+  });
+  assert.deepEqual(payload.targetZones, ["chest", "back", "legs"]);
+  assert.equal(payload.onboardingCompleted, true);
+});
+
+test("bottom navigation and floating chat edge tab are completely removed during onboarding", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+
+  const mobileNavSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/components/MobileBottomNav.tsx"),
+    "utf8"
+  );
+  const chatEdgeSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/components/ChatEdgeTab.tsx"),
+    "utf8"
+  );
+  const appSrc = fs.readFileSync(path.join(process.cwd(), "src/App.tsx"), "utf8");
+  const flowSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/components/onboarding/OnboardingFlow.tsx"),
+    "utf8"
+  );
+
+  // MobileBottomNav explicitly excludes both "onboarding" and "start" plus /start/* paths
+  assert.match(mobileNavSrc, /"onboarding"/);
+  assert.match(mobileNavSrc, /"start"/);
+  assert.match(mobileNavSrc, /startsWith\("\/start"\)/);
+
+  // ChatEdgeTab explicitly excludes both "onboarding" and "start" plus /start/* paths
+  assert.match(chatEdgeSrc, /"onboarding"/);
+  assert.match(chatEdgeSrc, /"start"/);
+  assert.match(chatEdgeSrc, /startsWith\("\/start"\)/);
+
+  // App.tsx does not mount MobileBottomNav or ChatEdgeTab during start/onboarding
+  assert.match(
+    appSrc,
+    /!isStartFlowView\s*&&\s*currentView\s*!==\s*"onboarding"[\s\S]*?<MobileBottomNav/
+  );
+  assert.match(
+    appSrc,
+    /!isStartFlowView\s*&&[\s\S]*?currentView\s*!==\s*"onboarding"[\s\S]*?<ChatEdgeTab/
+  );
+
+  // OnboardingFlow sticky header and footer use opaque bg-[var(--bg)] and block tab swipe
+  assert.match(flowSrc, /data-no-tab-swipe="true"/);
+  assert.doesNotMatch(flowSrc, /bg-\[var\(--bg\)\]\/95/);
+});
+
+

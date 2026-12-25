@@ -6,6 +6,7 @@ import {
   Bell,
   Camera,
   Check,
+  CheckCircle2,
   ExternalLink,
   Flame,
   Globe,
@@ -63,6 +64,8 @@ import {
 } from "../platform/nativeLocation";
 import { isCapacitorNative } from "../platform/apiClient";
 import { Geolocation } from "@capacitor/geolocation";
+import { setNewNavPreviewEnabled, useNavPreview } from "../utils/navPreview";
+import { setWorkoutLoggerPreviewEnabled, useWorkoutLoggerPreview } from "../utils/workoutLoggerPreview";
 
 interface SettingsViewProps {
   setView: (view: string) => void;
@@ -77,6 +80,8 @@ const LEAD_TIME_OPTIONS = [
 
 export default function SettingsView({ setView }: SettingsViewProps) {
   const { user, themeMode, resolvedTheme, resetAllSettings, updateProfileDetails, updateProfilePicture } = useApp();
+  const newNavEnabled = useNavPreview();
+  const workoutLoggerEnabled = useWorkoutLoggerPreview();
   const [schedule, setSchedule] = useState<WorkoutReminderSchedule>(() =>
     getSavedReminderSchedule()
   );
@@ -684,6 +689,96 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         </div>
 
         <ThemeModeSelector />
+      </section>
+
+      {/* Section 1B: New Navigation (Preview) — OFF by default */}
+      <section
+        aria-labelledby="settings-nav-preview-heading"
+        className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-sm"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[var(--primary)] flex items-center justify-center shrink-0">
+              <Navigation className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="settings-nav-preview-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--fg)]"
+              >
+                New navigation (preview)
+              </h2>
+              <p className="text-xs text-[var(--fg-muted)] mt-0.5 max-w-xl">
+                Try the rounded bottom bar with a raised center <strong>+</strong> quick-action button and swipe switching between all 6 tabs. Turn off anytime to return to the classic bar. You can also preview with <code className="font-mono text-[11px]">?nav=new</code>.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={newNavEnabled}
+            aria-label="New navigation (preview)"
+            onClick={() => setNewNavPreviewEnabled(!newNavEnabled)}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
+              newNavEnabled
+                ? "bg-[var(--primary)] border-[var(--primary)]"
+                : "bg-[var(--surface-2)] border-[var(--line)]"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                newNavEnabled ? "translate-x-6" : "translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
+      </section>
+
+      {/* Section 1C: Workout Logger & Feedback (Preview) — OFF by default */}
+      <section
+        aria-labelledby="settings-logger-preview-heading"
+        className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-sm"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[var(--primary)] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="settings-logger-preview-heading"
+                className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--fg)]"
+              >
+                Workout logger &amp; feedback (preview)
+              </h2>
+              <p className="text-xs text-[var(--fg-muted)] mt-0.5 max-w-xl">
+                Track per-set weight, reps or duration with checkboxes, automatic rest timer, personal record alerts, and post-workout feedback with a shareable summary card. You can also preview with <code className="font-mono text-[11px]">?logger=new</code>.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={workoutLoggerEnabled}
+            aria-label="Workout logger & feedback (preview)"
+            onClick={() => setWorkoutLoggerPreviewEnabled(!workoutLoggerEnabled)}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
+              workoutLoggerEnabled
+                ? "bg-[var(--primary)] border-[var(--primary)]"
+                : "bg-[var(--surface-2)] border-[var(--line)]"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                workoutLoggerEnabled ? "translate-x-6" : "translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
       </section>
 
       {/* Section 2: Workout Push Notifications */}

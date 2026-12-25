@@ -3,9 +3,11 @@ import { useApp } from "../context/AppContext";
 import { motion } from "motion/react";
 import { CheckCircle2, XCircle, Loader2, Sparkles, ArrowRight } from "lucide-react";
 import { isCapacitorNative } from "../platform/apiClient";
+import { resolvePostUpgradeDestination } from "../utils/trainingRecommendationEngine";
 
 const VIEW_TO_PATH_MAP: Record<string, string> = {
   "home": "/",
+  "training-hub": "/training-hub",
   "payment-success": "/payment/success",
   "library": "/premium/library",
   "workout-generator": "/premium/workout-generator",
@@ -68,15 +70,15 @@ export default function PaymentSuccessView() {
     };
   }, []);
 
-  // Automated premium redirect to original requested page or premium dashboard
+  // Automated premium redirect to original requested program or Training Hub
   useEffect(() => {
     if (status === "success") {
       const timer = setTimeout(() => {
         const attemptedView = localStorage.getItem("fit_attempted_view");
         localStorage.removeItem("fit_attempted_view");
-        const path = attemptedView ? (VIEW_TO_PATH_MAP[attemptedView] || "/premium/dashboard") : "/premium/dashboard";
+        const targetView = resolvePostUpgradeDestination(attemptedView);
+        const path = VIEW_TO_PATH_MAP[targetView] || "/training-hub";
         if (isCapacitorNative()) {
-          const targetView = attemptedView && VIEW_TO_PATH_MAP[attemptedView] ? attemptedView : "dashboard";
           window.history.replaceState({ view: targetView }, "", path);
           setView(targetView);
           return;
@@ -180,12 +182,18 @@ export default function PaymentSuccessView() {
               onClick={() => {
                 const attemptedView = localStorage.getItem("fit_attempted_view");
                 localStorage.removeItem("fit_attempted_view");
-                const path = attemptedView ? (VIEW_TO_PATH_MAP[attemptedView] || "/premium/dashboard") : "/premium/dashboard";
+                const targetView = resolvePostUpgradeDestination(attemptedView);
+                const path = VIEW_TO_PATH_MAP[targetView] || "/training-hub";
+                if (isCapacitorNative()) {
+                  window.history.replaceState({ view: targetView }, "", path);
+                  setView(targetView);
+                  return;
+                }
                 window.location.assign(path);
               }}
               className="w-full min-h-[48px] flex items-center justify-center gap-2 bg-[#E53935] hover:bg-[#C62828] text-white font-semibold py-4 px-6 rounded-2xl shadow-lg shadow-[#E53935]/20 transition-all cursor-pointer group"
             >
-              Enter Dashboard
+              Open Training Hub
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </button>
           </motion.div>

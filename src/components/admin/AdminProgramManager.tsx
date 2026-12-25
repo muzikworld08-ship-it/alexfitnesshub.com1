@@ -63,6 +63,7 @@ interface ProgramFormDraft {
   heroImageUrl: string;
   routeView: string;
   isCoreFlagship: boolean;
+  aiRulesEnabled: boolean;
   customWorkouts: CustomWorkoutDraft[];
 }
 
@@ -152,6 +153,7 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
     heroImageUrl: entry.heroImageUrl || entry.thumbnailUrl || "",
     routeView: entry.routeView || `custom-program:${entry.id}`,
     isCoreFlagship: Boolean(entry.isCoreFlagship),
+    aiRulesEnabled: entry.aiRulesEnabled === true,
     customWorkouts: Array.isArray(entry.customWorkouts)
       ? entry.customWorkouts.map((w: any, idx: number) => ({
           id: String(w.id || `${entry.id}_day_${idx + 1}`),
@@ -300,6 +302,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       environment: "home",
       isPremium: false,
       published: !prefillSlot6,
+      aiRulesEnabled: false,
       sortOrder: prefillSlot6 ? 6 : nextDefaultOrder,
       thumbnailUrl: "",
       heroImageUrl: "",
@@ -487,6 +490,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           editingDraft.thumbnailUrl.trim(),
         routeView,
         isCoreFlagship: Boolean(editingDraft.isCoreFlagship),
+        aiRulesEnabled: editingDraft.aiRulesEnabled === true,
         updatedAt: nowIso,
       };
 
@@ -541,6 +545,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           sortOrder: payload.sortOrder,
           thumbnailUrl: payload.thumbnailUrl,
           heroImageUrl: payload.heroImageUrl,
+          aiRulesEnabled: payload.aiRulesEnabled,
           updatedAt: nowIso,
         },
         { merge: true },
@@ -1026,6 +1031,23 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                 />
                 <span className="text-xs font-bold text-[#171717] dark:text-white">
                   Published in Challenges Hub
+                </span>
+              </label>
+
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none min-h-[44px]">
+                <input
+                  type="checkbox"
+                  checked={editingDraft.aiRulesEnabled}
+                  onChange={(e) =>
+                    setEditingDraft((prev) =>
+                      prev ? { ...prev, aiRulesEnabled: e.target.checked } : prev
+                    )
+                  }
+                  className="w-4 h-4 accent-[#E10600]"
+                />
+                <span className="text-xs font-bold text-[#171717] dark:text-white inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#E10600]" />
+                  AI Workout Rules Enabled (Off by default)
                 </span>
               </label>
             </div>

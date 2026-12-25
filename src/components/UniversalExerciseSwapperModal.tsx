@@ -4,6 +4,7 @@ import { X, Search, Check, Dumbbell, Filter, Sparkles, RefreshCw, ArrowRightLeft
 import { EXERCISES, Exercise } from "../data/exercises";
 import UnifiedExerciseMedia from "./UnifiedExerciseMedia";
 import { useApp } from "../context/AppContext";
+import { getExerciseInjuryWarning, normalizeUserInjuries } from "../utils/injuryFilter";
 
 export interface SwappableExercise {
   id?: string;
@@ -44,7 +45,8 @@ export default function UniversalExerciseSwapperModal({
   onSelectSwap,
   availableLibrary
 }: UniversalExerciseSwapperModalProps) {
-  const { exercises: appContextExercises } = useApp();
+  const { exercises: appContextExercises, user } = useApp();
+  const userInjuries = useMemo(() => normalizeUserInjuries((user as any)?.injuries), [user]);
   const poolExercises = (availableLibrary && availableLibrary.length > 0)
     ? availableLibrary
     : (appContextExercises && appContextExercises.length > 0 ? appContextExercises : EXERCISES);
@@ -172,8 +174,13 @@ export default function UniversalExerciseSwapperModal({
       }
 
       return true;
+    }).sort((a, b) => {
+      if (userInjuries.length === 0) return 0;
+      const aWarn = getExerciseInjuryWarning(a, userInjuries) ? 1 : 0;
+      const bWarn = getExerciseInjuryWarning(b, userInjuries) ? 1 : 0;
+      return aWarn - bWarn;
     });
-  }, [poolExercises, currentExercise, currentName, currentMuscles, primaryCategory, forceAllCategories, selectedEquipmentFilter, searchQuery]);
+  }, [poolExercises, currentExercise, currentName, currentMuscles, primaryCategory, forceAllCategories, selectedEquipmentFilter, searchQuery, userInjuries]);
 
   if (!isOpen || !currentExercise) return null;
 
@@ -279,6 +286,7 @@ export default function UniversalExerciseSwapperModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {filteredExercises.map(ex => {
                 const equip = Array.isArray(ex.equipment) ? ex.equipment.join(", ") : (ex.equipment || "Bodyweight");
+                const injuryWarning = userInjuries.length > 0 ? getExerciseInjuryWarning(ex, userInjuries) : null;
                 return (
                   <div
                     key={ex.id}
@@ -307,6 +315,11 @@ export default function UniversalExerciseSwapperModal({
                         <p className="text-[11px] text-[#666666] dark:text-neutral-400 mt-0.5 line-clamp-1">
                           Equipment: <span className="font-bold text-[#171717] dark:text-neutral-200">{equip}</span>
                         </p>
+                        {injuryWarning && (
+                          <p className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 mt-1 leading-snug">
+                            Caution ({injuryWarning.label}): {injuryWarning.reason}
+                          </p>
+                        )}
                       </div>
                     </div>
 

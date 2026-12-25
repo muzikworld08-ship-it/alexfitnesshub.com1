@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   runTransaction,
@@ -24,6 +25,12 @@ import {
   type FirestoreWriteResult,
   type WriteSyncStatus
 } from "../lib/firebase";
+import {
+  recordFirestoreError,
+  recordFirestoreRead,
+  recordFirestoreSuccess,
+  registerFirestoreListener
+} from "../lib/firestoreDiagnostics";
 
 export type ActivityType = "WORKOUT" | "CARDIO" | "REST" | "COMBINED" | "UNASSIGNED";
 
@@ -617,43 +624,57 @@ export function subscribeMemberSchedule(
     });
   };
 
-  const handleErr = (err: any) => {
+  const handleErr = (colPath: string) => (err: any) => {
+    const code = String(err?.code || "unknown");
+    const msg = String(err?.message || err || "Listener error");
+    recordFirestoreError(colPath, code, msg, isQuotaErrorObject(err));
     if (onError) onError(err instanceof Error ? err : new Error(String(err)));
   };
 
   const unsubs: Unsubscribe[] = [];
+  const unregisterFns: Array<() => void> = [];
 
   try {
+    unregisterFns.push(registerFirestoreListener(`users/${uid}/enrollments`));
     unsubs.push(
       onSnapshot(
         doc(db, "users", uid, "enrollments", progKey),
         (snap) => {
+          recordFirestoreRead(`users/${uid}/enrollments`, 1);
+          recordFirestoreSuccess();
           currentState.enrollment = snap.exists() ? (snap.data() as MemberEnrollmentDoc) : null;
           emit();
         },
-        handleErr
+        handleErr(`users/${uid}/enrollments`)
       )
     );
 
+    unregisterFns.push(registerFirestoreListener(`users/${uid}/weeklySchedules`));
     unsubs.push(
       onSnapshot(
         doc(db, "users", uid, "weeklySchedules", progKey),
         (snap) => {
+          recordFirestoreRead(`users/${uid}/weeklySchedules`, 1);
+          recordFirestoreSuccess();
           currentState.weeklySchedule = snap.exists() ? (snap.data() as MemberWeeklyScheduleDoc) : null;
           emit();
         },
-        handleErr
+        handleErr(`users/${uid}/weeklySchedules`)
       )
     );
 
     const routinesQuery = query(
       collection(db, "users", uid, "dailyRoutines"),
-      where("programId", "==", progKey)
+      where("programId", "==", progKey),
+      limit(30)
     );
+    unregisterFns.push(registerFirestoreListener(`users/${uid}/dailyRoutines`));
     unsubs.push(
       onSnapshot(
         routinesQuery,
         (snap) => {
+          recordFirestoreRead(`users/${uid}/dailyRoutines`, snap.size || 1);
+          recordFirestoreSuccess();
           const map: Record<string, MemberDailyRoutineDoc> = {};
           snap.forEach((docSnap) => {
             const data = docSnap.data() as MemberDailyRoutineDoc;
@@ -664,15 +685,20 @@ export function subscribeMemberSchedule(
           currentState.dailyRoutines = map;
           emit();
         },
-        handleErr
+        handleErr(`users/${uid}/dailyRoutines`)
       )
     );
   } catch (err) {
-    handleErr(err);
+    handleErr(`users/${uid}/dailyRoutines`)(err);
   }
 
   return () => {
     unsubs.forEach((fn) => {
+      try {
+        fn();
+      } catch {}
+    });
+    unregisterFns.forEach((fn) => {
       try {
         fn();
       } catch {}
@@ -692,9 +718,12 @@ export function subscribeProgramSchedules(
   const progKey = sanitizeFirestoreIdSegment(programId);
 
   try {
-    return onSnapshot(
+    const unregister = registerFirestoreListener(`programs/${progKey}/schedules`);
+    const unsub = onSnapshot(
       collection(db, "programs", progKey, "schedules"),
       (snap) => {
+        recordFirestoreRead(`programs/${progKey}/schedules`, snap.size || 1);
+        recordFirestoreSuccess();
         const result: Record<string, ProgramScheduleSlotDoc> = {};
         snap.forEach((d) => {
           result[d.id] = { ...(d.data() as ProgramScheduleSlotDoc), scheduleId: d.id, programId: progKey };
@@ -702,9 +731,14 @@ export function subscribeProgramSchedules(
         onUpdate(result);
       },
       (err) => {
+        recordFirestoreError(`programs/${progKey}/schedules`, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
         if (onError) onError(err instanceof Error ? err : new Error(String(err)));
       }
     );
+    return () => {
+      try { unsub(); } catch {}
+      unregister();
+    };
   } catch (err) {
     if (onError) onError(err instanceof Error ? err : new Error(String(err)));
     return () => {};
@@ -726,11 +760,15 @@ export function subscribeMemberCompletedExercises(
   try {
     const q = query(
       collection(db, "users", uid, "completedExercises"),
-      where("programId", "==", progKey)
+      where("programId", "==", progKey),
+      limit(200)
     );
-    return onSnapshot(
+    const unregister = registerFirestoreListener(`users/${uid}/completedExercises`);
+    const unsub = onSnapshot(
       q,
       (snap) => {
+        recordFirestoreRead(`users/${uid}/completedExercises`, snap.size || 1);
+        recordFirestoreSuccess();
         const list: CompletedExerciseDoc[] = [];
         snap.forEach((d) => {
           list.push({ ...(d.data() as CompletedExerciseDoc), id: d.id });
@@ -738,9 +776,14 @@ export function subscribeMemberCompletedExercises(
         onUpdate(list);
       },
       (err) => {
+        recordFirestoreError(`users/${uid}/completedExercises`, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
         if (onError) onError(err instanceof Error ? err : new Error(String(err)));
       }
     );
+    return () => {
+      try { unsub(); } catch {}
+      unregister();
+    };
   } catch (err) {
     if (onError) onError(err instanceof Error ? err : new Error(String(err)));
     return () => {};
@@ -762,8 +805,13 @@ export async function readAllMemberScheduleData(
     const [enrSnap, weeklySnap, routinesSnap] = await Promise.all([
       getDoc(doc(db, "users", uid, "enrollments", progKey)),
       getDoc(doc(db, "users", uid, "weeklySchedules", progKey)),
-      getDocs(query(collection(db, "users", uid, "dailyRoutines"), where("programId", "==", progKey)))
+      getDocs(query(collection(db, "users", uid, "dailyRoutines"), where("programId", "==", progKey), limit(30)))
     ]);
+
+    recordFirestoreRead(`users/${uid}/enrollments`, 1);
+    recordFirestoreRead(`users/${uid}/weeklySchedules`, 1);
+    recordFirestoreRead(`users/${uid}/dailyRoutines`, routinesSnap.size || 1);
+    recordFirestoreSuccess();
 
     const dailyRoutines: Record<string, MemberDailyRoutineDoc> = {};
     routinesSnap.forEach((d) => {
@@ -778,7 +826,8 @@ export async function readAllMemberScheduleData(
       weeklySchedule: weeklySnap.exists() ? (weeklySnap.data() as MemberWeeklyScheduleDoc) : null,
       dailyRoutines
     };
-  } catch (err) {
+  } catch (err: any) {
+    recordFirestoreError(`users/${uid}/dailyRoutines`, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     console.warn("[readAllMemberScheduleData] Notice:", err);
     return { enrollment: null, weeklySchedule: null, dailyRoutines: {} };
   }

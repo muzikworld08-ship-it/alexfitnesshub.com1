@@ -14,6 +14,7 @@ export type AppView =
   | "nutrition"
   | "daily-plan"
   | "challenges"
+  | "training-hub"
   | "immortal-90"
   | "custom-program"
   | "community"
@@ -38,6 +39,7 @@ export type AppView =
   | "printable-pdf-success"
   | "my-digital-products"
   | "onboarding"
+  | "start"
   | "login"
   | "signin"
   | "signup"
@@ -68,6 +70,7 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   nutrition: "/nutrition",
   "daily-plan": "/daily-plan",
   challenges: "/challenges",
+  "training-hub": "/training-hub",
   "immortal-90": "/immortal-90",
   "custom-program": "/program-detail",
   "free-workout": "/free-workout",
@@ -93,6 +96,7 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   "printable-pdf-success": "/printable-pdfs/success",
   "my-digital-products": "/my-digital-products",
   onboarding: "/onboarding",
+  start: "/start/1",
   login: "/login",
   signin: "/login",
   signup: "/login",
@@ -133,6 +137,8 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/premium/daily-plan": "daily-plan",
   "/challenges": "challenges",
   "/premium/challenges": "challenges",
+  "/training-hub": "training-hub",
+  "/training": "training-hub",
   "/immortal": "immortal-90",
   "/immortal-90": "immortal-90",
   "/immortal_90": "immortal-90",
@@ -202,6 +208,7 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/digital-products": "my-digital-products",
   "/my-pdfs": "my-digital-products",
   "/onboarding": "onboarding",
+  "/start": "start",
   "/login": "login",
   "/signin": "login",
   "/signup": "login",
@@ -230,7 +237,7 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
  * Views rendered inside the standalone full-page ModuleShell frame.
  * Phase 2 opts in "challenges" (Workouts module); Phase 7 opts in "cardio"; Phase 8 opts in "nutrition".
  */
-export const MODULE_SHELL_VIEWS = new Set<string>(["challenges", "cardio", "nutrition"]);
+export const MODULE_SHELL_VIEWS = new Set<string>(["challenges", "training-hub", "cardio", "nutrition"]);
 
 export function isModuleShellView(view: string): boolean {
   return MODULE_SHELL_VIEWS.has(view);
@@ -248,7 +255,9 @@ export function isModuleSubRoutePath(pathname: string): boolean {
     normalized === "/workouts" ||
     normalized.startsWith("/workouts/") ||
     normalized.startsWith("/cardio/") ||
-    normalized.startsWith("/nutrition/")
+    normalized.startsWith("/nutrition/") ||
+    normalized === "/start" ||
+    normalized.startsWith("/start/")
   );
 }
 
@@ -275,6 +284,9 @@ export function resolveViewFromPath(pathname: string): string {
   }
   if (normalized.startsWith("/nutrition/")) {
     return "nutrition";
+  }
+  if (normalized === "/start" || normalized.startsWith("/start/")) {
+    return "start";
   }
 
   // Fallback: Default to "home" view

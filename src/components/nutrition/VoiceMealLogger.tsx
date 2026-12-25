@@ -3,6 +3,10 @@ import { Loader2, Mic, MicOff, Plus, Sparkles } from "lucide-react";
 import { auth } from "../../lib/firebase";
 import { apiFetch } from "../../platform/apiClient";
 import { InlineValidationText, triggerRecordHaptic } from "../ui/InteractivePrimitives";
+import EditableEstimatedIngredients, {
+  sumMealIngredients,
+  type EditableMealIngredient,
+} from "./EditableEstimatedIngredients";
 
 interface ParsedMeal {
   mealName: string;
@@ -177,24 +181,28 @@ export default function VoiceMealLogger({ onLogMeal }: VoiceMealLoggerProps) {
       <InlineValidationText error={error} />
 
       {parsed && (
-        <div className="rounded-xl bg-[var(--surface-2)] p-3 space-y-2 text-xs">
+        <div className="rounded-xl bg-[var(--surface-2)] p-3 space-y-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-[var(--fg)]">{parsed.mealName}</span>
-            <span className="text-[10px] font-semibold text-[var(--fg-muted)]">Estimated</span>
+            <span className="text-[10px] font-black uppercase text-[var(--warning)]">Estimated</span>
           </div>
           <p className="font-semibold text-[var(--fg)] tabular-nums">
             ~{parsed.totalCalories} kcal · P {parsed.totalProteinG}g · C {parsed.totalCarbsG}g · F {parsed.totalFatG}g
           </p>
-          {parsed.items.length > 0 && (
-            <ul className="space-y-1 text-[var(--fg-muted)] border-t border-[var(--line)] pt-2">
-              {parsed.items.map((it, i) => (
-                <li key={i} className="flex justify-between gap-2">
-                  <span>{it.name} ({it.portion})</span>
-                  <span className="tabular-nums shrink-0">{it.calories} kcal</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <EditableEstimatedIngredients
+            items={parsed.items}
+            onChange={(nextItems: EditableMealIngredient[]) => {
+              const totals = sumMealIngredients(nextItems);
+              setParsed({
+                ...parsed,
+                items: nextItems,
+                totalCalories: totals.calories,
+                totalProteinG: totals.proteinG,
+                totalCarbsG: totals.carbsG,
+                totalFatG: totals.fatG,
+              });
+            }}
+          />
           {onLogMeal && (
             <button
               type="button"

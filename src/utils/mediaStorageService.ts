@@ -1,6 +1,7 @@
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, collection, getDocs } from "firebase/firestore";
-import { storage, db, isMockFirebase, logFirebaseError, safeFirestoreSetDoc, fetchWithFirebaseAuth } from "../lib/firebase";
+import { doc, collection, getDocs, query, limit } from "firebase/firestore";
+import { storage, db, isMockFirebase, logFirebaseError, safeFirestoreSetDoc, fetchWithFirebaseAuth, isQuotaErrorObject } from "../lib/firebase";
+import { recordFirestoreRead, recordFirestoreSuccess, recordFirestoreError } from "../lib/firestoreDiagnostics";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { isCustomExerciseId } from "./exerciseHydration";
 
@@ -309,14 +310,32 @@ export async function saveExerciseMediaToDatabase(
     return { success: false, finalUrl: null, error: lastError || "Failed to confirm Firestore media persistence." };
   }
 
+  invalidateExerciseMediaCache();
   return { success: true, finalUrl: serverFinalUrl };
+}
+
+const EXERCISE_MEDIA_CACHE_TTL_MS = 2 * 60 * 1000;
+let cachedMediaOverrides: Record<string, { customMediaUrl: string; customMediaType: "image" | "video" }> | null = null;
+let cachedMediaOverridesAt = 0;
+
+/**
+ * Clears the short-lived in-memory exercise media cache after an admin edit/upload.
+ */
+export function invalidateExerciseMediaCache(): void {
+  cachedMediaOverrides = null;
+  cachedMediaOverridesAt = 0;
 }
 
 /**
  * Fetches saved exercise custom media records authoritatively from Cloud Firestore.
  * Strictly includes ONLY custom exercises whose ID starts with "custom_ex_".
+ * Cached in memory for 2 minutes and bounded with limit(300) per collection to protect daily quota.
  */
 export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string, { customMediaUrl: string; customMediaType: "image" | "video" }>> {
+  if (cachedMediaOverrides && Date.now() - cachedMediaOverridesAt < EXERCISE_MEDIA_CACHE_TTL_MS) {
+    return { ...cachedMediaOverrides };
+  }
+
   const result: Record<string, { customMediaUrl: string; customMediaType: "image" | "video" }> = {};
 
   const isUsableUrl = (u: any): u is string => {
@@ -331,25 +350,39 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
     result[cleanId] = { customMediaUrl: url, customMediaType: type };
   };
 
+  const recordFetchFailure = (colName: string, reason: any) => {
+    const code = String(reason?.code || "unknown");
+    const msg = String(reason?.message || reason || "Failed to read collection");
+    recordFirestoreError(colName, code, msg, isQuotaErrorObject(reason));
+  };
+
   if (!isMockFirebase && db) {
     const deletedSet = new Set<string>();
     const [delRes, mediaRes, exRes, genRes, manifestRes] = await Promise.allSettled([
-      getDocs(collection(db, "deleted_exercises")),
-      getDocs(collection(db, "exercise_media")),
-      getDocs(collection(db, "exercises")),
-      getDocs(collection(db, "generated_exercises")),
-      getDocs(collection(db, "assets_manifest"))
+      getDocs(query(collection(db, "deleted_exercises"), limit(300))),
+      getDocs(query(collection(db, "exercise_media"), limit(300))),
+      getDocs(query(collection(db, "exercises"), limit(300))),
+      getDocs(query(collection(db, "generated_exercises"), limit(300))),
+      getDocs(query(collection(db, "assets_manifest"), limit(300)))
     ]);
 
+    let anySuccess = false;
+
     if (delRes.status === "fulfilled") {
+      anySuccess = true;
+      recordFirestoreRead("deleted_exercises", delRes.value.size || 1);
       delRes.value.forEach((d) => {
         deletedSet.add(d.id);
         const data = d.data();
         if (data?.id) deletedSet.add(String(data.id));
       });
+    } else {
+      recordFetchFailure("deleted_exercises", delRes.reason);
     }
 
     if (mediaRes.status === "fulfilled") {
+      anySuccess = true;
+      recordFirestoreRead("exercise_media", mediaRes.value.size || 1);
       mediaRes.value.forEach((docSnap) => {
         const d = docSnap.data();
         const canonicalId = isCustomExerciseId(d?.exerciseId) ? String(d.exerciseId).trim() : docSnap.id;
@@ -361,11 +394,14 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
         }
       });
     } else {
+      recordFetchFailure("exercise_media", mediaRes.reason);
       console.warn("[MediaStorage] Firestore exercise_media fetch notice:", mediaRes.reason);
     }
 
     for (const [colName, resItem] of [["exercises", exRes], ["generated_exercises", genRes]] as const) {
       if (resItem.status === "fulfilled") {
+        anySuccess = true;
+        recordFirestoreRead(colName, resItem.value.size || 1);
         resItem.value.forEach((docSnap) => {
           const d = docSnap.data();
           const canonicalId = isCustomExerciseId(d?.id) ? String(d.id).trim() : docSnap.id;
@@ -376,11 +412,14 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
           }
         });
       } else {
+        recordFetchFailure(colName, resItem.reason);
         console.warn(`[MediaStorage] Firestore ${colName} fetch notice:`, resItem.reason);
       }
     }
 
     if (manifestRes.status === "fulfilled") {
+      anySuccess = true;
+      recordFirestoreRead("assets_manifest", manifestRes.value.size || 1);
       manifestRes.value.forEach((docSnap) => {
         const d = docSnap.data();
         const id = String(d.assetId || docSnap.id || "").trim();
@@ -391,7 +430,14 @@ export async function fetchAllExerciseMediaFromDatabase(): Promise<Record<string
         }
       });
     } else {
+      recordFetchFailure("assets_manifest", manifestRes.reason);
       console.warn("[MediaStorage] Firestore assets_manifest fetch notice:", manifestRes.reason);
+    }
+
+    if (anySuccess) {
+      recordFirestoreSuccess();
+      cachedMediaOverrides = { ...result };
+      cachedMediaOverridesAt = Date.now();
     }
   }
 

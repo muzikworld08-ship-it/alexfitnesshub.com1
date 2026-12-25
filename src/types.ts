@@ -70,10 +70,34 @@ export interface UserProfile {
   waterIntakeToday?: number; // accumulated ml
   waterLastLogged?: string; // date string YYYY-MM-DD
   nutritionProfile?: NutritionProfile;
+  workoutTrack?: "male" | "female";
+  targetZones?: string[];
+  injuries?: string[];
+  sessionLength?: string;
+  preferredTime?: string;
+  daysPerWeek?: number;
+  preferredTrainingDays?: number;
+  equipment?: string[];
+  noEquipment?: boolean;
+  workoutAvailability?: {
+    daysPerWeek?: number;
+    sessionLength?: string;
+    preferredTime?: string;
+  };
+  trainingPreferences?: {
+    workoutTrack?: "male" | "female";
+    targetZones?: string[];
+    injuries?: string[];
+    trainingLocation?: "Home" | "Gym";
+    sessionLength?: string;
+    preferredTime?: string;
+  };
   status?: string;
   isBlocked?: boolean;
   isActive?: boolean;
   themePreference?: "system" | "light" | "dark";
+  activeProgramId?: string;
+  activeProgramUpdatedAt?: string;
   workoutReminderSchedule?: WorkoutReminderSchedule;
 }
 

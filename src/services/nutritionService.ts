@@ -828,6 +828,8 @@ export interface CoachChatMessageRecord {
   role: "user" | "assistant";
   message: string;
   createdAt: string;
+  threadId?: string;
+  threadTitle?: string;
 }
 
 const COACH_LOCAL_MSGS_PREFIX = "afh_coach_msgs_v1_";
@@ -847,7 +849,7 @@ export function readCoachLocalMessages(uid: string): CoachChatMessageRecord[] {
 export function writeCoachLocalMessages(uid: string, msgs: CoachChatMessageRecord[]): void {
   try {
     if (typeof localStorage === "undefined" || !uid) return;
-    localStorage.setItem(`${COACH_LOCAL_MSGS_PREFIX}${uid}`, JSON.stringify(msgs.slice(-80)));
+    localStorage.setItem(`${COACH_LOCAL_MSGS_PREFIX}${uid}`, JSON.stringify(msgs.slice(-100)));
   } catch {}
 }
 
@@ -858,7 +860,7 @@ export async function loadCoachMessages(uid: string): Promise<CoachChatMessageRe
     const q = query(
       collection(db, "users", uid, "coach_messages"),
       orderBy("createdAt", "asc"),
-      limit(60)
+      limit(100)
     );
     const snap = await getDocs(q);
     if (snap.empty) return cached;
@@ -868,7 +870,9 @@ export async function loadCoachMessages(uid: string): Promise<CoachChatMessageRe
         id: String(data.id || d.id),
         role: data.role === "user" ? "user" : "assistant",
         message: String(data.message || ""),
-        createdAt: String(data.createdAt || new Date().toISOString())
+        createdAt: String(data.createdAt || new Date().toISOString()),
+        ...(typeof data.threadId === "string" && data.threadId ? { threadId: data.threadId } : {}),
+        ...(typeof data.threadTitle === "string" && data.threadTitle ? { threadTitle: data.threadTitle } : {}),
       };
     });
     writeCoachLocalMessages(uid, remote);
@@ -883,7 +887,7 @@ export async function saveCoachMessageRecord(
   msg: CoachChatMessageRecord
 ): Promise<void> {
   const existing = readCoachLocalMessages(uid);
-  const next = [...existing.filter((m) => m.id !== msg.id), msg].slice(-80);
+  const next = [...existing.filter((m) => m.id !== msg.id), msg].slice(-100);
   writeCoachLocalMessages(uid, next);
   if (!db || !uid || isFirestoreQuotaExhausted()) return;
   try {
@@ -894,7 +898,9 @@ export async function saveCoachMessageRecord(
         userId: uid,
         role: msg.role,
         message: msg.message.slice(0, 6000),
-        createdAt: msg.createdAt
+        createdAt: msg.createdAt,
+        ...(msg.threadId ? { threadId: msg.threadId.slice(0, 64) } : {}),
+        ...(msg.threadTitle ? { threadTitle: msg.threadTitle.slice(0, 80) } : {}),
       })
     );
   } catch (err: any) {
@@ -903,7 +909,26 @@ export async function saveCoachMessageRecord(
   }
 }
 
-export async function clearCoachMessagesRemote(uid: string): Promise<void> {
+export async function clearCoachMessagesRemote(uid: string, threadId?: string): Promise<void> {
+  if (threadId) {
+    const existing = readCoachLocalMessages(uid);
+    const remaining = existing.filter((m) => (m.threadId || "default") !== threadId);
+    writeCoachLocalMessages(uid, remaining);
+    if (!db || !uid || isFirestoreQuotaExhausted()) return;
+    try {
+      const snap = await getDocs(query(collection(db, "users", uid, "coach_messages"), limit(100)));
+      await Promise.all(
+        snap.docs
+          .filter((d) => {
+            const tid = (d.data() as any)?.threadId || "default";
+            return tid === threadId;
+          })
+          .map((d) => deleteDoc(d.ref).catch(() => {}))
+      );
+    } catch {}
+    return;
+  }
+
   writeCoachLocalMessages(uid, []);
   if (!db || !uid || isFirestoreQuotaExhausted()) return;
   try {
@@ -934,6 +959,7 @@ export async function sendCoachChatMessage(params: {
   message: string;
   history: CoachChatMessageRecord[];
   userProfile?: Record<string, any> | null;
+  coachContextSummary?: string;
   dateKey?: string;
   signal?: AbortSignal;
   onDelta?: (delta: string, fullText: string) => void;
@@ -959,8 +985,9 @@ export async function sendCoachChatMessage(params: {
       body: JSON.stringify({
         stream: true,
         message: params.message,
-        history: params.history.slice(-6),
+        history: params.history.slice(-8),
         userProfile: params.userProfile || undefined,
+        coachContextSummary: params.coachContextSummary || undefined,
         dateKey
       })
     });

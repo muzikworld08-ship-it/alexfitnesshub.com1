@@ -73,7 +73,7 @@ import {
 } from "./src/utils/exerciseHydration";
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
-import { registerNutritionRoutes } from "./src/server/nutritionRoutes";
+import { registerNutritionRoutes, invalidateNutritionPremiumCache } from "./src/server/nutritionRoutes";
 import { registerFoodRoutes } from "./src/server/foodRoutes";
 import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
@@ -1693,17 +1693,26 @@ async function checkPremiumStatus(req: any, res: any, next: any) {
 
     const profile = userSnap.data();
     const isAdmin = profile.role === "admin" || isServerAdminEmail(decoded.email);
-    const isPremiumStatus = profile.subscriptionStatus === "premium" || 
-                            profile.subscriptionStatus === "active" ||
-                            profile.subscription === "premium" ||
-                            profile.subscription === "active" ||
-                            profile.isPremium === true ||
-                            profile.premiumAccess === true ||
-                            profile.isFreeTrial === true ||
-                            profile.freeTrialStatus === "active" ||
-                            profile.subscriptionTier === "trial" ||
-                            profile.paymentStatus === "paid";
-    
+    const status = String(profile.subscriptionStatus || "").toLowerCase().trim();
+    const sub = String(profile.subscription || "").toLowerCase().trim();
+    const tier = String(profile.membershipTier ?? profile.subscriptionTier ?? "").toLowerCase().trim();
+    const payStatus = String(profile.paymentStatus || "").toLowerCase().trim();
+    const isPremiumStatus =
+      status === "premium" ||
+      status === "active" ||
+      status === "elite" ||
+      status === "vip" ||
+      sub === "premium" ||
+      sub === "active" ||
+      sub === "elite" ||
+      sub === "vip" ||
+      tier === "elite" ||
+      tier === "vip" ||
+      tier === "premium" ||
+      profile.isPremium === true ||
+      profile.premiumAccess === true ||
+      payStatus === "paid";
+
     // Validate expiration if set
     let hasExpired = false;
     if (isPremiumStatus && !isAdmin && profile.subscriptionExpiry) {
@@ -1767,16 +1776,25 @@ async function requirePremium(req: any, res: any, next: any) {
 
     const profile = userSnap.data();
     const isAdmin = profile.role === "admin" || isServerAdminEmail(decoded.email);
-    const isPremiumStatus = profile.subscriptionStatus === "premium" || 
-                            profile.subscriptionStatus === "active" ||
-                            profile.subscription === "premium" ||
-                            profile.subscription === "active" ||
-                            profile.isPremium === true ||
-                            profile.premiumAccess === true ||
-                            profile.isFreeTrial === true ||
-                            profile.freeTrialStatus === "active" ||
-                            profile.subscriptionTier === "trial" ||
-                            profile.paymentStatus === "paid";
+    const status = String(profile.subscriptionStatus || "").toLowerCase().trim();
+    const sub = String(profile.subscription || "").toLowerCase().trim();
+    const tier = String(profile.membershipTier ?? profile.subscriptionTier ?? "").toLowerCase().trim();
+    const payStatus = String(profile.paymentStatus || "").toLowerCase().trim();
+    const isPremiumStatus =
+      status === "premium" ||
+      status === "active" ||
+      status === "elite" ||
+      status === "vip" ||
+      sub === "premium" ||
+      sub === "active" ||
+      sub === "elite" ||
+      sub === "vip" ||
+      tier === "elite" ||
+      tier === "vip" ||
+      tier === "premium" ||
+      profile.isPremium === true ||
+      profile.premiumAccess === true ||
+      payStatus === "paid";
 
     // Expiration check: if subscription expiry date has passed, automatically revert status and block
     if (isPremiumStatus && !isAdmin && profile.subscriptionExpiry) {
@@ -1784,11 +1802,20 @@ async function requirePremium(req: any, res: any, next: any) {
       if (!isNaN(expiryDate.getTime()) && expiryDate < new Date()) {
         console.warn(`[Auth Security Denial] Subscription expired for user UID ${decoded.uid} on ${profile.subscriptionExpiry}. Reverting status to free.`);
         profile.subscriptionStatus = "free";
+        profile.subscription = "free";
         profile.subscriptionTier = "none";
+        profile.isPremium = false;
+        profile.premiumAccess = false;
+        profile.paymentStatus = "expired";
+        invalidateNutritionPremiumCache(decoded.uid);
         await setServerFirestoreDoc("users", decoded.uid, {
           ...profile,
           subscriptionStatus: "free",
-          subscriptionTier: "none"
+          subscription: "free",
+          subscriptionTier: "none",
+          isPremium: false,
+          premiumAccess: false,
+          paymentStatus: "expired"
         }, true, token).catch(err => console.warn("Failed to revert expired user in Firestore:", err));
 
         return res.status(403).json({
@@ -2051,6 +2078,7 @@ app.post("/api/admin/users/:uid/manage", requireAdmin, async (req: any, res: any
     }
 
     const writeRes = await setServerFirestoreDoc("users", targetUid, patch, true, req.authToken);
+    invalidateNutritionPremiumCache(targetUid);
     await logAdminActivityOnFirebase(
       req.user.email || "",
       req.user.uid || "",
@@ -2350,121 +2378,57 @@ app.post("/api/mail/subscribe", async (req: any, res: any) => {
 
 // 1. AI COACH PROFILE PROXY
 app.post("/api/gemini/coach", requirePremium, async (req, res) => {
-  const { goal, currentWeight, targetWeight, query, history = [], userEmail, includeWarmup } = req.body;
+  const { goal, currentWeight, targetWeight, query, history = [], userEmail, includeWarmup, coachContextSummary } = req.body;
 
   try {
     const ai = getGeminiClient();
 
     if (!ai) {
-      // Elegant rule-based fallback response if the key is missing during production/offline mode
-      const warmupSection = includeWarmup ? `
-#### ⏱️ 5-Minute Dynamic Warm-Up Sequence (Warm-Up Generator Active)
-*Prepare your neuromuscular system and lubricate joints before loading weight:*
-1. **0:00 - 1:00:** Arm Circles & Chest Expansions (30s forward, 30s backward)
-2. **1:00 - 2:00:** Standing Hip Circles & Leg Swings (Dynamic hip mobility)
-3. **2:00 - 3:00:** Slow Bodyweight Air Squats to Calf Raises (Glute & ankle prep)
-4. **3:00 - 4:00:** Inchworms with World's Greatest Stretch (Hamstrings & thoracic spine)
-5. **4:00 - 5:00:** Light High-Knee Skips & Shadow Jumping Jacks (Elevate core temperature)
-` : "";
-
-      return res.json({
-        success: true,
-        text: `### 🌟 Fallback AI Fitness Coach Response (API Key Not Configured)
-
-Hello! I am your **AlexFitnessHub AI Fitness Coach**. I see that you have a fitness goal of **${goal || "General Health"}**. 
-
-To help you succeed, here is a professional, personalized blueprint:
-${warmupSection}
-#### 🏃‍♂️ Training Recommendations
-- **Primary Style:** Focus on structured strength training integrated with cardio sessions.
-- **Chest & Shoulders:** Complete bench pressing and dumbbell flyes to expand target metrics.
-- **Lower Body:** Prioritize squats and deadlifts 2x weekly to stimulate natural fat loss or muscle building.
-
-#### 🍊 Personalized Nutrition & Fruit Guide
-- **Calorie Target:** Approx. **${currentWeight ? Number(currentWeight) * 30 : 2200} kcal/day** to support body recomposition.
-- **Optimal Foods:** Clean proteins (chicken breast, fish, eggs, tofu) paired with complex carbs (sweet potatoes, oats).
-- **Recommended Fruits:** Strawberries, blueberries, and apples for rich fiber & natural antioxidants.
-- **Hydration:** Aim for 3.5 liters of water daily.
-
-*Configuring your real **GEMINI_API_KEY** in the environment variables will unlock full, dynamic, and unlimited conversational coaching!*`
+      return res.status(503).json({
+        success: false,
+        error: "AI Coach service is not configured on the server. Please configure GEMINI_API_KEY."
       });
     }
 
-    // Build chat conversation context
     const warmupInstruction = includeWarmup ? `
-### ⏱️ WARM-UP GENERATOR IS ACTIVATED:
-You MUST prepend a dedicated "5-Minute Dynamic Warm-Up Sequence" before any recommended workout routine.
-The warm-up must include 5 distinct, progressive 60-second movements:
-1. Minute 1 (0:00 - 1:00): Arm Circles & Horizontal Chest Expansions
-2. Minute 2 (1:00 - 2:00): Standing Hip Openers & Alternating Leg Swings
-3. Minute 3 (2:00 - 3:00): Bodyweight Air Squats to Calf Raises
-4. Minute 4 (3:00 - 4:00): Inchworms with World's Greatest Stretch
-5. Minute 5 (4:00 - 5:00): High-Knee Skips & Light Jumping Jacks
-Ensure this is clearly labeled with duration and movement execution before diving into working sets.` : "";
+### WARM-UP GENERATOR IS ACTIVATED:
+You MUST prepend a dedicated "5-Minute Dynamic Warm-Up Sequence" before any recommended workout routine with 5 distinct 60-second movements.` : "";
 
-    const systemInstruction = `You are Alex, the virtual premium personal trainer and expert diet coach at "AlexFitnessHub".
+    const contextBlock =
+      typeof coachContextSummary === "string" && coachContextSummary.trim().length > 0
+        ? `\n\n[AUTHENTICATED USER CONTEXT]\n${coachContextSummary.trim().slice(0, 2200)}`
+        : "";
+
+    const systemInstruction = `You are Coach Aura, the virtual premium personal trainer and expert diet coach at "AlexFitnessHub".
 The user has a current weight of ${currentWeight || "unspecified"} kg and a target weight of ${targetWeight || "unspecified"} kg.
 Their primary goal is "${goal || "Fitness Maintenance"}".
-You provide highly engaging, clear, science-backed personal training, customized recovery instructions, customized food, water, fruit suggestions, and detailed daily calorie guidance.
-Always format your answers in highly structured, beautiful, and easy-to-read Markdown with headers, icons, clean spacing, and bold highlights. Keep your tone encouraging, professional, and strictly dedicated to fitness and diet.${warmupInstruction}`;
+Never fabricate stats or progress not present in the context. Keep guidance practical, science-backed, and cleanly formatted in Markdown.${warmupInstruction}`;
 
-    const chatHistory = history.map((h: any) => ({
-      role: h.role === "user" ? "user" : "model",
-      parts: [{ text: h.message }]
-    }));
+    const historyText = Array.isArray(history) && history.length > 0
+      ? `[RECENT CHAT]\n${history.slice(-8).map((h: any) => `${h.role === "user" ? "User" : "Coach"}: ${String(h.message || "").slice(0, 400)}`).join("\n")}\n\n`
+      : "";
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: [
-        ...chatHistory,
-        { text: query || `Generate a detailed progress and wellness start guide for my goal of ${goal}` }
-      ],
-      config: {
-        systemInstruction,
-        temperature: 0.7,
+    const prompt = `${contextBlock ? `${contextBlock}\n\n` : ""}${historyText}[USER] ${query || `Generate a detailed progress and wellness start guide for my goal of ${goal || "General Fitness"}`}`;
+
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      system_instruction: systemInstruction,
+      input: prompt,
+      store: false,
+      generation_config: {
+        temperature: 0.65,
+        max_output_tokens: 700
       }
     });
 
-    const aiResponseText = response.text || "I was unable to formulate a response. Please try reframing your query.";
+    const aiResponseText = interaction.output_text?.trim() || "I was unable to formulate a response. Please try reframing your query.";
     return res.json({ success: true, text: aiResponseText });
 
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { goal, currentWeight, targetWeight, query, userEmail });
-    
-    // Dynamic rule-based fallback response if Gemini fails/429s/503s
-    const warmupSection = includeWarmup ? `
-#### ⏱️ 5-Minute Dynamic Warm-Up Sequence (Warm-Up Generator Active)
-*Prepare your neuromuscular system and lubricate joints before loading weight:*
-1. **0:00 - 1:00:** Arm Circles & Chest Expansions (30s forward, 30s backward)
-2. **1:00 - 2:00:** Standing Hip Circles & Leg Swings (Dynamic hip mobility)
-3. **2:00 - 3:00:** Slow Bodyweight Air Squats to Calf Raises (Glute & ankle prep)
-4. **3:00 - 4:00:** Inchworms with World's Greatest Stretch (Hamstrings & thoracic spine)
-5. **4:00 - 5:00:** Light High-Knee Skips & Shadow Jumping Jacks (Elevate core temperature)
-` : "";
-
-    const fallbackText = `### 🌟 AI Fitness Coach Response (Service Busy Fallback)
-
-Hello! I am your **AlexFitnessHub AI Fitness Coach**. I see that you have a fitness goal of **${goal || "General Health"}**. 
-
-To help you succeed, here is a professional, personalized blueprint:
-${warmupSection}
-#### 🏃‍♂️ Training Recommendations
-- **Primary Style:** Focus on structured strength training integrated with cardio sessions.
-- **Chest & Shoulders:** Complete bench pressing and dumbbell flyes to expand target metrics.
-- **Lower Body:** Prioritize squats and deadlifts 2x weekly to stimulate natural fat loss or muscle building.
-
-#### 🍊 Personalized Nutrition & Fruit Guide
-- **Calorie Target:** Approx. **${currentWeight ? Number(currentWeight) * 30 : 2200} kcal/day** to support body recomposition.
-- **Optimal Foods:** Clean proteins (chicken breast, fish, eggs, tofu) paired with complex carbs (sweet potatoes, oats).
-- **Recommended Fruits:** Strawberries, blueberries, and apples for rich fiber & natural antioxidants.
-- **Hydration:** Aim for 3.5 liters of water daily.
-
-*Our AI Coach is currently recovering from high demand, but this customized protocol is structurally pre-calibrated to keep you on path!*`;
-
-    return res.json({
-      success: true,
-      text: fallbackText,
-      isFallback: true
+    return res.status(502).json({
+      success: false,
+      error: "Could not reach AI Coach right now. Please try again shortly."
     });
   }
 });
@@ -8898,7 +8862,22 @@ app.post("/api/gemini/analyze-food", requirePremium, async (req, res) => {
         fiber: { type: "number" },
         sugar: { type: "number" },
         serving: { type: "string" },
-        explanation: { type: "string" }
+        explanation: { type: "string" },
+        ingredients: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              portion: { type: "string" },
+              calories: { type: "number" },
+              proteinG: { type: "number" },
+              carbsG: { type: "number" },
+              fatG: { type: "number" }
+            },
+            required: ["name", "portion", "calories", "proteinG", "carbsG", "fatG"]
+          }
+        }
       },
       required: ["foodName", "calories", "protein", "carbs", "fat", "fiber", "sugar", "serving", "explanation"]
     };
@@ -8917,7 +8896,7 @@ app.post("/api/gemini/analyze-food", requirePremium, async (req, res) => {
       text: `Identify the food and estimate accurate nutritional values quickly.
 ${image?.data ? "A food photo is attached; identify it visually." : ""}
 ${text ? `Description: "${text}".` : ""}
-Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), sugar (g), serving description, and a concise 1-sentence nutrition tip.`
+Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), sugar (g), serving description, a concise 1-sentence nutrition tip, and an ingredients array listing each assumed ingredient with its estimated portion (e.g. "120g"), calories, proteinG, carbsG, and fatG.`
     });
 
     const timeoutMs = 15000;
@@ -8957,7 +8936,17 @@ Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), su
         fiber: Math.max(0, Math.round(Number(parsed.fiber) || 0)),
         sugar: Math.max(0, Math.round(Number(parsed.sugar) || 0)),
         serving: parsed.serving || "1 standard serving",
-        explanation: parsed.explanation || "Estimated from your food description."
+        explanation: parsed.explanation || "Estimated from your food description.",
+        ingredients: Array.isArray(parsed.ingredients)
+          ? parsed.ingredients.slice(0, 12).map((ing: any) => ({
+              name: String(ing?.name || "Ingredient").slice(0, 80),
+              portion: String(ing?.portion || "1 serving").slice(0, 40),
+              calories: Math.max(0, Math.round(Number(ing?.calories) || 0)),
+              proteinG: Math.max(0, Math.round((Number(ing?.proteinG) || 0) * 10) / 10),
+              carbsG: Math.max(0, Math.round((Number(ing?.carbsG) || 0) * 10) / 10),
+              fatG: Math.max(0, Math.round((Number(ing?.fatG) || 0) * 10) / 10)
+            }))
+          : []
       }
     });
 
@@ -9106,11 +9095,11 @@ function roundServerNGN(amount: number): number {
 
 const DEFAULT_SERVER_SUB_PRICING_NGN: Record<ServerSubDuration, number> = {
   1: 9999,
-  2: 18998.1, // 5% discount off ₦19,998
+  2: 19998,
   3: 29997,
   4: 39996,
   5: 49995,
-  6: 59994,
+  6: 56994.3, // 5% discount off ₦59,994
   12: 107989.2 // 10% discount off ₦119,988
 };
 
@@ -9539,6 +9528,7 @@ async function processSuccessfulPayment(reference: string, verifyData: any, fall
   // 1. Update user profile in Firestore
   try {
     await setServerFirestoreDoc("users", userId, updatedProfile, true);
+    invalidateNutritionPremiumCache(userId);
     console.log(`[Database Update] User ${userId} profile updated with Premium Athlete subscription in Firestore. Role: ${updatedProfile.role}, isPremium: ${updatedProfile.isPremium}, Expiry: ${newExpiryDate.toISOString()}`);
   } catch (dbErr: any) {
     console.error(`[Database Update Critical Failure] Failed to update user record for ${userId}:`, dbErr);
@@ -10374,6 +10364,7 @@ app.post("/api/payments/iap/verify", async (req: any, res: any) => {
         error: writeRes.error || "Verified store entitlement, but failed to persist profile update."
       });
     }
+    invalidateNutritionPremiumCache(decoded.uid);
 
     return res.json({
       success: true,
@@ -10439,10 +10430,12 @@ app.post("/api/payments/iap/webhook", async (req: any, res: any) => {
             isPremium: false,
             premiumAccess: false,
             subscriptionTier: "none",
+            paymentStatus: "expired",
             updatedAt: new Date().toISOString()
           },
           true
         );
+        invalidateNutritionPremiumCache(appUserId);
       }
       return res.status(200).json({ received: true, processed: eventType });
     }
@@ -10465,6 +10458,7 @@ app.post("/api/payments/iap/webhook", async (req: any, res: any) => {
         },
         true
       );
+      invalidateNutritionPremiumCache(appUserId);
     }
 
     return res.status(200).json({ received: true, processed: eventType });
@@ -11214,6 +11208,266 @@ app.get("/api/admin/member-schedule", requireAdmin, async (req: any, res) => {
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || "Failed loading member schedule." });
+  }
+});
+
+app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) => {
+  const ai = getGeminiClient();
+  if (!ai) {
+    return res.status(503).json({
+      success: false,
+      error: "Gemini API key is not configured on the server. Check Settings > Secrets to enable AI workout plan generation."
+    });
+  }
+
+  try {
+    const body = req.body || {};
+    const programId = String(body.programId || "").trim().slice(0, 80);
+    const programTitle = String(body.programTitle || programId || "Training Challenge").trim().slice(0, 120);
+    const levelRaw = String(body.level || "beginner").toLowerCase();
+    const level = ["beginner", "intermediate", "advanced"].includes(levelRaw) ? levelRaw : "beginner";
+    const locationRaw = String(body.location || "home").toLowerCase();
+    const location = ["home", "gym", "both"].includes(locationRaw) ? locationRaw : "home";
+    const equipmentList: string[] = Array.isArray(body.equipment)
+      ? body.equipment.map((e: any) => String(e || "").trim().toLowerCase()).filter(Boolean).slice(0, 30)
+      : [];
+    const injuries: string[] = Array.isArray(body.injuries)
+      ? body.injuries.map((i: any) => String(i || "").trim().toLowerCase()).filter((i: string) => i && i !== "none").slice(0, 10)
+      : [];
+    const daysCount = Math.max(1, Math.min(7, Number(body.daysCount) || 3));
+    const goal = String(body.goal || "General fitness and strength").trim().slice(0, 160);
+    const rawCandidates = Array.isArray(body.candidates) ? body.candidates : [];
+
+    if (rawCandidates.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: "No verified library exercises were supplied to build this plan."
+      });
+    }
+
+    // Build strict server-side allowlist filtered by approved injury tags, location, and equipment
+    const allowedMap = new Map<string, {
+      id: string;
+      name: string;
+      equipment: string;
+      muscleGroup: string;
+      category: string;
+      locations: string[];
+      levels: string[];
+      approvedInjuryFlags: string[];
+    }>();
+
+    for (const item of rawCandidates.slice(0, 500)) {
+      const id = String(item?.id || "").trim();
+      const name = String(item?.name || "").trim();
+      if (!id || !name) continue;
+      const eq = String(item?.equipment || "bodyweight").trim().toLowerCase();
+      const muscleGroup = String(item?.muscleGroup || "").trim();
+      const category = String(item?.category || "").trim();
+      const locs: string[] = Array.isArray(item?.locations)
+        ? item.locations.map((l: any) => String(l || "").toLowerCase()).filter(Boolean)
+        : [];
+      const levels: string[] = Array.isArray(item?.levels)
+        ? item.levels.map((l: any) => String(l || "").toLowerCase()).filter(Boolean)
+        : [];
+      const approvedFlags: string[] = Array.isArray(item?.approvedInjuryFlags)
+        ? item.approvedInjuryFlags.map((f: any) => String(f || "").toLowerCase()).filter(Boolean)
+        : [];
+
+      // Exclude exercises carrying any approved injury tag matching the user's reported injuries
+      if (injuries.length > 0 && approvedFlags.some((f) => injuries.includes(f))) {
+        continue;
+      }
+
+      // Location check (if tagged)
+      if (location !== "both" && locs.length > 0 && !locs.includes("both") && !locs.includes(location)) {
+        continue;
+      }
+
+      // Level check (if tagged)
+      if (levels.length > 0 && !levels.includes(level)) {
+        continue;
+      }
+
+      // Equipment check for home-only when explicit equipment list was provided
+      if (location === "home" && equipmentList.length > 0 && !eq.includes("bodyweight") && !eq.includes("none") && eq !== "") {
+        const matchesEq = equipmentList.some((userEq) => eq.includes(userEq) || userEq.includes(eq));
+        const isGymOnlyMachine = ["cable", "smith machine", "leg press", "lat pulldown", "hack squat", "pec deck"].some((m) => eq.includes(m));
+        if (isGymOnlyMachine && !matchesEq) {
+          continue;
+        }
+      }
+
+      if (!allowedMap.has(id)) {
+        allowedMap.set(id, {
+          id,
+          name: name.slice(0, 120),
+          equipment: eq.slice(0, 80),
+          muscleGroup: muscleGroup.slice(0, 80),
+          category: category.slice(0, 80),
+          locations: locs,
+          levels,
+          approvedInjuryFlags: approvedFlags,
+        });
+      }
+    }
+
+    const allowedList = Array.from(allowedMap.values()).slice(0, 140);
+    if (allowedList.length < 3) {
+      return res.status(400).json({
+        success: false,
+        error: "Fewer than 3 verified exercises matched the selected equipment, location, level, and injury safety filters. Broaden the filters or approve more exercise tags first."
+      });
+    }
+
+    const promptCatalog = allowedList.map((ex) => ({
+      id: ex.id,
+      name: ex.name,
+      muscleGroup: ex.muscleGroup,
+      equipment: ex.equipment,
+    }));
+
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      store: false,
+      system_instruction:
+        "You are a conservative strength and conditioning planner. " +
+        "Build a structured workout plan using ONLY exact exercise IDs from the provided verified_exercises JSON list. " +
+        "Never invent, modify, or rename exercise IDs. Pick 4 to 6 exercises per day appropriate for the specified level, location, and equipment. " +
+        "Never diagnose injuries or give medical advice.",
+      input: JSON.stringify({
+        programTitle,
+        level,
+        location,
+        equipment: equipmentList.length > 0 ? equipmentList : ["bodyweight"],
+        reportedInjuriesAvoided: injuries,
+        goal,
+        daysCount,
+        verified_exercises: promptCatalog,
+      }),
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            summary: { type: "string" },
+            days: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  dayNumber: { type: "integer" },
+                  title: { type: "string" },
+                  focus: { type: "string" },
+                  drills: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        exerciseId: { type: "string" },
+                        sets: { type: "integer" },
+                        reps: { type: "string" },
+                        restSeconds: { type: "integer" },
+                        note: { type: "string" }
+                      },
+                      required: ["exerciseId", "sets", "reps", "restSeconds"]
+                    }
+                  }
+                },
+                required: ["dayNumber", "title", "focus", "drills"]
+              }
+            }
+          },
+          required: ["title", "summary", "days"]
+        }
+      }
+    });
+
+    const rawText = interaction.output_text?.trim() || "";
+    if (!rawText) {
+      return res.status(502).json({
+        success: false,
+        error: "Gemini returned an empty response. Please try again."
+      });
+    }
+
+    const parsed = JSON.parse(rawText);
+    const rawDays = Array.isArray(parsed?.days) ? parsed.days : [];
+    let droppedUnverifiedCount = 0;
+
+    const verifiedDays = rawDays.slice(0, daysCount).map((d: any, idx: number) => {
+      const drillsIn = Array.isArray(d?.drills) ? d.drills : [];
+      const drillsOut: Array<{
+        exerciseId: string;
+        exerciseName: string;
+        equipment: string;
+        muscleGroup: string;
+        sets: number;
+        reps: string;
+        restSeconds: number;
+        note: string;
+      }> = [];
+
+      for (const dr of drillsIn.slice(0, 10)) {
+        const eid = String(dr?.exerciseId || "").trim();
+        const match = allowedMap.get(eid);
+        if (!match) {
+          droppedUnverifiedCount += 1;
+          continue;
+        }
+        drillsOut.push({
+          exerciseId: match.id,
+          exerciseName: match.name,
+          equipment: match.equipment,
+          muscleGroup: match.muscleGroup,
+          sets: Math.max(1, Math.min(8, Math.round(Number(dr?.sets) || 3))),
+          reps: String(dr?.reps || "10-12").slice(0, 32),
+          restSeconds: Math.max(15, Math.min(300, Math.round(Number(dr?.restSeconds) || 60))),
+          note: String(dr?.note || "").slice(0, 180),
+        });
+      }
+
+      return {
+        dayNumber: Math.max(1, Math.round(Number(d?.dayNumber) || idx + 1)),
+        title: String(d?.title || `Day ${idx + 1}`).slice(0, 80),
+        focus: String(d?.focus || "Full Body").slice(0, 80),
+        drills: drillsOut,
+      };
+    }).filter((d: any) => d.drills.length > 0);
+
+    if (verifiedDays.length === 0) {
+      return res.status(502).json({
+        success: false,
+        error: "Generated plan did not contain any verified exercise IDs from your library. Please try again."
+      });
+    }
+
+    const safetyNotice =
+      injuries.length > 0
+        ? "This plan excludes exercises carrying approved injury flags for the reported areas. Because injury/pain info is present, this plan must be reviewed by a coach before publishing. If pain persists, consult a qualified healthcare professional."
+        : "Built strictly from verified library exercise IDs matching the selected location, level, and equipment.";
+
+    return res.json({
+      success: true,
+      model: "gemini-helium",
+      candidateCount: allowedList.length,
+      droppedUnverifiedCount,
+      safetyNotice,
+      plan: {
+        title: String(parsed?.title || `${programTitle} (${level})`).slice(0, 120),
+        summary: String(parsed?.summary || "").slice(0, 400),
+        days: verifiedDays,
+      },
+    });
+  } catch (err: any) {
+    const status = Number(err?.status || err?.code) === 429 ? 429 : 500;
+    console.warn("[AI Workout Plan Route Notice]:", err?.message || err);
+    return res.status(status).json({
+      success: false,
+      error: err?.message || "Failed generating AI workout plan on the server."
+    });
   }
 });
 

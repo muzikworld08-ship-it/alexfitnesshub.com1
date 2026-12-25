@@ -160,10 +160,11 @@ export function detectWorkoutType(name: string = "", repsOrDuration: string = ""
 
   // Keywords that are fundamentally duration/time based
   const timeKeywords = [
-    "plank", "wall sit", "hold", "hang", "jumping jack", "jump rope", "skipping",
-    "high knees", "mountain climber", "running", "walking", "jogging", "sprint",
-    "cardio", "battle rope", "butt kick", "bear crawl", "flutter kick", "vacuum",
-    "dead bug hold", "hollow body", "hollow hold", "l-sit", "static hold", "stretch",
+    "plank", "wall sit", "hold", "hang", "jumping jack", "jump rope", "rope jump", "skipping",
+    "high knees", "mountain climber", "running", "walking", "treadmill", "treadmil", "jogging", "sprint",
+    "elliptical", "cycling", "stationary bike", "air bike", "assault bike", "rower", "rowing machine",
+    "stair climber", "stairmaster", "cardio", "battle rope", "butt kick", "bear crawl", "flutter kick", "vacuum",
+    "dead bug hold", "hollow body", "hollow hold", "l-sit", "static hold", "stretch", "plyo jack",
     "cat-cow", "child's pose", "bridge hold", "aerobic", "liss", "hiit interval"
   ];
 

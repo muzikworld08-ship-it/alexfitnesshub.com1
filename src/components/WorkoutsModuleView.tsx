@@ -17,6 +17,7 @@ import {
   HelpCircle,
   History,
   LayoutGrid,
+  Lock,
   Medal,
   Play,
   Shield,
@@ -29,7 +30,7 @@ import ModuleShell, {
   syncModuleRouteUrl,
   type ModuleNavItem
 } from "./ModuleShell";
-import ChallengesHubView from "./ChallengesHubView";
+import TrainingHubView from "./TrainingHubView";
 import StrengthCenterView from "./strength/StrengthCenterView";
 import ProgressTrackerView from "./ProgressTrackerView";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
@@ -37,6 +38,7 @@ import { isEmailAdmin, useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import {
   FREE_FOUNDATION_PROGRAM,
+  normalizeProgramCatalogKey,
   type ProgramCatalogEntry
 } from "../constants/programCatalog";
 import { hasPaidAccess } from "../utils/accessControl";
@@ -65,7 +67,7 @@ const TAB_ORDER: Record<WorkoutsTabId, number> = {
 
 const TAB_META: Record<WorkoutsTabId, { title: string; subtitle: string }> = {
   today: { title: "Today", subtitle: "Your workout plan & streak" },
-  programs: { title: "Programs", subtitle: "Home & gym challenges" },
+  programs: { title: "Training Hub", subtitle: "Personalized recommendations & programs" },
   strength: { title: "Strength Rankings", subtitle: "Leaderboards, badges & PRs" },
   progress: { title: "Progress", subtitle: "Training history & habits" },
   more: { title: "More Workouts", subtitle: "Library, videos & tools" }
@@ -80,7 +82,7 @@ function resolveTabFromPathname(pathname: string): WorkoutsTabId {
   if (normalized === "/workouts/today" || normalized === "/workouts") {
     return "today";
   }
-  if (normalized === "/workouts/programs") {
+  if (normalized === "/workouts/programs" || normalized === "/training-hub" || normalized === "/training") {
     return "programs";
   }
   if (normalized === "/workouts/strength" || normalized === "/workouts/rankings") {
@@ -92,7 +94,7 @@ function resolveTabFromPathname(pathname: string): WorkoutsTabId {
   if (normalized === "/workouts/more") {
     return "more";
   }
-  // Default when entering via the main Challenges tab (/challenges)
+  // Default when entering via the main Challenges / Training Hub route
   return "programs";
 }
 
@@ -110,7 +112,7 @@ interface WorkoutsModuleViewProps {
 }
 
 export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps) {
-  const { user, programProgress, activityLogs } = useApp();
+  const { user, programProgress, activeProgramId, activityLogs } = useApp();
   const { programs, loading: catalogLoading } = useProgramCatalog(false);
   const [activeTab, setActiveTab] = useState<WorkoutsTabId>(() => {
     if (typeof window === "undefined") return "programs";
@@ -222,20 +224,31 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
       (p) => p.id === FREE_FOUNDATION_PROGRAM.id || p.isPremium === false
     );
     const allPrograms = hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
+    const activeNorm = activeProgramId ? normalizeProgramCatalogKey(activeProgramId) : "";
 
-    return allPrograms.filter((program) => {
-      const unlocked = isProgramFreeEntry(program) || isPaidMember;
-      if (!unlocked) return false;
-      const progress = programProgress[program.progressKey] || programProgress[program.id];
-      return Boolean(
-        progress?.enrolled &&
-          (progress.hasJoined ||
-            progress.enrolledByUser ||
-            (progress.completedWorkoutIds && progress.completedWorkoutIds.length > 0) ||
-            (progress.progressPercent && progress.progressPercent > 0))
-      );
-    });
-  }, [programs, programProgress, isPaidMember]);
+    return allPrograms
+      .filter((program) => {
+        const unlocked = isProgramFreeEntry(program) || isPaidMember;
+        if (!unlocked) return false;
+        const progress = programProgress[program.progressKey] || programProgress[program.id];
+        return Boolean(
+          progress?.enrolled &&
+            (progress.hasJoined ||
+              progress.enrolledByUser ||
+              (progress.completedWorkoutIds && progress.completedWorkoutIds.length > 0) ||
+              (progress.progressPercent && progress.progressPercent > 0))
+        );
+      })
+      .sort((a, b) => {
+        if (activeNorm) {
+          const aMatch = a.progressKey === activeProgramId || a.id === activeProgramId || normalizeProgramCatalogKey(a.id) === activeNorm;
+          const bMatch = b.progressKey === activeProgramId || b.id === activeProgramId || normalizeProgramCatalogKey(b.id) === activeNorm;
+          if (aMatch && !bMatch) return -1;
+          if (!aMatch && bMatch) return 1;
+        }
+        return 0;
+      });
+  }, [programs, programProgress, isPaidMember, activeProgramId]);
 
   const formattedTodayLabel = useMemo(() => {
     try {
@@ -365,8 +378,9 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
       {
         id: "coach",
         title: "AI Coach",
-        description: "Ask questions about training & recovery",
-        icon: HeartPulse
+        description: "Your personal training assistant — form, swaps & recovery",
+        icon: isPaidMember ? HeartPulse : Lock,
+        badge: isPaidMember ? "Premium" : "Locked · Premium"
       },
       ...(isAdmin
         ? [
@@ -380,7 +394,7 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
           ]
         : [])
     ],
-    [isAdmin]
+    [isAdmin, isPaidMember]
   );
 
   const meta = TAB_META[activeTab];
@@ -659,12 +673,50 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
             </div>
             <ChevronRight className="w-5 h-5 text-[var(--fg-muted)] shrink-0" />
           </button>
+
+          {/* AI COACH Entry Card */}
+          <button
+            type="button"
+            data-testid="challenge-dashboard-ai-coach-card"
+            onClick={() => setView("coach")}
+            className="w-full rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.99] shadow-xs transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 flex items-center justify-center shrink-0">
+                {isPaidMember ? (
+                  <Sparkles className="w-5 h-5 text-[var(--primary)]" />
+                ) : (
+                  <Lock className="w-5 h-5 text-[var(--fg-muted)]" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-sm font-black uppercase tracking-tight text-[var(--fg)]">
+                    AI COACH
+                  </p>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                      isPaidMember
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    }`}
+                  >
+                    {isPaidMember ? "Premium Active" : "Premium Feature"}
+                  </span>
+                </div>
+                <p className="text-[11px] font-semibold text-[var(--fg-muted)] truncate">
+                  Your personal training assistant — workout tweaks, form &amp; recovery guidance
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-[var(--fg-muted)] shrink-0" />
+          </button>
         </div>
       )}
 
-      {/* PROGRAMS */}
+      {/* TRAINING HUB / PROGRAMS */}
       {activeTab === "programs" && (
-        <ChallengesHubView embedded setView={setView} />
+        <TrainingHubView embedded setView={setView} />
       )}
 
       {/* STRENGTH RANKINGS */}

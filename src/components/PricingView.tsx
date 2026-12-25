@@ -7,6 +7,8 @@ import { useApp, checkIsUserPremium } from "../context/AppContext";
 import { getFirebaseIdToken } from "../lib/firebase";
 import { launchPaystackCheckout } from "../utils/paystackCheckout";
 import { getNativePlatform, isCapacitorNative } from "../platform/apiClient";
+import { safeStorageGet, safeStorageRemove } from "../utils/iosCompat";
+import { resolvePostUpgradeDestination } from "../utils/trainingRecommendationEngine";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import {
   getNativeStoreOfferings,
@@ -121,7 +123,9 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
         if (iapResult.restored && iapResult.profile) {
           setSubmittingPlan(null);
           setActivePaymentModal(null);
-          setView("dashboard");
+          const attempted = safeStorageGet("fit_attempted_view");
+          safeStorageRemove("fit_attempted_view");
+          setView(resolvePostUpgradeDestination(attempted));
           return;
         }
         throw new Error("Store purchase did not activate entitlement. Try 'Restore Purchases' below.");
@@ -283,7 +287,7 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
     },
     {
       q: "What plan durations are available?",
-      a: `You can choose 1, 2, 3, 4, 5, 6, or 12 months upfront starting from ${formatNGN(pricing[1])}/month. Choose 2 months to save 5% (${formatNGN(pricing[2])}) or 12 months Annual to save 10% (${formatNGN(pricing[12])}) with zero hidden recurring charges on Paystack.`
+      a: `You can choose 1, 2, 3, 4, 5, 6, or 12 months upfront starting from ${formatNGN(pricing[1])}/month. Choose 6 months to save 5% (${formatNGN(pricing[6])}) or 12 months Annual to save 10% (${formatNGN(pricing[12])}) with zero hidden recurring charges on Paystack.`
     },
     {
       q: "Is Paystack checkout secure?",

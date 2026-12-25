@@ -1,12 +1,29 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext";
 import PageHero from "./PageHero";
 import { uploadMediaToCloud } from "../utils/mediaStorageService";
+import {
+  blockCommunityUser,
+  fetchBlockedUsers,
+  REPORT_REASON_OPTIONS,
+  submitCommunityReport,
+  unblockCommunityUser,
+  type BlockedUserDoc,
+  type ReportReason,
+} from "../services/communityModerationService";
 import { 
-  MessageSquare, Heart, AlertTriangle, Send, ShieldAlert, Check,
-  Sparkles, Filter, PlusCircle, CheckCircle, Tag, Image, Trash, Upload, Loader2,
-  Trophy, ChevronRight
+  MessageSquare, Heart, AlertTriangle, Send, ShieldAlert,
+  Sparkles, Filter, PlusCircle, CheckCircle, Upload, Loader2,
+  Trophy, ChevronRight, Trash, UserX, X, ChevronDown, ChevronUp
 } from "lucide-react";
+
+function normalizeBlockKey(raw: string): string {
+  return String(raw || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 100);
+}
 
 export default function CommunityView() {
   const { 
@@ -15,7 +32,6 @@ export default function CommunityView() {
     addCommunityPost, 
     likePost, 
     commentOnPost, 
-    reportPost, 
     moderatePost,
     setView
   } = useApp();
@@ -30,8 +46,52 @@ export default function CommunityView() {
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
 
   const [successToast, setSuccessToast] = useState("");
+  const [errorToast, setErrorToast] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUserDoc[]>([]);
+  const [showBlockedPanel, setShowBlockedPanel] = useState(false);
+  const [confirmBlockPostId, setConfirmBlockPostId] = useState<string | null>(null);
+  const [blockingBusyId, setBlockingBusyId] = useState<string | null>(null);
+
+  const [reportingPost, setReportingPost] = useState<{
+    id: string;
+    authorId: string;
+    authorName: string;
+    snippet: string;
+  } | null>(null);
+  const [reportReason, setReportReason] = useState<ReportReason>("inappropriate");
+  const [reportNote, setReportNote] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetchBlockedUsers(user?.uid)
+      .then((list) => {
+        if (active) setBlockedUsers(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
+
+  const blockedIdSet = useMemo(
+    () => new Set(blockedUsers.map((b) => normalizeBlockKey(b.blockedUserId))),
+    [blockedUsers]
+  );
+
+  const showNotice = (msg: string, isError = false) => {
+    if (isError) {
+      setErrorToast(msg);
+      setTimeout(() => setErrorToast(""), 4000);
+    } else {
+      setSuccessToast(msg);
+      setTimeout(() => setSuccessToast(""), 3500);
+    }
+  };
 
   const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -65,8 +125,7 @@ export default function CommunityView() {
       setNewPostContent("");
       setNewPostImage("");
       setShowAddForm(false);
-      setSuccessToast("Post shared to the AlexFitnessHub Athlete Feed!");
-      setTimeout(() => setSuccessToast(""), 3500);
+      showNotice("Post shared to the AlexFitnessHub Athlete Feed!");
     } catch (err) {
       console.error(err);
     }
@@ -85,15 +144,93 @@ export default function CommunityView() {
     setCommentInputs(prev => ({ ...prev, [postId]: "" }));
   };
 
-  const handleReport = (postId: string) => {
-    reportPost(postId);
-    setSuccessToast("Content reported to administrators for strict review.");
-    setTimeout(() => setSuccessToast(""), 3000);
+  const openReportDialog = (post: (typeof communityPosts)[number]) => {
+    if (!user) {
+      showNotice("Please sign in to report a community post.", true);
+      return;
+    }
+    setReportReason("inappropriate");
+    setReportNote("");
+    setReportError("");
+    setReportingPost({
+      id: post.id,
+      authorId: post.userId,
+      authorName: post.userUsername ? `@${post.userUsername}` : post.userDisplayName,
+      snippet: post.content.slice(0, 200),
+    });
+  };
+
+  const handleSubmitReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportingPost || !user) return;
+    setReportError("");
+    setSubmittingReport(true);
+    try {
+      await submitCommunityReport({
+        postId: reportingPost.id,
+        postAuthorId: reportingPost.authorId,
+        postSnippet: reportingPost.snippet,
+        reason: reportReason,
+        note: reportNote,
+        reporterId: user.uid,
+        reporterName: user.username ? `@${user.username}` : user.displayName || user.email || "Member",
+      });
+      setReportingPost(null);
+      setReportNote("");
+      showNotice("Report sent to the admin moderation queue for review.");
+    } catch (err: any) {
+      setReportError(err?.message || "Could not submit report. Please try again.");
+    } finally {
+      setSubmittingReport(false);
+    }
+  };
+
+  const handleConfirmBlock = async (post: (typeof communityPosts)[number]) => {
+    if (!user) {
+      showNotice("Please sign in to block a user.", true);
+      return;
+    }
+    if (post.userId === user.uid) return;
+    setBlockingBusyId(post.userId);
+    try {
+      const displayName = post.userUsername ? `@${post.userUsername}` : post.userDisplayName;
+      const updated = await blockCommunityUser({
+        uid: user.uid,
+        blockedUserId: post.userId,
+        displayName,
+      });
+      setBlockedUsers(updated);
+      setConfirmBlockPostId(null);
+      showNotice(`Blocked ${displayName}. Their posts are now hidden from your feed.`);
+    } catch (err: any) {
+      showNotice(err?.message || "Could not block this user right now.", true);
+    } finally {
+      setBlockingBusyId(null);
+    }
+  };
+
+  const handleUnblock = async (blockedUserId: string, label?: string) => {
+    if (!user) return;
+    setBlockingBusyId(blockedUserId);
+    try {
+      const updated = await unblockCommunityUser({
+        uid: user.uid,
+        blockedUserId,
+      });
+      setBlockedUsers(updated);
+      showNotice(`Unblocked ${label || "member"}.`);
+    } catch (err: any) {
+      showNotice(err?.message || "Could not unblock this user right now.", true);
+    } finally {
+      setBlockingBusyId(null);
+    }
   };
 
   const filteredPosts = communityPosts.filter(post => {
-    if (filter === "All") return post.status === "active";
-    return post.category === filter && post.status === "active";
+    if (post.status !== "active") return false;
+    if (blockedIdSet.has(normalizeBlockKey(post.userId))) return false;
+    if (filter === "All") return true;
+    return post.category === filter;
   });
 
   // Admin reported posts
@@ -148,8 +285,60 @@ export default function CommunityView() {
 
       {successToast && (
         <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
-          <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          {successToast}
+          <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>{successToast}</span>
+        </div>
+      )}
+
+      {errorToast && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+          <span>{errorToast}</span>
+        </div>
+      )}
+
+      {blockedUsers.length > 0 && (
+        <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowBlockedPanel((prev) => !prev)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--fg)]">
+              <UserX className="w-4 h-4 text-[var(--fg-muted)]" />
+              <span>Blocked users ({blockedUsers.length})</span>
+              <span className="text-[11px] font-normal text-[var(--fg-muted)]">
+                Their posts are hidden from your feed
+              </span>
+            </div>
+            {showBlockedPanel ? (
+              <ChevronUp className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
+            )}
+          </button>
+          {showBlockedPanel && (
+            <div className="px-4 pb-3.5 pt-1 flex flex-wrap gap-2 border-t border-[var(--line)]">
+              {blockedUsers.map((entry) => (
+                <div
+                  key={entry.blockedUserId}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs"
+                >
+                  <span className="font-semibold text-[var(--fg)]">
+                    {entry.displayName || entry.blockedUserId}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={blockingBusyId === entry.blockedUserId}
+                    onClick={() => void handleUnblock(entry.blockedUserId, entry.displayName)}
+                    className="text-[11px] font-bold text-[var(--primary)] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -328,13 +517,49 @@ export default function CommunityView() {
                       })()}
                     </div>
 
-                    <button 
-                      onClick={() => handleReport(post.id)}
-                      className="p-1.5 text-[#666666] dark:text-neutral-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition cursor-pointer shrink-0"
-                      title="Report Post for review"
-                    >
-                      <AlertTriangle className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {user && post.userId !== user.uid && (
+                        confirmBlockPostId === post.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={blockingBusyId === post.userId}
+                              onClick={() => void handleConfirmBlock(post)}
+                              className="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              {blockingBusyId === post.userId ? "..." : "Confirm Block"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmBlockPostId(null)}
+                              className="px-2 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] text-[var(--fg)] text-[10px] font-bold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmBlockPostId(post.id)}
+                            className="p-1.5 text-[var(--fg-muted)] hover:text-[var(--primary)] hover:bg-[var(--bg)] rounded-lg transition cursor-pointer"
+                            title="Block this user"
+                            aria-label="Block this user"
+                          >
+                            <UserX className="w-4 h-4" />
+                          </button>
+                        )
+                      )}
+
+                      <button 
+                        type="button"
+                        onClick={() => openReportDialog(post)}
+                        className="p-1.5 text-[#666666] dark:text-neutral-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition cursor-pointer shrink-0"
+                        title="Report Post for review"
+                        aria-label="Report post"
+                      >
+                        <AlertTriangle className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Post Content */}
@@ -459,6 +684,112 @@ export default function CommunityView() {
         </div>
 
       </div>
+
+      {/* REPORT POST MODAL */}
+      {reportingPost && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="report_post_title"
+        >
+          <form
+            onSubmit={handleSubmitReport}
+            className="w-full max-w-md rounded-3xl bg-[var(--surface)] border border-[var(--line)] shadow-xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="report_post_title" className="text-sm font-black uppercase tracking-tight text-[var(--fg)] flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-500" />
+                  Report Post
+                </h3>
+                <p className="text-xs text-[var(--fg-muted)] mt-0.5">
+                  Flagged post by {reportingPost.authorName} will be sent to the moderation team.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportingPost(null)}
+                className="p-1.5 rounded-xl text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--bg)] cursor-pointer"
+                aria-label="Close report dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {reportingPost.snippet && (
+              <div className="p-3 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs text-[var(--fg-muted)] italic line-clamp-3">
+                “{reportingPost.snippet}”
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wide text-[var(--fg-muted)]">
+                Reason
+              </label>
+              <div className="space-y-1.5">
+                {REPORT_REASON_OPTIONS.map((opt) => (
+                  <label
+                    key={opt.value}
+                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition ${
+                      reportReason === opt.value
+                        ? "border-[var(--primary)] bg-[var(--bg)] text-[var(--fg)] font-bold"
+                        : "border-[var(--line)] text-[var(--fg-muted)] hover:bg-[var(--bg)]"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="report-reason"
+                      value={opt.value}
+                      checked={reportReason === opt.value}
+                      onChange={() => setReportReason(opt.value)}
+                      className="accent-[var(--primary)]"
+                    />
+                    <span>{opt.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wide text-[var(--fg-muted)]">
+                Optional note ({reportNote.length}/300)
+              </label>
+              <textarea
+                rows={3}
+                maxLength={300}
+                value={reportNote}
+                onChange={(e) => setReportNote(e.target.value)}
+                placeholder="Add helpful context for reviewers..."
+                className="w-full p-2.5 rounded-xl text-xs bg-[var(--bg)] border border-[var(--line)] text-[var(--fg)] placeholder:text-[var(--fg-muted)] focus:outline-none focus:border-[var(--primary)]"
+              />
+            </div>
+
+            {reportError && (
+              <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {reportError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setReportingPost(null)}
+                className="min-h-[38px] px-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReport}
+                className="min-h-[38px] px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-60"
+              >
+                {submittingReport ? "Submitting..." : "Submit Report"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
     </div>
   );

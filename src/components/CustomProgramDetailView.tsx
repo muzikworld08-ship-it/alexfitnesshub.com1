@@ -19,6 +19,7 @@ import {
   recordDailyWorkoutCompletionAsync
 } from "../utils/programWaitManager";
 import { getUserTimeZone, msUntilNextMidnight } from "../utils/timezone";
+import { filterExercisesForInjuries } from "../utils/injuryFilter";
 import { formatProgramStartDate, getProgramDayDateInfo } from "../utils/programDates";
 import {
   ProgramChecklistPanel,
@@ -27,7 +28,9 @@ import {
   ProgramTabPanel,
   type ProgramTabId
 } from "./ProgramPageTabs";
-import { FREE_FOUNDATION_TRACK_WORKOUTS, type FreeWorkoutTrackKey } from "../constants/programCatalog";
+import { FREE_FOUNDATION_TRACK_WORKOUTS, normalizeProgramCatalogKey, type FreeWorkoutTrackKey } from "../constants/programCatalog";
+import { resolvePrimaryActiveProgram } from "../utils/trainingRecommendationEngine";
+import SwitchActiveProgramModal from "./SwitchActiveProgramModal";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
@@ -39,7 +42,8 @@ export function CustomProgramDetailView({
     user,
     setView: ctxSetView,
     programProgress,
-    enrollProgram,
+    activeProgramId,
+    setActiveTrainingProgram,
     markProgramWorkoutComplete,
   } = useApp();
   const setView = propSetView || ctxSetView;
@@ -47,6 +51,7 @@ export function CustomProgramDetailView({
   const { programs, loading, error, retry } = useProgramCatalog(false);
   const { startGuidedWorkout } = useWorkoutTimer();
   const [enrolling, setEnrolling] = useState(false);
+  const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [completingDayId, setCompletingDayId] = useState<string | null>(null);
   const [activeWorkoutSessionId, setActiveWorkoutSessionId] = useState<string | null>(null);
@@ -130,6 +135,9 @@ export function CustomProgramDetailView({
   }, [activeTimeZone, isCoolingDownWait]);
 
   const userGenderTrack: "men" | "women" = useMemo(() => {
+    const track = String((user as any)?.workoutTrack || "").toLowerCase().trim();
+    if (track === "female" || track === "women") return "women";
+    if (track === "male" || track === "men") return "men";
     const g = String((user as any)?.gender || "").toLowerCase().trim();
     return g === "female" || g === "woman" || g === "f" ? "women" : "men";
   }, [user]);
@@ -145,6 +153,7 @@ export function CustomProgramDetailView({
 
   const workoutItems = useMemo(() => {
     if (!entry) return [];
+    const userInjuries = (user as any)?.injuries;
     const isFreeFoundation = entry.id === "free_foundation_workout" || entry.programId === "free_foundation_workout";
     const overrideEntry = isFreeFoundation
       ? scheduleOverrides?.[`free_foundation_workout_${userGenderTrack}_${activeFreeEnv}`]
@@ -161,13 +170,14 @@ export function CustomProgramDetailView({
         return overrideKeys.map((k, idx) => {
           const item = overrideEntry[k];
           const dayNum = Number(item.dayNumber || k.replace(/\D/g, "") || idx + 1);
+          const rawExercises = Array.isArray(item.exercises) ? item.exercises : [];
           return {
             id: String(item.id || `${entry.id}_${userGenderTrack}_${activeFreeEnv}_day_${dayNum}`),
             dayNumber: dayNum,
             title: String(item.dayTitle || item.title || `Day ${dayNum} Training Session`),
             focus: String(item.focus || entry.category || "Full Body"),
             duration: String(item.estimatedMinutes ? `${item.estimatedMinutes} min` : item.duration || "30 min"),
-            exercises: Array.isArray(item.exercises) ? item.exercises : [],
+            exercises: filterExercisesForInjuries(rawExercises, userInjuries),
             notes: String(item.notes || ""),
             cardio: item.cardio || null,
           };
@@ -183,7 +193,7 @@ export function CustomProgramDetailView({
         title: String(w.title || `Day ${idx + 1} Session`),
         focus: String(w.focus || "Foundation"),
         duration: String(w.duration || "25 min"),
-        exercises: Array.isArray(w.exercises) ? w.exercises : [],
+        exercises: filterExercisesForInjuries(Array.isArray(w.exercises) ? w.exercises : [], userInjuries),
         notes: String(w.notes || ""),
         cardio: w.cardio || null,
       }));
@@ -196,14 +206,14 @@ export function CustomProgramDetailView({
         title: String(w.title || w.name || `Day ${idx + 1} Training Session`),
         focus: String(w.focus || w.category || entry.category || "Full Body"),
         duration: String(w.duration || "35 min"),
-        exercises: Array.isArray(w.exercises) ? w.exercises : [],
+        exercises: filterExercisesForInjuries(Array.isArray(w.exercises) ? w.exercises : [], userInjuries),
         notes: String(w.notes || w.description || ""),
         cardio: w.cardio || null,
       }));
     }
     // Strict Empty Initial Policy: never synthesize dummy sessions when admin has not assigned workouts
     return [];
-  }, [entry, scheduleOverrides, userGenderTrack, activeFreeEnv, freeTrackKey]);
+  }, [entry, scheduleOverrides, userGenderTrack, activeFreeEnv, freeTrackKey, user]);
 
   const handleBackNavigation = () => {
     if (isFreeEntry && !isPaidMember) {
@@ -226,15 +236,27 @@ export function CustomProgramDetailView({
       return;
     }
 
+    const activePrimary = resolvePrimaryActiveProgram(programProgress, activeProgramId);
+    const targetId = entry.progressKey || entry.id;
+    const isDifferentActive = Boolean(
+      activePrimary &&
+        activePrimary.programId !== targetId &&
+        normalizeProgramCatalogKey(activePrimary.programId) !== normalizeProgramCatalogKey(targetId)
+    );
+
     if (!progress?.enrolled) {
+      if (isDifferentActive) {
+        setShowSwitchModal(true);
+        return;
+      }
       setEnrolling(true);
       try {
-        await enrollProgram(entry.progressKey || entry.id, {
-          programId: entry.progressKey || entry.id,
+        await setActiveTrainingProgram(targetId, {
+          programId: targetId,
           programTitle: entry.title,
           category: entry.category,
           imageUrl: entry.thumbnailUrl || entry.heroImageUrl,
-          viewName: "custom-program",
+          viewName: isFreeEntry ? "free-workout" : "custom-program",
           totalWorkouts: Math.max(workoutItems.length, entry.totalDays || 10),
           currentDay: 1,
         });
@@ -877,6 +899,39 @@ export function CustomProgramDetailView({
           />
         </ProgramTabPanel>
       )}
+
+      {(() => {
+        const currentPrimary = resolvePrimaryActiveProgram(programProgress, activeProgramId);
+        const targetId = entry.progressKey || entry.id;
+        return (
+          <SwitchActiveProgramModal
+            open={showSwitchModal}
+            currentProgramTitle={currentPrimary?.programTitle || "Current Program"}
+            currentProgramDay={currentPrimary?.currentDay || 1}
+            currentProgramPercent={currentPrimary?.progressPercent || 0}
+            nextProgramTitle={entry.title}
+            nextProgramDuration={entry.duration}
+            onCancel={() => setShowSwitchModal(false)}
+            onConfirm={() => {
+              setShowSwitchModal(false);
+              setEnrolling(true);
+              void setActiveTrainingProgram(targetId, {
+                programId: targetId,
+                programTitle: entry.title,
+                category: entry.category,
+                imageUrl: entry.thumbnailUrl || entry.heroImageUrl,
+                viewName: isFreeEntry ? "free-workout" : "custom-program",
+                totalWorkouts: Math.max(workoutItems.length, entry.totalDays || 10),
+                currentDay: 1,
+              })
+                .catch((err: any) => {
+                  setActionError(err?.message || "Could not switch active program.");
+                })
+                .finally(() => setEnrolling(false));
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

@@ -26,7 +26,9 @@ const AUTH_AND_HIDDEN_VIEWS = new Set([
   "register",
   "auth",
   "onboarding",
-  "admin"
+  "start",
+  "admin",
+  "coach"
 ]);
 
 function ChatEdgeTab({ currentView }: ChatEdgeTabProps) {
@@ -61,9 +63,13 @@ function ChatEdgeTab({ currentView }: ChatEdgeTabProps) {
     };
   }, []);
 
+  const isStartPath =
+    typeof window !== "undefined" &&
+    window.location.pathname.replace(/\/+$/, "").startsWith("/start");
   const isGetStarted = !user && currentView === "home";
   const shouldHide =
     isGetStarted ||
+    isStartPath ||
     AUTH_AND_HIDDEN_VIEWS.has(currentView) ||
     isCardioLive ||
     isWorkoutActive ||

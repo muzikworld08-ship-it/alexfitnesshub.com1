@@ -183,7 +183,7 @@ export default function AdminSubscriptionPricingPanel() {
           onClick={() => setPricing({ ...DEFAULT_SUBSCRIPTION_PRICING_NGN })}
           className="text-xs font-bold text-[var(--fg-muted)] hover:text-[var(--fg)] underline cursor-pointer"
         >
-          Reset to defaults (₦9,999/mo · 5% off 2M · 10% off 12M)
+          Reset to defaults (₦9,999/mo · 5% off 6M · 10% off 12M)
         </button>
         <button
           type="submit"

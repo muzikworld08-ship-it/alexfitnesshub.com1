@@ -21,9 +21,11 @@ import {
   BarChart3,
   Search,
   Sparkles,
+  Lock,
   Play,
   Trophy
 } from "lucide-react";
+import { hasPaidAccess } from "../utils/accessControl";
 import { checkAndTriggerSevenDayProgressReminder } from "../utils/pushNotificationService";
 import ProgressTrendGraph from "./ProgressTrendGraph";
 import AppleHealthSyncCard from "./AppleHealthSyncCard";
@@ -727,7 +729,21 @@ export default function ProgressTrackerView({
       <div className={`relative z-10 w-full ${embedded ? "max-w-3xl px-4 py-3" : "max-w-6xl px-4 py-4"} mx-auto space-y-3`}>
         {/* Compact Athlete Progress Title Bar */}
         {embedded ? (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              data-testid="progress-ai-coach-btn"
+              onClick={() => setView?.("coach")}
+              aria-label="Open AI Coach"
+              className="min-h-[36px] px-3 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              {hasPaidAccess(user) ? (
+                <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+              ) : (
+                <Lock className="w-3.5 h-3.5 text-[var(--fg-muted)]" />
+              )}
+              <span>AI Coach</span>
+            </button>
             <button
               type="button"
               onClick={() => setView?.("cardio")}
@@ -759,6 +775,21 @@ export default function ProgressTrackerView({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="progress-ai-coach-btn"
+                onClick={() => setView?.("coach")}
+                aria-label="Open AI Coach"
+                title={hasPaidAccess(user) ? "AI Coach — Your personal training assistant" : "Premium Feature · AI Coach"}
+                className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--line)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              >
+                {hasPaidAccess(user) ? (
+                  <Sparkles className="w-4 h-4 text-[#D4AF37]" />
+                ) : (
+                  <Lock className="w-4 h-4 text-[var(--fg-muted)]" />
+                )}
+                <span className="hidden sm:inline">AI Coach</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setView?.("challenges")}

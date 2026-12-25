@@ -84,6 +84,7 @@ export const GUEST_ALLOWED_VIEWS = new Set([
   "printable-pdf-success",
   "printable-pdfs/success",
   "payment-success",
+  "start",
   "install"
 ]);
 

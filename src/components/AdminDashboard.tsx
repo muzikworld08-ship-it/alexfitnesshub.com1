@@ -20,6 +20,9 @@ import AdminNotificationsPanel from "./admin/AdminNotificationsPanel";
 import AdminStrengthPanel from "./admin/AdminStrengthPanel";
 import AdminSubscriptionPricingPanel from "./admin/AdminSubscriptionPricingPanel";
 import AdminNutritionCatalogManager from "./admin/AdminNutritionCatalogManager";
+import AdminAiWorkoutRulesPanel from "./admin/AdminAiWorkoutRulesPanel";
+import AdminGifCheckGrid from "./admin/AdminGifCheckGrid";
+import AdminModerationPanel from "./admin/AdminModerationPanel";
 import { db, safeFirestoreSetDoc } from "../lib/firebase";
 import { doc } from "firebase/firestore";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
@@ -29,6 +32,7 @@ import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../utils/mediaS
 import { uploadAdminMedia, getAdminMediaUrl, resolveAdminMediaUrl } from "../lib/mediaStorage";
 import { sendEmail } from "../services/emailNotificationService";
 import { getSyncStatus, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
+import { getFirestoreDiagnostics, subscribeFirestoreDiagnostics, resetFirestoreUsageCounters } from "../lib/firestoreDiagnostics";
 import { findExistingExerciseByGif, formatWorkoutExistsError, normalizeGifUrlForComparison } from "../utils/exerciseHydration";
 import {
   FORM_INSTRUCTIONS_LABEL,
@@ -58,7 +62,7 @@ export default function AdminDashboard() {
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
-  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">(() => {
+  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "ai-rules" | "moderation" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">(() => {
     if (typeof window === "undefined") return "overview";
     try {
       const requested = window.sessionStorage.getItem("afh_admin_initial_tab");
@@ -67,6 +71,8 @@ export default function AdminDashboard() {
         const allowed = new Set([
           "overview",
           "programs",
+          "ai-rules",
+          "moderation",
           "workouts",
           "media",
           "cardio",
@@ -81,7 +87,7 @@ export default function AdminDashboard() {
           "notifications"
         ]);
         if (allowed.has(requested)) {
-          return requested as "overview" | "programs" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications";
+          return requested as "overview" | "programs" | "ai-rules" | "moderation" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications";
         }
       }
     } catch {
@@ -92,12 +98,21 @@ export default function AdminDashboard() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());
+  const [fsDiag, setFsDiag] = useState(() => getFirestoreDiagnostics());
+  const [usagePanelOpen, setUsagePanelOpen] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeScheduleOverrides(() => {
+    const unsubSchedule = subscribeScheduleOverrides(() => {
       setSyncStatus(getSyncStatus());
     });
-    return () => unsub();
+    const unsubDiag = subscribeFirestoreDiagnostics(() => {
+      setFsDiag(getFirestoreDiagnostics());
+      setSyncStatus(getSyncStatus());
+    });
+    return () => {
+      unsubSchedule();
+      unsubDiag();
+    };
   }, []);
 
   // Media Manager Filters & Local Inputs
@@ -113,6 +128,7 @@ export default function AdminDashboard() {
   const [savedInstructionId, setSavedInstructionId] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [mediaUpdateSuccess, setMediaUpdateSuccess] = useState<string | null>(null);
+  const [mediaViewMode, setMediaViewMode] = useState<"cards" | "check-grid">("cards");
 
   useEffect(() => {
     setVisibleMediaCount(24);
@@ -510,6 +526,8 @@ export default function AdminDashboard() {
   const navigationTabs = [
     { id: "overview" as const, label: "Overview", icon: LayoutDashboard, badge: "Control Center" },
     { id: "programs" as const, label: "Programs & Images", icon: Trophy, badge: "Challenges Hub" },
+    { id: "ai-rules" as const, label: "AI Rules & Review", icon: Sparkles, badge: "AI" },
+    { id: "moderation" as const, label: "Moderation", icon: AlertTriangle, badge: "Reports" },
     { id: "workouts" as const, label: "Workouts & Catalog", icon: Dumbbell, badge: `${exercises.length}` },
     { id: "media" as const, label: "Media & GIFs Hub", icon: Video, badge: `${mediaCoveragePercent}%` },
     { id: "cardio" as const, label: "Cardio & GPS Hub", icon: Footprints, badge: "GPS" },
@@ -736,18 +754,113 @@ export default function AdminDashboard() {
         {/* RESPONSIVE MAIN BODY */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
           {/* Live Build & Overrides Sync Status Line */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-mono text-[#525252] dark:text-neutral-400 shadow-2xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span>Build ID: <strong className="text-[#171717] dark:text-white">{(window as any).__APP_BUILD_ID__ || "dev"}</strong></span>
-              <span className="text-[#D4D4D4] dark:text-neutral-700">•</span>
-              <span>Schedule Source: <strong className="text-[#171717] dark:text-white capitalize">{syncStatus.source}</strong></span>
-              <span className="text-[#D4D4D4] dark:text-neutral-700">•</span>
-              <span>Updated: <strong className="text-[#171717] dark:text-white">{syncStatus.updatedAt ? new Date(syncStatus.updatedAt).toLocaleTimeString() : "Bundled Default"}</strong></span>
+          <div className="rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-mono text-[#525252] dark:text-neutral-400 shadow-2xs overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span>Build ID: <strong className="text-[#171717] dark:text-white">{(window as any).__APP_BUILD_ID__ || "dev"}</strong></span>
+                <span className="text-[#D4D4D4] dark:text-neutral-700">•</span>
+                <span>Schedule Source: <strong className="text-[#171717] dark:text-white capitalize">{syncStatus.source}</strong></span>
+                <span className="text-[#D4D4D4] dark:text-neutral-700">•</span>
+                <span>Updated: <strong className="text-[#171717] dark:text-white">{syncStatus.updatedAt ? new Date(syncStatus.updatedAt).toLocaleTimeString() : "Bundled Default"}</strong></span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1.5" title={syncStatus.errorMessage || undefined}>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      syncStatus.state === "quota"
+                        ? "bg-amber-500 dark:bg-amber-400 animate-pulse"
+                        : syncStatus.state === "error"
+                        ? "bg-red-500 dark:bg-red-400 animate-pulse"
+                        : "bg-emerald-500 dark:bg-emerald-400"
+                    }`}
+                  />
+                  <span>
+                    Sync State:{" "}
+                    <strong
+                      className={
+                        syncStatus.state === "quota"
+                          ? "text-amber-700 dark:text-amber-300 font-bold"
+                          : syncStatus.state === "error"
+                          ? "text-red-700 dark:text-red-400 font-bold"
+                          : "text-emerald-700 dark:text-emerald-400 font-bold"
+                      }
+                    >
+                      {syncStatus.state === "quota"
+                        ? `Quota reached — ${syncStatus.errorCollection || "unknown"} (${syncStatus.errorAt ? new Date(syncStatus.errorAt).toLocaleTimeString() : "now"})`
+                        : syncStatus.state === "error"
+                        ? `Error (${syncStatus.errorCode || "unknown"}) — ${syncStatus.errorCollection || "unknown"} (${syncStatus.errorAt ? new Date(syncStatus.errorAt).toLocaleTimeString() : "now"})`
+                        : "Healthy"}
+                    </strong>
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setUsagePanelOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-[#E5E5E5] dark:border-neutral-700 bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-800 transition cursor-pointer"
+                >
+                  <ChevronRight className={`w-3 h-3 transition-transform ${usagePanelOpen ? "rotate-90" : ""}`} />
+                  <span>Firestore usage (this session): {fsDiag.totalReads}R / {fsDiag.totalWrites}W / {fsDiag.totalActiveListeners}L</span>
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${syncStatus.degraded ? "bg-amber-500 dark:bg-amber-400 animate-pulse" : "bg-emerald-500 dark:bg-emerald-400"}`} />
-              <span>Sync State: <strong className={syncStatus.degraded ? "text-amber-700 dark:text-amber-300 font-bold" : "text-emerald-700 dark:text-emerald-400 font-bold"}>{syncStatus.degraded ? "Degraded (Quota Swallowed)" : "Active"}</strong></span>
-            </div>
+
+            {syncStatus.state !== "healthy" && syncStatus.errorMessage && (
+              <div className="px-3.5 py-1.5 border-t border-[#E5E5E5] dark:border-neutral-800 bg-amber-50/70 dark:bg-amber-950/20 text-amber-800 dark:text-amber-200 break-words">
+                Last error detail: {syncStatus.errorMessage}
+              </div>
+            )}
+
+            {usagePanelOpen && (
+              <div className="px-3.5 py-3 border-t border-[#E5E5E5] dark:border-neutral-800 bg-[#FAFAFA] dark:bg-[#0E0E12] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                    <span>Reads: <strong className="text-[#171717] dark:text-white">{fsDiag.totalReads.toLocaleString()}</strong></span>
+                    <span>Writes: <strong className="text-[#171717] dark:text-white">{fsDiag.totalWrites.toLocaleString()}</strong></span>
+                    <span>Active listeners: <strong className="text-[#171717] dark:text-white">{fsDiag.totalActiveListeners}</strong></span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => resetFirestoreUsageCounters()}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#D4D4D4] dark:border-neutral-700 bg-white dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset counters</span>
+                  </button>
+                </div>
+
+                {fsDiag.byCollection.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-[#E5E5E5] dark:border-neutral-800">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="bg-white dark:bg-[#141419] text-[#525252] dark:text-neutral-400">
+                        <tr>
+                          <th className="px-2.5 py-1.5 font-semibold">Collection</th>
+                          <th className="px-2.5 py-1.5 font-semibold text-right">Reads</th>
+                          <th className="px-2.5 py-1.5 font-semibold text-right">Writes</th>
+                          <th className="px-2.5 py-1.5 font-semibold text-right">Listeners</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E5E5] dark:divide-neutral-800">
+                        {fsDiag.byCollection.map((row) => (
+                          <tr key={row.collection} className="bg-white/60 dark:bg-[#121216]">
+                            <td className="px-2.5 py-1 text-[#171717] dark:text-neutral-200">{row.collection}</td>
+                            <td className="px-2.5 py-1 text-right tabular-nums">{row.reads.toLocaleString()}</td>
+                            <td className="px-2.5 py-1 text-right tabular-nums">{row.writes.toLocaleString()}</td>
+                            <td className="px-2.5 py-1 text-right tabular-nums">{row.activeListeners}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-[#737373] dark:text-neutral-500">No Firestore reads or writes recorded in this browser session yet.</p>
+                )}
+
+                <p className="font-sans text-[11px] leading-relaxed text-[#525252] dark:text-neutral-400">
+                  Spark (free) plan daily limits: <strong>50,000 reads</strong>, <strong>40,000 writes</strong>, and <strong>50,000 real-time update units</strong> per day. Counters reset at <strong>midnight Pacific Time</strong>. If you hit daily quota regularly, upgrade to the Blaze (pay-as-you-go) plan in Firebase Console to avoid daily lockouts.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* VIEW: OVERVIEW CONTROL DESK */}
@@ -789,6 +902,20 @@ export default function AdminDashboard() {
       {activeAdminTab === "programs" && (
         <div className="space-y-6 animate-fade-in">
           <AdminProgramManager onEditSchedule={() => setActiveAdminTab("workouts")} />
+        </div>
+      )}
+
+      {/* VIEW: AI WORKOUT RULES & COACH APPROVAL QUEUE */}
+      {activeAdminTab === "ai-rules" && (
+        <div className="space-y-6 animate-fade-in">
+          <AdminAiWorkoutRulesPanel />
+        </div>
+      )}
+
+      {/* VIEW: COMMUNITY MODERATION REPORTS */}
+      {activeAdminTab === "moderation" && (
+        <div className="space-y-6 animate-fade-in">
+          <AdminModerationPanel />
         </div>
       )}
 
@@ -917,6 +1044,19 @@ export default function AdminDashboard() {
                   <RefreshCw className={`w-3.5 h-3.5 ${isPurgingImported ? "animate-spin" : ""}`} />
                   {isPurgingImported ? "Cleaning Storage..." : "Clean Imported GIFs & Storage"}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMediaViewMode((m) => (m === "check-grid" ? "cards" : "check-grid"))}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer ${
+                    mediaViewMode === "check-grid"
+                      ? "bg-[#171717] dark:bg-white text-white dark:text-black shadow-xs"
+                      : "bg-white dark:bg-[#121216] border border-[#D4D4D4] dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-[#171717] dark:text-white"
+                  }`}
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  {mediaViewMode === "check-grid" ? "Full Cards View" : "GIF Check Grid"}
+                </button>
               </div>
             </div>
 
@@ -1039,7 +1179,41 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* Exercises Grid */}
+          {/* Exercises Grid (Full Cards vs Compact GIF Check Grid) */}
+          {mediaViewMode === "check-grid" ? (
+            <AdminGifCheckGrid
+              exercises={filteredMediaExercises}
+              uploadingId={uploadingId}
+              onUploadFile={handleFileUpload}
+              onSaveUrl={async (exerciseId, rawUrl) => {
+                const dupMatch = findExistingExerciseByGif(exercises, rawUrl, exerciseId);
+                if (dupMatch) {
+                  throw new Error(formatWorkoutExistsError(dupMatch));
+                }
+                const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(rawUrl);
+                setUploadingId(exerciseId);
+                try {
+                  await saveExerciseMediaToDatabase(exerciseId, rawUrl, isVideo ? "video" : "image");
+                  await uploadExerciseMedia(exerciseId, rawUrl, isVideo ? "video" : "image");
+                  AssetManifestService.recordUploadedAssetSignature(exerciseId, rawUrl, isVideo ? "video" : "image");
+                  setMediaUpdateSuccess(exerciseId);
+                  setTimeout(() => setMediaUpdateSuccess(null), 3500);
+                } finally {
+                  setUploadingId(null);
+                }
+              }}
+              onEditExercise={async (exerciseId, updates) => {
+                const target = exercises.find((ex) => ex.id === exerciseId);
+                if (!target) return;
+                await editExercise(exerciseId, {
+                  ...target,
+                  name: updates.name,
+                  formInstructions: updates.formInstructions,
+                });
+              }}
+            />
+          ) : (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredMediaExercises.length === 0 ? (
               <div className="col-span-full py-12 text-center bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 space-y-2">
@@ -1287,6 +1461,8 @@ export default function AdminDashboard() {
                 Load More Media Cards ({filteredMediaExercises.length - visibleMediaCount} remaining)
               </button>
             </div>
+          )}
+          </>
           )}
 
         </div>

@@ -4,25 +4,30 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   Compass,
   Dumbbell,
   Info,
   Lightbulb,
+  Lock,
   Maximize2,
   Minimize2,
   Play,
   Repeat,
   RotateCcw,
   Sliders,
+  Sparkles,
   Target,
   Timer,
   Trophy,
   Weight,
   Wrench
 } from "lucide-react";
+import { hasPaidAccess } from "../utils/accessControl";
 import { useApp } from "../context/AppContext";
 import { useWorkoutTimer } from "../context/WorkoutTimerContext";
 import { normalizeCategoryId, resolveExerciseRestSeconds } from "../services/timerSettingsService";
@@ -56,6 +61,11 @@ import type { DayCardioAssignment } from "../types/challengeEngine";
 import { formatAthleteHandle } from "../utils/username";
 import LiveCardioTrackerModal from "./cardio/LiveCardioTrackerModal";
 import ActivityCompletionSheet from "./cardio/ActivityCompletionSheet";
+import WorkoutSetLoggerSheet from "./WorkoutSetLoggerSheet";
+import WorkoutFeedbackModal from "./WorkoutFeedbackModal";
+import { detectWorkoutType } from "../utils/dynamicWorkoutEngine";
+import { useWorkoutLoggerPreview } from "../utils/workoutLoggerPreview";
+import type { SetLogEntry } from "../services/workoutFeedbackService";
 
 type InfoSheetId =
   | null
@@ -107,6 +117,7 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   caloriesBurned?: number;
   exercisesCompletedCount?: number;
   streakCount?: number;
+  onOpenCoach?: () => void;
 }
 
 export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
@@ -141,19 +152,43 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   nextWorkoutLabel,
   caloriesBurned,
   exercisesCompletedCount,
-  streakCount
+  streakCount,
+  onOpenCoach
 }: SequentialWorkoutPlayerProps<T>) {
   const effectiveCardioAssignment = useMemo(() => {
     if (cardioAssignment !== undefined) return cardioAssignment;
     return resolveDayCardioAssignment(programId, dayNumber);
   }, [cardioAssignment, programId, dayNumber]);
 
-  const { user } = useApp();
+  const { user, setView } = useApp();
+  const workoutLoggerEnabled = useWorkoutLoggerPreview();
   const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
   const safeExercises = Array.isArray(exercises) ? exercises : [];
   const totalExercises = safeExercises.length;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [setLoggerOpen, setSetLoggerOpen] = useState(false);
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [setLogsByExercise, setSetLogsByExercise] = useState<Record<string, SetLogEntry[]>>({});
+
+  const loggerSummary = useMemo(() => {
+    let setsLogged = 0;
+    let totalVolumeKg = 0;
+    let prsHit = 0;
+    Object.values(setLogsByExercise).forEach((rows) => {
+      rows.forEach((r) => {
+        if (r.completed) {
+          setsLogged += 1;
+          if (r.weightKg > 0 && r.reps > 0) {
+            totalVolumeKg += r.weightKg * r.reps;
+          }
+          if (r.isPR) prsHit += 1;
+        }
+      });
+    });
+    return { setsLogged, totalVolumeKg: Math.round(totalVolumeKg), prsHit };
+  }, [setLogsByExercise]);
 
   const [cardioTrackerOpen, setCardioTrackerOpen] = useState(false);
   const [cardioCompletionDraft, setCardioCompletionDraft] = useState<CardioCompletionDraft | null>(null);
@@ -471,6 +506,10 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 disabled={isSavingCompletion}
                 onClick={async () => {
                   if (isSavingCompletion) return;
+                  if (workoutLoggerEnabled) {
+                    setFeedbackModalOpen(true);
+                    return;
+                  }
                   setIsSavingCompletion(true);
                   try {
                     await onCompleteWorkout();
@@ -482,7 +521,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 className="w-full min-h-[48px] px-6 py-3 rounded-xl bg-[var(--primary)] hover:opacity-90 disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{isSavingCompletion ? "Saving..." : "Continue"}</span>
+                <span>{isSavingCompletion ? "Saving..." : workoutLoggerEnabled ? "Feedback & Finish" : "Continue"}</span>
               </button>
             )}
 
@@ -509,6 +548,33 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
           </div>
         </div>
+        {workoutLoggerEnabled && (
+          <WorkoutFeedbackModal
+            open={feedbackModalOpen}
+            onClose={() => setFeedbackModalOpen(false)}
+            userId={user?.uid}
+            userName={user?.displayName || undefined}
+            userEmail={user?.email || undefined}
+            userTimeZone={user?.timeZone}
+            programId={programId || "session"}
+            workoutTitle={workoutTitle}
+            dayNumber={dayNumber}
+            exercisesCount={exercisesCompletedCount ?? totalExercises}
+            setsLogged={loggerSummary.setsLogged}
+            totalVolumeKg={loggerSummary.totalVolumeKg}
+            prsHit={loggerSummary.prsHit}
+            caloriesBurned={caloriesBurned}
+            onOpenNutrition={() => {
+              setIsFullscreenFocus(false);
+              setView("nutrition");
+            }}
+            onCompleteConfirmed={async () => {
+              if (onCompleteWorkout) {
+                await onCompleteWorkout();
+              }
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -533,9 +599,9 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     String(currentExercise.reps).trim() !== "";
 
   const effectiveCategory = programCategory || timerCategory;
-  const resolvedRestLabel = (() => {
+  const resolvedRestSeconds = (() => {
     const resolvedCat = normalizeCategoryId(effectiveCategory || subtitle || workoutTitle);
-    const secs = resolveExerciseRestSeconds(
+    return resolveExerciseRestSeconds(
       {
         restSeconds: currentExercise.restSeconds,
         restTime: currentExercise.restTime,
@@ -544,8 +610,22 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       resolvedCat,
       globalTimerSettings
     );
-    return currentExercise.restTime || currentExercise.rest || `${secs}s`;
   })();
+  const resolvedRestLabel = currentExercise.restTime || currentExercise.rest || `${resolvedRestSeconds}s`;
+
+  const exerciseCategoryLower = String(
+    (currentExercise as any).category || effectiveCategory || ""
+  ).toLowerCase();
+  const isCardioOrTimeExercise =
+    exerciseCategoryLower.includes("cardio") ||
+    detectWorkoutType(
+      displayName,
+      String(currentExercise.reps || currentExercise.duration || "")
+    ) === "time";
+  const currentExerciseKey = String(currentExercise.id || displayName);
+  const currentExerciseLogs = setLogsByExercise[currentExerciseKey] || [];
+  const currentCompletedSetsCount = currentExerciseLogs.filter((s) => s.completed).length;
+  const currentExerciseHasPR = currentExerciseLogs.some((s) => s.completed && s.isPR);
 
   const handleLaunchGuidedTimer = () => {
     if (safeExercises.length === 0) return;
@@ -804,11 +884,22 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
 
           <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-1.5 px-2 text-center min-w-0">
             <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
-              <Repeat className="w-3 h-3 text-[var(--primary)]" />
-              <span>Reps</span>
+              {isCardioOrTimeExercise ? (
+                <>
+                  <Clock className="w-3 h-3 text-[var(--primary)]" />
+                  <span>Duration</span>
+                </>
+              ) : (
+                <>
+                  <Repeat className="w-3 h-3 text-[var(--primary)]" />
+                  <span>Reps</span>
+                </>
+              )}
             </div>
             <div className="text-base font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
-              {repsMetricValue}
+              {isCardioOrTimeExercise && currentExercise.duration && !hasReps
+                ? String(currentExercise.duration).trim()
+                : repsMetricValue}
             </div>
           </div>
 
@@ -849,7 +940,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           })}
         </div>
 
-        {/* Guided Timer + Optional Swap / Mark Done / Cardio Row */}
+        {/* Guided Timer + Optional Log Sets / Cardio Row */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -859,6 +950,25 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             <Play className="w-3.5 h-3.5 text-[var(--primary)] fill-current shrink-0" />
             <span className="truncate">Timer</span>
           </button>
+
+          {workoutLoggerEnabled && (
+            <button
+              type="button"
+              onClick={() => setSetLoggerOpen(true)}
+              className={`flex-1 min-h-[40px] px-3 rounded-xl border text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer ${
+                currentCompletedSetsCount > 0
+                  ? "bg-[var(--success)]/15 border-[var(--success)]/40 text-[var(--success)]"
+                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg)] hover:border-[var(--primary)]"
+              }`}
+            >
+              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                {currentCompletedSetsCount > 0
+                  ? `Sets ${currentCompletedSetsCount}${currentExerciseHasPR ? " · PR" : ""}`
+                  : "Log Sets"}
+              </span>
+            </button>
+          )}
 
           {hasCardioAssigned && (
             <button
@@ -874,6 +984,28 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               <span>{loggedCardioRecord ? "Cardio Done" : "Cardio"}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            data-testid="workout-player-ai-coach-btn"
+            onClick={() => {
+              setIsFullscreenFocus(false);
+              if (onOpenCoach) {
+                onOpenCoach();
+              } else {
+                setView("coach");
+              }
+            }}
+            className="min-h-[40px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+            title={hasPaidAccess(user) ? "Open AI Coach" : "Premium Feature · AI Coach"}
+          >
+            {hasPaidAccess(user) ? (
+              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+            ) : (
+              <Lock className="w-3.5 h-3.5 text-[var(--fg-muted)] shrink-0" />
+            )}
+            <span>AI Coach</span>
+          </button>
         </div>
 
         {renderHeaderActions && (
@@ -1153,6 +1285,35 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           onCancelDiscard={() => {
             setCardioCompletionDraft(null);
           }}
+        />
+      )}
+
+      {workoutLoggerEnabled && (
+        <WorkoutSetLoggerSheet
+          open={setLoggerOpen}
+          onClose={() => setSetLoggerOpen(false)}
+          userId={user?.uid}
+          exerciseId={currentExerciseKey}
+          exerciseName={displayName}
+          targetSets={
+            typeof currentExercise.sets === "number"
+              ? currentExercise.sets
+              : parseInt(String(currentExercise.sets || "3"), 10) || 3
+          }
+          targetRepsLabel={
+            isCardioOrTimeExercise && currentExercise.duration && !hasReps
+              ? String(currentExercise.duration)
+              : repsMetricValue
+          }
+          isDurationMode={isCardioOrTimeExercise}
+          restSeconds={resolvedRestSeconds}
+          initialSets={currentExerciseLogs}
+          onSetsChange={(next) =>
+            setSetLogsByExercise((prev) => ({
+              ...prev,
+              [currentExerciseKey]: next,
+            }))
+          }
         />
       )}
     </div>

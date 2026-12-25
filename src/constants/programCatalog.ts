@@ -22,6 +22,7 @@ export interface ProgramCatalogEntry {
   isCoreFlagship: boolean;
   catalogGroup?: "challenge" | "academy";
   customWorkouts?: any[];
+  aiRulesEnabled?: boolean;
   updatedAt?: string;
 }
 
@@ -360,6 +361,28 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     catalogGroup: "academy",
   },
   {
+    id: "posture_vitality",
+    programId: "posture_vitality",
+    progressKey: "posture_vitality",
+    title: "Posture Correction Challenge",
+    shortDescription: "Spinal decompression, shoulder alignment, and desk posture restoration.",
+    description:
+      "Structured 30-day corrective mobility and deep-core alignment protocol engineered for spinal decompression, joint longevity, and upright posture.",
+    duration: "30-Day Cycle",
+    totalDays: 30,
+    difficulty: "All Levels",
+    category: "Mobility & Recovery",
+    environment: "both",
+    isPremium: true,
+    published: true,
+    sortOrder: 98,
+    thumbnailUrl: "/assets/programs/programs-academy.jpg",
+    heroImageUrl: "/assets/programs/programs-academy.jpg",
+    routeView: "posture-vitality",
+    isCoreFlagship: true,
+    catalogGroup: "academy",
+  },
+  {
     id: "free_foundation_workout",
     programId: "free_foundation_workout",
     progressKey: "free_foundation_workout",
@@ -409,6 +432,11 @@ const CORE_ALIAS_MAP: Record<string, string> = {
   "lifestyle_academy": "lifestyle_academy",
   "lifestyle-academy": "lifestyle_academy",
   "programs_academy": "lifestyle_academy",
+  "posture_vitality": "posture_vitality",
+  "posture-vitality": "posture_vitality",
+  "posture-correction": "posture_vitality",
+  "posture_correction": "posture_vitality",
+  "posture-challenge": "posture_vitality",
   "free_foundation_workout": "free_foundation_workout",
   "free-workout": "free_foundation_workout",
 };

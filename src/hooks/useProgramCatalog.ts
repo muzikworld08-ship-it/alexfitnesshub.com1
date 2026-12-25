@@ -207,6 +207,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               : parseEnvironment(data.environment) || existing.environment,
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
+          aiRulesEnabled: typeof data.aiRulesEnabled === "boolean" ? data.aiRulesEnabled : Boolean(existing.aiRulesEnabled),
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
@@ -238,6 +239,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               : parseEnvironment(data.environment) || parseEnvironment(data.category),
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
+          aiRulesEnabled: Boolean(data.aiRulesEnabled),
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
@@ -299,6 +301,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               : parseEnvironment(data.environment) || existing.environment,
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
+          aiRulesEnabled: typeof data.aiRulesEnabled === "boolean" ? data.aiRulesEnabled : Boolean(existing.aiRulesEnabled),
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
@@ -330,6 +333,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               : parseEnvironment(data.environment) || parseEnvironment(data.category),
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
+          aiRulesEnabled: Boolean(data.aiRulesEnabled),
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()

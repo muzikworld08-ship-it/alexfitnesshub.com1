@@ -759,6 +759,9 @@ export default function OnboardingWizard() {
     })();
 
     try {
+      const resolvedEquipment =
+        availableEquipment || (trainingLocation === "Gym" ? "Full Gym" : "Bodyweight Only");
+      const resolvedDays = availableDays ?? 4;
       const savedProfile = await completeOnboarding({
         username: cleanUsername,
         usernameLower: normalizeUsername(cleanUsername),
@@ -774,10 +777,12 @@ export default function OnboardingWizard() {
         activityLevel,
         workoutExperience,
         fitnessLevel: workoutExperience as "Beginner" | "Intermediate" | "Advanced",
-        availableDays: availableDays ?? 4,
+        availableDays: resolvedDays,
+        daysPerWeek: resolvedDays,
+        preferredTrainingDays: resolvedDays,
         trainingLocation: (trainingLocation || "Home") as "Home" | "Gym",
-        availableEquipment:
-          availableEquipment || (trainingLocation === "Gym" ? "Full Gym" : "Bodyweight Only"),
+        availableEquipment: resolvedEquipment,
+        equipment: resolvedEquipment === "Bodyweight Only" ? [] : [resolvedEquipment],
         cardioPreference: (cardioPreference || "none") as CardioPreference,
         healthRestrictions: healthRestrictions.trim() || "None",
         dietaryPreference,
@@ -793,7 +798,7 @@ export default function OnboardingWizard() {
         onboardingCompleted: true,
         onboardingStep: 5,
         nutritionProfile: calculatedTargets
-      });
+      } as any);
       try {
         localStorage.setItem("fit_athlete_fitness_level", workoutExperience.toLowerCase());
         localStorage.setItem("fit_user_fitness_level", workoutExperience.toLowerCase());
@@ -850,7 +855,7 @@ export default function OnboardingWizard() {
           {step === 1 && (
             <div id="onboarding_step_1" className="space-y-4 text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
                   <User className="w-5 h-5 text-[#E53935]" /> About You
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
@@ -1046,7 +1051,7 @@ export default function OnboardingWizard() {
             <div id="onboarding_step_2" className="space-y-5 text-left">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
-                  <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
                     <Scale className="w-5 h-5 text-[#E53935]" /> Body
                   </h2>
                   <p className="text-xs text-[#555555] dark:text-neutral-400">
@@ -1186,7 +1191,7 @@ export default function OnboardingWizard() {
           {step === 3 && (
             <div id="onboarding_step_3" className="space-y-4 text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
                   <Activity className="w-5 h-5 text-[#E53935]" /> Activity and Training
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
@@ -1368,7 +1373,7 @@ export default function OnboardingWizard() {
           {step === 4 && (
             <div id="onboarding_step_4" className="space-y-4 text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
                   <Heart className="w-5 h-5 text-[#E53935]" /> Food
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
@@ -1560,7 +1565,7 @@ export default function OnboardingWizard() {
           {step === 5 && (
             <div id="onboarding_step_5" className="space-y-4 text-left">
               <div className="space-y-1">
-                <h2 className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                <h2 className="text-2xl font-black uppercase tracking-tight flex items-center gap-2">
                   <Target className="w-5 h-5 text-[#E53935]" /> Goals &amp; Daily Targets
                 </h2>
                 <p className="text-xs text-[#555555] dark:text-neutral-400">
