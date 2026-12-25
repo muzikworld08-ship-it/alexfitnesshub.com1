@@ -275,7 +275,7 @@ export default function CoachView() {
 
   // 2. COACH CORE PANEL
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-6 sm:py-8 min-h-[80vh] flex flex-col justify-between font-sans w-full max-w-full overflow-x-hidden">
+    <div className="w-full min-h-screen max-w-none px-4 sm:px-8 py-6 sm:py-10 flex flex-col justify-between font-sans bg-[#F8F9FA] dark:bg-[#121212]">
       
       {/* Top Coach Ribbon */}
       <PageHero
