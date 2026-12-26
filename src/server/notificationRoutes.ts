@@ -106,10 +106,52 @@ function hasAdminAssignedCardioToday(
 
 const selfTestCooldown = new Map<string, number>();
 
+interface BackendNotificationErrorEntry {
+  at: string;
+  source: string;
+  code: string;
+  message: string;
+}
+
+const recentBackendErrors: BackendNotificationErrorEntry[] = [];
+let lastCronRun: {
+  ranAt: string;
+  usersScanned: number;
+  sentCount: number;
+  skippedCount: number;
+  failedCount: number;
+  announcementsSent: number;
+} | null = null;
+
+function sanitizeDiagnosticText(raw: unknown): string {
+  const str = String(raw ?? "").trim();
+  if (!str) return "Unknown notification error";
+  // Redact any accidental private keys, bearer headers, JSON credentials, or long registration tokens
+  return str
+    .replace(/-----BEGIN [^-]+-----[\s\S]*?-----END [^-]+-----/g, "[REDACTED_KEY]")
+    .replace(/"private_key"\s*:\s*"[^"]*"/gi, '"private_key":"[REDACTED]"')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
+    .replace(/[A-Za-z0-9_-]{40,}/g, "[REDACTED_TOKEN]")
+    .slice(0, 240);
+}
+
+function recordBackendNotificationError(source: string, code: string, message: unknown): void {
+  recentBackendErrors.unshift({
+    at: new Date().toISOString(),
+    source,
+    code: String(code || "error").slice(0, 64),
+    message: sanitizeDiagnosticText(message)
+  });
+  if (recentBackendErrors.length > 15) {
+    recentBackendErrors.length = 15;
+  }
+}
+
 interface AdminSdkContext {
   app: AdminApp;
   db: AdminFirestore;
   messaging: AdminMessaging;
+  projectId: string;
   databaseId: string;
 }
 
@@ -159,12 +201,13 @@ function getAdminSdk(): AdminSdkContext | null {
       : getAdminFirestore(app);
     const messaging = getAdminMessaging(app);
 
-    cachedAdminCtx = { app, db, messaging, databaseId: databaseId || "(default)" };
+    cachedAdminCtx = { app, db, messaging, projectId, databaseId: databaseId || "(default)" };
     adminInitError = null;
     console.log(`[Notifications] Firebase Admin SDK initialized (db: ${databaseId || "(default)"})`);
     return cachedAdminCtx;
   } catch (err: any) {
-    adminInitError = err?.message || "Invalid FIREBASE_SERVICE_ACCOUNT_JSON";
+    adminInitError = sanitizeDiagnosticText(err?.message || "Invalid FIREBASE_SERVICE_ACCOUNT_JSON");
+    recordBackendNotificationError("admin-sdk", "init_failed", adminInitError);
     console.warn("[Notifications] Firebase Admin SDK skipped:", adminInitError);
     return null;
   }
@@ -334,7 +377,8 @@ async function sendMulticastAndCleanup(
     let hasCleanup = false;
     res.responses.forEach((r, idx) => {
       if (!r.success && r.error) {
-        const code = r.error.code || "";
+        const code = r.error.code || "fcm_send_error";
+        recordBackendNotificationError("fcm-multicast", code, r.error.message || code);
         if (
           code === "messaging/registration-token-not-registered" ||
           code === "messaging/invalid-registration-token" ||
@@ -705,6 +749,15 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         announcementsSent++;
       }
 
+      lastCronRun = {
+        ranAt: new Date().toISOString(),
+        usersScanned,
+        sentCount,
+        skippedCount,
+        failedCount,
+        announcementsSent
+      };
+
       return res.json({
         ok: true,
         usersScanned,
@@ -714,8 +767,10 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         announcementsSent
       });
     } catch (err: any) {
+      const msg = sanitizeDiagnosticText(err?.message || "Cron execution failed");
+      recordBackendNotificationError("cron", "cron_failed", msg);
       console.error("[Cron Notifications Error]", err);
-      return res.status(500).json({ ok: false, error: err?.message || "Cron execution failed" });
+      return res.status(500).json({ ok: false, error: msg });
     }
   });
 
@@ -809,18 +864,165 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
     }
   });
 
-  // Admin: Status (no secrets leaked)
+  // Admin: Status & Diagnostics (strictly zero secrets or raw tokens leaked)
   app.get("/api/admin/notifications/status", async (req: Request, res: Response) => {
     const admin = await requireAdminVerified(req, res);
     if (!admin) return;
     const ctx = getAdminSdk();
+    const cfg = readAppletConfig();
+    const vapidKey = (process.env.VITE_FIREBASE_VAPID_KEY || "").trim();
+    const vapidConfigured = Boolean(vapidKey);
+    const vapidValidFormat = Boolean(vapidKey && /^[A-Za-z0-9_-]{65,120}$/.test(vapidKey));
+    const cronSecretConfigured = Boolean((process.env.CRON_SECRET || "").trim());
+
+    const adminRegisteredDevices: Array<{
+      idPrefix: string;
+      platform: string;
+      environment: string;
+      deviceName: string;
+      updatedAt: string | null;
+    }> = [];
+    let adminSettingsSynced: {
+      exists: boolean;
+      pushEnabled: boolean;
+      timezone: string | null;
+      preferredTime: string | null;
+    } | null = null;
+    let lastSuccessfulSend: {
+      id: string;
+      title: string;
+      category: string;
+      status: string;
+      delivered: number;
+      deliveryModel: string;
+      createdAt: string | null;
+    } | null = null;
+    const historyErrors: BackendNotificationErrorEntry[] = [];
+
+    if (ctx) {
+      try {
+        const settingsSnap = await ctx.db
+          .collection("user_notification_settings")
+          .doc(admin.uid)
+          .get()
+          .catch(() => null);
+        if (settingsSnap?.exists) {
+          const d = settingsSnap.data() || {};
+          adminSettingsSynced = {
+            exists: true,
+            pushEnabled: Boolean(typeof d.pushEnabled === "boolean" ? d.pushEnabled : d.enabled),
+            timezone: typeof d.timezone === "string" ? d.timezone : null,
+            preferredTime: typeof d.preferredTime === "string" ? d.preferredTime : null
+          };
+        } else {
+          adminSettingsSynced = {
+            exists: false,
+            pushEnabled: false,
+            timezone: null,
+            preferredTime: null
+          };
+        }
+
+        const seenTokenIds = new Set<string>();
+        for (const activeField of ["isActive", "active"] as const) {
+          const tokSnap = await ctx.db
+            .collection("user_device_tokens")
+            .where("userId", "==", admin.uid)
+            .where(activeField, "==", true)
+            .limit(20)
+            .get()
+            .catch(() => null);
+          tokSnap?.docs.forEach((docSnap) => {
+            if (seenTokenIds.has(docSnap.id)) return;
+            seenTokenIds.add(docSnap.id);
+            const td = docSnap.data() || {};
+            const upd = td.updatedAt?.toDate
+              ? td.updatedAt.toDate().toISOString()
+              : td.lastUpdated?.toDate
+                ? td.lastUpdated.toDate().toISOString()
+                : null;
+            adminRegisteredDevices.push({
+              idPrefix: `${docSnap.id.slice(0, 8)}…`,
+              platform: String(td.platform || "web"),
+              environment: String(td.environment || "browser"),
+              deviceName: String(td.deviceName || "Registered Device"),
+              updatedAt: upd
+            });
+          });
+        }
+
+        const histSnap = await ctx.db
+          .collection("notification_history")
+          .orderBy("createdAt", "desc")
+          .limit(30)
+          .get()
+          .catch(() => null);
+        histSnap?.docs.forEach((hDoc) => {
+          const hd = hDoc.data() || {};
+          const delivered = Number(hd.delivered || 0);
+          const failed = Number(hd.failed || 0);
+          const status = String(hd.status || "");
+          const createdAt = hd.createdAt?.toDate
+            ? hd.createdAt.toDate().toISOString()
+            : typeof hd.createdAt === "string"
+              ? hd.createdAt
+              : null;
+
+          if (!lastSuccessfulSend && (delivered > 0 || status === "delivered" || status === "sent" || status === "accepted_by_fcm")) {
+            lastSuccessfulSend = {
+              id: hDoc.id,
+              title: String(hd.title || "Notification"),
+              category: String(hd.category || hd.type || "general"),
+              status: status || "accepted_by_fcm",
+              delivered,
+              deliveryModel: "accepted_by_fcm_provider",
+              createdAt
+            };
+          }
+
+          if (failed > 0 || status === "failed" || status === "no_tokens") {
+            historyErrors.push({
+              at: createdAt || new Date().toISOString(),
+              source: "delivery_log",
+              code: status || "delivery_failed",
+              message: sanitizeDiagnosticText(
+                `${String(hd.title || "Notification")}: ${status === "no_tokens" ? "No active token registered for user" : `${failed} failed token send(s)`}`
+              )
+            });
+          }
+        });
+      } catch (err: any) {
+        recordBackendNotificationError("admin-status", "query_failed", err?.message);
+      }
+    }
+
+    const mergedErrors = [...recentBackendErrors, ...historyErrors]
+      .sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))
+      .slice(0, 12);
+
     return res.json({
       ok: true,
       adminSdkConfigured: Boolean(ctx),
-      cronSecretConfigured: Boolean((process.env.CRON_SECRET || "").trim()),
-      vapidConfigured: Boolean((process.env.VITE_FIREBASE_VAPID_KEY || "").trim()),
-      databaseId: ctx?.databaseId || null,
-      note: ctx ? "Ready to send push notifications." : (adminInitError || "Set FIREBASE_SERVICE_ACCOUNT_JSON to enable server sends.")
+      adminSdkError: ctx ? null : sanitizeDiagnosticText(adminInitError || "FIREBASE_SERVICE_ACCOUNT_JSON is not set."),
+      cronSecretConfigured,
+      vapidConfigured,
+      vapidValidFormat,
+      fcmConfigured: Boolean(ctx?.messaging),
+      projectId: ctx?.projectId || cfg.projectId || null,
+      databaseId: ctx?.databaseId || cfg.firestoreDatabaseId || null,
+      backendScheduling: {
+        endpoint: "/api/cron/daily-notifications",
+        configured: Boolean(ctx && cronSecretConfigured),
+        cadence: "Every 15 minutes (external Cloud Scheduler / cron)",
+        lastRun: lastCronRun
+      },
+      adminRegisteredDevices,
+      adminSettingsSynced,
+      lastSuccessfulSend,
+      recentErrors: mergedErrors,
+      note: ctx
+        ? "Backend notification dispatch and diagnostics are online."
+        : sanitizeDiagnosticText(adminInitError || "Set FIREBASE_SERVICE_ACCOUNT_JSON on the server to enable backend push dispatch.")
     });
   });
 
@@ -830,42 +1032,69 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
     if (!admin) return;
     const ctx = getAdminSdk();
     if (!ctx) {
-      return res.status(503).json({ ok: false, error: adminInitError || "FIREBASE_SERVICE_ACCOUNT_JSON not configured." });
+      recordBackendNotificationError("test-self", "admin_sdk_missing", adminInitError || "FIREBASE_SERVICE_ACCOUNT_JSON not configured.");
+      return res.status(503).json({
+        ok: false,
+        error: adminInitError || "FIREBASE_SERVICE_ACCOUNT_JSON not configured."
+      });
     }
+
+    const requestedCategory = String(req.body?.category || "workout").trim();
+    const branded = resolveBrandedCategory(requestedCategory);
+    const isAnnouncement = requestedCategory === "announcements";
+    const title = isAnnouncement ? "ALEXFITNESSHUB TEST" : branded.title;
+    const body = isAnnouncement
+      ? "Admin diagnostic push test delivered cleanly to your registered device."
+      : branded.body;
+    const targetUrl = isAnnouncement ? "/settings" : branded.url;
+    const category = isAnnouncement ? "announcements" : branded.key;
+
     try {
-      const tokenSnap = await ctx.db
-        .collection("user_device_tokens")
-        .where("userId", "==", admin.uid)
-        .where("active", "==", true)
-        .limit(20)
-        .get();
-      const tokens = tokenSnap.docs
-        .map((d) => ({ id: d.id, token: String(d.data()?.token || "") }))
-        .filter((t) => t.token.length >= 10);
+      const tokenMap = new Map<string, string>();
+      for (const activeField of ["isActive", "active"] as const) {
+        const tokenSnap = await ctx.db
+          .collection("user_device_tokens")
+          .where("userId", "==", admin.uid)
+          .where(activeField, "==", true)
+          .limit(20)
+          .get()
+          .catch(() => null);
+        tokenSnap?.docs.forEach((d) => {
+          const tok = String(d.data()?.token || "");
+          if (tok.length >= 10) tokenMap.set(d.id, tok);
+        });
+      }
+      const tokens = Array.from(tokenMap.entries()).map(([id, token]) => ({ id, token }));
 
       if (tokens.length === 0) {
+        recordBackendNotificationError(
+          "test-self",
+          "no_tokens",
+          "Admin account has no active push token registered."
+        );
         return res.status(400).json({
           ok: false,
-          error: "No active push device registered for your account yet. Turn on Push in Settings first."
+          error: "No active push device registered for your admin account yet. Turn on Push in Settings or register this browser first."
         });
       }
 
       const result = await sendMulticastAndCleanup(ctx, admin.uid, tokens, {
-        title: "AlexFitnessHub Test",
-        body: "Push notifications are working on this device.",
-        url: "/settings",
-        category: "announcements",
-        tag: "afh-test"
+        title,
+        body,
+        url: targetUrl,
+        category,
+        tag: `afh-admin-test-${category}`
       });
 
+      const statusLabel = result.delivered > 0 ? "accepted_by_fcm" : "failed";
       await ctx.db.collection("notification_history").add({
         userId: admin.uid,
         type: "test",
-        title: "AlexFitnessHub Test",
-        body: "Push notifications are working on this device.",
-        url: "/settings",
-        category: "announcements",
-        status: result.delivered > 0 ? "delivered" : "failed",
+        title,
+        body,
+        url: targetUrl,
+        category,
+        status: statusLabel,
         delivered: result.delivered,
         failed: result.failed,
         readStatus: "unread",
@@ -873,9 +1102,16 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         createdAt: FieldValue.serverTimestamp()
       });
 
-      return res.json({ ok: true, ...result });
+      return res.json({
+        ok: true,
+        category,
+        deliveryState: result.delivered > 0 ? "sent_to_fcm" : "failed",
+        ...result
+      });
     } catch (err: any) {
-      return res.status(500).json({ ok: false, error: err?.message || "Test send failed" });
+      const msg = sanitizeDiagnosticText(err?.message || "Test send failed");
+      recordBackendNotificationError("test-self", "send_error", msg);
+      return res.status(500).json({ ok: false, error: msg });
     }
   });
 
