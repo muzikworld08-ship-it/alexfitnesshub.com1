@@ -119,7 +119,24 @@ export async function uploadMediaToCloudWithHash(
   if (storage) {
     try {
       if (onProgress) onProgress(10, "Uploading directly to Firebase Cloud Storage...");
-      const contentType = fileBlob.type || (ext === "gif" ? "image/gif" : ext === "mp4" ? "video/mp4" : "image/png");
+      const rawMime = (fileBlob.type || "").toLowerCase();
+      const lowerExt = ext.toLowerCase();
+      const contentType =
+        rawMime && rawMime !== "application/octet-stream"
+          ? rawMime
+          : lowerExt === "gif"
+            ? "image/gif"
+            : lowerExt === "mp4"
+              ? "video/mp4"
+              : lowerExt === "webm"
+                ? "video/webm"
+                : lowerExt === "mov"
+                  ? "video/quicktime"
+                  : lowerExt === "jpg" || lowerExt === "jpeg"
+                    ? "image/jpeg"
+                    : lowerExt === "webp"
+                      ? "image/webp"
+                      : "image/png";
       const storagePath = sha256 ? `exercises/shared/${deterministicName}` : `exercises/${cleanId}/${deterministicName}`;
       const storageRef = ref(storage, storagePath);
       const uploadTask = uploadBytesResumable(storageRef, fileBlob, {

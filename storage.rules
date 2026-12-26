@@ -44,7 +44,15 @@ service firebase.storage {
         request.resource.size > 0 &&
         request.resource.size <= 50 * 1024 * 1024 &&
         request.resource.contentType != null &&
-        request.resource.contentType.matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp))$');
+        request.resource.contentType.matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg))$');
+    }
+
+    function isValidUserUploadPayload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)|application/pdf)$');
     }
 
     function isValidStrengthEvidencePayload() {
@@ -54,7 +62,7 @@ service firebase.storage {
           (request.resource.size <= 10 * 1024 * 1024 &&
            request.resource.contentType.matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$')) ||
           (request.resource.size <= 50 * 1024 * 1024 &&
-           request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|3gpp)$'))
+           request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)$'))
         );
     }
 
@@ -124,10 +132,38 @@ service firebase.storage {
       allow read, write: if isAdmin();
     }
 
-    // Athlete-owned uploads: every signed-in user can upload/manage photos in their own folder
+    // Additional catalog media buckets used by admin managers
+    match /product-images/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /challenge-media/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /workout-media/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Athlete-owned uploads: every signed-in user can upload/manage files in their own folder
     match /users/{userId}/{allPaths=**} {
       allow read: if isOwner(userId) || isAdmin();
-      allow create, update: if isAdmin() || (isOwner(userId) && isValidImageOrVideoPayload());
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidUserUploadPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /meal-photos/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidPhotoPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /coach-uploads/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidUserUploadPayload());
       allow delete: if isOwner(userId) || isAdmin();
     }
 

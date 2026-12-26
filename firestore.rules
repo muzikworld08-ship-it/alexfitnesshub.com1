@@ -6,6 +6,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Verified administrators have full read/write/delete access across all Firestore collections
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+
     // ===============================================================
     // Helper Functions
     // ===============================================================
@@ -32,6 +37,8 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
@@ -312,18 +319,92 @@ service cloud.firestore {
         allow delete: if isAdmin();
       }
 
-      // Per-user AI workout plans (members may only read published plans; writes strictly admin/coach-only)
+      // Per-user AI workout plans (strict owner scoping for ai_personalized weekly blocks; anti-self-approval for injuries; coach fields protected)
+      function isValidAiPlanCoreFields(data, userId, planId) {
+        return isValidId(planId)
+          && data.planId == planId
+          && data.userId == userId
+          && data.level in ['beginner', 'intermediate', 'advanced']
+          && data.status in ['draft', 'awaiting_review', 'approved', 'rejected']
+          && data.published is bool
+          && data.isTestCopy is bool
+          && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+          && (!('summary' in data) || (data.summary is string && data.summary.size() <= 600))
+          && (!('safetyNotice' in data) || (data.safetyNotice is string && data.safetyNotice.size() <= 600))
+          && (!('goal' in data) || (data.goal is string && data.goal.size() <= 160))
+          && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300))
+          && (!('generationError' in data) || (data.generationError is string && data.generationError.size() <= 240))
+          && (!('equipment' in data) || (data.equipment is list && data.equipment.size() <= 20))
+          && (!('injuries' in data) || (data.injuries is list && data.injuries.size() <= 10))
+          && (!('days' in data) || (data.days is list && data.days.size() <= 7))
+          && (!('versionHistory' in data) || (data.versionHistory is list && data.versionHistory.size() <= 20))
+          && data.keys().size() <= 40;
+      }
+
+      function isValidAiChallengeOwnerCreate(data, userId, planId) {
+        return isValidAiPlanCoreFields(data, userId, planId)
+          && data.challengeMode == 'ai_personalized'
+          && data.isTestCopy == false
+          && data.createdBy == 'ai_challenge_engine'
+          && data.programId is string && data.programId.size() >= 1 && data.programId.size() <= 128
+          && data.location in ['home', 'gym', 'both']
+          && data.weekNumber is number && data.weekNumber >= 1 && data.weekNumber <= 53
+          && data.version is number && data.version == 1
+          && data.hasInjuries is bool
+          && data.days is list && data.days.size() <= 7
+          && !('reviewedBy' in data)
+          && !('reviewedAt' in data)
+          && !('reviewNote' in data)
+          && (
+            ((data.hasInjuries == true || (data.injuries is list && data.injuries.size() > 0))
+              && data.status == 'awaiting_review' && data.published == false)
+            || (data.hasInjuries == false
+              && (!('injuries' in data) || (data.injuries is list && data.injuries.size() == 0))
+              && data.status in ['awaiting_review', 'approved']
+              && data.published == (data.status == 'approved'))
+          );
+      }
+
+      function isValidAiChallengeOwnerUpdate(data, prev, userId, planId) {
+        return isValidAiPlanCoreFields(data, userId, planId)
+          && prev.challengeMode == 'ai_personalized'
+          && prev.isTestCopy == false
+          && data.challengeMode == 'ai_personalized'
+          && data.isTestCopy == false
+          && data.userId == prev.userId
+          && data.programId == prev.programId
+          && data.planId == prev.planId
+          && data.createdAt == prev.createdAt
+          && data.createdBy == prev.createdBy
+          && !data.diff(prev).affectedKeys().hasAny([
+            'reviewedBy', 'reviewedAt', 'reviewNote', 'userId',
+            'programId', 'planId', 'createdAt', 'isTestCopy',
+            'challengeMode', 'createdBy'
+          ])
+          && data.hasInjuries is bool
+          && (!('version' in prev) || (data.version is number && data.version >= prev.version))
+          && (
+            ((data.hasInjuries == true || (data.injuries is list && data.injuries.size() > 0) || prev.status == 'rejected')
+              && data.status == 'awaiting_review' && data.published == false)
+            || (data.hasInjuries == false
+              && (!('injuries' in data) || (data.injuries is list && data.injuries.size() == 0))
+              && prev.status != 'rejected'
+              && data.status in ['awaiting_review', 'approved']
+              && data.published == (data.status == 'approved'))
+          );
+      }
+
       match /aiWorkoutPlans/{planId} {
-        allow read: if isAdmin() || (isOwner(userId) && resource.data.published == true);
-        allow create, update: if isAdmin()
-          && isValidId(planId)
-          && request.resource.data.userId == userId
-          && request.resource.data.level in ['beginner', 'intermediate', 'advanced']
-          && request.resource.data.status in ['draft', 'awaiting_review', 'approved', 'rejected']
-          && request.resource.data.published is bool
-          && request.resource.data.isTestCopy is bool
-          && (!('reviewNote' in request.resource.data) || (request.resource.data.reviewNote is string && request.resource.data.reviewNote.size() <= 300))
-          && request.resource.data.keys().size() <= 28;
+        allow read: if isAdmin() || (
+          isOwner(userId) && (
+            resource.data.published == true ||
+            resource.data.challengeMode == 'ai_personalized'
+          )
+        );
+        allow create: if (isAdmin() && isValidAiPlanCoreFields(request.resource.data, userId, planId))
+          || (isOwner(userId) && isValidAiChallengeOwnerCreate(request.resource.data, userId, planId));
+        allow update: if (isAdmin() && isValidAiPlanCoreFields(request.resource.data, userId, planId))
+          || (isOwner(userId) && isValidAiChallengeOwnerUpdate(request.resource.data, resource.data, userId, planId));
         allow delete: if isAdmin() && isValidId(planId);
       }
 
@@ -336,7 +417,43 @@ service cloud.firestore {
           && request.resource.data.bestWeightKg is number
           && request.resource.data.bestRepsAtWeight is number
           && request.resource.data.bestDurationSec is number
-          && request.resource.data.keys().size() <= 12;
+          && request.resource.data.keys().size() <= 24;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Per-user last logged sets for pre-filled weight, reps & warmup/working sets
+      match /workoutSetHistory/{exerciseId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(exerciseId)
+          && request.resource.data.keys().size() <= 16;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Per-user saved dishes for 1-tap "Add again" meal logging
+      match /savedDishes/{dishId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(dishId)
+          && request.resource.data.keys().size() <= 20;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Per-user coach plan-change explanations (what changed and why)
+      match /planChanges/{changeId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(changeId)
+          && request.resource.data.keys().size() <= 16;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Per-user daily wellness metrics (steps, sleep hours, active calories)
+      match /dailyMetrics/{dateKey} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(dateKey)
+          && request.resource.data.keys().size() <= 16;
         allow delete: if isOwner(userId) || isAdmin();
       }
 
@@ -402,25 +519,31 @@ service cloud.firestore {
 
     // Owner-scoped collections referencing userId field
     match /user_workout_actions/{actionId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
     }
 
     match /progress_logs/{logId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
     }
 
     match /vitals_logs/{logId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
     }
 
     match /saved_workouts/{workoutId} {
-      allow get: if isAdmin() || (isSignedIn() && (workoutId == request.auth.uid || (resource != null && resource.data.userId == request.auth.uid)));
+      allow get: if isAdmin() || (isSignedIn() && (workoutId == request.auth.uid || resource == null || resource.data.userId == request.auth.uid));
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
@@ -428,27 +551,35 @@ service cloud.firestore {
     }
 
     match /ai_coach_chats/{chatId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
     }
 
     match /custom_programs/{programId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
     }
 
     match /favorite_videos/{favoriteId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
     }
 
     match /video_search_history/{historyId} {
-      allow read, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() || (isSignedIn() && (resource == null || resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid);
     }
 
     match /user_inspirations/{docId} {
@@ -1143,55 +1274,15 @@ service cloud.firestore {
     }
 
     match /recipes/{recipeId} {
-      allow get: if isValidCatalogId(recipeId) && (isAdmin() || resource.data.published == true);
+      allow get: if isAdmin() || (isValidCatalogId(recipeId) && resource != null && resource.data.published == true);
       allow list: if isAdmin() || resource.data.published == true;
-      allow create: if isAdmin()
-        && isValidCatalogId(recipeId)
-        && isValidAdminRecipe(request.resource.data)
-        && request.resource.data.id == recipeId
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-      allow update: if isAdmin()
-        && isValidCatalogId(recipeId)
-        && isValidAdminRecipe(request.resource.data)
-        && request.resource.data.id == resource.data.id
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.updatedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'description', 'category', 'dietary', 'tags',
-          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
-          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
-          'published', 'updatedAt'
-        ]);
-      allow delete: if isAdmin() && isValidCatalogId(recipeId);
+      allow create, update, delete: if isAdmin();
     }
 
     match /daily_meals/{mealId} {
-      allow get: if isValidCatalogId(mealId) && (isAdmin() || resource.data.published == true);
+      allow get: if isAdmin() || (isValidCatalogId(mealId) && resource != null && resource.data.published == true);
       allow list: if isAdmin() || resource.data.published == true;
-      allow create: if isAdmin()
-        && isValidCatalogId(mealId)
-        && isValidAdminDailyMeal(request.resource.data)
-        && request.resource.data.id == mealId
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-      allow update: if isAdmin()
-        && isValidCatalogId(mealId)
-        && isValidAdminDailyMeal(request.resource.data)
-        && request.resource.data.id == resource.data.id
-        && request.resource.data.createdBy == resource.data.createdBy
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.updatedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'description', 'date', 'region', 'mealType', 'tags',
-          'prepMinutes', 'cookMinutes', 'servings', 'calories', 'proteinG',
-          'carbsG', 'fatG', 'fiberG', 'ingredients', 'steps', 'photos',
-          'published', 'updatedAt'
-        ]);
-      allow delete: if isAdmin() && isValidCatalogId(mealId);
+      allow create, update, delete: if isAdmin();
     }
 
     // Exercise injury & equipment safety tags (read by signed-in members, coach/admin approval writes only)
@@ -1205,18 +1296,62 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(exerciseId);
     }
 
-    // Compact admin approval queue index for AI workout plans (admin/coach only)
+    // Compact admin approval queue index for AI workout plans (admin read/delete; owners submit compact ai_personalized entry)
+    function isValidAiPlanReviewCore(data, planId) {
+      return isValidId(planId)
+        && data.planId == planId
+        && data.level in ['beginner', 'intermediate', 'advanced']
+        && data.status in ['draft', 'awaiting_review', 'approved', 'rejected']
+        && data.published is bool
+        && data.isTestCopy is bool
+        && (!('injuries' in data) || (data.injuries is list && data.injuries.size() <= 10))
+        && (!('title' in data) || (data.title is string && data.title.size() <= 160))
+        && (!('generationError' in data) || (data.generationError is string && data.generationError.size() <= 240))
+        && data.keys().size() <= 22;
+    }
+
     match /ai_plan_reviews/{planId} {
       allow read: if isAdmin();
       allow delete: if isAdmin() && isValidId(planId);
-      allow create, update: if isAdmin()
-        && isValidId(planId)
-        && request.resource.data.planId == planId
-        && request.resource.data.level in ['beginner', 'intermediate', 'advanced']
-        && request.resource.data.status in ['draft', 'awaiting_review', 'approved', 'rejected']
-        && request.resource.data.published is bool
-        && request.resource.data.isTestCopy is bool
-        && request.resource.data.keys().size() <= 18;
+      allow create: if (isAdmin() && isValidAiPlanReviewCore(request.resource.data, planId))
+        || (
+          isSignedIn()
+          && isValidAiPlanReviewCore(request.resource.data, planId)
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.challengeMode == 'ai_personalized'
+          && request.resource.data.isTestCopy == false
+          && request.resource.data.hasInjuries is bool
+          && (
+            ((request.resource.data.hasInjuries == true || (request.resource.data.injuries is list && request.resource.data.injuries.size() > 0))
+              && request.resource.data.status == 'awaiting_review' && request.resource.data.published == false)
+            || (request.resource.data.hasInjuries == false
+              && (!('injuries' in request.resource.data) || (request.resource.data.injuries is list && request.resource.data.injuries.size() == 0))
+              && request.resource.data.status in ['awaiting_review', 'approved']
+              && request.resource.data.published == (request.resource.data.status == 'approved'))
+          )
+        );
+      allow update: if (isAdmin() && isValidAiPlanReviewCore(request.resource.data, planId))
+        || (
+          isSignedIn()
+          && isValidAiPlanReviewCore(request.resource.data, planId)
+          && resource.data.userId == request.auth.uid
+          && resource.data.challengeMode == 'ai_personalized'
+          && resource.data.isTestCopy == false
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.planId == resource.data.planId
+          && request.resource.data.challengeMode == 'ai_personalized'
+          && request.resource.data.isTestCopy == false
+          && request.resource.data.hasInjuries is bool
+          && (
+            ((request.resource.data.hasInjuries == true || (request.resource.data.injuries is list && request.resource.data.injuries.size() > 0) || resource.data.status == 'rejected')
+              && request.resource.data.status == 'awaiting_review' && request.resource.data.published == false)
+            || (request.resource.data.hasInjuries == false
+              && (!('injuries' in request.resource.data) || (request.resource.data.injuries is list && request.resource.data.injuries.size() == 0))
+              && resource.data.status != 'rejected'
+              && request.resource.data.status in ['awaiting_review', 'approved']
+              && request.resource.data.published == (request.resource.data.status == 'approved'))
+          )
+        );
     }
 
     // Compact coach-review queue for post-workout joint pain reports

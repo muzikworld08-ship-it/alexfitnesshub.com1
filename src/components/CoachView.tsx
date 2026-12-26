@@ -1,19 +1,18 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useApp } from "../context/AppContext";
-import { Sparkles, Send, Trash2, ShieldAlert, Cpu, Heart, CheckCircle2, Flame, Clock, BookOpen, Info, Apple, Award, Image as ImageIcon, Download, Trash, Check, Loader2, RefreshCw, Palette, Layers, HelpCircle } from "lucide-react";
+import { Sparkles, Send, Trash2, ShieldAlert, Cpu, Heart, CheckCircle2, Flame, Clock, BookOpen, Info, Apple, Award, Image as ImageIcon, Download, Trash, Check, Loader2, RefreshCw, Palette, Layers, HelpCircle, ArrowLeft } from "lucide-react";
 import { collection, getDocs, query, where, doc } from "firebase/firestore";
 import { db, isMockFirebase, auth, safeFirestoreAddDoc, safeFirestoreDeleteDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid, handleFirestoreError, OperationType } from "../lib/firebase";
 import PageHero from "./PageHero";
 import WorkoutVisual from "./WorkoutVisual";
 import PremiumPaywall from "./PremiumPaywall";
 import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
-import BodyNeedsCard from "./coach/BodyNeedsCard";
-import DailyCheckInCard from "./coach/DailyCheckInCard";
-import InjuryMemoryConsentCard, { type InjuryMemoryState } from "./coach/InjuryMemoryConsentCard";
-import { bodyNeeds, type DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
+import type { InjuryMemoryState } from "./coach/InjuryMemoryConsentCard";
+import { bodyNeeds, loadDailyCheckIn, type DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
-import { buildAiCoachUserContext, type CardioLogLite, type CoachMealCardWidget } from "../utils/aiCoachContextBuilder";
+import { buildAiCoachUserContext, type CardioLogLite, type CoachMealCardWidget, type CoachProgramCardWidget } from "../utils/aiCoachContextBuilder";
+import { recordPlanChangeNotice } from "../services/planChangeService";
 import {
   getLocalDateKey,
   loadNutritionEntriesRange,
@@ -41,6 +40,7 @@ export default function CoachView() {
     programProgress,
     activeProgramId,
     updateWaterIntake,
+    saveCustomProgram,
   } = useApp();
   const [submitting] = useState(false);
   const [activeTab, setActiveTab] = useState<"chat" | "lifestyle" | "art">("chat");
@@ -68,10 +68,22 @@ export default function CoachView() {
       const savedCardio = localStorage.getItem(`alexfit_cardio_logs_${coachUid}`);
       if (savedCardio) setCardioLogs(JSON.parse(savedCardio));
     } catch {}
+    // Still read user's Daily Check-in & Injury Memory from storage so Coach Aura stays calibrated
+    try {
+      const savedCheckIn = loadDailyCheckIn(user?.uid || coachUid);
+      if (savedCheckIn) setCheckIn(savedCheckIn);
+    } catch {}
+    try {
+      const rawInjury = localStorage.getItem(`afh_injury_memory_v1_${coachUid}`);
+      if (rawInjury) {
+        const parsed = JSON.parse(rawInjury) as InjuryMemoryState;
+        if (parsed && typeof parsed === "object") setInjuryMemory(parsed);
+      }
+    } catch {}
     return () => {
       active = false;
     };
-  }, [coachUid, todayKey]);
+  }, [coachUid, todayKey, user?.uid]);
   
   // Keep position on activeTab change
   
@@ -273,10 +285,132 @@ export default function CoachView() {
     );
   }
 
-  // 2. COACH CORE PANEL
+  // 2. FULL-SCREEN COACH AURA CHAT (occupies one full mobile screen; secondary cards live in Progress & Profile)
+  if (activeTab === "chat") {
+    const recentSessions = Array.isArray(activityLogs) ? Math.min(14, activityLogs.length) : 0;
+    const bodyInput = {
+      sessionsLast7Days: recentSessions,
+      checkIn,
+      loggedDaysWindow: 7,
+    };
+    const computed = bodyNeeds(bodyInput);
+    const fullCoachContext = buildAiCoachUserContext({
+      user,
+      activeProgramId,
+      programProgress,
+      activityLogs,
+      weightLogs,
+      vitalsLogs,
+      nutritionEntries: todayNutritionEntries,
+      cardioLogs,
+      checkIn,
+      injuryNotes: injuryMemory.enabled ? injuryMemory.injuries : [],
+      todayDateKey: todayKey,
+    });
+
+    const handleCoachLogMeal = async (meal: CoachMealCardWidget) => {
+      const saved = await saveNutritionEntry(coachUid, {
+        type: "food",
+        date: todayKey,
+        mealSlot: meal.mealSlot || "Lunch",
+        mealName: meal.dishName,
+        calories: meal.calories,
+        proteinG: meal.proteinG,
+        carbsG: meal.carbsG,
+        fatG: meal.fatG,
+        notes: "Logged from AI Coach",
+      });
+      setTodayNutritionEntries((prev) => [saved.entry, ...prev]);
+    };
+
+    const handleCoachAddWater = async (amountMl = 250) => {
+      const saved = await saveNutritionEntry(coachUid, {
+        type: "water",
+        date: todayKey,
+        waterMl: amountMl,
+        notes: "Logged from AI Coach snapshot",
+      });
+      setTodayNutritionEntries((prev) => [saved.entry, ...prev]);
+      try {
+        await updateWaterIntake?.(amountMl);
+      } catch {}
+    };
+
+    const handleCoachSaveProgram = async (prog: CoachProgramCardWidget) => {
+      const daysRecord: Record<string, any[]> = {};
+      prog.days.forEach((d) => {
+        daysRecord[d.day] = d.exercises.map((ex, idx) => ({
+          id: `coach_ex_${Date.now()}_${idx}`,
+          name: ex.name,
+          sets: ex.sets,
+          reps: ex.reps,
+          notes: d.focus,
+        }));
+      });
+      const newProg = {
+        id: `coach_prog_${Date.now()}`,
+        userId: user?.uid || coachUid,
+        name: prog.title,
+        description: `${prog.goal} · ${prog.level} · ${prog.daysPerWeek} days/wk (${prog.durationWeeks} weeks)`,
+        days: daysRecord,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      if (saveCustomProgram) {
+        await saveCustomProgram(newProg as any);
+      }
+      await recordPlanChangeNotice({
+        userId: user?.uid || coachUid,
+        title: "New AI Coach Program Created",
+        whatChanged: `Saved "${prog.title}" (${prog.daysPerWeek} days/week, ${prog.durationWeeks} weeks).`,
+        why: prog.why || `Built by Coach Aura for your ${prog.goal.toLowerCase()} goal and synced profile.`,
+        source: "coach_ai",
+      });
+    };
+
+    return (
+      <div className="fixed inset-0 z-30 w-full h-[100dvh] bg-[var(--bg)] flex flex-col overflow-hidden">
+        <AiCoachChatPanel
+          uid={coachUid}
+          user={user}
+          fullScreen
+          onBack={() => triggerAppBack()}
+          onSwitchTab={(t) => setActiveTab(t)}
+          coachContext={fullCoachContext}
+          nutritionEntries={todayNutritionEntries}
+          bodyNeedsContext={computed.hasEnoughData ? computed.summaryContext : undefined}
+          injuryContext={
+            injuryMemory.enabled && injuryMemory.injuries.length > 0
+              ? `Areas to be cautious with: ${injuryMemory.injuries.join(", ")}`
+              : undefined
+          }
+          pendingPrompt={pendingPrompt}
+          onPendingPromptConsumed={() => setPendingPrompt(null)}
+          onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+          onLogMeal={handleCoachLogMeal}
+          onAddWater={handleCoachAddWater}
+          onSaveProgram={handleCoachSaveProgram}
+          onOpenSettings={() => setView("settings")}
+          onOpenWorkout={(viewName) => setView(viewName || "challenges")}
+        />
+      </div>
+    );
+  }
+
+  // 3. SECONDARY COACH HUBS (Lifestyle Hub & AI Art Lab) with quick return to full-screen Coach Aura
   return (
-    <div className="w-full min-h-screen max-w-none px-4 sm:px-8 py-6 sm:py-10 flex flex-col justify-between font-sans bg-[#F8F9FA] dark:bg-[#121212]">
-      
+    <div className="w-full min-h-screen max-w-none px-4 sm:px-8 py-4 sm:py-8 flex flex-col justify-between font-sans bg-[#F8F9FA] dark:bg-[#121212]">
+      <div className="flex items-center justify-between gap-2 mb-3 pt-[env(safe-area-inset-top,0px)]">
+        <button
+          type="button"
+          onClick={() => setActiveTab("chat")}
+          className="min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-xs font-bold text-[#171717] dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Coach Aura</span>
+        </button>
+      </div>
+
       {/* Top Coach Ribbon */}
       <PageHero
         title="24/7 AI Nutrition & Fitness Coach"
@@ -290,18 +424,14 @@ export default function CoachView() {
       <div className="flex border-b border-[#E5E5E5] dark:border-[#303030] mt-4 mb-2 shrink-0 overflow-x-auto">
         <button
           onClick={() => setActiveTab("chat")}
-          className={`flex-1 py-3 px-2 text-center text-xs font-black uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
-            activeTab === "chat"
-              ? "border-[#E10600] text-[#E10600] dark:text-white"
-              : "border-transparent text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
-          }`}
+          className="flex-1 py-3 px-2 text-center text-xs font-bold uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap border-transparent text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
         >
           <Cpu className="w-4 h-4 text-[#D4AF37]" />
-          24/7 AI Nutrition &amp; Fitness Coach
+          Coach Aura Chat
         </button>
         <button
           onClick={() => setActiveTab("lifestyle")}
-          className={`flex-1 py-3 px-2 text-center text-xs font-black uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+          className={`flex-1 py-3 px-2 text-center text-xs font-bold uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
             activeTab === "lifestyle"
               ? "border-[#E10600] text-[#E10600] dark:text-white"
               : "border-transparent text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
@@ -312,7 +442,7 @@ export default function CoachView() {
         </button>
         <button
           onClick={() => setActiveTab("art")}
-          className={`flex-1 py-3 px-2 text-center text-xs font-black uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+          className={`flex-1 py-3 px-2 text-center text-xs font-bold uppercase tracking-wider transition-all border-b-2 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
             activeTab === "art"
               ? "border-[#E10600] text-[#E10600] dark:text-white"
               : "border-transparent text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
@@ -585,99 +715,7 @@ export default function CoachView() {
         </div>
       )}
 
-      {activeTab === "chat" && (() => {
-        const recentSessions = Array.isArray(activityLogs) ? Math.min(14, activityLogs.length) : 0;
-        const bodyInput = {
-          sessionsLast7Days: recentSessions,
-          checkIn,
-          loggedDaysWindow: 7,
-        };
-        const computed = bodyNeeds(bodyInput);
-        const fullCoachContext = buildAiCoachUserContext({
-          user,
-          activeProgramId,
-          programProgress,
-          activityLogs,
-          weightLogs,
-          vitalsLogs,
-          nutritionEntries: todayNutritionEntries,
-          cardioLogs,
-          checkIn,
-          injuryNotes: injuryMemory.enabled ? injuryMemory.injuries : [],
-          todayDateKey: todayKey,
-        });
-
-        const handleCoachLogMeal = async (meal: CoachMealCardWidget) => {
-          const saved = await saveNutritionEntry(coachUid, {
-            type: "food",
-            date: todayKey,
-            mealSlot: meal.mealSlot || "Lunch",
-            mealName: meal.dishName,
-            calories: meal.calories,
-            proteinG: meal.proteinG,
-            carbsG: meal.carbsG,
-            fatG: meal.fatG,
-            notes: "Logged from AI Coach",
-          });
-          setTodayNutritionEntries((prev) => [saved.entry, ...prev]);
-        };
-
-        const handleCoachAddWater = async (amountMl = 250) => {
-          const saved = await saveNutritionEntry(coachUid, {
-            type: "water",
-            date: todayKey,
-            waterMl: amountMl,
-            notes: "Logged from AI Coach snapshot",
-          });
-          setTodayNutritionEntries((prev) => [saved.entry, ...prev]);
-          try {
-            await updateWaterIntake?.(amountMl);
-          } catch {}
-        };
-
-        return (
-          <div className="my-4 space-y-4">
-            <AiCoachChatPanel
-              uid={coachUid}
-              user={user}
-              coachContext={fullCoachContext}
-              nutritionEntries={todayNutritionEntries}
-              bodyNeedsContext={computed.hasEnoughData ? computed.summaryContext : undefined}
-              injuryContext={
-                injuryMemory.enabled && injuryMemory.injuries.length > 0
-                  ? `Areas to be cautious with: ${injuryMemory.injuries.join(", ")}`
-                  : undefined
-              }
-              pendingPrompt={pendingPrompt}
-              onPendingPromptConsumed={() => setPendingPrompt(null)}
-              onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
-              onLogMeal={handleCoachLogMeal}
-              onAddWater={handleCoachAddWater}
-              onOpenSettings={() => setView("settings")}
-              onOpenWorkout={(viewName) => setView(viewName || "challenges")}
-            />
-            <DailyCheckInCard
-              userId={user?.uid}
-              onSaved={(snap) => setCheckIn(snap)}
-              onQuickPrompt={(p) => setPendingPrompt(p)}
-            />
-            <BodyNeedsCard
-              input={bodyInput}
-              onAskCoach={(ctx) =>
-                setPendingPrompt(
-                  ctx
-                    ? `Based on what my body needs today, give me a clear simple game plan:\n${ctx}`
-                    : "What should I focus on today for energy, food, and recovery?"
-                )
-              }
-            />
-            <InjuryMemoryConsentCard
-              uid={coachUid}
-              onMemoryChange={setInjuryMemory}
-            />
-          </div>
-        );
-      })()}
+      {/* Full-screen chat tab is returned early above for true 100dvh mobile layout */}
 
       {activeTab === "art" && (
         <div className="flex-1 overflow-y-auto my-4 py-4 space-y-8 px-1 text-left scrollbar-thin">

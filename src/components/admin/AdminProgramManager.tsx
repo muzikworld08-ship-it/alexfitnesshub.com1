@@ -39,6 +39,14 @@ import {
   saveCardioDayImageUrl,
   useCardioDayImageUrl,
 } from "../../services/cardioDayMediaService";
+import { AdminAiChallengeConfigSection } from "./AdminAiChallengeConfigSection";
+import {
+  createDefaultAiChallengeConfig,
+  normalizeAiChallengeConfig,
+  normalizeChallengeMode,
+  type AiChallengeConfig,
+  type ChallengeMode,
+} from "../../types/aiChallenge";
 
 interface AdminProgramManagerProps {
   onEditSchedule?: (programId: string) => void;
@@ -72,6 +80,8 @@ interface ProgramFormDraft {
   routeView: string;
   isCoreFlagship: boolean;
   aiRulesEnabled: boolean;
+  challengeMode: ChallengeMode;
+  aiConfig: AiChallengeConfig;
   customWorkouts: CustomWorkoutDraft[];
 }
 
@@ -443,6 +453,8 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
     routeView: entry.routeView || `custom-program:${entry.id}`,
     isCoreFlagship: Boolean(entry.isCoreFlagship),
     aiRulesEnabled: entry.aiRulesEnabled === true,
+    challengeMode: normalizeChallengeMode(entry.challengeMode),
+    aiConfig: normalizeAiChallengeConfig(entry.aiConfig),
     customWorkouts: Array.isArray(entry.customWorkouts)
       ? entry.customWorkouts.map((w: any, idx: number) => ({
           id: String(w.id || `${entry.id}_day_${idx + 1}`),
@@ -604,6 +616,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       heroImageUrl: "",
       routeView: "",
       isCoreFlagship: false,
+      challengeMode: "manual",
+      aiConfig: createDefaultAiChallengeConfig(),
       customWorkouts: [],
     });
   };
@@ -806,11 +820,23 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           editingDraft.thumbnailUrl.trim(),
         routeView,
         isCoreFlagship: Boolean(editingDraft.isCoreFlagship),
-        aiRulesEnabled: editingDraft.aiRulesEnabled === true,
+        challengeMode: normalizeChallengeMode(editingDraft.challengeMode),
+        aiRulesEnabled:
+          editingDraft.challengeMode === "ai_personalized"
+            ? editingDraft.aiConfig.enabled === true
+            : editingDraft.aiRulesEnabled === true,
+        ...(editingDraft.challengeMode === "ai_personalized"
+          ? {
+              aiConfig: {
+                ...normalizeAiChallengeConfig(editingDraft.aiConfig),
+                updatedAt: nowIso,
+              },
+            }
+          : {}),
         updatedAt: nowIso,
       };
 
-      if (!editingDraft.isCoreFlagship) {
+      if (!editingDraft.isCoreFlagship && editingDraft.challengeMode !== "ai_personalized") {
         payload.customWorkouts = editingDraft.customWorkouts.map((w, idx) => ({
           id: w.id || `${cleanId}_day_${idx + 1}`,
           dayNumber: Number(w.dayNumber || idx + 1),
@@ -862,6 +888,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           thumbnailUrl: payload.thumbnailUrl,
           heroImageUrl: payload.heroImageUrl,
           aiRulesEnabled: payload.aiRulesEnabled,
+          challengeMode: payload.challengeMode,
+          ...(payload.aiConfig ? { aiConfig: payload.aiConfig } : {}),
           updatedAt: nowIso,
         },
         { merge: true },
@@ -1125,6 +1153,64 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
             >
               <X className="w-5 h-5" />
             </button>
+          </div>
+
+          {/* Challenge Creation Mode Selector (Option A: Manual | Option B: AI Personalized) */}
+          <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-2.5">
+            <span className="block text-[11px] font-black uppercase tracking-wider text-[#555555] dark:text-neutral-400">
+              Challenge Creation Mode
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingDraft((prev) =>
+                    prev ? { ...prev, challengeMode: "manual" } : prev
+                  )
+                }
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                  editingDraft.challengeMode !== "ai_personalized"
+                    ? "bg-[#171717] dark:bg-white text-white dark:text-[#171717] border-[#171717] dark:border-white"
+                    : "bg-white dark:bg-[#121216] text-[#171717] dark:text-neutral-200 border-[#D4D4D4] dark:border-neutral-700"
+                }`}
+              >
+                <div className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <Dumbbell className="w-3.5 h-3.5" />
+                  Option A: Manual Challenge
+                </div>
+                <p className="text-[11px] opacity-80 mt-0.5">
+                  Keep manual day-by-day workout and GIF assignment exactly as it works today.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingDraft((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          challengeMode: "ai_personalized",
+                          aiConfig: normalizeAiChallengeConfig(prev.aiConfig),
+                        }
+                      : prev
+                  )
+                }
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                  editingDraft.challengeMode === "ai_personalized"
+                    ? "bg-[#E10600] text-white border-[#E10600]"
+                    : "bg-white dark:bg-[#121216] text-[#171717] dark:text-neutral-200 border-[#D4D4D4] dark:border-neutral-700"
+                }`}
+              >
+                <div className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Option B: AI Personalized Challenge
+                </div>
+                <p className="text-[11px] opacity-85 mt-0.5">
+                  Configure rules once. AI builds individualized weekly plans from your existing GIF library.
+                </p>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1529,8 +1615,30 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
             </div>
           </div>
 
-          {/* Custom Program Daily Sessions Builder */}
-          {!editingDraft.isCoreFlagship && (
+          {/* Option B: AI Personalized Challenge Framework Config */}
+          {editingDraft.challengeMode === "ai_personalized" && (
+            <AdminAiChallengeConfigSection
+              title={editingDraft.title}
+              description={editingDraft.description || editingDraft.shortDescription}
+              totalDays={editingDraft.totalDays}
+              environment={editingDraft.environment}
+              config={editingDraft.aiConfig}
+              onChange={(nextConfig) =>
+                setEditingDraft((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        aiConfig: nextConfig,
+                        aiRulesEnabled: nextConfig.enabled,
+                      }
+                    : prev
+                )
+              }
+            />
+          )}
+
+          {/* Custom Program Daily Sessions Builder (Option A: Manual Challenge only) */}
+          {!editingDraft.isCoreFlagship && editingDraft.challengeMode !== "ai_personalized" && (
             <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5">
@@ -1875,6 +1983,11 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                       <span className={isPublished ? "text-emerald-500" : "text-amber-500"}>
                         · {isPublished ? "Published" : "Hidden"}
                       </span>
+                      {entry.challengeMode === "ai_personalized" && (
+                        <span className="text-[#E10600]">
+                          · AI Personalized{entry.aiConfig?.enabled ? "" : " (Paused)"}
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-base font-black text-[#171717] dark:text-white truncate">
                       {entry.title}

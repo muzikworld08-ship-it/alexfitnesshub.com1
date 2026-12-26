@@ -51,7 +51,7 @@ export const AppScreen: React.FC<AppScreenProps> = ({
               exit: (dir: number) => ({ x: dir >= 0 ? "-32%" : "100%", opacity: 0 })
             };
 
-  const duration = reducedMotion ? 0.01 : kind === "tab" ? (slideTabs ? 0.22 : 0.15) : 0.25;
+  const duration = reducedMotion ? 0.01 : kind === "tab" ? (slideTabs ? 0.14 : 0.08) : 0.16;
 
   return (
     <motion.div

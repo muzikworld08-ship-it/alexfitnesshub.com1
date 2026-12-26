@@ -14,9 +14,26 @@ export async function uploadAdminMedia(
 ): Promise<string> {
   const { AssetManifestService } = await import("../services/AssetManifestService");
   const cleanPath = pathName.startsWith("/") ? pathName.slice(1) : pathName;
+  const lowerPath = cleanPath.toLowerCase();
+  const rawType = (file.type || "").toLowerCase();
   const contentType =
-    file.type ||
-    (cleanPath.endsWith(".mp4") ? "video/mp4" : cleanPath.endsWith(".gif") ? "image/gif" : "image/png");
+    rawType && rawType !== "application/octet-stream"
+      ? rawType
+      : lowerPath.endsWith(".mp4")
+        ? "video/mp4"
+        : lowerPath.endsWith(".webm")
+          ? "video/webm"
+          : lowerPath.endsWith(".mov")
+            ? "video/quicktime"
+            : lowerPath.endsWith(".gif")
+              ? "image/gif"
+              : lowerPath.endsWith(".jpg") || lowerPath.endsWith(".jpeg")
+                ? "image/jpeg"
+                : lowerPath.endsWith(".webp")
+                  ? "image/webp"
+                  : lowerPath.endsWith(".pdf")
+                    ? "application/pdf"
+                    : "image/png";
 
   const sha256 = await AssetManifestService.computeBlobSha256(file);
   if (sha256) {

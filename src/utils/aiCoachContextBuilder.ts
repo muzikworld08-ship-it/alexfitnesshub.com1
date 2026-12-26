@@ -54,6 +54,26 @@ export interface CoachMealCardWidget {
   mealSlot?: "Breakfast" | "Lunch" | "Dinner" | "Snack";
 }
 
+export interface CoachProgramDayWidget {
+  day: string;
+  focus: string;
+  exercises: Array<{
+    name: string;
+    sets: number;
+    reps: string;
+  }>;
+}
+
+export interface CoachProgramCardWidget {
+  title: string;
+  goal: string;
+  level: string;
+  daysPerWeek: number;
+  durationWeeks: number;
+  why?: string;
+  days: CoachProgramDayWidget[];
+}
+
 export interface AiCoachUserContextSnapshot {
   // 1. User profile
   profile: {
@@ -675,10 +695,12 @@ export function parseCoachStructuredWidgets(rawText: string): {
   cleanText: string;
   workoutTweak: CoachWorkoutTweakWidget | null;
   mealCard: CoachMealCardWidget | null;
+  programCard: CoachProgramCardWidget | null;
 } {
   let cleanText = String(rawText || "");
   let workoutTweak: CoachWorkoutTweakWidget | null = null;
   let mealCard: CoachMealCardWidget | null = null;
+  let programCard: CoachProgramCardWidget | null = null;
 
   const tweakMatch = cleanText.match(/\[WORKOUT_TWEAK\]([\s\S]*?)\[\/WORKOUT_TWEAK\]/i);
   if (tweakMatch) {
@@ -735,10 +757,48 @@ export function parseCoachStructuredWidgets(rawText: string): {
     }
   }
 
+  const programMatch = cleanText.match(/\[PROGRAM_CARD\]([\s\S]*?)\[\/PROGRAM_CARD\]/i);
+  if (programMatch) {
+    cleanText = cleanText.replace(programMatch[0], "").trim();
+    try {
+      const parsed = JSON.parse(programMatch[1].trim());
+      if (parsed && typeof parsed.title === "string" && Array.isArray(parsed.days) && parsed.days.length > 0) {
+        const cleanDays: CoachProgramDayWidget[] = parsed.days
+          .slice(0, 7)
+          .map((d: any, idx: number) => ({
+            day: typeof d?.day === "string" ? d.day.slice(0, 24) : `Day ${idx + 1}`,
+            focus: typeof d?.focus === "string" ? d.focus.slice(0, 60) : "Full Body",
+            exercises: Array.isArray(d?.exercises)
+              ? d.exercises.slice(0, 10).map((ex: any) => ({
+                  name: String(ex?.name || "Exercise").slice(0, 80),
+                  sets: Math.max(1, Math.min(10, Math.round(Number(ex?.sets) || 3))),
+                  reps: String(ex?.reps || "10-12").slice(0, 24),
+                }))
+              : [],
+          }))
+          .filter((d: CoachProgramDayWidget) => d.exercises.length > 0);
+        if (cleanDays.length > 0) {
+          programCard = {
+            title: parsed.title.slice(0, 90),
+            goal: typeof parsed.goal === "string" ? parsed.goal.slice(0, 60) : "General Fitness",
+            level: typeof parsed.level === "string" ? parsed.level.slice(0, 30) : "Intermediate",
+            daysPerWeek: Math.max(1, Math.min(7, Math.round(Number(parsed.daysPerWeek) || cleanDays.length))),
+            durationWeeks: Math.max(1, Math.min(24, Math.round(Number(parsed.durationWeeks) || 4))),
+            why: typeof parsed.why === "string" ? parsed.why.slice(0, 200) : undefined,
+            days: cleanDays,
+          };
+        }
+      }
+    } catch {
+      // Ignore invalid JSON widget safely
+    }
+  }
+
   return {
     cleanText,
     workoutTweak,
     mealCard,
+    programCard,
   };
 }
 

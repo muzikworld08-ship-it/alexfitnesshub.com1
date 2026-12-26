@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, Suspense } from "react";
 import { useApp } from "../context/AppContext";
 import {
-  ArrowRight, ChevronRight, ShoppingBag, FileText, Play, Trophy, Download, LogIn, X
+  ArrowRight, ChevronRight, Dumbbell, ShoppingBag, FileText, Play, Trophy, Download, LogIn, X
 } from "lucide-react";
 import MorningWorkoutBanner from "./MorningWorkoutBanner";
 import { GymPageBackdrop } from "./GymBackgroundStage";
@@ -10,6 +10,9 @@ import { hasPaidAccess } from "../utils/accessControl";
 import Logo from "./Logo";
 import PWAInstallButton from "./PWAInstallButton";
 import BodyNeedsCard from "./coach/BodyNeedsCard";
+import PlanChangeCoachNotice from "./PlanChangeCoachNotice";
+import HomeWeeklySummaryCard from "./home/HomeWeeklySummaryCard";
+import DailyRingsCard from "./home/DailyRingsCard";
 import type { ProgramProgressItem } from "../types";
 
 const LoginVideoBackground = React.lazy(() => import("./auth/LoginVideoBackground"));
@@ -288,15 +291,28 @@ const ResourceShortcutsRow = React.memo(function ResourceShortcutsRow({
   setView: (v: string) => void;
 }) {
   return (
-    <section className="grid grid-cols-2 gap-3 pb-4">
+    <section className="grid grid-cols-3 gap-2.5 pb-4">
+      <button
+        type="button"
+        onClick={() => setView("library")}
+        data-testid="home-exercise-library-shortcut"
+        className="p-3 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-1.5 text-left cursor-pointer"
+      >
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold uppercase text-[var(--text)] dark:text-white truncate">Library</div>
+          <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 truncate hidden sm:block">Browse exercises</div>
+        </div>
+        <Dumbbell className="w-4 h-4 text-[#D50000] dark:text-[#E53935] shrink-0" />
+      </button>
+
       <button
         type="button"
         onClick={() => setView("store")}
-        className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
+        className="p-3 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#E53935]/50 flex items-center justify-between gap-1.5 text-left cursor-pointer"
       >
         <div className="min-w-0">
-          <div className="text-xs font-bold uppercase text-[var(--text)] dark:text-white truncate">Store</div>
-          <div className="text-xs text-[var(--text-muted)] dark:text-neutral-400 truncate">Gear &amp; apparel</div>
+          <div className="text-[11px] font-bold uppercase text-[var(--text)] dark:text-white truncate">Store</div>
+          <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 truncate hidden sm:block">Gear &amp; apparel</div>
         </div>
         <ShoppingBag className="w-4 h-4 text-[#D50000] dark:text-[#E53935] shrink-0" />
       </button>
@@ -304,11 +320,11 @@ const ResourceShortcutsRow = React.memo(function ResourceShortcutsRow({
       <button
         type="button"
         onClick={() => setView("printable-pdfs")}
-        className="p-3.5 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#D4AF37]/50 flex items-center justify-between gap-2 text-left cursor-pointer"
+        className="p-3 rounded-2xl bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 hover:border-[#D4AF37]/50 flex items-center justify-between gap-1.5 text-left cursor-pointer"
       >
         <div className="min-w-0">
-          <div className="text-xs font-bold uppercase text-[var(--text)] dark:text-white truncate">PDF Journal</div>
-          <div className="text-xs text-[var(--text-muted)] dark:text-neutral-400 truncate">Printable logs</div>
+          <div className="text-[11px] font-bold uppercase text-[var(--text)] dark:text-white truncate">PDFs</div>
+          <div className="text-[10px] text-[var(--text-muted)] dark:text-neutral-400 truncate hidden sm:block">Printable logs</div>
         </div>
         <FileText className="w-4 h-4 text-[#8A6508] dark:text-[#D4AF37] shrink-0" />
       </button>
@@ -432,6 +448,24 @@ function HomeView({ setView }: HomeViewProps) {
           onOpenProfile={() => setView("profile")}
         />
 
+        <PlanChangeCoachNotice
+          userId={user.uid}
+          onOpenCoach={() => setView("coach")}
+        />
+
+        <HomeWeeklySummaryCard
+          userId={user.uid}
+          activityLogs={activityLogs || []}
+          onOpenCardio={() => setView("cardio")}
+        />
+
+        <DailyRingsCard
+          userId={user.uid}
+          calorieTarget={(user as any)?.nutritionProfile?.calorieTarget || 2100}
+          activityLogs={activityLogs || []}
+          onOpenNutrition={() => setView("nutrition")}
+        />
+
         <BodyNeedsCard
           compact
           input={{
@@ -527,20 +561,17 @@ function HomeView({ setView }: HomeViewProps) {
       <div className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-5 max-w-md mx-auto w-full text-center gap-3">
         <div className="space-y-2">
           <h1
-            className="text-[clamp(2.4rem,9vw,3.5rem)] leading-[0.95] tracking-[0.08em] uppercase text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.88)]"
-            style={{ fontFamily: "'Bebas Neue', 'Roboto Condensed', sans-serif" }}
+            className="font-heading font-extrabold text-[clamp(2rem,8vw,3rem)] leading-[1.02] tracking-[-0.025em] uppercase text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.88)]"
           >
             ALEX<span className="text-[#E53935]">FITNESS</span>HUB
           </h1>
           <p
-            className="text-[clamp(1.05rem,4vw,1.35rem)] font-bold uppercase tracking-[0.14em] text-white/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
-            style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            className="font-sans text-[clamp(0.95rem,3.6vw,1.2rem)] font-bold uppercase tracking-[0.12em] text-white/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
           >
             Built for consistency
           </p>
           <p
-            className="text-xs sm:text-sm font-semibold uppercase tracking-[0.26em] text-[#F4D06F] drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]"
-            style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            className="font-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.22em] text-[#F4D06F] drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]"
           >
             Train smart
           </p>

@@ -103,6 +103,7 @@ const StrengthCenterView = lazyWithRetry(() => import("./components/strength/Str
 const WorkoutsModuleView = lazyWithRetry(() => import("./components/WorkoutsModuleView"), "WorkoutsModuleView");
 const CustomProgramDetailView = lazyWithRetry(() => import("./components/CustomProgramDetailView"), "CustomProgramDetailView");
 const HybridWarrior180View = lazyWithRetry(() => import("./components/HybridWarrior180View"), "HybridWarrior180View");
+const GmailView = lazyWithRetry(() => import("./components/GmailView"), "GmailView");
 
 
 
@@ -221,32 +222,41 @@ function FitnessAppContent() {
   const [isInitialBootLoader, setIsInitialBootLoader] = useState(true);
   const [isBootLoaderTimedOut, setIsBootLoaderTimedOut] = useState(false);
   const [isRouteTransitionLoader, setIsRouteTransitionLoader] = useState(false);
+  const didCompleteInitialBootRef = React.useRef<boolean>(false);
   const prevMajorViewRef = React.useRef<string>(currentView);
 
   useEffect(() => {
-    if (!loading) {
+    if (!loading && (!user || profileLoaded)) {
+      didCompleteInitialBootRef.current = true;
+      setIsInitialBootLoader(false);
+    } else if (!loading) {
       setIsInitialBootLoader(false);
     }
-  }, [loading]);
+  }, [loading, user, profileLoaded]);
 
   useEffect(() => {
     if (!isInitialBootLoader) return;
     const safetyTimer = window.setTimeout(() => {
+      didCompleteInitialBootRef.current = true;
       setIsInitialBootLoader(false);
-    }, 2500);
+    }, 800);
     return () => window.clearTimeout(safetyTimer);
   }, [isInitialBootLoader]);
 
-  const isBootBlocking = isInitialBootLoader || loading || Boolean(user && !profileLoaded);
+  const isBootBlocking =
+    !didCompleteInitialBootRef.current &&
+    (isInitialBootLoader || loading || Boolean(user && !profileLoaded));
+
   useEffect(() => {
     if (!isBootBlocking) {
-      setIsBootLoaderTimedOut(false);
+      didCompleteInitialBootRef.current = true;
       return;
     }
     const hardTimeout = window.setTimeout(() => {
+      didCompleteInitialBootRef.current = true;
       setIsBootLoaderTimedOut(true);
       setIsInitialBootLoader(false);
-    }, 3500);
+    }, 1200);
     return () => window.clearTimeout(hardTimeout);
   }, [isBootBlocking]);
 
@@ -916,10 +926,12 @@ function FitnessAppContent() {
   const isGuestWelcomeView = !user && currentView === "home";
   const usesModuleShell = isModuleShellView(currentView);
   const isStartFlowView = currentView === "start";
+  const isCoachFullView = currentView === "coach";
   const hideBottomClearance =
     currentView === "admin" ||
     currentView === "onboarding" ||
     isStartFlowView ||
+    isCoachFullView ||
     isAuthFullView ||
     isGuestWelcomeView ||
     usesModuleShell;
@@ -928,12 +940,14 @@ function FitnessAppContent() {
     <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#050505] text-[#171717] dark:text-white transition-colors duration-200">
       <AppLoader
         visible={(isBootBlocking && !isBootLoaderTimedOut) || isRouteTransitionLoader}
+        minDisplayMs={120}
+        fadeOutMs={180}
         message={
           loading || (user && !profileLoaded)
-            ? "Restoring your athlete profile..."
+            ? "Restoring profile..."
             : isRouteTransitionLoader
-              ? "Loading program session..."
-              : "Preparing AlexFitnessHub..."
+              ? "Opening session..."
+              : "Starting..."
         }
       />
 
@@ -950,8 +964,8 @@ function FitnessAppContent() {
         </div>
       )}
       
-      {/* Dynamic Header Navbar navigation (omitted on admin, full-screen auth views, Get Started screen, /start onboarding, and ModuleShell views) */}
-      {currentView !== "admin" && !isAuthFullView && !isGuestWelcomeView && !usesModuleShell && !isStartFlowView && (
+      {/* Dynamic Header Navbar navigation (omitted on admin, full-screen auth views, Get Started screen, /start onboarding, full-screen Coach Aura, and ModuleShell views) */}
+      {currentView !== "admin" && !isAuthFullView && !isGuestWelcomeView && !usesModuleShell && !isStartFlowView && !isCoachFullView && (
         <Navbar 
           currentView={currentView} 
           setView={handleSetView} 
@@ -966,7 +980,7 @@ function FitnessAppContent() {
         className="min-h-screen w-full max-w-full flex flex-col justify-start overflow-x-clip relative"
         style={{
           paddingTop:
-            currentView === "admin" || isAuthFullView || isGuestWelcomeView || usesModuleShell || isStartFlowView
+            currentView === "admin" || isAuthFullView || isGuestWelcomeView || usesModuleShell || isStartFlowView || isCoachFullView
               ? "0px"
               : "calc(var(--afh-header-h, 3.75rem) + var(--safe-top, env(safe-area-inset-top, 0px)))",
           paddingBottom: hideBottomClearance
@@ -974,7 +988,7 @@ function FitnessAppContent() {
             : "calc(var(--afh-bottom-clearance, 5.75rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)))"
         }}
       >
-        <AnimatePresence custom={navDirection} initial={false} mode="wait">
+        <AnimatePresence custom={navDirection} initial={false} mode="popLayout">
           <AppScreen
             key={currentView}
             view={currentView}
@@ -1152,8 +1166,12 @@ function FitnessAppContent() {
                 <AdminDashboard />
               )}
 
+              {currentView === "gmail" && (
+                <GmailView />
+              )}
+
               {/* Catch-all route fallback to ensure zero broken or unavailable buttons */}
-              {!["home", "education", "onboarding", "start", "payment-success", "library", "workout-generator", "nutrition", "daily-plan", "dashboard", "weekly-reports", "daily-habit-tracker", "daily-calibration-desk", "handbook", "weight-trajectory", "progress-tracker", "tracker", "activity-tracker", "coach", "community", "success-stories", "saved-exercises", "workout-videos", "belly-fat-shred", "women-confidence", "challenges", "training-hub", "custom-program", "free-workout", "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90", "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture", "challenge-engine", "workout-engine", "admin-challenge-engine", "home-workout-challenge", "180-day-challenge", "home-challenge", "hybrid-warrior-180", "hybrid_warrior_180", "hybrid-warrior", "lifestyle-academy", "pricing", "bmiCalculator", "calculator", "body-calculator", "macro-calculator", "body-stats", "body-stats-calculator", "bmi-calculator", "assessment", "physique-assessment", "login", "signin", "signup", "register", "auth", "store", "product-detail", "printable-pdfs", "printable", "printables", "pdf", "pdfs", "journals", "printable-pdf-detail", "printable-pdf-success", "printable-pdfs/success", "my-digital-products", "digital-products", "my-pdfs", "settings", "preferences", "profile", "account", "cardio", "strength", "install", "admin"].includes(currentView) && (
+              {!["home", "education", "onboarding", "start", "payment-success", "library", "workout-generator", "nutrition", "daily-plan", "dashboard", "weekly-reports", "daily-habit-tracker", "daily-calibration-desk", "handbook", "weight-trajectory", "progress-tracker", "tracker", "activity-tracker", "coach", "community", "success-stories", "saved-exercises", "workout-videos", "belly-fat-shred", "women-confidence", "challenges", "training-hub", "custom-program", "free-workout", "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90", "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture", "challenge-engine", "workout-engine", "admin-challenge-engine", "home-workout-challenge", "180-day-challenge", "home-challenge", "hybrid-warrior-180", "hybrid_warrior_180", "hybrid-warrior", "lifestyle-academy", "pricing", "bmiCalculator", "calculator", "body-calculator", "macro-calculator", "body-stats", "body-stats-calculator", "bmi-calculator", "assessment", "physique-assessment", "login", "signin", "signup", "register", "auth", "store", "product-detail", "printable-pdfs", "printable", "printables", "pdf", "pdfs", "journals", "printable-pdf-detail", "printable-pdf-success", "printable-pdfs/success", "my-digital-products", "digital-products", "my-pdfs", "settings", "preferences", "profile", "account", "cardio", "strength", "install", "admin", "gmail"].includes(currentView) && (
                 <WorkoutsModuleView setView={handleSetView} />
               )}
               </React.Suspense>
@@ -1222,15 +1240,16 @@ function FitnessAppContent() {
       {/* Persistent Floating Workout Rest Timer Overlay (Isolated so timer ticks don't re-render root app) */}
       <WorkoutTimerFloatingMount currentView={currentView} />
 
-      {/* Mobile-Only Floating Bottom Dock & Quick-Action Sheet (completely excluded during onboarding) */}
-      {!isStartFlowView && currentView !== "onboarding" && (
+      {/* Mobile-Only Floating Bottom Dock & Quick-Action Sheet (excluded during onboarding and full-screen Coach Aura) */}
+      {!isStartFlowView && !isCoachFullView && currentView !== "onboarding" && (
         <React.Suspense fallback={null}>
           <MobileBottomNav currentView={currentView} setView={handleSetView} />
         </React.Suspense>
       )}
 
-      {/* Floating chat edge tab hidden during onboarding and challenge/program screens where AI Coach card is built-in */}
+      {/* Floating chat edge tab hidden during onboarding, full-screen Coach Aura, and challenge/program screens where AI Coach card is built-in */}
       {!isStartFlowView &&
+        !isCoachFullView &&
         currentView !== "onboarding" &&
         ![
         "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90",

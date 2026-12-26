@@ -5,7 +5,7 @@ import { isAdminEmailAddress } from "../utils/accessControl";
 // High-end CSS styled template wrappers for beautiful brand rendering
 const emailHeader = `
   <div style="background-color: #090d16; padding: 32px 24px; text-align: center; border-radius: 16px 16px 0 0; border-bottom: 3px solid #C0392B;">
-    <h1 style="color: #ffffff; font-family: 'Space Grotesk', 'Inter', Helvetica, Arial, sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin: 0; text-transform: uppercase;">
+    <h1 style="color: #ffffff; font-family: 'Montserrat', 'Inter', Helvetica, Arial, sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin: 0; text-transform: uppercase;">
       ALEX<span style="color: #C0392B;">FITNESSHUB</span>
     </h1>
     <p style="color: #94A3B8; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 10px; font-weight: bold; margin: 6px 0 0 0; letter-spacing: 2px; uppercase">

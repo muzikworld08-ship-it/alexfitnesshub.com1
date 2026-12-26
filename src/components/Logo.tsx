@@ -22,11 +22,10 @@ export default function Logo({
   showFullEmblemOnly = false,
 }: LogoProps) {
   const [imgError, setImgError] = React.useState(false);
-  const [goldImgError, setGoldImgError] = React.useState(false);
 
   const isGold = variant === "gold";
-  const resolvedSrc = isGold ? "/images/logo-gold.png" : OFFICIAL_LOGO_URL;
-  const activeError = isGold ? goldImgError : imgError;
+  const resolvedSrc = OFFICIAL_LOGO_URL;
+  const activeError = isGold ? true : imgError;
 
   const sizeClasses = {
     sm: {
@@ -74,19 +73,15 @@ export default function Logo({
     >
       <rect width="64" height="64" rx="14" fill="#050505" />
       <path
-        d="M14 48L26 16H33L45 48H38.5L35.8 40.5H23.2L20.5 48H14ZM25.2 35H33.8L29.5 22.8L25.2 35Z"
+        d="M9 48L21.5 16H29.5L42 48H35L32.2 40.5H18.8L16 48H9ZM20.8 35H30.2L25.5 22.8L20.8 35Z"
         fill={isGold ? "#D4AF37" : "#FFFFFF"}
       />
-      <path d="M40 16H51V21.5H45.5V29.5H50.5V35H45.5V48H40V16Z" fill="#E53935" />
+      <path d="M39 16H56V22H45.5V29.5H54V35.5H45.5V48H39V16Z" fill="#E53935" />
     </svg>
   );
 
   const handleError = () => {
-    if (isGold) {
-      setGoldImgError(true);
-    } else {
-      setImgError(true);
-    }
+    setImgError(true);
   };
 
   if (showFullEmblemOnly) {

@@ -171,6 +171,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   const [setLoggerOpen, setSetLoggerOpen] = useState(false);
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [setLogsByExercise, setSetLogsByExercise] = useState<Record<string, SetLogEntry[]>>({});
+  const [sessionElapsedSec, setSessionElapsedSec] = useState(0);
 
   const loggerSummary = useMemo(() => {
     let setsLogged = 0;
@@ -189,6 +190,10 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     });
     return { setsLogged, totalVolumeKg: Math.round(totalVolumeKg), prsHit };
   }, [setLogsByExercise]);
+
+  useEffect(() => {
+    setSessionElapsedSec(0);
+  }, [workoutKey]);
 
   const [cardioTrackerOpen, setCardioTrackerOpen] = useState(false);
   const [cardioCompletionDraft, setCardioCompletionDraft] = useState<CardioCompletionDraft | null>(null);
@@ -261,7 +266,11 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   useEffect(() => {
     if (!isPlayerSessionActive) return;
     setWorkoutFocusActive(true);
+    const tick = window.setInterval(() => {
+      setSessionElapsedSec((prev) => prev + 1);
+    }, 1000);
     return () => {
+      window.clearInterval(tick);
       setWorkoutFocusActive(false);
     };
   }, [isPlayerSessionActive]);
@@ -625,6 +634,12 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   const currentExerciseKey = String(currentExercise.id || displayName);
   const currentExerciseLogs = setLogsByExercise[currentExerciseKey] || [];
   const currentCompletedSetsCount = currentExerciseLogs.filter((s) => s.completed).length;
+  const currentExerciseVolumeKg = Math.round(
+    currentExerciseLogs.reduce(
+      (acc, s) => acc + (s.completed && s.weightKg > 0 && s.reps > 0 ? s.weightKg * s.reps : 0),
+      0
+    )
+  );
   const currentExerciseHasPR = currentExerciseLogs.some((s) => s.completed && s.isPR);
 
   const handleLaunchGuidedTimer = () => {
@@ -800,6 +815,22 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            data-testid="workout-player-live-timer"
+            className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-mono font-bold tabular-nums whitespace-nowrap"
+            title="Live session time"
+          >
+            {formatDurationClock(sessionElapsedSec)}
+          </span>
+          {loggerSummary.setsLogged > 0 && (
+            <span
+              data-testid="workout-player-live-volume"
+              className="inline-flex px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-[10px] font-mono font-bold tabular-nums whitespace-nowrap"
+              title="Total weight lifted & sets completed"
+            >
+              {loggerSummary.totalVolumeKg}kg · {loggerSummary.setsLogged}s
+            </span>
+          )}
           <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-mono font-bold tabular-nums whitespace-nowrap">
             {currentIndex + 1}/{totalExercises}
           </span>
@@ -954,17 +985,18 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           {workoutLoggerEnabled && (
             <button
               type="button"
+              data-testid="workout-player-log-sets-btn"
               onClick={() => setSetLoggerOpen(true)}
               className={`flex-1 min-h-[40px] px-3 rounded-xl border text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer ${
                 currentCompletedSetsCount > 0
                   ? "bg-[var(--success)]/15 border-[var(--success)]/40 text-[var(--success)]"
-                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg)] hover:border-[var(--primary)]"
+                  : "bg-[var(--primary)]/10 border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary)]/15"
               }`}
             >
               <CheckSquare className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">
                 {currentCompletedSetsCount > 0
-                  ? `Sets ${currentCompletedSetsCount}${currentExerciseHasPR ? " · PR" : ""}`
+                  ? `${currentCompletedSetsCount} Sets${currentExerciseVolumeKg > 0 ? ` · ${currentExerciseVolumeKg.toLocaleString()}kg` : ""}${currentExerciseHasPR ? " · PR" : ""}`
                   : "Log Sets"}
               </span>
             </button>
@@ -1308,6 +1340,15 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           isDurationMode={isCardioOrTimeExercise}
           restSeconds={resolvedRestSeconds}
           initialSets={currentExerciseLogs}
+          sessionElapsedSec={sessionElapsedSec}
+          sessionVolumeKg={loggerSummary.totalVolumeKg}
+          sessionSetsCompleted={loggerSummary.setsLogged}
+          isLastExercise={isLastExercise}
+          onNextExercise={handlePrimaryRightAction}
+          onGoToNutrition={() => {
+            setIsFullscreenFocus(false);
+            setView("nutrition");
+          }}
           onSetsChange={(next) =>
             setSetLogsByExercise((prev) => ({
               ...prev,

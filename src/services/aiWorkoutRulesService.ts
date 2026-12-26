@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -14,9 +15,11 @@ import {
   recordFirestoreSuccess,
   recordFirestoreWrite
 } from "../lib/firestoreDiagnostics";
+import type { AiPlanVersionEntry, ChallengeMode } from "../types/aiChallenge";
 
 export type TagReviewStatus = "pending" | "approved" | "rejected";
 export type AiPlanStatus = "draft" | "awaiting_review" | "approved" | "rejected";
+export type AiPlanGenerationStatus = "pending" | "generating" | "ready" | "failed";
 export type WorkoutLevelKey = "beginner" | "intermediate" | "advanced";
 
 export interface ExerciseSafetyTagDoc {
@@ -27,6 +30,7 @@ export interface ExerciseSafetyTagDoc {
   levels: WorkoutLevelKey[];
   injuryFlags: string[];
   status: TagReviewStatus;
+  aiEnabled?: boolean;
   updatedAt: string;
   updatedBy: string;
 }
@@ -40,12 +44,14 @@ export interface AiPlanDrill {
   reps: string;
   restSeconds: number;
   note: string;
+  gifUrl?: string;
 }
 
 export interface AiPlanDay {
   dayNumber: number;
   title: string;
   focus: string;
+  isRecoveryDay?: boolean;
   drills: AiPlanDrill[];
 }
 
@@ -55,18 +61,30 @@ export interface AiWorkoutPlanDoc {
   userEmail?: string;
   userName?: string;
   programId: string;
+  challengeMode?: ChallengeMode;
+  weekNumber?: number;
+  totalWeeks?: number;
   level: WorkoutLevelKey;
   location: "home" | "gym" | "both";
   equipment: string[];
+  daysPerWeek?: number;
+  sessionDurationMinutes?: number;
+  goal?: string;
   hasInjuries: boolean;
   injuries: string[];
   status: AiPlanStatus;
+  generationStatus?: AiPlanGenerationStatus;
+  generationError?: string;
+  version?: number;
+  versionHistory?: AiPlanVersionEntry[];
   isTestCopy: boolean;
   published: boolean;
   title: string;
   summary: string;
   safetyNotice: string;
   droppedUnverifiedCount: number;
+  trainingDayCount?: number;
+  recoveryDayCount?: number;
   days: AiPlanDay[];
   reviewNote?: string;
   reviewedBy?: string;
@@ -82,8 +100,13 @@ export interface AiPlanReviewIndexDoc {
   userEmail?: string;
   userName?: string;
   programId: string;
+  challengeMode?: ChallengeMode;
+  weekNumber?: number;
   level: WorkoutLevelKey;
   status: AiPlanStatus;
+  generationStatus?: AiPlanGenerationStatus;
+  generationError?: string;
+  version?: number;
   isTestCopy: boolean;
   published: boolean;
   hasInjuries: boolean;
@@ -121,6 +144,7 @@ export async function fetchExerciseSafetyTags(): Promise<ExerciseSafetyTagDoc[]>
           levels: Array.isArray(data.levels) ? data.levels : [],
           injuryFlags: Array.isArray(data.injuryFlags) ? data.injuryFlags : [],
           status: data.status || "pending",
+          aiEnabled: data.aiEnabled !== false,
         });
       }
     });
@@ -147,6 +171,7 @@ export async function saveExerciseSafetyTag(
   batch.set(doc(db, "exercise_safety_tags", cleanId), {
     ...tag,
     exerciseId: cleanId,
+    aiEnabled: tag.aiEnabled !== false,
     updatedAt: new Date().toISOString(),
   });
   try {
@@ -173,14 +198,21 @@ export async function saveAiWorkoutPlan(plan: AiWorkoutPlanDoc): Promise<void> {
     throw new Error("Valid userId and planId are required.");
   }
 
+  const version = Number.isFinite(Number(plan.version)) && Number(plan.version) >= 1 ? Math.round(Number(plan.version)) : 1;
+  const generationStatus: AiPlanGenerationStatus = plan.generationStatus || "ready";
+
   const indexDoc: AiPlanReviewIndexDoc = {
     planId: safePlanId,
     userId: safeUserId,
     ...(plan.userEmail ? { userEmail: plan.userEmail } : {}),
     ...(plan.userName ? { userName: plan.userName } : {}),
     programId: plan.programId,
+    ...(plan.challengeMode ? { challengeMode: plan.challengeMode } : {}),
     level: plan.level,
     status: plan.status,
+    generationStatus,
+    ...(plan.generationError ? { generationError: plan.generationError.slice(0, 240) } : {}),
+    version,
     isTestCopy: plan.isTestCopy,
     published: plan.published,
     hasInjuries: plan.hasInjuries,
@@ -195,6 +227,8 @@ export async function saveAiWorkoutPlan(plan: AiWorkoutPlanDoc): Promise<void> {
     ...plan,
     userId: safeUserId,
     planId: safePlanId,
+    version,
+    generationStatus,
   });
   batch.set(doc(db, "ai_plan_reviews", safePlanId), indexDoc);
 
@@ -221,6 +255,88 @@ export async function fetchAiPlanReviewQueue(): Promise<AiPlanReviewIndexDoc[]> 
     recordFirestoreRead("ai_plan_reviews", snap.size || 1);
     recordFirestoreSuccess();
     return snap.docs.map((d) => d.data() as AiPlanReviewIndexDoc);
+  } catch (err: any) {
+    recordFirestoreError("ai_plan_reviews", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+    throw err;
+  }
+}
+
+/**
+ * Fetches a single full AI workout plan document for admin preview/editing.
+ */
+export async function fetchAiWorkoutPlanDoc(
+  userId: string,
+  planId: string
+): Promise<AiWorkoutPlanDoc | null> {
+  if (!db || isMockFirebase) return null;
+  const safeUserId = sanitizeId(userId);
+  const safePlanId = sanitizeId(planId);
+  if (!safeUserId || !safePlanId) return null;
+  try {
+    const snap = await getDoc(doc(db, "users", safeUserId, "aiWorkoutPlans", safePlanId));
+    recordFirestoreRead(`users/${safeUserId}/aiWorkoutPlans`, 1);
+    recordFirestoreSuccess();
+    return snap.exists() ? (snap.data() as AiWorkoutPlanDoc) : null;
+  } catch (err: any) {
+    recordFirestoreError(`users/${safeUserId}/aiWorkoutPlans`, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+    throw err;
+  }
+}
+
+/**
+ * Saves admin edits to an AI workout plan while incrementing its version and appending version history.
+ */
+export async function updateAiWorkoutPlanContent(params: {
+  userId: string;
+  planId: string;
+  title: string;
+  summary: string;
+  days: AiPlanDay[];
+  currentVersion?: number;
+  existingHistory?: AiPlanVersionEntry[];
+  updatedBy: string;
+  editNote?: string;
+}): Promise<{ version: number; versionHistory: AiPlanVersionEntry[]; updatedAt: string }> {
+  if (!db || isMockFirebase) {
+    throw new Error("Cloud Firestore connection required.");
+  }
+  const safeUserId = sanitizeId(params.userId);
+  const safePlanId = sanitizeId(params.planId);
+  const nowIso = new Date().toISOString();
+  const nextVersion = Math.max(1, Math.round(Number(params.currentVersion) || 1)) + 1;
+  const historyEntry: AiPlanVersionEntry = {
+    version: nextVersion,
+    summary: `Edited title/drills (${params.days.length} days)`,
+    updatedBy: params.updatedBy,
+    updatedAt: nowIso,
+    ...(params.editNote ? { note: params.editNote.slice(0, 200) } : {}),
+  };
+  const nextHistory = [
+    historyEntry,
+    ...(Array.isArray(params.existingHistory) ? params.existingHistory : []),
+  ].slice(0, 20);
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, "users", safeUserId, "aiWorkoutPlans", safePlanId), {
+    title: params.title.trim().slice(0, 120),
+    summary: params.summary.trim().slice(0, 400),
+    days: params.days,
+    version: nextVersion,
+    versionHistory: nextHistory,
+    updatedAt: nowIso,
+  });
+  batch.update(doc(db, "ai_plan_reviews", safePlanId), {
+    title: params.title.trim().slice(0, 120),
+    version: nextVersion,
+    updatedAt: nowIso,
+  });
+
+  try {
+    await batch.commit();
+    recordFirestoreWrite(`users/${safeUserId}/aiWorkoutPlans`, 1);
+    recordFirestoreWrite("ai_plan_reviews", 1);
+    recordFirestoreSuccess();
+    return { version: nextVersion, versionHistory: nextHistory, updatedAt: nowIso };
   } catch (err: any) {
     recordFirestoreError("ai_plan_reviews", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     throw err;

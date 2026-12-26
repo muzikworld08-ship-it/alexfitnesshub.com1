@@ -20,13 +20,36 @@ export type JointPainLevel = "none" | "mild" | "moderate" | "sharp";
 export type MusclePumpLevel = "low" | "good" | "great" | "strong";
 export type WorkloadLevel = "too_easy" | "just_right" | "hard" | "too_hard";
 
+export type SetType = "warmup" | "working";
+
 export interface SetLogEntry {
   setNumber: number;
+  setType?: SetType;
   weightKg: number;
   reps: number;
   durationSec: number;
   completed: boolean;
   isPR?: boolean;
+}
+
+export interface LastExerciseSetsRecord {
+  exerciseId: string;
+  exerciseName: string;
+  sets: Array<{
+    setType: SetType;
+    weightKg: number;
+    reps: number;
+    durationSec: number;
+  }>;
+  updatedAt: string;
+}
+
+export interface LiveWorkoutTotals {
+  workingSetsCompleted: number;
+  warmupSetsCompleted: number;
+  totalSetsCompleted: number;
+  workingVolumeKg: number;
+  totalVolumeKg: number;
 }
 
 export interface ExercisePRRecord {
@@ -76,6 +99,7 @@ export interface WorkoutFeedbackReviewIndex {
 }
 
 const PR_CACHE_PREFIX = "afh_exercise_prs_v1_";
+const LAST_SETS_CACHE_PREFIX = "afh_last_sets_v1_";
 
 function sanitizeId(raw: string): string {
   return String(raw || "")
@@ -111,8 +135,138 @@ export function saveLocalExercisePRs(
   }
 }
 
+export function loadLocalLastSets(userId?: string): Record<string, LastExerciseSetsRecord> {
+  if (typeof window === "undefined") return {};
+  const key = `${LAST_SETS_CACHE_PREFIX}${sanitizeId(userId || "guest") || "guest"}`;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function normalizeExerciseStorageKey(raw: string): string {
+  return sanitizeId(raw);
+}
+
+export function findLocalExercisePR(
+  userId: string | undefined,
+  exerciseId: string
+): ExercisePRRecord | undefined {
+  const map = loadLocalExercisePRs(userId);
+  const safeExId = sanitizeId(exerciseId);
+  return (safeExId ? map[safeExId] : undefined) || map[exerciseId] || undefined;
+}
+
+export function findLocalLastSets(
+  userId: string | undefined,
+  exerciseId: string
+): LastExerciseSetsRecord | undefined {
+  const map = loadLocalLastSets(userId);
+  const safeExId = sanitizeId(exerciseId);
+  return (safeExId ? map[safeExId] : undefined) || map[exerciseId] || undefined;
+}
+
+export function saveLocalLastSets(
+  userId: string | undefined,
+  records: Record<string, LastExerciseSetsRecord>
+): void {
+  if (typeof window === "undefined") return;
+  const key = `${LAST_SETS_CACHE_PREFIX}${sanitizeId(userId || "guest") || "guest"}`;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(records));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export async function saveLastExerciseSets(
+  userId: string | undefined,
+  exerciseId: string,
+  exerciseName: string,
+  sets: SetLogEntry[]
+): Promise<void> {
+  const safeExId = sanitizeId(exerciseId || exerciseName);
+  if (!safeExId || !Array.isArray(sets) || sets.length === 0) return;
+
+  const compactSets = sets.slice(0, 12).map((s) => ({
+    setType: (s.setType === "warmup" ? "warmup" : "working") as SetType,
+    weightKg: Math.max(0, Number(s.weightKg) || 0),
+    reps: Math.max(0, Math.round(Number(s.reps) || 0)),
+    durationSec: Math.max(0, Math.round(Number(s.durationSec) || 0)),
+  }));
+
+  const record: LastExerciseSetsRecord = {
+    exerciseId: safeExId,
+    exerciseName: String(exerciseName || safeExId).slice(0, 140),
+    sets: compactSets,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const currentMap = loadLocalLastSets(userId);
+  currentMap[safeExId] = record;
+  saveLocalLastSets(userId, currentMap);
+
+  if (!userId || !db || isMockFirebase) return;
+  const safeUserId = sanitizeId(userId);
+  if (!safeUserId) return;
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "users", safeUserId, "workoutSetHistory", safeExId), record);
+    await batch.commit();
+    recordFirestoreWrite(`users/${safeUserId}/workoutSetHistory`, 1);
+    recordFirestoreSuccess();
+  } catch (err: any) {
+    recordFirestoreError(
+      `users/${safeUserId}/workoutSetHistory`,
+      String(err?.code || "unknown"),
+      String(err?.message || err),
+      isQuotaErrorObject(err)
+    );
+  }
+}
+
+/**
+ * Computes completed sets and total lifted weight (separating warm-up vs working sets).
+ */
+export function computeLiveWorkoutTotals(sets: SetLogEntry[]): LiveWorkoutTotals {
+  let workingSetsCompleted = 0;
+  let warmupSetsCompleted = 0;
+  let workingVolumeKg = 0;
+  let totalVolumeKg = 0;
+
+  for (const row of sets || []) {
+    if (!row?.completed) continue;
+    const isWarmup = row.setType === "warmup";
+    const w = Math.max(0, Number(row.weightKg) || 0);
+    const r = Math.max(0, Number(row.reps) || 0);
+    const vol = w > 0 && r > 0 ? w * r : 0;
+
+    totalVolumeKg += vol;
+    if (isWarmup) {
+      warmupSetsCompleted += 1;
+    } else {
+      workingSetsCompleted += 1;
+      workingVolumeKg += vol;
+    }
+  }
+
+  return {
+    workingSetsCompleted,
+    warmupSetsCompleted,
+    totalSetsCompleted: workingSetsCompleted + warmupSetsCompleted,
+    workingVolumeKg: Math.round(workingVolumeKg),
+    totalVolumeKg: Math.round(totalVolumeKg),
+  };
+}
+
 /**
  * Evaluates whether a newly completed set beats the athlete's stored personal best.
+ * Warm-up sets never trigger PRs or overwrite stored PR records.
  */
 export function evaluateSetPR(params: {
   previous?: ExercisePRRecord;
@@ -120,12 +274,25 @@ export function evaluateSetPR(params: {
   reps: number;
   durationSec: number;
   isDurationMode: boolean;
+  setType?: SetType;
 }): { isPR: boolean; nextRecord: Omit<ExercisePRRecord, "exerciseId" | "exerciseName" | "updatedAt"> } {
   const prev = params.previous;
   const prevWeight = Number(prev?.bestWeightKg || 0);
   const prevRepsAtWeight = Number(prev?.bestRepsAtWeight || 0);
   const prevDuration = Number(prev?.bestDurationSec || 0);
   const prevVolume = Number(prev?.bestVolumeKg || 0);
+
+  if (params.setType === "warmup") {
+    return {
+      isPR: false,
+      nextRecord: {
+        bestWeightKg: prevWeight,
+        bestRepsAtWeight: prevRepsAtWeight,
+        bestDurationSec: prevDuration,
+        bestVolumeKg: prevVolume,
+      },
+    };
+  }
 
   const w = Math.max(0, Number(params.weightKg || 0));
   const r = Math.max(0, Math.round(Number(params.reps || 0)));

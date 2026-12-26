@@ -2185,6 +2185,9 @@
             "rejected"
           ]
         },
+        "aiEnabled": {
+          "type": "boolean"
+        },
         "updatedAt": {
           "type": "string"
         },
@@ -2214,6 +2217,27 @@
           "type": "string",
           "maxLength": 128
         },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "challengeMode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "ai_personalized"
+          ]
+        },
+        "weekNumber": {
+          "type": "number"
+        },
+        "totalWeeks": {
+          "type": "number"
+        },
         "level": {
           "type": "string",
           "enum": [
@@ -2221,6 +2245,30 @@
             "intermediate",
             "advanced"
           ]
+        },
+        "location": {
+          "type": "string",
+          "enum": [
+            "home",
+            "gym",
+            "both"
+          ]
+        },
+        "equipment": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "daysPerWeek": {
+          "type": "number"
+        },
+        "sessionDurationMinutes": {
+          "type": "number"
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 160
         },
         "status": {
           "type": "string",
@@ -2230,6 +2278,25 @@
             "approved",
             "rejected"
           ]
+        },
+        "generationStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "generating",
+            "ready",
+            "failed"
+          ]
+        },
+        "generationError": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "version": {
+          "type": "number"
+        },
+        "versionHistory": {
+          "type": "array"
         },
         "isTestCopy": {
           "type": "boolean"
@@ -2258,9 +2325,32 @@
           "type": "string",
           "maxLength": 600
         },
+        "droppedUnverifiedCount": {
+          "type": "number"
+        },
+        "trainingDayCount": {
+          "type": "number"
+        },
+        "recoveryDayCount": {
+          "type": "number"
+        },
+        "days": {
+          "type": "array"
+        },
         "reviewNote": {
           "type": "string",
           "maxLength": 300
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewedAt": {
+          "type": "string"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
         },
         "createdAt": {
           "type": "string"
@@ -2295,6 +2385,24 @@
           "type": "string",
           "maxLength": 128
         },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "challengeMode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "ai_personalized"
+          ]
+        },
+        "weekNumber": {
+          "type": "number"
+        },
         "level": {
           "type": "string",
           "enum": [
@@ -2312,6 +2420,22 @@
             "rejected"
           ]
         },
+        "generationStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "generating",
+            "ready",
+            "failed"
+          ]
+        },
+        "generationError": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "version": {
+          "type": "number"
+        },
         "isTestCopy": {
           "type": "boolean"
         },
@@ -2320,6 +2444,12 @@
         },
         "hasInjuries": {
           "type": "boolean"
+        },
+        "injuries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "title": {
           "type": "string",
@@ -3190,11 +3320,11 @@
     },
     "users/{userId}/aiWorkoutPlans/{planId}": {
       "schema": "AiWorkoutPlan",
-      "description": "Separate per-user AI workout plans (member reads published only; admin/coach writes)."
+      "description": "Separate per-user AI workout plans (owners read published or own ai_personalized plans and can create/update own non-injury-self-approved weekly blocks; admins manage all)."
     },
     "ai_plan_reviews/{planId}": {
       "schema": "AiPlanReviewIndex",
-      "description": "Compact admin review queue index for AI workout plans (admin/coach only)."
+      "description": "Compact admin review queue index for AI workout plans (admin read/delete; owners may only submit/update their own compact ai_personalized entry without self-approving injuries)."
     },
     "users/{userId}/exercisePRs/{exerciseId}": {
       "schema": "ExercisePR",

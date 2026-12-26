@@ -31,6 +31,7 @@ import {
 import { FREE_FOUNDATION_TRACK_WORKOUTS, normalizeProgramCatalogKey, type FreeWorkoutTrackKey } from "../constants/programCatalog";
 import { resolvePrimaryActiveProgram } from "../utils/trainingRecommendationEngine";
 import SwitchActiveProgramModal from "./SwitchActiveProgramModal";
+import AiPersonalizedChallengeView from "./challenges/AiPersonalizedChallengeView";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
@@ -383,6 +384,10 @@ export function CustomProgramDetailView({
         </div>
       </div>
     );
+  }
+
+  if (entry.challengeMode === "ai_personalized") {
+    return <AiPersonalizedChallengeView entry={entry} setView={setView} />;
   }
 
   const activeSession = activeWorkoutSessionId

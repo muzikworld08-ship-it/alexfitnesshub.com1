@@ -30,7 +30,7 @@ export function getMailerSend(): MailerSend | null {
 // Brand Header & Footer HTML Components
 const brandHeaderHtml = `
   <div style="background-color: #090d16; padding: 32px 24px; text-align: center; border-radius: 16px 16px 0 0; border-bottom: 3px solid #C0392B;">
-    <h1 style="color: #ffffff; font-family: 'Space Grotesk', 'Inter', Helvetica, Arial, sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin: 0; text-transform: uppercase;">
+    <h1 style="color: #ffffff; font-family: 'Montserrat', 'Inter', Helvetica, Arial, sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin: 0; text-transform: uppercase;">
       ALEX<span style="color: #C0392B;">FITNESSHUB</span>
     </h1>
     <p style="color: #94A3B8; font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 10px; font-weight: bold; margin: 6px 0 0 0; letter-spacing: 2px; text-transform: uppercase;">
@@ -153,7 +153,7 @@ Coach Alex & The AlexFitnessHub Team
   `.trim();
 
   const bodyHtml = `
-    <h2 style="font-family: 'Space Grotesk', 'Inter', Helvetica, Arial, sans-serif; font-size: 22px; font-weight: bold; color: #0F172A; margin: 0 0 12px 0; letter-spacing: -0.5px;">
+    <h2 style="font-family: 'Montserrat', 'Inter', Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; color: #0F172A; margin: 0 0 12px 0; letter-spacing: -0.5px;">
       Welcome to the Athlete Squad, ${athleteName}! 🚀
     </h2>
     <p style="font-family: 'Inter', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #475569; margin: 0 0 24px 0;">
@@ -289,7 +289,7 @@ Coach Alex
       <span style="background-color: #FEF2F2; color: #C0392B; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: bold; padding: 4px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 1px;">
         WORKOUT SUMMARY REPORT
       </span>
-      <h2 style="font-family: 'Space Grotesk', 'Inter', Helvetica, Arial, sans-serif; font-size: 22px; font-weight: bold; color: #0F172A; margin: 8px 0 4px 0; letter-spacing: -0.5px;">
+      <h2 style="font-family: 'Montserrat', 'Inter', Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; color: #0F172A; margin: 8px 0 4px 0; letter-spacing: -0.5px;">
         ${workoutTitle}
       </h2>
       <p style="font-family: 'Inter', Helvetica, Arial, sans-serif; font-size: 12px; color: #64748B; margin: 0;">

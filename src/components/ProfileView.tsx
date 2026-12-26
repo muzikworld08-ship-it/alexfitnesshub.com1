@@ -30,6 +30,7 @@ import { GymPageBackdrop } from "./GymBackgroundStage";
 import ThemeModeSelector from "./ThemeModeSelector";
 import PWAInstallButton from "./PWAInstallButton";
 import StrengthProfileSection from "./strength/StrengthProfileSection";
+import InjuryMemoryConsentCard from "./coach/InjuryMemoryConsentCard";
 import { formatAthleteHandle, sanitizeUsernameInput, validateUsername } from "../utils/username";
 
 interface ProfileViewProps {
@@ -514,13 +515,11 @@ export default function ProfileView({ setView }: ProfileViewProps) {
       {/* Account Shortcuts */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
+          { label: "Gmail Hub & Mail", desc: "Read inbox & send workout emails", view: "gmail", icon: AtSign },
           { label: "Workout Notifications", desc: "Reminders, timing & chimes", view: "settings", icon: Bell },
           { label: "Community Arena", desc: "Connect with fellow athletes", view: "community", icon: Users },
-          { label: "Transformation Stories", desc: "Athlete milestones & results", view: "success-stories", icon: Star },
-          { label: "Saved Drills & PDFs", desc: "Bookmarked workouts & guides", view: "saved-exercises", icon: Bookmark },
-          { label: "My Digital Journals", desc: "Purchased workbooks & downloads", view: "my-digital-products", icon: FileText },
-          { label: "Body Stats Calculator", desc: "Macro & calorie targets", view: "bmiCalculator", icon: ShieldCheck }
-        ].slice(0, 4).map((item) => {
+          { label: "Transformation Stories", desc: "Athlete milestones & results", view: "success-stories", icon: Star }
+        ].map((item) => {
           const IconComp = item.icon;
           return (
             <button
@@ -547,6 +546,9 @@ export default function ProfileView({ setView }: ProfileViewProps) {
           );
         })}
       </section>
+
+      {/* Coach Aura Injury Memory & Privacy Consent (relocated from full-screen Coach chat) */}
+      <InjuryMemoryConsentCard uid={user.uid} onMemoryChange={() => {}} />
 
       {/* Account Controls: Reset Settings & Sign Out */}
       <section className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">

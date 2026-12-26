@@ -35,6 +35,9 @@ import WatchTheChangePanel from "./progress/WatchTheChangePanel";
 import GoalTrackerPanel from "./progress/GoalTrackerPanel";
 import ConsistencyRewardsPanel from "./progress/ConsistencyRewardsPanel";
 import ProgramsProgressHub from "./progress/ProgramsProgressHub";
+import DailyCheckInCard from "./coach/DailyCheckInCard";
+import BodyNeedsCard from "./coach/BodyNeedsCard";
+import type { DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
 
 export interface CardioLog {
   id: string;
@@ -150,6 +153,7 @@ export default function ProgressTrackerView({
   const todayKey = useMemo(() => toDateKey(new Date()), []);
 
   const [activeTab, setActiveTab] = useState<ProgressSectionId>("overview");
+  const [dailyCheckIn, setDailyCheckIn] = useState<DailyCheckInSnapshot | null>(null);
   const [trainingSubView, setTrainingSubView] = useState<"history" | "reports" | "body">("history");
   const [challengeSubView, setChallengeSubView] = useState<"streaks" | "calendar">("streaks");
   const [trackerNotice, setTrackerNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -940,6 +944,23 @@ export default function ProgressTrackerView({
            ============================================================ */}
         {activeTab === "overview" && (
           <div className="space-y-6">
+            {/* Daily Check-in & Body Needs (relocated from full-screen Coach Aura view) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <DailyCheckInCard
+                userId={user?.uid}
+                onSaved={(snap) => setDailyCheckIn(snap)}
+                onQuickPrompt={() => setView?.("coach")}
+              />
+              <BodyNeedsCard
+                input={{
+                  sessionsLast7Days: Array.isArray(activityLogs) ? Math.min(14, activityLogs.length) : 0,
+                  checkIn: dailyCheckIn,
+                  loggedDaysWindow: 7,
+                }}
+                onAskCoach={() => setView?.("coach")}
+              />
+            </div>
+
             {/* Active Enrolled Programs Summary */}
             <div className="bg-white/95 dark:bg-[#111116] border border-[#E5E5E5] dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-[#E5E5E5] dark:border-white/10">

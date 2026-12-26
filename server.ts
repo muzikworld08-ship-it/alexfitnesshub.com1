@@ -78,6 +78,24 @@ import { registerFoodRoutes } from "./src/server/foodRoutes";
 import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
+import {
+  filterEligibleExercisesForChallenge,
+  rankExerciseSubstitutes,
+  type RawLibraryExercise,
+  type SafetyTagSnapshot
+} from "./src/services/aiExerciseLibraryMatcher";
+import {
+  buildWeeklyBlockPlanId,
+  computeTotalWeeks,
+  isWeekGenerationNeeded,
+  validateAndNormalizeWeekPlanResponse
+} from "./src/services/aiChallengePrefUtils";
+import { requireAuth, type AuthRequest } from "./src/middleware/auth.ts";
+import {
+  getOrCreateUser,
+  getWorkoutEntriesForFirebaseUid,
+  createWorkoutEntryForFirebaseUid
+} from "./src/db/users.ts";
 
 // Load environment variables
 dotenv.config();
@@ -11314,6 +11332,526 @@ app.get("/api/admin/member-schedule", requireAdmin, async (req: any, res) => {
   }
 });
 
+// TTL-cached loader for exercise_safety_tags to minimize Firestore reads on free-tier quota
+let cachedSafetyTagsMap: Map<string, SafetyTagSnapshot> | null = null;
+let cachedSafetyTagsFetchedAt = 0;
+const SAFETY_TAGS_TTL_MS = 5 * 60 * 1000;
+
+async function getCachedSafetyTagsMap(userToken?: string): Promise<Map<string, SafetyTagSnapshot>> {
+  if (cachedSafetyTagsMap && Date.now() - cachedSafetyTagsFetchedAt < SAFETY_TAGS_TTL_MS) {
+    return cachedSafetyTagsMap;
+  }
+  const map = new Map<string, SafetyTagSnapshot>();
+  try {
+    const docs = await getServerFirestoreCollection("exercise_safety_tags", userToken);
+    for (const d of docs) {
+      const data = d.data() || {};
+      const exId = String(data.exerciseId || d.id || "").trim();
+      if (!exId) continue;
+      map.set(exId, {
+        exerciseId: exId,
+        locations: Array.isArray(data.locations) ? data.locations : [],
+        levels: Array.isArray(data.levels) ? data.levels : [],
+        injuryFlags: Array.isArray(data.injuryFlags) ? data.injuryFlags : [],
+        status: data.status || "pending",
+        aiEnabled: data.aiEnabled !== false,
+        equipment: typeof data.equipment === "string" ? data.equipment : undefined,
+      });
+    }
+    cachedSafetyTagsMap = map;
+    cachedSafetyTagsFetchedAt = Date.now();
+  } catch (err: any) {
+    console.warn("[AI Exercise Pool] Could not refresh exercise_safety_tags:", err?.message || err);
+  }
+  return cachedSafetyTagsMap || map;
+}
+
+async function loadServerAiExercisePool(params: {
+  challengeConfig?: any;
+  challengeEnvironment?: "home" | "gym" | "both";
+  userLocation: "home" | "gym" | "both";
+  userEquipment: string[];
+  userLevel: "beginner" | "intermediate" | "advanced";
+  userInjuries: string[];
+  userToken?: string;
+  forceRefreshLibrary?: boolean;
+}) {
+  if (params.forceRefreshLibrary || Object.keys(getCachedOverridesMap()).length === 0) {
+    await syncCustomMediaFromCloud().catch(() => null);
+  }
+  const overridesMap = getCachedOverridesMap();
+  const library: RawLibraryExercise[] = Object.values(overridesMap).map((entry: any) => ({
+    ...entry,
+    id: String(entry?.id || entry?.exerciseId || "").trim(),
+    name: String(entry?.name || entry?.exerciseName || "").trim(),
+  }));
+  const safetyTagsMap = await getCachedSafetyTagsMap(params.userToken);
+  return filterEligibleExercisesForChallenge({
+    library,
+    deletedIds: getCachedDeletedList(),
+    safetyTagsMap,
+    challengeConfig: params.challengeConfig,
+    challengeEnvironment: params.challengeEnvironment,
+    userLocation: params.userLocation,
+    userEquipment: params.userEquipment,
+    userLevel: params.userLevel,
+    userInjuries: params.userInjuries,
+  });
+}
+
+// Read-only admin preview verifying which real exercises & GIFs match a challenge + user profile
+app.post("/api/admin/ai-exercise-pool/preview", requireAdmin, async (req: any, res: any) => {
+  try {
+    const body = req.body || {};
+    const locationRaw = String(body.userLocation || "home").toLowerCase();
+    const userLocation: "home" | "gym" | "both" = ["home", "gym", "both"].includes(locationRaw)
+      ? (locationRaw as "home" | "gym" | "both")
+      : "home";
+    const envRaw = String(body.challengeEnvironment || "both").toLowerCase();
+    const challengeEnvironment: "home" | "gym" | "both" = ["home", "gym", "both"].includes(envRaw)
+      ? (envRaw as "home" | "gym" | "both")
+      : "both";
+    const levelRaw = String(body.userLevel || "beginner").toLowerCase();
+    const userLevel: "beginner" | "intermediate" | "advanced" = ["beginner", "intermediate", "advanced"].includes(levelRaw)
+      ? (levelRaw as "beginner" | "intermediate" | "advanced")
+      : "beginner";
+    const userEquipment: string[] = Array.isArray(body.userEquipment)
+      ? body.userEquipment.map((e: any) => String(e || "").trim().toLowerCase()).filter(Boolean)
+      : [];
+    const userInjuries: string[] = Array.isArray(body.userInjuries)
+      ? body.userInjuries.map((i: any) => String(i || "").trim().toLowerCase()).filter(Boolean)
+      : [];
+
+    const result = await loadServerAiExercisePool({
+      challengeConfig: body.challengeConfig,
+      challengeEnvironment,
+      userLocation,
+      userEquipment,
+      userLevel,
+      userInjuries,
+      userToken: req.authToken,
+      forceRefreshLibrary: body.forceRefresh === true,
+    });
+
+    return res.json({
+      success: true,
+      eligibleCount: result.eligible.length,
+      promptCatalogCount: result.promptCatalog.length,
+      rejectedSummary: result.rejectedSummary,
+      sample: result.eligible.slice(0, 12).map((ex) => ({
+        id: ex.id,
+        name: ex.name,
+        category: ex.category,
+        equipment: ex.equipment,
+        difficulty: ex.difficulty,
+        gifUrl: ex.gifUrl,
+      })),
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || "Failed to inspect eligible exercise & GIF pool.",
+    });
+  }
+});
+
+// In-memory concurrency guard preventing duplicate weekly-block generation on double taps
+const inflightAiChallengeWeeks = new Set<string>();
+
+async function requireAuthenticatedUser(req: any, res: any): Promise<{ uid: string; email: string; token: string } | null> {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith("Bearer ")
+    ? authHeader.split("Bearer ")[1].trim()
+    : "";
+  if (!token) {
+    res.status(401).json({ success: false, error: "Authentication required. Please sign in to continue." });
+    return null;
+  }
+  const decoded = await verifyFirebaseIdToken(token);
+  if (!decoded || !decoded.uid) {
+    res.status(401).json({ success: false, error: "Session expired or invalid. Please sign in again." });
+    return null;
+  }
+  return { uid: decoded.uid, email: String(decoded.email || "").trim(), token };
+}
+
+// Stage 4: Server-side Gemini weekly-block generator for AI Personalized Challenges
+app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
+  const authed = await requireAuthenticatedUser(req, res);
+  if (!authed) return;
+
+  const ai = getGeminiClient();
+  if (!ai) {
+    return res.status(503).json({
+      success: false,
+      error: "AI generation service is not configured on the server.",
+    });
+  }
+
+  const body = req.body || {};
+  const programId = String(body.programId || "").trim().slice(0, 80);
+  if (!programId) {
+    return res.status(400).json({ success: false, error: "programId is required." });
+  }
+
+  const weekNumber = Math.max(1, Math.min(53, Math.round(Number(body.weekNumber) || 1)));
+  const completedWeeks: number[] = Array.isArray(body.completedWeeks)
+    ? body.completedWeeks.map((w: any) => Math.round(Number(w))).filter((w: number) => Number.isFinite(w) && w >= 1)
+    : [];
+
+  if (!isWeekGenerationNeeded(weekNumber, completedWeeks)) {
+    return res.status(409).json({
+      success: false,
+      error: `Week ${weekNumber} is already completed and cannot be regenerated.`,
+    });
+  }
+
+  const lockKey = `${authed.uid}:${programId}:w${weekNumber}`;
+  if (inflightAiChallengeWeeks.has(lockKey)) {
+    return res.status(409).json({
+      success: false,
+      error: `Week ${weekNumber} is already being generated. Please wait a moment.`,
+    });
+  }
+  inflightAiChallengeWeeks.add(lockKey);
+
+  try {
+    // Load authoritative challenge config from Firestore (falling back gracefully to validated request shape if absent)
+    const progSnap = await getServerFirestoreDoc("programs", programId, authed.token);
+    const progData = progSnap.exists ? (progSnap.data() || {}) : null;
+
+    if (progData && progData.challengeMode === "ai_personalized" && progData.aiConfig && progData.aiConfig.enabled === false) {
+      return res.status(403).json({
+        success: false,
+        error: "AI generation is currently paused by the admin for this challenge.",
+      });
+    }
+
+    const challengeTitle = String(progData?.title || body.programTitle || programId).trim().slice(0, 120);
+    const totalDays = Math.max(7, Math.min(366, Math.round(Number(progData?.totalDays || body.totalDays) || 30)));
+    const totalWeeks = computeTotalWeeks(totalDays);
+    if (weekNumber > totalWeeks) {
+      return res.status(400).json({
+        success: false,
+        error: `Week ${weekNumber} exceeds challenge duration (${totalWeeks} weeks).`,
+      });
+    }
+
+    const aiConfig = progData?.aiConfig || body.aiConfig || {};
+    const challengeEnvRaw = String(progData?.environment || body.challengeEnvironment || "both").toLowerCase();
+    const challengeEnvironment: "home" | "gym" | "both" = ["home", "gym", "both"].includes(challengeEnvRaw)
+      ? (challengeEnvRaw as "home" | "gym" | "both")
+      : "both";
+
+    // Sanitize user preferences and enforce admin rules as primary constraints
+    const userPrefs = body.preferences || {};
+    const supportedLevels: string[] = Array.isArray(aiConfig?.supportedLevels) && aiConfig.supportedLevels.length > 0
+      ? aiConfig.supportedLevels.map((l: any) => String(l).toLowerCase())
+      : ["beginner", "intermediate", "advanced"];
+    const reqLevel = String(userPrefs.level || "beginner").toLowerCase();
+    const level: "beginner" | "intermediate" | "advanced" = (
+      supportedLevels.includes(reqLevel) ? reqLevel : supportedLevels[0]
+    ) as "beginner" | "intermediate" | "advanced";
+
+    const reqLoc = String(userPrefs.location || "home").toLowerCase();
+    const userLocation: "home" | "gym" | "both" =
+      challengeEnvironment === "home"
+        ? "home"
+        : challengeEnvironment === "gym"
+        ? "gym"
+        : ["home", "gym", "both"].includes(reqLoc)
+        ? (reqLoc as "home" | "gym" | "both")
+        : "home";
+
+    const userEquipment: string[] = Array.isArray(userPrefs.equipment)
+      ? userPrefs.equipment.map((e: any) => String(e || "").trim().toLowerCase()).filter(Boolean).slice(0, 20)
+      : [];
+    const userInjuries: string[] = Array.isArray(userPrefs.injuries)
+      ? userPrefs.injuries.map((i: any) => String(i || "").trim().toLowerCase()).filter((i: string) => i && i !== "none").slice(0, 10)
+      : [];
+    const minFreq = Math.max(1, Math.min(7, Number(aiConfig?.weeklyFrequencyMin) || 3));
+    const maxFreq = Math.max(minFreq, Math.min(7, Number(aiConfig?.weeklyFrequencyMax) || 5));
+    const daysPerWeek = Math.max(minFreq, Math.min(maxFreq, Math.round(Number(userPrefs.daysPerWeek) || minFreq)));
+    const sessionDurationMinutes = Math.max(
+      10,
+      Math.min(180, Math.round(Number(userPrefs.sessionDurationMinutes || aiConfig?.sessionDurationMinutes) || 40))
+    );
+    const goal = String(userPrefs.goal || aiConfig?.objective || "Build strength and stamina safely").trim().slice(0, 160);
+
+    // Stage 3 real library & GIF filtering
+    const pool = await loadServerAiExercisePool({
+      challengeConfig: aiConfig,
+      challengeEnvironment,
+      userLocation,
+      userEquipment,
+      userLevel: level,
+      userInjuries,
+      userToken: authed.token,
+    });
+
+    if (pool.eligible.length < 3) {
+      return res.status(400).json({
+        success: false,
+        error: "Not enough verified exercises with valid GIF demonstrations matched your equipment, location, level, and safety filters. Please broaden your equipment or contact your coach.",
+        rejectedSummary: pool.rejectedSummary,
+      });
+    }
+
+    const startGlobalDay = (weekNumber - 1) * 7 + 1;
+    const daysInThisWeek = Math.max(1, Math.min(7, totalDays - startGlobalDay + 1));
+
+    const promptPayload = {
+      challengeTitle,
+      weekNumber,
+      totalWeeks,
+      daysInThisWeek,
+      objective: String(aiConfig?.objective || goal).slice(0, 400),
+      level,
+      location: userLocation,
+      equipment: userEquipment.length > 0 ? userEquipment : ["bodyweight"],
+      targetTrainingDaysThisWeek: Math.min(daysPerWeek, daysInThisWeek),
+      sessionDurationMinutes,
+      cardioRequirements: String(aiConfig?.cardioRequirements || "").slice(0, 400),
+      recoveryRequirements: String(aiConfig?.recoveryRequirements || "").slice(0, 400),
+      instructions: String(aiConfig?.challengeInstructions || "").slice(0, 800),
+      restrictions: String(aiConfig?.exerciseRestrictions || "").slice(0, 600),
+      progressionRules: String(aiConfig?.progressionRules || "").slice(0, 600),
+      reportedInjuriesAvoided: userInjuries,
+      userGoal: goal,
+      verified_exercises: pool.promptCatalog,
+    };
+
+    const weekSchema = {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        summary: { type: "string" },
+        days: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              dayOfWeek: { type: "integer" },
+              title: { type: "string" },
+              focus: { type: "string" },
+              isRecoveryDay: { type: "boolean" },
+              recoveryNotes: { type: "string" },
+              drills: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    exerciseId: { type: "string" },
+                    sets: { type: "integer" },
+                    reps: { type: "string" },
+                    restSeconds: { type: "integer" },
+                    note: { type: "string" },
+                  },
+                  required: ["exerciseId", "sets", "reps", "restSeconds"],
+                },
+              },
+            },
+            required: ["dayOfWeek", "title", "focus", "isRecoveryDay", "drills"],
+          },
+        },
+      },
+      required: ["title", "summary", "days"],
+    };
+
+    // Bounded retries (max 2 attempts) for invalid JSON or unverified IDs
+    let validated = null;
+    let lastValidationError = "AI generation failed.";
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        store: false,
+        system_instruction:
+          "You are a conservative strength and conditioning coach building ONE weekly block of a personalized fitness challenge. " +
+          `Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training days with isRecoveryDay: true and drills: []. ` +
+          "For every training day, select 4 to 6 exercises using ONLY exact exerciseId strings from verified_exercises. " +
+          "Never invent exercise IDs, never include image or GIF URLs, and never give medical diagnoses.",
+        input: JSON.stringify(promptPayload),
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: weekSchema,
+        },
+      });
+
+      const rawText = interaction.output_text?.trim() || "";
+      if (!rawText) {
+        lastValidationError = "AI returned an empty response.";
+        continue;
+      }
+
+      let parsed: any;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        lastValidationError = "AI returned malformed JSON.";
+        continue;
+      }
+
+      const check = validateAndNormalizeWeekPlanResponse(parsed, {
+        weekNumber,
+        totalDays,
+        programTitle: challengeTitle,
+        level,
+        eligibleMap: pool.eligibleMap,
+        maxDrillsPerDay: 8,
+      });
+      if (check.ok) {
+        validated = check;
+        break;
+      }
+      lastValidationError = check.error || "Generated week did not pass validation.";
+    }
+
+    if (!validated) {
+      return res.status(502).json({
+        success: false,
+        error: `${lastValidationError} Your existing schedule was not changed.`,
+      });
+    }
+
+    const requiresReview = Boolean(aiConfig?.requireAdminReview === true || userInjuries.length > 0);
+    const planId = buildWeeklyBlockPlanId(programId, level, weekNumber);
+    const nowIso = new Date().toISOString();
+
+    return res.json({
+      success: true,
+      model: "gemini-helium",
+      plan: {
+        planId,
+        userId: authed.uid,
+        userEmail: authed.email,
+        programId,
+        challengeMode: "ai_personalized",
+        weekNumber,
+        totalWeeks,
+        level,
+        location: userLocation,
+        equipment: userEquipment,
+        daysPerWeek,
+        sessionDurationMinutes,
+        goal,
+        hasInjuries: userInjuries.length > 0,
+        injuries: userInjuries,
+        status: requiresReview ? "awaiting_review" : "approved",
+        generationStatus: "ready",
+        version: 1,
+        isTestCopy: false,
+        published: !requiresReview,
+        title: validated.title,
+        summary: validated.summary,
+        safetyNotice: userInjuries.length > 0
+          ? "Injury/pain preferences were excluded where tagged. Because injury info is present, this week awaits coach approval before publishing."
+          : "Generated strictly from verified exercises with existing GIF demonstrations matching your profile and challenge rules.",
+        droppedUnverifiedCount: validated.droppedUnverifiedCount,
+        trainingDayCount: validated.trainingDayCount,
+        recoveryDayCount: validated.recoveryDayCount,
+        days: validated.days,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        createdBy: "ai_challenge_engine",
+      },
+    });
+  } catch (err: any) {
+    const status = Number(err?.status || err?.code) === 429 ? 429 : 500;
+    console.warn("[AI Challenge Generate Week Notice]:", err?.message || err);
+    return res.status(status).json({
+      success: false,
+      error: status === 429
+        ? "AI service is busy right now. Please wait a minute and try again."
+        : err?.message || "Failed generating weekly challenge plan.",
+    });
+  } finally {
+    inflightAiChallengeWeeks.delete(lockKey);
+  }
+});
+
+// Stage 7: Verified real-GIF individual exercise swap strictly from Stage 3 filtered pool
+app.post("/api/ai-challenges/substitute-exercise", async (req: any, res: any) => {
+  const authed = await requireAuthenticatedUser(req, res);
+  if (!authed) return;
+
+  try {
+    const body = req.body || {};
+    const programId = String(body.programId || "").trim().slice(0, 80);
+    const exerciseId = String(body.exerciseId || "").trim().slice(0, 128);
+    if (!programId || !exerciseId) {
+      return res.status(400).json({ success: false, error: "programId and exerciseId are required." });
+    }
+
+    const progSnap = await getServerFirestoreDoc("programs", programId, authed.token);
+    const progData = progSnap.exists ? (progSnap.data() || {}) : null;
+    const aiConfig = progData?.aiConfig || body.aiConfig || {};
+    const envRaw = String(progData?.environment || body.challengeEnvironment || "both").toLowerCase();
+    const challengeEnvironment: "home" | "gym" | "both" = ["home", "gym", "both"].includes(envRaw)
+      ? (envRaw as "home" | "gym" | "both")
+      : "both";
+
+    const locRaw = String(body.location || "home").toLowerCase();
+    const userLocation: "home" | "gym" | "both" =
+      challengeEnvironment === "home"
+        ? "home"
+        : challengeEnvironment === "gym"
+        ? "gym"
+        : ["home", "gym", "both"].includes(locRaw)
+        ? (locRaw as "home" | "gym" | "both")
+        : "home";
+
+    const levelRaw = String(body.level || "beginner").toLowerCase();
+    const userLevel: "beginner" | "intermediate" | "advanced" = ["beginner", "intermediate", "advanced"].includes(levelRaw)
+      ? (levelRaw as "beginner" | "intermediate" | "advanced")
+      : "beginner";
+
+    const userEquipment: string[] = Array.isArray(body.equipment)
+      ? body.equipment.map((e: any) => String(e || "").trim().toLowerCase()).filter(Boolean).slice(0, 20)
+      : [];
+    const userInjuries: string[] = Array.isArray(body.injuries)
+      ? body.injuries.map((i: any) => String(i || "").trim().toLowerCase()).filter((i: string) => i && i !== "none").slice(0, 10)
+      : [];
+    const excludeIds: string[] = Array.isArray(body.excludeIds)
+      ? body.excludeIds.map((id: any) => String(id || "").trim()).filter(Boolean).slice(0, 20)
+      : [];
+
+    const pool = await loadServerAiExercisePool({
+      challengeConfig: aiConfig,
+      challengeEnvironment,
+      userLocation,
+      userEquipment,
+      userLevel,
+      userInjuries,
+      userToken: authed.token,
+    });
+
+    const candidates = rankExerciseSubstitutes(
+      {
+        exerciseId,
+        muscleGroup: String(body.muscleGroup || ""),
+        category: String(body.category || ""),
+        equipment: String(body.currentEquipment || ""),
+        difficulty: userLevel,
+      },
+      pool.eligible,
+      excludeIds,
+      6
+    );
+
+    return res.json({
+      success: true,
+      candidates,
+    });
+  } catch (err: any) {
+    console.warn("[AI Challenge Substitute Notice]:", err?.message || err);
+    return res.status(500).json({
+      success: false,
+      error: err?.message || "Failed finding replacement exercises.",
+    });
+  }
+});
+
 app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) => {
   const ai = getGeminiClient();
   if (!ai) {
@@ -11745,6 +12283,68 @@ app.post("/api/member/schedule", async (req: any, res) => {
     res.json({ success: true, cloudSaved: true, weeklySchedule: payload });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || "Failed saving schedule." });
+  }
+});
+
+// Protected Cloud SQL (PostgreSQL + Drizzle) Workout Entries API
+app.get("/api/sql/workout-entries", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: "Unauthorized: Missing user identity" });
+    }
+    const email = req.user?.email || `${uid}@firebase.local`;
+    const displayName = typeof req.user?.name === "string" ? req.user.name : undefined;
+    await getOrCreateUser(uid, email, displayName);
+    const entries = await getWorkoutEntriesForFirebaseUid(uid);
+    return res.json({ entries });
+  } catch (err) {
+    console.error("Failed to load SQL workout entries:", err);
+    return res.status(500).json({ error: "Database query failed. Please try again later." });
+  }
+});
+
+app.post("/api/sql/workout-entries", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: "Unauthorized: Missing user identity" });
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const exerciseId = typeof body.exerciseId === "string" ? body.exerciseId.trim().slice(0, 128) : "";
+    const exerciseName = typeof body.exerciseName === "string" ? body.exerciseName.trim().slice(0, 200) : "";
+    const setsCompleted = Number(body.setsCompleted ?? 0);
+    const totalWeightKg = Number(body.totalWeightKg ?? 0);
+    const durationSeconds = Number(body.durationSeconds ?? 0);
+    const rawDate = typeof body.date === "string" ? body.date.trim() : new Date().toISOString().slice(0, 10);
+    const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 2000) : null;
+
+    if (!exerciseId || !exerciseName) {
+      return res.status(400).json({ error: "exerciseId and exerciseName are required." });
+    }
+    if (!Number.isFinite(setsCompleted) || setsCompleted < 0 || !Number.isFinite(totalWeightKg) || totalWeightKg < 0 || !Number.isFinite(durationSeconds) || durationSeconds < 0) {
+      return res.status(400).json({ error: "Workout metrics must be non-negative finite numbers." });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      return res.status(400).json({ error: "date must follow YYYY-MM-DD format." });
+    }
+
+    const email = req.user?.email || `${uid}@firebase.local`;
+    const displayName = typeof req.user?.name === "string" ? req.user.name : undefined;
+    await getOrCreateUser(uid, email, displayName);
+    const entry = await createWorkoutEntryForFirebaseUid(uid, email, {
+      exerciseId,
+      exerciseName,
+      setsCompleted,
+      totalWeightKg,
+      durationSeconds,
+      date: rawDate,
+      notes,
+    });
+    return res.status(201).json({ entry });
+  } catch (err) {
+    console.error("Failed to create SQL workout entry:", err);
+    return res.status(500).json({ error: "Database query failed. Please try again later." });
   }
 });
 

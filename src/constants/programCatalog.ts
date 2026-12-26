@@ -1,3 +1,5 @@
+import type { AiChallengeConfig, ChallengeMode } from "../types/aiChallenge";
+
 export type ProgramEnvironment = "home" | "gym" | "both";
 export type FreeWorkoutTrackKey = "men_home" | "men_gym" | "women_home" | "women_gym";
 
@@ -23,6 +25,8 @@ export interface ProgramCatalogEntry {
   catalogGroup?: "challenge" | "academy";
   customWorkouts?: any[];
   aiRulesEnabled?: boolean;
+  challengeMode?: ChallengeMode;
+  aiConfig?: AiChallengeConfig;
   updatedAt?: string;
 }
 

@@ -233,3 +233,34 @@ export function bodyNeeds(input: BodyNeedsInput): BodyNeedsResult {
     summaryContext,
   };
 }
+
+const DAILY_CHECKIN_PREFIX = "afh_daily_checkin_v1_";
+
+export function loadDailyCheckIn(userId?: string): DailyCheckInSnapshot | null {
+  if (typeof window === "undefined") return null;
+  const safeId = String(userId || "guest").replace(/[^a-zA-Z0-9_-]+/g, "_");
+  try {
+    const raw = window.localStorage.getItem(`${DAILY_CHECKIN_PREFIX}${safeId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DailyCheckInSnapshot;
+    return parsed && typeof parsed === "object" && typeof parsed.date === "string"
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocalDailyCheckIn(
+  userId: string | undefined,
+  snapshot: DailyCheckInSnapshot
+): void {
+  if (typeof window === "undefined") return;
+  const safeId = String(userId || "guest").replace(/[^a-zA-Z0-9_-]+/g, "_");
+  try {
+    window.localStorage.setItem(`${DAILY_CHECKIN_PREFIX}${safeId}`, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+

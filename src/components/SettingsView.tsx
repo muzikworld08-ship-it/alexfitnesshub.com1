@@ -736,7 +736,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         </div>
       </section>
 
-      {/* Section 1C: Workout Logger & Feedback (Preview) — OFF by default */}
+      {/* Section 1C: Workout Logger & Feedback — ON by default */}
       <section
         aria-labelledby="settings-logger-preview-heading"
         className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-sm"
@@ -751,10 +751,10 @@ export default function SettingsView({ setView }: SettingsViewProps) {
                 id="settings-logger-preview-heading"
                 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--fg)]"
               >
-                Workout logger &amp; feedback (preview)
+                Workout logger &amp; feedback
               </h2>
               <p className="text-xs text-[var(--fg-muted)] mt-0.5 max-w-xl">
-                Track per-set weight, reps or duration with checkboxes, automatic rest timer, personal record alerts, and post-workout feedback with a shareable summary card. You can also preview with <code className="font-mono text-[11px]">?logger=new</code>.
+                Track warm-up and working sets with pre-filled weight &amp; reps, live workout time, lifted volume, rest countdown, PR alerts, and quick access to Nutrition after each exercise.
               </p>
             </div>
           </div>
@@ -763,7 +763,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
             type="button"
             role="switch"
             aria-checked={workoutLoggerEnabled}
-            aria-label="Workout logger & feedback (preview)"
+            aria-label="Workout logger & feedback"
             onClick={() => setWorkoutLoggerPreviewEnabled(!workoutLoggerEnabled)}
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
               workoutLoggerEnabled

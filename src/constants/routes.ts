@@ -53,7 +53,8 @@ export type AppView =
   | "strength"
   | "profile"
   | "free-workout"
-  | "install";
+  | "install"
+  | "gmail";
 
 /**
  * 1:1 Canonical View -> Path mapping
@@ -109,7 +110,8 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   cardio: "/cardio",
   strength: "/strength",
   profile: "/profile",
-  install: "/install"
+  install: "/install",
+  gmail: "/gmail"
 };
 
 /**
@@ -230,7 +232,8 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/strength-rankings": "strength",
   "/profile": "profile",
   "/account": "profile",
-  "/install": "install"
+  "/install": "install",
+  "/gmail": "gmail"
 };
 
 /**

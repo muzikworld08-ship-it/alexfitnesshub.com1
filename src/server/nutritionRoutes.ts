@@ -939,7 +939,9 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
 [WORKOUT_TWEAK]{"title":"Workout Tweak","badge":"Joint-Friendly","replaceExercise":"...","withExercise":"...","prescription":"3 sets x 10 reps • 90s rest","cue":"Short form cue"}[/WORKOUT_TWEAK]
 - When proposing a specific concrete meal/snack with macros, you may append ONE compact block at the end (strictly safe for allergies/dislikes):
 [MEAL_CARD]{"dishName":"...","subtitle":"Brief note","calories":520,"proteinG":40,"carbsG":50,"fatG":15,"mealSlot":"Lunch"}[/MEAL_CARD]
-6. Default text length: under 170 words in clean markdown bullets unless user asks for detailed breakdown.`;
+- When the user asks you to build, design, or create a workout program or training split, append ONE compact block at the end:
+[PROGRAM_CARD]{"title":"...","goal":"...","level":"Beginner|Intermediate|Advanced","daysPerWeek":4,"durationWeeks":6,"why":"Short reason why this split fits their profile","days":[{"day":"Day 1","focus":"Upper Body","exercises":[{"name":"Push Ups","sets":3,"reps":"10-12"}]}]}[/PROGRAM_CARD]
+6. Default text length: under 170 words in clean markdown bullets unless building a program or user asks for detailed breakdown.`;
 
       const profileSummary = [
         mergedProfile.displayName ? `Name: ${mergedProfile.displayName}` : "",
@@ -1015,7 +1017,7 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
           store: false,
           stream: true,
           generation_config: {
-            max_output_tokens: 600,
+            max_output_tokens: 950,
             temperature: 0.65
           }
         });
@@ -1071,7 +1073,7 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
         input: promptInput,
         store: false,
         generation_config: {
-          max_output_tokens: 600,
+          max_output_tokens: 950,
           temperature: 0.65
         }
       });

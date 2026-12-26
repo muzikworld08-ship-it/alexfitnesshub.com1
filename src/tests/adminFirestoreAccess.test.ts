@@ -9,7 +9,7 @@ function readFile(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
 
-test("firestore.rules hardens isAdmin(), puts default-deny first, and removes wildcard admin override", () => {
+test("firestore.rules hardens isAdmin(), puts default-deny first, and grants full verified admin access", () => {
   const rules = readFile("firestore.rules");
 
   // Must not contain the broken placeholder `function isAdmin() { return isSignedIn(); }`
@@ -25,11 +25,11 @@ test("firestore.rules hardens isAdmin(), puts default-deny first, and removes wi
   assert.ok(defaultDenyIdx > 0, "Global default-deny rule must exist");
   assert.ok(firstCollectionMatchIdx > defaultDenyIdx, "Global default-deny must precede collection rules");
 
-  // Must NOT contain wildcard allow read, write: if isAdmin()
+  // Verified admins have full read/write access across all collections (never open to non-admins)
   assert.equal(
     /match\s+\/\{document=\*\*\}\s*\{\s*allow\s+read,\s*write:\s*if\s+isAdmin\(\)\s*;\s*\}/.test(rules),
-    false,
-    "Wildcard admin override must not exist"
+    true,
+    "Verified isAdmin() catch-all rule must exist for full admin Firestore access"
   );
 
   // Must verify email_verified == true inside hasVerifiedEmail() and isVerifiedAdminEmail()

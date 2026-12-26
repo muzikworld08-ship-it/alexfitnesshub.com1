@@ -339,6 +339,12 @@ export default function TrainingHubView({
                   <span>Active</span>
                 </span>
               )}
+              {entry.challengeMode === "ai_personalized" && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E10600]/10 border border-[#E10600]/30 text-[#E10600]">
+                  <Sparkles className="w-3 h-3" />
+                  <span>AI Personalized</span>
+                </span>
+              )}
             </div>
 
             <h3 className="text-base font-black uppercase tracking-tight text-[var(--fg)] leading-snug">

@@ -7,6 +7,7 @@ import {
   type ProgramCatalogEntry,
   type ProgramEnvironment,
 } from "../constants/programCatalog";
+import { normalizeAiChallengeConfig, normalizeChallengeMode } from "../types/aiChallenge";
 
 function parseEnvironment(raw: unknown): ProgramEnvironment | undefined {
   if (raw === "home" || raw === "gym" || raw === "both") return raw;
@@ -208,6 +209,14 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
           aiRulesEnabled: typeof data.aiRulesEnabled === "boolean" ? data.aiRulesEnabled : Boolean(existing.aiRulesEnabled),
+          challengeMode:
+            data.challengeMode === "ai_personalized" || data.challengeMode === "manual"
+              ? normalizeChallengeMode(data.challengeMode)
+              : existing.challengeMode,
+          aiConfig:
+            data.aiConfig && typeof data.aiConfig === "object"
+              ? normalizeAiChallengeConfig(data.aiConfig)
+              : existing.aiConfig,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
@@ -240,6 +249,11 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
           aiRulesEnabled: Boolean(data.aiRulesEnabled),
+          challengeMode: normalizeChallengeMode(data.challengeMode),
+          aiConfig:
+            data.aiConfig && typeof data.aiConfig === "object"
+              ? normalizeAiChallengeConfig(data.aiConfig)
+              : undefined,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
@@ -302,6 +316,14 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
           aiRulesEnabled: typeof data.aiRulesEnabled === "boolean" ? data.aiRulesEnabled : Boolean(existing.aiRulesEnabled),
+          challengeMode:
+            data.challengeMode === "ai_personalized" || data.challengeMode === "manual"
+              ? normalizeChallengeMode(data.challengeMode)
+              : existing.challengeMode,
+          aiConfig:
+            data.aiConfig && typeof data.aiConfig === "object"
+              ? normalizeAiChallengeConfig(data.aiConfig)
+              : existing.aiConfig,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
@@ -334,6 +356,11 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
           aiRulesEnabled: Boolean(data.aiRulesEnabled),
+          challengeMode: normalizeChallengeMode(data.challengeMode),
+          aiConfig:
+            data.aiConfig && typeof data.aiConfig === "object"
+              ? normalizeAiChallengeConfig(data.aiConfig)
+              : undefined,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
           thumbnailUrl:
             typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()

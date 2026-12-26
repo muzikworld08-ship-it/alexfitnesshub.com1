@@ -50,7 +50,13 @@ export default defineConfig({
   server: {
     port: 3000,
     host: "0.0.0.0",
-    allowedHosts: true
+    allowedHosts: true,
+    watch: {
+      ignored: [
+        "**/src/data/program_schedule_overrides.json",
+        "**/src/data/*.json.tmp"
+      ]
+    }
   },
   build: {
     outDir: "dist",
@@ -61,7 +67,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
-          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-is)[\\/]/.test(id)) {
             return "vendor-react";
           }
           if (/[\\/]node_modules[\\/](firebase|@firebase)[\\/]/.test(id)) {
@@ -69,9 +75,6 @@ export default defineConfig({
           }
           if (/[\\/]node_modules[\\/](motion|framer-motion)[\\/]/.test(id)) {
             return "vendor-motion";
-          }
-          if (/[\\/]node_modules[\\/](recharts|d3-|victory-)/.test(id)) {
-            return "vendor-charts";
           }
           if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) {
             return "vendor-icons";

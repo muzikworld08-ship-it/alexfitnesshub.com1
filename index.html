@@ -44,8 +44,7 @@
             lower.includes("free daily write units") ||
             lower.includes("free tier database") ||
             lower.includes("rpc 'write' stream") ||
-            lower.includes("code: 8 message: 8") ||
-            lower.includes("code: 8") ||
+            lower.includes("code: 8 message: 8 resource_exhausted") ||
             lower.includes("disconnecting idle stream") ||
             lower.includes("timed out waiting for new targets") ||
             lower.includes("rpc 'listen' stream") ||
@@ -124,8 +123,8 @@
     <link rel="preconnect" href="https://js.paystack.co" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Roboto+Condensed:wght@300;400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Roboto+Condensed:wght@300;400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" /></noscript>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap" /></noscript>
     <title>AlexFitnessHub | Premium Fitness Training Platform</title>
     <meta name="description" content="A modern, premium, and fully functional fitness platform with custom workout libraries, AI coaching, secure payments, and progress tracking." />
     <meta name="keywords" content="fitness, workout planner, AI coaching, ALEXFITNESSHUB, muscle gain, fat loss, weight tracking, sports science" />
@@ -211,53 +210,81 @@
         } catch (e) {}
       })();
 
-      // Service Worker Handling: register unified /service-worker.js on Web & PWA only (skip inside Capacitor native wrapper)
+      // Service Worker Handling: register unified /service-worker.js only in production builds (never trap Vite dev mode)
       var isNativeContainer = Boolean(
         window.Capacitor &&
           typeof window.Capacitor.isNativePlatform === "function" &&
           window.Capacitor.isNativePlatform()
       );
+      var isDevBuild =
+        window.__APP_BUILD_ID__ === "__BUILD_ID__" ||
+        window.__APP_BUILD_ID__ === "dev-local" ||
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
       if ("serviceWorker" in navigator && !isNativeContainer) {
-        // Let newly activated service workers take over cleanly on next navigation without forcing a mid-boot reload
-        navigator.serviceWorker.addEventListener("controllerchange", function() {});
-
-        window.addEventListener("load", function() {
-          var registerSW = function() {
-            navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).then(function(registration) {
-              var lastUpdateCheck = Date.now();
-
-              registration.onupdatefound = function() {
-                var installingWorker = registration.installing;
-                if (installingWorker) {
-                  installingWorker.onstatechange = function() {
-                    if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
-                      window.__AFH_WAITING_SW__ = installingWorker;
-                      window.dispatchEvent(
-                        new CustomEvent("afh:sw-update-available", { detail: { worker: installingWorker } })
-                      );
-                    }
-                  };
+        if (isDevBuild) {
+          var hadController = Boolean(navigator.serviceWorker.controller);
+          Promise.all([
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+              return Promise.all(regs.map(function(reg) { return reg.unregister().catch(function() {}); }));
+            }).catch(function() {}),
+            "caches" in window
+              ? caches.keys().then(function(keys) {
+                  return Promise.all(keys.map(function(k) { return caches.delete(k).catch(function() {}); }));
+                }).catch(function() {})
+              : Promise.resolve()
+          ]).then(function() {
+            if (hadController) {
+              try {
+                if (!sessionStorage.getItem("afh_dev_sw_reset_done")) {
+                  sessionStorage.setItem("afh_dev_sw_reset_done", "1");
+                  window.location.reload();
                 }
-              };
+              } catch (_) {}
+            }
+          });
+        } else {
+          // Let newly activated service workers take over cleanly on next navigation without forcing a mid-boot reload
+          navigator.serviceWorker.addEventListener("controllerchange", function() {});
 
-              // Throttled check (max once every 5 minutes) when returning to tab
-              document.addEventListener("visibilitychange", function() {
-                if (document.visibilityState === "visible" && Date.now() - lastUpdateCheck > 300000) {
-                  lastUpdateCheck = Date.now();
-                  registration.update().catch(function() {});
-                }
+          window.addEventListener("load", function() {
+            var registerSW = function() {
+              navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).then(function(registration) {
+                var lastUpdateCheck = Date.now();
+
+                registration.onupdatefound = function() {
+                  var installingWorker = registration.installing;
+                  if (installingWorker) {
+                    installingWorker.onstatechange = function() {
+                      if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+                        window.__AFH_WAITING_SW__ = installingWorker;
+                        window.dispatchEvent(
+                          new CustomEvent("afh:sw-update-available", { detail: { worker: installingWorker } })
+                        );
+                      }
+                    };
+                  }
+                };
+
+                // Throttled check (max once every 5 minutes) when returning to tab
+                document.addEventListener("visibilitychange", function() {
+                  if (document.visibilityState === "visible" && Date.now() - lastUpdateCheck > 300000) {
+                    lastUpdateCheck = Date.now();
+                    registration.update().catch(function() {});
+                  }
+                });
+              }).catch(function(err) {
+                console.warn("[AFH SW] Registration notice:", err);
               });
-            }).catch(function(err) {
-              console.warn("[AFH SW] Registration notice:", err);
-            });
-          };
+            };
 
-          if ("requestIdleCallback" in window) {
-            window.requestIdleCallback(registerSW, { timeout: 4000 });
-          } else {
-            setTimeout(registerSW, 2000);
-          }
-        });
+            if ("requestIdleCallback" in window) {
+              window.requestIdleCallback(registerSW, { timeout: 4000 });
+            } else {
+              setTimeout(registerSW, 2000);
+            }
+          });
+        }
       }
 
       // Recover gracefully from stale Vite dynamic chunk load errors after new deployments
@@ -316,7 +343,7 @@
         pointer-events: none !important;
       }
       @keyframes afhBootSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-      @keyframes afhBootPulse { 0%, 100% { opacity: 0.92; transform: scale(0.97); } 50% { opacity: 1; transform: scale(1); } }
+      @keyframes afhBootPulse { 0%, 100% { opacity: 0.94; transform: scale(0.98); } 50% { opacity: 1; transform: scale(1.02); } }
       @media (prefers-reduced-motion: reduce) {
         .afh-boot-anim { animation: none !important; }
       }
@@ -325,30 +352,37 @@
   </head>
   <body style="overflow-x:clip;">
     <div id="root">
-      <div id="afh-boot-shell" role="status" aria-busy="true" aria-label="Loading AlexFitnessHub" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050505;background-image:radial-gradient(circle at center, rgba(229,57,53,0.14) 0%, #050505 58%);color:#ffffff;font-family:'Roboto Condensed',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center;">
-        <div style="position:relative;width:108px;height:108px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
-          <svg class="afh-boot-anim" viewBox="0 0 120 120" width="108" height="108" style="position:absolute;inset:0;animation:afhBootSpin 2.4s linear infinite;" aria-hidden="true">
-            <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(229,57,53,0.22)" stroke-width="3" />
-            <circle cx="60" cy="60" r="54" fill="none" stroke="#E53935" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="110 240" />
+      <div id="afh-boot-shell" role="status" aria-busy="true" aria-label="Loading AlexFitnessHub" style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050505;background-image:radial-gradient(circle at center, rgba(229,57,53,0.18) 0%, #050505 58%);color:#ffffff;font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center;">
+        <div style="position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
+          <svg class="afh-boot-anim" viewBox="0 0 120 120" width="96" height="96" style="position:absolute;inset:0;animation:afhBootSpin 0.85s linear infinite;" aria-hidden="true">
+            <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(229,57,53,0.22)" stroke-width="3.5" />
+            <circle cx="60" cy="60" r="54" fill="none" stroke="#E53935" stroke-width="4" stroke-linecap="round" stroke-dasharray="105 245" />
           </svg>
-          <div class="afh-boot-anim" style="width:72px;height:72px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:#0A0A0A;border:1px solid rgba(212,175,55,0.4);overflow:hidden;animation:afhBootPulse 2.4s ease-in-out infinite;">
-            <img
-              src="/images/logo-gold.png"
-              alt="ALEXFITNESSHUB"
-              style="width:72px;height:72px;object-fit:contain;display:block;"
-              onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';"
-            />
-            <svg viewBox="0 0 64 64" width="56" height="56" style="display:none;" aria-hidden="true">
-              <rect width="64" height="64" rx="14" fill="#0A0A0A" />
-              <path d="M14 48L26 16H33L45 48H38.5L35.8 40.5H23.2L20.5 48H14ZM25.2 35H33.8L29.5 22.8L25.2 35Z" fill="#D4AF37" />
-              <path d="M40 16H51V21.5H45.5V29.5H50.5V35H45.5V48H40V16Z" fill="#E53935" />
+          <div class="afh-boot-anim" style="width:66px;height:66px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:#0A0A0A;border:1.5px solid rgba(212,175,55,0.55);box-shadow:0 0 24px rgba(229,57,53,0.22);animation:afhBootPulse 0.9s ease-in-out infinite;">
+            <svg viewBox="0 0 64 64" width="48" height="48" role="img" aria-label="AF">
+              <path d="M9 48L21.5 16H29.5L42 48H35L32.2 40.5H18.8L16 48H9ZM20.8 35H30.2L25.5 22.8L20.8 35Z" fill="#D4AF37" />
+              <path d="M39 16H56V22H45.5V29.5H54V35.5H45.5V48H39V16Z" fill="#E53935" />
             </svg>
           </div>
         </div>
-        <div style="font-weight:900;font-size:17px;letter-spacing:0.06em;text-transform:uppercase;color:#ffffff;">ALEX<span style="color:#E53935;">FITNESSHUB</span></div>
-        <div style="font-size:12px;color:#A3A3A3;margin-top:6px;font-weight:600;letter-spacing:0.04em;">Loading your training workspace...</div>
+        <div style="font-family:'Montserrat','Inter',sans-serif;font-weight:800;font-size:16px;letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;">ALEX<span style="color:#E53935;">FITNESSHUB</span></div>
+        <div id="afh-boot-fallback" style="display:none;margin-top:18px;flex-direction:column;align-items:center;gap:10px;max-width:280px;">
+          <p style="margin:0;font-size:12px;line-height:1.45;color:#A3A3A3;">Taking longer than usual to open. Your saved data is safe.</p>
+          <button type="button" onclick="(function(){try{sessionStorage.clear();}catch(_){}var done=function(){window.location.reload();};var tasks=[];if('serviceWorker' in navigator){tasks.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister().catch(function(){});}));}).catch(function(){}));}if('caches' in window){tasks.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k).catch(function(){});}));}).catch(function(){}));}Promise.all(tasks).finally(done);setTimeout(done,1200);})()" style="min-height:42px;padding:0 20px;border:none;border-radius:999px;background:#E53935;color:#ffffff;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;cursor:pointer;">Reload App</button>
+        </div>
       </div>
     </div>
+    <script>
+      (function() {
+        setTimeout(function() {
+          var shell = document.getElementById("afh-boot-shell");
+          var fb = document.getElementById("afh-boot-fallback");
+          if (shell && fb) {
+            fb.style.display = "flex";
+          }
+        }, 25000);
+      })();
+    </script>
     <!-- Isolate unhandled third-party Tawk script errors without corrupting $_Tawk.i18next -->
     <script type="text/javascript">
       (function() {

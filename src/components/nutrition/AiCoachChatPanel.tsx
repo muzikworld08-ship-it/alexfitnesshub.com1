@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   Bot,
   Camera,
@@ -55,13 +56,15 @@ import {
   parseCoachStructuredWidgets,
   type AiCoachUserContextSnapshot,
   type CoachMealCardWidget,
+  type CoachProgramCardWidget,
 } from "../../utils/aiCoachContextBuilder";
+import { recordPlanChangeNotice } from "../../services/planChangeService";
 import { InlineToast, triggerRecordHaptic } from "../ui/InteractivePrimitives";
 
 export const COACH_SUGGESTED_PROMPTS = [
+  "Build me a 4-day program",
   "Plan my meals today",
   "Swap a food I dislike",
-  "Fix my sugar cravings",
   "Adjust my workout",
 ];
 
@@ -101,8 +104,12 @@ export interface AiCoachChatPanelProps {
   nutritionEntries?: NutritionEntry[];
   onLogMeal?: (meal: CoachMealCardWidget) => Promise<void> | void;
   onAddWater?: (amountMl?: number) => Promise<void> | void;
+  onSaveProgram?: (program: CoachProgramCardWidget) => Promise<void> | void;
   onOpenSettings?: () => void;
   onOpenWorkout?: (viewName?: string) => void;
+  fullScreen?: boolean;
+  onBack?: () => void;
+  onSwitchTab?: (tab: "chat" | "lifestyle" | "art") => void;
 }
 
 function renderInlineBold(text: string): React.ReactNode {
@@ -167,8 +174,12 @@ export default function AiCoachChatPanel({
   nutritionEntries = [],
   onLogMeal,
   onAddWater,
+  onSaveProgram,
   onOpenSettings,
   onOpenWorkout,
+  fullScreen = false,
+  onBack,
+  onSwitchTab,
 }: PropsWithDefaults) {
   const todayKey = getLocalDateKey();
   const [messages, setMessages] = useState<CoachChatMessageRecord[]>([]);
@@ -198,6 +209,7 @@ export default function AiCoachChatPanel({
   const [toast, setToast] = useState<string | null>(null);
   const [decisions, setDecisions] = useState<Record<string, "accepted" | "rejected">>({});
   const [appliedTweaks, setAppliedTweaks] = useState<Record<string, boolean>>({});
+  const [savedPrograms, setSavedPrograms] = useState<Record<string, boolean>>({});
   const [loggedMealCards, setLoggedMealCards] = useState<Record<string, boolean>>({});
   const [localAddedWaterMl, setLocalAddedWaterMl] = useState(0);
   const [localAddedFood, setLocalAddedFood] = useState({ kcal: 0, p: 0, c: 0, f: 0 });
@@ -310,7 +322,12 @@ export default function AiCoachChatPanel({
     );
   };
 
-  const handleApplyWorkoutTweak = (msgId: string, nextExercise: string) => {
+  const handleApplyWorkoutTweak = (
+    msgId: string,
+    nextExercise: string,
+    replaceExercise?: string,
+    cue?: string
+  ) => {
     setAppliedTweaks((prev) => {
       const next = { ...prev, [msgId]: true };
       try {
@@ -318,8 +335,39 @@ export default function AiCoachChatPanel({
       } catch {}
       return next;
     });
+    void recordPlanChangeNotice({
+      userId: uid,
+      title: "Workout Plan Adjusted",
+      whatChanged: replaceExercise
+        ? `Replaced ${replaceExercise} with ${nextExercise}.`
+        : `Swapped in ${nextExercise}.`,
+      why: cue || "Suggested by Coach Aura to better match your profile, recovery, or equipment.",
+      source: "exercise_swap",
+    });
     triggerRecordHaptic(15);
     showQuickToast(`Workout tweak saved: ${nextExercise}`);
+  };
+
+  const handleSaveProgramFromWidget = async (msgId: string, prog: CoachProgramCardWidget) => {
+    if (savedPrograms[msgId]) return;
+    try {
+      if (onSaveProgram) {
+        await onSaveProgram(prog);
+      } else {
+        await recordPlanChangeNotice({
+          userId: uid,
+          title: "New AI Coach Program Created",
+          whatChanged: `Saved "${prog.title}" (${prog.daysPerWeek} days/wk, ${prog.durationWeeks} weeks).`,
+          why: prog.why || `Built by Coach Aura for ${prog.goal}.`,
+          source: "coach_ai",
+        });
+      }
+      setSavedPrograms((prev) => ({ ...prev, [msgId]: true }));
+      triggerRecordHaptic(20);
+      showQuickToast(`Saved "${prog.title}" to My Programs`);
+    } catch {
+      showQuickToast("Could not save program right now.");
+    }
   };
 
   const handleLogMealFromWidget = async (msgId: string, meal: CoachMealCardWidget) => {
@@ -960,6 +1008,35 @@ export default function AiCoachChatPanel({
             );
           })}
         </div>
+        {onSwitchTab && (
+          <div className="pt-3 space-y-1">
+            <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+              More Hubs
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileLeftOpen(false);
+                onSwitchTab("lifestyle");
+              }}
+              className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--surface-2)] text-[var(--fg)] flex items-center gap-2.5 transition cursor-pointer"
+            >
+              <Flame className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
+              <span className="text-xs font-semibold truncate">Lifestyle Hub</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileLeftOpen(false);
+                onSwitchTab("art");
+              }}
+              className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--surface-2)] text-[var(--fg)] flex items-center gap-2.5 transition cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+              <span className="text-xs font-semibold truncate">AI Art &amp; Poster Lab</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* User Profile Mini-Card */}
@@ -1210,7 +1287,11 @@ export default function AiCoachChatPanel({
   return (
       <div
         data-testid="integrated-ai-coach"
-        className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl flex h-[74dvh] sm:h-[76vh] min-h-[460px] sm:min-h-[560px] max-h-[820px] text-left relative overflow-hidden shadow-sm"
+        className={
+          fullScreen
+            ? "bg-[var(--surface)] flex w-full h-[100dvh] text-left relative overflow-hidden pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+            : "bg-[var(--surface)] border border-[var(--line)] rounded-3xl flex h-[74dvh] sm:h-[76vh] min-h-[460px] sm:min-h-[560px] max-h-[820px] text-left relative overflow-hidden shadow-sm"
+        }
       >
       {/* Hidden photo picker for Meal Scan */}
       <input
@@ -1246,12 +1327,22 @@ export default function AiCoachChatPanel({
       <main className="flex-1 flex flex-col min-w-0 bg-[var(--bg)] relative">
         {/* Top Bar */}
         <header className="h-14 sm:h-15 bg-[var(--surface)] border-b border-[var(--line)] px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                aria-label="Back"
+                className="p-2 -ml-1 rounded-lg text-[var(--fg)] hover:bg-[var(--surface-2)] cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setMobileLeftOpen(true)}
               aria-label="Open coach threads sidebar"
-              className="lg:hidden p-2 -ml-1 rounded-lg text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-2)] cursor-pointer"
+              className="lg:hidden p-2 rounded-lg text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-2)] cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -1557,7 +1648,7 @@ export default function AiCoachChatPanel({
                 const showActions = selectedMsgId === msg.id;
                 const isLatestAssistant = !isUser && idx === displayedMessages.length - 1 && !sending;
                 const parsed = isUser
-                  ? { cleanText: msg.message, workoutTweak: null, mealCard: null }
+                  ? { cleanText: msg.message, workoutTweak: null, mealCard: null, programCard: null }
                   : parseCoachStructuredWidgets(msg.message);
 
                 return (
@@ -1628,7 +1719,12 @@ export default function AiCoachChatPanel({
                               type="button"
                               disabled={Boolean(appliedTweaks[msg.id])}
                               onClick={() =>
-                                handleApplyWorkoutTweak(msg.id, parsed.workoutTweak!.withExercise)
+                                handleApplyWorkoutTweak(
+                                  msg.id,
+                                  parsed.workoutTweak!.withExercise,
+                                  parsed.workoutTweak!.replaceExercise,
+                                  parsed.workoutTweak!.cue
+                                )
                               }
                               className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
                                 appliedTweaks[msg.id]
@@ -1754,6 +1850,83 @@ export default function AiCoachChatPanel({
                                 <>
                                   <PlusCircle className="w-3.5 h-3.5" />
                                   <span>+ Log Meal</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Embedded Interactive Widget 3: AI-Built Workout Program Card */}
+                      {parsed.programCard && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          data-testid="coach-program-card"
+                          className="mt-3 rounded-xl border border-[#E10600]/30 bg-[#E10600]/6 p-3.5 space-y-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#E10600] block">
+                                AI-Built Program · {parsed.programCard.daysPerWeek} days/wk · {parsed.programCard.durationWeeks} wks
+                              </span>
+                              <h4 className="font-heading text-sm font-bold text-[var(--fg)] leading-snug">
+                                {parsed.programCard.title}
+                              </h4>
+                              <p className="text-[11px] text-[var(--fg-muted)]">
+                                {parsed.programCard.goal} · {parsed.programCard.level}
+                              </p>
+                            </div>
+                          </div>
+
+                          {parsed.programCard.why && (
+                            <p className="text-[11px] text-[var(--fg-muted)] bg-[var(--surface)] border border-[var(--line)] rounded-lg px-2.5 py-1.5">
+                              <strong className="text-[var(--fg)]">Why this plan: </strong>
+                              {parsed.programCard.why}
+                            </p>
+                          )}
+
+                          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
+                            {parsed.programCard.days.map((day, dIdx) => (
+                              <div
+                                key={`${day.day}_${dIdx}`}
+                                className="rounded-lg bg-[var(--surface)] border border-[var(--line)] px-2.5 py-2"
+                              >
+                                <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--fg)]">
+                                  <span>{day.day}</span>
+                                  <span className="text-[var(--fg-muted)] font-semibold truncate">{day.focus}</span>
+                                </div>
+                                <div className="mt-1 space-y-0.5">
+                                  {day.exercises.map((ex, eIdx) => (
+                                    <div key={eIdx} className="flex items-center justify-between gap-2 text-[11px] text-[var(--fg-muted)]">
+                                      <span className="truncate text-[var(--fg)]">{ex.name}</span>
+                                      <span className="tabular-nums shrink-0 font-semibold">{ex.sets} × {ex.reps}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              disabled={Boolean(savedPrograms[msg.id])}
+                              onClick={() => void handleSaveProgramFromWidget(msg.id, parsed.programCard!)}
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                                savedPrograms[msg.id]
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 cursor-default"
+                                  : "bg-[#E10600] hover:bg-[#B80500] text-white"
+                              }`}
+                            >
+                              {savedPrograms[msg.id] ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Saved to My Programs</span>
+                                </>
+                              ) : (
+                                <>
+                                  <PlusCircle className="w-3.5 h-3.5" />
+                                  <span>Save to My Programs</span>
                                 </>
                               )}
                             </button>

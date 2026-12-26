@@ -4,11 +4,12 @@ const STORAGE_KEY = "afh_workout_logger_preview";
 export const LOGGER_MODE_CHANGE_EVENT = "afh:workout-logger-mode-change";
 
 /**
- * Checks whether the Workout Logger & Post-Workout Feedback preview is enabled.
- * Priority: `?logger=new` / `?logger=old` URL query parameter, then localStorage flag (OFF by default).
+ * Checks whether the Workout Logger & Post-Workout Feedback flow is enabled.
+ * Enabled by default so every athlete can log sets, weights, rest countdowns, and jump to nutrition.
+ * Priority: `?logger=new` / `?logger=old` URL query parameter, then explicit session/local preference.
  */
 export function isWorkoutLoggerPreviewEnabled(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return true;
   try {
     const params = new URLSearchParams(window.location.search);
     const param = params.get("logger");
@@ -20,29 +21,27 @@ export function isWorkoutLoggerPreviewEnabled(): boolean {
     }
     if (param === "old" || param === "classic") {
       try {
-        window.sessionStorage.removeItem(STORAGE_KEY);
+        window.sessionStorage.setItem(STORAGE_KEY, "0");
       } catch {}
       return false;
     }
-    if (window.sessionStorage.getItem(STORAGE_KEY) === "1") {
-      return true;
-    }
-    return window.localStorage.getItem(STORAGE_KEY) === "1";
+    const sess = window.sessionStorage.getItem(STORAGE_KEY);
+    if (sess === "0") return false;
+    if (sess === "1") return true;
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === "0") return false;
+    return true;
   } catch {
-    return false;
+    return true;
   }
 }
 
 export function setWorkoutLoggerPreviewEnabled(enabled: boolean): void {
   if (typeof window === "undefined") return;
   try {
-    if (enabled) {
-      window.localStorage.setItem(STORAGE_KEY, "1");
-      window.sessionStorage.setItem(STORAGE_KEY, "1");
-    } else {
-      window.localStorage.removeItem(STORAGE_KEY);
-      window.sessionStorage.removeItem(STORAGE_KEY);
-    }
+    const value = enabled ? "1" : "0";
+    window.localStorage.setItem(STORAGE_KEY, value);
+    window.sessionStorage.setItem(STORAGE_KEY, value);
   } catch {
     // Ignore storage access errors in private/restricted browsers
   }

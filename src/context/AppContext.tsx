@@ -1374,7 +1374,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    void fetchCustomDatabaseOverrides();
+    let cancelled = false;
+    let idleId: number | null = null;
+    const timerId = window.setTimeout(() => {
+      if (cancelled) return;
+      const run = () => {
+        if (!cancelled) void fetchCustomDatabaseOverrides();
+      };
+      if (typeof (window as any).requestIdleCallback === "function") {
+        idleId = (window as any).requestIdleCallback(run, { timeout: 1500 });
+      } else {
+        run();
+      }
+    }, 600);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      if (idleId !== null && typeof (window as any).cancelIdleCallback === "function") {
+        (window as any).cancelIdleCallback(idleId);
+      }
+    };
   }, [isMockFirebase]);
 
   // Real-time listener for Firestore custom exercise overrides & challenges
@@ -2244,8 +2264,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem("fit_explicitly_logged_out");
         
         // SPEED UP: Load strictly THIS user's local cache (never bleed across accounts)
-        setProfileLoaded(false);
         const localCachedUser = localStorage.getItem(`fit_user_${firebaseUser.uid}`);
+        let hydratedFromCache = false;
         if (localCachedUser) {
           try {
             let cachedProfile = JSON.parse(localCachedUser);
@@ -2267,10 +2287,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               setLoading(false); // Disable spinner since we have the cached user
               if (cachedProfile.onboardingCompleted === true) {
                 setProfileLoaded(true);
+                hydratedFromCache = true;
               }
               loadUserDataOnce(firebaseUser.uid);
             }
           } catch (e) {}
+        }
+        if (!hydratedFromCache) {
+          setProfileLoaded(false);
         }
 
         // Attach Real-Time Firestore Snapshot Listener: Webhook updates to users/{uid} flip UI immediately
@@ -2524,6 +2548,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setAuthDatabaseError(`Could not verify your account status due to a database connection error. Please refresh and try again. [Details: ${dbErrorMessage}]`);
             setUser(null);
             setLoading(false);
+            setProfileLoaded(true);
             return;
           }
 
@@ -2540,6 +2565,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setIsBlockedUser(true);
             setUser(null);
             setLoading(false);
+            setProfileLoaded(true);
             if (auth) signOut(auth);
             return;
           }
@@ -3713,6 +3739,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
     const provider = new GoogleAuthProvider();
+    provider.addScope('https://mail.google.com/');
+    provider.addScope('https://www.googleapis.com/auth/gmail.readonly');
+    provider.addScope('https://www.googleapis.com/auth/gmail.send');
+    provider.addScope('https://www.googleapis.com/auth/gmail.compose');
+    provider.addScope('https://www.googleapis.com/auth/gmail.modify');
+    provider.addScope('https://www.googleapis.com/auth/gmail.labels');
+    provider.addScope('https://www.googleapis.com/auth/gmail.metadata');
     provider.setCustomParameters({
       prompt: 'select_account'
     });
@@ -3729,6 +3762,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const result = await signInWithPopup(auth, provider);
       if (result && result.user) {
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        if (credential?.accessToken) {
+          (window as any).__googleAccessToken = credential.accessToken;
+        }
         let isNewSignUp = false;
         try {
           const userDocRef = doc(db, "users", result.user.uid);

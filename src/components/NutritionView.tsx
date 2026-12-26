@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Apple,
   BarChart3,
+  Bookmark,
   BookOpen,
   Calendar,
   Camera,
@@ -89,6 +90,13 @@ import {
   type MealSlot,
   type NutritionEntry
 } from "../services/nutritionService";
+import {
+  deleteSavedDish,
+  fetchSavedDishesRemote,
+  loadLocalSavedDishes,
+  saveDishRecord,
+  type SavedDishRecord,
+} from "../services/savedDishesService";
 import { buildAiCoachUserContext } from "../utils/aiCoachContextBuilder";
 
 interface SeedMeal {
@@ -368,6 +376,20 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     confidence?: number;
   } | null>(null);
   const [isSavingEntry, setIsSavingEntry] = useState(false);
+  const [savedDishes, setSavedDishes] = useState<SavedDishRecord[]>(() =>
+    loadLocalSavedDishes(uid)
+  );
+
+  useEffect(() => {
+    let active = true;
+    setSavedDishes(loadLocalSavedDishes(uid));
+    void fetchSavedDishesRemote(uid).then((list) => {
+      if (active) setSavedDishes(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [uid]);
 
   // Exercise & Weight & Targets form state
   const [exerciseNameInput, setExerciseNameInput] = useState("");
@@ -1093,6 +1115,65 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     setDiaryEntries((prev) => prev.filter((item) => item.id !== entryId));
     if (editingEntry?.id === entryId) setEditingEntry(null);
     showToast("Entry removed");
+  };
+
+  const handleAddMealAgain = async (entry: NutritionEntry) => {
+    const targetSlot = (entry.mealSlot as MealSlot) || "Lunch";
+    const saved = await saveNutritionEntry(uid, {
+      type: "food",
+      date: todayKey,
+      mealSlot: targetSlot,
+      mealName: entry.mealName || `${targetSlot} Meal`,
+      ingredients: entry.ingredients,
+      calories: Math.max(0, Math.round(Number(entry.calories) || 0)),
+      proteinG: Math.max(0, Math.round(Number(entry.proteinG) || 0)),
+      carbsG: Math.max(0, Math.round(Number(entry.carbsG) || 0)),
+      fatG: Math.max(0, Math.round(Number(entry.fatG) || 0)),
+      fiberG: Math.max(0, Math.round(Number(entry.fiberG) || 0)),
+      notes: entry.notes,
+    });
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    if (subTab === "diary") {
+      setDiaryEntries((prev) => [saved.entry, ...prev]);
+    }
+    showToast(`Added "${saved.entry.mealName}" again to today`);
+  };
+
+  const handleSaveDishFromEntry = async (entry: NutritionEntry) => {
+    const saved = await saveDishRecord(uid, {
+      name: entry.mealName || `${entry.mealSlot || "Saved"} Meal`,
+      mealSlot: (entry.mealSlot as MealSlot) || "Lunch",
+      calories: entry.calories || 0,
+      proteinG: entry.proteinG || 0,
+      carbsG: entry.carbsG || 0,
+      fatG: entry.fatG || 0,
+    });
+    setSavedDishes((prev) => [saved, ...prev.filter((d) => d.id !== saved.id)]);
+    showToast(`Saved "${saved.name}" to your dishes`);
+  };
+
+  const handleLogSavedDish = async (dish: SavedDishRecord) => {
+    const saved = await saveNutritionEntry(uid, {
+      type: "food",
+      date: selectedDate || todayKey,
+      mealSlot: dish.mealSlot || "Lunch",
+      mealName: dish.name,
+      calories: dish.calories,
+      proteinG: dish.proteinG,
+      carbsG: dish.carbsG,
+      fatG: dish.fatG,
+    });
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    if (subTab === "diary") {
+      setDiaryEntries((prev) => [saved.entry, ...prev]);
+    }
+    showToast(`Logged "${dish.name}"`);
+  };
+
+  const handleDeleteSavedDish = async (dishId: string) => {
+    await deleteSavedDish(uid, dishId);
+    setSavedDishes((prev) => prev.filter((d) => d.id !== dishId));
+    showToast("Saved dish removed");
   };
 
   // Charts weekly summary computation
@@ -2217,14 +2298,35 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                           </div>
                           <ChevronRight className="w-4 h-4 text-[var(--fg-muted)] shrink-0" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteEntry(item.id)}
-                          aria-label="Delete meal"
-                          className="p-2 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex flex-col items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleAddMealAgain(item)}
+                            aria-label="Add meal again"
+                            title="Add again today"
+                            className="p-1.5 rounded-lg text-[var(--fg-muted)] hover:text-emerald-500 hover:bg-emerald-500/10 cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveDishFromEntry(item)}
+                            aria-label="Save dish"
+                            title="Save dish"
+                            className="p-1.5 rounded-lg text-[var(--fg-muted)] hover:text-amber-500 hover:bg-amber-500/10 cursor-pointer"
+                          >
+                            <Bookmark className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteEntry(item.id)}
+                            aria-label="Delete meal"
+                            title="Delete meal"
+                            className="p-1.5 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2245,6 +2347,45 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   </button>
                 ))}
               </div>
+
+              {/* Saved Dishes Quick-Add Bar */}
+              {savedDishes.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                    <Bookmark className="w-3 h-3 text-amber-500" />
+                    <span>Saved Dishes</span>
+                  </div>
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {savedDishes.slice(0, 10).map((dish) => (
+                      <div
+                        key={dish.id}
+                        className="shrink-0 rounded-xl bg-[var(--surface)] dark:bg-[#141418] border border-[var(--line)] dark:border-white/10 px-2.5 py-2 flex items-center gap-2"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void handleLogSavedDish(dish)}
+                          className="text-left cursor-pointer"
+                        >
+                          <div className="text-xs font-bold text-[var(--fg)] dark:text-white whitespace-nowrap">
+                            {dish.name}
+                          </div>
+                          <div className="text-[10px] font-mono text-[var(--fg-muted)] tabular-nums">
+                            {dish.calories} kcal · + Add
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSavedDish(dish.id)}
+                          aria-label={`Remove saved dish ${dish.name}`}
+                          className="p-1 text-[var(--fg-muted)] hover:text-rose-500 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Green On Track! Status Banner (Reference Image 1 Style) */}
               {hasCompleteProfile && (() => {
@@ -2734,14 +2875,38 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                             )}
                           </div>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteEntry(entry.id)}
-                          aria-label="Delete entry"
-                          className="p-2 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {entry.type === "food" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void handleAddMealAgain(entry)}
+                                aria-label="Add meal again"
+                                title="Add again today"
+                                className="p-1.5 rounded-lg text-[var(--fg-muted)] hover:text-emerald-500 hover:bg-emerald-500/10 cursor-pointer"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleSaveDishFromEntry(entry)}
+                                aria-label="Save dish"
+                                title="Save dish"
+                                className="p-1.5 rounded-lg text-[var(--fg-muted)] hover:text-amber-500 hover:bg-amber-500/10 cursor-pointer"
+                              >
+                                <Bookmark className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteEntry(entry.id)}
+                            aria-label="Delete entry"
+                            className="p-1.5 rounded-lg text-[var(--fg-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

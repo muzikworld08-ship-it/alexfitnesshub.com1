@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Calendar, CheckCircle2, Flame, Moon } from "lucide-react";
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
-import type { DailyCheckInSnapshot } from "../../utils/bodyNeedsEngine";
+import { saveLocalDailyCheckIn, type DailyCheckInSnapshot } from "../../utils/bodyNeedsEngine";
 import { triggerRecordHaptic } from "../ui/InteractivePrimitives";
 
 interface DailyCheckInCardProps {
@@ -62,6 +62,7 @@ export default function DailyCheckInCard({
         { ...snapshot, userId, updatedAt: serverTimestamp() },
         { merge: true }
       );
+      saveLocalDailyCheckIn(userId, snapshot);
       setSaved(true);
       onSaved?.(snapshot);
       triggerRecordHaptic([14, 18, 14]);

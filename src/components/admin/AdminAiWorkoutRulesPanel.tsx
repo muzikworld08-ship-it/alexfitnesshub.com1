@@ -1,13 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Ban,
   CheckCircle2,
   ClipboardCheck,
+  Edit3,
+  Eye,
   FlaskConical,
   RefreshCw,
+  Save,
+  Search,
   ShieldAlert,
   Sparkles,
   Tag,
+  Users,
+  X,
   XCircle
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
@@ -17,10 +24,12 @@ import { INJURY_FILTER_RULES } from "../../utils/injuryFilter";
 import AdminJointPainReviewsCard from "./AdminJointPainReviewsCard";
 import {
   fetchAiPlanReviewQueue,
+  fetchAiWorkoutPlanDoc,
   fetchExerciseSafetyTags,
   saveAiWorkoutPlan,
   saveExerciseSafetyTag,
   updateAiPlanReviewStatus,
+  updateAiWorkoutPlanContent,
   type AiPlanReviewIndexDoc,
   type AiWorkoutPlanDoc,
   type ExerciseSafetyTagDoc,
@@ -46,7 +55,7 @@ export default function AdminAiWorkoutRulesPanel() {
   const { user, exercises, allSystemUsers } = useApp();
   const { programs } = useProgramCatalog(true);
 
-  const [subTab, setSubTab] = useState<"generator" | "queue" | "tags">("generator");
+  const [subTab, setSubTab] = useState<"generator" | "queue" | "participants" | "tags">("generator");
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Generator state
@@ -69,11 +78,19 @@ export default function AdminAiWorkoutRulesPanel() {
   const [queueFilter, setQueueFilter] = useState<"all" | "awaiting_review" | "draft" | "approved" | "rejected">("all");
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
 
+  // Plan preview & edit state
+  const [editingPlan, setEditingPlan] = useState<AiWorkoutPlanDoc | null>(null);
+  const [loadingPlanId, setLoadingPlanId] = useState<string | null>(null);
+  const [savingPlanEdit, setSavingPlanEdit] = useState(false);
+  const [editNote, setEditNote] = useState("");
+
   // Tag editor quick form
+  const [tagExerciseSearch, setTagExerciseSearch] = useState<string>("");
   const [tagExerciseId, setTagExerciseId] = useState<string>("");
   const [tagLocations, setTagLocations] = useState<string[]>(["home", "gym"]);
   const [tagLevels, setTagLevels] = useState<WorkoutLevelKey[]>(["beginner", "intermediate", "advanced"]);
   const [tagInjuryFlags, setTagInjuryFlags] = useState<string[]>([]);
+  const [tagAiEnabled, setTagAiEnabled] = useState<boolean>(true);
   const [savingTag, setSavingTag] = useState(false);
 
   const selectedProgram = useMemo(
@@ -271,11 +288,12 @@ export default function AdminAiWorkoutRulesPanel() {
         levels: tagLevels,
         injuryFlags: tagInjuryFlags,
         status,
+        aiEnabled: tagAiEnabled,
         updatedBy: user?.email || "admin",
       };
       await saveExerciseSafetyTag(payload);
       await loadTags();
-      setNotice({ type: "ok", text: `Saved safety tag for "${ex.name}" as ${status}.` });
+      setNotice({ type: "ok", text: `Saved safety tag for "${ex.name}" as ${status} (AI ${tagAiEnabled ? "enabled" : "disabled"}).` });
     } catch (err: any) {
       setNotice({ type: "err", text: err?.message || "Could not save exercise safety tag." });
     } finally {
@@ -295,6 +313,82 @@ export default function AdminAiWorkoutRulesPanel() {
       setNotice({ type: "ok", text: `"${tag.exerciseName}" tag marked ${status}.` });
     } catch (err: any) {
       setNotice({ type: "err", text: err?.message || "Failed updating tag status." });
+    }
+  };
+
+  const handleToggleExerciseAiEnabled = async (tag: ExerciseSafetyTagDoc) => {
+    setNotice(null);
+    const nextAiEnabled = tag.aiEnabled === false;
+    try {
+      await saveExerciseSafetyTag({
+        ...tag,
+        aiEnabled: nextAiEnabled,
+        updatedBy: user?.email || "admin",
+      });
+      await loadTags();
+      setNotice({
+        type: "ok",
+        text: `"${tag.exerciseName}" ${nextAiEnabled ? "enabled for" : "disabled from"} AI selection.`,
+      });
+    } catch (err: any) {
+      setNotice({ type: "err", text: err?.message || "Failed updating AI selection flag." });
+    }
+  };
+
+  const handleOpenPlanPreview = async (item: AiPlanReviewIndexDoc) => {
+    setNotice(null);
+    setLoadingPlanId(item.planId);
+    setEditNote("");
+    try {
+      const fullDoc = await fetchAiWorkoutPlanDoc(item.userId, item.planId);
+      if (!fullDoc) {
+        setNotice({ type: "err", text: "Could not load full plan details from Firestore." });
+        return;
+      }
+      setEditingPlan(fullDoc);
+    } catch (err: any) {
+      setNotice({ type: "err", text: err?.message || "Failed loading plan preview." });
+    } finally {
+      setLoadingPlanId(null);
+    }
+  };
+
+  const handleSavePlanEdit = async () => {
+    if (!editingPlan) return;
+    setSavingPlanEdit(true);
+    setNotice(null);
+    try {
+      const result = await updateAiWorkoutPlanContent({
+        userId: editingPlan.userId,
+        planId: editingPlan.planId,
+        title: editingPlan.title,
+        summary: editingPlan.summary,
+        days: editingPlan.days,
+        currentVersion: editingPlan.version,
+        existingHistory: editingPlan.versionHistory,
+        updatedBy: user?.email || "admin",
+        editNote: editNote.trim(),
+      });
+      setEditingPlan((prev) =>
+        prev
+          ? {
+              ...prev,
+              version: result.version,
+              versionHistory: result.versionHistory,
+              updatedAt: result.updatedAt,
+            }
+          : null
+      );
+      setEditNote("");
+      await loadQueue();
+      setNotice({
+        type: "ok",
+        text: `Saved edits to "${editingPlan.title}" (v${result.version}).`,
+      });
+    } catch (err: any) {
+      setNotice({ type: "err", text: err?.message || "Failed saving plan edits." });
+    } finally {
+      setSavingPlanEdit(false);
     }
   };
 
@@ -328,6 +422,16 @@ export default function AdminAiWorkoutRulesPanel() {
   const filteredQueue = queue.filter((q) => (queueFilter === "all" ? true : q.status === queueFilter));
   const awaitingCount = queue.filter((q) => q.status === "awaiting_review").length;
   const pendingTagsCount = tags.filter((t) => t.status === "pending").length;
+  const participantPlans = queue.filter((q) => !q.isTestCopy);
+  const failedPlansCount = participantPlans.filter((q) => q.generationStatus === "failed").length;
+  const searchableTagExercises = useMemo(() => {
+    const q = tagExerciseSearch.trim().toLowerCase();
+    const list = exercises || [];
+    if (!q) return list.slice(0, 120);
+    return list
+      .filter((ex) => `${ex.name} ${ex.id} ${ex.category || ""}`.toLowerCase().includes(q))
+      .slice(0, 120);
+  }, [exercises, tagExerciseSearch]);
 
   return (
     <div className="space-y-5">
@@ -370,6 +474,19 @@ export default function AdminAiWorkoutRulesPanel() {
           >
             <ClipboardCheck className="w-3.5 h-3.5" />
             <span>Approval Queue ({awaitingCount} awaiting)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSubTab("participants")}
+            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1.5 ${
+              subTab === "participants"
+                ? "bg-[#E10600] text-white border-[#E10600]"
+                : "bg-[#F7F7F7] dark:bg-[#18181D] text-[#171717] dark:text-neutral-200 border-[#E5E5E5] dark:border-neutral-700"
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>Participants ({participantPlans.length}{failedPlansCount > 0 ? ` · ${failedPlansCount} failed` : ""})</span>
           </button>
 
           <button
@@ -676,6 +793,15 @@ export default function AdminAiWorkoutRulesPanel() {
                       onChange={(e) => setReviewNotes((prev) => ({ ...prev, [item.planId]: e.target.value }))}
                       className="flex-1 min-h-[38px] px-3 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-700 text-xs text-[#171717] dark:text-white"
                     />
+                    <button
+                      type="button"
+                      disabled={loadingPlanId === item.planId}
+                      onClick={() => void handleOpenPlanPreview(item)}
+                      className="min-h-[38px] px-3 rounded-xl bg-[#171717] dark:bg-white text-white dark:text-[#171717] text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      {loadingPlanId === item.planId ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
+                      <span>Preview / Edit</span>
+                    </button>
                     {!item.isTestCopy && (
                       <button
                         type="button"
@@ -699,9 +825,239 @@ export default function AdminAiWorkoutRulesPanel() {
               ))}
             </div>
           )}
+
+          {/* Plan Preview & Edit Drawer */}
+          {editingPlan && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0D0D11] border-2 border-[#E10600]/40 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-1.5">
+                    <Edit3 className="w-4 h-4 text-[#E10600]" />
+                    <span>Preview &amp; Edit Plan (v{editingPlan.version || 1})</span>
+                  </h4>
+                  <p className="text-[11px] text-[#525252] dark:text-neutral-400">
+                    {editingPlan.userName || editingPlan.userEmail || editingPlan.userId} · {editingPlan.programId} · {editingPlan.location} · {editingPlan.level}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingPlan(null)}
+                  className="p-1.5 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] text-[#525252] dark:text-neutral-300 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={editingPlan.title}
+                  onChange={(e) => setEditingPlan((p) => (p ? { ...p, title: e.target.value } : null))}
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white"
+                  placeholder="Plan title"
+                />
+                <input
+                  type="text"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 text-xs text-[#171717] dark:text-white"
+                  placeholder="Version change note (optional)"
+                />
+                <textarea
+                  rows={2}
+                  value={editingPlan.summary}
+                  onChange={(e) => setEditingPlan((p) => (p ? { ...p, summary: e.target.value } : null))}
+                  className="md:col-span-2 w-full px-3 py-2 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 text-xs text-[#171717] dark:text-white"
+                  placeholder="Plan summary"
+                />
+              </div>
+
+              <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                {editingPlan.days.map((day, dIdx) => (
+                  <div key={`${day.dayNumber}-${dIdx}`} className="p-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-2">
+                    <div className="text-xs font-black text-[#171717] dark:text-white">
+                      Day {day.dayNumber}: {day.title} ({day.focus})
+                    </div>
+                    <div className="space-y-2">
+                      {day.drills.map((dr, rIdx) => (
+                        <div key={`${dr.exerciseId}-${rIdx}`} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white dark:bg-[#121216] p-2 rounded-lg border border-[#E5E5E5] dark:border-neutral-800 text-[11px]">
+                          <div className="sm:col-span-5">
+                            <div className="font-bold text-[#171717] dark:text-white">{dr.exerciseName}</div>
+                            <div className="font-mono text-[10px] text-[#737373] dark:text-neutral-400">{dr.exerciseId}</div>
+                          </div>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={dr.sets}
+                            onChange={(e) => {
+                              const sets = Math.max(1, Math.min(10, Number(e.target.value) || 1));
+                              setEditingPlan((p) => {
+                                if (!p) return null;
+                                const nextDays = p.days.map((dd, i) =>
+                                  i === dIdx
+                                    ? { ...dd, drills: dd.drills.map((xx, j) => (j === rIdx ? { ...xx, sets } : xx)) }
+                                    : dd
+                                );
+                                return { ...p, days: nextDays };
+                              });
+                            }}
+                            className="sm:col-span-2 min-h-[34px] px-2 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 font-semibold"
+                            aria-label="Sets"
+                          />
+                          <input
+                            type="text"
+                            value={dr.reps}
+                            onChange={(e) => {
+                              const reps = e.target.value;
+                              setEditingPlan((p) => {
+                                if (!p) return null;
+                                const nextDays = p.days.map((dd, i) =>
+                                  i === dIdx
+                                    ? { ...dd, drills: dd.drills.map((xx, j) => (j === rIdx ? { ...xx, reps } : xx)) }
+                                    : dd
+                                );
+                                return { ...p, days: nextDays };
+                              });
+                            }}
+                            className="sm:col-span-3 min-h-[34px] px-2 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700"
+                            aria-label="Reps"
+                          />
+                          <input
+                            type="number"
+                            min={15}
+                            max={300}
+                            value={dr.restSeconds}
+                            onChange={(e) => {
+                              const restSeconds = Math.max(15, Math.min(300, Number(e.target.value) || 60));
+                              setEditingPlan((p) => {
+                                if (!p) return null;
+                                const nextDays = p.days.map((dd, i) =>
+                                  i === dIdx
+                                    ? { ...dd, drills: dd.drills.map((xx, j) => (j === rIdx ? { ...xx, restSeconds } : xx)) }
+                                    : dd
+                                );
+                                return { ...p, days: nextDays };
+                              });
+                            }}
+                            className="sm:col-span-2 min-h-[34px] px-2 rounded-lg bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700"
+                            aria-label="Rest seconds"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {Array.isArray(editingPlan.versionHistory) && editingPlan.versionHistory.length > 0 && (
+                <div className="p-3 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 space-y-1">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-[#525252] dark:text-neutral-400">
+                    Version History
+                  </div>
+                  {editingPlan.versionHistory.slice(0, 5).map((vh, i) => (
+                    <div key={`${vh.version}-${i}`} className="text-[11px] text-[#525252] dark:text-neutral-300">
+                      <strong>v{vh.version}</strong> · {vh.summary} · {vh.updatedBy} · {new Date(vh.updatedAt).toLocaleString()}
+                      {vh.note ? ` — "${vh.note}"` : ""}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPlan(null)}
+                  className="min-h-[38px] px-3.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPlanEdit}
+                  onClick={() => void handleSavePlanEdit()}
+                  className="min-h-[38px] px-4 rounded-xl bg-[#E10600] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingPlanEdit ? "Saving..." : "Save New Version"}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="pt-2">
             <AdminJointPainReviewsCard />
           </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 3: PARTICIPANTS & GENERATION STATUS */}
+      {subTab === "participants" && (
+        <div className="p-5 sm:p-6 bg-white dark:bg-[#121216] rounded-3xl border border-[#E5E5E5] dark:border-neutral-800 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#E10600]" />
+                <span>Participating Members &amp; Generation Status</span>
+              </h4>
+              <p className="text-xs text-[#525252] dark:text-neutral-400 mt-0.5">
+                Track AI plan versions, approval status, and any generation failures.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadQueue()}
+              disabled={loadingQueue}
+              className="px-3 py-1.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingQueue ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          {participantPlans.length === 0 ? (
+            <p className="text-xs text-[#525252] dark:text-neutral-400">
+              No member AI programmes have been generated yet.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {participantPlans.map((item) => (
+                <div
+                  key={item.planId}
+                  className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-xs font-bold text-[#171717] dark:text-white truncate">
+                      {item.userName || item.userEmail || item.userId} — {item.title}
+                    </div>
+                    <div className="text-[11px] text-[#525252] dark:text-neutral-400">
+                      {item.programId} · {item.level} · v{item.version || 1} · Generation:{" "}
+                      <strong className={item.generationStatus === "failed" ? "text-[#E10600]" : "text-emerald-600 dark:text-emerald-400"}>
+                        {(item.generationStatus || "ready").toUpperCase()}
+                      </strong>{" "}
+                      · Review: <strong className="uppercase">{item.status.replace("_", " ")}</strong>
+                    </div>
+                    {item.generationError && (
+                      <div className="text-[11px] text-[#E10600] font-semibold">
+                        Failure report: {item.generationError}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubTab("queue");
+                      void handleOpenPlanPreview(item);
+                    }}
+                    className="min-h-[36px] px-3 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-[#E10600]" />
+                    <span>Inspect</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -712,18 +1068,38 @@ export default function AdminAiWorkoutRulesPanel() {
             <h4 className="text-xs font-black uppercase tracking-wider text-[#171717] dark:text-white">
               Add / Update Exercise Tag
             </h4>
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#737373] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={tagExerciseSearch}
+                onChange={(e) => setTagExerciseSearch(e.target.value)}
+                placeholder="Search full exercise library by name, category, or ID..."
+                className="w-full min-h-[40px] pl-9 pr-3 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-700 text-xs text-[#171717] dark:text-white"
+              />
+            </div>
             <select
               value={tagExerciseId}
               onChange={(e) => setTagExerciseId(e.target.value)}
               className="w-full min-h-[42px] px-3 rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-700 text-xs text-[#171717] dark:text-white"
             >
-              <option value="">Select exercise from library...</option>
-              {exercises.slice(0, 300).map((ex) => (
+              <option value="">Select exercise from library ({searchableTagExercises.length} matches)...</option>
+              {searchableTagExercises.map((ex) => (
                 <option key={ex.id} value={ex.id}>
                   {ex.name} [{ex.id}]
                 </option>
               ))}
             </select>
+
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-[#171717] dark:text-white cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={tagAiEnabled}
+                onChange={(e) => setTagAiEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#E10600]"
+              />
+              <span>Allow AI challenges to select this exercise</span>
+            </label>
 
             <div className="flex flex-wrap gap-3 text-xs">
               <div className="space-y-1">
@@ -828,7 +1204,19 @@ export default function AdminAiWorkoutRulesPanel() {
                         <div className="text-xs font-bold text-[#171717] dark:text-white">{t.exerciseName}</div>
                         <div className="text-[10px] font-mono text-[#525252] dark:text-neutral-400">{t.exerciseId} · {t.status.toUpperCase()}</div>
                       </div>
-                      <div className="flex gap-1">
+                      <div className="flex flex-wrap gap-1 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleExerciseAiEnabled(t)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer inline-flex items-center gap-1 ${
+                            t.aiEnabled === false
+                              ? "bg-amber-600 text-white"
+                              : "bg-[#171717] dark:bg-white text-white dark:text-[#171717]"
+                          }`}
+                        >
+                          <Ban className="w-2.5 h-2.5" />
+                          <span>{t.aiEnabled === false ? "AI Off" : "AI On"}</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => void handleQuickTagStatus(t, "approved")}
@@ -846,7 +1234,7 @@ export default function AdminAiWorkoutRulesPanel() {
                       </div>
                     </div>
                     <div className="text-[11px] text-[#525252] dark:text-neutral-300">
-                      Locations: {t.locations.join(", ") || "any"} · Levels: {t.levels.join(", ") || "any"} · Flags: {t.injuryFlags.join(", ") || "none"}
+                      AI: <strong>{t.aiEnabled === false ? "Disabled" : "Enabled"}</strong> · Locations: {t.locations.join(", ") || "any"} · Levels: {t.levels.join(", ") || "any"} · Flags: {t.injuryFlags.join(", ") || "none"}
                     </div>
                   </div>
                 ))}

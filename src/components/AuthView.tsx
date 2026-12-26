@@ -388,20 +388,17 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
         <div className="afh-glass-card rounded-3xl p-5 sm:p-6 bg-black/65 backdrop-blur-xl border border-white/15 shadow-2xl space-y-4">
           <div className="space-y-1.5 text-left">
             <h1
-              className="text-[clamp(2rem,7vw,2.6rem)] leading-[0.95] tracking-[0.07em] uppercase text-white"
-              style={{ fontFamily: "'Bebas Neue', 'Roboto Condensed', sans-serif" }}
+              className="font-heading font-extrabold text-[clamp(1.75rem,6.5vw,2.35rem)] leading-[1.05] tracking-[-0.025em] uppercase text-white"
             >
               ALEX<span className="text-[#E53935]">FITNESS</span>HUB
             </h1>
             <p
-              className="text-sm sm:text-base font-bold uppercase tracking-[0.12em] text-white/95"
-              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+              className="font-sans text-sm sm:text-base font-semibold uppercase tracking-[0.12em] text-white/95"
             >
               Built for consistency
             </p>
             <p
-              className="text-xs font-semibold uppercase tracking-[0.24em] text-[#F4D06F]"
-              style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+              className="font-sans text-xs font-semibold uppercase tracking-[0.22em] text-[#F4D06F]"
             >
               Train smart
             </p>
