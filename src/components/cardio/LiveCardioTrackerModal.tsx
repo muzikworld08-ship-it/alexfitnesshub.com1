@@ -444,8 +444,8 @@ export default function LiveCardioTrackerModal({
             setBestLockAccuracyM((prev) =>
               prev === null ? Math.round(acc) : Math.min(prev, Math.round(acc))
             );
-            // Hold recording timer at 00:00 until first good GPS fix (<= 25m)
-            if (acc <= GPS_LOCK_ACCURACY_M) {
+            // Hold recording timer at 00:00 until first good GPS fix (<= 25m) or 15s timeout
+            if (acc <= GPS_LOCK_ACCURACY_M || lockWaitSeconds >= 15) {
               setGpsStatus("locked");
               startRecordingFromLock(incoming);
             }
@@ -1139,10 +1139,33 @@ export default function LiveCardioTrackerModal({
               )}
             </div>
           ) : (
-            <div className="text-center text-xs font-mono text-[var(--text-muted)] dark:text-neutral-400 py-2">
-              {gatePhase === "acquiring_lock"
-                ? `Locking satellites for accurate distance (${lockWaitSeconds}s)...`
-                : "Allow GPS access or switch to indoor workout above."}
+            <div className="flex flex-col items-center gap-2 py-1">
+              <div className="text-center text-xs font-mono text-[var(--text-muted)] dark:text-neutral-400">
+                {gatePhase === "acquiring_lock"
+                  ? `Acquiring GPS${bestLockAccuracyM !== null ? ` (±${bestLockAccuracyM}m)` : ""} (${lockWaitSeconds}s)...`
+                  : "Allow GPS access or switch to indoor workout above."}
+              </div>
+              {gatePhase === "acquiring_lock" && (
+                <div className="flex items-center gap-2 w-full pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGpsStatus("locked");
+                      startRecordingFromLock();
+                    }}
+                    className="flex-1 min-h-[44px] rounded-xl bg-[#E10600] text-white text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95"
+                  >
+                    Start Anyway {bestLockAccuracyM ? `(±${bestLockAccuracyM}m)` : ""}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSwitchToIndoor()}
+                    className="flex-1 min-h-[44px] rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.08] border border-[var(--border)] dark:border-white/15 text-xs font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    Switch to Indoor
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

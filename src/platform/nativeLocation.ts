@@ -552,9 +552,9 @@ export async function startRealtimeGpsTracking(callbacks: {
         }
       },
       {
-        enableHighAccuracy: false,
-        maximumAge: 10000,
-        timeout: 25000
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 20000
       }
     );
   };
