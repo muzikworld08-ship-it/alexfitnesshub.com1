@@ -3739,13 +3739,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
     const provider = new GoogleAuthProvider();
-    provider.addScope('https://mail.google.com/');
     provider.addScope('https://www.googleapis.com/auth/gmail.readonly');
     provider.addScope('https://www.googleapis.com/auth/gmail.send');
-    provider.addScope('https://www.googleapis.com/auth/gmail.compose');
-    provider.addScope('https://www.googleapis.com/auth/gmail.modify');
-    provider.addScope('https://www.googleapis.com/auth/gmail.labels');
-    provider.addScope('https://www.googleapis.com/auth/gmail.metadata');
     provider.setCustomParameters({
       prompt: 'select_account'
     });
