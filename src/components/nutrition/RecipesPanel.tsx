@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
+  Bookmark,
   CheckSquare,
   Clock,
   ExternalLink,
+  Heart,
   Loader2,
   Plus,
+  History,
   Search,
   ShoppingCart,
   Shuffle,
@@ -21,6 +24,10 @@ import {
   listCustomRecipes,
 } from "../../services/customRecipesService";
 import { listPublishedRecipes } from "../../services/nutritionCatalogService";
+import {
+  loadRecipePreferences,
+  saveRecipePreferences,
+} from "../../services/recipePreferencesService";
 import {
   filterMealDb,
   getMealDbAreas,
@@ -55,6 +62,12 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
   const [adminRecipes, setAdminRecipes] = useState<RecipeItem[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
+  // Firestore Preferences & Collections
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [recentRecipes, setRecentRecipes] = useState<RecipeItem[]>([]);
+  const [activeTab, setActiveTab] = useState<"all" | "favorites" | "saved" | "recent">("all");
+
   // TheMealDB discovery state
   const [mealDbConfigured, setMealDbConfigured] = useState<boolean | null>(null);
   const [mealDbCategories, setMealDbCategories] = useState<MealDbCategoryDTO[]>([]);
@@ -63,6 +76,7 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
   const [activeQuery, setActiveQuery] = useState("");
   const [selectedMealCategory, setSelectedMealCategory] = useState("");
   const [selectedArea, setSelectedArea] = useState("");
+  const [selectedIngredient, setSelectedIngredient] = useState("");
   const [mealDbResults, setMealDbResults] = useState<RecipeItem[]>([]);
   const [mealDbLoading, setMealDbLoading] = useState(false);
   const [mealDbError, setMealDbError] = useState<string | null>(null);
@@ -91,7 +105,7 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Load official coach recipes
+  // Load official coach recipes & user recipe preferences (favorites, saved, recent) from Firestore
   useEffect(() => {
     let active = true;
     listPublishedRecipes()
@@ -106,10 +120,21 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
           setCatalogError("Live coach recipes could not be loaded right now. Showing built-in recipes.");
         }
       });
+
+    if (userId) {
+      loadRecipePreferences(userId).then((prefs) => {
+        if (active) {
+          setFavoriteIds(prefs.favoriteIds || []);
+          setSavedIds(prefs.savedIds || []);
+          setRecentRecipes(prefs.recentRecipes || []);
+        }
+      });
+    }
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [userId]);
 
   // Load user's saved custom recipes
   useEffect(() => {
@@ -287,6 +312,49 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
     return merged;
   }, [filteredLocalRecipes, mealDbResults, hydratedMealDb]);
 
+  const tabFilteredRecipes = useMemo(() => {
+    let list = displayedRecipes;
+    if (activeTab === "favorites") {
+      list = displayedRecipes.filter((r) => favoriteIds.includes(r.id));
+    } else if (activeTab === "saved") {
+      list = displayedRecipes.filter((r) => savedIds.includes(r.id));
+    } else if (activeTab === "recent") {
+      list = recentRecipes;
+    }
+
+    if (selectedIngredient.trim()) {
+      const ingLower = selectedIngredient.trim().toLowerCase();
+      list = list.filter((r) =>
+        r.ingredients.some((i) => i.name.toLowerCase().includes(ingLower))
+      );
+    }
+    return list;
+  }, [displayedRecipes, activeTab, favoriteIds, savedIds, recentRecipes, selectedIngredient]);
+
+  const toggleFavorite = (recipe: RecipeItem) => {
+    const next = favoriteIds.includes(recipe.id)
+      ? favoriteIds.filter((id) => id !== recipe.id)
+      : [...favoriteIds, recipe.id];
+    setFavoriteIds(next);
+    triggerRecordHaptic(10);
+    if (userId) {
+      void saveRecipePreferences(userId, { favoriteIds: next });
+    }
+    setToast(next.includes(recipe.id) ? "Added to Favorites" : "Removed from Favorites");
+  };
+
+  const toggleBookmark = (recipe: RecipeItem) => {
+    const next = savedIds.includes(recipe.id)
+      ? savedIds.filter((id) => id !== recipe.id)
+      : [...savedIds, recipe.id];
+    setSavedIds(next);
+    triggerRecordHaptic(10);
+    if (userId) {
+      void saveRecipePreferences(userId, { savedIds: next });
+    }
+    setToast(next.includes(recipe.id) ? "Saved recipe bookmarked" : "Removed bookmark");
+  };
+
   // All known recipes (including cached TheMealDB items) so Shopping List persists across searches
   const recipeLookupMap = useMemo(() => {
     const map = new Map<string, RecipeItem>();
@@ -338,6 +406,13 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
     setDetailError(null);
     const cached = hydratedMealDb[recipe.id] || recipe;
     setSelectedRecipe(cached);
+
+    const nextRecent = [cached, ...recentRecipes.filter((r) => r.id !== cached.id)].slice(0, 20);
+    setRecentRecipes(nextRecent);
+    if (userId) {
+      void saveRecipePreferences(userId, { recentRecipes: nextRecent });
+    }
+
     if (cached.isSummaryOnly && cached.externalId) {
       try {
         const full = await ensureFullRecipe(cached);
@@ -648,6 +723,34 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
         )}
       </div>
 
+      {/* Tabs & Filter Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        {[
+          { id: "all", label: "All Recipes" },
+          { id: "favorites", label: `Favorites (${favoriteIds.length})`, icon: Heart },
+          { id: "saved", label: `Saved (${savedIds.length})`, icon: Bookmark },
+          { id: "recent", label: `Recent (${recentRecipes.length})`, icon: History },
+        ].map((tab) => {
+          const IconComponent = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition ${
+                active
+                  ? "bg-[var(--primary)] text-white shadow-sm"
+                  : "bg-[var(--surface)] border border-[var(--line)] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+              }`}
+            >
+              {IconComponent && <IconComponent className="w-3.5 h-3.5" />}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {catalogError && (
         <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--fg-muted)]">
           {catalogError}
@@ -673,18 +776,20 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
         </div>
       )}
 
-      {displayedRecipes.length === 0 && !mealDbLoading ? (
+      {tabFilteredRecipes.length === 0 && !mealDbLoading ? (
         <EmptyStateCard
           icon={Search}
-          title="No matching recipes found"
-          description="Try another recipe name, pick a different category or cuisine, or clear your filters."
+          title={activeTab === "favorites" ? "No favorite recipes yet" : activeTab === "saved" ? "No saved recipes yet" : activeTab === "recent" ? "No recent recipes viewed yet" : "No matching recipes found"}
+          description={activeTab === "favorites" ? "Tap the heart icon on any recipe to add it to your favorites." : activeTab === "saved" ? "Bookmark recipes to easily find them here." : "Try another recipe name, pick a different category or cuisine, or clear your filters."}
           actionLabel={hasActiveFilters ? "Clear filters" : undefined}
           onAction={hasActiveFilters ? clearFilters : undefined}
         />
       ) : (
         <div className="space-y-2.5">
-          {displayedRecipes.map((recipe) => {
+          {tabFilteredRecipes.map((recipe) => {
             const inList = shoppingIds.includes(recipe.id);
+            const isFav = favoriteIds.includes(recipe.id);
+            const isSaved = savedIds.includes(recipe.id);
             const firstPhoto = recipe.photos && recipe.photos.length > 0 ? recipe.photos[0] : null;
             const isExternal = recipe.source === "themealdb";
             const isHydrating = hydratingId === recipe.id;
@@ -758,6 +863,30 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        aria-label="Toggle favorite"
+                        onClick={() => toggleFavorite(recipe)}
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center border cursor-pointer ${
+                          isFav
+                            ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                            : "bg-[var(--surface-2)] text-[var(--fg-muted)] border-[var(--line)]"
+                        }`}
+                      >
+                        <Heart className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Bookmark recipe"
+                        onClick={() => toggleBookmark(recipe)}
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center border cursor-pointer ${
+                          isSaved
+                            ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                            : "bg-[var(--surface-2)] text-[var(--fg-muted)] border-[var(--line)]"
+                        }`}
+                      >
+                        <Bookmark className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         disabled={isHydrating}
