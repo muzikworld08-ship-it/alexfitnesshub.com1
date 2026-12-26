@@ -88,7 +88,7 @@ export function preloadImage(src: string, isPriority: boolean = false): Promise<
       (img as any).fetchPriority = "high";
     }
     img.decoding = "async";
-    img.referrerPolicy = "no-referrer";
+    img.referrerPolicy = "strict-origin-when-cross-origin";
 
     img.onload = () => {
       markImageCached(trimmed);

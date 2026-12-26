@@ -14,13 +14,19 @@ interface CardioRouteMapProps {
   showAttribution?: boolean;
   recenterSignal?: number;
   headingUp?: boolean;
+  tileUrlTemplate?: string;
+  mapboxToken?: string;
   onToggleHeadingUp?: () => void;
   onToggleDarkTileStyle?: () => void;
 }
 
 const DEFAULT_OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
-function getMapboxToken(): string {
+function getMapboxToken(propToken?: string): string {
+  if (propToken && propToken.trim()) return propToken.trim();
+  if (typeof window !== "undefined" && (window as any).__MAPBOX_TOKEN__) {
+    return String((window as any).__MAPBOX_TOKEN__).trim();
+  }
   return typeof import.meta !== "undefined"
     ? String((import.meta as any).env?.VITE_MAPBOX_TOKEN || "").trim()
     : "";
@@ -31,23 +37,28 @@ function resolveTileUrl(
   x: number,
   y: number,
   darkStyle: boolean,
-  useOsmFallback: boolean
+  useOsmFallback: boolean,
+  customTemplate?: string,
+  mapboxTokenProp?: string
 ): { url: string; isMapbox: boolean } {
-  const customTemplate =
-    typeof import.meta !== "undefined"
-      ? String((import.meta as any).env?.VITE_MAP_TILE_URL || "").trim()
-      : "";
-  if (customTemplate) {
+  const configuredTemplate =
+    customTemplate?.trim() ||
+    (typeof window !== "undefined" ? String((window as any).__MAP_TILE_URL__ || "").trim() : "") ||
+    (typeof import.meta !== "undefined" ? String((import.meta as any).env?.VITE_MAP_TILE_URL || "").trim() : "");
+
+  if (configuredTemplate) {
     return {
-      url: customTemplate
+      url: configuredTemplate
         .replace("{z}", String(zoom))
         .replace("{x}", String(x))
         .replace("{y}", String(y)),
       isMapbox: false
     };
   }
+
+  // Use Mapbox if token is provided and not forcing OSM fallback
   if (!useOsmFallback) {
-    const token = getMapboxToken();
+    const token = getMapboxToken(mapboxTokenProp);
     if (token) {
       const styleId = darkStyle ? "dark-v11" : "streets-v12";
       return {
@@ -56,8 +67,11 @@ function resolveTileUrl(
       };
     }
   }
+
+  // Built-in safe default: OpenStreetMap standard tiles (HTTPS only, zero external key dependency)
   return {
-    url: DEFAULT_OSM_TILE_URL.replace("{z}", String(zoom))
+    url: DEFAULT_OSM_TILE_URL
+      .replace("{z}", String(zoom))
       .replace("{x}", String(x))
       .replace("{y}", String(y)),
     isMapbox: false
@@ -86,6 +100,8 @@ export default function CardioRouteMap({
   showAttribution = true,
   recenterSignal,
   headingUp: controlledHeadingUp,
+  tileUrlTemplate,
+  mapboxToken,
   onToggleHeadingUp,
   onToggleDarkTileStyle
 }: CardioRouteMapProps) {
@@ -98,6 +114,7 @@ export default function CardioRouteMap({
   const [deviceCompassDeg, setDeviceCompassDeg] = useState<number | null>(null);
   const [tilesDisabled, setTilesDisabled] = useState(false);
   const [useOsmFallback, setUseOsmFallback] = useState(false);
+  const [failedTileKeys, setFailedTileKeys] = useState<Record<string, boolean>>({});
 
   const headingUp = controlledHeadingUp ?? internalHeadingUp;
   const useDarkTiles = onToggleDarkTileStyle ? darkTileStyle : internalDarkStyle;
@@ -251,7 +268,7 @@ export default function CardioRouteMap({
       for (let ty = minTileY; ty <= maxTileY; ty++) {
         if (ty < 0 || ty > maxTileIdx) continue;
         const wrappedX = ((tx % (maxTileIdx + 1)) + (maxTileIdx + 1)) % (maxTileIdx + 1);
-        const resolved = resolveTileUrl(viewport.zoom, wrappedX, ty, useDarkTiles, useOsmFallback);
+        const resolved = resolveTileUrl(viewport.zoom, wrappedX, ty, useDarkTiles, useOsmFallback, tileUrlTemplate, mapboxToken);
         list.push({
           key: `${viewport.zoom}_${tx}_${ty}_${useDarkTiles ? "d" : "l"}_${useOsmFallback ? "o" : "m"}`,
           url: resolved.url,
@@ -262,7 +279,14 @@ export default function CardioRouteMap({
       }
     }
     return list;
-  }, [viewport.hasRoute, viewport.zoom, centerWorld, size.width, size.height, tilesDisabled, useDarkTiles, useOsmFallback]);
+  }, [viewport.hasRoute, viewport.zoom, centerWorld, size.width, size.height, tilesDisabled, useDarkTiles, useOsmFallback, tileUrlTemplate, mapboxToken]);
+
+  const totalTilesCount = tiles.length;
+  const failedTilesCount = useMemo(() => {
+    return tiles.filter((t) => failedTileKeys[t.key]).length;
+  }, [tiles, failedTileKeys]);
+  const isMostTilesFailing = totalTilesCount > 0 && failedTilesCount >= Math.ceil(totalTilesCount * 0.5);
+  const showMapTilesUnavailable = isMostTilesFailing || tilesDisabled;
 
   const screenPoints = useMemo(() => {
     const halfW = size.width / 2;
@@ -389,11 +413,15 @@ export default function CardioRouteMap({
             src={t.url}
             alt=""
             draggable={false}
+            referrerPolicy="strict-origin-when-cross-origin"
+            crossOrigin="anonymous"
             onError={() => {
               if (t.isMapbox && !useOsmFallback) {
+                // If Mapbox tiles encounter authorization or network failure, fall back to OSM standard tiles
                 setUseOsmFallback(true);
+                setFailedTileKeys({});
               } else {
-                setTilesDisabled(true);
+                setFailedTileKeys((prev) => ({ ...prev, [t.key]: true }));
               }
             }}
             className={`absolute w-[256px] h-[256px] pointer-events-none transition-[filter] duration-200 ${
@@ -403,7 +431,11 @@ export default function CardioRouteMap({
                   ? "opacity-90 brightness-[0.72] invert contrast-[1.08] hue-rotate-180 saturate-50"
                   : "opacity-95"
             }`}
-            style={{ left: `${t.x}px`, top: `${t.y}px` }}
+            style={{
+              left: `${t.x}px`,
+              top: `${t.y}px`,
+              display: failedTileKeys[t.key] ? "none" : "block"
+            }}
           />
         ))}
 
@@ -538,16 +570,20 @@ export default function CardioRouteMap({
       )}
 
       {/* Map Tile Offline / Error Fallback Banner */}
-      {tilesDisabled && (
-        <div className="absolute top-3 left-14 right-14 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/85 border border-[var(--warning)]/60 text-white text-[11px] backdrop-blur-md">
-          <span className="truncate">Map tiles unavailable — GPS route still active</span>
+      {showMapTilesUnavailable && (
+        <div className="absolute top-3 left-14 right-14 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/90 border border-amber-500/60 text-white text-[11px] backdrop-blur-md shadow-lg">
+          <div className="flex items-center gap-1.5 truncate">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+            <span className="truncate font-semibold">Map tiles unavailable — GPS route still tracking</span>
+          </div>
           <button
             type="button"
             onClick={() => {
               setUseOsmFallback(false);
               setTilesDisabled(false);
+              setFailedTileKeys({});
             }}
-            className="px-2 py-1 rounded-lg bg-[var(--primary)] text-white font-bold shrink-0 cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#E10600] hover:bg-[#B80500] text-white font-bold shrink-0 cursor-pointer text-[10px] uppercase tracking-wider"
           >
             Retry Map Tiles
           </button>
@@ -637,7 +673,7 @@ export default function CardioRouteMap({
             {headingUp ? "Heading-Up" : "North-Up"} · Z{viewport.zoom}
           </div>
           <div className="px-2 py-0.5 rounded-lg bg-black/75 border border-[var(--border)] dark:border-white/10 text-[10px] font-medium text-neutral-300">
-            {useOsmFallback ? "© OpenStreetMap contributors" : "© Mapbox © OpenStreetMap"}
+            {useOsmFallback || !getMapboxToken(mapboxToken) ? "© OpenStreetMap contributors" : "© Mapbox © OpenStreetMap"}
           </div>
         </div>
       )}

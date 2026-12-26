@@ -356,7 +356,12 @@ app.get("/assets/:filename", async (req, res, next) => {
 });
 
 // Expose the assets directory so that local GIF/image/video overrides can be served seamlessly
-app.use("/assets", express.static(ASSETS_DIR));
+app.use("/assets", express.static(ASSETS_DIR, {
+  setHeaders: (res) => {
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
+  }
+}));
 
 // --- CDN IMAGE PROXY & STREAMING ROUTE ---
 const isPrivateOrUnsafeHost = (hostname: string): boolean => {
@@ -12384,6 +12389,8 @@ async function startServer() {
       appType: "spa"
     });
     app.use((req, res, next) => {
+      res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+      res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
       if (req.path.startsWith("/api/")) {
         return res.status(404).json({ error: "API endpoint not found", path: req.path });
       }
@@ -12414,6 +12421,8 @@ async function startServer() {
     app.use(express.static(distPath, {
       maxAge: 0,
       setHeaders: (res, filePath) => {
+        res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+        res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
         const lowerPath = filePath.toLowerCase();
         if (lowerPath.endsWith("manifest.json")) {
           res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
@@ -12460,6 +12469,10 @@ async function startServer() {
       if (req.method !== "GET" && req.method !== "HEAD") {
         return next();
       }
+
+      // Set explicit Referrer-Policy and Permissions-Policy on SPA document responses
+      res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+      res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
 
       // Force index.html to NEVER be cached by browser, mobile proxy, carrier, or CDN
       res.setHeader("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0, s-maxage=0");

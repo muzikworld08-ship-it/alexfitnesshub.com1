@@ -2111,23 +2111,51 @@ export default function CardioView({ setView }: CardioViewProps) {
       {permModal?.type === "denied" && (
         <div className="fixed inset-0 z-[118] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-md rounded-3xl bg-[var(--surface)] dark:bg-[#111116] border border-red-500/40 p-6 space-y-4">
-            <div className="flex items-center gap-2 text-[#E10600]">
-              <AlertTriangle className="w-5 h-5" />
-              <h3 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
-                Location Permission Blocked
-              </h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[#E10600]">
+                <AlertTriangle className="w-5 h-5 shrink-0" />
+                <h3 className="text-lg font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
+                  Location Permission Blocked
+                </h3>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-red-500/20 text-red-400 border border-red-500/30">
+                State: DENIED
+              </span>
             </div>
             <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">{permModal.message}</p>
-            <div className="rounded-2xl bg-black/50 border border-[var(--border)] dark:border-white/10 p-3.5 space-y-2 text-[11px] text-neutral-300">
-              <div>
-                <strong className="text-white">Android Chrome:</strong> Site settings / tune icon → Permissions → Location → Allow.
+            <div className="rounded-2xl bg-black/60 border border-[var(--border)] dark:border-white/10 p-4 space-y-3 text-[11px] text-neutral-300">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 font-bold text-white text-xs">
+                  <span className="w-2 h-2 rounded-full bg-[#E10600] shrink-0" />
+                  Android Chrome Reset Steps:
+                </div>
+                <ol className="list-decimal list-inside pl-1 space-y-1 text-neutral-300 leading-relaxed">
+                  <li>Tap the <strong>tune / padlock icon (🎛️ or 🔒)</strong> on the left side of the address bar.</li>
+                  <li>Tap <strong>Permissions</strong> (or <strong>Site settings</strong>).</li>
+                  <li>Under <strong>Location</strong>, select <strong>Allow</strong> and enable <strong>Use precise location</strong>.</li>
+                  <li>Tap <strong>&ldquo;Try again&rdquo;</strong> below.</li>
+                </ol>
               </div>
-              <div>
-                <strong className="text-white">iPhone Safari:</strong> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.
+
+              <div className="border-t border-white/10 pt-2.5 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-bold text-white text-xs">
+                  <span className="w-2 h-2 rounded-full bg-[#E10600] shrink-0" />
+                  iPhone Safari Reset Steps:
+                </div>
+                <ol className="list-decimal list-inside pl-1 space-y-1 text-neutral-300 leading-relaxed">
+                  <li>Open iOS <strong>Settings</strong> app.</li>
+                  <li>Tap <strong>Privacy &amp; Security</strong> → <strong>Location Services</strong> (ensure toggle is ON).</li>
+                  <li>Scroll down to <strong>Safari Websites</strong> → select <strong>While Using the App</strong> and switch <strong>Precise Location</strong> ON.</li>
+                  <li><em>(If added to Home Screen)</em>: In iPhone Settings, scroll down to <strong>ALEXFITNESSHUB</strong> → <strong>Location</strong> → <strong>While Using</strong>.</li>
+                  <li>Return to Safari and tap <strong>&ldquo;Try again&rdquo;</strong> below.</li>
+                </ol>
               </div>
-              <div>
-                <strong className="text-white">Installed App:</strong> Phone Settings → Apps → ALEXFITNESSHUB → Permissions → Location → Allow.
-              </div>
+
+              {isCapacitorNative() && (
+                <div className="border-t border-white/10 pt-2.5 space-y-1 text-neutral-300">
+                  <strong className="text-white">Installed App:</strong> Phone Settings → Apps → ALEXFITNESSHUB → Permissions → Location → Allow.
+                </div>
+              )}
             </div>
             <div className="flex flex-col gap-2">
               {isEmbeddedIframe() && typeof window !== "undefined" && (

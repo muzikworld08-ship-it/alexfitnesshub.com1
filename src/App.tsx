@@ -11,7 +11,6 @@ import {
 } from "./utils/accessControl";
 import Navbar from "./components/Navbar";
 import GlobalSkeletonLoader, { DashboardSkeleton, CardGridSkeleton, ListSkeleton } from "./components/SkeletonLoader";
-import { preloadCriticalFitnessAssets } from "./utils/imageCache";
 import { WorkoutTimerProvider, useWorkoutTimer } from "./context/WorkoutTimerContext";
 import { StoreProvider, useStore } from "./context/StoreContext";
 import {
@@ -21,7 +20,6 @@ import {
   isModuleSubRoutePath,
   resolveViewFromPath
 } from "./constants/routes";
-import SocialLinksBar from "./components/SocialLinksBar";
 import { BRAND_CONTACTS } from "./constants/socialLinks";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
 import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove } from "./utils/iosCompat";
@@ -41,7 +39,6 @@ import {
   registerOverlayBackHandler,
   REQUEST_BACK_EVENT,
 } from "./utils/backNavigation";
-import { mountContrastCheckerIfRequested } from "./utils/contrastChecker";
 import { getPrimaryTabIndex, useNavPreview } from "./utils/navPreview";
 import { useTabSwipeNavigation } from "./hooks/useTabSwipeNavigation";
 
@@ -59,6 +56,7 @@ const SwUpdateToast = lazyWithRetry(() => import("./components/SwUpdateToast").t
 const InstallAppSheet = lazyWithRetry(() => import("./components/InstallAppSheet"), "InstallAppSheet");
 const InstallAppPage = lazyWithRetry(() => import("./components/InstallAppPage"), "InstallAppPage");
 const ForegroundNotificationToast = lazyWithRetry(() => import("./components/ForegroundNotificationToast"), "ForegroundNotificationToast");
+const SocialLinksBar = lazyWithRetry(() => import("./components/SocialLinksBar"), "SocialLinksBar");
 import AppScreen from "./components/AppScreen";
 
 // Lazy-load heavy views with automatic retry to drastically reduce initial bundle size and prevent chunk-load errors
@@ -151,7 +149,9 @@ function FitnessAppContent() {
     if (isCheckoutOpen) setHasOpenedCheckout(true);
   }, [isCheckoutOpen]);
   useEffect(() => {
-    return mountContrastCheckerIfRequested();
+    if (typeof window !== "undefined" && window.location.search.includes("contrast=")) {
+      import("./utils/contrastChecker").then((m) => m.mountContrastCheckerIfRequested());
+    }
   }, []);
   const [selectedPdfProductId, setSelectedPdfProductId] = useState<string>("afh-journal-weight-loss");
   const [pdfSuccessOrderId, setPdfSuccessOrderId] = useState<string>("");
@@ -275,13 +275,15 @@ function FitnessAppContent() {
     enabled: currentView !== "admin",
     onRefresh: () => {
       window.dispatchEvent(new CustomEvent("afh:pull-refresh", { detail: { view: currentView } }));
-      preloadCriticalFitnessAssets();
+      import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
     },
   });
 
   // Warm critical media cache after initial 2s boot window
   React.useEffect(() => {
-    preloadCriticalFitnessAssets();
+    if (typeof window !== "undefined") {
+      import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
+    }
   }, []);
 
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -855,7 +857,9 @@ function FitnessAppContent() {
 
               <div className="pt-2">
                 <span className="text-[10px] uppercase tracking-wider font-bold text-[#666666] dark:text-slate-500 block mb-2">Connect (@alex.fitnesshub)</span>
-                <SocialLinksBar />
+                <React.Suspense fallback={null}>
+                  <SocialLinksBar />
+                </React.Suspense>
               </div>
 
             </div>
@@ -987,7 +991,7 @@ function FitnessAppContent() {
             : "calc(var(--afh-bottom-clearance, 5.75rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)))"
         }}
       >
-        <AnimatePresence custom={navDirection} initial={false} mode="wait">
+        <AnimatePresence custom={navDirection} initial={false} mode="popLayout">
           <AppScreen
             key={currentView}
             view={currentView}
