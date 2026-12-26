@@ -755,6 +755,11 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     setFeedback(null);
 
     try {
+      const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 2500);
+      if (!verifiedUid) {
+        throw new Error("Active Firebase authentication is required to save to Firestore. Please sign in again.");
+      }
+
       const nowIso = new Date().toISOString();
       const routeView = editingDraft.isCoreFlagship
         ? editingDraft.routeView
@@ -884,6 +889,10 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     setTogglingId(entry.id);
     setFeedback(null);
     try {
+      const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 2500);
+      if (!verifiedUid) {
+        throw new Error("Active Firebase authentication is required to update publish status. Please sign in again.");
+      }
       const nextPublished = entry.published === false;
       const res = await safeFirestoreSetDocWithResult(
         doc(db, "programs", entry.id),
@@ -919,6 +928,10 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     setDeletingId(entry.id);
     setFeedback(null);
     try {
+      const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 2500);
+      if (!verifiedUid) {
+        throw new Error("Active Firebase authentication is required to delete programs. Please sign in again.");
+      }
       await deleteDoc(doc(db, "programs", entry.id));
       await deleteDoc(doc(db, "challenges", entry.id)).catch(() => {});
       setConfirmDeleteId(null);

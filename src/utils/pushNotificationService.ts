@@ -5,13 +5,27 @@ import { LocalNotifications, type Weekday } from "@capacitor/local-notifications
 import { db, getVerifiedFirebaseUid } from "../lib/firebase";
 import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
 import { getLocalDateKey } from "./timezone";
+import {
+  ANNOUNCEMENT_ANDROID_CHANNEL,
+  APP_NOTIFICATION_BADGE,
+  APP_NOTIFICATION_ICON,
+  BRANDED_NOTIFICATION_CATEGORIES,
+  CategoryReminderSchedule,
+  NotificationCategoryKey,
+  resolveBrandedCategory
+} from "../constants/notificationBranding";
+import {
+  detectNotificationEnvironment,
+  markCategoryReminderDispatched,
+  wasCategoryReminderDispatched
+} from "./notificationEnvironment";
 
 export const STORAGE_KEY_REMINDER_SCHEDULE = "alexfit_workout_reminder_schedule";
 export const REMINDER_SCHEDULE_EVENT = "alexfit:workout_reminder_schedule_updated";
 export const NOTIFICATION_CLICK_NAV_EVENT = "alexfit:notification_navigate";
 
-const NATIVE_REMINDER_CHANNEL_ID = "alexfit_workout_reminders";
-const NATIVE_REMINDER_ID_BASE = 4100; // IDs 4100..4106 represent Sun..Sat
+const NATIVE_REMINDER_CHANNEL_ID = BRANDED_NOTIFICATION_CATEGORIES.workout.channelId;
+const NATIVE_REMINDER_ID_BASE = BRANDED_NOTIFICATION_CATEGORIES.workout.nativeChannelNumericBase; // 4100..4106 represent Sun..Sat
 
 export const DEFAULT_REMINDER_SCHEDULE: WorkoutReminderSchedule = {
   enabled: false,
@@ -26,6 +40,7 @@ export const DEFAULT_REMINDER_SCHEDULE: WorkoutReminderSchedule = {
 export type PushPermissionStatus = "default" | "granted" | "denied" | "unsupported";
 
 let cachedNativePermission: PushPermissionStatus = "default";
+let nativeChannelsProvisioned = false;
 
 function mapCapacitorPermission(display?: string): PushPermissionStatus {
   if (display === "granted") return "granted";
@@ -54,19 +69,32 @@ export async function syncNativeNotificationPermission(): Promise<PushPermission
 }
 
 /**
- * Ensures Android notification channel exists for workout reminders.
+ * Ensures all 7 branded ALEXFITNESSHUB Android notification channels + announcements exist.
  */
-async function ensureNativeNotificationChannel(): Promise<void> {
+export async function ensureNativeNotificationChannel(): Promise<void> {
   if (!isCapacitorNative() || getNativePlatform() !== "android") return;
+  if (nativeChannelsProvisioned) return;
   try {
+    const categories = Object.values(BRANDED_NOTIFICATION_CATEGORIES);
+    for (const cat of categories) {
+      await LocalNotifications.createChannel({
+        id: cat.channelId,
+        name: cat.channelName,
+        description: cat.channelDescription,
+        importance: 4,
+        visibility: 1,
+        vibration: true
+      }).catch(() => {});
+    }
     await LocalNotifications.createChannel({
-      id: NATIVE_REMINDER_CHANNEL_ID,
-      name: "Workout Reminders",
-      description: "Scheduled daily training alerts and accountability checkpoints",
+      id: ANNOUNCEMENT_ANDROID_CHANNEL.id,
+      name: ANNOUNCEMENT_ANDROID_CHANNEL.name,
+      description: ANNOUNCEMENT_ANDROID_CHANNEL.description,
       importance: 4,
       visibility: 1,
       vibration: true
-    });
+    }).catch(() => {});
+    nativeChannelsProvisioned = true;
   } catch {
     // Non-blocking on Android < 8 or already created
   }
@@ -77,6 +105,10 @@ async function ensureNativeNotificationChannel(): Promise<void> {
  */
 export function isPushNotificationSupported(): boolean {
   if (isCapacitorNative()) return true;
+  const env = detectNotificationEnvironment();
+  if (env.environment === "ios_safari_tab" || env.environment === "ios_webview_unsupported" || env.environment === "android_webview") {
+    return false;
+  }
   return typeof window !== "undefined" && typeof Notification !== "undefined" && "Notification" in window;
 }
 
@@ -175,12 +207,12 @@ export async function scheduleNativeDailyReminders(
     const workoutTimeDisplay = formatTime12Hour(schedule.scheduledTime);
     const title =
       schedule.leadTimeMinutes > 0
-        ? `Workout in ${schedule.leadTimeMinutes}m (${workoutTimeDisplay})`
-        : `Scheduled Workout Alert - ${workoutTimeDisplay}`;
+        ? `WORKOUT REMINDER (${schedule.leadTimeMinutes}m)`
+        : BRANDED_NOTIFICATION_CATEGORIES.workout.title;
     const body =
       schedule.leadTimeMinutes > 0
-        ? `Your ${schedule.customLabel || "training session"} begins at ${workoutTimeDisplay}. Prepare your gear and hydrate!`
-        : `Time for your ${schedule.customLabel || "training session"}. Step in and dominate today's workout!`;
+        ? `Your ${schedule.customLabel || "scheduled workout"} starts at ${workoutTimeDisplay}. Open ALEXFITNESSHUB.`
+        : BRANDED_NOTIFICATION_CATEGORIES.workout.body;
 
     const notifications = schedule.activeDays
       .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
@@ -201,6 +233,7 @@ export async function scheduleNativeDailyReminders(
         },
         extra: {
           url: "/?view=challenges",
+          category: "workout",
           action: "scheduled_workout_reminder",
           scheduledTime: schedule.scheduledTime
         }
@@ -211,6 +244,81 @@ export async function scheduleNativeDailyReminders(
     }
   } catch (err) {
     console.warn("[Native Notification] Failed to schedule repeating reminders:", err);
+  }
+}
+
+/**
+ * Synchronizes all 7 notification categories with Capacitor OS-level LocalNotifications
+ * (Android channels & iOS UNUserNotificationCenter) while preserving deterministic IDs
+ * so duplicate notifications are never queued.
+ */
+export async function syncNativeCategoryReminders(
+  pushEnabled: boolean,
+  categorySchedules: Partial<Record<NotificationCategoryKey, CategoryReminderSchedule>>,
+  hasPaidAccessFlag: boolean
+): Promise<void> {
+  if (!isCapacitorNative()) return;
+
+  try {
+    const allCategories = Object.values(BRANDED_NOTIFICATION_CATEGORIES);
+    // Cancel all slots across 4100..4706 except workout if handled by WorkoutReminderModal
+    const idsToCancel: Array<{ id: number }> = [];
+    for (const cat of allCategories) {
+      for (let day = 0; day <= 6; day++) {
+        idsToCancel.push({ id: cat.nativeChannelNumericBase + day });
+      }
+    }
+    await LocalNotifications.cancel({ notifications: idsToCancel }).catch(() => {});
+
+    if (!pushEnabled) return;
+    const perm = await syncNativeNotificationPermission();
+    if (perm !== "granted") return;
+
+    await ensureNativeNotificationChannel();
+
+    const batch: any[] = [];
+    for (const meta of allCategories) {
+      const cfg = categorySchedules[meta.key];
+      if (!cfg || !cfg.enabled) continue;
+      const days =
+        Array.isArray(cfg.days) && cfg.days.length > 0
+          ? cfg.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+          : [0, 1, 2, 3, 4, 5, 6];
+      const [hStr, mStr] = (cfg.time || meta.defaultTime).split(":");
+      const hour = Math.max(0, Math.min(23, parseInt(hStr || "8", 10) || 8));
+      const minute = Math.max(0, Math.min(59, parseInt(mStr || "0", 10) || 0));
+      const targetUrl = hasPaidAccessFlag ? meta.url : meta.freeFallbackUrl;
+
+      for (const jsDay of days) {
+        batch.push({
+          id: meta.nativeChannelNumericBase + jsDay,
+          title: meta.title,
+          body: meta.body,
+          channelId: meta.channelId,
+          isExactNotification: false,
+          schedule: {
+            on: {
+              weekday: (jsDay + 1) as Weekday,
+              hour,
+              minute
+            },
+            repeats: true,
+            allowWhileIdle: true
+          },
+          extra: {
+            url: targetUrl,
+            category: meta.key,
+            action: `scheduled_${meta.key}_reminder`
+          }
+        });
+      }
+    }
+
+    if (batch.length > 0) {
+      await LocalNotifications.schedule({ notifications: batch });
+    }
+  } catch (err) {
+    console.warn("[Native Notification] Failed to sync multi-category reminders:", err);
   }
 }
 
@@ -319,10 +427,11 @@ export async function dispatchBrowserWorkoutNotification(
 
   const title = options.title;
   const body = options.body;
-  const icon = options.icon || "/icons/icon-192.png";
-  const badge = options.badge || "/favicon.png";
+  const icon = options.icon || APP_NOTIFICATION_ICON;
+  const badge = options.badge || APP_NOTIFICATION_BADGE;
   const tag = options.tag || "alexfit-scheduled-workout";
   const data = options.data || { url: "/?view=challenges" };
+  const categoryMeta = resolveBrandedCategory(data?.category || "workout");
 
   if (isCapacitorNative()) {
     const perm = await syncNativeNotificationPermission();
@@ -339,7 +448,7 @@ export async function dispatchBrowserWorkoutNotification(
             id: nativeId,
             title,
             body,
-            channelId: NATIVE_REMINDER_CHANNEL_ID,
+            channelId: categoryMeta.channelId || NATIVE_REMINDER_CHANNEL_ID,
             foreground: true,
             isExactNotification: false,
             schedule: { at: new Date(Date.now() + 200) },
@@ -360,24 +469,33 @@ export async function dispatchBrowserWorkoutNotification(
     playWorkoutReminderChime();
   }
 
-  // 1. Attempt Service Worker Notification first (handles rich actions & background clicks)
+  // 1. Attempt Service Worker Notification first (handles rich actions & background clicks, guarded for iOS Safari)
   if ("serviceWorker" in navigator) {
     try {
       const registration = await navigator.serviceWorker.ready;
       if (registration && "showNotification" in registration) {
-        await registration.showNotification(title, {
+        const notifOptions: any = {
           body,
           icon,
           badge,
           tag,
           data,
-          vibrate: [200, 100, 200],
-          requireInteraction: true,
-          actions: [
-            { action: "start", title: "🚀 Start Workout" },
+          requireInteraction: false
+        };
+        if (typeof Notification !== "undefined" && Notification.prototype && "actions" in Notification.prototype) {
+          notifOptions.actions = [
+            { action: "start", title: categoryMeta.actionTitle },
             { action: "dismiss", title: "Dismiss" }
-          ]
-        } as any);
+          ];
+        }
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          notifOptions.vibrate = [200, 100, 200];
+        }
+        try {
+          await registration.showNotification(title, notifOptions);
+        } catch {
+          await registration.showNotification(title, { body, icon, badge, tag, data });
+        }
         return true;
       }
     } catch (swErr) {
@@ -532,6 +650,8 @@ export async function checkAndTriggerScheduledReminder(
   userName?: string
 ): Promise<boolean> {
   if (!schedule.enabled) return false;
+  // On Capacitor Native, OS LocalNotifications handles scheduled repeating reminders directly; skip foreground poller to avoid duplicates.
+  if (isCapacitorNative()) return false;
   if (!isPushNotificationSupported()) return false;
   if (getNotificationPermission() !== "granted") return false;
 
@@ -552,8 +672,11 @@ export async function checkAndTriggerScheduledReminder(
     return false;
   }
 
-  // 3. Prevent duplicate triggers on the exact same date and trigger time
+  // 3. Prevent duplicate triggers on the exact same date and trigger time (also suppresses duplicate if FCM already arrived)
   const todayStr = getLocalDateKey(now); // YYYY-MM-DD in user timezone
+  if (wasCategoryReminderDispatched("workout", todayStr)) {
+    return false;
+  }
   const triggerKey = `${todayStr}_${currentHour}:${currentMinute}`;
   const lastFiredKey = localStorage.getItem("alexfit_last_reminder_fired_key");
 
@@ -561,17 +684,17 @@ export async function checkAndTriggerScheduledReminder(
     return false;
   }
 
-  // Prepare notification copy
+  // Prepare branded notification copy
   const athleteName = userName ? userName.split(" ")[0] : "Athlete";
   const workoutTimeDisplay = formatTime12Hour(schedule.scheduledTime);
   const isEarlyLead = schedule.leadTimeMinutes > 0;
 
-  let title = `⏰ Scheduled Workout Alert - ${workoutTimeDisplay}`;
-  let body = `Hey ${athleteName}! It's time for your scheduled physical training session. Step in and dominate today's workout!`;
+  let title = BRANDED_NOTIFICATION_CATEGORIES.workout.title;
+  let body = BRANDED_NOTIFICATION_CATEGORIES.workout.body;
 
   if (isEarlyLead) {
-    title = `⏰ Workout in ${schedule.leadTimeMinutes} Minutes! (${workoutTimeDisplay})`;
-    body = `Hey ${athleteName}, your training begins at ${workoutTimeDisplay}. Prepare your gear, hydrate, and get ready!`;
+    title = `WORKOUT REMINDER (${schedule.leadTimeMinutes}m)`;
+    body = `${athleteName}, your scheduled workout begins at ${workoutTimeDisplay}. Open ALEXFITNESSHUB.`;
   }
 
   const dispatched = await dispatchBrowserWorkoutNotification({
@@ -581,12 +704,14 @@ export async function checkAndTriggerScheduledReminder(
     playSound: schedule.soundEnabled,
     data: {
       url: "/?view=challenges",
+      category: "workout",
       action: "scheduled_workout_reminder",
       scheduledTime: schedule.scheduledTime
     }
   });
 
   if (dispatched) {
+    markCategoryReminderDispatched("workout", todayStr);
     localStorage.setItem("alexfit_last_reminder_fired_key", triggerKey);
     const updatedSchedule: WorkoutReminderSchedule = {
       ...schedule,

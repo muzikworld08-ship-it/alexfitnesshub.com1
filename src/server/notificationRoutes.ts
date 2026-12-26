@@ -7,6 +7,14 @@ import { getFirestore as getAdminFirestore, type Firestore as AdminFirestore, Fi
 import { getMessaging as getAdminMessaging, type Messaging as AdminMessaging } from "firebase-admin/messaging";
 import { getAuth as getAdminAuth } from "firebase-admin/auth";
 
+import {
+  APP_NOTIFICATION_BADGE,
+  APP_NOTIFICATION_COLOR,
+  APP_NOTIFICATION_ICON,
+  getAndroidChannelIdForCategory,
+  resolveBrandedCategory
+} from "../constants/notificationBranding";
+
 export interface NotificationRoutesDeps {
   verifyFirebaseIdToken: (token: string) => Promise<{ uid: string; email?: string; email_verified?: boolean } | null>;
   isServerAdminEmail: (email?: string | null) => boolean;
@@ -17,6 +25,8 @@ type NotificationCategory =
   | "hydration"
   | "nutrition"
   | "motivation"
+  | "dailyHabit"
+  | "challenge"
   | "progress"
   | "cardio"
   | "announcements";
@@ -31,44 +41,39 @@ interface MessageTemplate {
 }
 
 const DEFAULT_TEMPLATES: MessageTemplate[] = [
-  // Workout (free-safe defaults; premium templates explicitly marked)
-  { id: "w1", category: "workout", title: "Ready for today, {{name}}?", body: "Your next session is waiting. Even 20 focused minutes builds momentum.", url: "/free-workout", premiumOnly: false },
-  { id: "w2", category: "workout", title: "Stay consistent today, {{name}}", body: "Show up for today's workout and keep your streak moving forward.", url: "/free-workout", premiumOnly: false },
-  { id: "w3", category: "workout", title: "Time to train, {{name}}", body: "Start with a quick warm-up and focus on clean reps today.", url: "/free-workout", premiumOnly: false },
-  { id: "w4", category: "workout", title: "Your session is ready", body: "Keep the habit simple: press Start and finish one round at a time.", url: "/free-workout", premiumOnly: false },
-  { id: "w5", category: "workout", title: "Build today's win, {{name}}", body: "Consistency beats perfection. Complete today's workout session.", url: "/free-workout", premiumOnly: false },
-  { id: "wp1", category: "workout", title: "Today's plan is ready, {{name}}", body: "Open your active challenge and complete today's scheduled drills.", url: "/daily-plan", premiumOnly: true },
-  { id: "wp2", category: "workout", title: "Challenge check-in, {{name}}", body: "Keep your program moving — today's drills are queued for you.", url: "/challenges", premiumOnly: true },
+  // 1. Water / Hydration reminders
+  { id: "h1", category: "hydration", title: "WATER REMINDER", body: "Time to hydrate. Keep up with your daily water goal.", url: "/progress-tracker?tab=hydration" },
+  { id: "h2", category: "hydration", title: "WATER REMINDER", body: "Grab a full glass of water right now, {{name}}, and hit your hydration target.", url: "/progress-tracker?tab=hydration" },
 
-  // Nutrition (premium check-in priority #2)
-  { id: "np1", category: "nutrition", title: "Nutrition check-in, {{name}}", body: "Log your meals and stay mindful of your sugar and protein targets today.", url: "/nutrition", premiumOnly: true },
-  { id: "np2", category: "nutrition", title: "Fuel your day, {{name}}", body: "Check your calorie and macro targets inside your Nutrition Hub.", url: "/nutrition", premiumOnly: true },
-  { id: "n1", category: "nutrition", title: "Simple meal tip, {{name}}", body: "Pair lean protein with vegetables or fruit for steady energy.", url: "/progress-tracker", premiumOnly: false },
-  { id: "n2", category: "nutrition", title: "Watch added sugar", body: "Swap one sugary drink for water or unsweetened tea today.", url: "/progress-tracker", premiumOnly: false },
+  // 2. Workout reminders
+  { id: "w1", category: "workout", title: "WORKOUT REMINDER", body: "Your scheduled workout is ready. Open ALEXFITNESSHUB.", url: "/free-workout", premiumOnly: false },
+  { id: "w2", category: "workout", title: "WORKOUT REMINDER", body: "Time to train, {{name}}. Open ALEXFITNESSHUB and complete today's session.", url: "/free-workout", premiumOnly: false },
+  { id: "wp1", category: "workout", title: "WORKOUT REMINDER", body: "Your scheduled workout is ready. Open ALEXFITNESSHUB.", url: "/challenges", premiumOnly: true },
+  { id: "wp2", category: "workout", title: "WORKOUT REMINDER", body: "Today's drills are queued, {{name}}. Open ALEXFITNESSHUB to begin.", url: "/daily-plan", premiumOnly: true },
 
-  // Cardio (only sent when admin assigned cardio for today)
-  { id: "c1", category: "cardio", title: "Assigned cardio today, {{name}}", body: "You have a cardio session assigned for today. Open Cardio Center to track it.", url: "/cardio", premiumOnly: false },
-  { id: "c2", category: "cardio", title: "Ready for your cardio, {{name}}?", body: "Your coach-assigned cardio session is waiting in the Cardio Center.", url: "/cardio", premiumOnly: false },
+  // 3. Meal / Nutrition reminders
+  { id: "np1", category: "nutrition", title: "MEAL REMINDER", body: "It's time for your scheduled meal.", url: "/nutrition", premiumOnly: true },
+  { id: "np2", category: "nutrition", title: "MEAL REMINDER", body: "Fuel up, {{name}}. Log your scheduled meal in ALEXFITNESSHUB.", url: "/nutrition", premiumOnly: true },
+  { id: "n1", category: "nutrition", title: "MEAL REMINDER", body: "It's time for your scheduled meal.", url: "/progress-tracker", premiumOnly: false },
 
-  // Hydration
-  { id: "h1", category: "hydration", title: "Water check, {{name}}", body: "Grab a full glass of water right now to stay sharp and hydrated.", url: "/progress-tracker" },
-  { id: "h2", category: "hydration", title: "Hydration reminder", body: "Sip water before your next meal or workout session.", url: "/progress-tracker" },
-  { id: "h3", category: "hydration", title: "Top up your bottle", body: "Staying hydrated helps energy, focus, and recovery all day.", url: "/progress-tracker" },
-  { id: "h4", category: "hydration", title: "Quick water break, {{name}}", body: "Pause for 30 seconds and drink a cool glass of water.", url: "/progress-tracker" },
+  // 4. Cardio reminders
+  { id: "c1", category: "cardio", title: "CARDIO REMINDER", body: "Your cardio session is waiting. Start tracking your activity.", url: "/cardio", premiumOnly: false },
+  { id: "c2", category: "cardio", title: "CARDIO REMINDER", body: "Ready to move, {{name}}? Open Cardio Center in ALEXFITNESSHUB.", url: "/cardio", premiumOnly: false },
 
-  // Motivation
-  { id: "m1", category: "motivation", title: "Keep going strong, {{name}}", body: "Consistency is built one ordinary day at a time. You've got this.", url: "/home" },
-  { id: "m2", category: "motivation", title: "Small wins count, {{name}}", body: "Showing up today keeps your future self proud.", url: "/home" },
-  { id: "m3", category: "motivation", title: "Stay focused today", body: "Progress comes from steady habits, not perfect days.", url: "/home" },
-  { id: "m4", category: "motivation", title: "One step closer, {{name}}", body: "Every focused session moves you closer to your goal.", url: "/home" },
+  // 5. Daily habit reminders (supports both dailyHabit and legacy motivation category)
+  { id: "dh1", category: "dailyHabit", title: "DAILY HABIT REMINDER", body: "Check your daily habits and update your progress.", url: "/daily-habit-tracker" },
+  { id: "m1", category: "motivation", title: "DAILY HABIT REMINDER", body: "Check your daily habits and update your progress.", url: "/daily-habit-tracker" },
 
-  // Progress
-  { id: "p1", category: "progress", title: "Check your progress, {{name}}", body: "Log your latest weight or review your weekly workout streak.", url: "/progress-tracker" },
-  { id: "p2", category: "progress", title: "Track today's win", body: "Take 30 seconds to update your progress tracker.", url: "/progress-tracker" },
-  { id: "p3", category: "progress", title: "See how far you've come", body: "Your recent workouts and logs are ready to review.", url: "/progress-tracker" },
+  // 6. Challenge reminders
+  { id: "ch1", category: "challenge", title: "CHALLENGE REMINDER", body: "Your active challenge session is waiting. Open ALEXFITNESSHUB.", url: "/challenges", premiumOnly: true },
+  { id: "ch2", category: "challenge", title: "CHALLENGE REMINDER", body: "Keep your workout challenge streak alive today, {{name}}.", url: "/free-workout", premiumOnly: false },
+
+  // 7. Progress reminders
+  { id: "p1", category: "progress", title: "PROGRESS REMINDER", body: "Log your progress check-in and review your weekly momentum.", url: "/progress-tracker" },
+  { id: "p2", category: "progress", title: "PROGRESS REMINDER", body: "Update today's metrics in ALEXFITNESSHUB Progress Tracker.", url: "/progress-tracker" },
 
   // Announcements fallback
-  { id: "a1", category: "announcements", title: "AlexFitnessHub update", body: "Stay consistent with your weekly fitness routine.", url: "/home" }
+  { id: "a1", category: "announcements", title: "ALEXFITNESSHUB UPDATE", body: "Stay consistent with your weekly fitness routine in ALEXFITNESSHUB.", url: "/home" }
 ];
 
 function formatFirstName(userData: Record<string, any> | undefined): string {
@@ -173,7 +178,10 @@ function safeCompareSecret(provided: string, expected: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-function getLocalClock(now: Date, timeZone: string): { dateKey: string; minutes: number; dayOfYear: number } {
+function getLocalClock(
+  now: Date,
+  timeZone: string
+): { dateKey: string; minutes: number; dayOfYear: number; weekday: number } {
   let tz = "UTC";
   try {
     Intl.DateTimeFormat(undefined, { timeZone }).format(now);
@@ -203,11 +211,13 @@ function getLocalClock(now: Date, timeZone: string): { dateKey: string; minutes:
   const startOfYear = Date.UTC(parseInt(year, 10), 0, 1);
   const currentDay = Date.UTC(parseInt(year, 10), parseInt(month, 10) - 1, parseInt(day, 10));
   const dayOfYear = Math.floor((currentDay - startOfYear) / 86400000) + 1;
+  const weekday = new Date(currentDay).getUTCDay();
 
   return {
     dateKey: `${year}-${month}-${day}`,
     minutes: hour * 60 + minute,
-    dayOfYear
+    dayOfYear,
+    weekday
   };
 }
 
@@ -248,11 +258,16 @@ async function sendMulticastAndCleanup(
   ctx: AdminSdkContext,
   uid: string,
   tokens: Array<{ id: string; token: string }>,
-  payload: { title: string; body: string; url: string; category: string; tag?: string }
+  payload: { title: string; body: string; url: string; category: string; tag?: string; soundEnabled?: boolean }
 ): Promise<{ delivered: number; failed: number }> {
   let delivered = 0;
   let failed = 0;
   if (tokens.length === 0) return { delivered, failed };
+
+  const channelId = getAndroidChannelIdForCategory(payload.category);
+  const brandedMeta = resolveBrandedCategory(payload.category);
+  const withSound = payload.soundEnabled !== false;
+  const tag = payload.tag || `afh-${payload.category}`;
 
   const chunkSize = 500;
   for (let i = 0; i < tokens.length; i += chunkSize) {
@@ -265,12 +280,48 @@ async function sendMulticastAndCleanup(
         body: payload.body,
         url: payload.url || "/",
         category: payload.category,
-        tag: payload.tag || `afh-${payload.category}`
+        tag,
+        brand: "ALEXFITNESSHUB",
+        actionTitle: brandedMeta.actionTitle,
+        silent: withSound ? "false" : "true"
+      },
+      android: {
+        priority: "high",
+        notification: {
+          channelId,
+          color: APP_NOTIFICATION_COLOR,
+          tag,
+          ...(withSound ? { sound: "default" } : {})
+        }
+      },
+      apns: {
+        headers: {
+          "apns-push-type": "alert",
+          "apns-priority": "10"
+        },
+        payload: {
+          aps: {
+            ...(withSound ? { sound: "default" } : {}),
+            threadId: `afh-${payload.category}`,
+            mutableContent: true
+          }
+        }
       },
       webpush: {
+        headers: {
+          Urgency: "high"
+        },
         notification: {
-          icon: "/icons/icon-192.png",
-          badge: "/icons/icon-192.png"
+          title: payload.title,
+          body: payload.body,
+          icon: APP_NOTIFICATION_ICON,
+          badge: APP_NOTIFICATION_BADGE,
+          tag,
+          silent: !withSound,
+          data: {
+            url: payload.url || "/",
+            category: payload.category
+          }
         },
         fcmOptions: { link: payload.url || "/" }
       }
@@ -407,8 +458,42 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         const uid = String(settings.userId || docSnap.id);
         const tz = typeof settings.timezone === "string" && settings.timezone ? settings.timezone : "UTC";
         const clock = getLocalClock(now, tz);
+        const cats = settings.categories || {};
+        const catSchedules = (settings.categorySchedules && typeof settings.categorySchedules === "object"
+          ? settings.categorySchedules
+          : {}) as Record<string, { enabled?: boolean; time?: string; days?: number[]; soundEnabled?: boolean }>;
 
-        if (!isInWindow15(clock.minutes, settings.preferredTime || "08:00")) {
+        // Check if any enabled category has a custom scheduled window matching right now
+        const dueCustomCategories: Array<{ cat: NotificationCategory; soundEnabled: boolean }> = [];
+        const trackedCategoryKeys: NotificationCategory[] = [
+          "workout",
+          "hydration",
+          "nutrition",
+          "cardio",
+          "dailyHabit",
+          "challenge",
+          "progress"
+        ];
+        for (const catKey of trackedCategoryKeys) {
+          const isEnabled =
+            catKey === "dailyHabit"
+              ? (cats.dailyHabit ?? cats.motivation) !== false
+              : cats[catKey] !== false;
+          if (!isEnabled) continue;
+          const sched = catSchedules[catKey];
+          if (!sched || sched.enabled === false) continue;
+          const daysOk = !Array.isArray(sched.days) || sched.days.length === 0 || sched.days.includes(clock.weekday);
+          if (!daysOk) continue;
+          if (sched.time && isInWindow15(clock.minutes, sched.time) && sched.time !== (settings.preferredTime || "08:00")) {
+            dueCustomCategories.push({
+              cat: catKey,
+              soundEnabled: sched.soundEnabled !== false && settings.soundEnabled !== false
+            });
+          }
+        }
+
+        const primaryWindowMatch = isInWindow15(clock.minutes, settings.preferredTime || "08:00");
+        if (!primaryWindowMatch && dueCustomCategories.length === 0) {
           skippedCount++;
           continue;
         }
@@ -419,23 +504,7 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
           continue;
         }
 
-        // Idempotent daily lock so retries never duplicate messages
-        const lockRef = ctx.db.collection("notification_history").doc(`daily_${uid}_${clock.dateKey}`);
-        try {
-          await lockRef.create({
-            userId: uid,
-            type: "daily",
-            dateKey: clock.dateKey,
-            status: "processing",
-            readStatus: "unread",
-            read: false,
-            createdAt: FieldValue.serverTimestamp()
-          });
-        } catch {
-          skippedCount++;
-          continue;
-        }
-
+        // Strict priority order when evaluating the daily preferredTime slot
         const userDoc = await ctx.db.collection("users").doc(uid).get().catch(() => null);
         const userData = userDoc?.data();
         const isPaid = userHasPaidAccess(userData, deps.isServerAdminEmail);
@@ -451,32 +520,50 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         );
         const assignedCardioToday = hasAdminAssignedCardioToday(userData, clock.dateKey);
 
-        const cats = settings.categories || {};
-
-        // Strict priority order:
-        // 1) unfinished workout today
-        // 2) premium nutrition check-in
-        // 3) cardio only if admin-assigned today
-        // 4) rotating motivation / hydration / progress
-        let chosenCat: NotificationCategory | null = null;
-        if (cats.workout !== false && !workoutDoneToday) {
-          chosenCat = "workout";
-        } else if (cats.nutrition !== false && isPaid) {
-          chosenCat = "nutrition";
-        } else if (cats.cardio !== false && assignedCardioToday) {
-          chosenCat = "cardio";
-        } else {
-          const rotation: NotificationCategory[] = [];
-          if (cats.motivation !== false) rotation.push("motivation");
-          if (cats.hydration !== false) rotation.push("hydration");
-          if (cats.progress !== false) rotation.push("progress");
-          if (rotation.length > 0) {
-            chosenCat = rotation[clock.dayOfYear % rotation.length];
+        let chosenCat: NotificationCategory | null = dueCustomCategories[0]?.cat || null;
+        if (!chosenCat && primaryWindowMatch) {
+          if (cats.workout !== false && !workoutDoneToday) {
+            chosenCat = "workout";
+          } else if (cats.challenge !== false && isPaid) {
+            chosenCat = "challenge";
+          } else if (cats.nutrition !== false && isPaid) {
+            chosenCat = "nutrition";
+          } else if (cats.cardio !== false && assignedCardioToday) {
+            chosenCat = "cardio";
+          } else {
+            const rotation: NotificationCategory[] = [];
+            if ((cats.dailyHabit ?? cats.motivation) !== false) rotation.push("dailyHabit");
+            if (cats.hydration !== false) rotation.push("hydration");
+            if (cats.progress !== false) rotation.push("progress");
+            if (rotation.length > 0) {
+              chosenCat = rotation[clock.dayOfYear % rotation.length];
+            }
           }
         }
 
         if (!chosenCat) {
-          await lockRef.delete().catch(() => {});
+          skippedCount++;
+          continue;
+        }
+
+        // Idempotent daily lock per user + category + dateKey so retries never send duplicates
+        const lockDocId =
+          dueCustomCategories.length > 0
+            ? `daily_${uid}_${chosenCat}_${clock.dateKey}`
+            : `daily_${uid}_${clock.dateKey}`;
+        const lockRef = ctx.db.collection("notification_history").doc(lockDocId);
+        try {
+          await lockRef.create({
+            userId: uid,
+            type: "daily",
+            category: chosenCat,
+            dateKey: clock.dateKey,
+            status: "processing",
+            readStatus: "unread",
+            read: false,
+            createdAt: FieldValue.serverTimestamp()
+          });
+        } catch {
           skippedCount++;
           continue;
         }
@@ -525,12 +612,16 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
           continue;
         }
 
+        const customMatch = dueCustomCategories.find((d) => d.cat === chosenCat);
+        const soundEnabled = customMatch ? customMatch.soundEnabled : settings.soundEnabled !== false;
+
         const result = await sendMulticastAndCleanup(ctx, uid, tokens, {
           title: finalTitle,
           body: finalBody,
           url: rawTpl.url,
           category: chosenCat,
-          tag: `daily-${clock.dateKey}`
+          tag: `daily-${chosenCat}-${clock.dateKey}`,
+          soundEnabled
         });
 
         await lockRef.set({
@@ -967,6 +1058,8 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
       "hydration",
       "nutrition",
       "motivation",
+      "dailyHabit",
+      "challenge",
       "progress",
       "cardio",
       "announcements"

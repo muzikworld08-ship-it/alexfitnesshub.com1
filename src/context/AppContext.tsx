@@ -499,12 +499,22 @@ export const normalizeExerciseId = (id: string): string => {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currentView, setViewInternal] = useState<string>(() => {
     const pathname = window.location.pathname;
+    const searchParams = new URLSearchParams(window.location.search);
+    const queryViewRaw = (searchParams.get("view") || "").trim();
     const isExplicitLogout = localStorage.getItem("fit_explicitly_logged_out") === "true";
 
-    // Always honor explicit URL paths on refresh via the single canonical route table
-    const resolvedFromUrl = resolveViewFromPath(pathname);
+    // Always honor explicit URL paths or ?view= deep links (e.g., from push notification clicks or PWA shortcuts)
+    const resolvedQueryView =
+      queryViewRaw && queryViewRaw !== "home"
+        ? resolveViewFromPath(`/${queryViewRaw.replace(/^\/+/, "")}`)
+        : "";
+    const resolvedFromUrl =
+      resolvedQueryView && resolvedQueryView !== "home"
+        ? resolvedQueryView
+        : resolveViewFromPath(pathname);
+
     const isAuthEntryPath =
-      pathname === "/" ||
+      (pathname === "/" && !resolvedQueryView) ||
       pathname === "/home" ||
       pathname === "/login" ||
       pathname === "/signin" ||
@@ -2026,6 +2036,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             badge: isUserPremium ? (userIsAdmin ? "Admin Athlete" : "Premium Athlete") : "Free Athlete",
             onboardingCompleted: resolvedCompleted
           };
+
+          if (userIsAdmin && (firebaseUser.emailVerified || fetchedData.role === "admin")) {
+            if (fetchedData.role !== "admin") {
+              safeFirestoreSetDoc(userDocRef, {
+                role: "admin",
+                subscriptionStatus: "premium",
+                isPremium: true,
+                premiumAccess: true
+              }, { merge: true }).catch(() => {});
+            }
+            safeFirestoreSetDoc(doc(db, "admins", uid), {
+              uid,
+              email: email.toLowerCase().trim(),
+              role: "admin",
+              updatedAt: new Date().toISOString()
+            }, { merge: true }).catch(() => {});
+          }
         } else if (userSnap && typeof userSnap.exists === "function" && !userSnap.exists()) {
           // Document confirmed absent — create strictly via transaction so existing docs are never overwritten
           profile = {
@@ -2053,6 +2080,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }).catch((err) => {
             console.warn("Firestore initial profile transaction notice:", err);
           });
+          if (isAdmin && firebaseUser.emailVerified) {
+            safeFirestoreSetDoc(doc(db, "admins", uid), {
+              uid,
+              email: email.toLowerCase().trim(),
+              role: "admin",
+              updatedAt: new Date().toISOString()
+            }, { merge: true }).catch(() => {});
+          }
         } else {
           // Timeout occurred: keep local state without overwriting Firestore
           profile = baseProfile;
@@ -2350,13 +2385,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   freeTrialDaysRemaining: 0,
                   onboardingCompleted: resolvedCompleted
                 };
-                // Ensure authorized admin emails always have role: "admin" synced in Firestore
-                if (isAdmin && fetched.role !== "admin") {
-                  safeFirestoreSetDoc(userDocRef, {
+                // Ensure authorized admin emails always have role: "admin" and admins/{uid} synced in Firestore
+                if (isAdmin && (firebaseUser.emailVerified || fetched.role === "admin")) {
+                  if (fetched.role !== "admin") {
+                    safeFirestoreSetDoc(userDocRef, {
+                      role: "admin",
+                      subscriptionStatus: "premium",
+                      isPremium: true,
+                      premiumAccess: true
+                    }, { merge: true }).catch(() => {});
+                  }
+                  safeFirestoreSetDoc(doc(db, "admins", firebaseUser.uid), {
+                    uid: firebaseUser.uid,
+                    email: (firebaseUser.email || fetched.email || "").toLowerCase().trim(),
                     role: "admin",
-                    subscriptionStatus: "premium",
-                    isPremium: true,
-                    premiumAccess: true
+                    updatedAt: new Date().toISOString()
                   }, { merge: true }).catch(() => {});
                 }
                 // Cache in local storage for subsequent offline loads
@@ -2406,6 +2449,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                     };
                   }
                 });
+                if (isAdmin && firebaseUser.emailVerified) {
+                  safeFirestoreSetDoc(doc(db, "admins", firebaseUser.uid), {
+                    uid: firebaseUser.uid,
+                    email: (firebaseUser.email || "").toLowerCase().trim(),
+                    role: "admin",
+                    updatedAt: new Date().toISOString()
+                  }, { merge: true }).catch(() => {});
+                }
                 // Cache in local storage
                 safeSetItem(`fit_user_${profile.uid}`, JSON.stringify(profile));
                 safeSetItem("fit_last_known_user", JSON.stringify(profile));
@@ -2607,16 +2658,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setCustomPrograms([]);
           setWeeklyReports([]);
         } else {
-          // Attempt to restore cached user profile so existing accounts never drop session
+          // Never restore cached admin UI sessions without live Firebase Auth (writes/uploads require request.auth)
           try {
             const parsed = JSON.parse(cachedUserStr);
-            if (parsed && (parsed.uid || parsed.email)) {
+            const isCachedAdmin = Boolean(
+              parsed && (parsed.role === "admin" || isEmailAdmin(parsed.email))
+            );
+            if (!isCachedAdmin && parsed && (parsed.uid || parsed.email)) {
               const effectiveUid = parsed.uid || activeUid || "athlete";
               localStorage.setItem("fit_active_uid", effectiveUid);
               if (parsed.email) localStorage.setItem("fit_saved_email", parsed.email);
               setUser(parsed);
               loadUserDataOnce(effectiveUid);
             } else {
+              localStorage.removeItem("fit_active_uid");
               setUser(null);
             }
           } catch (e) {

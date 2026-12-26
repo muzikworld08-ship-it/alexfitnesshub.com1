@@ -28,6 +28,8 @@ interface TemplateRow {
     | "hydration"
     | "nutrition"
     | "motivation"
+    | "dailyHabit"
+    | "challenge"
     | "progress"
     | "cardio"
     | "announcements";
@@ -397,11 +399,13 @@ export default function AdminNotificationsPanel() {
             className="min-h-[40px] px-3 rounded-xl bg-[#F7F7F7] dark:bg-[#0B0B0F] border border-[#E5E5E5] dark:border-neutral-700 text-xs"
           >
             <option value="workout">Workout</option>
-            <option value="nutrition">Nutrition</option>
-            <option value="hydration">Hydration</option>
-            <option value="motivation">Motivation</option>
-            <option value="progress">Progress</option>
+            <option value="nutrition">Meal / Nutrition</option>
+            <option value="hydration">Water / Hydration</option>
             <option value="cardio">Cardio</option>
+            <option value="dailyHabit">Daily Habit</option>
+            <option value="challenge">Challenge</option>
+            <option value="progress">Progress</option>
+            <option value="motivation">Motivation (legacy)</option>
             <option value="announcements">Announcements</option>
           </select>
           <input

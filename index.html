@@ -149,7 +149,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="AFH" />
+    <meta name="apple-mobile-web-app-title" content="ALEXFITNESSHUB" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -211,59 +211,53 @@
         } catch (e) {}
       })();
 
-      // Service Worker Handling: non-blocking registration with guarded updates (no mid-boot reload loops)
-      if ("serviceWorker" in navigator) {
-        const isDevHost = window.location.hostname === "localhost" || 
-                          window.location.hostname.includes("ais-dev") ||
-                          window.location.hostname.includes("ais-pre") ||
-                          window.location.hostname.includes("webcontainer");
-        
-        if (isDevHost) {
-          navigator.serviceWorker.getRegistrations().then((registrations) => {
-            for (const reg of registrations) {
-              reg.unregister();
-            }
-          });
-        } else {
-          // Let newly activated service workers take over cleanly on the next navigation without forcing a mid-boot reload
-          navigator.serviceWorker.addEventListener("controllerchange", () => {});
+      // Service Worker Handling: register unified /service-worker.js on Web & PWA only (skip inside Capacitor native wrapper)
+      var isNativeContainer = Boolean(
+        window.Capacitor &&
+          typeof window.Capacitor.isNativePlatform === "function" &&
+          window.Capacitor.isNativePlatform()
+      );
+      if ("serviceWorker" in navigator && !isNativeContainer) {
+        // Let newly activated service workers take over cleanly on next navigation without forcing a mid-boot reload
+        navigator.serviceWorker.addEventListener("controllerchange", function() {});
 
-          window.addEventListener("load", () => {
-            const registerSW = () => {
-              navigator.serviceWorker.register("/service-worker.js").then((registration) => {
-                let lastUpdateCheck = Date.now();
+        window.addEventListener("load", function() {
+          var registerSW = function() {
+            navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).then(function(registration) {
+              var lastUpdateCheck = Date.now();
 
-                registration.onupdatefound = () => {
-                  const installingWorker = registration.installing;
-                  if (installingWorker) {
-                    installingWorker.onstatechange = () => {
-                      if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
-                        window.__AFH_WAITING_SW__ = installingWorker;
-                        window.dispatchEvent(
-                          new CustomEvent("afh:sw-update-available", { detail: { worker: installingWorker } })
-                        );
-                      }
-                    };
-                  }
-                };
+              registration.onupdatefound = function() {
+                var installingWorker = registration.installing;
+                if (installingWorker) {
+                  installingWorker.onstatechange = function() {
+                    if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+                      window.__AFH_WAITING_SW__ = installingWorker;
+                      window.dispatchEvent(
+                        new CustomEvent("afh:sw-update-available", { detail: { worker: installingWorker } })
+                      );
+                    }
+                  };
+                }
+              };
 
-                // Throttled check (max once every 5 minutes) when returning to tab
-                document.addEventListener("visibilitychange", () => {
-                  if (document.visibilityState === "visible" && Date.now() - lastUpdateCheck > 300000) {
-                    lastUpdateCheck = Date.now();
-                    registration.update().catch(() => {});
-                  }
-                });
-              }).catch(() => {});
-            };
+              // Throttled check (max once every 5 minutes) when returning to tab
+              document.addEventListener("visibilitychange", function() {
+                if (document.visibilityState === "visible" && Date.now() - lastUpdateCheck > 300000) {
+                  lastUpdateCheck = Date.now();
+                  registration.update().catch(function() {});
+                }
+              });
+            }).catch(function(err) {
+              console.warn("[AFH SW] Registration notice:", err);
+            });
+          };
 
-            if ("requestIdleCallback" in window) {
-              window.requestIdleCallback(registerSW, { timeout: 4000 });
-            } else {
-              setTimeout(registerSW, 2000);
-            }
-          });
-        }
+          if ("requestIdleCallback" in window) {
+            window.requestIdleCallback(registerSW, { timeout: 4000 });
+          } else {
+            setTimeout(registerSW, 2000);
+          }
+        });
       }
 
       // Recover gracefully from stale Vite dynamic chunk load errors after new deployments

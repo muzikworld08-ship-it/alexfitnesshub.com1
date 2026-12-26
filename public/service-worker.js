@@ -1,7 +1,7 @@
-// ALEX FITNESS HUB Service Worker
-// Version: afh-sw-v7.0.0
+// ALEX FITNESS HUB Unified Service Worker
+// Version: afh-sw-v9.0.0 (Unified PWA, Offline Caching, Cross-Platform FCM & iOS/Android Branding)
 
-const CACHE_VERSION = "v7";
+const CACHE_VERSION = "v9";
 const SHELL_CACHE = `afh-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `afh-static-${CACHE_VERSION}`;
 const MEDIA_CACHE = `afh-media-${CACHE_VERSION}`;
@@ -17,6 +17,171 @@ const SHELL_ASSETS = [
   "/icons/icon-512.png"
 ];
 
+let fcmCompatInitialized = false;
+const recentPushDedup = new Map();
+
+function isDuplicatePushKey(key) {
+  if (!key) return false;
+  const now = Date.now();
+  for (const [k, ts] of recentPushDedup.entries()) {
+    if (now - ts > 10000) recentPushDedup.delete(k);
+  }
+  if (recentPushDedup.has(key)) return true;
+  recentPushDedup.set(key, now);
+  return false;
+}
+
+function getCategoryDefaultCopy(category) {
+  const norm = String(category || "").toLowerCase();
+  if (norm === "hydration" || norm === "water") {
+    return {
+      title: "WATER REMINDER",
+      body: "Time to hydrate. Keep up with your daily water goal.",
+      url: "/progress-tracker?tab=hydration",
+      actionTitle: "Log Water"
+    };
+  }
+  if (norm === "nutrition" || norm === "meal") {
+    return {
+      title: "MEAL REMINDER",
+      body: "It's time for your scheduled meal.",
+      url: "/nutrition",
+      actionTitle: "Open Meals"
+    };
+  }
+  if (norm === "cardio") {
+    return {
+      title: "CARDIO REMINDER",
+      body: "Your cardio session is waiting. Start tracking your activity.",
+      url: "/cardio",
+      actionTitle: "Open Cardio"
+    };
+  }
+  if (norm === "dailyhabit" || norm === "daily_habit" || norm === "motivation") {
+    return {
+      title: "DAILY HABIT REMINDER",
+      body: "Check your daily habits and update your progress.",
+      url: "/daily-habit-tracker",
+      actionTitle: "Check Habits"
+    };
+  }
+  if (norm === "challenge") {
+    return {
+      title: "CHALLENGE REMINDER",
+      body: "Your active challenge session is waiting. Open ALEXFITNESSHUB.",
+      url: "/challenges",
+      actionTitle: "Open Challenge"
+    };
+  }
+  if (norm === "progress") {
+    return {
+      title: "PROGRESS REMINDER",
+      body: "Log your progress check-in and review your weekly momentum.",
+      url: "/progress-tracker",
+      actionTitle: "View Progress"
+    };
+  }
+  return {
+    title: "WORKOUT REMINDER",
+    body: "Your scheduled workout is ready. Open ALEXFITNESSHUB.",
+    url: "/challenges",
+    actionTitle: "Open App"
+  };
+}
+
+function buildSafeNotificationOptions({ body, icon, badge, tag, url, category, actionTitle, silent }) {
+  const opts = {
+    body: body || "Open ALEXFITNESSHUB to continue.",
+    icon: icon || "/icons/icon-192.png",
+    badge: badge || "/favicon.png",
+    tag: tag || `afh-${category || "general"}`,
+    data: { url: url || "/?source=pwa", category: category || "workout", timestamp: Date.now() },
+    requireInteraction: false,
+    silent: Boolean(silent)
+  };
+
+  // Safari/iOS WebKit may omit or reject Notification.actions and navigator.vibrate
+  if (typeof Notification !== "undefined" && Notification.prototype && "actions" in Notification.prototype) {
+    opts.actions = [
+      { action: "open", title: actionTitle || "Open App" },
+      { action: "dismiss", title: "Dismiss" }
+    ];
+  }
+  if (!silent && typeof navigator !== "undefined" && "vibrate" in navigator) {
+    opts.vibrate = [200, 100, 200];
+  }
+  return opts;
+}
+
+async function safeShowNotification(title, options) {
+  try {
+    return await self.registration.showNotification(title, options);
+  } catch {
+    // Fallback for stricter iOS Safari builds that reject actions/vibrate
+    const minimal = {
+      body: options.body,
+      icon: options.icon,
+      badge: options.badge,
+      tag: options.tag,
+      data: options.data
+    };
+    return self.registration.showNotification(title, minimal);
+  }
+}
+
+// Firebase Cloud Messaging background integration (guarded against offline or blocked CDN access)
+try {
+  importScripts("https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js");
+  importScripts("https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging-compat.js");
+
+  if (typeof firebase !== "undefined" && !firebase.apps.length) {
+    firebase.initializeApp({
+      apiKey: "AIzaSyCN-LfNHvWpZK9d8wDqKhlPGjgsJa0MscQ",
+      authDomain: "alex-project-777.firebaseapp.com",
+      projectId: "alex-project-777",
+      storageBucket: "alex-project-777.firebasestorage.app",
+      messagingSenderId: "990644348112",
+      appId: "1:990644348112:web:e1987e4b4b889d5b85ead5"
+    });
+  }
+
+  if (typeof firebase !== "undefined" && typeof firebase.messaging === "function") {
+    const messaging = firebase.messaging();
+    fcmCompatInitialized = true;
+    messaging.onBackgroundMessage((payload) => {
+      // If payload has a top-level notification, FCM SDK/browser displays it automatically
+      if (payload && payload.notification && payload.notification.title) {
+        return;
+      }
+
+      const data = (payload && payload.data) || {};
+      const defaults = getCategoryDefaultCopy(data.category);
+      const title = data.title || defaults.title;
+      const body = data.body || defaults.body;
+      const url = data.url || defaults.url;
+      const tag = data.tag || `afh-${data.category || "daily"}`;
+      if (isDuplicatePushKey(`${tag}:${title}:${body}`)) {
+        return;
+      }
+
+      const opts = buildSafeNotificationOptions({
+        body,
+        icon: data.icon || "/icons/icon-192.png",
+        badge: "/favicon.png",
+        tag,
+        url,
+        category: data.category,
+        actionTitle: data.actionTitle || defaults.actionTitle,
+        silent: data.silent === "true"
+      });
+      return safeShowNotification(title, opts);
+    });
+  }
+} catch {
+  // Offline or gstatic CDN unavailable; service worker continues with native PushEvent handling
+  fcmCompatInitialized = false;
+}
+
 function shouldBypassCache(request, url) {
   if (request.method !== "GET") return true;
   if (request.headers.has("range")) return true;
@@ -28,6 +193,17 @@ function shouldBypassCache(request, url) {
 
   // Never cache API routes
   if (path.startsWith("/api/")) return true;
+
+  // Never cache Vite dev server modules or hot-reload assets
+  if (
+    path.startsWith("/@") ||
+    path.startsWith("/src/") ||
+    path.includes("node_modules") ||
+    search.includes("t=") ||
+    search.includes("import")
+  ) {
+    return true;
+  }
 
   // Never cache Firebase Auth / Firestore / Realtime / Identity endpoints
   if (
@@ -55,7 +231,7 @@ function shouldBypassCache(request, url) {
   // Never cache video streams
   if (/\.(mp4|webm|mov|m4v|m3u8)(\?|$)/i.test(path)) return true;
 
-  // Never cache service worker or manifest
+  // Never cache service workers or manifest
   if (
     path.endsWith("/service-worker.js") ||
     path.endsWith("/sw.js") ||
@@ -94,7 +270,9 @@ async function trimCache(cacheName, maxEntries) {
   }
 }
 
+// Installation: Cache core shell and immediately activate
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) =>
       Promise.allSettled(
@@ -108,17 +286,7 @@ self.addEventListener("install", (event) => {
   );
 });
 
-self.addEventListener("message", (event) => {
-  if (event.data === "SKIP_WAITING" || (event.data && event.data.type === "SKIP_WAITING")) {
-    self.skipWaiting();
-  }
-  if (event.data === "CLEAR_CACHE" || (event.data && event.data.type === "CLEAR_CACHE")) {
-    event.waitUntil(
-      caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n))))
-    );
-  }
-});
-
+// Activation: Clean obsolete cache generations and claim all clients
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
@@ -134,6 +302,19 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Message handling: SKIP_WAITING and CLEAR_CACHE commands
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING" || (event.data && event.data.type === "SKIP_WAITING")) {
+    self.skipWaiting();
+  }
+  if (event.data === "CLEAR_CACHE" || (event.data && event.data.type === "CLEAR_CACHE")) {
+    event.waitUntil(
+      caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n))))
+    );
+  }
+});
+
+// Fetch handling: Network-first for HTML navigations, Cache-first for hashed static assets
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   let url;
@@ -143,7 +324,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation & index.html requests: always network-first, fallback to offline.html
+  // Navigation & index.html requests: network-first, fallback to offline.html
   if (request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
     event.respondWith(
       fetch(request, { cache: "no-store" })
@@ -179,7 +360,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-while-revalidate for images and GIFs (capped at 200 entries)
+  // Stale-while-revalidate for images and GIFs (capped at MAX_MEDIA_ENTRIES)
   if (isImageOrGif(url)) {
     event.respondWith(
       caches.open(MEDIA_CACHE).then(async (cache) => {
@@ -201,43 +382,58 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Push Notification Event Listener for background alerts
+// Push Notification Event Listener for background alerts & offline-FCM fallback
 self.addEventListener("push", (event) => {
-  let data = {
-    title: "AlexFitnessHub Workout Reminder",
-    body: "Time for your scheduled workout session! Let's crush today's training.",
-    icon: "/icons/icon-192.png",
-    badge: "/favicon.png",
-    tag: "alexfit-workout-reminder",
-    data: { url: "/?view=challenges&source=push" }
-  };
-
+  let raw = null;
   if (event.data) {
     try {
-      data = Object.assign(data, event.data.json());
+      raw = event.data.json();
     } catch {
-      data.body = event.data.text();
+      raw = { body: event.data.text() };
     }
   }
 
-  const options = {
-    body: data.body,
-    icon: data.icon || "/icons/icon-192.png",
-    badge: data.badge || "/favicon.png",
-    tag: data.tag || "alexfit-workout-reminder",
-    data: data.data || { url: "/?view=challenges&source=push" },
-    vibrate: [200, 100, 200],
-    requireInteraction: false,
-    actions: [
-      { action: "start", title: "Start Workout" },
-      { action: "dismiss", title: "Dismiss" }
-    ]
-  };
+  // If Firebase Messaging compat SDK initialized cleanly and this payload contains an FCM notification block
+  // (or FCM data handled by onBackgroundMessage), avoid displaying a duplicate second system notification.
+  if (fcmCompatInitialized && raw && (raw.notification?.title || raw.fcmMessageId || raw.from)) {
+    if (raw.notification?.title) {
+      return;
+    }
+    if (raw.data && !raw.notification) {
+      // onBackgroundMessage handles FCM data-only payloads when fcmCompatInitialized === true
+      return;
+    }
+  }
 
-  event.waitUntil(self.registration.showNotification(data.title, options));
+  const dataBlock = (raw && raw.data) || {};
+  const notifBlock = (raw && raw.notification) || {};
+  const category = dataBlock.category || (raw && raw.category) || "workout";
+  const defaults = getCategoryDefaultCopy(category);
+
+  const title = notifBlock.title || dataBlock.title || (raw && raw.title) || defaults.title;
+  const body = notifBlock.body || dataBlock.body || (raw && raw.body) || defaults.body;
+  const url = dataBlock.url || (raw && raw.url) || defaults.url;
+  const tag = dataBlock.tag || (raw && raw.tag) || `afh-${category}`;
+
+  if (isDuplicatePushKey(`${tag}:${title}:${body}`)) {
+    return;
+  }
+
+  const notificationOptions = buildSafeNotificationOptions({
+    body,
+    icon: notifBlock.icon || dataBlock.icon || "/icons/icon-192.png",
+    badge: "/favicon.png",
+    tag,
+    url,
+    category,
+    actionTitle: dataBlock.actionTitle || defaults.actionTitle,
+    silent: dataBlock.silent === "true"
+  });
+
+  event.waitUntil(safeShowNotification(title, notificationOptions));
 });
 
-// Notification Click Event Listener
+// Notification Click Event Listener: focus existing SPA window without destructive reload or open target URL
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
@@ -245,21 +441,35 @@ self.addEventListener("notificationclick", (event) => {
     return;
   }
 
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/?source=pwa";
+  const rawData = event.notification.data || {};
+  const fcmMsgData = (rawData.FCM_MSG && rawData.FCM_MSG.data) || {};
+  const targetUrl =
+    rawData.url || fcmMsgData.url || "/?source=pwa";
+  const category = rawData.category || fcmMsgData.category || "";
+
+  let resolvedUrl = "/";
+  try {
+    resolvedUrl = new URL(targetUrl, self.location.origin).href;
+  } catch (_) {
+    resolvedUrl = self.location.origin + "/";
+  }
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      // Check if an application window is already open; navigate via postMessage to preserve auth & in-memory state
       for (const client of clientList) {
-        if ("focus" in client) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
           client.postMessage({
             type: "ALEXFIT_NOTIFICATION_CLICKED",
-            url: targetUrl
+            url: targetUrl,
+            category
           });
           return client.focus();
         }
       }
+      // Cold start: no window is open yet
       if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
+        return clients.openWindow(resolvedUrl);
       }
     })
   );

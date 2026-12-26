@@ -23,8 +23,9 @@ import AdminNutritionCatalogManager from "./admin/AdminNutritionCatalogManager";
 import AdminAiWorkoutRulesPanel from "./admin/AdminAiWorkoutRulesPanel";
 import AdminGifCheckGrid from "./admin/AdminGifCheckGrid";
 import AdminModerationPanel from "./admin/AdminModerationPanel";
-import { db, safeFirestoreSetDoc } from "../lib/firebase";
-import { doc } from "firebase/firestore";
+import { auth, db, getFirebaseIdToken, isMockFirebase, safeFirestoreSetDoc, subscribeAuthUid } from "../lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { sendEmailVerification } from "firebase/auth";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
 import UnifiedExerciseMedia from "./UnifiedExerciseMedia";
 import { AssetManifestService } from "../services/AssetManifestService";
@@ -57,7 +58,8 @@ export default function AdminDashboard() {
     uploadExerciseMedia,
     editExercise,
     bulkDeleteExerciseMedia,
-    purgeImportedExercises
+    purgeImportedExercises,
+    loginWithGoogle
   } = useApp();
   
   const [userQuery, setUserQuery] = useState("");
@@ -100,6 +102,11 @@ export default function AdminDashboard() {
   const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());
   const [fsDiag, setFsDiag] = useState(() => getFirestoreDiagnostics());
   const [usagePanelOpen, setUsagePanelOpen] = useState(false);
+  const [liveAuthUid, setLiveAuthUid] = useState<string | null>(() => auth?.currentUser?.uid || null);
+  const [authEmailVerified, setAuthEmailVerified] = useState<boolean>(() => Boolean(auth?.currentUser?.emailVerified));
+  const [dbAdminConfirmed, setDbAdminConfirmed] = useState<boolean>(true);
+  const [authRecoveryFeedback, setAuthRecoveryFeedback] = useState<string | null>(null);
+  const [authRecoveryBusy, setAuthRecoveryBusy] = useState(false);
 
   useEffect(() => {
     const unsubSchedule = subscribeScheduleOverrides(() => {
@@ -109,11 +116,94 @@ export default function AdminDashboard() {
       setFsDiag(getFirestoreDiagnostics());
       setSyncStatus(getSyncStatus());
     });
+    const unsubAuth = subscribeAuthUid(async (uid) => {
+      setLiveAuthUid(uid);
+      const current = auth?.currentUser;
+      const verified = Boolean(current?.emailVerified);
+      setAuthEmailVerified(verified);
+
+      if (!uid || isMockFirebase || !db) {
+        setDbAdminConfirmed(false);
+        return;
+      }
+
+      if (verified && isEmailAdmin(current?.email)) {
+        setDbAdminConfirmed(true);
+        safeFirestoreSetDoc(doc(db, "admins", uid), {
+          uid,
+          email: String(current?.email || "").toLowerCase().trim(),
+          role: "admin",
+          updatedAt: new Date().toISOString()
+        }, { merge: true }).catch(() => {});
+        return;
+      }
+
+      try {
+        const [adminSnap, userSnap] = await Promise.all([
+          getDoc(doc(db, "admins", uid)).catch(() => null),
+          getDoc(doc(db, "users", uid)).catch(() => null)
+        ]);
+        const hasDbAdmin = Boolean(
+          adminSnap?.exists() ||
+          (userSnap?.exists() && (userSnap.data() as any)?.role === "admin")
+        );
+        setDbAdminConfirmed(hasDbAdmin);
+      } catch {
+        setDbAdminConfirmed(false);
+      }
+    });
     return () => {
       unsubSchedule();
       unsubDiag();
+      unsubAuth();
     };
   }, []);
+
+  const needsAdminAuthRecovery =
+    !isMockFirebase && (!liveAuthUid || (!authEmailVerified && !dbAdminConfirmed));
+
+  const handleRefreshAdminAuthSession = async () => {
+    setAuthRecoveryBusy(true);
+    setAuthRecoveryFeedback(null);
+    try {
+      if (auth?.currentUser) {
+        await auth.currentUser.reload();
+        await getFirebaseIdToken(true);
+        const verified = Boolean(auth.currentUser.emailVerified);
+        setAuthEmailVerified(verified);
+        if (verified && isEmailAdmin(auth.currentUser.email) && db) {
+          await safeFirestoreSetDoc(doc(db, "admins", auth.currentUser.uid), {
+            uid: auth.currentUser.uid,
+            email: String(auth.currentUser.email || "").toLowerCase().trim(),
+            role: "admin",
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+          setDbAdminConfirmed(true);
+          setAuthRecoveryFeedback("Admin Firestore permissions verified and active.");
+          return;
+        }
+      }
+      setAuthRecoveryFeedback("Still waiting on email verification. Use Google Sign-In or open the link sent to your inbox.");
+    } catch (err: any) {
+      setAuthRecoveryFeedback(err?.message || "Could not refresh authentication session.");
+    } finally {
+      setAuthRecoveryBusy(false);
+    }
+  };
+
+  const handleSendAdminVerificationEmail = async () => {
+    if (!auth?.currentUser) return;
+    setAuthRecoveryBusy(true);
+    setAuthRecoveryFeedback(null);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setAuthRecoveryFeedback(`Verification link sent to ${auth.currentUser.email}. Click it, then click Refresh Status.`);
+    } catch (err: any) {
+      setAuthRecoveryFeedback(err?.message || "Could not send verification email.");
+    } finally {
+      setAuthRecoveryBusy(false);
+    }
+  };
 
   // Media Manager Filters & Local Inputs
   const [mediaSearch, setMediaSearch] = useState("");
@@ -753,6 +843,55 @@ export default function AdminDashboard() {
 
         {/* RESPONSIVE MAIN BODY */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] w-full mx-auto">
+          {needsAdminAuthRecovery && (
+            <div className="rounded-2xl border border-amber-400/50 bg-amber-50 dark:bg-amber-950/35 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-amber-950 dark:text-amber-100">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold">
+                    {!liveAuthUid
+                      ? "Firebase Auth session expired — reconnect before uploading workouts or editing challenges."
+                      : "Verify your admin email or sign in with Google to authorize Firestore & Storage writes."}
+                  </p>
+                  {authRecoveryFeedback && (
+                    <p className="text-[11px] font-medium opacity-90">{authRecoveryFeedback}</p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {!liveAuthUid ? (
+                  <button
+                    type="button"
+                    disabled={authRecoveryBusy}
+                    onClick={() => void loginWithGoogle().catch((e) => setAuthRecoveryFeedback(e?.message || "Google sign-in failed."))}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    Sign In with Google
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={authRecoveryBusy}
+                      onClick={() => void handleSendAdminVerificationEmail()}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      Send Verification Email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={authRecoveryBusy}
+                      onClick={() => void handleRefreshAdminAuthSession()}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 text-xs font-bold text-[#171717] dark:text-white cursor-pointer disabled:opacity-60"
+                    >
+                      Refresh Status
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Live Build & Overrides Sync Status Line */}
           <div className="rounded-xl bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[11px] font-mono text-[#525252] dark:text-neutral-400 shadow-2xs overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">

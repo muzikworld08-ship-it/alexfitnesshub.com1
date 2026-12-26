@@ -3,12 +3,16 @@ import {
   AlertCircle,
   Bell,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Globe,
   Loader2,
   Moon,
   Send,
-  Smartphone
+  Smartphone,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import {
@@ -24,6 +28,21 @@ import {
   sendSelfTestPush,
   UserNotificationSettings
 } from "../../services/fcmNotificationService";
+import {
+  BRANDED_NOTIFICATION_CATEGORIES,
+  buildDefaultCategorySchedules,
+  CategoryReminderSchedule,
+  NotificationCategoryKey,
+  NotificationFrequency
+} from "../../constants/notificationBranding";
+import { detectNotificationEnvironment } from "../../utils/notificationEnvironment";
+import {
+  dispatchBrowserWorkoutNotification,
+  getNotificationPermission,
+  requestNotificationPermission,
+  syncNativeCategoryReminders
+} from "../../utils/pushNotificationService";
+import { hasPaidAccess } from "../../utils/accessControl";
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -48,10 +67,31 @@ const COMMON_TIMEZONES = [
   "Australia/Sydney"
 ];
 
+const ORDERED_CATEGORIES: NotificationCategoryKey[] = [
+  "hydration",
+  "workout",
+  "nutrition",
+  "cardio",
+  "dailyHabit",
+  "challenge",
+  "progress"
+];
+
+const WEEKDAY_CHIPS = [
+  { id: 0, label: "S" },
+  { id: 1, label: "M" },
+  { id: 2, label: "T" },
+  { id: 3, label: "W" },
+  { id: 4, label: "T" },
+  { id: 5, label: "F" },
+  { id: 6, label: "S" }
+];
+
 export default function NotificationSettingsPanel() {
   const { user } = useApp();
   const uid = user?.uid || "";
 
+  const envReport = useMemo(() => detectNotificationEnvironment(), []);
   const [settings, setSettings] = useState<UserNotificationSettings>(() =>
     getDefaultNotificationSettings(uid)
   );
@@ -64,10 +104,17 @@ export default function NotificationSettingsPanel() {
   const [permissionState, setPermissionState] = useState<PushPermissionState>(() =>
     getPushPermissionStatus()
   );
+  const [nativePerm, setNativePerm] = useState<string>(() =>
+    envReport.isCapacitor ? getNotificationPermission() : "default"
+  );
+  const [expandedCat, setExpandedCat] = useState<NotificationCategoryKey | null>(null);
 
   useEffect(() => {
     setPermissionState(getPushPermissionStatus());
-  }, []);
+    if (envReport.isCapacitor) {
+      setNativePerm(getNotificationPermission());
+    }
+  }, [envReport.isCapacitor]);
 
   useEffect(() => {
     if (!uid) {
@@ -96,14 +143,92 @@ export default function NotificationSettingsPanel() {
 
   if (!uid) return null;
 
+  const defaultSchedules = useMemo(() => buildDefaultCategorySchedules(), []);
+  const schedulesMap = settings.categorySchedules || defaultSchedules;
+
+  const getCategoryEnabled = (key: NotificationCategoryKey): boolean => {
+    if (key === "dailyHabit") {
+      return (settings.categories.dailyHabit ?? settings.categories.motivation) !== false;
+    }
+    return settings.categories[key] !== false;
+  };
+
+  const getCategorySchedule = (key: NotificationCategoryKey): CategoryReminderSchedule => {
+    return schedulesMap[key] || defaultSchedules[key];
+  };
+
+  const updateCategorySchedule = (
+    key: NotificationCategoryKey,
+    patch: Partial<CategoryReminderSchedule>
+  ) => {
+    setSettings((prev) => {
+      const current = prev.categorySchedules?.[key] || defaultSchedules[key];
+      const nextSchedule: CategoryReminderSchedule = { ...current, ...patch };
+      const nextCats = {
+        ...prev.categories,
+        [key]: nextSchedule.enabled,
+        ...(key === "dailyHabit" ? { motivation: nextSchedule.enabled } : {})
+      };
+      return {
+        ...prev,
+        categories: nextCats,
+        categorySchedules: {
+          ...prev.categorySchedules,
+          [key]: nextSchedule
+        }
+      };
+    });
+  };
+
+  const toggleCategory = (key: NotificationCategoryKey) => {
+    const nextEnabled = !getCategoryEnabled(key);
+    updateCategorySchedule(key, { enabled: nextEnabled });
+  };
+
   const handleTogglePush = async () => {
     setStatusMsg(null);
+    if (envReport.isCapacitor) {
+      setSaving(true);
+      if (!settings.pushEnabled) {
+        const res = await requestNotificationPermission();
+        setNativePerm(res);
+        if (res === "granted") {
+          const next: UserNotificationSettings = {
+            ...settings,
+            pushEnabled: true,
+            enabled: true
+          };
+          setSettings(next);
+          await saveNotificationSettings(next);
+          await syncNativeCategoryReminders(true, schedulesMap, hasPaidAccess(user));
+          setStatusTone("ok");
+          setStatusMsg("Native device reminders turned on.");
+        } else {
+          setStatusTone("err");
+          setStatusMsg("Notification permission was denied in OS settings.");
+        }
+      } else {
+        const next: UserNotificationSettings = {
+          ...settings,
+          pushEnabled: false,
+          enabled: false
+        };
+        setSettings(next);
+        await saveNotificationSettings(next);
+        await syncNativeCategoryReminders(false, schedulesMap, hasPaidAccess(user));
+        setStatusTone("ok");
+        setStatusMsg("Native device reminders paused.");
+      }
+      setSaving(false);
+      return;
+    }
+
     if (!settings.pushEnabled) {
       if (needsIOSHomeScreenForPush()) {
         window.dispatchEvent(new CustomEvent("afh:open-install-sheet"));
         setStatusTone("warn");
         setStatusMsg(
-          "Add AlexFitnessHub to your Home Screen first, then open it to enable iPhone push reminders."
+          "Add ALEXFITNESSHUB to your Home Screen first, then open it to enable iPhone push reminders."
         );
         setPermissionState(getPushPermissionStatus());
         return;
@@ -124,7 +249,11 @@ export default function NotificationSettingsPanel() {
         setStatusMsg("Push reminders turned on for this device.");
       } else if ("reason" in res) {
         setStatusTone(
-          res.reason === "missing_vapid" || res.reason === "needs_ios_install" ? "warn" : "err"
+          res.reason === "missing_vapid" ||
+            res.reason === "needs_ios_install" ||
+            res.reason === "native_bridge_missing"
+            ? "warn"
+            : "err"
         );
         setStatusMsg(res.message);
         if (res.reason === "needs_ios_install") {
@@ -152,6 +281,13 @@ export default function NotificationSettingsPanel() {
     setSaving(true);
     setSavedOk(false);
     const ok = await saveNotificationSettings(settings);
+    if (ok && envReport.isCapacitor) {
+      await syncNativeCategoryReminders(
+        Boolean(settings.pushEnabled),
+        settings.categorySchedules || defaultSchedules,
+        hasPaidAccess(user)
+      );
+    }
     setSaving(false);
     if (ok) {
       setSavedOk(true);
@@ -167,6 +303,27 @@ export default function NotificationSettingsPanel() {
   const handleSendTest = async () => {
     setTesting(true);
     setStatusMsg(null);
+    if (envReport.isCapacitor) {
+      const ok = await dispatchBrowserWorkoutNotification({
+        title: BRANDED_NOTIFICATION_CATEGORIES.workout.title,
+        body: BRANDED_NOTIFICATION_CATEGORIES.workout.body,
+        playSound: settings.soundEnabled !== false,
+        data: {
+          url: hasPaidAccess(user) ? "/challenges" : "/free-workout",
+          category: "workout"
+        }
+      });
+      setTesting(false);
+      if (ok) {
+        setStatusTone("ok");
+        setStatusMsg("Test notification scheduled on this device.");
+      } else {
+        setStatusTone("err");
+        setStatusMsg("Enable notification permission on this device first.");
+      }
+      return;
+    }
+
     const res = await sendSelfTestPush();
     setTesting(false);
     if (res.ok) {
@@ -178,18 +335,6 @@ export default function NotificationSettingsPanel() {
       setStatusTone("warn");
       setStatusMsg(res.error || "Could not send test notification yet.");
     }
-  };
-
-  const toggleCategory = (
-    key: "workout" | "nutrition" | "hydration" | "motivation" | "progress" | "cardio"
-  ) => {
-    setSettings((prev) => ({
-      ...prev,
-      categories: {
-        ...prev.categories,
-        [key]: !prev.categories[key]
-      }
-    }));
   };
 
   const updateQuietHours = (field: "start" | "end", value: string) => {
@@ -204,33 +349,50 @@ export default function NotificationSettingsPanel() {
     }));
   };
 
-  const iosNeedsInstall = permissionState === "needs_ios_install";
+  const effectivePermission = envReport.isCapacitor ? nativePerm : permissionState;
+  const iosNeedsInstall = envReport.environment === "ios_safari_tab";
+  const isDenied = effectivePermission === "denied";
+  const isPermissionGranted = effectivePermission === "granted";
 
   const permissionBadge =
-    permissionState === "granted"
+    isPermissionGranted
       ? {
           label: "Allowed",
           cls: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
         }
-      : permissionState === "denied"
+      : isDenied
         ? {
             label: "Blocked",
             cls: "bg-red-500/12 text-[#B71C1C] dark:text-red-300 border-red-500/35"
           }
-        : permissionState === "needs_ios_install"
+        : iosNeedsInstall
           ? {
               label: "Install app first",
               cls: "bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/35"
             }
-          : permissionState === "unsupported"
+          : effectivePermission === "unsupported"
             ? {
                 label: "Not supported",
                 cls: "bg-[var(--surface-2)] dark:bg-white/[0.06] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/12"
               }
-            : {
-                label: "Not enabled",
-                cls: "bg-[var(--surface-2)] dark:bg-white/[0.06] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/12"
-              };
+            : envReport.isCapacitor && !envReport.nativeRemotePushSupported
+              ? {
+                  label: "Local OS Ready",
+                  cls: "bg-sky-500/12 text-sky-800 dark:text-sky-300 border-sky-500/35"
+                }
+              : {
+                  label: "Not enabled",
+                  cls: "bg-[var(--surface-2)] dark:bg-white/[0.06] text-[var(--text-muted)] dark:text-neutral-300 border-[var(--border)] dark:border-white/12"
+                };
+
+  const applyFrequencyPreset = (key: NotificationCategoryKey, freq: NotificationFrequency) => {
+    let days = getCategorySchedule(key).days;
+    if (freq === "daily") days = [0, 1, 2, 3, 4, 5, 6];
+    else if (freq === "weekdays") days = [1, 2, 3, 4, 5];
+    else if (freq === "weekends") days = [0, 6];
+    else if (freq === "weekly") days = [0];
+    updateCategorySchedule(key, { frequency: freq, days });
+  };
 
   return (
     <section
@@ -255,9 +417,12 @@ export default function NotificationSettingsPanel() {
               >
                 {permissionBadge.label}
               </span>
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[var(--border)] dark:border-white/15 bg-[var(--surface-2)] dark:bg-white/[0.05] text-[var(--text-muted)] dark:text-neutral-300">
+                {envReport.label}
+              </span>
             </div>
             <p className="text-xs text-[var(--text-muted)] dark:text-[#BDBDBD] mt-0.5">
-              One helpful daily reminder at your preferred time, even when closed.
+              ALEXFITNESSHUB reminders synced to your timezone across PWA, Android, and iOS.
             </p>
           </div>
         </div>
@@ -266,15 +431,15 @@ export default function NotificationSettingsPanel() {
           type="button"
           onClick={() => void handleTogglePush()}
           disabled={saving || loading}
-          aria-pressed={settings.pushEnabled}
+          aria-pressed={Boolean(settings.pushEnabled && isPermissionGranted)}
           className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border transition cursor-pointer whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 ${
-            settings.pushEnabled
+            settings.pushEnabled && isPermissionGranted
               ? "bg-[#D50000] dark:bg-[#E10600] text-white border-[#D50000] dark:border-[#E10600]"
               : "bg-[var(--surface-2)] dark:bg-[#141414] text-[var(--text)] dark:text-neutral-200 border-[var(--border)] dark:border-[#303030]"
           }`}
         >
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-          <span>{settings.pushEnabled ? "Push On" : "Turn On Push"}</span>
+          <span>{settings.pushEnabled && isPermissionGranted ? "Push On" : "Turn On Push"}</span>
         </button>
       </div>
 
@@ -283,7 +448,7 @@ export default function NotificationSettingsPanel() {
           <div className="flex items-start gap-2 text-[var(--text)] dark:text-amber-100">
             <Smartphone className="w-4 h-4 text-amber-600 dark:text-amber-500 shrink-0 mt-0.5" />
             <span>
-              On iPhone, push notifications require installing the app to your Home Screen (iOS 16.4+).
+              On iPhone &amp; iPad (iOS 16.4+), tap Safari Share &rarr; Add to Home Screen, then open ALEXFITNESSHUB from your Home Screen to receive iOS Web Push.
             </span>
           </div>
           <button
@@ -291,19 +456,33 @@ export default function NotificationSettingsPanel() {
             onClick={() => window.dispatchEvent(new CustomEvent("afh:open-install-sheet"))}
             className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-amber-500 text-black text-xs font-bold cursor-pointer"
           >
-            Install app
+            Install steps
           </button>
         </div>
       )}
 
-      {permissionState === "denied" && (
+      {envReport.missingNativeIntegration && !iosNeedsInstall && (
+        <div className="rounded-2xl bg-sky-500/10 border border-sky-500/35 p-3.5 flex items-start gap-2.5 text-xs text-[var(--text)] dark:text-sky-100">
+          <Smartphone className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">Native Integration Status</p>
+            <p className="text-[var(--text-muted)] dark:text-sky-200/90 leading-relaxed">
+              {envReport.missingNativeIntegration}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isDenied && (
         <div className="rounded-2xl bg-red-500/10 border border-red-500/35 p-3.5 flex items-start gap-2.5 text-xs text-[var(--text)] dark:text-red-100">
           <AlertCircle className="w-4 h-4 text-[#D50000] dark:text-red-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-bold">Notifications are blocked by your browser.</p>
-            <p className="text-[var(--text-muted)] dark:text-red-200/90 leading-relaxed">
-              On Android Chrome: tap the lock/tune icon next to the address bar &rarr; Permissions &rarr; Notifications &rarr; Allow. On iPhone: Settings &rarr; Notifications &rarr; AFH &rarr; Allow Notifications.
-            </p>
+            <p className="font-bold">{envReport.permissionInstructions.title}</p>
+            <ol className="list-decimal list-inside space-y-0.5 text-[var(--text-muted)] dark:text-red-200/90 leading-relaxed">
+              {envReport.permissionInstructions.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
           </div>
         </div>
       )}
@@ -322,11 +501,11 @@ export default function NotificationSettingsPanel() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label className="space-y-1.5 text-xs">
           <span className="font-bold text-[var(--text)] dark:text-neutral-200 flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#D50000] dark:text-[#E10600]" />
-            Daily reminder time
+            Default reminder time
           </span>
           <input
             type="time"
@@ -353,6 +532,32 @@ export default function NotificationSettingsPanel() {
             ))}
           </select>
         </label>
+
+        <div className="space-y-1.5 text-xs">
+          <span className="font-bold text-[var(--text)] dark:text-neutral-200 flex items-center gap-1.5">
+            {settings.soundEnabled !== false ? (
+              <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            )}
+            Notification sound
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              setSettings((prev) => ({
+                ...prev,
+                soundEnabled: prev.soundEnabled === false
+              }))
+            }
+            className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#303030] text-sm font-semibold text-[var(--text)] dark:text-white flex items-center justify-between cursor-pointer"
+          >
+            <span>{settings.soundEnabled !== false ? "Sound Enabled" : "Silent"}</span>
+            <span className="text-[11px] font-bold text-[#D50000] dark:text-[#E10600]">
+              Toggle
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -384,36 +589,148 @@ export default function NotificationSettingsPanel() {
 
       <div className="space-y-2">
         <p className="text-xs font-bold text-[var(--text)] dark:text-neutral-200">
-          Message categories
+          Notification categories &amp; custom schedules
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          {(
-            [
-              ["workout", "Workout reminders"],
-              ["nutrition", "Nutrition check-ins"],
-              ["hydration", "Hydration reminders"],
-              ["motivation", "Daily motivation"],
-              ["progress", "Progress check-ins"],
-              ["cardio", "Assigned cardio"]
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => toggleCategory(key)}
-              aria-pressed={settings.categories[key]}
-              className={`min-h-[42px] px-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between gap-2 cursor-pointer transition ${
-                settings.categories[key]
-                  ? "bg-[#D50000]/10 dark:bg-[#E10600]/10 border-[#D50000]/60 dark:border-[#E10600]/60 text-[var(--text)] dark:text-white"
-                  : "bg-[var(--surface-2)] dark:bg-[#141414] border-[var(--border)] dark:border-[#303030] text-[var(--text-muted)] dark:text-neutral-400"
-              }`}
-            >
-              <span className="truncate">{label}</span>
-              {settings.categories[key] && (
-                <Check className="w-3.5 h-3.5 text-[#D50000] dark:text-[#E10600] shrink-0" />
-              )}
-            </button>
-          ))}
+        <div className="space-y-2">
+          {ORDERED_CATEGORIES.map((key) => {
+            const meta = BRANDED_NOTIFICATION_CATEGORIES[key];
+            const enabled = getCategoryEnabled(key);
+            const sched = getCategorySchedule(key);
+            const isExpanded = expandedCat === key;
+
+            return (
+              <div
+                key={key}
+                className={`rounded-2xl border transition ${
+                  enabled
+                    ? "bg-[#D50000]/6 dark:bg-[#E10600]/8 border-[#D50000]/45 dark:border-[#E10600]/45"
+                    : "bg-[var(--surface-2)] dark:bg-[#141414] border-[var(--border)] dark:border-[#303030]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 p-2.5 sm:px-3.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory(key)}
+                    aria-pressed={enabled}
+                    className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                        enabled
+                          ? "bg-[#D50000] dark:bg-[#E10600] border-[#D50000] dark:border-[#E10600] text-white"
+                          : "border-[var(--border)] dark:border-neutral-600 bg-transparent"
+                      }`}
+                    >
+                      {enabled && <Check className="w-3.5 h-3.5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[var(--text)] dark:text-white truncate">
+                        {meta.label}
+                      </p>
+                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 truncate">
+                        {sched.time} &middot; {sched.frequency}
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setExpandedCat(isExpanded ? null : key)}
+                    className="min-h-[34px] px-2.5 rounded-lg bg-[var(--surface)] dark:bg-black/30 border border-[var(--border)] dark:border-white/10 text-[11px] font-bold text-[var(--text-muted)] dark:text-neutral-300 flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <span>Schedule</span>
+                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
+                {isExpanded && (
+                  <div className="px-3.5 pb-3.5 pt-2 border-t border-[var(--border)]/60 dark:border-white/10 space-y-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <label className="space-y-1">
+                        <span className="font-semibold text-[var(--text-muted)] dark:text-neutral-300">
+                          Custom time
+                        </span>
+                        <input
+                          type="time"
+                          value={sched.time}
+                          onChange={(e) =>
+                            updateCategorySchedule(key, { time: e.target.value || meta.defaultTime })
+                          }
+                          className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#303030] text-xs text-[var(--text)] dark:text-white"
+                        />
+                      </label>
+
+                      <label className="space-y-1">
+                        <span className="font-semibold text-[var(--text-muted)] dark:text-neutral-300">
+                          Frequency
+                        </span>
+                        <select
+                          value={sched.frequency}
+                          onChange={(e) =>
+                            applyFrequencyPreset(key, e.target.value as NotificationFrequency)
+                          }
+                          className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#303030] text-xs text-[var(--text)] dark:text-white"
+                        >
+                          <option value="daily">Daily</option>
+                          <option value="weekdays">Weekdays</option>
+                          <option value="weekends">Weekends</option>
+                          <option value="weekly">Weekly</option>
+                          <option value="custom">Custom days</option>
+                        </select>
+                      </label>
+
+                      <div className="space-y-1">
+                        <span className="font-semibold text-[var(--text-muted)] dark:text-neutral-300 block">
+                          Sound
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCategorySchedule(key, { soundEnabled: !sched.soundEnabled })
+                          }
+                          className="w-full min-h-[38px] px-2.5 rounded-xl bg-[var(--surface)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#303030] text-xs font-semibold text-[var(--text)] dark:text-white flex items-center justify-between cursor-pointer"
+                        >
+                          <span>{sched.soundEnabled ? "Chime On" : "Muted"}</span>
+                          {sched.soundEnabled ? (
+                            <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {WEEKDAY_CHIPS.map((d) => {
+                        const activeDay = sched.days.includes(d.id);
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => {
+                              const nextDays = activeDay
+                                ? sched.days.length > 1
+                                  ? sched.days.filter((x) => x !== d.id)
+                                  : sched.days
+                                : [...sched.days, d.id].sort((a, b) => a - b);
+                              updateCategorySchedule(key, { frequency: "custom", days: nextDays });
+                            }}
+                            className={`w-8 h-8 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                              activeDay
+                                ? "bg-[#D50000] dark:bg-[#E10600] text-white border-[#D50000]"
+                                : "bg-[var(--surface)] dark:bg-[#141414] text-[var(--text-muted)] border-[var(--border)] dark:border-[#303030]"
+                            }`}
+                          >
+                            {d.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 

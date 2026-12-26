@@ -1,1 +1,3304 @@
-{"entities":{"User":{"title":"User Profile","description":"Store user accounts, settings, and subscription status.","type":"object","properties":{"uid":{"type":"string"},"email":{"type":"string"},"displayName":{"type":"string"},"photoURL":{"type":"string"},"role":{"type":"string","enum":["user","admin"]},"subscriptionStatus":{"type":"string","enum":["free","premium"]},"subscriptionTier":{"type":"string","enum":["monthly","yearly","none"]},"subscriptionExpiry":{"type":"string","format":"date-time"},"paymentProvider":{"type":"string","enum":["paystack","app_store","play_store"]},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"},"fitnessGoals":{"type":"string"},"weight":{"type":"number"},"height":{"type":"number"},"gender":{"type":"string"}},"required":["uid","email","role","subscriptionStatus"]},"Workout":{"title":"Workout Program / Exercise","description":"Represents an individual exercise or pre-made workout routine.","type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"muscleGroups":{"type":"array"},"difficulty":{"type":"string"},"instructions":{"type":"array"},"equipment":{"type":"array"},"category":{"type":"string"},"illustrationSvg":{"type":"string"},"commonMistakes":{"type":"array"},"safetyTips":{"type":"array"},"alternativeExercises":{"type":"array"},"progressionVariations":{"type":"array"},"isPremium":{"type":"boolean"}},"required":["id","name","category","isPremium"]},"UserWorkoutAction":{"title":"Saved / Completed Workout","description":"User specific custom logged active session or favorite workout status.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"workoutId":{"type":"string"},"completed":{"type":"boolean"},"saved":{"type":"boolean"},"loggedAt":{"type":"string","format":"date-time"},"notes":{"type":"string"}},"required":["id","userId","workoutId"]},"ProgressLog":{"title":"User Weight or Metric Log","description":"Allows tracking muscle specs, body weights, and personal tracking records.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"weight":{"type":"number"},"bodyFat":{"type":"number"},"calories":{"type":"number"},"date":{"type":"string","format":"date-time"},"notes":{"type":"string"}},"required":["id","userId","date"]},"Transaction":{"title":"Paystack Subscription Payment","description":"Details of user paystack invoice receipts.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"reference":{"type":"string"},"amount":{"type":"number"},"status":{"type":"string"},"plan":{"type":"string"},"paidAt":{"type":"string","format":"date-time"}},"required":["id","userId","reference","amount","status"]},"AICoachChat":{"title":"AI Coach Conversation Node","description":"Log of messages exchanged between the premium user and the AI coach.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"role":{"type":"string","enum":["user","model"]},"message":{"type":"string"},"timestamp":{"type":"string","format":"date-time"}},"required":["id","userId","role","message","timestamp"]},"CustomProgram":{"title":"Custom Workout Program","description":"User created structured training programs built from the exercise library.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"name":{"type":"string"},"description":{"type":"string"},"createdAt":{"type":"string","format":"date-time"},"schedule":{"type":"array"}},"required":["id","userId","name","schedule"]},"FavoriteVideo":{"title":"Favorite Video Link","description":"Logged-in user favorited gym or home workout videos.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"videoId":{"type":"string"},"title":{"type":"string"},"channelTitle":{"type":"string"},"thumbnail":{"type":"string"},"duration":{"type":"string"},"viewCount":{"type":"string"},"publishedAt":{"type":"string"},"savedAt":{"type":"string","format":"date-time"}},"required":["id","userId","videoId","title","savedAt"]},"VideoSearchHistory":{"title":"Video Search Log","description":"Logged-in user search trail for autocomplete recommendations.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"query":{"type":"string"},"timestamp":{"type":"string","format":"date-time"}},"required":["id","userId","query","timestamp"]},"PopupTestimonial":{"title":"Customer Testimonial","description":"Reviews and testimonials managed by administrators.","type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"country":{"type":"string"},"avatar":{"type":"string"},"rating":{"type":"number"},"review":{"type":"string"},"membership_plan":{"type":"string"},"created_at":{"type":"string","format":"date-time"},"status":{"type":"string","enum":["enabled","disabled"]}},"required":["id","name","country","rating","review","status"]},"WeeklyReport":{"title":"Weekly Progress Report","description":"Weekly generated summary of workout time, weight progress, and coach advice for premium users.","type":"object","properties":{"id":{"type":"string"},"userId":{"type":"string"},"email":{"type":"string"},"subject":{"type":"string"},"reportContent":{"type":"string"},"totalWorkouts":{"type":"number"},"totalWorkoutTimeMinutes":{"type":"number"},"milestones":{"type":"array"},"sentAt":{"type":"string","format":"date-time"}},"required":["id","userId","email","reportContent","sentAt"]},"BellyFatShredProgress":{"title":"Belly Fat Shred Progress","description":"Durable user progress for the 5-Month Belly Fat Shred Program.","type":"object","properties":{"userId":{"type":"string"},"currentWeek":{"type":"number"},"currentDay":{"type":"number"},"completedWorkouts":{"type":"array"},"completedRuns":{"type":"array"},"waterIntake":{"type":"number"},"hydrationHistory":{"type":"object"},"walkingHistory":{"type":"object"},"nutritionChecklist":{"type":"object"},"weightHistory":{"type":"array"},"waistHistory":{"type":"array"},"progressPhotos":{"type":"array"},"achievements":{"type":"array"},"streaks":{"type":"object"},"lemonCucumberWaterCompleted":{"type":"array"},"dailyChecklistHistory":{"type":"object"},"reminders":{"type":"object"},"updatedAt":{"type":"string","format":"date-time"}},"required":["userId","currentWeek","currentDay"]},"Premium90DayChallengeProgress":{"title":"Premium 90 Day Challenge Progress","description":"Personalized 90-day training progress, measurement logs, history, and streaks for premium athletes.","type":"object","properties":{"userId":{"type":"string"},"challengeId":{"type":"string"},"currentDay":{"type":"number"},"onboarding":{"type":"object"},"completedDays":{"type":"array"},"workoutHistory":{"type":"array"},"bodyMeasurements":{"type":"array"},"progressPhotos":{"type":"array"},"personalRecords":{"type":"array"},"streaks":{"type":"object"},"achievements":{"type":"array"},"notificationsSettings":{"type":"object"},"updatedAt":{"type":"string","format":"date-time"}},"required":["userId","challengeId","currentDay"]},"WorkoutLibraryFilters":{"title":"Workout Library Filter Settings","description":"User specific persistent search filters and active tabs.","type":"object","properties":{"userId":{"type":"string"},"searchQuery":{"type":"string"},"selectedCategory":{"type":"string"},"selectedDifficulty":{"type":"string"},"selectedMuscleGroup":{"type":"string"},"selectedEquipment":{"type":"string"},"selectedExerciseType":{"type":"string"},"selectedTrainingGoal":{"type":"string"},"activeBrowseTab":{"type":"string"},"updatedAt":{"type":"string","format":"date-time"}},"required":["userId"]},"CalibrationGoals":{"title":"Daily Calibration Goals","description":"Athlete hydration and sleep target configuration stored in Firestore.","type":"object","properties":{"userId":{"type":"string"},"dailyHydrationGoal":{"type":"number"},"dailySleepGoal":{"type":"number"},"targetReadinessScore":{"type":"number"},"targetRestingHeartRate":{"type":"number"},"updatedAt":{"type":"string","format":"date-time"}},"required":["userId","dailyHydrationGoal","dailySleepGoal"]},"Mail":{"title":"Trigger Email","description":"Email queue document for the Firebase Trigger Email Extension.","type":"object","properties":{"to":{"type":"string"},"message":{"type":"object","properties":{"subject":{"type":"string"},"text":{"type":"string"},"html":{"type":"string"}},"required":["subject","html"]},"delivery":{"type":"object","properties":{"startTime":{"type":"string","format":"date-time"},"endTime":{"type":"string","format":"date-time"},"state":{"type":"string"},"error":{"type":"string"}}},"createdAt":{"type":"string","format":"date-time"}},"required":["to","message"]},"ExerciseMedia":{"title":"Exercise Media Backup","description":"Original raw image/video payload stored as backup for custom exercise media.","type":"object","properties":{"originalUrlOrBase64":{"type":"string"},"mimeType":{"type":"string"},"updatedAt":{"type":"string","format":"date-time"}}},"AssetManifest":{"title":"Assets Manifest Document","description":"Global registry of exercise and media asset URLs and signatures for cross-platform consistency.","type":"object","properties":{"id":{"type":"string"},"assetId":{"type":"string"},"mediaUrl":{"type":"string"},"mediaType":{"type":"string","enum":["image","video"]},"signature":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","assetId","mediaUrl"]},"Product":{"title":"Fitness Wear Product","description":"Apparel and fitness clothing item sold in the ALEXFITNESSHUB Store.","type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"description":{"type":"string"},"category":{"type":"string","enum":["Men","Women","ALEXFITNESSHUB Collections"]},"price":{"type":"number"},"originalPrice":{"type":"number"},"frontImage":{"type":"string"},"backImage":{"type":"string"},"images":{"type":"array"},"sizes":{"type":"array"},"colors":{"type":"array"},"stock":{"type":"number"},"sizeStock":{"type":"object"},"sizeGuide":{"type":"object"},"fabric":{"type":"string"},"featured":{"type":"boolean"},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","name","category","price","frontImage","sizes","colors","stock"]},"StoreOrder":{"title":"Customer Store Order","description":"Order placed for ALEXFITNESSHUB branded fitness clothing and merchandise.","type":"object","properties":{"id":{"type":"string"},"orderNumber":{"type":"string"},"userId":{"type":"string"},"customerName":{"type":"string"},"customerEmail":{"type":"string"},"customerPhone":{"type":"string"},"shippingAddress":{"type":"object"},"items":{"type":"array"},"subtotal":{"type":"number"},"shippingFee":{"type":"number"},"totalAmount":{"type":"number"},"currency":{"type":"string"},"paymentStatus":{"type":"string","enum":["pending","paid","failed"]},"paymentReference":{"type":"string"},"orderStatus":{"type":"string","enum":["pending","processing","shipped","delivered","cancelled"]},"trackingNumber":{"type":"string"},"notes":{"type":"string"},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","orderNumber","customerName","customerEmail","customerPhone","items","totalAmount","paymentStatus","orderStatus"]},"PrintablePdfProduct":{"title":"Printable PDF Digital Product","description":"Store PDF product catalog item with master file and personalization config.","type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"shortDescription":{"type":"string"},"fullDescription":{"type":"string"},"priceNGN":{"type":"number"},"originalPriceNGN":{"type":"number"},"coverImage":{"type":"string"},"pageCount":{"type":"number"},"category":{"type":"string"},"masterPdfFilename":{"type":"string"},"masterPdfCloudUrl":{"type":"string"},"isActive":{"type":"boolean"},"salesCount":{"type":"number"},"createdAt":{"type":"string"}},"required":["id","title","priceNGN"]},"PrintablePdfFile":{"title":"Printable PDF File Master","description":"Permanent chunked master PDF or asset storage backup.","type":"object","properties":{"filename":{"type":"string"},"safeDocId":{"type":"string"},"mimeType":{"type":"string"},"size":{"type":"number"},"totalChunks":{"type":"number"},"chunkSize":{"type":"number"},"base64":{"type":"string"},"cloudUrl":{"type":"string"},"uploadedAt":{"type":"string"}},"required":["filename","safeDocId"]},"PrintablePdfChunk":{"title":"Printable PDF Chunk","description":"Individual 450KB binary chunk of a master PDF.","type":"object","properties":{"fileDocId":{"type":"string"},"chunkIndex":{"type":"number"},"totalChunks":{"type":"number"},"data":{"type":"string"},"updatedAt":{"type":"string"}},"required":["fileDocId","chunkIndex","data"]},"PrintablePdfOrder":{"title":"Printable PDF Order","description":"Order records for purchased printable PDF digital downloads.","type":"object","properties":{"id":{"type":"string"},"productId":{"type":"string"},"productTitle":{"type":"string"},"customerEmail":{"type":"string"},"paymentReference":{"type":"string"},"paymentStatus":{"type":"string","enum":["pending","paid","failed"]},"downloadToken":{"type":"string"},"downloadCount":{"type":"number"},"createdAt":{"type":"string"}},"required":["id","productId","customerEmail","paymentReference"]},"ProgramSchedule":{"title":"Program Schedule","description":"Canonical 7-day cycle and per-day override schedule for a fitness program or challenge.","type":"object","properties":{"programId":{"type":"string"},"schedule":{"type":"object"},"updatedAt":{"type":"string","format":"date-time"},"updatedBy":{"type":"string"}},"required":["programId","schedule"]},"DeletedExercise":{"title":"Deleted Exercise Record","description":"Tombstone record preventing deleted exercises from resurfacing.","type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"deletedAt":{"type":"string","format":"date-time"},"deletedBy":{"type":"string"}},"required":["id"]},"SystemSetting":{"title":"System Setting Document","description":"System-level configuration and synchronized schedule snapshot.","type":"object","properties":{"overrides":{"type":"object"},"updatedAt":{"type":"string","format":"date-time"},"updatedBy":{"type":"string"}}},"Challenge":{"title":"Fitness Challenge","description":"Custom or flagship challenge program definition created or edited by admins.","type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"durationDays":{"type":"number"},"workouts":{"type":"array"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","title"]},"Program":{"title":"Fitness Program or Challenge","description":"Canonical program and challenge catalog item with thumbnail, hero banner, difficulty, duration, premium status, and custom workouts.","type":"object","properties":{"id":{"type":"string"},"programId":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"shortDescription":{"type":"string"},"thumbnailUrl":{"type":"string"},"heroImageUrl":{"type":"string"},"duration":{"type":"string"},"totalDays":{"type":"number"},"difficulty":{"type":"string"},"category":{"type":"string"},"isPremium":{"type":"boolean"},"published":{"type":"boolean"},"sortOrder":{"type":"number"},"routeView":{"type":"string"},"customWorkouts":{"type":"array"},"lastScheduleUpdatedAt":{"type":"string","format":"date-time"},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"},"updatedBy":{"type":"string"}},"required":["id","title"]},"GenericStateDocument":{"title":"Structured State Record","description":"Flexible user or system state document persisted in Firestore.","type":"object","properties":{"userId":{"type":"string"},"updatedAt":{"type":"string","format":"date-time"}}},"CardioActivity":{"title":"Cardio Activity Summary","description":"Summary record for a GPS or indoor cardio session, kept compact separately from full route coordinate chunks.","type":"object","properties":{"id":{"type":"string","maxLength":128,"pattern":"^[a-zA-Z0-9_\\-]+$"},"userId":{"type":"string","maxLength":128},"userDisplayName":{"type":"string","maxLength":120},"userPhotoUrl":{"type":"string","maxLength":1000},"activityType":{"type":"string","enum":["running","walking","cycling","hiking","trail_running","indoor_running","indoor_cycling","jump_rope","cardio_intervals","other_cardio"]},"title":{"type":"string","maxLength":160},"description":{"type":"string","maxLength":2000},"date":{"type":"string","format":"date-time"},"startTime":{"type":"string","format":"date-time"},"endTime":{"type":"string","format":"date-time"},"distanceKm":{"type":"number"},"movingTimeSec":{"type":"number"},"elapsedTimeSec":{"type":"number"},"avgPaceSecPerKm":{"type":"number"},"avgSpeedKmh":{"type":"number"},"maxSpeedKmh":{"type":"number"},"caloriesBurned":{"type":"number"},"elevationGainM":{"type":"number"},"splits":{"type":"array"},"paceZones":{"type":"object"},"heartRateAvg":{"type":"number"},"heartRateMax":{"type":"number"},"heartRateZones":{"type":"object"},"hasHeartRate":{"type":"boolean"},"routePreview":{"type":"array"},"routePointCount":{"type":"number"},"photos":{"type":"array"},"visibility":{"type":"string","enum":["private","public"]},"kudosCount":{"type":"number"},"commentCount":{"type":"number"},"moderationStatus":{"type":"string","enum":["active","moderated","reported"]},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","userId","activityType","title","date","startTime","endTime","distanceKm","movingTimeSec","elapsedTimeSec","visibility"]},"CardioRouteChunk":{"title":"Cardio GPS Route Chunk","description":"Chunked GPS route coordinates and elevation/speed samples stored separately from activity summary documents.","type":"object","properties":{"activityId":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"chunkIndex":{"type":"number"},"points":{"type":"array"},"updatedAt":{"type":"string","format":"date-time"}},"required":["activityId","userId","chunkIndex","points"]},"CardioGoal":{"title":"Personal Cardio Goal","description":"User-defined weekly or monthly distance or session count targets.","type":"object","properties":{"id":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"title":{"type":"string","maxLength":140},"activityType":{"type":"string"},"metric":{"type":"string","enum":["distance_km","sessions","duration_min"]},"period":{"type":"string","enum":["weekly","monthly"]},"targetValue":{"type":"number"},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","userId","title","metric","period","targetValue"]},"CardioPaceProfile":{"title":"Cardio Pace & HR Zone Profile","description":"Authenticated user's calibrated pace zones (Z1-Z6) and max heart rate profile.","type":"object","properties":{"userId":{"type":"string","maxLength":128},"benchmarkType":{"type":"string","enum":["5k","10k","manual"]},"benchmarkTimeSec":{"type":"number"},"thresholdPaceSecPerKm":{"type":"number"},"zones":{"type":"array"},"maxHrBpm":{"type":"number"},"updatedAt":{"type":"string","format":"date-time"}},"required":["userId","benchmarkType","thresholdPaceSecPerKm","zones"]},"CardioKudo":{"title":"Cardio Activity Kudo","description":"Deterministic kudo record on a public cardio activity.","type":"object","properties":{"activityId":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"userDisplayName":{"type":"string","maxLength":120},"createdAt":{"type":"string","format":"date-time"}},"required":["activityId","userId"]},"CardioComment":{"title":"Cardio Activity Comment","description":"Athlete comment on a public cardio activity.","type":"object","properties":{"id":{"type":"string","maxLength":128},"activityId":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"userDisplayName":{"type":"string","maxLength":120},"userPhotoUrl":{"type":"string","maxLength":1000},"text":{"type":"string","maxLength":800},"createdAt":{"type":"string","format":"date-time"}},"required":["id","activityId","userId","text"]},"AthleteFollow":{"title":"Athlete Follow Relationship","description":"Public athlete follow link between athletes.","type":"object","properties":{"followerId":{"type":"string","maxLength":128},"targetUserId":{"type":"string","maxLength":128},"followerDisplayName":{"type":"string","maxLength":120},"targetDisplayName":{"type":"string","maxLength":120},"createdAt":{"type":"string","format":"date-time"}},"required":["followerId","targetUserId"]},"CardioChallenge":{"title":"Cardio Platform Challenge","description":"Admin-managed cardio distance or frequency challenge.","type":"object","properties":{"id":{"type":"string","maxLength":128},"title":{"type":"string","maxLength":160},"description":{"type":"string","maxLength":1200},"activityType":{"type":"string"},"targetDistanceKm":{"type":"number"},"targetSessions":{"type":"number"},"startDate":{"type":"string"},"endDate":{"type":"string"},"status":{"type":"string","enum":["active","archived"]},"participantCount":{"type":"number"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","title","status"]},"CardioPublicProfile":{"title":"Public Athlete Cardio Profile","description":"Strictly non-PII public athletic summary for community profile viewing.","type":"object","properties":{"userId":{"type":"string","maxLength":128},"displayName":{"type":"string","maxLength":120},"photoURL":{"type":"string","maxLength":1000},"bio":{"type":"string","maxLength":400},"totalPublicDistanceKm":{"type":"number"},"totalPublicSessions":{"type":"number"},"followerCount":{"type":"number"},"updatedAt":{"type":"string","format":"date-time"}},"required":["userId","displayName"]},"CardioProgramme":{"title":"Guided Cardio Programme","description":"Admin-managed cardio interval or endurance programme displayed in Cardio Center.","type":"object","properties":{"id":{"type":"string","maxLength":128,"pattern":"^[a-zA-Z0-9_\\-]+$"},"title":{"type":"string","maxLength":160},"description":{"type":"string","maxLength":1200},"category":{"type":"string","maxLength":80},"difficulty":{"type":"string","enum":["Beginner","Intermediate","Advanced"]},"coverUrl":{"type":"string","maxLength":1000},"exercises":{"type":"array"},"published":{"type":"boolean"},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","title","category","difficulty","published"]},"WorkoutSession":{"title":"Guided Workout Session","description":"Completed workout timer session logged per user.","type":"object","properties":{"id":{"type":"string","maxLength":128,"pattern":"^[a-zA-Z0-9_\\-]+$"},"uid":{"type":"string","maxLength":128},"workoutTitle":{"type":"string","maxLength":140},"category":{"type":"string","maxLength":64},"programId":{"type":"string","maxLength":80},"dayNumber":{"type":"number"},"durationSec":{"type":"number"},"exercisesCompleted":{"type":"number"},"totalExercises":{"type":"number"},"setsCompleted":{"type":"number"},"completedAt":{"type":"string","format":"date-time"},"createdAt":{"type":"string","format":"date-time"}},"required":["id","uid","workoutTitle","category","durationSec","setsCompleted","completedAt"]},"WorkoutProgress":{"title":"Daily Workout Progress Summary","description":"Per-user daily guided workout summary keyed by {uid}_{dateKey}.","type":"object","properties":{"id":{"type":"string","maxLength":128,"pattern":"^[a-zA-Z0-9_\\-]+$"},"uid":{"type":"string","maxLength":128},"dateKey":{"type":"string","maxLength":32},"lastWorkoutTitle":{"type":"string","maxLength":140},"category":{"type":"string","maxLength":64},"durationSec":{"type":"number"},"exercisesCompleted":{"type":"number"},"setsCompleted":{"type":"number"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","uid","dateKey","durationSec","setsCompleted"]},"TimerSettings":{"title":"Global Timer Settings","description":"Admin-managed per-category automatic rest defaults and audio/haptic cue settings.","type":"object","properties":{"categoryRestSeconds":{"type":"object"},"autoStartRestAfterWork":{"type":"boolean"},"soundEnabled":{"type":"boolean"},"voiceEnabled":{"type":"boolean"},"hapticsEnabled":{"type":"boolean"},"countdownWarningSec":{"type":"number"},"defaultWorkDurationSec":{"type":"number"},"updatedAt":{"type":"string","format":"date-time"}}},"AdminRecipe":{"title":"Admin-Managed Recipe","description":"Official recipe managed strictly by admins with up to 3 photos, structured ingredients, steps, and estimated macros.","type":"object","properties":{"id":{"type":"string","maxLength":128,"pattern":"^[a-zA-Z0-9_\\-]+$"},"title":{"type":"string","maxLength":160},"description":{"type":"string","maxLength":1200},"category":{"type":"string","enum":["breakfast","lunch","dinner","snack","smoothie"]},"dietary":{"type":"array"},"tags":{"type":"array"},"prepMinutes":{"type":"number"},"cookMinutes":{"type":"number"},"servings":{"type":"number"},"calories":{"type":"number"},"proteinG":{"type":"number"},"carbsG":{"type":"number"},"fatG":{"type":"number"},"fiberG":{"type":"number"},"ingredients":{"type":"array"},"steps":{"type":"array"},"photos":{"type":"array"},"published":{"type":"boolean"},"createdBy":{"type":"string","maxLength":128},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","title","category","ingredients","steps","photos","published","createdBy","createdAt","updatedAt"]},"AdminDailyMeal":{"title":"Admin-Managed Daily Meal","description":"Official daily meal idea managed strictly by admins with up to 3 photos, ingredients, optional steps, and estimated macros.","type":"object","properties":{"id":{"type":"string","maxLength":128,"pattern":"^[a-zA-Z0-9_\\-]+$"},"title":{"type":"string","maxLength":160},"description":{"type":"string","maxLength":1200},"date":{"type":"string","maxLength":10,"pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"region":{"type":"string","enum":["African","International"]},"mealType":{"type":"string","enum":["breakfast","lunch","dinner","snack"]},"tags":{"type":"array"},"prepMinutes":{"type":"number"},"cookMinutes":{"type":"number"},"servings":{"type":"number"},"calories":{"type":"number"},"proteinG":{"type":"number"},"carbsG":{"type":"number"},"fatG":{"type":"number"},"fiberG":{"type":"number"},"ingredients":{"type":"array"},"steps":{"type":"array"},"photos":{"type":"array"},"published":{"type":"boolean"},"createdBy":{"type":"string","maxLength":128},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","title","region","mealType","ingredients","steps","photos","published","createdBy","createdAt","updatedAt"]},"ExerciseSafetyTag":{"title":"ExerciseSafetyTag","description":"Coach-reviewed equipment, location, level, and injury tags for a verified exercise.","type":"object","properties":{"exerciseId":{"type":"string","maxLength":128},"exerciseName":{"type":"string","maxLength":160},"equipment":{"type":"string","maxLength":80},"locations":{"type":"array","items":{"type":"string"}},"levels":{"type":"array","items":{"type":"string","enum":["beginner","intermediate","advanced"]}},"injuryFlags":{"type":"array","items":{"type":"string"}},"status":{"type":"string","enum":["pending","approved","rejected"]},"updatedAt":{"type":"string"},"updatedBy":{"type":"string"}},"required":["exerciseId","status"]},"AiWorkoutPlan":{"title":"AiWorkoutPlan","description":"Separate per-user AI-generated workout plan using only verified exercise IDs. Test copies stay unpublished.","type":"object","properties":{"planId":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"programId":{"type":"string","maxLength":128},"level":{"type":"string","enum":["beginner","intermediate","advanced"]},"status":{"type":"string","enum":["draft","awaiting_review","approved","rejected"]},"isTestCopy":{"type":"boolean"},"published":{"type":"boolean"},"hasInjuries":{"type":"boolean"},"injuries":{"type":"array","items":{"type":"string"}},"title":{"type":"string","maxLength":160},"summary":{"type":"string","maxLength":600},"safetyNotice":{"type":"string","maxLength":600},"reviewNote":{"type":"string","maxLength":300},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["planId","userId","level","status","isTestCopy","published"]},"AiPlanReviewIndex":{"title":"AiPlanReviewIndex","description":"Compact admin approval queue index for AI workout plans.","type":"object","properties":{"planId":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"programId":{"type":"string","maxLength":128},"level":{"type":"string","enum":["beginner","intermediate","advanced"]},"status":{"type":"string","enum":["draft","awaiting_review","approved","rejected"]},"isTestCopy":{"type":"boolean"},"published":{"type":"boolean"},"hasInjuries":{"type":"boolean"},"title":{"type":"string","maxLength":160},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["planId","userId","level","status","isTestCopy","published"]},"ExercisePR":{"title":"ExercisePR","description":"Personal best weight, reps, duration, and volume per exercise for a member.","type":"object","properties":{"exerciseId":{"type":"string","maxLength":128},"exerciseName":{"type":"string","maxLength":140},"bestWeightKg":{"type":"number"},"bestRepsAtWeight":{"type":"number"},"bestDurationSec":{"type":"number"},"bestVolumeKg":{"type":"number"},"updatedAt":{"type":"string"}},"required":["exerciseId","bestWeightKg","bestRepsAtWeight","bestDurationSec"]},"WorkoutFeedback":{"title":"WorkoutFeedback","description":"Post-workout check-in covering soreness, joint pain, pump, workload, and coach-review flag.","type":"object","properties":{"feedbackId":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"programId":{"type":"string","maxLength":100},"workoutTitle":{"type":"string","maxLength":140},"soreness":{"type":"string","enum":["none","mild","moderate","high"]},"jointPain":{"type":"string","enum":["none","mild","moderate","sharp"]},"joints":{"type":"array","items":{"type":"string"}},"pump":{"type":"string","enum":["low","good","great","strong"]},"workload":{"type":"string","enum":["too_easy","just_right","hard","too_hard"]},"note":{"type":"string","maxLength":300},"needsCoachReview":{"type":"boolean"},"createdAt":{"type":"string"}},"required":["feedbackId","userId","soreness","jointPain","pump","workload","needsCoachReview"]},"WorkoutFeedbackReview":{"title":"WorkoutFeedbackReview","description":"Compact coach-review queue entry created when a member reports joint pain.","type":"object","properties":{"feedbackId":{"type":"string","maxLength":128},"userId":{"type":"string","maxLength":128},"jointPain":{"type":"string","enum":["mild","moderate","sharp"]},"joints":{"type":"array","items":{"type":"string"}},"note":{"type":"string","maxLength":300},"status":{"type":"string","enum":["pending_review","reviewed"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["feedbackId","userId","jointPain","status"]},"BlockedUser":{"title":"BlockedUser","description":"Community member blocked by the owner; hides their posts from the blocker feed.","type":"object","properties":{"blockedUserId":{"type":"string","maxLength":128},"displayName":{"type":"string","maxLength":80},"createdAt":{"type":"string"}},"required":["blockedUserId","createdAt"]},"CommunityReport":{"title":"CommunityReport","description":"Member-submitted moderation report for a community post.","type":"object","properties":{"reportId":{"type":"string","maxLength":128},"postId":{"type":"string","maxLength":128},"postAuthorId":{"type":"string","maxLength":128},"postSnippet":{"type":"string","maxLength":200},"reason":{"type":"string","enum":["harassment","spam","inappropriate","health_misinfo","other"]},"note":{"type":"string","maxLength":300},"reporterId":{"type":"string","maxLength":128},"reporterName":{"type":"string","maxLength":80},"status":{"type":"string","enum":["open","dismissed","post_deleted"]},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["reportId","postId","reason","reporterId","status"]}},"firestore":{"products/{productId}":{"schema":"Product","description":"Store products catalog with inventory, sizes, and images."},"orders/{orderId}":{"schema":"StoreOrder","description":"Customer store orders, payment status, and shipping information."},"assets_manifest/{assetId}":{"schema":"AssetManifest","description":"Global registry mapping asset IDs to their synced custom media URLs and signatures."},"exercise_media/{mediaId}":{"schema":"ExerciseMedia","description":"Raw media backup storage for custom exercise uploaded assets."},"users/{userId}":{"schema":"User","description":"Primary user profile document containing details about their subscription and metadata."},"exercises/{exerciseId}":{"schema":"Workout","description":"Comprehensive exercises database documents which can be added by admin."},"user_workout_actions/{actionId}":{"schema":"UserWorkoutAction","description":"User records for saved or completed exercises/workouts."},"progress_logs/{logId}":{"schema":"ProgressLog","description":"Periodic stats logs for graph display on the dashboard."},"transactions/{transactionId}":{"schema":"Transaction","description":"Historical audit of Paystack subscription purchases."},"ai_coach_chats/{chatId}":{"schema":"AICoachChat","description":"Conversation nodes tracking prompt interactions with the AI coach."},"custom_programs/{programId}":{"schema":"CustomProgram","description":"User created custom structured workout programs for premium dashboard."},"favorite_videos/{favoriteId}":{"schema":"FavoriteVideo","description":"User's bookmarked or pinned workout video cards."},"video_search_history/{historyId}":{"schema":"VideoSearchHistory","description":"Historic search queries triggered by user of videos page."},"popup_testimonials/{testimonialId}":{"schema":"PopupTestimonial","description":"Customer testimonials displayed in the slide-in popup."},"weekly_reports/{reportId}":{"schema":"WeeklyReport","description":"Durable weekly email reports dispatched to premium users."},"belly_fat_shred_progress/{userId}":{"schema":"BellyFatShredProgress","description":"User specific progress tracking for the 5-Month Belly Fat Shred Program."},"user_premium_challenges/{userId}":{"schema":"Premium90DayChallengeProgress","description":"Athlete personalized 90-day training logs and progress metrics for premium users."},"workout_library_filters/{userId}":{"schema":"WorkoutLibraryFilters","description":"User specific persistent search filters and active tabs."},"mail/{mailId}":{"schema":"Mail","description":"Email queue for Trigger Email extension."},"printable_pdf_products/{productId}":{"schema":"PrintablePdfProduct","description":"Digital printable PDF products store catalog."},"printable_pdf_files/{fileId}":{"schema":"PrintablePdfFile","description":"Master PDF metadata and base64 store."},"printable_pdf_chunks/{chunkId}":{"schema":"PrintablePdfChunk","description":"450KB chunk storage documents for persistent PDF reconstitution."},"printable_pdf_orders/{orderId}":{"schema":"PrintablePdfOrder","description":"Customer digital goods purchases and download tokens."},"program_schedules/{programId}":{"schema":"ProgramSchedule","description":"Authoritative per-program 7-day cadence and workout drill assignments."},"deleted_exercises/{exerciseId}":{"schema":"DeletedExercise","description":"Authoritative deleted workout tombstones."},"system_settings/{settingId}":{"schema":"SystemSetting","description":"Synchronized global settings and schedule overrides snapshot."},"generated_exercises/{exerciseId}":{"schema":"Workout","description":"Mirror collection for admin-created and custom generated workouts."},"challenges/{challengeId}":{"schema":"Challenge","description":"Flagship and admin-created multi-day challenge definitions."},"program_cycle_templates/{templateId}":{"schema":"GenericStateDocument","description":"Master 7-day cycle templates per training program."},"program_overrides/{overrideId}":{"schema":"ProgramSchedule","description":"Program-level schedule override records."},"home_workout_challenge/{userId}":{"schema":"GenericStateDocument","description":"User progress for the Home Workout Challenge."},"user_academy_progress/{userId}":{"schema":"GenericStateDocument","description":"User progress for the Lifestyle Fitness Academy."},"user_program_progress/{docId}":{"schema":"GenericStateDocument","description":"Per-user resume and completion state across programs."},"calibration_goals/{userId}":{"schema":"CalibrationGoals","description":"User daily hydration and sleep calibration targets."},"user_streak_history/{docId}":{"schema":"GenericStateDocument","description":"Athlete daily workout and habit streak logs."},"vitals_logs/{logId}":{"schema":"GenericStateDocument","description":"Body vitals and recovery readiness logs."},"app_settings/{settingId}":{"schema":"GenericStateDocument","description":"Application configuration documents."},"user_inspirations/{docId}":{"schema":"GenericStateDocument","description":"User inspiration and milestone notes."},"saved_workouts/{docId}":{"schema":"UserWorkoutAction","description":"Saved custom workout routines."},"community_posts/{postId}":{"schema":"GenericStateDocument","description":"Athlete community forum posts and updates."},"todos/{todoId}":{"schema":"GenericStateDocument","description":"Athlete daily task checklist items."},"admin_activities/{activityId}":{"schema":"GenericStateDocument","description":"Administrative audit log entries."},"programs/{programId}":{"schema":"Program","description":"Canonical program and challenge catalog metadata document (thumbnails, hero images, difficulty, duration, publish state)."},"programs/{programId}/schedules/{scheduleId}":{"schema":"GenericStateDocument","description":"Granular per-day and repeating weekly schedule documents (cycle_1..7, week_{W}_day_{D}, day_{N}) preventing monolithic writes."},"users/{userId}/enrollments/{programId}":{"schema":"GenericStateDocument","description":"Member program enrollment anchored to enrollmentStartDate, timezone, fitnessLevel, and selectedTrainingDays."},"users/{userId}/weeklySchedules/{programId}":{"schema":"GenericStateDocument","description":"Member-specific customized 7-day weekday schedule supporting WORKOUT, CARDIO, REST, COMBINED, and UNASSIGNED days."},"users/{userId}/dailyRoutines/{routineId}":{"schema":"GenericStateDocument","description":"Historical daily routine snapshots and completion records preserving prior days even if future schedules change."},"users/{userId}/completedExercises/{completionId}":{"schema":"GenericStateDocument","description":"Idempotent deterministic exercise completion records keyed by {programId}_{dateKey}_{exerciseId}."},"cardio_activities/{activityId}":{"schema":"CardioActivity","description":"Compact summary record for each tracked cardio session (private by default, optional public visibility)."},"cardio_activities/{activityId}/route_chunks/{chunkId}":{"schema":"CardioRouteChunk","description":"Detailed GPS route coordinate chunks separated from dashboard summary queries."},"cardio_goals/{goalId}":{"schema":"CardioGoal","description":"User-defined weekly and monthly cardio goals."},"cardio_pace_profiles/{userId}":{"schema":"CardioPaceProfile","description":"Authenticated user pace zones (Z1-Z6) calibrated from recent race benchmarks or manual thresholds."},"cardio_kudos/{kudoId}":{"schema":"CardioKudo","description":"Idempotent kudos on public cardio activities."},"cardio_comments/{commentId}":{"schema":"CardioComment","description":"Comments on public cardio activities."},"athlete_follows/{followId}":{"schema":"AthleteFollow","description":"Athlete follow relationships."},"cardio_challenges/{challengeId}":{"schema":"CardioChallenge","description":"Admin-managed cardio challenges."},"cardio_challenges/{challengeId}/participants/{participantId}":{"schema":"GenericStateDocument","description":"Challenge participant join status and progress."},"cardio_public_profiles/{userId}":{"schema":"CardioPublicProfile","description":"Non-PII public athlete summary for community browsing."},"cardio_programmes/{programmeId}":{"schema":"CardioProgramme","description":"Admin-managed cardio interval & conditioning programmes."},"workout_sessions/{sessionId}":{"schema":"WorkoutSession","description":"Per-user completed guided workout sessions logged by the Universal Workout Timer."},"workout_progress/{progressId}":{"schema":"WorkoutProgress","description":"Per-user daily guided workout progress records."},"users/{userId}/calibrationGoals/{goalId}":{"schema":"CalibrationGoals","description":"Per-user hydration and sleep calibration goal subcollection."},"users/{userId}/coach_messages/{messageId}":{"schema":"GenericStateDocument","description":"Persisted 24/7 AI Nutrition & Fitness Coach conversation messages per user."},"users/{userId}/meal_plans/{dateKey}":{"schema":"GenericStateDocument","description":"Cached daily personalized country & budget meal plan per user."},"users/{userId}/coach_usage/{dateKey}":{"schema":"GenericStateDocument","description":"Daily AI coach usage counter enforcing 40 messages/user/day limit."},"nutrition_challenges/{challengeId}":{"schema":"GenericStateDocument","description":"Starter and admin-managed nutrition habit challenges."},"custom_recipes/{recipeId}":{"schema":"GenericStateDocument","description":"Owner-only user-saved custom recipes."},"progress_photos/{photoId}":{"schema":"GenericStateDocument","description":"Owner-only compressed transformation progress photos."},"user_rewards/{userId}":{"schema":"GenericStateDocument","description":"Owner consistency XP, level, streak, and earned badges."},"coach_checkins/{checkinId}":{"schema":"GenericStateDocument","description":"Owner-only daily sleep, soreness, energy, and stress check-ins."},"strength_exercises/{exerciseId}":{"schema":"GenericStateDocument","description":"Admin-managed Strength Rankings exercise catalog."},"strength_settings/{settingId}":{"schema":"GenericStateDocument","description":"Admin-managed global Strength Rankings settings."},"strength_records/{recordId}":{"schema":"GenericStateDocument","description":"Athlete submitted strength performance records and verification status."},"strength_leaderboards/{rowId}":{"schema":"GenericStateDocument","description":"Admin-written verified leaderboard standings by exercise and period."},"strength_achievements/{achievementId}":{"schema":"GenericStateDocument","description":"Verified strength badges and podium achievement records."},"fitness_competitions/{competitionId}":{"schema":"GenericStateDocument","description":"Admin-managed timed strength competitions."},"competition_entries/{entryId}":{"schema":"GenericStateDocument","description":"Athlete entries and scores for strength competitions."},"strength_verification_log/{logId}":{"schema":"GenericStateDocument","description":"Append-only admin audit log for strength record verification actions."},"recipes/{recipeId}":{"schema":"AdminRecipe","description":"Admin-managed official recipes (published readable by members, write strictly admin-only)."},"daily_meals/{mealId}":{"schema":"AdminDailyMeal","description":"Admin-managed official daily meal ideas (published readable by members, write strictly admin-only)."},"exercise_safety_tags/{exerciseId}":{"schema":"ExerciseSafetyTag","description":"Coach-reviewed exercise equipment, location, level, and injury tags (signed-in read, admin write)."},"users/{userId}/aiWorkoutPlans/{planId}":{"schema":"AiWorkoutPlan","description":"Separate per-user AI workout plans (member reads published only; admin/coach writes)."},"ai_plan_reviews/{planId}":{"schema":"AiPlanReviewIndex","description":"Compact admin review queue index for AI workout plans (admin/coach only)."},"users/{userId}/exercisePRs/{exerciseId}":{"schema":"ExercisePR","description":"Per-user personal best records per exercise."},"users/{userId}/workoutFeedback/{feedbackId}":{"schema":"WorkoutFeedback","description":"Per-user post-workout feedback and coach-review flags."},"workout_feedback_reviews/{feedbackId}":{"schema":"WorkoutFeedbackReview","description":"Compact admin coach-review queue for reported joint pain."},"users/{userId}/blockedUsers/{blockedUserId}":{"schema":"BlockedUser","description":"Per-user list of blocked community members managed by the owner or admin."},"community_reports/{reportId}":{"schema":"CommunityReport","description":"Dedicated top-level moderation report queue created by signed-in members and reviewed by admins."}}}
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Store user accounts, settings, and subscription status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "photoURL": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "user",
+            "admin"
+          ]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": [
+            "free",
+            "premium"
+          ]
+        },
+        "subscriptionTier": {
+          "type": "string",
+          "enum": [
+            "monthly",
+            "yearly",
+            "none"
+          ]
+        },
+        "subscriptionExpiry": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "paymentProvider": {
+          "type": "string",
+          "enum": [
+            "paystack",
+            "app_store",
+            "play_store"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fitnessGoals": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "gender": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "role",
+        "subscriptionStatus"
+      ]
+    },
+    "Workout": {
+      "title": "Workout Program / Exercise",
+      "description": "Represents an individual exercise or pre-made workout routine.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "muscleGroups": {
+          "type": "array"
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "instructions": {
+          "type": "array"
+        },
+        "equipment": {
+          "type": "array"
+        },
+        "category": {
+          "type": "string"
+        },
+        "illustrationSvg": {
+          "type": "string"
+        },
+        "commonMistakes": {
+          "type": "array"
+        },
+        "safetyTips": {
+          "type": "array"
+        },
+        "alternativeExercises": {
+          "type": "array"
+        },
+        "progressionVariations": {
+          "type": "array"
+        },
+        "isPremium": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "isPremium"
+      ]
+    },
+    "UserWorkoutAction": {
+      "title": "Saved / Completed Workout",
+      "description": "User specific custom logged active session or favorite workout status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "workoutId": {
+          "type": "string"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "saved": {
+          "type": "boolean"
+        },
+        "loggedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "workoutId"
+      ]
+    },
+    "ProgressLog": {
+      "title": "User Weight or Metric Log",
+      "description": "Allows tracking muscle specs, body weights, and personal tracking records.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "bodyFat": {
+          "type": "number"
+        },
+        "calories": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "date"
+      ]
+    },
+    "Transaction": {
+      "title": "Paystack Subscription Payment",
+      "description": "Details of user paystack invoice receipts.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string"
+        },
+        "plan": {
+          "type": "string"
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "reference",
+        "amount",
+        "status"
+      ]
+    },
+    "AICoachChat": {
+      "title": "AI Coach Conversation Node",
+      "description": "Log of messages exchanged between the premium user and the AI coach.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "user",
+            "model"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "role",
+        "message",
+        "timestamp"
+      ]
+    },
+    "CustomProgram": {
+      "title": "Custom Workout Program",
+      "description": "User created structured training programs built from the exercise library.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "schedule": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "schedule"
+      ]
+    },
+    "FavoriteVideo": {
+      "title": "Favorite Video Link",
+      "description": "Logged-in user favorited gym or home workout videos.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "videoId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "channelTitle": {
+          "type": "string"
+        },
+        "thumbnail": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "viewCount": {
+          "type": "string"
+        },
+        "publishedAt": {
+          "type": "string"
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "videoId",
+        "title",
+        "savedAt"
+      ]
+    },
+    "VideoSearchHistory": {
+      "title": "Video Search Log",
+      "description": "Logged-in user search trail for autocomplete recommendations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "query",
+        "timestamp"
+      ]
+    },
+    "PopupTestimonial": {
+      "title": "Customer Testimonial",
+      "description": "Reviews and testimonials managed by administrators.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "avatar": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "review": {
+          "type": "string"
+        },
+        "membership_plan": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "enabled",
+            "disabled"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "country",
+        "rating",
+        "review",
+        "status"
+      ]
+    },
+    "WeeklyReport": {
+      "title": "Weekly Progress Report",
+      "description": "Weekly generated summary of workout time, weight progress, and coach advice for premium users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "reportContent": {
+          "type": "string"
+        },
+        "totalWorkouts": {
+          "type": "number"
+        },
+        "totalWorkoutTimeMinutes": {
+          "type": "number"
+        },
+        "milestones": {
+          "type": "array"
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "email",
+        "reportContent",
+        "sentAt"
+      ]
+    },
+    "BellyFatShredProgress": {
+      "title": "Belly Fat Shred Progress",
+      "description": "Durable user progress for the 5-Month Belly Fat Shred Program.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "currentWeek": {
+          "type": "number"
+        },
+        "currentDay": {
+          "type": "number"
+        },
+        "completedWorkouts": {
+          "type": "array"
+        },
+        "completedRuns": {
+          "type": "array"
+        },
+        "waterIntake": {
+          "type": "number"
+        },
+        "hydrationHistory": {
+          "type": "object"
+        },
+        "walkingHistory": {
+          "type": "object"
+        },
+        "nutritionChecklist": {
+          "type": "object"
+        },
+        "weightHistory": {
+          "type": "array"
+        },
+        "waistHistory": {
+          "type": "array"
+        },
+        "progressPhotos": {
+          "type": "array"
+        },
+        "achievements": {
+          "type": "array"
+        },
+        "streaks": {
+          "type": "object"
+        },
+        "lemonCucumberWaterCompleted": {
+          "type": "array"
+        },
+        "dailyChecklistHistory": {
+          "type": "object"
+        },
+        "reminders": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "currentWeek",
+        "currentDay"
+      ]
+    },
+    "Premium90DayChallengeProgress": {
+      "title": "Premium 90 Day Challenge Progress",
+      "description": "Personalized 90-day training progress, measurement logs, history, and streaks for premium athletes.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "challengeId": {
+          "type": "string"
+        },
+        "currentDay": {
+          "type": "number"
+        },
+        "onboarding": {
+          "type": "object"
+        },
+        "completedDays": {
+          "type": "array"
+        },
+        "workoutHistory": {
+          "type": "array"
+        },
+        "bodyMeasurements": {
+          "type": "array"
+        },
+        "progressPhotos": {
+          "type": "array"
+        },
+        "personalRecords": {
+          "type": "array"
+        },
+        "streaks": {
+          "type": "object"
+        },
+        "achievements": {
+          "type": "array"
+        },
+        "notificationsSettings": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "challengeId",
+        "currentDay"
+      ]
+    },
+    "WorkoutLibraryFilters": {
+      "title": "Workout Library Filter Settings",
+      "description": "User specific persistent search filters and active tabs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "searchQuery": {
+          "type": "string"
+        },
+        "selectedCategory": {
+          "type": "string"
+        },
+        "selectedDifficulty": {
+          "type": "string"
+        },
+        "selectedMuscleGroup": {
+          "type": "string"
+        },
+        "selectedEquipment": {
+          "type": "string"
+        },
+        "selectedExerciseType": {
+          "type": "string"
+        },
+        "selectedTrainingGoal": {
+          "type": "string"
+        },
+        "activeBrowseTab": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId"
+      ]
+    },
+    "CalibrationGoals": {
+      "title": "Daily Calibration Goals",
+      "description": "Athlete hydration and sleep target configuration stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "dailyHydrationGoal": {
+          "type": "number"
+        },
+        "dailySleepGoal": {
+          "type": "number"
+        },
+        "targetReadinessScore": {
+          "type": "number"
+        },
+        "targetRestingHeartRate": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "dailyHydrationGoal",
+        "dailySleepGoal"
+      ]
+    },
+    "Mail": {
+      "title": "Trigger Email",
+      "description": "Email queue document for the Firebase Trigger Email Extension.",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string"
+        },
+        "message": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "html": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "subject",
+            "html"
+          ]
+        },
+        "delivery": {
+          "type": "object",
+          "properties": {
+            "startTime": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "endTime": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "state": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "to",
+        "message"
+      ]
+    },
+    "ExerciseMedia": {
+      "title": "Exercise Media Backup",
+      "description": "Original raw image/video payload stored as backup for custom exercise media.",
+      "type": "object",
+      "properties": {
+        "originalUrlOrBase64": {
+          "type": "string"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "AssetManifest": {
+      "title": "Assets Manifest Document",
+      "description": "Global registry of exercise and media asset URLs and signatures for cross-platform consistency.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "assetId": {
+          "type": "string"
+        },
+        "mediaUrl": {
+          "type": "string"
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": [
+            "image",
+            "video"
+          ]
+        },
+        "signature": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "assetId",
+        "mediaUrl"
+      ]
+    },
+    "Product": {
+      "title": "Fitness Wear Product",
+      "description": "Apparel and fitness clothing item sold in the ALEXFITNESSHUB Store.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Men",
+            "Women",
+            "ALEXFITNESSHUB Collections"
+          ]
+        },
+        "price": {
+          "type": "number"
+        },
+        "originalPrice": {
+          "type": "number"
+        },
+        "frontImage": {
+          "type": "string"
+        },
+        "backImage": {
+          "type": "string"
+        },
+        "images": {
+          "type": "array"
+        },
+        "sizes": {
+          "type": "array"
+        },
+        "colors": {
+          "type": "array"
+        },
+        "stock": {
+          "type": "number"
+        },
+        "sizeStock": {
+          "type": "object"
+        },
+        "sizeGuide": {
+          "type": "object"
+        },
+        "fabric": {
+          "type": "string"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "price",
+        "frontImage",
+        "sizes",
+        "colors",
+        "stock"
+      ]
+    },
+    "StoreOrder": {
+      "title": "Customer Store Order",
+      "description": "Order placed for ALEXFITNESSHUB branded fitness clothing and merchandise.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "orderNumber": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "customerName": {
+          "type": "string"
+        },
+        "customerEmail": {
+          "type": "string"
+        },
+        "customerPhone": {
+          "type": "string"
+        },
+        "shippingAddress": {
+          "type": "object"
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "shippingFee": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "paid",
+            "failed"
+          ]
+        },
+        "paymentReference": {
+          "type": "string"
+        },
+        "orderStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "processing",
+            "shipped",
+            "delivered",
+            "cancelled"
+          ]
+        },
+        "trackingNumber": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "orderNumber",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "items",
+        "totalAmount",
+        "paymentStatus",
+        "orderStatus"
+      ]
+    },
+    "PrintablePdfProduct": {
+      "title": "Printable PDF Digital Product",
+      "description": "Store PDF product catalog item with master file and personalization config.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "shortDescription": {
+          "type": "string"
+        },
+        "fullDescription": {
+          "type": "string"
+        },
+        "priceNGN": {
+          "type": "number"
+        },
+        "originalPriceNGN": {
+          "type": "number"
+        },
+        "coverImage": {
+          "type": "string"
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string"
+        },
+        "masterPdfFilename": {
+          "type": "string"
+        },
+        "masterPdfCloudUrl": {
+          "type": "string"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "salesCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "priceNGN"
+      ]
+    },
+    "PrintablePdfFile": {
+      "title": "Printable PDF File Master",
+      "description": "Permanent chunked master PDF or asset storage backup.",
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "safeDocId": {
+          "type": "string"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number"
+        },
+        "totalChunks": {
+          "type": "number"
+        },
+        "chunkSize": {
+          "type": "number"
+        },
+        "base64": {
+          "type": "string"
+        },
+        "cloudUrl": {
+          "type": "string"
+        },
+        "uploadedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "safeDocId"
+      ]
+    },
+    "PrintablePdfChunk": {
+      "title": "Printable PDF Chunk",
+      "description": "Individual 450KB binary chunk of a master PDF.",
+      "type": "object",
+      "properties": {
+        "fileDocId": {
+          "type": "string"
+        },
+        "chunkIndex": {
+          "type": "number"
+        },
+        "totalChunks": {
+          "type": "number"
+        },
+        "data": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fileDocId",
+        "chunkIndex",
+        "data"
+      ]
+    },
+    "PrintablePdfOrder": {
+      "title": "Printable PDF Order",
+      "description": "Order records for purchased printable PDF digital downloads.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "productId": {
+          "type": "string"
+        },
+        "productTitle": {
+          "type": "string"
+        },
+        "customerEmail": {
+          "type": "string"
+        },
+        "paymentReference": {
+          "type": "string"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "paid",
+            "failed"
+          ]
+        },
+        "downloadToken": {
+          "type": "string"
+        },
+        "downloadCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "productId",
+        "customerEmail",
+        "paymentReference"
+      ]
+    },
+    "ProgramSchedule": {
+      "title": "Program Schedule",
+      "description": "Canonical 7-day cycle and per-day override schedule for a fitness program or challenge.",
+      "type": "object",
+      "properties": {
+        "programId": {
+          "type": "string"
+        },
+        "schedule": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "programId",
+        "schedule"
+      ]
+    },
+    "DeletedExercise": {
+      "title": "Deleted Exercise Record",
+      "description": "Tombstone record preventing deleted exercises from resurfacing.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deletedBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "SystemSetting": {
+      "title": "System Setting Document",
+      "description": "System-level configuration and synchronized schedule snapshot.",
+      "type": "object",
+      "properties": {
+        "overrides": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      }
+    },
+    "Challenge": {
+      "title": "Fitness Challenge",
+      "description": "Custom or flagship challenge program definition created or edited by admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "durationDays": {
+          "type": "number"
+        },
+        "workouts": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "Program": {
+      "title": "Fitness Program or Challenge",
+      "description": "Canonical program and challenge catalog item with thumbnail, hero banner, difficulty, duration, premium status, and custom workouts.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "programId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "shortDescription": {
+          "type": "string"
+        },
+        "thumbnailUrl": {
+          "type": "string"
+        },
+        "heroImageUrl": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "totalDays": {
+          "type": "number"
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "isPremium": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "routeView": {
+          "type": "string"
+        },
+        "customWorkouts": {
+          "type": "array"
+        },
+        "lastScheduleUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "GenericStateDocument": {
+      "title": "Structured State Record",
+      "description": "Flexible user or system state document persisted in Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "CardioActivity": {
+      "title": "Cardio Activity Summary",
+      "description": "Summary record for a GPS or indoor cardio session, kept compact separately from full route coordinate chunks.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userDisplayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userPhotoUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "activityType": {
+          "type": "string",
+          "enum": [
+            "running",
+            "walking",
+            "cycling",
+            "hiking",
+            "trail_running",
+            "indoor_running",
+            "indoor_cycling",
+            "jump_rope",
+            "cardio_intervals",
+            "other_cardio"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "startTime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "movingTimeSec": {
+          "type": "number"
+        },
+        "elapsedTimeSec": {
+          "type": "number"
+        },
+        "avgPaceSecPerKm": {
+          "type": "number"
+        },
+        "avgSpeedKmh": {
+          "type": "number"
+        },
+        "maxSpeedKmh": {
+          "type": "number"
+        },
+        "caloriesBurned": {
+          "type": "number"
+        },
+        "elevationGainM": {
+          "type": "number"
+        },
+        "splits": {
+          "type": "array"
+        },
+        "paceZones": {
+          "type": "object"
+        },
+        "heartRateAvg": {
+          "type": "number"
+        },
+        "heartRateMax": {
+          "type": "number"
+        },
+        "heartRateZones": {
+          "type": "object"
+        },
+        "hasHeartRate": {
+          "type": "boolean"
+        },
+        "routePreview": {
+          "type": "array"
+        },
+        "routePointCount": {
+          "type": "number"
+        },
+        "photos": {
+          "type": "array"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "private",
+            "public"
+          ]
+        },
+        "kudosCount": {
+          "type": "number"
+        },
+        "commentCount": {
+          "type": "number"
+        },
+        "moderationStatus": {
+          "type": "string",
+          "enum": [
+            "active",
+            "moderated",
+            "reported"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "activityType",
+        "title",
+        "date",
+        "startTime",
+        "endTime",
+        "distanceKm",
+        "movingTimeSec",
+        "elapsedTimeSec",
+        "visibility"
+      ]
+    },
+    "CardioRouteChunk": {
+      "title": "Cardio GPS Route Chunk",
+      "description": "Chunked GPS route coordinates and elevation/speed samples stored separately from activity summary documents.",
+      "type": "object",
+      "properties": {
+        "activityId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "chunkIndex": {
+          "type": "number"
+        },
+        "points": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "activityId",
+        "userId",
+        "chunkIndex",
+        "points"
+      ]
+    },
+    "CardioGoal": {
+      "title": "Personal Cardio Goal",
+      "description": "User-defined weekly or monthly distance or session count targets.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "activityType": {
+          "type": "string"
+        },
+        "metric": {
+          "type": "string",
+          "enum": [
+            "distance_km",
+            "sessions",
+            "duration_min"
+          ]
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "weekly",
+            "monthly"
+          ]
+        },
+        "targetValue": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "metric",
+        "period",
+        "targetValue"
+      ]
+    },
+    "CardioPaceProfile": {
+      "title": "Cardio Pace & HR Zone Profile",
+      "description": "Authenticated user's calibrated pace zones (Z1-Z6) and max heart rate profile.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "benchmarkType": {
+          "type": "string",
+          "enum": [
+            "5k",
+            "10k",
+            "manual"
+          ]
+        },
+        "benchmarkTimeSec": {
+          "type": "number"
+        },
+        "thresholdPaceSecPerKm": {
+          "type": "number"
+        },
+        "zones": {
+          "type": "array"
+        },
+        "maxHrBpm": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "benchmarkType",
+        "thresholdPaceSecPerKm",
+        "zones"
+      ]
+    },
+    "CardioKudo": {
+      "title": "Cardio Activity Kudo",
+      "description": "Deterministic kudo record on a public cardio activity.",
+      "type": "object",
+      "properties": {
+        "activityId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userDisplayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "activityId",
+        "userId"
+      ]
+    },
+    "CardioComment": {
+      "title": "Cardio Activity Comment",
+      "description": "Athlete comment on a public cardio activity.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "activityId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userDisplayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userPhotoUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "activityId",
+        "userId",
+        "text"
+      ]
+    },
+    "AthleteFollow": {
+      "title": "Athlete Follow Relationship",
+      "description": "Public athlete follow link between athletes.",
+      "type": "object",
+      "properties": {
+        "followerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetUserId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "followerDisplayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetDisplayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "followerId",
+        "targetUserId"
+      ]
+    },
+    "CardioChallenge": {
+      "title": "Cardio Platform Challenge",
+      "description": "Admin-managed cardio distance or frequency challenge.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "activityType": {
+          "type": "string"
+        },
+        "targetDistanceKm": {
+          "type": "number"
+        },
+        "targetSessions": {
+          "type": "number"
+        },
+        "startDate": {
+          "type": "string"
+        },
+        "endDate": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "archived"
+          ]
+        },
+        "participantCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status"
+      ]
+    },
+    "CardioPublicProfile": {
+      "title": "Public Athlete Cardio Profile",
+      "description": "Strictly non-PII public athletic summary for community profile viewing.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "totalPublicDistanceKm": {
+          "type": "number"
+        },
+        "totalPublicSessions": {
+          "type": "number"
+        },
+        "followerCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName"
+      ]
+    },
+    "CardioProgramme": {
+      "title": "Guided Cardio Programme",
+      "description": "Admin-managed cardio interval or endurance programme displayed in Cardio Center.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Beginner",
+            "Intermediate",
+            "Advanced"
+          ]
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "exercises": {
+          "type": "array"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "difficulty",
+        "published"
+      ]
+    },
+    "WorkoutSession": {
+      "title": "Guided Workout Session",
+      "description": "Completed workout timer session logged per user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "workoutTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "programId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "dayNumber": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "exercisesCompleted": {
+          "type": "number"
+        },
+        "totalExercises": {
+          "type": "number"
+        },
+        "setsCompleted": {
+          "type": "number"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "workoutTitle",
+        "category",
+        "durationSec",
+        "setsCompleted",
+        "completedAt"
+      ]
+    },
+    "WorkoutProgress": {
+      "title": "Daily Workout Progress Summary",
+      "description": "Per-user daily guided workout summary keyed by {uid}_{dateKey}.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "lastWorkoutTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "exercisesCompleted": {
+          "type": "number"
+        },
+        "setsCompleted": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "dateKey",
+        "durationSec",
+        "setsCompleted"
+      ]
+    },
+    "TimerSettings": {
+      "title": "Global Timer Settings",
+      "description": "Admin-managed per-category automatic rest defaults and audio/haptic cue settings.",
+      "type": "object",
+      "properties": {
+        "categoryRestSeconds": {
+          "type": "object"
+        },
+        "autoStartRestAfterWork": {
+          "type": "boolean"
+        },
+        "soundEnabled": {
+          "type": "boolean"
+        },
+        "voiceEnabled": {
+          "type": "boolean"
+        },
+        "hapticsEnabled": {
+          "type": "boolean"
+        },
+        "countdownWarningSec": {
+          "type": "number"
+        },
+        "defaultWorkDurationSec": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "AdminRecipe": {
+      "title": "Admin-Managed Recipe",
+      "description": "Official recipe managed strictly by admins with up to 3 photos, structured ingredients, steps, and estimated macros.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner",
+            "snack",
+            "smoothie"
+          ]
+        },
+        "dietary": {
+          "type": "array"
+        },
+        "tags": {
+          "type": "array"
+        },
+        "prepMinutes": {
+          "type": "number"
+        },
+        "cookMinutes": {
+          "type": "number"
+        },
+        "servings": {
+          "type": "number"
+        },
+        "calories": {
+          "type": "number"
+        },
+        "proteinG": {
+          "type": "number"
+        },
+        "carbsG": {
+          "type": "number"
+        },
+        "fatG": {
+          "type": "number"
+        },
+        "fiberG": {
+          "type": "number"
+        },
+        "ingredients": {
+          "type": "array"
+        },
+        "steps": {
+          "type": "array"
+        },
+        "photos": {
+          "type": "array"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "ingredients",
+        "steps",
+        "photos",
+        "published",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminDailyMeal": {
+      "title": "Admin-Managed Daily Meal",
+      "description": "Official daily meal idea managed strictly by admins with up to 3 photos, ingredients, optional steps, and estimated macros.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "region": {
+          "type": "string",
+          "enum": [
+            "African",
+            "International"
+          ]
+        },
+        "mealType": {
+          "type": "string",
+          "enum": [
+            "breakfast",
+            "lunch",
+            "dinner",
+            "snack"
+          ]
+        },
+        "tags": {
+          "type": "array"
+        },
+        "prepMinutes": {
+          "type": "number"
+        },
+        "cookMinutes": {
+          "type": "number"
+        },
+        "servings": {
+          "type": "number"
+        },
+        "calories": {
+          "type": "number"
+        },
+        "proteinG": {
+          "type": "number"
+        },
+        "carbsG": {
+          "type": "number"
+        },
+        "fatG": {
+          "type": "number"
+        },
+        "fiberG": {
+          "type": "number"
+        },
+        "ingredients": {
+          "type": "array"
+        },
+        "steps": {
+          "type": "array"
+        },
+        "photos": {
+          "type": "array"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "region",
+        "mealType",
+        "ingredients",
+        "steps",
+        "photos",
+        "published",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExerciseSafetyTag": {
+      "title": "ExerciseSafetyTag",
+      "description": "Coach-reviewed equipment, location, level, and injury tags for a verified exercise.",
+      "type": "object",
+      "properties": {
+        "exerciseId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "exerciseName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "equipment": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ]
+          }
+        },
+        "injuryFlags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exerciseId",
+        "status"
+      ]
+    },
+    "AiWorkoutPlan": {
+      "title": "AiWorkoutPlan",
+      "description": "Separate per-user AI-generated workout plan using only verified exercise IDs. Test copies stay unpublished.",
+      "type": "object",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "programId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "beginner",
+            "intermediate",
+            "advanced"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "awaiting_review",
+            "approved",
+            "rejected"
+          ]
+        },
+        "isTestCopy": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "hasInjuries": {
+          "type": "boolean"
+        },
+        "injuries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "safetyNotice": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "planId",
+        "userId",
+        "level",
+        "status",
+        "isTestCopy",
+        "published"
+      ]
+    },
+    "AiPlanReviewIndex": {
+      "title": "AiPlanReviewIndex",
+      "description": "Compact admin approval queue index for AI workout plans.",
+      "type": "object",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "programId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "beginner",
+            "intermediate",
+            "advanced"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "awaiting_review",
+            "approved",
+            "rejected"
+          ]
+        },
+        "isTestCopy": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "hasInjuries": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "planId",
+        "userId",
+        "level",
+        "status",
+        "isTestCopy",
+        "published"
+      ]
+    },
+    "ExercisePR": {
+      "title": "ExercisePR",
+      "description": "Personal best weight, reps, duration, and volume per exercise for a member.",
+      "type": "object",
+      "properties": {
+        "exerciseId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "exerciseName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "bestWeightKg": {
+          "type": "number"
+        },
+        "bestRepsAtWeight": {
+          "type": "number"
+        },
+        "bestDurationSec": {
+          "type": "number"
+        },
+        "bestVolumeKg": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exerciseId",
+        "bestWeightKg",
+        "bestRepsAtWeight",
+        "bestDurationSec"
+      ]
+    },
+    "WorkoutFeedback": {
+      "title": "WorkoutFeedback",
+      "description": "Post-workout check-in covering soreness, joint pain, pump, workload, and coach-review flag.",
+      "type": "object",
+      "properties": {
+        "feedbackId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "programId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "workoutTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "soreness": {
+          "type": "string",
+          "enum": [
+            "none",
+            "mild",
+            "moderate",
+            "high"
+          ]
+        },
+        "jointPain": {
+          "type": "string",
+          "enum": [
+            "none",
+            "mild",
+            "moderate",
+            "sharp"
+          ]
+        },
+        "joints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pump": {
+          "type": "string",
+          "enum": [
+            "low",
+            "good",
+            "great",
+            "strong"
+          ]
+        },
+        "workload": {
+          "type": "string",
+          "enum": [
+            "too_easy",
+            "just_right",
+            "hard",
+            "too_hard"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "needsCoachReview": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "feedbackId",
+        "userId",
+        "soreness",
+        "jointPain",
+        "pump",
+        "workload",
+        "needsCoachReview"
+      ]
+    },
+    "WorkoutFeedbackReview": {
+      "title": "WorkoutFeedbackReview",
+      "description": "Compact coach-review queue entry created when a member reports joint pain.",
+      "type": "object",
+      "properties": {
+        "feedbackId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "jointPain": {
+          "type": "string",
+          "enum": [
+            "mild",
+            "moderate",
+            "sharp"
+          ]
+        },
+        "joints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_review",
+            "reviewed"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "feedbackId",
+        "userId",
+        "jointPain",
+        "status"
+      ]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Community member blocked by the owner; hides their posts from the blocker feed.",
+      "type": "object",
+      "properties": {
+        "blockedUserId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "blockedUserId",
+        "createdAt"
+      ]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "Member-submitted moderation report for a community post.",
+      "type": "object",
+      "properties": {
+        "reportId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "postAuthorId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "postSnippet": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "harassment",
+            "spam",
+            "inappropriate",
+            "health_misinfo",
+            "other"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reporterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reporterName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "dismissed",
+            "post_deleted"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reportId",
+        "postId",
+        "reason",
+        "reporterId",
+        "status"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Admin Directory Record",
+      "description": "Authorized administrator identity document verified via Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "role"
+      ]
+    },
+    "ChallengeProgram": {
+      "title": "Challenge Program Container",
+      "description": "Top-level per-program container for separate beginner/intermediate/advanced level storage.",
+      "type": "object",
+      "properties": {
+        "programId": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      }
+    },
+    "ChallengeProgramLevel": {
+      "title": "Challenge Program Level Metadata",
+      "description": "Level-scoped metadata (beginner, intermediate, advanced) for a training challenge.",
+      "type": "object",
+      "properties": {
+        "programId": {
+          "type": "string"
+        },
+        "levelId": {
+          "type": "string",
+          "enum": [
+            "beginner",
+            "intermediate",
+            "advanced"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "durationDays": {
+          "type": "number"
+        },
+        "dayCount": {
+          "type": "number"
+        },
+        "drillCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "programId",
+        "levelId",
+        "title"
+      ]
+    },
+    "ChallengeProgramDay": {
+      "title": "Challenge Program Level Day Schedule",
+      "description": "Day-by-day workout drill schedule for a specific program difficulty level.",
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "number"
+        },
+        "dayId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "exercises": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "day",
+        "dayId",
+        "exercises"
+      ]
+    },
+    "UserNotificationSettings": {
+      "title": "User Notification Preferences",
+      "description": "Per-user push notification categories, reminder schedules, quiet hours, and timezone settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "pushEnabled": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "preferredTime": {
+          "type": "string"
+        },
+        "quietHours": {
+          "type": "object"
+        },
+        "quietHoursStart": {
+          "type": "string"
+        },
+        "quietHoursEnd": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "categories": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId"
+      ]
+    },
+    "UserDeviceToken": {
+      "title": "User FCM Device Token",
+      "description": "Registered Firebase Cloud Messaging push token for a user device.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "token"
+      ]
+    },
+    "NotificationHistory": {
+      "title": "Notification Delivery & Read History",
+      "description": "In-app and push notification log for a user with read confirmation state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "readStatus": {
+          "type": "boolean"
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title"
+      ]
+    },
+    "AdminAnnouncement": {
+      "title": "Admin Notification Announcement",
+      "description": "Admin-authored broadcast notification announcement.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "NotificationTemplate": {
+      "title": "Notification Message Template",
+      "description": "Reusable notification template managed by administrators.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "firestore": {
+    "products/{productId}": {
+      "schema": "Product",
+      "description": "Store products catalog with inventory, sizes, and images."
+    },
+    "orders/{orderId}": {
+      "schema": "StoreOrder",
+      "description": "Customer store orders, payment status, and shipping information."
+    },
+    "assets_manifest/{assetId}": {
+      "schema": "AssetManifest",
+      "description": "Global registry mapping asset IDs to their synced custom media URLs and signatures."
+    },
+    "exercise_media/{mediaId}": {
+      "schema": "ExerciseMedia",
+      "description": "Raw media backup storage for custom exercise uploaded assets."
+    },
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Primary user profile document containing details about their subscription and metadata."
+    },
+    "exercises/{exerciseId}": {
+      "schema": "Workout",
+      "description": "Comprehensive exercises database documents which can be added by admin."
+    },
+    "user_workout_actions/{actionId}": {
+      "schema": "UserWorkoutAction",
+      "description": "User records for saved or completed exercises/workouts."
+    },
+    "progress_logs/{logId}": {
+      "schema": "ProgressLog",
+      "description": "Periodic stats logs for graph display on the dashboard."
+    },
+    "transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Historical audit of Paystack subscription purchases."
+    },
+    "ai_coach_chats/{chatId}": {
+      "schema": "AICoachChat",
+      "description": "Conversation nodes tracking prompt interactions with the AI coach."
+    },
+    "custom_programs/{programId}": {
+      "schema": "CustomProgram",
+      "description": "User created custom structured workout programs for premium dashboard."
+    },
+    "favorite_videos/{favoriteId}": {
+      "schema": "FavoriteVideo",
+      "description": "User's bookmarked or pinned workout video cards."
+    },
+    "video_search_history/{historyId}": {
+      "schema": "VideoSearchHistory",
+      "description": "Historic search queries triggered by user of videos page."
+    },
+    "popup_testimonials/{testimonialId}": {
+      "schema": "PopupTestimonial",
+      "description": "Customer testimonials displayed in the slide-in popup."
+    },
+    "weekly_reports/{reportId}": {
+      "schema": "WeeklyReport",
+      "description": "Durable weekly email reports dispatched to premium users."
+    },
+    "belly_fat_shred_progress/{userId}": {
+      "schema": "BellyFatShredProgress",
+      "description": "User specific progress tracking for the 5-Month Belly Fat Shred Program."
+    },
+    "user_premium_challenges/{userId}": {
+      "schema": "Premium90DayChallengeProgress",
+      "description": "Athlete personalized 90-day training logs and progress metrics for premium users."
+    },
+    "workout_library_filters/{userId}": {
+      "schema": "WorkoutLibraryFilters",
+      "description": "User specific persistent search filters and active tabs."
+    },
+    "mail/{mailId}": {
+      "schema": "Mail",
+      "description": "Email queue for Trigger Email extension."
+    },
+    "printable_pdf_products/{productId}": {
+      "schema": "PrintablePdfProduct",
+      "description": "Digital printable PDF products store catalog."
+    },
+    "printable_pdf_files/{fileId}": {
+      "schema": "PrintablePdfFile",
+      "description": "Master PDF metadata and base64 store."
+    },
+    "printable_pdf_chunks/{chunkId}": {
+      "schema": "PrintablePdfChunk",
+      "description": "450KB chunk storage documents for persistent PDF reconstitution."
+    },
+    "printable_pdf_orders/{orderId}": {
+      "schema": "PrintablePdfOrder",
+      "description": "Customer digital goods purchases and download tokens."
+    },
+    "program_schedules/{programId}": {
+      "schema": "ProgramSchedule",
+      "description": "Authoritative per-program 7-day cadence and workout drill assignments."
+    },
+    "deleted_exercises/{exerciseId}": {
+      "schema": "DeletedExercise",
+      "description": "Authoritative deleted workout tombstones."
+    },
+    "system_settings/{settingId}": {
+      "schema": "SystemSetting",
+      "description": "Synchronized global settings and schedule overrides snapshot."
+    },
+    "generated_exercises/{exerciseId}": {
+      "schema": "Workout",
+      "description": "Mirror collection for admin-created and custom generated workouts."
+    },
+    "challenges/{challengeId}": {
+      "schema": "Challenge",
+      "description": "Flagship and admin-created multi-day challenge definitions."
+    },
+    "program_cycle_templates/{templateId}": {
+      "schema": "GenericStateDocument",
+      "description": "Master 7-day cycle templates per training program."
+    },
+    "program_overrides/{overrideId}": {
+      "schema": "ProgramSchedule",
+      "description": "Program-level schedule override records."
+    },
+    "home_workout_challenge/{userId}": {
+      "schema": "GenericStateDocument",
+      "description": "User progress for the Home Workout Challenge."
+    },
+    "user_academy_progress/{userId}": {
+      "schema": "GenericStateDocument",
+      "description": "User progress for the Lifestyle Fitness Academy."
+    },
+    "user_program_progress/{docId}": {
+      "schema": "GenericStateDocument",
+      "description": "Per-user resume and completion state across programs."
+    },
+    "calibration_goals/{userId}": {
+      "schema": "CalibrationGoals",
+      "description": "User daily hydration and sleep calibration targets."
+    },
+    "user_streak_history/{docId}": {
+      "schema": "GenericStateDocument",
+      "description": "Athlete daily workout and habit streak logs."
+    },
+    "vitals_logs/{logId}": {
+      "schema": "GenericStateDocument",
+      "description": "Body vitals and recovery readiness logs."
+    },
+    "app_settings/{settingId}": {
+      "schema": "GenericStateDocument",
+      "description": "Application configuration documents."
+    },
+    "user_inspirations/{docId}": {
+      "schema": "GenericStateDocument",
+      "description": "User inspiration and milestone notes."
+    },
+    "saved_workouts/{docId}": {
+      "schema": "UserWorkoutAction",
+      "description": "Saved custom workout routines."
+    },
+    "community_posts/{postId}": {
+      "schema": "GenericStateDocument",
+      "description": "Athlete community forum posts and updates."
+    },
+    "todos/{todoId}": {
+      "schema": "GenericStateDocument",
+      "description": "Athlete daily task checklist items."
+    },
+    "admin_activities/{activityId}": {
+      "schema": "GenericStateDocument",
+      "description": "Administrative audit log entries."
+    },
+    "programs/{programId}": {
+      "schema": "Program",
+      "description": "Canonical program and challenge catalog metadata document (thumbnails, hero images, difficulty, duration, publish state)."
+    },
+    "programs/{programId}/schedules/{scheduleId}": {
+      "schema": "GenericStateDocument",
+      "description": "Granular per-day and repeating weekly schedule documents (cycle_1..7, week_{W}_day_{D}, day_{N}) preventing monolithic writes."
+    },
+    "users/{userId}/enrollments/{programId}": {
+      "schema": "GenericStateDocument",
+      "description": "Member program enrollment anchored to enrollmentStartDate, timezone, fitnessLevel, and selectedTrainingDays."
+    },
+    "users/{userId}/weeklySchedules/{programId}": {
+      "schema": "GenericStateDocument",
+      "description": "Member-specific customized 7-day weekday schedule supporting WORKOUT, CARDIO, REST, COMBINED, and UNASSIGNED days."
+    },
+    "users/{userId}/dailyRoutines/{routineId}": {
+      "schema": "GenericStateDocument",
+      "description": "Historical daily routine snapshots and completion records preserving prior days even if future schedules change."
+    },
+    "users/{userId}/completedExercises/{completionId}": {
+      "schema": "GenericStateDocument",
+      "description": "Idempotent deterministic exercise completion records keyed by {programId}_{dateKey}_{exerciseId}."
+    },
+    "cardio_activities/{activityId}": {
+      "schema": "CardioActivity",
+      "description": "Compact summary record for each tracked cardio session (private by default, optional public visibility)."
+    },
+    "cardio_activities/{activityId}/route_chunks/{chunkId}": {
+      "schema": "CardioRouteChunk",
+      "description": "Detailed GPS route coordinate chunks separated from dashboard summary queries."
+    },
+    "cardio_goals/{goalId}": {
+      "schema": "CardioGoal",
+      "description": "User-defined weekly and monthly cardio goals."
+    },
+    "cardio_pace_profiles/{userId}": {
+      "schema": "CardioPaceProfile",
+      "description": "Authenticated user pace zones (Z1-Z6) calibrated from recent race benchmarks or manual thresholds."
+    },
+    "cardio_kudos/{kudoId}": {
+      "schema": "CardioKudo",
+      "description": "Idempotent kudos on public cardio activities."
+    },
+    "cardio_comments/{commentId}": {
+      "schema": "CardioComment",
+      "description": "Comments on public cardio activities."
+    },
+    "athlete_follows/{followId}": {
+      "schema": "AthleteFollow",
+      "description": "Athlete follow relationships."
+    },
+    "cardio_challenges/{challengeId}": {
+      "schema": "CardioChallenge",
+      "description": "Admin-managed cardio challenges."
+    },
+    "cardio_challenges/{challengeId}/participants/{participantId}": {
+      "schema": "GenericStateDocument",
+      "description": "Challenge participant join status and progress."
+    },
+    "cardio_public_profiles/{userId}": {
+      "schema": "CardioPublicProfile",
+      "description": "Non-PII public athlete summary for community browsing."
+    },
+    "cardio_programmes/{programmeId}": {
+      "schema": "CardioProgramme",
+      "description": "Admin-managed cardio interval & conditioning programmes."
+    },
+    "workout_sessions/{sessionId}": {
+      "schema": "WorkoutSession",
+      "description": "Per-user completed guided workout sessions logged by the Universal Workout Timer."
+    },
+    "workout_progress/{progressId}": {
+      "schema": "WorkoutProgress",
+      "description": "Per-user daily guided workout progress records."
+    },
+    "users/{userId}/calibrationGoals/{goalId}": {
+      "schema": "CalibrationGoals",
+      "description": "Per-user hydration and sleep calibration goal subcollection."
+    },
+    "users/{userId}/coach_messages/{messageId}": {
+      "schema": "GenericStateDocument",
+      "description": "Persisted 24/7 AI Nutrition & Fitness Coach conversation messages per user."
+    },
+    "users/{userId}/meal_plans/{dateKey}": {
+      "schema": "GenericStateDocument",
+      "description": "Cached daily personalized country & budget meal plan per user."
+    },
+    "users/{userId}/coach_usage/{dateKey}": {
+      "schema": "GenericStateDocument",
+      "description": "Daily AI coach usage counter enforcing 40 messages/user/day limit."
+    },
+    "nutrition_challenges/{challengeId}": {
+      "schema": "GenericStateDocument",
+      "description": "Starter and admin-managed nutrition habit challenges."
+    },
+    "custom_recipes/{recipeId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner-only user-saved custom recipes."
+    },
+    "progress_photos/{photoId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner-only compressed transformation progress photos."
+    },
+    "user_rewards/{userId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner consistency XP, level, streak, and earned badges."
+    },
+    "coach_checkins/{checkinId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner-only daily sleep, soreness, energy, and stress check-ins."
+    },
+    "strength_exercises/{exerciseId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-managed Strength Rankings exercise catalog."
+    },
+    "strength_settings/{settingId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-managed global Strength Rankings settings."
+    },
+    "strength_records/{recordId}": {
+      "schema": "GenericStateDocument",
+      "description": "Athlete submitted strength performance records and verification status."
+    },
+    "strength_leaderboards/{rowId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-written verified leaderboard standings by exercise and period."
+    },
+    "strength_achievements/{achievementId}": {
+      "schema": "GenericStateDocument",
+      "description": "Verified strength badges and podium achievement records."
+    },
+    "fitness_competitions/{competitionId}": {
+      "schema": "GenericStateDocument",
+      "description": "Admin-managed timed strength competitions."
+    },
+    "competition_entries/{entryId}": {
+      "schema": "GenericStateDocument",
+      "description": "Athlete entries and scores for strength competitions."
+    },
+    "strength_verification_log/{logId}": {
+      "schema": "GenericStateDocument",
+      "description": "Append-only admin audit log for strength record verification actions."
+    },
+    "recipes/{recipeId}": {
+      "schema": "AdminRecipe",
+      "description": "Admin-managed official recipes (published readable by members, write strictly admin-only)."
+    },
+    "daily_meals/{mealId}": {
+      "schema": "AdminDailyMeal",
+      "description": "Admin-managed official daily meal ideas (published readable by members, write strictly admin-only)."
+    },
+    "exercise_safety_tags/{exerciseId}": {
+      "schema": "ExerciseSafetyTag",
+      "description": "Coach-reviewed exercise equipment, location, level, and injury tags (signed-in read, admin write)."
+    },
+    "users/{userId}/aiWorkoutPlans/{planId}": {
+      "schema": "AiWorkoutPlan",
+      "description": "Separate per-user AI workout plans (member reads published only; admin/coach writes)."
+    },
+    "ai_plan_reviews/{planId}": {
+      "schema": "AiPlanReviewIndex",
+      "description": "Compact admin review queue index for AI workout plans (admin/coach only)."
+    },
+    "users/{userId}/exercisePRs/{exerciseId}": {
+      "schema": "ExercisePR",
+      "description": "Per-user personal best records per exercise."
+    },
+    "users/{userId}/workoutFeedback/{feedbackId}": {
+      "schema": "WorkoutFeedback",
+      "description": "Per-user post-workout feedback and coach-review flags."
+    },
+    "workout_feedback_reviews/{feedbackId}": {
+      "schema": "WorkoutFeedbackReview",
+      "description": "Compact admin coach-review queue for reported joint pain."
+    },
+    "users/{userId}/blockedUsers/{blockedUserId}": {
+      "schema": "BlockedUser",
+      "description": "Per-user list of blocked community members managed by the owner or admin."
+    },
+    "community_reports/{reportId}": {
+      "schema": "CommunityReport",
+      "description": "Dedicated top-level moderation report queue created by signed-in members and reviewed by admins."
+    },
+    "admins/{adminId}": {
+      "schema": "AdminRecord",
+      "description": "Verified administrator directory records authorizing write access to catalog and challenge collections."
+    },
+    "challenge_programs/{programId}": {
+      "schema": "ChallengeProgram",
+      "description": "Top-level program container for per-level challenge drill storage."
+    },
+    "challenge_programs/{programId}/levels/{levelId}": {
+      "schema": "ChallengeProgramLevel",
+      "description": "Difficulty level metadata (beginner, intermediate, advanced) within a challenge program."
+    },
+    "challenge_programs/{programId}/levels/{levelId}/days/{dayId}": {
+      "schema": "ChallengeProgramDay",
+      "description": "Granular per-day drill assignments for a specific program difficulty level."
+    },
+    "user_notification_settings/{userId}": {
+      "schema": "UserNotificationSettings",
+      "description": "Per-user push notification categories, schedules, sound preference, and timezone."
+    },
+    "user_device_tokens/{tokenHash}": {
+      "schema": "UserDeviceToken",
+      "description": "Hashed FCM device push token registrations owned by authenticated users."
+    },
+    "notification_history/{notifId}": {
+      "schema": "NotificationHistory",
+      "description": "Delivered push/in-app notification history and user read status."
+    },
+    "admin_announcements/{announcementId}": {
+      "schema": "AdminAnnouncement",
+      "description": "Admin-authored broadcast announcements."
+    },
+    "notification_templates/{templateId}": {
+      "schema": "NotificationTemplate",
+      "description": "Admin-managed notification copy templates."
+    },
+    "admin_logs/{logId}": {
+      "schema": "GenericStateDocument",
+      "description": "Administrative system operation logs."
+    },
+    "newsletter_subscribers/{subId}": {
+      "schema": "GenericStateDocument",
+      "description": "Newsletter email subscriber records."
+    },
+    "store_meta/{metaId}": {
+      "schema": "GenericStateDocument",
+      "description": "Store metadata documents such as deleted product tombstones."
+    },
+    "deleted_products/{productId}": {
+      "schema": "GenericStateDocument",
+      "description": "Deleted product tombstone records."
+    },
+    "testimonials/{testimonialId}": {
+      "schema": "PopupTestimonial",
+      "description": "Athlete testimonials displayed publicly once approved."
+    },
+    "payments/{paymentId}": {
+      "schema": "Transaction",
+      "description": "Verified payment transaction records."
+    },
+    "subscription_transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Subscription renewal and billing records."
+    },
+    "usernames/{name}": {
+      "schema": "GenericStateDocument",
+      "description": "Public @username directory mapping unique handles to user UIDs."
+    },
+    "nutrition_entries/{entryId}": {
+      "schema": "GenericStateDocument",
+      "description": "User-owned nutrition, hydration, weight, and habit check-in entries."
+    },
+    "products/{productId}/images/{imageId}": {
+      "schema": "GenericStateDocument",
+      "description": "Additional image metadata subcollection for store products."
+    },
+    "printable_pdf_products/{productId}/images/{imageId}": {
+      "schema": "GenericStateDocument",
+      "description": "Additional image metadata subcollection for printable PDF products."
+    },
+    "printable_pdf_files/{fileId}/chunks/{chunkId}": {
+      "schema": "PrintablePdfChunk",
+      "description": "Chunked binary backup subcollection for printable PDF master files."
+    }
+  }
+}

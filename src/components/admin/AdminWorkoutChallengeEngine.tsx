@@ -1014,10 +1014,19 @@ export default function AdminWorkoutChallengeEngine() {
       updatedBy: user?.email || "admin",
       ...(isCycleForLevel ? { cycleDay: ((effectiveDayNumber - 1) % 7) + 1 } : { isOneOff: true })
     };
+    let levelStorageError: string | undefined;
     saveLevelDayToFirestore(selectedProgramId, targetTier, levelDayDoc, {
       durationDays: currentProgramMeta.totalDays || 90,
       updatedBy: user?.email || "admin"
-    }).catch((err) => console.warn("[AdminWorkoutChallengeEngine] Level storage write notice:", err));
+    }).then((lvlRes) => {
+      if (!lvlRes.ok && lvlRes.error) {
+        levelStorageError = lvlRes.error;
+        console.warn("[AdminWorkoutChallengeEngine] Level storage write notice:", lvlRes.error);
+      }
+    }).catch((err) => {
+      levelStorageError = err?.message || String(err);
+      console.warn("[AdminWorkoutChallengeEngine] Level storage write notice:", err);
+    });
 
     const updatedDayData: any = {
       ...existingDayData,
@@ -1090,7 +1099,13 @@ export default function AdminWorkoutChallengeEngine() {
 
     const tryClientFirestoreFallback = async (): Promise<{ ok: boolean; error?: string }> => {
       try {
-        await waitForVerifiedFirebaseUid(undefined, 2500);
+        const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 2500);
+        if (!verifiedUid) {
+          return {
+            ok: false,
+            error: "Firebase authentication session is not active. Please sign in again to save workout drills."
+          };
+        }
         const latestOverrides = getScheduleOverrides();
         let lastError: string | undefined;
         const fsResults = await Promise.all(
@@ -1222,7 +1237,7 @@ export default function AdminWorkoutChallengeEngine() {
         setServerOverrides(previousOverridesSnapshot);
         broadcastOverridesUpdated(previousOverridesSnapshot);
         setSaveSuccessMsg(null);
-        setSaveErrorMsg(resData?.error || fallbackError || "Could not confirm permanent Cloud Firestore save. Changes reverted.");
+        setSaveErrorMsg(resData?.error || fallbackError || levelStorageError || "Could not confirm permanent Cloud Firestore save. Changes reverted.");
         return false;
       }
     } catch (err: any) {
@@ -1237,7 +1252,7 @@ export default function AdminWorkoutChallengeEngine() {
       setServerOverrides(previousOverridesSnapshot);
       broadcastOverridesUpdated(previousOverridesSnapshot);
       setSaveSuccessMsg(null);
-      setSaveErrorMsg(fb.error || err?.message || "Could not confirm permanent Cloud Firestore save. Please check network/permissions.");
+      setSaveErrorMsg(fb.error || levelStorageError || err?.message || "Could not confirm permanent Cloud Firestore save. Please check network/permissions.");
       return false;
     }
   };

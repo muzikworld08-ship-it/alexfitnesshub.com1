@@ -3,9 +3,10 @@ import { Bell, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import {
   refreshDevicePushTokenIfGranted,
+  resolveNotificationTargetView,
   subscribeForegroundPushMessages
 } from "../services/fcmNotificationService";
-import { resolveViewFromPath } from "../constants/routes";
+import { hasPaidAccess } from "../utils/accessControl";
 
 interface ToastMessage {
   title: string;
@@ -55,17 +56,7 @@ export default function ForegroundNotificationToast({
     const url = toast.url;
     setToast(null);
     if (!url) return;
-    try {
-      const parsed = new URL(url, window.location.origin);
-      if (parsed.origin === window.location.origin) {
-        const viewParam = parsed.searchParams.get("view");
-        if (viewParam) {
-          setView(viewParam);
-          return;
-        }
-        setView(resolveViewFromPath(parsed.pathname));
-      }
-    } catch {}
+    setView(resolveNotificationTargetView(url, hasPaidAccess(user)));
   };
 
   return (

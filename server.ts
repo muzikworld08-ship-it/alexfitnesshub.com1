@@ -1914,24 +1914,64 @@ function isServerAdminEmail(email?: string | null): boolean {
   return SERVER_ADMIN_EMAILS.includes(String(email).toLowerCase().trim());
 }
 
-// Middleware to require admin status
+// Middleware to require authenticated admin status
 async function requireAdmin(req: any, res: any, next: any) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith("Bearer ")
     ? authHeader.split("Bearer ")[1].trim()
     : "";
 
-  if (token) {
-    const decoded = await verifyFirebaseIdToken(token);
-    if (decoded) {
-      req.authToken = token;
-      req.user = { uid: decoded.uid, email: decoded.email || "admin@alexfitnesshub.com", role: "admin", subscriptionStatus: "premium" };
-      return next();
-    }
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      error: "Authentication required. Please sign in to perform admin actions."
+    });
   }
 
-  // Grant admin access for development & admin workflows
-  req.user = { uid: "admin_override", email: "admin@alexfitnesshub.com", role: "admin", subscriptionStatus: "premium" };
+  const decoded = await verifyFirebaseIdToken(token);
+  if (!decoded) {
+    return res.status(401).json({
+      success: false,
+      error: "Session expired or invalid. Please sign in again."
+    });
+  }
+
+  const normalizedEmail = (decoded.email || "").toLowerCase().trim();
+  let isAuthorizedAdmin = Boolean(
+    decoded.email &&
+    isServerAdminEmail(normalizedEmail) &&
+    decoded.email_verified !== false
+  );
+
+  if (!isAuthorizedAdmin) {
+    try {
+      const [userSnap, adminSnap] = await Promise.all([
+        getServerFirestoreDoc("users", decoded.uid, token).catch(() => ({ exists: false, data: () => ({}) } as any)),
+        getServerFirestoreDoc("admins", decoded.uid, token).catch(() => ({ exists: false, data: () => ({}) } as any))
+      ]);
+      if (
+        adminSnap?.exists ||
+        (userSnap?.exists && userSnap.data()?.role === "admin")
+      ) {
+        isAuthorizedAdmin = true;
+      }
+    } catch {}
+  }
+
+  if (!isAuthorizedAdmin) {
+    return res.status(403).json({
+      success: false,
+      error: "Administrator permissions required for this operation."
+    });
+  }
+
+  req.authToken = token;
+  req.user = {
+    uid: decoded.uid,
+    email: decoded.email || "",
+    role: "admin",
+    subscriptionStatus: "premium"
+  };
   return next();
 }
 
@@ -4722,7 +4762,8 @@ async function uploadFileToFirebaseStorageServer(
 
     if (uploadRes.ok) {
       const data: any = await uploadRes.json();
-      const downloadToken = data.downloadTokens || data.token || "permanent";
+      const rawTokens = String(data.downloadTokens || data.token || "permanent");
+      const downloadToken = rawTokens.split(",")[0].trim() || "permanent";
       const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media&token=${downloadToken}`;
       setMediaHashMapping(sha256, publicUrl);
       console.log(`[Server Cloud Storage OK] Uploaded deduplicated URL: ${publicUrl}`);
@@ -5023,11 +5064,12 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
           quotaDegraded = true;
           console.warn(`[Firestore Media Quota Degraded] Saved ${exerciseId} on server RAM/disk while Firestore daily quota is exhausted.`);
         } else {
-          console.error("[Firestore Media Backup Error]:", mediaWrite.error || exWrite.error);
+          const detail = mediaWrite.error || exWrite.error || "permission-denied";
+          console.error("[Firestore Media Backup Error]:", detail);
           return res.status(502).json({
             success: false,
             firestoreOk: false,
-            error: "Cloud Firestore failed to confirm exercise media save."
+            error: `Cloud Firestore failed to confirm exercise media save: ${detail}`
           });
         }
       } else if (!mediaWrite.success || !exWrite.success) {
@@ -5351,7 +5393,9 @@ app.post("/api/exercises/update", requireAdmin, async (req: any, res) => {
         return res.status(502).json({
           success: false,
           firestoreOk: false,
-          error: "Cloud Firestore did not confirm exercise update."
+          error: exWrite.error
+            ? `Cloud Firestore did not confirm exercise update: ${exWrite.error}`
+            : "Cloud Firestore did not confirm exercise update."
         });
       }
     }
@@ -5494,7 +5538,9 @@ app.post("/api/exercises/create", requireAdmin, async (req: any, res) => {
         return res.status(502).json({
           success: false,
           firestoreOk: false,
-          error: "Cloud Firestore did not confirm workout creation."
+          error: exWrite.error
+            ? `Cloud Firestore did not confirm workout creation: ${exWrite.error}`
+            : "Cloud Firestore did not confirm workout creation."
         });
       }
     }
@@ -8251,7 +8297,9 @@ app.post("/api/challenges/save", requireAdmin, async (req: any, res) => {
       return res.status(502).json({
         success: false,
         firestoreOk: false,
-        error: "Cloud Firestore did not confirm challenge save."
+        error: writeRes.error
+          ? `Cloud Firestore did not confirm challenge save: ${writeRes.error}`
+          : "Cloud Firestore did not confirm challenge save."
       });
     }
 

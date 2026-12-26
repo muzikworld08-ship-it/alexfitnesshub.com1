@@ -1,7 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Pillar 1: Explicit Authentication & Ownership Helpers (global default-deny sits at bottom)
+    // Global default-deny safety net FIRST
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
     function isSignedIn() {
       return request.auth != null;
     }
@@ -12,16 +19,47 @@ service cloud.firestore {
         request.auth.token.email_verified == true;
     }
 
+    function isVerifiedAdminEmail() {
+      return hasVerifiedEmail() &&
+        request.auth.token.email.lower() in [
+          'alexfitnesshub@gmail.com',
+          'muzikworld08@gmail.com',
+          'admin@alexfitnesshub.com',
+          'admin@alexfitness.com',
+          'coach@alexfitness.com'
+        ];
+    }
+
     function isAdmin() {
-      return isSignedIn();
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+        isVerifiedAdminEmail()
+      );
     }
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isValidActivityType(val) {
       return val in ['WORKOUT', 'CARDIO', 'REST', 'COMBINED', 'UNASSIGNED'];
+    }
+
+    // Verified Administrator Directory (explicit DB role backing isAdmin())
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isVerifiedAdminEmail()
+        && isOwner(adminId)
+        && request.resource.data.role == 'admin'
+        && request.resource.data.keys().size() <= 10;
+      allow delete: if isAdmin();
     }
 
     // Canonical Program Catalog & Incremental Per-Day/Cycle Schedules (Public read, Admin-only write)
@@ -440,7 +478,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.customerEmail == request.auth.token.email));
+      allow read: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || (hasVerifiedEmail() && resource.data.customerEmail == request.auth.token.email)));
       allow create: if isAdmin() || (
         isSignedIn() &&
         request.resource.data.userId == request.auth.uid &&
@@ -450,7 +488,7 @@ service cloud.firestore {
     }
 
     match /printable_pdf_orders/{orderId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.customerEmail == request.auth.token.email);
+      allow read: if isAdmin() || (hasVerifiedEmail() && resource.data.customerEmail == request.auth.token.email);
       allow write: if isAdmin();
     }
 
@@ -493,10 +531,6 @@ service cloud.firestore {
     // =====================================================================
     // ALEXFITNESSHUB PROFESSIONAL CARDIO & GPS SYSTEM RULES
     // =====================================================================
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
     function isValidCardioModality(val) {
       return val in ['running', 'walking', 'cycling', 'hiking', 'trail_running', 'indoor_running', 'indoor_cycling', 'jump_rope', 'cardio_intervals', 'other_cardio'];
     }
@@ -1213,14 +1247,6 @@ service cloud.firestore {
       allow update, delete: if isAdmin() && isValidId(reportId);
     }
 
-    // Admins have unlimited read, create, update, and delete permissions across all collections
-    match /{document=**} {
-      allow read, write: if isAdmin();
-    }
 
-    // Global default-deny safety net
-    match /{document=**} {
-      allow read, write: if false;
-    }
   }
 }

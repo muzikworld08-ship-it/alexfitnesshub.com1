@@ -5,7 +5,7 @@ import {
   isPushNotificationSupported,
   requestNotificationPermission,
 } from "../../../utils/pushNotificationService";
-import { isIOSDevice, isStandalonePWA } from "../../../utils/iosCompat";
+import { detectNotificationEnvironment } from "../../../utils/notificationEnvironment";
 import { calculateNutritionTargets } from "../../../utils/nutritionTargets";
 import { assessBodySafety } from "../../../utils/bodySafetyRules";
 import {
@@ -26,7 +26,8 @@ export function StepNotifications({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const needsIosInstall = isIOSDevice() && !isStandalonePWA();
+  const env = useMemo(() => detectNotificationEnvironment(), []);
+  const needsIosInstall = env.environment === "ios_safari_tab";
   const supported = isPushNotificationSupported();
   const currentPerm = getNotificationPermission();
 
@@ -37,10 +38,10 @@ export function StepNotifications({
       const result = await requestNotificationPermission();
       if (result === "granted") {
         onChoose("enabled");
-        setFeedback("Reminders are enabled.");
+        setFeedback("Reminders are enabled for this device.");
       } else if (result === "denied") {
         onChoose("not_now");
-        setFeedback("Notifications are blocked in your browser settings. You can enable them later.");
+        setFeedback(env.permissionInstructions.steps.join(" "));
       } else {
         onChoose("not_now");
         setFeedback("Permission was dismissed. You can enable reminders anytime in Settings.");
@@ -68,7 +69,7 @@ export function StepNotifications({
             Daily training reminders
           </h3>
           <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
-            Get a gentle nudge at your preferred time so workouts and hydration stay part of your day.
+            Get branded workout, water, meal, cardio, and habit nudges at your chosen times.
           </p>
         </div>
 
@@ -81,7 +82,7 @@ export function StepNotifications({
               className="w-full min-h-[52px] px-5 rounded-2xl bg-[var(--primary)] text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition"
             >
               <Download className="w-4 h-4" />
-              <span>Install to enable notifications</span>
+              <span>Add to Home Screen for iOS Push</span>
             </button>
           ) : (
             <button
@@ -125,13 +126,14 @@ export function StepNotifications({
         </div>
 
         {!supported && !needsIosInstall && (
-          <p className="text-xs text-[var(--fg-muted)]">
-            This browser does not support push notifications. Tap Not now to continue.
+          <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+            {env.missingNativeIntegration ||
+              "Push notifications are unavailable in this browser. Tap Not now to continue."}
           </p>
         )}
 
         {feedback && (
-          <p className="text-xs font-semibold text-[var(--fg)] pt-1">
+          <p className="text-xs font-semibold text-[var(--fg)] pt-1 leading-relaxed">
             {feedback}
           </p>
         )}

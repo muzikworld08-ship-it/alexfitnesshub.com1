@@ -21,12 +21,26 @@ import {
 } from "../lib/firebase";
 import { isCapacitorNative } from "../platform/apiClient";
 import { isIOSDevice, isStandalonePWA } from "../utils/iosCompat";
+import {
+  buildDefaultCategorySchedules,
+  CategoryReminderSchedule,
+  NotificationCategoryKey
+} from "../constants/notificationBranding";
+import {
+  detectNotificationEnvironment,
+  getOrCreateDeviceInstallId,
+  markCategoryReminderDispatched,
+  NotificationEnvironmentReport
+} from "../utils/notificationEnvironment";
+import { resolveViewFromPath } from "../constants/routes";
 
 export interface NotificationCategories {
   workout: boolean;
   nutrition: boolean;
   hydration: boolean;
   motivation: boolean;
+  dailyHabit?: boolean;
+  challenge?: boolean;
   progress: boolean;
   cardio: boolean;
   announcements?: boolean;
@@ -43,10 +57,12 @@ export interface UserNotificationSettings {
   enabled: boolean; // legacy mirror of pushEnabled for backwards compatibility
   preferredTime: string; // HH:mm (24h)
   timezone: string;
+  soundEnabled?: boolean;
   quietHours: QuietHoursConfig;
   quietHoursStart: string; // legacy mirror of quietHours.start
   quietHoursEnd: string; // legacy mirror of quietHours.end
   categories: NotificationCategories;
+  categorySchedules?: Partial<Record<NotificationCategoryKey, CategoryReminderSchedule>>;
   updatedAt?: unknown;
 }
 
@@ -69,23 +85,26 @@ export type PushPermissionState =
   | "denied"
   | "default"
   | "unsupported"
-  | "needs_ios_install";
+  | "needs_ios_install"
+  | "native_bridge_missing";
 
 export type EnablePushResult =
-  | { ok: true; tokenHash: string }
+  | { ok: true; tokenHash: string; environment?: NotificationEnvironmentReport }
   | {
       ok: false;
       reason:
         | "needs_ios_install"
+        | "native_bridge_missing"
         | "unsupported"
         | "missing_vapid"
         | "permission_denied"
         | "error";
       message: string;
+      environment?: NotificationEnvironmentReport;
     };
 
-const FCM_SW_URL = "/firebase-messaging-sw.js";
-const FCM_SW_SCOPE = "/firebase-cloud-messaging-push-scope";
+const FCM_SW_URL = "/service-worker.js";
+const FCM_SW_SCOPE = "/";
 const TOKEN_HASH_KEY = "afh_fcm_token_hash";
 
 export function detectLocalTimezone(): string {
@@ -98,14 +117,17 @@ export function detectLocalTimezone(): string {
 
 export function detectDeviceName(): string {
   if (typeof navigator === "undefined") return "Web Browser";
+  const env = detectNotificationEnvironment();
+  if (env.environment === "capacitor_android") return "Android App (ALEXFITNESSHUB)";
+  if (env.environment === "capacitor_ios") return "iOS App (ALEXFITNESSHUB)";
   const ua = navigator.userAgent || "";
   if (/iPhone/i.test(ua)) return isStandalonePWA() ? "iPhone (Home Screen App)" : "iPhone Safari";
   if (/iPad/i.test(ua)) return isStandalonePWA() ? "iPad (Home Screen App)" : "iPad Safari";
-  if (/Android/i.test(ua)) return isStandalonePWA() ? "Android (Installed App)" : "Android Chrome";
-  if (/Mac OS X/i.test(ua)) return "Mac Browser";
-  if (/Windows/i.test(ua)) return "Windows Browser";
+  if (/Android/i.test(ua)) return isStandalonePWA() ? "Android (Installed PWA)" : "Android Chrome";
+  if (/Mac OS X/i.test(ua)) return isStandalonePWA() ? "Mac Installed App" : "Mac Browser";
+  if (/Windows/i.test(ua)) return isStandalonePWA() ? "Windows Installed App" : "Windows Browser";
   if (/Linux/i.test(ua)) return "Linux Browser";
-  return "Web Browser";
+  return env.label;
 }
 
 export function getDefaultNotificationSettings(userId: string): UserNotificationSettings {
@@ -115,6 +137,7 @@ export function getDefaultNotificationSettings(userId: string): UserNotification
     enabled: false,
     preferredTime: "08:00",
     timezone: detectLocalTimezone(),
+    soundEnabled: true,
     quietHours: {
       start: "22:00",
       end: "06:30"
@@ -126,10 +149,13 @@ export function getDefaultNotificationSettings(userId: string): UserNotification
       nutrition: true,
       hydration: true,
       motivation: true,
+      dailyHabit: true,
+      challenge: true,
       progress: true,
       cardio: true,
       announcements: true
-    }
+    },
+    categorySchedules: buildDefaultCategorySchedules()
   };
 }
 
@@ -140,15 +166,25 @@ export function needsIOSHomeScreenForPush(): boolean {
 
 export function isPushApiSupported(): boolean {
   if (typeof window === "undefined") return false;
+  const env = detectNotificationEnvironment();
+  if (env.isCapacitor || env.isWebView) return false;
   return (
     "Notification" in window &&
     "serviceWorker" in navigator &&
-    "PushManager" in window
+    "PushManager" in window &&
+    env.supportsWebPush
   );
 }
 
 export function getPushPermissionStatus(): PushPermissionState {
-  if (needsIOSHomeScreenForPush()) return "needs_ios_install";
+  const env = detectNotificationEnvironment();
+  if (env.isCapacitor) {
+    return env.nativeRemotePushSupported ? "default" : "native_bridge_missing";
+  }
+  if (env.environment === "ios_safari_tab") return "needs_ios_install";
+  if (env.environment === "ios_webview_unsupported" || env.environment === "android_webview") {
+    return "unsupported";
+  }
   if (!isPushApiSupported()) return "unsupported";
   const perm = Notification.permission;
   if (perm === "granted" || perm === "denied") return perm;
@@ -180,6 +216,64 @@ async function hashToken(rawToken: string): Promise<string> {
   return `tok_${(h >>> 0).toString(16)}_${rawToken.length}`;
 }
 
+function mergeCategorySchedules(
+  rawSchedules: unknown,
+  categories: NotificationCategories,
+  defaultSound: boolean
+): Record<NotificationCategoryKey, CategoryReminderSchedule> {
+  const defaults = buildDefaultCategorySchedules();
+  const src = (rawSchedules && typeof rawSchedules === "object" ? rawSchedules : {}) as Record<
+    string,
+    Partial<CategoryReminderSchedule> | undefined
+  >;
+
+  const keys: NotificationCategoryKey[] = [
+    "hydration",
+    "workout",
+    "nutrition",
+    "cardio",
+    "dailyHabit",
+    "challenge",
+    "progress"
+  ];
+
+  const out = {} as Record<NotificationCategoryKey, CategoryReminderSchedule>;
+  for (const key of keys) {
+    const base = defaults[key];
+    const incoming = src[key];
+    const catEnabled =
+      typeof incoming?.enabled === "boolean"
+        ? incoming.enabled
+        : key === "dailyHabit"
+          ? (categories.dailyHabit ?? categories.motivation) !== false
+          : categories[key] !== false;
+
+    const validTime =
+      typeof incoming?.time === "string" && /^\d{2}:\d{2}$/.test(incoming.time)
+        ? incoming.time
+        : base.time;
+
+    const validDays = Array.isArray(incoming?.days)
+      ? incoming.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      : base.days;
+
+    const validFreq =
+      incoming?.frequency &&
+      ["daily", "weekdays", "weekends", "custom", "weekly"].includes(incoming.frequency)
+        ? incoming.frequency
+        : base.frequency;
+
+    out[key] = {
+      enabled: catEnabled,
+      time: validTime,
+      frequency: validFreq,
+      days: validDays.length > 0 ? validDays : base.days,
+      soundEnabled: typeof incoming?.soundEnabled === "boolean" ? incoming.soundEnabled : defaultSound
+    };
+  }
+  return out;
+}
+
 export async function loadNotificationSettings(
   uid: string
 ): Promise<UserNotificationSettings> {
@@ -205,6 +299,25 @@ export async function loadNotificationSettings(
           ? data.quietHoursEnd
           : fallback.quietHours.end;
 
+    const dailyHabitEnabled =
+      data.categories?.dailyHabit !== undefined
+        ? data.categories.dailyHabit !== false
+        : data.categories?.motivation !== false;
+
+    const categories: NotificationCategories = {
+      workout: data.categories?.workout !== false,
+      nutrition: data.categories?.nutrition !== false,
+      hydration: data.categories?.hydration !== false,
+      motivation: dailyHabitEnabled,
+      dailyHabit: dailyHabitEnabled,
+      challenge: data.categories?.challenge !== false,
+      progress: data.categories?.progress !== false,
+      cardio: data.categories?.cardio !== false,
+      announcements: data.categories?.announcements !== false
+    };
+
+    const soundEnabled = typeof data.soundEnabled === "boolean" ? data.soundEnabled : true;
+
     return {
       userId: uid,
       pushEnabled: pushOn,
@@ -217,18 +330,12 @@ export async function loadNotificationSettings(
         typeof data.timezone === "string" && data.timezone.trim()
           ? data.timezone
           : fallback.timezone,
+      soundEnabled,
       quietHours: { start: qStart, end: qEnd },
       quietHoursStart: qStart,
       quietHoursEnd: qEnd,
-      categories: {
-        workout: data.categories?.workout !== false,
-        nutrition: data.categories?.nutrition !== false,
-        hydration: data.categories?.hydration !== false,
-        motivation: data.categories?.motivation !== false,
-        progress: data.categories?.progress !== false,
-        cardio: data.categories?.cardio !== false,
-        announcements: data.categories?.announcements !== false
-      }
+      categories,
+      categorySchedules: mergeCategorySchedules(data.categorySchedules, categories, soundEnabled)
     };
   } catch (err) {
     logFirebaseError("firestore", "get", `user_notification_settings/${uid}`, err);
@@ -243,7 +350,32 @@ export async function saveNotificationSettings(
   const pushOn = Boolean(settings.pushEnabled ?? settings.enabled);
   const qStart = settings.quietHours?.start || settings.quietHoursStart || "22:00";
   const qEnd = settings.quietHours?.end || settings.quietHoursEnd || "06:30";
+  const dailyHabitOn =
+    settings.categories.dailyHabit !== undefined
+      ? Boolean(settings.categories.dailyHabit)
+      : Boolean(settings.categories.motivation);
+  const soundEnabled = settings.soundEnabled !== false;
+
+  const categoriesPayload: NotificationCategories = {
+    workout: Boolean(settings.categories.workout),
+    nutrition: Boolean(settings.categories.nutrition),
+    hydration: Boolean(settings.categories.hydration),
+    motivation: dailyHabitOn,
+    dailyHabit: dailyHabitOn,
+    challenge: settings.categories.challenge !== false,
+    progress: Boolean(settings.categories.progress),
+    cardio: Boolean(settings.categories.cardio),
+    announcements: settings.categories.announcements !== false
+  };
+
+  const mergedSchedules = mergeCategorySchedules(
+    settings.categorySchedules,
+    categoriesPayload,
+    soundEnabled
+  );
+
   try {
+    // Keep top-level keys <= 18 to strictly match firestore.rules constraint on user_notification_settings
     await setDoc(
       doc(db, "user_notification_settings", settings.userId),
       {
@@ -252,18 +384,12 @@ export async function saveNotificationSettings(
         enabled: pushOn,
         preferredTime: settings.preferredTime || "08:00",
         timezone: settings.timezone || detectLocalTimezone(),
+        soundEnabled,
         quietHours: { start: qStart, end: qEnd },
         quietHoursStart: qStart,
         quietHoursEnd: qEnd,
-        categories: {
-          workout: Boolean(settings.categories.workout),
-          nutrition: Boolean(settings.categories.nutrition),
-          hydration: Boolean(settings.categories.hydration),
-          motivation: Boolean(settings.categories.motivation),
-          progress: Boolean(settings.categories.progress),
-          cardio: Boolean(settings.categories.cardio),
-          announcements: settings.categories.announcements !== false
-        },
+        categories: categoriesPayload,
+        categorySchedules: mergedSchedules,
         updatedAt: serverTimestamp()
       },
       { merge: true }
@@ -282,16 +408,32 @@ export async function saveNotificationSettings(
 
 async function upsertDeviceToken(uid: string, token: string): Promise<string> {
   const tokenHash = await hashToken(token);
+  const env = detectNotificationEnvironment();
+  const deviceInstallId = getOrCreateDeviceInstallId();
+
+  let prevHash: string | null = null;
   let isNew = true;
   try {
-    const existing = localStorage.getItem(TOKEN_HASH_KEY);
-    if (existing === tokenHash) isNew = false;
+    prevHash = localStorage.getItem(TOKEN_HASH_KEY);
+    if (prevHash === tokenHash) isNew = false;
   } catch {}
 
+  // Rotate cleanly: delete previous tokenHash for this exact browser/install so duplicate subscriptions never accumulate
+  if (db && prevHash && prevHash !== tokenHash) {
+    try {
+      await deleteDoc(doc(db, "user_device_tokens", prevHash));
+    } catch {
+      // Non-fatal if doc already purged by backend cleanup
+    }
+  }
+
+  // Keep payload keys <= 15 per firestore.rules on user_device_tokens
   const payload: Record<string, unknown> = {
     userId: uid,
     token,
-    platform: isIOSDevice() ? "ios_pwa" : "web",
+    platform: env.platformTag,
+    environment: env.environment,
+    deviceInstallId,
     deviceName: detectDeviceName(),
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 180) : "",
     timezone: detectLocalTimezone(),
@@ -314,15 +456,35 @@ async function upsertDeviceToken(uid: string, token: string): Promise<string> {
 }
 
 export async function enableWebPushForUser(uid: string): Promise<EnablePushResult> {
+  const env = detectNotificationEnvironment();
+
   if (!uid) {
-    return { ok: false, reason: "error", message: "Sign in to enable notifications." };
+    return {
+      ok: false,
+      reason: "error",
+      message: "Sign in to enable notifications.",
+      environment: env
+    };
   }
 
-  if (needsIOSHomeScreenForPush()) {
+  if (env.isCapacitor) {
+    return {
+      ok: false,
+      reason: "native_bridge_missing",
+      message:
+        env.missingNativeIntegration ||
+        "Native server push requires @capacitor/push-notifications. On-device scheduled reminders are active via Local Notifications.",
+      environment: env
+    };
+  }
+
+  if (env.environment === "ios_safari_tab") {
     return {
       ok: false,
       reason: "needs_ios_install",
-      message: "Install AlexFitnessHub to your Home Screen first to enable iPhone notifications."
+      message:
+        "On iPhone/iPad: tap Share -> Add to Home Screen first (iOS 16.4+), then open the installed app to enable notifications.",
+      environment: env
     };
   }
 
@@ -330,7 +492,10 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
     return {
       ok: false,
       reason: "unsupported",
-      message: "Push notifications are not supported in this browser."
+      message:
+        env.missingNativeIntegration ||
+        "Push notifications are not supported in this browser.",
+      environment: env
     };
   }
 
@@ -339,7 +504,8 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
     return {
       ok: false,
       reason: "missing_vapid",
-      message: "Push key (VITE_FIREBASE_VAPID_KEY) is not configured yet."
+      message: "Push key (VITE_FIREBASE_VAPID_KEY) is not configured yet.",
+      environment: env
     };
   }
 
@@ -349,7 +515,8 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
       return {
         ok: false,
         reason: "permission_denied",
-        message: "Notifications are blocked in your browser settings."
+        message: "Notifications are blocked in your browser settings.",
+        environment: env
       };
     }
 
@@ -359,13 +526,17 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
       return {
         ok: false,
         reason: "unsupported",
-        message: "Push messaging is not supported on this device."
+        message: "Push messaging is not supported on this device.",
+        environment: env
       };
     }
 
-    const registration = await navigator.serviceWorker.register(FCM_SW_URL, {
-      scope: FCM_SW_SCOPE
-    });
+    let registration = await navigator.serviceWorker.getRegistration("/");
+    if (!registration) {
+      registration = await navigator.serviceWorker.register(FCM_SW_URL, {
+        scope: FCM_SW_SCOPE
+      });
+    }
     const messaging = getMessaging(app);
     const token = await getToken(messaging, {
       vapidKey,
@@ -376,18 +547,20 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
       return {
         ok: false,
         reason: "error",
-        message: "Could not register this device for notifications. Try again."
+        message: "Could not register this device for notifications. Try again.",
+        environment: env
       };
     }
 
     const tokenHash = await upsertDeviceToken(uid, token);
-    return { ok: true, tokenHash };
+    return { ok: true, tokenHash, environment: env };
   } catch (err) {
     logFirebaseError("firestore", "write", "user_device_tokens", err);
     return {
       ok: false,
       reason: "error",
-      message: "Could not turn on notifications right now. Please try again."
+      message: "Could not turn on notifications right now. Please try again.",
+      environment: env
     };
   }
 }
@@ -411,9 +584,12 @@ export async function refreshDevicePushTokenIfGranted(uid: string): Promise<void
     const supported = await isSupported().catch(() => false);
     if (!supported) return;
 
-    const registration = await navigator.serviceWorker.register(FCM_SW_URL, {
-      scope: FCM_SW_SCOPE
-    });
+    let registration = await navigator.serviceWorker.getRegistration("/");
+    if (!registration) {
+      registration = await navigator.serviceWorker.register(FCM_SW_URL, {
+        scope: FCM_SW_SCOPE
+      });
+    }
     const messaging = getMessaging(app);
     const token = await getToken(messaging, {
       vapidKey,
@@ -434,10 +610,12 @@ export async function disableWebPushForUser(uid: string): Promise<void> {
   } catch {}
 
   try {
-    const { isSupported, getMessaging, deleteToken } = await import("firebase/messaging");
-    if (app && (await isSupported().catch(() => false))) {
-      const messaging = getMessaging(app);
-      await deleteToken(messaging).catch(() => {});
+    if (!isCapacitorNative()) {
+      const { isSupported, getMessaging, deleteToken } = await import("firebase/messaging");
+      if (app && (await isSupported().catch(() => false))) {
+        const messaging = getMessaging(app);
+        await deleteToken(messaging).catch(() => {});
+      }
     }
   } catch {}
 
@@ -480,7 +658,7 @@ export async function sendSelfTestPush(): Promise<{
 }
 
 export async function subscribeForegroundPushMessages(
-  onPayload: (payload: { title: string; body: string; url?: string }) => void
+  onPayload: (payload: { title: string; body: string; url?: string; category?: string }) => void
 ): Promise<() => void> {
   if (typeof window === "undefined" || !app || !isPushApiSupported()) {
     return () => {};
@@ -494,13 +672,43 @@ export async function subscribeForegroundPushMessages(
     if (!supported) return () => {};
     const messaging = getMessaging(app);
     return onMessage(messaging, (msg) => {
-      const title = msg.notification?.title || msg.data?.title || "AlexFitnessHub";
+      const title = msg.notification?.title || msg.data?.title || "ALEXFITNESSHUB";
       const body = msg.notification?.body || msg.data?.body || "";
       const url = msg.data?.url;
-      onPayload({ title, body, url });
+      const category = msg.data?.category;
+      if (category) {
+        const today = new Date().toISOString().slice(0, 10);
+        markCategoryReminderDispatched(category, today);
+      }
+      onPayload({ title, body, url, category });
     });
   } catch {
     return () => {};
+  }
+}
+
+export function resolveNotificationTargetView(
+  rawUrl: string | undefined,
+  hasPaid: boolean
+): string {
+  if (!rawUrl) {
+    return hasPaid ? "challenges" : "free-workout";
+  }
+  try {
+    const parsed = new URL(
+      rawUrl,
+      typeof window !== "undefined" ? window.location.origin : "https://alexfitnesshub.com"
+    );
+    const viewParam = parsed.searchParams.get("view");
+    const resolved = viewParam || resolveViewFromPath(parsed.pathname);
+    const premiumOnlyViews = new Set(["daily-plan", "challenges", "nutrition", "coach"]);
+    if (premiumOnlyViews.has(resolved) && !hasPaid) {
+      if (resolved === "nutrition") return "progress-tracker";
+      return "free-workout";
+    }
+    return resolved || "home";
+  } catch {
+    return hasPaid ? "challenges" : "free-workout";
   }
 }
 

@@ -24,9 +24,9 @@ import { OFFICIAL_GYM_BG_URL, OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL } from "../con
 import {
   loadNotificationHistory,
   markNotificationRead,
-  NotificationHistoryItem
+  NotificationHistoryItem,
+  resolveNotificationTargetView
 } from "../services/fcmNotificationService";
-import { resolveViewFromPath } from "../constants/routes";
 import { subscribeAuthUid } from "../lib/firebase";
 
 interface NavbarProps {
@@ -658,13 +658,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                               void markNotificationRead(msg.id);
                             }
                             if (msg.url) {
-                              try {
-                                const parsed = new URL(msg.url, window.location.origin);
-                                const viewParam = parsed.searchParams.get("view");
-                                handleCustomNav(viewParam || resolveViewFromPath(parsed.pathname));
-                              } catch {
-                                handleCustomNav("home");
-                              }
+                              handleCustomNav(resolveNotificationTargetView(msg.url, hasPaidAccess(user)));
                             }
                           }}
                           className={`w-full p-3 rounded-2xl border text-left flex items-start gap-2.5 transition cursor-pointer ${

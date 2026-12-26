@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject, listAll } from "firebase/storage";
-import { storage, getFirebaseIdToken, logFirebaseError } from "../lib/firebase";
+import { storage, fetchWithFirebaseAuth, logFirebaseError } from "../lib/firebase";
 import { getMediaCdnUrl, MediaImageOptions } from "../utils/mediaCdn";
 
 export const MEDIA_BUCKET_NAME = "exercise_media";
@@ -57,13 +57,8 @@ export async function uploadAdminMedia(
     reader.readAsDataURL(file);
   });
 
-  const token = await getFirebaseIdToken();
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const res = await fetch("/api/media/upload", {
+  const res = await fetchWithFirebaseAuth("/api/media/upload", {
     method: "POST",
-    headers,
     body: JSON.stringify({
       fileData: dataUrl,
       filename: cleanPath.split("/").pop() || `media_${Date.now()}`,

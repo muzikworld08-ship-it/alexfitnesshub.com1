@@ -85,10 +85,23 @@ export const InstallInstructionsContent: React.FC<{
         )}
       </button>
 
-      <div className="p-3 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 text-xs text-[var(--text-muted)] dark:text-neutral-300 text-center leading-relaxed">
-        {isIOS
-          ? "Tap to install directly on your iPhone or iPad for instant offline training."
-          : "Tap to install directly on your Android or PC for full-screen access."}
+      <div className="p-3.5 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.04] border border-[var(--border)] dark:border-white/10 text-xs text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed space-y-2">
+        {isIOS ? (
+          <>
+            <p className="font-bold text-[var(--text)] dark:text-white text-center">
+              How to install on iPhone &amp; iPad (iOS 16.4+ for Push Alerts):
+            </p>
+            <ol className="list-decimal list-inside space-y-1 text-left">
+              <li>Open this page in <strong>Apple Safari</strong> and tap the <strong>Share</strong> icon.</li>
+              <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+              <li>Launch <strong>ALEXFITNESSHUB</strong> from your Home Screen icon to enable iOS notifications.</li>
+            </ol>
+          </>
+        ) : (
+          <p className="text-center">
+            Tap above to install directly on your Android or desktop device for full-screen access and background reminders.
+          </p>
+        )}
       </div>
     </div>
   );

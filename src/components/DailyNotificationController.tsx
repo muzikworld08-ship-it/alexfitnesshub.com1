@@ -19,6 +19,7 @@ import {
 import { isIOSDevice, isStandalonePWA, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import WorkoutReminderModal from "./WorkoutReminderModal";
 import { createVisibilityAwareInterval } from "../utils/perfMonitor";
+import { resolveNotificationTargetView } from "../services/fcmNotificationService";
 import { hasPaidAccess } from "../utils/accessControl";
 
 export default function DailyNotificationController() {
@@ -50,18 +51,11 @@ export default function DailyNotificationController() {
     return () => window.removeEventListener(REMINDER_SCHEDULE_EVENT, handleScheduleUpdate);
   }, []);
 
-  // Listen for Notification click events to navigate directly to allowed workout view
+  // Listen for Notification click events to navigate directly to allowed view across PWA, Android, and iOS
   useEffect(() => {
     const navigateFromNotification = (url: string) => {
-      if (!hasPaidAccess(user)) {
-        setView("free-workout");
-        return;
-      }
-      if (url.includes("daily-plan")) {
-        setView("daily-plan");
-      } else {
-        setView("challenges");
-      }
+      const targetView = resolveNotificationTargetView(url, hasPaidAccess(user));
+      setView(targetView);
     };
 
     const handleNav = (e: any) => {

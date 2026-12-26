@@ -28,7 +28,7 @@ import {
   PushPermissionStatus
 } from "../utils/pushNotificationService";
 import { useApp } from "../context/AppContext";
-import { isIOSDevice, isStandalonePWA } from "../utils/iosCompat";
+import { detectNotificationEnvironment } from "../utils/notificationEnvironment";
 
 interface WorkoutReminderModalProps {
   isOpen: boolean;
@@ -264,31 +264,44 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
               </button>
             </div>
           ) : permission === "unsupported" ? (
-            <div className="p-4 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-500/30 rounded-2xl flex items-start gap-3 text-sky-900 dark:text-sky-200">
-              <Info className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <p className="font-bold text-[#171717] dark:text-white">
-                  {isIOSDevice() && !isStandalonePWA()
-                    ? "Add to iPhone Home Screen for Push Alerts"
-                    : "Email Reminders Active"}
-                </p>
-                <p className="text-sky-800 dark:text-sky-300 mt-1 leading-relaxed">
-                  {isIOSDevice() && !isStandalonePWA()
-                    ? "On iPhone/iPad (iOS 16.4+), tap the Safari Share button and choose \"Add to Home Screen\" to unlock native push alerts, or keep Email Notifications enabled below."
-                    : "Browser push notifications are unavailable in this browser window. Automated Email Notifications remain active below."}
-                </p>
-              </div>
-            </div>
+            (() => {
+              const env = detectNotificationEnvironment();
+              return (
+                <div className="p-4 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-500/30 rounded-2xl flex items-start gap-3 text-sky-900 dark:text-sky-200">
+                  <Info className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <p className="font-bold text-[#171717] dark:text-white">
+                      {env.environment === "ios_safari_tab"
+                        ? "Add to iPhone Home Screen for Push Alerts"
+                        : "Email Reminders Active"}
+                    </p>
+                    <p className="text-sky-800 dark:text-sky-300 mt-1 leading-relaxed">
+                      {env.environment === "ios_safari_tab"
+                        ? 'On iPhone/iPad (iOS 16.4+), tap the Safari Share button and choose "Add to Home Screen" to unlock native push alerts, or keep Email Notifications enabled below.'
+                        : env.missingNativeIntegration ||
+                          "Browser push notifications are unavailable in this browser window. Automated Email Notifications remain active below."}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()
           ) : permission === "denied" ? (
-            <div className="p-4 bg-[#E10600]/10 border border-[#E10600]/30 rounded-2xl flex items-start gap-3 text-[#171717] dark:text-rose-200">
-              <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <p className="font-bold text-[#171717] dark:text-white">Notifications Blocked by Browser</p>
-                <p className="text-[#666666] dark:text-rose-300 mt-1 leading-relaxed">
-                  To receive daily workout reminders, tap the lock or site settings icon in your browser address bar and change <strong>Notifications</strong> to <strong>Allow</strong>.
-                </p>
-              </div>
-            </div>
+            (() => {
+              const env = detectNotificationEnvironment();
+              return (
+                <div className="p-4 bg-[#E10600]/10 border border-[#E10600]/30 rounded-2xl flex items-start gap-3 text-[#171717] dark:text-rose-200">
+                  <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0 mt-0.5" />
+                  <div className="text-xs space-y-1">
+                    <p className="font-bold text-[#171717] dark:text-white">{env.permissionInstructions.title}</p>
+                    <ol className="list-decimal list-inside text-[#666666] dark:text-rose-300 leading-relaxed space-y-0.5">
+                      {env.permissionInstructions.steps.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
+                    </ol>
+                  </div>
+                </div>
+              );
+            })()
           ) : (
             <div className="p-4 bg-amber-50 dark:bg-[#D4AF37]/10 border border-amber-300 dark:border-[#D4AF37]/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[#171717] dark:text-neutral-200">
               <div className="flex items-start gap-3">
