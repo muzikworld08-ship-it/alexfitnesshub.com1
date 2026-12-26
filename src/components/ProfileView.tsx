@@ -515,11 +515,13 @@ export default function ProfileView({ setView }: ProfileViewProps) {
       {/* Account Shortcuts */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "Gmail Hub & Mail", desc: "Read inbox & send workout emails", view: "gmail", icon: AtSign },
           { label: "Workout Notifications", desc: "Reminders, timing & chimes", view: "settings", icon: Bell },
           { label: "Community Arena", desc: "Connect with fellow athletes", view: "community", icon: Users },
-          { label: "Transformation Stories", desc: "Athlete milestones & results", view: "success-stories", icon: Star }
-        ].map((item) => {
+          { label: "Transformation Stories", desc: "Athlete milestones & results", view: "success-stories", icon: Star },
+          { label: "Saved Drills & PDFs", desc: "Bookmarked workouts & guides", view: "saved-exercises", icon: Bookmark },
+          { label: "My Digital Journals", desc: "Purchased workbooks & downloads", view: "my-digital-products", icon: FileText },
+          { label: "Body Stats Calculator", desc: "Macro & calorie targets", view: "bmiCalculator", icon: ShieldCheck }
+        ].slice(0, 4).map((item) => {
           const IconComp = item.icon;
           return (
             <button

@@ -79,9 +79,6 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, RootBoundaryS
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
-  try {
-    document.getElementById('afh-boot-shell')?.remove();
-  } catch (_) {}
   createRoot(rootElement).render(
     <StrictMode>
       <RootErrorBoundary>

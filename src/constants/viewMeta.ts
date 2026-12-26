@@ -28,8 +28,7 @@ import {
   Users,
   Utensils,
   Bookmark,
-  LogIn,
-  Mail
+  LogIn
 } from "lucide-react";
 import type { AppView } from "./routes";
 
@@ -93,8 +92,7 @@ export const VIEW_META: Record<AppView, ViewMetaEntry> = {
   bmiCalculator: { title: "Body Stats", icon: Calculator, kind: "push", showBack: true },
   "success-stories": { title: "Success Stories", icon: Award, kind: "push", showBack: true },
   settings: { title: "Settings", icon: Settings, kind: "push", showBack: true },
-  install: { title: "Install App", icon: Download, kind: "push", showBack: true },
-  gmail: { title: "Gmail Hub", icon: Mail, kind: "push", showBack: true }
+  install: { title: "Install App", icon: Download, kind: "push", showBack: true }
 };
 
 export function getViewMeta(view: string): ViewMetaEntry {

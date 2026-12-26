@@ -3739,8 +3739,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
     const provider = new GoogleAuthProvider();
-    provider.addScope('https://www.googleapis.com/auth/gmail.readonly');
-    provider.addScope('https://www.googleapis.com/auth/gmail.send');
     provider.setCustomParameters({
       prompt: 'select_account'
     });
@@ -3757,10 +3755,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const result = await signInWithPopup(auth, provider);
       if (result && result.user) {
-        const credential = GoogleAuthProvider.credentialFromResult(result);
-        if (credential?.accessToken) {
-          (window as any).__googleAccessToken = credential.accessToken;
-        }
         let isNewSignUp = false;
         try {
           const userDocRef = doc(db, "users", result.user.uid);
