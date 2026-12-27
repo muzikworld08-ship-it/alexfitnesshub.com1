@@ -157,6 +157,13 @@ function FitnessAppContent() {
   const [selectedPdfProductId, setSelectedPdfProductId] = useState<string>("afh-journal-weight-loss");
   const [pdfSuccessOrderId, setPdfSuccessOrderId] = useState<string>("");
   const [pdfSuccessReference, setPdfSuccessReference] = useState<string>("");
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener("gmp-quota-exceeded", onQuotaExceeded);
+    return () => window.removeEventListener("gmp-quota-exceeded", onQuotaExceeded);
+  }, []);
 
   const renderSkeletonForView = (view: string) => {
     if (["dashboard", "weekly-reports", "daily-habit-tracker", "daily-calibration-desk", "handbook", "weight-trajectory"].includes(view)) {
@@ -942,6 +949,25 @@ function FitnessAppContent() {
 
   return (
     <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#050505] text-[#171717] dark:text-white transition-colors duration-200">
+      {gmpQuotaExceeded && (
+        <div
+          role="alert"
+          className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm"
+        >
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{" "}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{" "}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
       <AppLoader
         visible={(isBootBlocking && !isBootLoaderTimedOut) || isRouteTransitionLoader}
         minDisplayMs={120}
