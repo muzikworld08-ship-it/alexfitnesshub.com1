@@ -47,13 +47,23 @@ import {
   mergeAdaptedWeekPreservingCompletedDays,
 } from "../../services/aiChallengeAdaptation";
 import {
+  completeChallengeDayOnServer,
+  fetchChallengeDayAccess,
+  fetchChallengeScheduleStatus,
   generateAndPersistAiChallengeWeek,
   loadUserAiChallengeWeeks,
   persistAiChallengeWeekPlan,
   requestAiExerciseSubstitutes,
   requestAiChallengeWeekGeneration,
   saveUserAiChallengeEnrollment,
+  type ServerChallengeScheduleStatusResponse,
 } from "../../services/aiChallengeService";
+import {
+  isChallengeDayAccessible,
+  type WorkoutDifficultyRating,
+} from "../../utils/challengeScheduleLock";
+import ProgramCooldownWaitingScreen from "../ProgramCooldownWaitingScreen";
+import RestDayCard from "../RestDayCard";
 import AiChallengeSetupModal from "./AiChallengeSetupModal";
 
 export interface AiChallengeSessionItem {
@@ -187,10 +197,13 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
   const [showSetupModal, setShowSetupModal] = useState(false);
   const [setupTargetWeek, setSetupTargetWeek] = useState<number>(1);
   const [generating, setGenerating] = useState(false);
+  const [generationComplete, setGenerationComplete] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
-  const [completingSessionId, setCompletingSessionId] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<AiChallengeSessionItem | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [serverLock, setServerLock] = useState<ServerChallengeScheduleStatusResponse | null>(null);
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0);
+  const [verifyingDayId, setVerifyingDayId] = useState<string | null>(null);
   const [planChangeNotice, setPlanChangeNotice] = useState<PlanChangeNoticeRecord | null>(() =>
     getLatestPlanChange(user?.uid)
   );
@@ -282,9 +295,94 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
     }
   }, [user?.uid, entry.id]);
 
+  const refreshServerLockStatus = useCallback(async () => {
+    if (!user?.uid) {
+      setServerLock(null);
+      return null;
+    }
+    const status = await fetchChallengeScheduleStatus(entry.id, activeTimeZone);
+    if (status.ok) {
+      setServerLock(status);
+      if (typeof status.serverNowMs === "number" && Number.isFinite(status.serverNowMs)) {
+        const offset = status.serverNowMs - Date.now();
+        setServerOffsetMs(offset);
+        try {
+          localStorage.setItem("afh_server_clock_offset_ms", String(offset));
+        } catch {}
+      }
+      return status;
+    }
+    return null;
+  }, [user?.uid, entry.id, activeTimeZone]);
+
   useEffect(() => {
     void fetchWeeks();
-  }, [fetchWeeks]);
+    void refreshServerLockStatus();
+  }, [fetchWeeks, refreshServerLockStatus]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === "visible") {
+        void refreshServerLockStatus();
+      }
+    };
+    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [refreshServerLockStatus]);
+
+  const effectiveLockStatus = useMemo(() => {
+    const serverCompleted = serverLock?.completedDays || [];
+    const mergedCompleted = Array.from(new Set(serverCompleted));
+    const isLocked = Boolean(
+      serverLock?.isLocked && (serverLock?.unlockAtMs || 0) > Date.now() + serverOffsetMs
+    );
+    return {
+      completedDays: mergedCompleted,
+      currentUnlockedDay: serverLock?.currentUnlockedDay || 1,
+      isLocked,
+      nextDayNumber: serverLock?.nextDayNumber || 1,
+      nextDayIsRestDay: Boolean(serverLock?.nextDayIsRestDay),
+      unlockAtMs: serverLock?.unlockAtMs || 0,
+      lastCompletedDay: serverLock?.lastCompletedDay || 0,
+      nextTrainingDayNumber: serverLock?.nextTrainingDayNumber || (serverLock?.nextDayNumber || 1),
+      nextTrainingUnlockAtMs: serverLock?.nextTrainingUnlockAtMs || (serverLock?.unlockAtMs || 0),
+    };
+  }, [serverLock, serverOffsetMs]);
+
+  const handleOpenSessionSafely = async (session: AiChallengeSessionItem) => {
+    if (!user?.uid) {
+      setView("login");
+      return;
+    }
+    setVerifyingDayId(session.id);
+    setLoadError(null);
+    try {
+      const check = await fetchChallengeDayAccess(entry.id, session.dayNumber, activeTimeZone);
+      if (check.locked) {
+        await refreshServerLockStatus();
+        setStatusNotice(
+          check.message || `Day ${session.dayNumber} is locked until your scheduled unlock time.`
+        );
+        return;
+      }
+      if (!check.ok) {
+        setLoadError(check.error || "Could not verify workout unlock status. Please try again.");
+        return;
+      }
+      if (check.isRestDay) {
+        await refreshServerLockStatus();
+        return;
+      }
+      setActiveSession(session);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setVerifyingDayId(null);
+    }
+  };
 
   const openSetupForWeek = (weekNum: number) => {
     if (!user) {
@@ -315,6 +413,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
       return;
     }
     setGenerating(true);
+    setGenerationComplete(false);
     setGenError(null);
     setStatusNotice(null);
 
@@ -378,6 +477,9 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
         });
         setPlanChangeNotice(notice);
         setSelectedWeekNum(weekNum);
+        setGenerationComplete(true);
+        await new Promise((resolve) => setTimeout(resolve, 420));
+        setGenerationComplete(false);
         setShowSetupModal(false);
         setStatusNotice(
           savedPlan.status === "awaiting_review"
@@ -414,6 +516,9 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
         );
       });
       setSelectedWeekNum(weekNum);
+      setGenerationComplete(true);
+      await new Promise((resolve) => setTimeout(resolve, 420));
+      setGenerationComplete(false);
       setShowSetupModal(false);
 
       if (isInitialJoin) {
@@ -434,6 +539,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
           : `Week ${weekNum} personalized with verified exercises and real GIF demos.`
       );
     } catch (err: any) {
+      setGenerationComplete(false);
       setGenError(err?.message || "Unexpected error while building your week plan.");
     } finally {
       setGenerating(false);
@@ -517,65 +623,109 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
     }
   };
 
-  const handleCompleteSession = async (session: AiChallengeSessionItem) => {
+  const handleCompleteSession = async (
+    session: AiChallengeSessionItem,
+    meta?: {
+      difficultyRating?: WorkoutDifficultyRating;
+      durationSeconds?: number;
+      exercisesCompleted?: number;
+    }
+  ) => {
     if (!user?.uid) {
       setView("login");
       return;
     }
-    setCompletingSessionId(session.id);
     setLoadError(null);
-    try {
-      const dateKey = new Date().toISOString().slice(0, 10);
-      await markProgramWorkoutComplete(
-        programKey,
-        session.id,
-        session.title,
-        Math.min(totalDays, session.dayNumber + 1),
-        session.weekNumber
-      );
-      await Promise.allSettled([
-        recordDailyWorkoutCompletionAsync({
-          programId: programKey,
-          completedDay: session.dayNumber,
-          userEmail: user.email,
-          timeZone: activeTimeZone,
-        }),
-        // Idempotent daily routine history (never reverts completed: true)
-        recordMemberDailyRoutine(user.uid, {
+    const scheduleDays = weeks.flatMap((w) =>
+      convertAiWeekDaysToSessions(w).map((s) => ({
+        dayNumber: s.dayNumber,
+        isRecoveryDay: s.isRecoveryDay,
+        title: s.title,
+        focus: s.focus,
+      }))
+    );
+
+    const serverRes = await completeChallengeDayOnServer({
+      programId: entry.id,
+      programTitle: entry.title,
+      dayNumber: session.dayNumber,
+      workoutTitle: session.title,
+      exercisesCompleted: meta?.exercisesCompleted ?? session.drills.length,
+      durationSeconds: meta?.durationSeconds ?? (activeWeekPlan?.sessionDurationMinutes || 40) * 60,
+      difficultyRating: meta?.difficultyRating,
+      timeZone: activeTimeZone,
+      scheduleDays,
+    });
+
+    if (!serverRes.ok) {
+      const msg = serverRes.error || "Could not save workout completion to server. Please retry.";
+      setLoadError(msg);
+      throw new Error(msg);
+    }
+
+    if (typeof serverRes.serverNowMs === "number" && Number.isFinite(serverRes.serverNowMs)) {
+      const offset = serverRes.serverNowMs - Date.now();
+      setServerOffsetMs(offset);
+      try {
+        localStorage.setItem("afh_server_clock_offset_ms", String(offset));
+      } catch {}
+    }
+    setServerLock(serverRes);
+
+    const dateKey = new Date().toISOString().slice(0, 10);
+    await markProgramWorkoutComplete(
+      programKey,
+      session.id,
+      session.title,
+      Math.min(totalDays, session.dayNumber + 1),
+      session.weekNumber
+    );
+    await Promise.allSettled([
+      recordDailyWorkoutCompletionAsync({
+        programId: programKey,
+        completedDay: session.dayNumber,
+        userEmail: user.email,
+        timeZone: activeTimeZone,
+        durationMinutes: Math.max(1, Math.round((meta?.durationSeconds || 2400) / 60)),
+      }),
+      recordMemberDailyRoutine(user.uid, {
+        programId: programKey,
+        dateKey,
+        dayNumber: session.dayNumber,
+        cycleDay: ((session.dayNumber - 1) % 7) + 1,
+        activityType: "WORKOUT",
+        title: session.title.slice(0, 120),
+        completed: true,
+        completedExerciseIds: session.drills.map((d) => d.exerciseId),
+        durationMinutes: Math.max(
+          1,
+          Math.round((meta?.durationSeconds || (activeWeekPlan?.sessionDurationMinutes || 40) * 60) / 60)
+        ),
+        timeZone: activeTimeZone,
+        completedAtIso: new Date().toISOString(),
+      }),
+      ...session.drills.map((drill) =>
+        recordMemberExerciseCompletion(user.uid, {
           programId: programKey,
           dateKey,
           dayNumber: session.dayNumber,
-          cycleDay: ((session.dayNumber - 1) % 7) + 1,
-          activityType: "WORKOUT",
-          title: session.title.slice(0, 120),
-          completed: true,
-          completedExerciseIds: session.drills.map((d) => d.exerciseId),
-          durationMinutes: activeWeekPlan?.sessionDurationMinutes || 40,
-          timeZone: activeTimeZone,
+          exerciseId: drill.exerciseId,
+          exerciseName: drill.exerciseName,
+          setsCompleted: drill.sets,
+          repsCompleted: drill.reps,
           completedAtIso: new Date().toISOString(),
-        }),
-        // Idempotent per-exercise completions for Progress Tracker
-        ...session.drills.map((drill) =>
-          recordMemberExerciseCompletion(user.uid, {
-            programId: programKey,
-            dateKey,
-            dayNumber: session.dayNumber,
-            exerciseId: drill.exerciseId,
-            exerciseName: drill.exerciseName,
-            setsCompleted: drill.sets,
-            repsCompleted: drill.reps,
-            completedAtIso: new Date().toISOString(),
-          })
-        ),
-      ]);
-      if (activeSession?.id === session.id) {
-        setActiveSession(null);
-      }
-    } catch (err: any) {
-      setLoadError(err?.message || "Could not save workout completion. Please retry.");
-    } finally {
-      setCompletingSessionId(null);
+        })
+      ),
+    ]);
+
+    if (activeSession?.id === session.id) {
+      setActiveSession(null);
     }
+    setStatusNotice(
+      meta?.difficultyRating
+        ? `Day ${session.dayNumber} saved! Feedback ("${meta.difficultyRating}") recorded.`
+        : `Day ${session.dayNumber} completed and saved.`
+    );
   };
 
   // Launch existing SequentialWorkoutPlayer for any approved AI training session
@@ -610,9 +760,9 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
           estimatedDuration={`${activeWeekPlan?.sessionDurationMinutes || 40} min`}
           exercises={playerExercises}
           isWorkoutCompleted={completedIds.includes(activeSession.id)}
-          completeWorkoutLabel={`Finish Day ${activeSession.dayNumber}`}
-          onCompleteWorkout={async () => {
-            await handleCompleteSession(activeSession);
+          completeWorkoutLabel="Finish Workout"
+          onCompleteWorkout={async (meta) => {
+            await handleCompleteSession(activeSession, meta);
             window.scrollTo({ top: 0, behavior: "auto" });
           }}
           onReturnToSummary={() => {
@@ -642,9 +792,12 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
       openSetupForWeek(1);
       return;
     }
-    if (nextSession) {
-      setActiveSession(nextSession);
+    if (effectiveLockStatus.isLocked) {
       window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (nextSession) {
+      void handleOpenSessionSafely(nextSession);
       return;
     }
     const nextUngeneratedWeek = Array.from({ length: totalWeeks }, (_, i) => i + 1).find(
@@ -656,7 +809,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
   };
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--fg)] px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-4xl mx-auto space-y-4">
+    <div className="min-h-screen w-full min-w-0 max-w-4xl overflow-x-clip bg-[var(--background)] text-[var(--fg)] px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-32 mx-auto space-y-4">
       <ProgramHeroBanner
         title={entry.title}
         shortDescription={entry.shortDescription || entry.description}
@@ -674,7 +827,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
           weeks.length === 0
             ? "Personalize & Join"
             : nextSession
-            ? `Start Day ${nextSession.dayNumber}`
+            ? `Start Workout · Day ${nextSession.dayNumber}`
             : !isAiPaused && weeks.length < totalWeeks
             ? `Generate Week ${weeks.length + 1}`
             : "View Schedule"
@@ -684,7 +837,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
       />
 
       {/* AI Personalization Header Strip */}
-      <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3 shadow-xs">
+      <section className="w-full max-w-full min-w-0 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3 shadow-xs overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#E10600]">
@@ -761,7 +914,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
       )}
 
       {progressStats.totalTrainingDays > 0 && !isLocked && (
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
+        <section className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-[var(--fg)] flex items-center gap-1.5">
               <BarChart3 className="w-4 h-4 text-[#E10600]" />
@@ -777,7 +930,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
               style={{ width: `${Math.max(2, progressStats.overallPercent)}%` }}
             />
           </div>
-          <div className="flex items-end gap-2 pt-1 overflow-x-auto">
+          <div className="w-full max-w-full flex items-end gap-2 pt-1 overflow-x-auto">
             {progressStats.perWeek.map((wk) => (
               <button
                 key={wk.weekNumber}
@@ -843,38 +996,87 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
         </div>
       )}
 
-      {/* Next Workout Spotlight */}
-      {nextSession && !isLocked && (
-        <section className="rounded-2xl border border-[#E10600]/35 bg-[#E10600]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
+      {/* Next Workout Countdown or Dedicated Rest Day Screen (Server-Enforced) */}
+      {!isLocked && effectiveLockStatus.isLocked && (
+        effectiveLockStatus.nextDayIsRestDay ? (
+          <RestDayCard
+            programId={entry.id}
+            programName={entry.title}
+            dayNumber={effectiveLockStatus.nextDayNumber}
+            totalDays={totalDays}
+            nextTrainingDayNumber={effectiveLockStatus.nextTrainingDayNumber}
+            nextTrainingUnlockAtMs={effectiveLockStatus.nextTrainingUnlockAtMs}
+            serverNowOffsetMs={serverOffsetMs}
+          />
+        ) : (
+          <ProgramCooldownWaitingScreen
+            programId={programKey}
+            programName={entry.title}
+            completedDay={effectiveLockStatus.lastCompletedDay || 1}
+            nextDay={effectiveLockStatus.nextDayNumber}
+            nextUnlockAt={effectiveLockStatus.unlockAtMs}
+            serverNowOffsetMs={serverOffsetMs}
+            onUnlocked={() => {
+              void refreshServerLockStatus();
+            }}
+            onOpenNutrition={() => setView("nutrition")}
+          />
+        )
+      )}
+
+      {/* Next Workout Spotlight (only when unlocked by server) */}
+      {nextSession && !isLocked && !effectiveLockStatus.isLocked && (
+        <section className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[#E10600]/35 bg-[#E10600]/5 p-4 flex flex-col gap-3.5">
+          <div className="space-y-1.5 min-w-0">
             <p className="text-[10px] font-black uppercase tracking-wider text-[#E10600]">
               Up Next · Week {nextSession.weekNumber} · Day {nextSession.dayNumber}
             </p>
-            <h3 className="text-sm sm:text-base font-black text-[var(--fg)] truncate">
+            <h3 className="text-base sm:text-lg font-black text-[var(--fg)] break-words leading-snug">
               {nextSession.title}
             </h3>
-            <p className="text-xs text-[var(--fg-muted)]">
-              {nextSession.focus} · {nextSession.drills.length} verified exercises
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {nextSession.focus && (
+                <span className="px-2.5 py-1 rounded-lg bg-[#E10600]/12 border border-[#E10600]/30 text-[11px] font-black text-[#E10600] capitalize">
+                  {nextSession.focus}
+                </span>
+              )}
+              {Array.from(
+                new Set(
+                  nextSession.drills
+                    .map((d) => String(d.muscleGroup || "").trim())
+                    .filter(Boolean)
+                )
+              )
+                .slice(0, 3)
+                .map((mg) => (
+                  <span
+                    key={mg}
+                    className="px-2 py-0.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[10px] font-bold text-[var(--fg)] capitalize"
+                  >
+                    {mg}
+                  </span>
+                ))}
+              <span className="text-[11px] font-semibold text-[var(--fg-muted)]">
+                · {nextSession.drills.length} verified exercises
+              </span>
+            </div>
           </div>
           <button
             type="button"
-            onClick={() => {
-              setActiveSession(nextSession);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="min-h-[44px] px-5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+            disabled={verifyingDayId === nextSession.id}
+            onClick={() => void handleOpenSessionSafely(nextSession)}
+            className="w-full min-h-[54px] px-6 rounded-xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer shadow-sm"
           >
-            <Play className="w-4 h-4 fill-current" />
-            <span>Start Workout</span>
+            <Play className="w-5 h-5 fill-current shrink-0" />
+            <span>{verifyingDayId === nextSession.id ? "Checking Access..." : "Start Workout"}</span>
           </button>
         </section>
       )}
 
       {/* Week Switcher */}
       {!isLocked && (
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
+        <section className="w-full max-w-full min-w-0 overflow-hidden space-y-2">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
               Weekly Schedule
             </h2>
@@ -882,7 +1084,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
               {weeks.length} / {totalWeeks} weeks generated
             </span>
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="w-full max-w-full flex items-center gap-2 overflow-x-auto pb-1">
             {Array.from({ length: totalWeeks }, (_, idx) => {
               const wk = idx + 1;
               const isSelected = selectedWeekNum === wk;
@@ -919,7 +1121,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
           <span>Loading your personalized challenge...</span>
         </div>
       ) : !isLocked && !activeWeekPlan ? (
-        <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8 text-center space-y-3">
+        <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8 text-center space-y-3">
           <Sparkles className="w-8 h-8 text-[#E10600] mx-auto" />
           <h3 className="text-sm sm:text-base font-black uppercase text-[var(--fg)]">
             {weeks.length === 0
@@ -993,25 +1195,67 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
             {/* Days List */}
             <div className="space-y-2.5">
               {activeWeekSessions.map((session) => {
-                const isDone = completedIds.includes(session.id);
-                const isSaving = completingSessionId === session.id;
+                const isDone =
+                  completedIds.includes(session.id) ||
+                  effectiveLockStatus.completedDays.includes(session.dayNumber);
+                const isDayUnlocked =
+                  isDone ||
+                  isChallengeDayAccessible(session.dayNumber, effectiveLockStatus) ||
+                  (!effectiveLockStatus.isLocked && session.dayNumber <= (nextSession?.dayNumber || 1));
 
                 if (session.isRecoveryDay) {
                   return (
+                    <RestDayCard
+                      key={session.id}
+                      programId={entry.id}
+                      programName={entry.title}
+                      dayNumber={session.dayNumber}
+                      totalDays={totalDays}
+                      restNotes={session.focus}
+                      nextTrainingDayNumber={
+                        effectiveLockStatus.nextDayIsRestDay
+                          ? effectiveLockStatus.nextTrainingDayNumber
+                          : undefined
+                      }
+                      nextTrainingUnlockAtMs={
+                        effectiveLockStatus.nextDayIsRestDay
+                          ? effectiveLockStatus.nextTrainingUnlockAtMs
+                          : undefined
+                      }
+                      serverNowOffsetMs={serverOffsetMs}
+                    />
+                  );
+                }
+
+                // Server-enforced locked future workout day: NEVER display exercises before unlock time
+                if (!isDayUnlocked) {
+                  return (
                     <div
                       key={session.id}
-                      className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 flex items-center gap-3"
+                      data-testid={`locked-day-${session.dayNumber}`}
+                      className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-2)]/70 p-4 flex items-center justify-between gap-3"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <HeartPulse className="w-5 h-5" />
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-black/80 text-[#E10600] flex items-center justify-center shrink-0">
+                          <Lock className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-[var(--fg-muted)]">
+                            Day {session.dayNumber} · Locked
+                          </p>
+                          <h4 className="text-sm font-black text-[var(--fg)] truncate">
+                            {session.focus || "Upcoming Workout"}
+                          </h4>
+                          <p className="text-[11px] text-[var(--fg-muted)]">
+                            {effectiveLockStatus.isLocked && session.dayNumber === effectiveLockStatus.nextDayNumber
+                              ? "Complete your rest countdown to unlock this session."
+                              : "Complete previous training days to unlock."}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                          Day {session.dayNumber} · Recovery Day
-                        </p>
-                        <h4 className="text-sm font-bold text-[var(--fg)]">{session.title}</h4>
-                        <p className="text-xs text-[var(--fg-muted)]">{session.focus}</p>
-                      </div>
+                      <span className="px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[10px] font-black uppercase tracking-wider text-[var(--fg-muted)] shrink-0">
+                        Locked
+                      </span>
                     </div>
                   );
                 }
@@ -1019,31 +1263,66 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
                 return (
                   <div
                     key={session.id}
-                    className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3 shadow-xs"
+                    className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3 shadow-xs"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="space-y-0.5 min-w-0">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#E10600]">
-                          Day {session.dayNumber} · {session.focus}
-                        </p>
-                        <h4 className="text-sm sm:text-base font-bold text-[var(--fg)]">
+                    <div className="flex flex-col gap-3">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-[#E10600]">
+                            Day {session.dayNumber}
+                          </span>
+                          {session.focus && (
+                            <span className="px-2 py-0.5 rounded-md bg-[#E10600]/10 border border-[#E10600]/30 text-[10px] font-black uppercase tracking-wider text-[#E10600]">
+                              {session.focus}
+                            </span>
+                          )}
+                          {isDone && (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Completed
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-sm sm:text-base font-black text-[var(--fg)] break-words leading-snug">
                           {session.title}
                         </h4>
+                        <div className="flex flex-wrap gap-1">
+                          {Array.from(
+                            new Set(
+                              session.drills
+                                .map((d) => String(d.muscleGroup || "").trim())
+                                .filter(Boolean)
+                            )
+                          )
+                            .slice(0, 4)
+                            .map((mg) => (
+                              <span
+                                key={mg}
+                                className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[10px] font-bold text-[var(--fg-muted)] capitalize"
+                              >
+                                {mg}
+                              </span>
+                            ))}
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         {session.isApproved ? (
                           <>
                             <button
                               type="button"
-                              onClick={() => {
-                                setActiveSession(session);
-                                window.scrollTo({ top: 0, behavior: "smooth" });
-                              }}
-                              className="min-h-[40px] px-4 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                              disabled={verifyingDayId === session.id}
+                              onClick={() => void handleOpenSessionSafely(session)}
+                              className="flex-1 sm:flex-none min-h-[48px] px-5 rounded-xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                             >
-                              <Play className="w-3.5 h-3.5 fill-current" />
-                              <span>Start</span>
+                              <Play className="w-4 h-4 fill-current shrink-0" />
+                              <span>
+                                {verifyingDayId === session.id
+                                  ? "Checking..."
+                                  : isDone
+                                  ? "Replay Workout"
+                                  : "Start Workout"}
+                              </span>
                             </button>
                             <button
                               type="button"
@@ -1069,19 +1348,6 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
                               <Clock className="w-3.5 h-3.5 text-[#E10600]" />
                               <span>Timer</span>
                             </button>
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() => void handleCompleteSession(session)}
-                              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer ${
-                                isDone
-                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35"
-                                  : "bg-[var(--surface-2)] text-[var(--fg)] border border-[var(--line)]"
-                              }`}
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>{isDone ? "Done" : isSaving ? "Saving..." : "Complete"}</span>
-                            </button>
                           </>
                         ) : (
                           <span className="min-h-[36px] px-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold inline-flex items-center gap-1.5">
@@ -1092,7 +1358,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
                       </div>
                     </div>
 
-                    {/* Verified Exercises with Real GIF Demonstrations */}
+                    {/* Verified Exercises with Real GIF Demonstrations (shown ONLY for unlocked/completed days) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--line)]">
                       {session.drills.map((d, dIdx) => (
                         <div
@@ -1230,6 +1496,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
           profile={user}
           initialPreferences={savedPreferences}
           submitting={generating}
+          generationComplete={generationComplete}
           error={genError}
           submitLabel={
             weeks.length === 0
@@ -1237,7 +1504,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
               : `Generate Week ${setupTargetWeek} Plan`
           }
           onClose={() => {
-            if (!generating) setShowSetupModal(false);
+            if (!generating && !generationComplete) setShowSetupModal(false);
           }}
           onSubmit={(prefs) => {
             // Update enrollment prefs if editing an already-joined challenge on a completed week or generate target week

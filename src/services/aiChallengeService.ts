@@ -91,7 +91,7 @@ function sanitizeDay(raw: any, fallbackDayNum: number): AiPlanDay {
     : rawDrills
         .map((d: any) => sanitizeDrill(d))
         .filter((d: AiPlanDrill | null): d is AiPlanDrill => d !== null)
-        .slice(0, 8);
+        .slice(0, 10);
 
   return {
     dayNumber: Math.max(1, Math.min(366, Math.round(Number(raw?.dayNumber) || fallbackDayNum))),
@@ -690,4 +690,189 @@ export async function requestAiExerciseSubstitutes(params: {
     };
   }
 }
+
+export interface ServerChallengeScheduleStatusResponse {
+  ok: boolean;
+  status?: number;
+  error?: string;
+  serverNowIso?: string;
+  serverNowMs?: number;
+  completedDays?: number[];
+  lastCompletedDay?: number;
+  currentUnlockedDay?: number;
+  isLocked?: boolean;
+  nextDayNumber?: number;
+  nextDayIsRestDay?: boolean;
+  unlockAtIso?: string;
+  unlockAtMs?: number;
+  remainingMs?: number;
+  nextTrainingDayNumber?: number;
+  nextTrainingUnlockAtIso?: string;
+  nextTrainingUnlockAtMs?: number;
+  timeZone?: string;
+  lastFeedback?: {
+    dayNumber: number;
+    rating: string;
+    savedAtIso: string;
+  };
+  days?: Array<{
+    dayNumber: number;
+    title: string;
+    focus: string;
+    isRecoveryDay: boolean;
+    isCompleted: boolean;
+    isLocked: boolean;
+    drillCount: number;
+  }>;
+}
+
+export async function fetchChallengeScheduleStatus(
+  programId: string,
+  timeZone?: string
+): Promise<ServerChallengeScheduleStatusResponse> {
+  try {
+    const res = await fetchWithFirebaseAuth(
+      `/api/challenges/${encodeURIComponent(programId)}/schedule-status?timeZone=${encodeURIComponent(
+        timeZone || "UTC"
+      )}`
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      return {
+        ok: false,
+        status: res.status,
+        error: String(data?.error || `Failed to load schedule lock status (HTTP ${res.status}).`),
+      };
+    }
+    return {
+      ok: true,
+      status: res.status,
+      ...data,
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: String(err?.message || "Network error while checking challenge schedule status."),
+    };
+  }
+}
+
+export async function fetchChallengeDayAccess(
+  programId: string,
+  dayNumber: number,
+  timeZone?: string
+): Promise<{
+  ok: boolean;
+  locked: boolean;
+  isRestDay?: boolean;
+  status?: number;
+  error?: string;
+  message?: string;
+  serverNowMs?: number;
+  unlockAtMs?: number;
+  unlockAtIso?: string;
+  nextDayNumber?: number;
+  nextDayIsRestDay?: boolean;
+  drills?: any[];
+  restDay?: any;
+}> {
+  try {
+    const res = await fetchWithFirebaseAuth(
+      `/api/challenges/${encodeURIComponent(programId)}/day/${encodeURIComponent(
+        String(dayNumber)
+      )}?timeZone=${encodeURIComponent(timeZone || "UTC")}`
+    );
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && data?.locked) {
+      return {
+        ok: false,
+        locked: true,
+        status: 403,
+        message: data.message,
+        serverNowMs: data.serverNowMs,
+        unlockAtMs: data.unlockAtMs,
+        unlockAtIso: data.unlockAtIso,
+        nextDayNumber: data.nextDayNumber,
+        nextDayIsRestDay: data.nextDayIsRestDay,
+      };
+    }
+    if (!res.ok || !data?.success) {
+      return {
+        ok: false,
+        locked: false,
+        status: res.status,
+        error: String(data?.error || `Could not open Day ${dayNumber} (HTTP ${res.status}).`),
+      };
+    }
+    return {
+      ok: true,
+      locked: false,
+      isRestDay: Boolean(data.isRestDay),
+      status: res.status,
+      serverNowMs: data.serverNowMs,
+      drills: Array.isArray(data.drills) ? data.drills : [],
+      restDay: data.restDay,
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      locked: false,
+      error: String(err?.message || "Network error verifying day unlock status."),
+    };
+  }
+}
+
+export async function completeChallengeDayOnServer(payload: {
+  programId: string;
+  programTitle?: string;
+  dayNumber: number;
+  workoutTitle?: string;
+  exercisesCompleted?: number;
+  durationSeconds?: number;
+  difficultyRating?: string;
+  timeZone?: string;
+  scheduleDays?: Array<{
+    dayNumber: number;
+    isRecoveryDay?: boolean;
+    title?: string;
+    focus?: string;
+  }>;
+}): Promise<ServerChallengeScheduleStatusResponse & { isDuplicate?: boolean; feedbackSaved?: boolean; message?: string }> {
+  try {
+    const timezoneOffset = new Date().getTimezoneOffset();
+    const res = await fetchWithFirebaseAuth("/api/challenges/complete-day", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, timezoneOffset }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 409 && data?.isDuplicate) {
+      return {
+        ok: true,
+        isDuplicate: true,
+        status: 409,
+        message: data.message,
+        ...data,
+      };
+    }
+    if (!res.ok || !data?.success) {
+      return {
+        ok: false,
+        status: res.status,
+        error: String(data?.error || data?.message || `Completion save failed (HTTP ${res.status}).`),
+      };
+    }
+    return {
+      ok: true,
+      status: res.status,
+      ...data,
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: String(err?.message || "Network error saving workout completion."),
+    };
+  }
+}
+
 

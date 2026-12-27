@@ -643,17 +643,7 @@ function HomeView({ setView }: HomeViewProps) {
           </button>
         </div>
 
-        {/* Explore Education quick action */}
-        <div className="text-center pt-2">
-          <button
-            type="button"
-            onClick={() => setView("education")}
-            aria-label="Explore Education"
-            className="text-xs font-semibold text-white/70 hover:text-white underline underline-offset-4 cursor-pointer transition"
-          >
-            Explore Education &amp; Workout Guides
-          </button>
-        </div>
+
       </div>
 
       {/* Embedded Auth Bottom Sheet (LOG IN / CREATE ACCOUNT with looping video behind) */}

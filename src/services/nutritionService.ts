@@ -975,13 +975,28 @@ export async function sendCoachChatMessage(params: {
   error?: string;
 }> {
   const dateKey = params.dateKey || getLocalDateKey();
+  const timeoutController = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    timeoutController.abort();
+  }, 30000);
+  const onExternalAbort = () => timeoutController.abort();
+  if (params.signal) {
+    if (params.signal.aborted) {
+      clearTimeout(timeoutId);
+      return { ok: false, aborted: true };
+    }
+    params.signal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+
   try {
     const res = await fetchWithFirebaseAuth("/api/coach/chat", {
       method: "POST",
       headers: {
         Accept: "text/event-stream"
       },
-      signal: params.signal,
+      signal: timeoutController.signal,
       body: JSON.stringify({
         stream: true,
         message: params.message,
@@ -1000,6 +1015,25 @@ export async function sendCoachChatMessage(params: {
       let fullText = "";
       let finalMeta: any = null;
 
+      const processChunk = (chunk: string): string | null => {
+        const line = chunk.trim();
+        if (!line.startsWith("data:")) return null;
+        const jsonText = line.slice(5).trim();
+        if (!jsonText) return null;
+        try {
+          const evt = JSON.parse(jsonText);
+          if (evt.error) return String(evt.error);
+          if (typeof evt.delta === "string" && evt.delta) {
+            fullText += evt.delta;
+            params.onDelta?.(evt.delta, fullText);
+          }
+          if (evt.done) {
+            finalMeta = evt;
+          }
+        } catch {}
+        return null;
+      };
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -1008,24 +1042,13 @@ export async function sendCoachChatMessage(params: {
         buffer = parts.pop() || "";
 
         for (const chunk of parts) {
-          const line = chunk.trim();
-          if (!line.startsWith("data:")) continue;
-          const jsonText = line.slice(5).trim();
-          if (!jsonText) continue;
-          try {
-            const evt = JSON.parse(jsonText);
-            if (evt.error) {
-              return { ok: false, error: String(evt.error) };
-            }
-            if (typeof evt.delta === "string" && evt.delta) {
-              fullText += evt.delta;
-              params.onDelta?.(evt.delta, fullText);
-            }
-            if (evt.done) {
-              finalMeta = evt;
-            }
-          } catch {}
+          const errMsg = processChunk(chunk);
+          if (errMsg) return { ok: false, error: errMsg };
         }
+      }
+      if (buffer.trim()) {
+        const errMsg = processChunk(buffer);
+        if (errMsg) return { ok: false, error: errMsg };
       }
 
       const finalReply = (finalMeta?.reply || fullText).trim();
@@ -1075,8 +1098,16 @@ export async function sendCoachChatMessage(params: {
     };
   } catch (err: any) {
     if (err?.name === "AbortError") {
+      if (timedOut) {
+        return { ok: false, error: "Coach Aura took too long to respond. Tap Retry." };
+      }
       return { ok: false, aborted: true };
     }
     return { ok: false, error: err?.message || "Connection lost. Tap Retry." };
+  } finally {
+    clearTimeout(timeoutId);
+    if (params.signal) {
+      params.signal.removeEventListener("abort", onExternalAbort);
+    }
   }
 }

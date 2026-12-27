@@ -258,7 +258,11 @@ export default function TrainingHubView({
     );
   }
 
-  const renderProgramCard = (entry: ProgramCatalogEntry, emphasizeMatch = false) => {
+  const renderProgramCard = (
+    entry: ProgramCatalogEntry,
+    emphasizeMatch = false,
+    bannerTop = false
+  ) => {
     const isFree = isCatalogEntryFree(entry);
     const isUnlocked = isFree || isPaidMember;
     const targetKey = entry.progressKey || entry.id;
@@ -279,11 +283,14 @@ export default function TrainingHubView({
     const currentDay = Math.max(1, progress?.currentDay || 1);
     const rec = recommendationById.get(entry.id);
     const locationLabel = formatLocationLabel(entry);
+    const bannerSrc = entry.heroImageUrl || entry.thumbnailUrl;
 
     return (
       <article
         key={entry.id}
-        className={`rounded-2xl border p-4 transition-all shadow-xs space-y-3 ${
+        className={`w-full max-w-full min-w-0 overflow-hidden rounded-2xl border transition-all shadow-xs ${
+          bannerTop ? "" : "p-4 space-y-3"
+        } ${
           isActivePrimary
             ? "bg-[var(--surface)] border-[#E10600] ring-1 ring-[#E10600]/30"
             : emphasizeMatch
@@ -293,89 +300,182 @@ export default function TrainingHubView({
                 : "bg-[var(--surface)] border-[var(--line)]"
         }`}
       >
-        <div className="flex items-start gap-3.5">
-          <div className="relative shrink-0">
-            <ProgramThumbnailImage
-              src={entry.thumbnailUrl}
-              alt={entry.title}
-              sizeClassName="w-20 h-20 sm:w-24 sm:h-24"
-            />
-            {!isUnlocked && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 rounded-2xl bg-black/50 flex items-center justify-center"
-              >
-                <span className="w-8 h-8 rounded-full bg-[#171719]/90 border border-[#D4AF37]/70 text-[#F4D06F] flex items-center justify-center">
+        {bannerTop ? (
+          <>
+            <div className="relative w-full aspect-[16/9] sm:aspect-[21/9] bg-[var(--surface-2)] overflow-hidden">
+              {bannerSrc ? (
+                <img
+                  src={bannerSrc}
+                  alt={entry.title}
+                  loading="eager"
+                  className="w-full h-full object-cover object-center"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-[var(--surface-2)] text-[var(--fg-muted)]">
+                  <Dumbbell className="w-10 h-10 opacity-40" />
+                </div>
+              )}
+              {!isUnlocked && (
+                <span
+                  aria-label="Premium locked"
+                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/75 border border-[#D4AF37]/80 text-[#F4D06F] flex items-center justify-center shadow-sm"
+                >
                   <Lock className="w-4 h-4" />
                 </span>
+              )}
+            </div>
+
+            <div className="p-4 space-y-3 min-w-0">
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase tracking-wider">
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg-muted)]">
+                    {entry.category}
+                  </span>
+                  {isFree ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300">
+                      <Unlock className="w-3 h-3" />
+                      <span>Free Access</span>
+                    </span>
+                  ) : isUnlocked ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-[#F4D06F]">
+                      <Crown className="w-3 h-3" />
+                      <span>Premium · Unlocked</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/40 text-amber-700 dark:text-[#F4D06F]">
+                      <Lock className="w-3 h-3" />
+                      <span>Premium · Locked</span>
+                    </span>
+                  )}
+                  {isActivePrimary && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E10600]/15 border border-[#E10600]/45 text-[#E10600]">
+                      <Flame className="w-3 h-3" />
+                      <span>Active</span>
+                    </span>
+                  )}
+                  {entry.challengeMode === "ai_personalized" && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E10600]/10 border border-[#E10600]/30 text-[#E10600]">
+                      <Sparkles className="w-3 h-3" />
+                      <span>AI Personalized</span>
+                    </span>
+                  )}
+                </div>
+
+                <h3 className="text-lg font-black uppercase tracking-tight text-[var(--fg)] leading-tight break-words">
+                  {entry.title}
+                </h3>
+
+                <p className="text-xs text-[var(--fg-muted)] leading-relaxed line-clamp-2 break-words">
+                  {entry.shortDescription || entry.description}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-bold text-[var(--fg-muted)]">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)]">
+                    {locationLabel === "Gym" ? (
+                      <Dumbbell className="w-3 h-3 text-[#E10600]" />
+                    ) : locationLabel === "Home" ? (
+                      <Home className="w-3 h-3 text-emerald-500" />
+                    ) : (
+                      <MapPin className="w-3 h-3 text-[var(--primary)]" />
+                    )}
+                    <span>{locationLabel}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)]">
+                    {entry.difficulty}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] tabular-nums">
+                    {entry.duration}
+                  </span>
+                </div>
               </div>
-            )}
-          </div>
-
-          <div className="flex-1 min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase tracking-wider">
-              <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg-muted)]">
-                {entry.category}
-              </span>
-              {isFree ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300">
-                  <Unlock className="w-3 h-3" />
-                  <span>Free Access</span>
-                </span>
-              ) : isUnlocked ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-[#F4D06F]">
-                  <Crown className="w-3 h-3" />
-                  <span>Premium · Unlocked</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/40 text-amber-700 dark:text-[#F4D06F]">
-                  <Lock className="w-3 h-3" />
-                  <span>Premium · Locked</span>
-                </span>
-              )}
-              {isActivePrimary && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E10600]/15 border border-[#E10600]/45 text-[#E10600]">
-                  <Flame className="w-3 h-3" />
-                  <span>Active</span>
-                </span>
-              )}
-              {entry.challengeMode === "ai_personalized" && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E10600]/10 border border-[#E10600]/30 text-[#E10600]">
-                  <Sparkles className="w-3 h-3" />
-                  <span>AI Personalized</span>
-                </span>
+            </div>
+          </>
+        ) : (
+          <div className="flex items-start gap-3.5">
+            <div className="relative shrink-0">
+              <ProgramThumbnailImage
+                src={entry.thumbnailUrl}
+                alt={entry.title}
+                sizeClassName="w-20 h-20 sm:w-24 sm:h-24"
+              />
+              {!isUnlocked && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-2xl bg-black/50 flex items-center justify-center"
+                >
+                  <span className="w-8 h-8 rounded-full bg-[#171719]/90 border border-[#D4AF37]/70 text-[#F4D06F] flex items-center justify-center">
+                    <Lock className="w-4 h-4" />
+                  </span>
+                </div>
               )}
             </div>
 
-            <h3 className="text-base font-black uppercase tracking-tight text-[var(--fg)] leading-snug">
-              {entry.title}
-            </h3>
-
-            <p className="text-xs text-[var(--fg-muted)] leading-relaxed line-clamp-2">
-              {entry.shortDescription || entry.description}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-bold text-[var(--fg-muted)]">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)]">
-                {locationLabel === "Gym" ? (
-                  <Dumbbell className="w-3 h-3 text-[#E10600]" />
-                ) : locationLabel === "Home" ? (
-                  <Home className="w-3 h-3 text-emerald-500" />
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-black uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg-muted)]">
+                  {entry.category}
+                </span>
+                {isFree ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300">
+                    <Unlock className="w-3 h-3" />
+                    <span>Free Access</span>
+                  </span>
+                ) : isUnlocked ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-[#F4D06F]">
+                    <Crown className="w-3 h-3" />
+                    <span>Premium · Unlocked</span>
+                  </span>
                 ) : (
-                  <MapPin className="w-3 h-3 text-[var(--primary)]" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/40 text-amber-700 dark:text-[#F4D06F]">
+                    <Lock className="w-3 h-3" />
+                    <span>Premium · Locked</span>
+                  </span>
                 )}
-                <span>{locationLabel}</span>
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)]">
-                {entry.difficulty}
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] tabular-nums">
-                {entry.duration}
-              </span>
+                {isActivePrimary && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E10600]/15 border border-[#E10600]/45 text-[#E10600]">
+                    <Flame className="w-3 h-3" />
+                    <span>Active</span>
+                  </span>
+                )}
+                {entry.challengeMode === "ai_personalized" && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#E10600]/10 border border-[#E10600]/30 text-[#E10600]">
+                    <Sparkles className="w-3 h-3" />
+                    <span>AI Personalized</span>
+                  </span>
+                )}
+              </div>
+
+              <h3 className="text-base font-black uppercase tracking-tight text-[var(--fg)] leading-snug break-words">
+                {entry.title}
+              </h3>
+
+              <p className="text-xs text-[var(--fg-muted)] leading-relaxed line-clamp-2 break-words">
+                {entry.shortDescription || entry.description}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] font-bold text-[var(--fg-muted)]">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)]">
+                  {locationLabel === "Gym" ? (
+                    <Dumbbell className="w-3 h-3 text-[#E10600]" />
+                  ) : locationLabel === "Home" ? (
+                    <Home className="w-3 h-3 text-emerald-500" />
+                  ) : (
+                    <MapPin className="w-3 h-3 text-[var(--primary)]" />
+                  )}
+                  <span>{locationLabel}</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)]">
+                  {entry.difficulty}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] tabular-nums">
+                  {entry.duration}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
+        <div className={bannerTop ? "px-4 pb-4 space-y-3 min-w-0" : "space-y-3 min-w-0"}>
         {emphasizeMatch && rec && rec.reasons.length > 0 && (
           <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 space-y-1">
             <p className="text-[10px] font-black uppercase tracking-wider text-[var(--primary)]">
@@ -450,6 +550,7 @@ export default function TrainingHubView({
               </>
             )}
           </button>
+        </div>
         </div>
       </article>
     );
@@ -756,7 +857,7 @@ export default function TrainingHubView({
                     </span>
                   </div>
 
-                  {renderProgramCard(primaryRec.program, true)}
+                  {renderProgramCard(primaryRec.program, true, true)}
 
                   {!primaryRec.isFree &&
                     !isPaidMember &&

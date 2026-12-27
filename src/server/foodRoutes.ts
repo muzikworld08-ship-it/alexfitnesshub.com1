@@ -146,7 +146,7 @@ export function registerFoodRoutes(app: Express, deps: FoodRouteDeps): void {
       ].join("\n");
 
       const interaction = await ai.interactions.create({
-        model: "gemini-helium",
+        model: "gemini-3.5-flash-lite",
         input: prompt,
         store: false,
         response_format: {

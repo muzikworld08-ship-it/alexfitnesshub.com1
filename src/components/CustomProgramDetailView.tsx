@@ -32,6 +32,8 @@ import { FREE_FOUNDATION_TRACK_WORKOUTS, normalizeProgramCatalogKey, type FreeWo
 import { resolvePrimaryActiveProgram } from "../utils/trainingRecommendationEngine";
 import SwitchActiveProgramModal from "./SwitchActiveProgramModal";
 import AiPersonalizedChallengeView from "./challenges/AiPersonalizedChallengeView";
+import { completeChallengeDayOnServer } from "../services/aiChallengeService";
+import type { WorkoutDifficultyRating } from "../utils/challengeScheduleLock";
 
 const SELECTED_CUSTOM_PROGRAM_KEY = "afh_selected_custom_program_id";
 
@@ -287,7 +289,16 @@ export function CustomProgramDetailView({
     setActiveTab("schedule");
   };
 
-  const handleToggleDayComplete = async (workoutId: string, dayNumber: number, title: string) => {
+  const handleToggleDayComplete = async (
+    workoutId: string,
+    dayNumber: number,
+    title: string,
+    completionMeta?: {
+      difficultyRating?: WorkoutDifficultyRating;
+      durationSeconds?: number;
+      exercisesCompleted?: number;
+    }
+  ) => {
     if (!entry) return;
     if (!user) {
       setView("login");
@@ -301,15 +312,35 @@ export function CustomProgramDetailView({
     setCompletingDayId(workoutId);
     setActionError(null);
     try {
+      const targetProgramKey = entry.progressKey || entry.id;
+      if (completionMeta?.difficultyRating) {
+        const serverRes = await completeChallengeDayOnServer({
+          programId: targetProgramKey,
+          dayNumber,
+          workoutTitle: title,
+          exercisesCompleted: completionMeta.exercisesCompleted || 0,
+          durationSeconds: completionMeta.durationSeconds || 0,
+          difficultyRating: completionMeta.difficultyRating,
+          timeZone: activeTimeZone,
+          scheduleDays: workoutItems.map((w) => ({
+            dayNumber: w.dayNumber,
+            isRestDay: !Array.isArray(w.exercises) || w.exercises.length === 0,
+            title: w.title,
+          })),
+        });
+        if (!serverRes.ok && serverRes.status && serverRes.status !== 409) {
+          throw new Error(serverRes.error || "Could not record workout completion on server.");
+        }
+      }
       await markProgramWorkoutComplete(
-        entry.progressKey || entry.id,
+        targetProgramKey,
         workoutId,
         title,
         Math.min(entry.totalDays || 30, dayNumber + 1),
         Math.ceil(dayNumber / 7)
       );
       await recordDailyWorkoutCompletionAsync({
-        programId: entry.progressKey || entry.id,
+        programId: targetProgramKey,
         completedDay: dayNumber,
         userEmail: user.email,
         timeZone: activeTimeZone
@@ -435,8 +466,13 @@ export function CustomProgramDetailView({
           cardioAssignment={activeSession.cardio}
           isWorkoutCompleted={completedIds.includes(activeSession.id)}
           completeWorkoutLabel={`Finish Day ${activeSession.dayNumber}`}
-          onCompleteWorkout={async () => {
-            await handleToggleDayComplete(activeSession.id, activeSession.dayNumber, activeSession.title);
+          onCompleteWorkout={async (completionMeta) => {
+            await handleToggleDayComplete(
+              activeSession.id,
+              activeSession.dayNumber,
+              activeSession.title,
+              completionMeta
+            );
             setActiveTab("schedule");
             setActiveWorkoutSessionId(null);
             window.scrollTo({ top: 0, behavior: "auto" });

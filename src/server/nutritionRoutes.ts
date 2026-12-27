@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { GoogleGenAI } from "@google/genai";
+import { callGroqAiChat } from "./groqService";
 
 export interface NutritionRouteDeps {
   verifyFirebaseIdToken: (
@@ -707,54 +708,81 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
 
       let planResult: CountryMealPlanResult | null = null;
       const generateWithGemini = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
-        const interaction = await ai.interactions.create({
-          model: "gemini-4-hydrogen",
-          system_instruction:
-            "You are a sports nutritionist creating affordable, realistic whole-food meal plans using real foods commonly sold in markets and stores in the user's country. STRICTLY avoid every allergen and disliked food listed. Never fabricate unsafe prescriptions.",
-          input: `Create a ${mealsPerDay}-meal daily plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}).
+        const systemInstruction = "You are an expert sports nutritionist creating affordable, realistic whole-food daily meal plans tailored to the user's preferences. MANDATORY RULES: 1. Morning routine / slot must start with a healthy detox hydration of Warm Water with Lemon, Salt & Cucumber slices, paired with a healthy breakfast. 2. Slots must include Morning, Afternoon, Evening, Night, and Snack. 3. Every Snack slot must be 100% replaced by fresh healthy fruits (e.g. fresh seasonal fruit bowl or fruit platter). 4. STRICTLY avoid every allergen and disliked food listed. Return strictly valid JSON.";
+        const promptInput = `Create a complete daily meal plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}).
 Targets: ${targetCalories > 0 ? `${targetCalories} kcal/day, Protein ${targets?.proteinTargetG || ""}g, Carbs ${targets?.carbsTargetG || ""}g, Fat ${targets?.fatTargetG || ""}g` : "Balanced daily maintenance macros"}.
 Diet style: ${dietaryRestrictions}. Max cooking time: ${cookingTime} mins.
 Staple foods they eat: ${availableFoods.join(", ") || "local whole grains, beans, chicken, fish, eggs, vegetables, fruits"}.
 Cravings to help control naturally: ${cravings.join(", ") || "none specified"}.
 STRICT ALLERGIES TO EXCLUDE COMPLETELY: ${allergies || "None"}.
 FOODS THEY DISLIKE TO EXCLUDE COMPLETELY: ${dislikes || "None"}.
-${extraExclusionWarning}`,
-          store: false,
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: {
-              type: "object",
-              properties: {
-                meals: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      slot: { type: "string" },
-                      dishName: { type: "string" },
-                      localNote: { type: "string" },
-                      ingredients: { type: "array", items: { type: "string" } },
-                      estimatedCost: { type: "string" },
-                      prepMinutes: { type: "number" },
-                      calories: { type: "number" },
-                      proteinG: { type: "number" },
-                      carbsG: { type: "number" },
-                      fatG: { type: "number" }
-                    },
-                    required: ["slot", "dishName", "ingredients", "calories", "proteinG", "carbsG", "fatG"]
+${extraExclusionWarning}`;
+
+        let rawOut = "";
+        try {
+          const interaction = await ai.interactions.create({
+            model: "gemini-3.5-flash-lite",
+            system_instruction: systemInstruction,
+            input: promptInput,
+            store: false,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: {
+                type: "object",
+                properties: {
+                  meals: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        slot: { type: "string" },
+                        dishName: { type: "string" },
+                        localNote: { type: "string" },
+                        ingredients: { type: "array", items: { type: "string" } },
+                        estimatedCost: { type: "string" },
+                        prepMinutes: { type: "number" },
+                        calories: { type: "number" },
+                        proteinG: { type: "number" },
+                        carbsG: { type: "number" },
+                        fatG: { type: "number" }
+                      },
+                      required: ["slot", "dishName", "ingredients", "calories", "proteinG", "carbsG", "fatG"]
+                    }
                   }
-                }
-              },
-              required: ["meals"]
+                },
+                required: ["meals"]
+              }
             }
-          }
-        });
-        const rawOut = interaction.output_text?.trim();
-        if (!rawOut) {
-          throw new Error("AI returned an empty meal plan response.");
+          });
+          rawOut = interaction.output_text?.trim() || "";
+        } catch (geminiErr: any) {
+          console.warn("[Meal Plan Gemini Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
         }
-        const parsed = JSON.parse(rawOut);
+
+        if (!rawOut) {
+          const groqRes = await callGroqAiChat({
+            systemInstruction,
+            userMessage: promptInput + "\n\nReturn strictly valid JSON with top-level property 'meals' array containing objects with keys: slot, dishName, localNote, ingredients (array), estimatedCost, prepMinutes, calories, proteinG, carbsG, fatG.",
+            maxTokens: 1500
+          });
+          if (groqRes.ok && groqRes.reply) {
+            rawOut = groqRes.reply;
+          } else {
+            throw new Error(groqRes.error || "AI returned an empty meal plan response.");
+          }
+        }
+
+        let jsonStr = rawOut;
+        if (jsonStr.includes("```json")) {
+          const parts = jsonStr.split("```json");
+          if (parts[1]) jsonStr = parts[1].split("```")[0];
+        } else if (jsonStr.includes("```")) {
+          const parts = jsonStr.split("```");
+          if (parts[1]) jsonStr = parts[1].split("```")[0];
+        }
+
+        const parsed = JSON.parse(jsonStr.trim());
         return sanitizePlannedMeals(parsed?.meals || []);
       };
 
@@ -1003,53 +1031,98 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
         res.flushHeaders?.();
 
         let clientClosed = false;
-        req.on("close", () => {
-          clientClosed = true;
-        });
+        const onResClose = () => {
+          if (!res.writableEnded) {
+            clientClosed = true;
+          }
+        };
+        res.on("close", onResClose);
 
         persistUsageFireAndForget();
 
         let fullText = "";
         let firstTokenMs: number | null = null;
-        const stream = await ai.interactions.create({
-          model: "gemini-helium",
-          system_instruction: systemInstruction,
-          input: promptInput,
-          store: false,
-          stream: true,
-          generation_config: {
-            max_output_tokens: 950
+        const streamTimeout = setTimeout(() => {
+          if (!clientClosed && !res.writableEnded) {
+            clientClosed = true;
+            try {
+              res.write(`data: ${JSON.stringify({ error: "Coach Aura timed out. Please tap Retry." })}\n\n`);
+              res.end();
+            } catch {}
           }
-        });
+        }, 25000);
 
-        for await (const event of stream) {
-          if (clientClosed) break;
-          if (event.event_type === "step.delta" && event.delta?.type === "text") {
-            const delta = typeof event.delta.text === "string" ? event.delta.text : "";
-            if (delta) {
-              if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
-              fullText += delta;
-              res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+        try {
+          const stream = await ai.interactions.create({
+            model: "gemini-3.5-flash-lite",
+            system_instruction: systemInstruction,
+            input: promptInput,
+            store: false,
+            stream: true,
+            generation_config: {
+              max_output_tokens: 950
             }
-          } else if (
-            event.event_type === "interaction.completed" &&
-            !fullText.trim() &&
-            Array.isArray(event.interaction?.steps)
-          ) {
-            const completedOutput = (event.interaction as any)?.output_text;
-            if (typeof completedOutput === "string" && completedOutput.trim()) {
-              fullText = completedOutput;
-              res.write(`data: ${JSON.stringify({ delta: completedOutput })}\n\n`);
+          });
+
+          for await (const event of stream as any) {
+            if (clientClosed) break;
+            if (event.event_type === "error") {
+              throw new Error(event.error?.message || "Coach stream error");
+            }
+            if (
+              (event.event_type === "step.delta" && event.delta?.type === "text") ||
+              (event.event_type === "content.delta" && typeof event.delta?.text === "string")
+            ) {
+              const delta = typeof event.delta?.text === "string" ? event.delta.text : "";
+              if (delta) {
+                if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
+                fullText += delta;
+                res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+              }
+            } else if (event.event_type === "interaction.completed" && !fullText.trim()) {
+              const completedOutput =
+                typeof event.interaction?.output_text === "string"
+                  ? event.interaction.output_text
+                  : Array.isArray(event.interaction?.steps)
+                    ? event.interaction.steps
+                        .flatMap((s: any) => (Array.isArray(s?.content) ? s.content : []))
+                        .filter((c: any) => c?.type === "text" && typeof c?.text === "string")
+                        .map((c: any) => c.text)
+                        .join("")
+                    : "";
+              if (completedOutput.trim()) {
+                fullText = completedOutput;
+                if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
+                res.write(`data: ${JSON.stringify({ delta: completedOutput })}\n\n`);
+              }
             }
           }
+        } catch (geminiErr: any) {
+          console.warn("[Coach Chat Gemini Stream Primary Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+        } finally {
+          clearTimeout(streamTimeout);
+          res.off?.("close", onResClose);
         }
 
-        if (!clientClosed) {
-          if (!fullText.trim()) {
-            res.write(`data: ${JSON.stringify({ error: "Coach Aura returned an empty response. Please tap Retry." })}\n\n`);
+        if (!fullText.trim() && !clientClosed && !res.writableEnded) {
+          const groqRes = await callGroqAiChat({
+            systemInstruction,
+            userMessage,
+            history: req.body?.history,
+            maxTokens: 950
+          });
+          if (groqRes.ok && groqRes.reply) {
+            fullText = groqRes.reply;
+            if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
+            res.write(`data: ${JSON.stringify({ delta: groqRes.reply })}\n\n`);
+          } else {
+            res.write(`data: ${JSON.stringify({ error: groqRes.error || "Coach Aura returned an empty response. Please tap Retry." })}\n\n`);
             res.end();
             return;
           }
+        }
+
+        if (!clientClosed && !res.writableEnded) {
           res.write(
             `data: ${JSON.stringify({
               done: true,
@@ -1066,21 +1139,41 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
       }
 
       // Non-streaming path
-      const interaction = await ai.interactions.create({
-        model: "gemini-helium",
-        system_instruction: systemInstruction,
-        input: promptInput,
-        store: false,
-        generation_config: {
-          max_output_tokens: 950
-        }
-      });
+      let replyText = "";
+      try {
+        const interaction = await Promise.race([
+          ai.interactions.create({
+            model: "gemini-3.5-flash-lite",
+            system_instruction: systemInstruction,
+            input: promptInput,
+            store: false,
+            generation_config: {
+              max_output_tokens: 950
+            }
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Coach Aura request timed out")), 25000)
+          )
+        ]);
+        replyText = interaction?.output_text?.trim() || "";
+      } catch (geminiErr: any) {
+        console.warn("[Coach Chat Gemini Primary Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+      }
 
-      const replyText = interaction?.output_text?.trim() || "";
       if (!replyText) {
-        return res.status(502).json({
-          error: "Coach Aura returned an empty response. Please tap Retry."
+        const groqRes = await callGroqAiChat({
+          systemInstruction,
+          userMessage,
+          history: req.body?.history,
+          maxTokens: 950
         });
+        if (groqRes.ok && groqRes.reply) {
+          replyText = groqRes.reply;
+        } else {
+          return res.status(502).json({
+            error: groqRes.error || "Coach Aura returned an empty response. Please tap Retry."
+          });
+        }
       }
 
       persistUsageFireAndForget();
@@ -1097,10 +1190,12 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
       const msg = err instanceof Error ? err.message : String(err || "Coach request failed");
       console.warn("[Coach Chat Error]:", msg);
       if (res.headersSent) {
-        try {
-          res.write(`data: ${JSON.stringify({ error: "Could not reach the 24/7 AI Coach right now. Please tap Retry." })}\n\n`);
-          res.end();
-        } catch {}
+        if (!res.writableEnded) {
+          try {
+            res.write(`data: ${JSON.stringify({ error: "Could not reach the 24/7 AI Coach right now. Please tap Retry." })}\n\n`);
+            res.end();
+          } catch {}
+        }
         return;
       }
       return res.status(502).json({

@@ -74,6 +74,7 @@ import {
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
 import { registerNutritionRoutes, invalidateNutritionPremiumCache } from "./src/server/nutritionRoutes";
+import { callGroqAiChat } from "./src/server/groqService";
 import { registerFoodRoutes } from "./src/server/foodRoutes";
 import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
@@ -99,6 +100,16 @@ import {
   getWorkoutEntriesForFirebaseUid,
   createWorkoutEntryForFirebaseUid
 } from "./src/db/users.ts";
+import {
+  REST_DAY_MESSAGE,
+  REST_DAY_RECOVERY_SUGGESTIONS,
+  advanceUnlockByDays,
+  isChallengeDayAccessible,
+  isValidWorkoutDifficultyRating,
+  resolveChallengeScheduleLockStatus,
+  type ChallengeDayScheduleMeta,
+  type ChallengeLockRecord,
+} from "./src/utils/challengeScheduleLock";
 
 // Load environment variables
 dotenv.config();
@@ -2481,62 +2492,72 @@ app.post("/api/mail/subscribe", async (req: any, res: any) => {
 app.post("/api/gemini/coach", requirePremium, async (req, res) => {
   const { goal, currentWeight, targetWeight, query, history = [], userEmail, includeWarmup, coachContextSummary } = req.body;
 
-  try {
-    const ai = getGeminiClient();
-
-    if (!ai) {
-      return res.status(503).json({
-        success: false,
-        error: "AI Coach service is not configured on the server. Please configure GEMINI_API_KEY."
-      });
-    }
-
-    const warmupInstruction = includeWarmup ? `
+  const warmupInstruction = includeWarmup ? `
 ### WARM-UP GENERATOR IS ACTIVATED:
 You MUST prepend a dedicated "5-Minute Dynamic Warm-Up Sequence" before any recommended workout routine with 5 distinct 60-second movements.` : "";
 
-    const contextBlock =
-      typeof coachContextSummary === "string" && coachContextSummary.trim().length > 0
-        ? `\n\n[AUTHENTICATED USER CONTEXT]\n${coachContextSummary.trim().slice(0, 2200)}`
-        : "";
+  const contextBlock =
+    typeof coachContextSummary === "string" && coachContextSummary.trim().length > 0
+      ? `\n\n[AUTHENTICATED USER CONTEXT]\n${coachContextSummary.trim().slice(0, 2200)}`
+      : "";
 
-    const systemInstruction = `You are Coach Aura, the virtual premium personal trainer and expert diet coach at "AlexFitnessHub".
+  const systemInstruction = `You are Coach Aura, the virtual premium personal trainer and expert diet coach at "AlexFitnessHub".
 The user has a current weight of ${currentWeight || "unspecified"} kg and a target weight of ${targetWeight || "unspecified"} kg.
 Their primary goal is "${goal || "Fitness Maintenance"}".
 Never fabricate stats or progress not present in the context. Keep guidance practical, science-backed, and cleanly formatted in Markdown.${warmupInstruction}`;
 
-    const historyText = Array.isArray(history) && history.length > 0
-      ? `[RECENT CHAT]\n${history.slice(-8).map((h: any) => `${h.role === "user" ? "User" : "Coach"}: ${String(h.message || "").slice(0, 400)}`).join("\n")}\n\n`
-      : "";
+  const historyText = Array.isArray(history) && history.length > 0
+    ? `[RECENT CHAT]\n${history.slice(-8).map((h: any) => `${h.role === "user" ? "User" : "Coach"}: ${String(h.message || "").slice(0, 400)}`).join("\n")}\n\n`
+    : "";
 
-    const prompt = `${contextBlock ? `${contextBlock}\n\n` : ""}${historyText}[USER] ${query || `Generate a detailed progress and wellness start guide for my goal of ${goal || "General Fitness"}`}`;
+  const prompt = `${contextBlock ? `${contextBlock}\n\n` : ""}${historyText}[USER] ${query || `Generate a detailed progress and wellness start guide for my goal of ${goal || "General Fitness"}`}`;
 
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
-      system_instruction: systemInstruction,
-      input: prompt,
-      store: false,
-      generation_config: {
-        max_output_tokens: 700
-      }
+  let aiResponseText = "";
+
+  // 1. Try Gemini Primary
+  try {
+    const ai = getGeminiClient();
+    if (ai) {
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model: "gemini-3.5-flash-lite",
+          system_instruction: systemInstruction,
+          input: prompt,
+          store: false,
+          generation_config: {
+            max_output_tokens: 700
+          }
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("AI Coach request timed out")), 25000)
+        )
+      ]);
+      aiResponseText = interaction?.output_text?.trim() || "";
+    }
+  } catch (geminiErr: any) {
+    console.warn("[Coach Gemini Primary Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+  }
+
+  // 2. Automatic Fallback to Groq Secondary if Gemini failed or returned empty
+  if (!aiResponseText) {
+    const groqRes = await callGroqAiChat({
+      systemInstruction,
+      userMessage: query || `Generate a detailed progress and wellness start guide for my goal of ${goal || "General Fitness"}`,
+      history,
+      maxTokens: 700
     });
-
-    const aiResponseText = interaction.output_text?.trim() || "";
-    if (!aiResponseText) {
+    if (groqRes.ok && groqRes.reply) {
+      aiResponseText = groqRes.reply;
+    } else {
+      logDetailedError("ai_provider_error", new Error(groqRes.error || "Both Gemini and Groq AI failed"), { goal, currentWeight, targetWeight, query, userEmail });
       return res.status(502).json({
         success: false,
-        error: "AI Coach returned an empty response. Please tap Retry."
+        error: groqRes.error || "Could not reach AI Coach right now. Please try again shortly."
       });
     }
-    return res.json({ success: true, text: aiResponseText });
-
-  } catch (error: any) {
-    logDetailedError("ai_provider_error", error, { goal, currentWeight, targetWeight, query, userEmail });
-    return res.status(502).json({
-      success: false,
-      error: "Could not reach AI Coach right now. Please try again shortly."
-    });
   }
+
+  return res.json({ success: true, text: aiResponseText });
 });
 
 // 1.25. AI-POWERED IMAGE GENERATOR WITH ASPECT RATIOS
@@ -3325,7 +3346,7 @@ app.post("/api/gemini/generate-workout", requirePremium, async (req, res) => {
 - Target training frequency: ${daysPerWeek} active days per week.
 - Target Body Shape/Physique Style: ${bodyType}.
 - Primary Fitness Transition Focus: ${goal}.
-${selectedMuscleGroup ? `- Primary Targeted Muscle Group: "${selectedMuscleGroup}". Ensure on workout days, the exercises are heavily focused on high-quality movements of this muscle group (e.g. 5 to 6 core exercises).` : ""}
+${selectedMuscleGroup ? `- Primary Targeted Muscle Group: "${selectedMuscleGroup}". Ensure on workout days, the exercises are heavily focused on high-quality movements of this muscle group (7 to 10 exercises per training day, 0 on rest days).` : "- Select between 7 and 10 distinct exercises per training day (0 exercises on Rest/Recovery days) and avoid repeating the same exercises across consecutive days."}
 ${equipment ? `- Available Equipment constraint: "${equipment}". Only output exercises that utilize this equipment.` : ""}
 ${duration ? `- Workout duration goal per session: "${duration}".` : ""}
 ${customDailyPlan ? `- Custom Day-by-day Split/Routine Intent: "${customDailyPlan}"` : ""}
@@ -3361,54 +3382,59 @@ Make sure to populate all 7 days of the week, with exactly ${daysPerWeek} traini
 You generate highly specific, anatomically accurate, and personalized training blueprint schedules in raw JSON format.
 Ensure that the JSON is perfectly valid and matches the requested structure exactly.`;
 
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
-      system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
-      input: contents,
-      store: false,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: {
-          type: "object",
-          properties: {
-            cannotSatisfy: { type: "boolean" },
-            reason: { type: "string" },
-            name: { type: "string" },
-            description: { type: "string" },
-            restPeriods: { type: "string" },
-            estimatedCaloriesBurned: { type: "string" },
-            recoveryRecommendations: { type: "string" },
-            waterIntakeRecommendations: { type: "string" },
-            schedule: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  day: { type: "string" },
-                  focus: { type: "string" },
-                  exercises: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        name: { type: "string" },
-                        sets: { type: "number" },
-                        reps: { type: "number" },
-                        notes: { type: "string" }
-                      },
-                      required: ["name", "sets", "reps"]
+    const interaction = await Promise.race([
+      ai.interactions.create({
+        model: "gemini-3.5-flash-lite",
+        system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+        input: contents,
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              cannotSatisfy: { type: "boolean" },
+              reason: { type: "string" },
+              name: { type: "string" },
+              description: { type: "string" },
+              restPeriods: { type: "string" },
+              estimatedCaloriesBurned: { type: "string" },
+              recoveryRecommendations: { type: "string" },
+              waterIntakeRecommendations: { type: "string" },
+              schedule: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    day: { type: "string" },
+                    focus: { type: "string" },
+                    exercises: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          name: { type: "string" },
+                          sets: { type: "number" },
+                          reps: { type: "number" },
+                          notes: { type: "string" }
+                        },
+                        required: ["name", "sets", "reps"]
+                      }
                     }
-                  }
-                },
-                required: ["day", "focus", "exercises"]
+                  },
+                  required: ["day", "focus", "exercises"]
+                }
               }
-            }
-          },
-          required: ["name", "description", "schedule"]
+            },
+            required: ["name", "description", "schedule"]
+          }
         }
-      }
-    });
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("AI workout generation timed out")), 30000)
+      )
+    ]);
 
     const responseText = (interaction.output_text || "").trim();
     if (!responseText) {
@@ -3424,7 +3450,28 @@ Ensure that the JSON is perfectly valid and matches the requested structure exac
         error: generatedProgram.reason || "Available exercises cannot satisfy your constraints."
       });
     }
-    return res.json({ success: true, model: "gemini-helium", program: generatedProgram });
+    // Attach verified GIF references ONLY when matching a real exercise in our library (never invent URLs)
+    const overridesList = Object.values(getCachedOverridesMap()) as any[];
+    const byName = new Map<string, any>();
+    for (const ex of overridesList) {
+      const k = String(ex?.name || ex?.exerciseName || "").trim().toLowerCase();
+      if (k) byName.set(k, ex);
+    }
+    if (Array.isArray(generatedProgram?.schedule)) {
+      for (const dayItem of generatedProgram.schedule) {
+        if (!Array.isArray(dayItem?.exercises)) continue;
+        for (const ex of dayItem.exercises) {
+          const k = String(ex?.name || "").trim().toLowerCase();
+          const match = byName.get(k);
+          if (match) {
+            ex.exerciseId = String(match.id || match.exerciseId || "");
+            const realGif = String(match.gifUrl || match.gif || "").trim();
+            if (realGif.startsWith("https://")) ex.gifUrl = realGif;
+          }
+        }
+      }
+    }
+    return res.json({ success: true, model: "gemini-3.5-flash-lite", program: generatedProgram });
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { daysPerWeek, bodyType, goal, weight, age, gender, experienceLevel });
     return res.status(502).json({
@@ -4243,6 +4290,514 @@ app.post("/api/workout/reset-cooldown", requireAdmin, (req: any, res: any) => {
   return res.json({ success: true, message: `Cooldown reset for ${cooldownKey}` });
 });
 
+// =====================================================================
+// SERVER-ENFORCED CHALLENGE DAILY LOCKING, COUNTDOWN & REST DAY API
+// =====================================================================
+const CHALLENGE_LOCKS_FILE = path.join(process.cwd(), "src", "data", "challenge_locks.json");
+
+function sanitizeChallengeKey(raw: unknown, maxLen = 80): string {
+  return String(raw || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, maxLen);
+}
+
+function loadChallengeLocksDiskCache(): Record<string, ChallengeLockRecord> {
+  try {
+    if (fs.existsSync(CHALLENGE_LOCKS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CHALLENGE_LOCKS_FILE, "utf-8"));
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch {}
+  return {};
+}
+
+function saveChallengeLocksDiskCache(data: Record<string, ChallengeLockRecord>) {
+  try {
+    scheduleAsyncJsonWrite(CHALLENGE_LOCKS_FILE, data);
+  } catch {}
+}
+
+async function getAuthoritativeChallengeLock(
+  uid: string,
+  programId: string,
+  userToken?: string
+): Promise<ChallengeLockRecord | null> {
+  const lockId = `${sanitizeChallengeKey(uid, 120)}_${sanitizeChallengeKey(programId, 80)}`;
+  let cloudLock: ChallengeLockRecord | null = null;
+  try {
+    const snap = await getServerFirestoreDoc("challenge_locks", lockId, userToken);
+    if (snap?.exists) {
+      cloudLock = snap.data() as ChallengeLockRecord;
+    }
+  } catch {}
+
+  const diskMap = loadChallengeLocksDiskCache();
+  const diskLock = diskMap[lockId] || null;
+
+  if (cloudLock && diskLock) {
+    const cloudDay = Number(cloudLock.lastCompletedDay) || 0;
+    const diskDay = Number(diskLock.lastCompletedDay) || 0;
+    if (cloudDay !== diskDay) return cloudDay > diskDay ? cloudLock : diskLock;
+    return Date.parse(cloudLock.updatedAtIso || "") >= Date.parse(diskLock.updatedAtIso || "")
+      ? cloudLock
+      : diskLock;
+  }
+  return cloudLock || diskLock || null;
+}
+
+async function saveAuthoritativeChallengeLock(
+  uid: string,
+  programId: string,
+  record: ChallengeLockRecord
+): Promise<{ cloudSaved: boolean; error?: string }> {
+  const lockId = `${sanitizeChallengeKey(uid, 120)}_${sanitizeChallengeKey(programId, 80)}`;
+  const diskMap = loadChallengeLocksDiskCache();
+  diskMap[lockId] = record;
+  saveChallengeLocksDiskCache(diskMap);
+
+  try {
+    // Write strictly via server credentials (no user token override so users cannot forge locks)
+    const fsRes = await setServerFirestoreDoc("challenge_locks", lockId, record, true);
+    if (fsRes.success) {
+      return { cloudSaved: true };
+    }
+    return { cloudSaved: false, error: fsRes.error || "Firestore lock write returned non-OK." };
+  } catch (err: any) {
+    return { cloudSaved: false, error: err?.message || "Firestore lock write failed." };
+  }
+}
+
+async function loadUserChallengePlanDays(
+  uid: string,
+  programId: string,
+  userToken?: string
+): Promise<Array<{ dayNumber: number; title: string; focus: string; isRecoveryDay: boolean; recoveryNotes?: string; drills: any[] }>> {
+  const safeProg = sanitizeChallengeKey(programId, 80);
+  try {
+    const docs = await getServerFirestoreCollection(`users/${uid}/aiWorkoutPlans`, userToken);
+    const matching = (Array.isArray(docs) ? docs : [])
+      .filter((d: any) => d && sanitizeChallengeKey(d.programId, 80) === safeProg)
+      .sort((a: any, b: any) => (Number(a.weekNumber) || 1) - (Number(b.weekNumber) || 1));
+
+    const flattened: Array<{ dayNumber: number; title: string; focus: string; isRecoveryDay: boolean; recoveryNotes?: string; drills: any[] }> = [];
+    for (const wk of matching) {
+      const wkNum = Math.max(1, Number(wk.weekNumber) || 1);
+      const days = Array.isArray(wk.days) ? wk.days : [];
+      days.forEach((d: any, idx: number) => {
+        const dayNumber = Math.max(1, Math.round(Number(d?.dayNumber) || (wkNum - 1) * 7 + idx + 1));
+        const isRecoveryDay =
+          d?.isRecoveryDay === true || !Array.isArray(d?.drills) || d.drills.length === 0;
+        flattened.push({
+          dayNumber,
+          title: String(d?.title || (isRecoveryDay ? `Day ${dayNumber}: Rest Day` : `Day ${dayNumber} Training`)),
+          focus: String(d?.focus || (isRecoveryDay ? "Active Recovery" : "Full Body")),
+          isRecoveryDay,
+          ...(d?.recoveryNotes ? { recoveryNotes: String(d.recoveryNotes) } : {}),
+          drills: isRecoveryDay ? [] : (d?.drills || []),
+        });
+      });
+    }
+    return flattened.sort((a, b) => a.dayNumber - b.dayNumber);
+  } catch {
+    return [];
+  }
+}
+
+// GET /api/challenges/:programId/schedule-status
+// Server-authoritative lock & countdown status. Never exposes future day exercise details.
+app.get("/api/challenges/:programId/schedule-status", async (req: any, res: any) => {
+  const authed = await requireAuthenticatedUser(req, res);
+  if (!authed) return;
+
+  try {
+    const programId = sanitizeChallengeKey(req.params.programId, 80);
+    if (!programId) {
+      return res.status(400).json({ success: false, error: "Invalid programId." });
+    }
+    const timeZone = String(req.query.timeZone || "UTC").trim();
+    const [lock, planDays] = await Promise.all([
+      getAuthoritativeChallengeLock(authed.uid, programId, authed.token),
+      loadUserChallengePlanDays(authed.uid, programId, authed.token),
+    ]);
+
+    const scheduleMeta: ChallengeDayScheduleMeta[] = planDays.map((d) => ({
+      dayNumber: d.dayNumber,
+      title: d.title,
+      focus: d.focus,
+      isRecoveryDay: d.isRecoveryDay,
+      recoveryNotes: d.recoveryNotes,
+      drillCount: d.drills.length,
+    }));
+
+    const status = resolveChallengeScheduleLockStatus({
+      lock,
+      scheduleDays: scheduleMeta,
+      serverNowMs: Date.now(),
+      defaultTimeZone: timeZone || "UTC",
+    });
+
+    // Return metadata ONLY for days (ZERO exercises for future locked days)
+    const daySummaries = scheduleMeta.map((meta) => {
+      const accessible = isChallengeDayAccessible(meta.dayNumber, status);
+      const isCompleted = status.completedDays.includes(meta.dayNumber);
+      return {
+        dayNumber: meta.dayNumber,
+        title: meta.title,
+        focus: meta.focus,
+        isRecoveryDay: Boolean(meta.isRecoveryDay),
+        isCompleted,
+        isLocked: !accessible,
+        drillCount: accessible && !meta.isRecoveryDay ? (meta.drillCount || 0) : 0,
+      };
+    });
+
+    return res.json({
+      success: true,
+      programId,
+      ...status,
+      days: daySummaries,
+    });
+  } catch (err: any) {
+    console.warn("[Challenge Schedule Status Notice]:", err?.message || err);
+    return res.status(500).json({
+      success: false,
+      error: "Could not load authoritative challenge schedule status.",
+    });
+  }
+});
+
+// GET /api/challenges/:programId/day/:dayNumber
+// Server-enforced day gate: returns 403 Locked (with ZERO exercise data) before unlockAtIso.
+app.get("/api/challenges/:programId/day/:dayNumber", async (req: any, res: any) => {
+  const authed = await requireAuthenticatedUser(req, res);
+  if (!authed) return;
+
+  try {
+    const programId = sanitizeChallengeKey(req.params.programId, 80);
+    const dayNumber = Math.max(1, Math.round(Number(req.params.dayNumber) || 1));
+    const timeZone = String(req.query.timeZone || "UTC").trim();
+
+    const [lock, planDays] = await Promise.all([
+      getAuthoritativeChallengeLock(authed.uid, programId, authed.token),
+      loadUserChallengePlanDays(authed.uid, programId, authed.token),
+    ]);
+
+    const scheduleMeta: ChallengeDayScheduleMeta[] = planDays.map((d) => ({
+      dayNumber: d.dayNumber,
+      title: d.title,
+      focus: d.focus,
+      isRecoveryDay: d.isRecoveryDay,
+      recoveryNotes: d.recoveryNotes,
+      drillCount: d.drills.length,
+    }));
+
+    const status = resolveChallengeScheduleLockStatus({
+      lock,
+      scheduleDays: scheduleMeta,
+      serverNowMs: Date.now(),
+      defaultTimeZone: timeZone || "UTC",
+    });
+
+    if (!isChallengeDayAccessible(dayNumber, status)) {
+      return res.status(403).json({
+        success: false,
+        locked: true,
+        programId,
+        dayNumber,
+        serverNowIso: status.serverNowIso,
+        serverNowMs: status.serverNowMs,
+        unlockAtIso: status.unlockAtIso,
+        unlockAtMs: status.unlockAtMs,
+        remainingMs: status.remainingMs,
+        nextDayNumber: status.nextDayNumber,
+        nextDayIsRestDay: status.nextDayIsRestDay,
+        exercises: [],
+        drills: [],
+        message: "This workout is locked until your scheduled unlock time.",
+      });
+    }
+
+    const dayRecord = planDays.find((d) => d.dayNumber === dayNumber);
+    if (!dayRecord) {
+      return res.status(404).json({
+        success: false,
+        error: `Day ${dayNumber} was not found for this challenge.`,
+      });
+    }
+
+    if (dayRecord.isRecoveryDay) {
+      return res.json({
+        success: true,
+        locked: false,
+        isRestDay: true,
+        programId,
+        dayNumber,
+        title: dayRecord.title,
+        focus: dayRecord.focus,
+        restDay: {
+          title: "REST DAY",
+          message: REST_DAY_MESSAGE,
+          notes: dayRecord.recoveryNotes || "",
+          recoverySuggestions: REST_DAY_RECOVERY_SUGGESTIONS,
+          nextTrainingDayNumber: status.nextTrainingDayNumber,
+          nextTrainingUnlockAtIso: status.nextTrainingUnlockAtIso,
+          nextTrainingUnlockAtMs: status.nextTrainingUnlockAtMs,
+        },
+        exercises: [],
+        drills: [],
+      });
+    }
+
+    return res.json({
+      success: true,
+      locked: false,
+      isRestDay: false,
+      programId,
+      dayNumber,
+      title: dayRecord.title,
+      focus: dayRecord.focus,
+      drills: dayRecord.drills,
+      serverNowIso: status.serverNowIso,
+      serverNowMs: status.serverNowMs,
+    });
+  } catch (err: any) {
+    console.warn("[Challenge Day Gate Notice]:", err?.message || err);
+    return res.status(500).json({
+      success: false,
+      error: "Could not verify access for the requested workout day.",
+    });
+  }
+});
+
+// POST /api/challenges/complete-day
+// Atomic server-side completion, duplicate prevention, post-workout feedback save, and unlock calculation.
+app.post("/api/challenges/complete-day", async (req: any, res: any) => {
+  const authed = await requireAuthenticatedUser(req, res);
+  if (!authed) return;
+
+  try {
+    const body = req.body || {};
+    const programId = sanitizeChallengeKey(body.programId || body.challengeId, 80);
+    const programTitle = String(body.programTitle || body.programme || programId).trim().slice(0, 120);
+    const dayNumber = Math.max(1, Math.round(Number(body.dayNumber || body.completedDay) || 1));
+    const exercisesCompleted = Math.max(0, Math.round(Number(body.exercisesCompleted) || 0));
+    const durationSeconds = Math.max(0, Math.round(Number(body.durationSeconds) || 0));
+    const durationMinutes = Math.max(1, Math.round(durationSeconds / 60) || Math.round(Number(body.durationMinutes) || 30));
+    const timeZone = String(body.timeZone || "UTC").trim();
+    const timezoneOffset = Number(body.timezoneOffset) || 0;
+    const rawRating = body.difficultyRating;
+    const difficultyRating = isValidWorkoutDifficultyRating(rawRating) ? rawRating : null;
+    const workoutTitle = String(body.workoutTitle || `Day ${dayNumber} Workout`).trim().slice(0, 140);
+
+    if (!programId) {
+      return res.status(400).json({ success: false, error: "programId is required." });
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const [existingLock, planDays] = await Promise.all([
+      getAuthoritativeChallengeLock(authed.uid, programId, authed.token),
+      loadUserChallengePlanDays(authed.uid, programId, authed.token),
+    ]);
+
+    const scheduleMeta: ChallengeDayScheduleMeta[] = Array.isArray(body.scheduleDays) && body.scheduleDays.length > 0
+      ? body.scheduleDays.map((d: any) => ({
+          dayNumber: Math.max(1, Math.round(Number(d?.dayNumber) || 1)),
+          isRecoveryDay: Boolean(d?.isRecoveryDay),
+          title: String(d?.title || ""),
+          focus: String(d?.focus || ""),
+        }))
+      : planDays.map((d) => ({
+          dayNumber: d.dayNumber,
+          isRecoveryDay: d.isRecoveryDay,
+          title: d.title,
+          focus: d.focus,
+        }));
+
+    // Prevent duplicate completions for the same day
+    if (existingLock && Array.isArray(existingLock.completedDays) && existingLock.completedDays.includes(dayNumber)) {
+      const currentStatus = resolveChallengeScheduleLockStatus({
+        lock: existingLock,
+        scheduleDays: scheduleMeta,
+        serverNowMs: nowMs,
+        defaultTimeZone: timeZone,
+      });
+      return res.status(409).json({
+        success: false,
+        isDuplicate: true,
+        message: `Day ${dayNumber} is already completed.`,
+        ...currentStatus,
+      });
+    }
+
+    // Prevent skipping ahead to a future locked day before its unlock time
+    if (existingLock && existingLock.completedDays.length > 0) {
+      const preStatus = resolveChallengeScheduleLockStatus({
+        lock: existingLock,
+        scheduleDays: scheduleMeta,
+        serverNowMs: nowMs,
+        defaultTimeZone: timeZone,
+      });
+      if (!isChallengeDayAccessible(dayNumber, preStatus)) {
+        return res.status(403).json({
+          success: false,
+          locked: true,
+          message: `Day ${dayNumber} is locked until your scheduled unlock time.`,
+          ...preStatus,
+        });
+      }
+    }
+
+    // Compute authoritative next unlock timestamp on the server
+    const { nextUnlockAt, tzUsed } = computeServerNextLocalMidnightMs(nowMs, timeZone, timezoneOffset);
+    const nextDayNumber = dayNumber + 1;
+    const scheduleMap = new Map<number, ChallengeDayScheduleMeta>();
+    for (const meta of scheduleMeta) scheduleMap.set(meta.dayNumber, meta);
+    const nextDayMeta = scheduleMap.get(nextDayNumber);
+    const nextDayIsRestDay = Boolean(nextDayMeta?.isRecoveryDay);
+
+    let nextTrainingDayNumber = nextDayNumber;
+    let nextTrainingUnlockAtMs = nextUnlockAt;
+    if (nextDayIsRestDay) {
+      for (let offset = 1; offset <= 14; offset++) {
+        const cand = scheduleMap.get(nextDayNumber + offset);
+        if (cand && !cand.isRecoveryDay) {
+          nextTrainingDayNumber = cand.dayNumber;
+          nextTrainingUnlockAtMs = advanceUnlockByDays(nextUnlockAt, offset);
+          break;
+        }
+      }
+    }
+
+    const completedDays = Array.from(new Set([...(existingLock?.completedDays || []), dayNumber])).sort((a, b) => a - b);
+    const completedDatesByDay = {
+      ...(existingLock?.completedDatesByDay || {}),
+      [String(dayNumber)]: nowIso,
+    };
+
+    const updatedLock: ChallengeLockRecord = {
+      userId: authed.uid,
+      programId,
+      completedDays,
+      completedDatesByDay,
+      lastCompletedDay: Math.max(existingLock?.lastCompletedDay || 0, dayNumber),
+      lastCompletedAtIso: nowIso,
+      nextDayNumber,
+      nextDayIsRestDay,
+      nextUnlockAtIso: new Date(nextUnlockAt).toISOString(),
+      nextUnlockAtMs: nextUnlockAt,
+      nextTrainingDayNumber,
+      nextTrainingUnlockAtIso: new Date(nextTrainingUnlockAtMs).toISOString(),
+      nextTrainingUnlockAtMs,
+      timeZone: tzUsed,
+      ...(difficultyRating
+        ? {
+            lastFeedback: {
+              dayNumber,
+              rating: difficultyRating,
+              savedAtIso: nowIso,
+            },
+          }
+        : existingLock?.lastFeedback
+        ? { lastFeedback: existingLock.lastFeedback }
+        : {}),
+      updatedAtIso: nowIso,
+    };
+
+    const lockWrite = await saveAuthoritativeChallengeLock(authed.uid, programId, updatedLock);
+
+    // Save simple post-workout feedback against user, challenge, programme, and day
+    let feedbackSaved = false;
+    if (difficultyRating) {
+      const feedbackId = sanitizeChallengeKey(`fb_${dayNumber}_${nowMs}_${programId}`, 96);
+      const mappedWorkload =
+        difficultyRating === "Very Easy" || difficultyRating === "Easy"
+          ? "too_easy"
+          : difficultyRating === "Just Right"
+          ? "just_right"
+          : difficultyRating === "Challenging"
+          ? "hard"
+          : "too_hard";
+
+      const fbRes = await setServerFirestoreDoc(
+        `users/${authed.uid}/workoutFeedback`,
+        feedbackId,
+        {
+          feedbackId,
+          userId: authed.uid,
+          userEmail: authed.email || "",
+          programId,
+          programme: programTitle,
+          workoutTitle,
+          dayNumber,
+          difficultyRating,
+          soreness: "none",
+          jointPain: "none",
+          joints: [],
+          pump: "good",
+          workload: mappedWorkload,
+          note: "",
+          needsCoachReview: false,
+          setsLogged: 0,
+          totalVolumeKg: 0,
+          prsHit: 0,
+          exercisesCompleted,
+          durationMinutes,
+          durationSeconds,
+          createdAt: nowIso,
+        },
+        false,
+        authed.token
+      ).catch(() => ({ success: false }));
+      feedbackSaved = Boolean(fbRes?.success);
+    }
+
+    // Also keep legacy workout_cooldowns.json aligned for backward compatibility
+    const userKey = (authed.email || authed.uid).toLowerCase().trim();
+    const allCooldowns = loadServerCooldowns();
+    allCooldowns[`${userKey}_${programId}`] = {
+      userKey,
+      userEmail: userKey,
+      programId,
+      completedDay: dayNumber,
+      nextDay: nextDayNumber,
+      completedAt: nowMs,
+      nextUnlockAt,
+      timeZone: tzUsed,
+      waitDurationHours: programId === "immortal_90" ? 7 : 5,
+      durationMinutes,
+      caloriesBurned: 0,
+      distanceKm: 0,
+    };
+    saveServerCooldowns(allCooldowns);
+
+    const status = resolveChallengeScheduleLockStatus({
+      lock: updatedLock,
+      scheduleDays: scheduleMeta,
+      serverNowMs: nowMs,
+      defaultTimeZone: tzUsed,
+    });
+
+    return res.json({
+      success: true,
+      programId,
+      dayNumber,
+      feedbackSaved,
+      cloudLockSaved: lockWrite.cloudSaved,
+      ...status,
+    });
+  } catch (err: any) {
+    console.warn("[Challenge Complete Day Notice]:", err?.message || err);
+    return res.status(500).json({
+      success: false,
+      error: err?.message || "Failed to save workout completion.",
+    });
+  }
+});
+
 // Periodic background check to dispatch due 5 AM reminders
 setInterval(async () => {
   try {
@@ -4802,12 +5357,13 @@ async function uploadFileToFirebaseStorageServer(
   mimeType: string,
   filename: string,
   userToken?: string,
-  explicitSha256?: string
-): Promise<string | null> {
+  explicitSha256?: string,
+  targetFolder?: string
+): Promise<{ url: string | null; status?: number; error?: string }> {
   const sha256 = explicitSha256 || crypto.createHash("sha256").update(buffer).digest("hex");
   const existingUrl = getMediaHashIndex()[sha256];
-  if (existingUrl) {
-    return existingUrl;
+  if (existingUrl && /^https:\/\//i.test(existingUrl)) {
+    return { url: existingUrl };
   }
 
   const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
@@ -4816,7 +5372,9 @@ async function uploadFileToFirebaseStorageServer(
 
   const ext = filename.includes(".") ? filename.split(".").pop()!.replace(/[^a-zA-Z0-9]/g, "") : "bin";
   const deterministicFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
-  const encodedName = encodeURIComponent(`uploads/${deterministicFilename}`);
+  const cleanFolder = String(targetFolder || "uploads").replace(/[^a-zA-Z0-9_/-]/g, "").replace(/^\/+|\/+$/g, "") || "uploads";
+  const storageObjectPath = `${cleanFolder}/${deterministicFilename}`;
+  const encodedName = encodeURIComponent(storageObjectPath);
   const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?name=${encodedName}&uploadType=media`;
 
   const tryRestUpload = async (authToken: string) => {
@@ -4837,7 +5395,7 @@ async function uploadFileToFirebaseStorageServer(
     let uploadRes = await tryRestUpload(token);
 
     // If metadata service-account token is rejected (401/403) and caller supplied a user Firebase ID token,
-    // mark metadata denied and retry once with the user's token (passes storage.rules /uploads/*).
+    // mark metadata denied and retry once with the user's token (passes storage.rules /programs/* or /uploads/{uid}/*).
     if (!uploadRes.ok && saToken && (uploadRes.status === 401 || uploadRes.status === 403)) {
       markMetadataRestPermissionDenied(uploadRes.status);
       if (userToken && userToken !== saToken) {
@@ -4847,20 +5405,24 @@ async function uploadFileToFirebaseStorageServer(
 
     if (uploadRes.ok) {
       const data: any = await uploadRes.json();
-      const rawTokens = String(data.downloadTokens || data.token || "permanent");
-      const downloadToken = rawTokens.split(",")[0].trim() || "permanent";
-      const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media&token=${downloadToken}`;
+      const rawTokens = String(data.downloadTokens || data.token || "").trim();
+      const downloadToken = rawTokens ? rawTokens.split(",")[0].trim() : "";
+      const publicUrl = downloadToken
+        ? `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media&token=${downloadToken}`
+        : `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media`;
       setMediaHashMapping(sha256, publicUrl);
-      console.log(`[Server Cloud Storage OK] Uploaded deduplicated URL: ${publicUrl}`);
-      return publicUrl;
+      console.log(`[Server Cloud Storage OK] Uploaded persistent URL: ${publicUrl}`);
+      return { url: publicUrl };
     } else {
       const errText = await uploadRes.text().catch(() => "");
-      console.warn(`[Server Cloud Storage REST Notice] Status ${uploadRes.status}: ${extractConciseApiError(errText, uploadRes.status)}`);
+      const concise = extractConciseApiError(errText, uploadRes.status);
+      console.warn(`[Server Cloud Storage REST Notice] Status ${uploadRes.status} (${storageObjectPath}): ${concise}`);
+      return { url: null, status: uploadRes.status, error: concise };
     }
   } catch (err: any) {
     console.warn("[Server Cloud Storage Upload Notice]:", err?.message || err);
+    return { url: null, error: err?.message || "Storage network request failed." };
   }
-  return null;
 }
 
 const ALLOWED_MEDIA_MIME_TYPES = new Set([
@@ -4922,10 +5484,10 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     const sha256 = (typeof bodySha256 === "string" && /^[a-f0-9]{64}$/i.test(bodySha256.trim()) && bodySha256.trim().toLowerCase()) ||
       crypto.createHash("sha256").update(buffer).digest("hex");
 
-    // Reuse existing deduplicated URL if this exact GIF/file bytes were already uploaded
+    // Reuse existing deduplicated permanent HTTPS URL if this exact file was already uploaded to Firebase Storage
     const duplicateHit = getMediaHashIndex()[sha256];
-    if (duplicateHit) {
-      return res.json({ success: true, url: duplicateHit, deduplicated: true, sha256 });
+    if (duplicateHit && /^https:\/\//i.test(duplicateHit)) {
+      return res.json({ success: true, url: duplicateHit, deduplicated: true, sha256, storage: "firebase" });
     }
 
     let ext = "png";
@@ -4939,48 +5501,72 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     else if (detectedMime.includes("heic")) ext = "heic";
     else if (detectedMime.includes("heif")) ext = "heif";
 
-    const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
-    const cloudUrl = await uploadFileToFirebaseStorageServer(buffer, detectedMime, fullFilename, reqToken, sha256);
-
     const safeExerciseId = typeof exerciseId === "string" ? exerciseId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120) : "";
     let isUploaderAdmin = Boolean(decodedUser.email && isServerAdminEmail(decodedUser.email));
-    if (!isUploaderAdmin && safeExerciseId) {
+    if (!isUploaderAdmin) {
       const userSnap = await getServerFirestoreDoc("users", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any));
       isUploaderAdmin = userSnap.exists && userSnap.data()?.role === "admin";
     }
 
-    if (cloudUrl) {
+    const requestedFolder = String(req.body.folder || "").trim().toLowerCase();
+    const requirePersistent = req.body.requirePersistent === true || requestedFolder === "programs" || requestedFolder === "challenge-media";
+    const resolvedFolder =
+      (requestedFolder === "programs" || requestedFolder === "challenge-media") && isUploaderAdmin
+        ? requestedFolder
+        : isUploaderAdmin
+        ? "uploads"
+        : `uploads/${decodedUser.uid}`;
+
+    const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
+    const cloudUpload = await uploadFileToFirebaseStorageServer(
+      buffer,
+      detectedMime,
+      fullFilename,
+      reqToken,
+      sha256,
+      resolvedFolder
+    );
+
+    if (cloudUpload.url) {
       let firestoreSaved = false;
       if (safeExerciseId && isUploaderAdmin) {
         const fsRes = await setServerFirestoreDoc("exercise_media", safeExerciseId, {
           exerciseId: safeExerciseId,
-          customMediaUrl: cloudUrl,
-          gifUrl: cloudUrl,
-          imageUrl: cloudUrl,
+          customMediaUrl: cloudUpload.url,
+          gifUrl: cloudUpload.url,
+          imageUrl: cloudUpload.url,
           sha256,
           customMediaType: detectedMime.includes("video") ? "video" : "image",
           updatedAt: new Date().toISOString()
         }, true, reqToken);
         firestoreSaved = fsRes.success === true;
       }
-      return res.json({ success: true, url: cloudUrl, storage: "firebase", firestoreSaved, sha256 });
+      return res.json({ success: true, url: cloudUpload.url, storage: "firebase", firestoreSaved, sha256 });
     }
 
-    // Write once to ASSETS_DIR (no redundant duplicate copy in public/assets)
+    // Refuse ephemeral local fallback for permanent challenge/program banners so dead /assets/sha256_* URLs are never saved to Firestore
+    if (requirePersistent) {
+      return res.status(502).json({
+        success: false,
+        storage: "firebase_failed",
+        error: `Firebase Storage upload failed (${cloudUpload.error || "permission or network error"}). Your image was NOT saved as a temporary local file.`,
+      });
+    }
+
+    // Non-program fallback: write to local cache only when caller did not require persistent Storage
     const localFilePath = path.join(ASSETS_DIR, fullFilename);
     if (!fs.existsSync(localFilePath)) {
       fs.writeFileSync(localFilePath, buffer);
     }
 
     const staticLocalUrl = `/assets/${fullFilename}`;
-    setMediaHashMapping(sha256, staticLocalUrl);
     return res.json({
       success: true,
       url: staticLocalUrl,
       storage: "local_fallback",
       firestoreSaved: false,
       sha256,
-      warning: "Cloud Storage upload could not be confirmed; asset saved on deduplicated server cache."
+      warning: "Cloud Storage upload could not be confirmed; asset saved temporarily on server cache."
     });
   } catch (err: any) {
     console.error("Error in /api/media/upload:", err);
@@ -5078,15 +5664,15 @@ app.post("/api/exercises/save-custom-media", requireAdmin, async (req: any, res:
           else if (mimeType.includes("webp")) ext = "webp";
 
           const filename = `exercise_custom_${exerciseId}_${Date.now()}.${ext}`;
-          const cloudUploadedUrl = await uploadFileToFirebaseStorageServer(buffer, mimeType, filename, req.authToken);
+          const cloudUploadResult = await uploadFileToFirebaseStorageServer(buffer, mimeType, filename, req.authToken, undefined, "challenge-media");
 
-          if (cloudUploadedUrl) {
-            customMediaUrl = cloudUploadedUrl;
+          if (cloudUploadResult?.url) {
+            customMediaUrl = cloudUploadResult.url;
           } else {
             return res.status(502).json({
               success: false,
               firestoreOk: false,
-              error: "Cloud Storage upload failed. Please retry upload or provide an HTTPS media URL instead of raw base64."
+              error: cloudUploadResult?.error || "Cloud Storage upload failed. Please retry upload or provide an HTTPS media URL instead of raw base64."
             });
           }
         }
@@ -11549,6 +12135,15 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
     });
 
     if (pool.eligible.length < 3) {
+      console.warn("[AI Challenge Pool Too Small]", {
+        programId,
+        userLocation,
+        userEquipment,
+        level,
+        userGender,
+        eligible: pool.eligible.length,
+        rejectedSummary: pool.rejectedSummary,
+      });
       return res.status(400).json({
         success: false,
         error: "Not enough verified exercises with valid GIF demonstrations matched your equipment, location, level, and safety filters. Please broaden your equipment or contact your coach.",
@@ -11630,20 +12225,25 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
     let retryHint = "";
     let cannotSatisfyReason: string | null = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const interaction = await ai.interactions.create({
-        model: "gemini-helium",
-        store: false,
-        system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
-        input: JSON.stringify({
-          ...promptPayload,
-          instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training days with isRecoveryDay: true and drills: []. Select 4 to 6 exercises per training day using ONLY exact exerciseId strings from verified_exercises. If the list cannot satisfy the request, set cannotSatisfy: true and explain in reason.${retryHint ? ` PREVIOUS ATTEMPT REJECTED: ${retryHint}` : ""}`,
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model: "gemini-3.5-flash-lite",
+          store: false,
+          system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+          input: JSON.stringify({
+            ...promptPayload,
+            instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training/rest days with isRecoveryDay: true and drills: [] (NEVER add exercises on rest days). Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises, matching the user's level, goal, equipment, and challenge focus. Avoid unnecessary repetition of the same exercises across consecutive training days. Balance total volume and rest periods for the target session duration. If the list cannot satisfy the request, set cannotSatisfy: true and explain in reason.${retryHint ? ` PREVIOUS ATTEMPT REJECTED: ${retryHint}` : ""}`,
+          }),
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: weekSchema,
+          },
         }),
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: weekSchema,
-        },
-      });
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("AI weekly plan generation timed out")), 30000)
+        )
+      ]);
 
       const rawText = interaction.output_text?.trim() || "";
       if (!rawText) {
@@ -11686,7 +12286,9 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
         programTitle: challengeTitle,
         level,
         eligibleMap: pool.eligibleMap,
-        maxDrillsPerDay: 8,
+        minDrillsPerDay: 7,
+        maxDrillsPerDay: 10,
+        topUpShortDaysFromPool: true,
       });
       if (check.ok && check.droppedUnverifiedCount === 0) {
         validated = check;
@@ -11704,6 +12306,47 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
       });
     }
 
+    if (!validated && !cannotSatisfyReason) {
+      console.warn("[AI Challenge Gemini Primary Exhausted, falling back to Groq AI secondary provider...]");
+      try {
+        const groqPrompt = JSON.stringify({
+          ...promptPayload,
+          instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially as valid JSON matching the requested schema. Mark non-training/rest days with isRecoveryDay: true and drills: [] (NEVER add exercises on rest days). Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises, avoiding unnecessary repetition across consecutive training days.`
+        });
+        const groqRes = await callGroqAiChat({
+          systemInstruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+          userMessage: groqPrompt,
+          maxTokens: 2500
+        });
+        if (groqRes.ok && groqRes.reply) {
+          let groqText = groqRes.reply;
+          if (groqText.includes("```json")) {
+            const parts = groqText.split("```json");
+            if (parts[1]) groqText = parts[1].split("```")[0];
+          } else if (groqText.includes("```")) {
+            const parts = groqText.split("```");
+            if (parts[1]) groqText = parts[1].split("```")[0];
+          }
+          const parsedGroq = JSON.parse(groqText.trim());
+          const checkGroq = validateAndNormalizeWeekPlanResponse(parsedGroq, {
+            weekNumber,
+            totalDays,
+            programTitle: challengeTitle,
+            level,
+            eligibleMap: pool.eligibleMap,
+            minDrillsPerDay: 7,
+            maxDrillsPerDay: 10,
+            topUpShortDaysFromPool: true,
+          });
+          if (checkGroq.ok) {
+            validated = checkGroq;
+          }
+        }
+      } catch (groqFallbackErr: any) {
+        console.warn("[AI Challenge Groq Fallback Error]:", groqFallbackErr?.message || groqFallbackErr);
+      }
+    }
+
     if (!validated) {
       return res.status(422).json({
         success: false,
@@ -11717,7 +12360,7 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
 
     return res.json({
       success: true,
-      model: "gemini-helium",
+      model: "gemini-3.5-flash-lite",
       plan: {
         planId,
         userId: authed.uid,
@@ -12034,28 +12677,34 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
     let cannotSatisfyMsg: string | null = null;
 
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const interaction = await ai.interactions.create({
-        model: "gemini-helium",
-        store: false,
-        system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
-        input: JSON.stringify({
-          programTitle,
-          level,
-          location,
-          equipment: equipmentList.length > 0 ? equipmentList : ["no equipment (bodyweight only)"],
-          audience: String(body.audience || "Everyone"),
-          reportedInjuriesAvoided: injuries,
-          goal,
-          daysCount,
-          verified_exercises: promptCatalog,
-          ...(retryNote ? { retryInstruction: retryNote } : {}),
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model: "gemini-3.5-flash-lite",
+          store: false,
+          system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+          input: JSON.stringify({
+            programTitle,
+            level,
+            location,
+            equipment: equipmentList.length > 0 ? equipmentList : ["no equipment (bodyweight only)"],
+            audience: String(body.audience || "Everyone"),
+            reportedInjuriesAvoided: injuries,
+            goal,
+            daysCount,
+            instructions: "Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises. Avoid repeating the same exercises across consecutive days. Leave rest days empty.",
+            verified_exercises: promptCatalog,
+            ...(retryNote ? { retryInstruction: retryNote } : {}),
+          }),
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: planSchema,
+          }
         }),
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: planSchema,
-        }
-      });
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("AI workout plan generation timed out")), 30000)
+        )
+      ]);
 
       const rawText = interaction.output_text?.trim() || "";
       if (!rawText) {
@@ -12399,7 +13048,10 @@ registerPrintablePdfRoutes(app, {
   requireAdmin,
   paystackSecretKey: PAYSTACK_SECRET_KEY,
   appUrl: APP_URL,
-  uploadFileToFirebaseStorageServer,
+  uploadFileToFirebaseStorageServer: async (buffer, mime, name) => {
+    const result = await uploadFileToFirebaseStorageServer(buffer, mime, name, undefined, undefined, "programs");
+    return result?.url || null;
+  },
   db
 });
 

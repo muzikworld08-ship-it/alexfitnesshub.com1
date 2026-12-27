@@ -493,8 +493,9 @@ service cloud.firestore {
           && request.resource.data.pump in ['low', 'good', 'great', 'strong']
           && request.resource.data.workload in ['too_easy', 'just_right', 'hard', 'too_hard']
           && request.resource.data.needsCoachReview is bool
+          && (!('difficultyRating' in request.resource.data) || request.resource.data.difficultyRating in ['Very Easy', 'Easy', 'Just Right', 'Challenging', 'Very Difficult'])
           && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
-          && request.resource.data.keys().size() <= 20;
+          && request.resource.data.keys().size() <= 24;
         allow update, delete: if isAdmin() && isValidId(feedbackId);
       }
 
@@ -1407,6 +1408,12 @@ service cloud.firestore {
       allow update, delete: if isAdmin() && isValidId(reportId);
     }
 
+
+    // Server-authoritative challenge daily locks (users may read only their own; only admin/server may write)
+    match /challenge_locks/{lockId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
 
   }
 }

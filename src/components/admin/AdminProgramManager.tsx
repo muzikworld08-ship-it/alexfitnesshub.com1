@@ -253,6 +253,8 @@ async function uploadProgramImageViaServer(
       fileData: dataUrl,
       filename,
       mimeType: contentType,
+      folder: "programs",
+      requirePersistent: true,
     }),
   });
   const data = await res.json().catch(() => ({}));
@@ -260,16 +262,18 @@ async function uploadProgramImageViaServer(
     res.ok &&
     data?.success &&
     typeof data?.url === "string" &&
-    (data.url.startsWith("https://") ||
-      data.url.startsWith("http://") ||
-      data.url.startsWith("/assets/"))
+    (data.url.startsWith("https://") || data.url.startsWith("http://")) &&
+    data.storage !== "local_fallback"
   ) {
     return {
       url: data.url,
       warning: typeof data.warning === "string" ? data.warning : undefined,
     };
   }
-  throw new Error(data?.error || `Server upload returned HTTP ${res.status}`);
+  throw new Error(
+    data?.error ||
+      `Upload to permanent Firebase Storage failed (HTTP ${res.status}). Check Storage rules and try again.`
+  );
 }
 
 async function uploadProgramImageResilient(params: {

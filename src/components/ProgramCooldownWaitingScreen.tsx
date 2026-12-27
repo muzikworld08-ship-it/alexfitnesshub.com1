@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Clock, CheckCircle2, ShieldCheck, Utensils, ArrowRight } from "lucide-react";
+import { Lock, Clock, Utensils, ArrowRight, Flame } from "lucide-react";
 import { clearProgramWaitState, getServerNowMs, syncCooldownWithBackend } from "../utils/programWaitManager";
-import { getUserTimeZone, msUntilNextMidnight } from "../utils/timezone";
+import { getUserTimeZone } from "../utils/timezone";
 import { useApp } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
+import { formatCountdownHMS } from "../utils/challengeScheduleLock";
+import Logo from "./Logo";
 
 interface ProgramCooldownWaitingScreenProps {
   programId: string;
@@ -12,43 +14,31 @@ interface ProgramCooldownWaitingScreenProps {
   completedDay: number;
   nextDay?: number;
   nextUnlockAt: number;
-  onReviewTodayWorkout?: () => void;
+  serverNowOffsetMs?: number;
   onUnlocked?: () => void;
   onOpenNutrition?: () => void;
-}
-
-function formatClockHMS(ms: number): string {
-  if (ms <= 0) return "00:00:00";
-  const totalSeconds = Math.ceil(ms / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  onReviewTodayWorkout?: () => void;
 }
 
 export default function ProgramCooldownWaitingScreen({
   programId,
   programName,
   completedDay,
+  nextDay,
   nextUnlockAt,
+  serverNowOffsetMs,
   onUnlocked,
-  onOpenNutrition
+  onOpenNutrition,
 }: ProgramCooldownWaitingScreenProps) {
   const { user, setView } = useApp();
   const activeTimeZone = getUserTimeZone(user?.timeZone);
 
-  const computeRemaining = () => {
-    const nowMs = getServerNowMs();
-    const targetDiff = Math.max(0, nextUnlockAt - nowMs);
-    const midnightDiff = msUntilNextMidnight(nowMs, activeTimeZone);
-    return Math.min(targetDiff, midnightDiff > 0 ? midnightDiff : targetDiff);
+  const getAuthoritativeNow = () => {
+    if (typeof serverNowOffsetMs === "number" && Number.isFinite(serverNowOffsetMs)) {
+      return Date.now() + serverNowOffsetMs;
+    }
+    return getServerNowMs();
   };
-
-  const [remainingMs, setRemainingMs] = useState<number>(computeRemaining);
-  const [unlocked, setUnlocked] = useState<boolean>(() => computeRemaining() <= 0);
-  const onUnlockedRef = React.useRef(onUnlocked);
-  onUnlockedRef.current = onUnlocked;
 
   const [effectiveUnlockAt, setEffectiveUnlockAt] = useState<number>(nextUnlockAt);
 
@@ -56,13 +46,20 @@ export default function ProgramCooldownWaitingScreen({
     setEffectiveUnlockAt(nextUnlockAt);
   }, [nextUnlockAt]);
 
+  const computeRemaining = (targetMs: number) => Math.max(0, targetMs - getAuthoritativeNow());
+
+  const [remainingMs, setRemainingMs] = useState<number>(() => computeRemaining(nextUnlockAt));
+  const [unlocked, setUnlocked] = useState<boolean>(() => computeRemaining(nextUnlockAt) <= 0);
+  const onUnlockedRef = React.useRef(onUnlocked);
+  onUnlockedRef.current = onUnlocked;
+
   useEffect(() => {
     let active = true;
     syncCooldownWithBackend(programId, user?.email, activeTimeZone)
       .then((synced) => {
         if (!active) return;
         if (synced.isWaiting && synced.nextUnlockAt > 0) {
-          setEffectiveUnlockAt(synced.nextUnlockAt);
+          setEffectiveUnlockAt((prev) => Math.max(prev, synced.nextUnlockAt));
         }
       })
       .catch(() => {});
@@ -76,10 +73,7 @@ export default function ProgramCooldownWaitingScreen({
     setUnlocked(false);
 
     const checkUnlock = () => {
-      const nowMs = getServerNowMs();
-      const targetDiff = Math.max(0, effectiveUnlockAt - nowMs);
-      const midnightDiff = msUntilNextMidnight(nowMs, activeTimeZone);
-      const diff = Math.min(targetDiff, midnightDiff > 0 ? midnightDiff : targetDiff);
+      const diff = computeRemaining(effectiveUnlockAt);
       setRemainingMs(diff);
       if (diff <= 0) {
         if (!unlockedFired) {
@@ -101,11 +95,6 @@ export default function ProgramCooldownWaitingScreen({
       }
     }, 1000);
 
-    const initialRemaining = computeRemaining();
-    const midnightTimer = window.setTimeout(() => {
-      checkUnlock();
-    }, Math.max(0, initialRemaining) + 50);
-
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
         checkUnlock();
@@ -116,51 +105,80 @@ export default function ProgramCooldownWaitingScreen({
 
     return () => {
       window.clearInterval(interval);
-      window.clearTimeout(midnightTimer);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       window.removeEventListener("focus", handleVisibilityOrFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programId, effectiveUnlockAt, activeTimeZone]);
+  }, [programId, effectiveUnlockAt, activeTimeZone, serverNowOffsetMs]);
 
   if (unlocked || remainingMs <= 0) {
     return null;
   }
 
+  const resolvedNextDay = nextDay && nextDay > 0 ? nextDay : completedDay + 1;
+  const unlockDateLabel = new Date(effectiveUnlockAt).toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
   return (
     <div
       id="program-cooldown-waiting-screen"
-      className="w-full max-w-lg mx-auto my-4 px-4"
+      data-testid="next-workout-countdown-screen"
+      className="w-full max-w-lg mx-auto my-4 px-2 sm:px-4"
     >
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-6 text-center text-[var(--fg)] space-y-5 shadow-xs"
+        className="bg-[#09090B] border border-white/12 rounded-3xl p-6 text-center text-white space-y-5 shadow-2xl"
       >
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--success)]/15 border border-[var(--success)]/35 text-[var(--success)] flex items-center justify-center">
-          <CheckCircle2 className="w-6 h-6" />
+        <div className="flex flex-col items-center gap-2">
+          <div className="h-1 w-14 rounded-full bg-[#E10600]" />
+          <div className="flex items-center gap-2">
+            <Logo size="sm" variant="gold" showFullEmblemOnly />
+            <span className="text-[11px] font-black uppercase tracking-[0.22em] text-neutral-200">
+              ALEXFITNESSHUB
+            </span>
+          </div>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E10600]/15 border border-[#E10600]/45 text-[#E10600] text-[10px] font-black uppercase tracking-widest">
+          <Lock className="w-3 h-3" />
+          <span>Locked · Unlocks Automatically</span>
         </div>
 
         <div className="space-y-1">
-          <h2 className="text-xl font-bold tracking-tight text-[var(--fg)]">
-            Workout Complete
+          <p className="text-xs font-black uppercase tracking-[0.2em] text-[#E10600]">
+            NEXT WORKOUT
+          </p>
+          <h2 className="text-2xl font-black tracking-tight text-white">
+            Day {resolvedNextDay}
           </h2>
-          <p className="text-xs text-[var(--fg-muted)]">
-            {programName} · Day {completedDay} saved
+          <p className="text-xs text-neutral-400">
+            {programName} · Day {completedDay} completed
           </p>
         </div>
 
-        <div className="bg-[var(--surface-2)] border border-[var(--line)] rounded-2xl p-5 space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--warning)]">
-            <Clock className="w-3.5 h-3.5" />
-            <span>Next workout unlocks in</span>
+        <div className="bg-white/5 border border-white/12 rounded-2xl p-5 space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-300">
+            <Clock className="w-3.5 h-3.5 text-[#E10600]" />
+            <span>Unlocks in</span>
           </div>
-          <div className="text-4xl font-black font-mono tabular-nums tracking-tight text-[var(--fg)]">
-            {formatClockHMS(remainingMs)}
+          <div className="text-4xl sm:text-5xl font-black font-mono tabular-nums tracking-tight text-white">
+            {formatCountdownHMS(remainingMs)}
           </div>
-          <p className="text-[11px] text-[var(--fg-muted)] flex items-center justify-center gap-1.5 pt-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--success)]" />
-            <span>Unlocks at 00:00 local time ({activeTimeZone})</span>
+          <p className="text-[11px] text-neutral-400 pt-1">
+            Scheduled unlock: {unlockDateLabel} ({activeTimeZone})
+          </p>
+        </div>
+
+        <div className="flex items-start gap-2.5 text-left rounded-2xl bg-white/5 border border-white/10 p-3.5">
+          <Flame className="w-4 h-4 text-[#E10600] shrink-0 mt-0.5" />
+          <p className="text-xs text-neutral-300 leading-relaxed">
+            Consistency builds unstoppable results. Hydrate, eat well, get deep sleep, and come back ready to crush Day {resolvedNextDay}.
           </p>
         </div>
 
@@ -174,7 +192,7 @@ export default function ProgramCooldownWaitingScreen({
               setView("nutrition");
             }
           }}
-          className="w-full min-h-[50px] px-5 py-3 rounded-2xl bg-[var(--primary)] hover:opacity-90 active:scale-[0.99] text-white text-xs sm:text-[13px] font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer transition touch-manipulation"
+          className="w-full min-h-[50px] px-5 py-3 rounded-2xl bg-[#E10600] hover:bg-[#c50500] active:scale-[0.99] text-white text-xs sm:text-[13px] font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer transition touch-manipulation"
         >
           <Utensils className="w-4 h-4 shrink-0" />
           <span>Go to Nutrition</span>

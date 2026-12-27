@@ -1,15 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Moon,
+  Clock,
+  Calendar,
+  Footprints,
+  StretchHorizontal,
   Sparkles,
   CheckCircle2,
-  Droplets,
-  BedDouble,
-  Utensils,
-  Heart,
-  Calendar
 } from "lucide-react";
-import { recordDailyWorkoutCompletion } from "../utils/programWaitManager";
+import {
+  REST_DAY_MESSAGE,
+  REST_DAY_RECOVERY_SUGGESTIONS,
+  formatCountdownHMS,
+} from "../utils/challengeScheduleLock";
+import { getServerNowMs } from "../utils/programWaitManager";
+import Logo from "./Logo";
 
 interface RestDayCardProps {
   programId: string;
@@ -25,195 +30,160 @@ interface RestDayCardProps {
   restNotes?: string;
   nextTrainingWeekdayLabel?: string | null;
   nextTrainingDateKey?: string | null;
+  nextTrainingDayNumber?: number | null;
+  nextTrainingUnlockAtMs?: number | null;
+  serverNowOffsetMs?: number;
 }
 
+const RECOVERY_ICONS = [Footprints, StretchHorizontal, Sparkles];
+
 export default function RestDayCard({
-  programId,
   programName,
   dayNumber,
   totalDays = 90,
   isCompleted = false,
-  onComplete,
   notes,
   weekdayLabel,
   dateKey,
   restNotes,
   nextTrainingWeekdayLabel,
-  nextTrainingDateKey
+  nextTrainingDateKey,
+  nextTrainingDayNumber,
+  nextTrainingUnlockAtMs,
+  serverNowOffsetMs,
 }: RestDayCardProps) {
-  const [completed, setCompleted] = useState(isCompleted);
+  const getAuthNow = () =>
+    typeof serverNowOffsetMs === "number" && Number.isFinite(serverNowOffsetMs)
+      ? Date.now() + serverNowOffsetMs
+      : getServerNowMs();
+
+  const [remainingMs, setRemainingMs] = useState<number>(() =>
+    nextTrainingUnlockAtMs ? Math.max(0, nextTrainingUnlockAtMs - getAuthNow()) : 0
+  );
 
   useEffect(() => {
-    setCompleted(isCompleted);
-  }, [isCompleted, dayNumber, programId]);
-
-  const handleMarkComplete = () => {
-    setCompleted(true);
-    recordDailyWorkoutCompletion(programId, dayNumber);
-    if (onComplete) {
-      onComplete();
+    if (!nextTrainingUnlockAtMs || nextTrainingUnlockAtMs <= 0) {
+      setRemainingMs(0);
+      return;
     }
-  };
+    const tick = () => setRemainingMs(Math.max(0, nextTrainingUnlockAtMs - getAuthNow()));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextTrainingUnlockAtMs, serverNowOffsetMs]);
 
-  const resolvedNotes = restNotes || notes;
+  const nextWorkoutDateDisplay = nextTrainingUnlockAtMs
+    ? new Date(nextTrainingUnlockAtMs).toLocaleDateString(undefined, {
+        weekday: "long",
+        month: "short",
+        day: "numeric",
+      })
+    : nextTrainingWeekdayLabel
+    ? `${nextTrainingWeekdayLabel}${nextTrainingDateKey ? ` (${nextTrainingDateKey})` : ""}`
+    : null;
 
   return (
     <div
       id={`rest-day-card-day-${dayNumber}`}
-      className="w-full max-w-4xl mx-auto rounded-3xl overflow-hidden border border-[#E5E5E5] dark:border-[#303030] bg-white dark:bg-[#1C1C1C] text-[#171717] dark:text-white shadow-lg dark:shadow-2xl transition-all duration-300"
+      data-testid="rest-day-screen"
+      className="w-full max-w-2xl mx-auto rounded-3xl overflow-hidden border border-white/12 bg-[#09090B] text-white shadow-2xl"
     >
-      {/* Visual Header featuring Rest Day Sticker */}
-      <div className="relative w-full bg-gradient-to-b from-[#F7F7F7] via-white to-[#F7F7F7] dark:from-[#18181D] dark:via-[#141414] dark:to-[#0A0A0A] p-6 sm:p-10 flex flex-col items-center justify-center overflow-hidden border-b border-[#E5E5E5] dark:border-[#303030]">
-        <div className="w-full flex flex-wrap items-center justify-between gap-2 z-10 mb-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-[#D4AF37]/15 text-[#9A7B1C] dark:text-[#F4D06F] text-xs font-mono font-black uppercase tracking-wider flex items-center gap-1.5 border border-[#D4AF37]/35">
-              <Moon className="w-3.5 h-3.5" />
-              REST &amp; CELLULAR RECOVERY
+      <div className="p-6 sm:p-8 text-center space-y-5">
+        <div className="flex flex-col items-center gap-2">
+          <div className="h-1 w-14 rounded-full bg-[#E10600]" />
+          <div className="flex items-center gap-2">
+            <Logo size="sm" variant="gold" showFullEmblemOnly />
+            <span className="text-[11px] font-black uppercase tracking-[0.22em] text-neutral-200">
+              ALEXFITNESSHUB
             </span>
-            <span className="px-3 py-1 rounded-full bg-white dark:bg-[#0A0A0A]/80 text-[#171717] dark:text-neutral-200 text-xs font-mono font-bold border border-[#E5E5E5] dark:border-[#303030]">
-              {weekdayLabel ? `${weekdayLabel} • ` : ""}Day {dayNumber} of {totalDays}
-            </span>
-            {dateKey && (
-              <span className="px-2.5 py-1 rounded-full bg-[#F7F7F7] dark:bg-neutral-900 text-[#666666] dark:text-neutral-400 text-[11px] font-mono border border-[#E5E5E5] dark:border-neutral-800">
-                {dateKey}
-              </span>
-            )}
           </div>
+        </div>
 
-          {completed && (
-            <span className="px-3.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-mono font-bold flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" /> COMPLETED
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-neutral-200 text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-1.5">
+            <Moon className="w-3.5 h-3.5 text-[#E10600]" />
+            <span>
+              {weekdayLabel ? `${weekdayLabel} · ` : ""}Day {dayNumber} of {totalDays}
+            </span>
+          </span>
+          {dateKey && (
+            <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-neutral-400 text-[10px] font-mono">
+              {dateKey}
+            </span>
+          )}
+          {isCompleted && (
+            <span className="px-3 py-1 rounded-full bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3" />
+              Logged
             </span>
           )}
         </div>
 
-        {/* User Rest Day Artwork */}
-        <div className="relative z-10 max-w-xs sm:max-w-sm flex items-center justify-center py-2">
-          <img
-            src="/assets/aistudio/image_68aeee33.png"
-            alt="Today is my rest day"
-            className="w-full h-auto max-h-[320px] object-contain drop-shadow-xl transition-transform duration-500 hover:scale-105"
-            loading="eager"
-            decoding="async"
-          />
-        </div>
-
-        <div className="w-full text-center z-10 mt-4 space-y-1.5">
-          <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#B58F1D] dark:text-[#D4AF37]">
+        <div className="space-y-2">
+          <p className="text-[11px] font-black uppercase tracking-[0.22em] text-[#E10600]">
             {programName}
           </p>
-          <h2 className="text-2xl sm:text-3xl font-black text-[#171717] dark:text-white uppercase font-sans tracking-tight">
-            Scheduled Rest &amp; Recovery
+          <h2 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-white">
+            REST DAY
           </h2>
-          <p className="text-xs sm:text-sm text-[#666666] dark:text-[#BDBDBD] font-medium max-w-xl mx-auto leading-relaxed">
-            {resolvedNotes ||
-              "Zero weightlifting or high-strain drills today. Prioritize hydration, sleep, and muscular recovery."}
+          <p className="text-sm text-neutral-300 max-w-lg mx-auto leading-relaxed">
+            {REST_DAY_MESSAGE}
           </p>
-          {nextTrainingWeekdayLabel && (
-            <p className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-xs font-mono text-[#171717] dark:text-neutral-200 mt-2">
-              <Calendar className="w-3.5 h-3.5 text-[#E10600]" />
-              <span>
-                Next training session: <strong className="text-[#9A7B1C] dark:text-[#D4AF37]">{nextTrainingWeekdayLabel}</strong>
-                {nextTrainingDateKey ? ` (${nextTrainingDateKey})` : ""}
-              </span>
+          {(restNotes || notes) && (
+            <p className="text-xs text-neutral-400 max-w-md mx-auto">
+              {restNotes || notes}
             </p>
           )}
         </div>
-      </div>
 
-      {/* Content Body */}
-      <div className="p-6 sm:p-8 space-y-6">
-        {/* Notice Banner */}
-        <div className="rounded-2xl p-5 bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#D4AF37]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[#9A7B1C] dark:text-[#F4D06F] font-black text-sm uppercase font-mono">
-              <Sparkles className="w-4 h-4 text-[#D4AF37]" />
-              <span>Growth Happens During Rest</span>
+        {/* Next Scheduled Training Day & Countdown (NO future exercises shown) */}
+        {(nextWorkoutDateDisplay || remainingMs > 0) && (
+          <div className="rounded-2xl bg-white/5 border border-white/12 p-5 space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#E10600]">
+              <Calendar className="w-3.5 h-3.5" />
+              <span>
+                Next Scheduled Workout{nextTrainingDayNumber ? ` · Day ${nextTrainingDayNumber}` : ""}
+              </span>
             </div>
-            <p className="text-xs text-[#666666] dark:text-[#BDBDBD] leading-relaxed font-medium">
-              Muscles adapt and synthesize protein during deep sleep and recovery. Keep stress low and nutrients high.
-            </p>
+            {nextWorkoutDateDisplay && (
+              <p className="text-sm font-bold text-white">{nextWorkoutDateDisplay}</p>
+            )}
+            {remainingMs > 0 && (
+              <div className="pt-1 flex flex-col items-center gap-1">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                  <Clock className="w-3 h-3" />
+                  Countdown
+                </span>
+                <span className="text-3xl font-black font-mono tabular-nums text-white">
+                  {formatCountdownHMS(remainingMs)}
+                </span>
+              </div>
+            )}
           </div>
+        )}
 
-          <button
-            type="button"
-            onClick={handleMarkComplete}
-            disabled={completed}
-            className={`px-6 py-3 min-h-[44px] rounded-xl font-bold font-sans text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer shrink-0 flex items-center gap-2 ${
-              completed
-                ? "bg-emerald-600 text-white cursor-default"
-                : "bg-[#E10600] hover:bg-[#B80500] text-white shadow-lg active:scale-98"
-            }`}
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            {completed ? "Rest Day Logged ✓" : "Log Rest Day as Completed"}
-          </button>
-        </div>
-
-        {/* 4 Pillars of Rest & Recovery */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-2">
-            <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#303030] text-[#D4AF37] flex items-center justify-center font-bold">
-              <Droplets className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-black uppercase text-[#171717] dark:text-white tracking-wide">
-              Electrolyte Hydration
-            </h4>
-            <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] leading-relaxed">
-              Drink 3 to 4 liters of water today. Add a pinch of sea salt or lemon to support fascial recovery.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-2">
-            <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#303030] text-emerald-500 flex items-center justify-center font-bold">
-              <Utensils className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-black uppercase text-[#171717] dark:text-white tracking-wide">
-              Anabolic Nutrition
-            </h4>
-            <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] leading-relaxed">
-              Prioritize clean whole-food protein (1.6g to 2.2g per kg) to supply amino acids for tissue repair.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-2">
-            <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#303030] text-[#E10600] flex items-center justify-center font-bold">
-              <BedDouble className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-black uppercase text-[#171717] dark:text-white tracking-wide">
-              8h Restorative Sleep
-            </h4>
-            <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] leading-relaxed">
-              Aim for 8 to 9 hours of deep sleep. Disconnect screens 60 minutes before bed.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl border border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#141414] space-y-2">
-            <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#303030] text-[#D4AF37] flex items-center justify-center font-bold">
-              <Heart className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-black uppercase text-[#171717] dark:text-white tracking-wide">
-              Gentle Active Walk
-            </h4>
-            <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] leading-relaxed">
-              Take an easy 15–20 minute outdoor walk to improve blood flow without elevating cortisol.
-            </p>
-          </div>
-        </div>
-
-        {/* Coach Alex directive */}
-        <div className="p-4 rounded-2xl bg-[#F7F7F7] dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-white flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <span className="text-[10px] font-mono text-[#B58F1D] dark:text-[#D4AF37] uppercase font-black tracking-wider">
-              Coach Alex Guidance
-            </span>
-            <p className="text-xs text-[#666666] dark:text-[#BDBDBD] font-medium">
-              "Respect the rest day as much as the heaviest lift. Champions are built through disciplined recovery."
-            </p>
-          </div>
-          <span className="text-xs font-mono font-black text-[#E10600] shrink-0">
-            DAY {dayNumber} OF {totalDays}
-          </span>
+        {/* Optional Recovery Suggestions */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+          {REST_DAY_RECOVERY_SUGGESTIONS.map((item, idx) => {
+            const Icon = RECOVERY_ICONS[idx] || Sparkles;
+            return (
+              <div
+                key={item.title}
+                className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-1.5"
+              >
+                <div className="w-8 h-8 rounded-lg bg-[#E10600]/15 border border-[#E10600]/35 text-[#E10600] flex items-center justify-center">
+                  <Icon className="w-4 h-4" />
+                </div>
+                <h4 className="text-xs font-black uppercase tracking-wide text-white">
+                  {item.title}
+                </h4>
+                <p className="text-[11px] text-neutral-400 leading-relaxed">
+                  {item.detail}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

@@ -4691,11 +4691,18 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           query: messageText,
           history: chatMessages.slice(-8), // send last 8 turns of context
           userEmail: user.email,
-          includeWarmup: options?.includeWarmup ?? false
+          includeWarmup: options?.includeWarmup ?? false,
+          coachContextSummary: [
+            user.gender ? `Gender: ${user.gender}` : "",
+            user.fitnessLevel || user.workoutExperience ? `Level: ${user.fitnessLevel || user.workoutExperience}` : "",
+            user.trainingLocation ? `Location: ${user.trainingLocation}` : "",
+            user.availableEquipment ? `Equipment: ${user.availableEquipment}` : "",
+            user.activeProgramId ? `ActiveProgram: ${user.activeProgramId}` : "",
+          ].filter(Boolean).join(" | ")
         })
       });
 
-      const resText = await response.json();
+      const resText = await response.json().catch(() => ({}));
       
       const errDetail = typeof resText?.error === "object"
         ? (resText.error.message || JSON.stringify(resText.error))
@@ -4703,11 +4710,13 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
 
       let finalMessage = "";
       if (!response.ok) {
-        finalMessage = `### ⚠️ API Error (Status ${response.status})\n\n**Details:** ${errDetail}`;
+        finalMessage = `### ⚠️ Could Not Reach Coach Aura (Status ${response.status})\n\n${errDetail}\n\nPlease tap Retry or send your message again.`;
       } else if (resText.error) {
-        finalMessage = `### ⚠️ AI Processing Error\n\n**Details:** ${errDetail}`;
+        finalMessage = `### ⚠️ AI Coach Error\n\n${errDetail}\n\nPlease try again.`;
+      } else if (!resText.text || !String(resText.text).trim()) {
+        finalMessage = "### ⚠️ Empty Response\n\nCoach Aura returned an empty response. Please send your message again.";
       } else {
-        finalMessage = resText.text || "I was unable to formulate a response. Let's try adjusting our routine direction!";
+        finalMessage = String(resText.text).trim();
       }
       
       const coachMsg: ChatMessage = {
@@ -4726,10 +4735,12 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       const errMessage: ChatMessage = {
         id: Math.random().toString(36).substring(7),
         role: "model",
-        message: "Apologies, I'm experiencing high latency in my synthetic muscle-response cortex. Here's a quick coach tip: Focus on deep, slow concentric movements and ensure 1g of protein per pound of bodyweight today. Try sending again!",
+        message: `### ⚠️ Connection Error\n\nCould not reach Coach Aura right now (${err?.message || "network error"}). Please check your connection and try sending your message again.`,
         timestamp: new Date().toISOString()
       };
-      setChatMessages([...draftChats, errMessage]);
+      const finalChats = [...draftChats, errMessage];
+      setChatMessages(finalChats);
+      safeSetItem(`fit_chats_${user.uid}`, JSON.stringify(finalChats));
     }
   };
 

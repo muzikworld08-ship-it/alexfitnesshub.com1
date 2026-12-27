@@ -280,12 +280,17 @@ export function validateAndNormalizeWeekPlanResponse(
     programTitle: string;
     level: AiChallengeLevel;
     eligibleMap: Map<string, EligibleExerciseRecord>;
+    minDrillsPerDay?: number;
     maxDrillsPerDay?: number;
+    topUpShortDaysFromPool?: boolean;
   }
 ): ValidatedWeekPlanResult {
   const safeWeek = Math.max(1, Math.round(params.weekNumber || 1));
   const startGlobalDay = (safeWeek - 1) * 7 + 1;
   const remainingDays = Math.max(1, Math.min(7, Math.max(1, params.totalDays) - startGlobalDay + 1));
+  const maxDrills = Math.max(7, Math.min(10, Math.round(params.maxDrillsPerDay || 10)));
+  const minDrills = Math.max(1, Math.min(maxDrills, Math.round(params.minDrillsPerDay || 7)));
+  const allEligibleList = Array.from(params.eligibleMap.values());
 
   if (!rawParsed || typeof rawParsed !== "object" || !Array.isArray(rawParsed.days)) {
     return {
@@ -305,6 +310,8 @@ export function validateAndNormalizeWeekPlanResponse(
   let trainingDayCount = 0;
   let recoveryDayCount = 0;
   const days: ValidatedWeekDay[] = [];
+  let prevDayIds = new Set<string>();
+  const weeklyUsageCount = new Map<string, number>();
 
   for (let i = 0; i < remainingDays; i++) {
     const rawDay = rawParsed.days[i];
@@ -325,13 +332,19 @@ export function validateAndNormalizeWeekPlanResponse(
       continue;
     }
 
-    const isRecovery = rawDay.isRecoveryDay === true || String(rawDay.focus || "").toLowerCase().includes("rest");
+    const dayTitleStr = String(rawDay.title || rawDay.dayTitle || "").trim();
+    const dayFocusStr = String(rawDay.focus || "").trim();
+    const isRecovery =
+      rawDay.isRecoveryDay === true ||
+      rawDay.isRestDay === true ||
+      /\brest\b|\brecovery\b/i.test(dayFocusStr) ||
+      /\brest\s*day\b/i.test(dayTitleStr);
     if (isRecovery) {
       days.push({
         dayNumber: globalDayNumber,
         dayOfWeekIndex,
-        title: String(rawDay.title || `Day ${globalDayNumber}: Recovery Day`).slice(0, 80),
-        focus: String(rawDay.focus || "Recovery & Mobility").slice(0, 80),
+        title: (dayTitleStr || `Day ${globalDayNumber}: Recovery Day`).slice(0, 80),
+        focus: (dayFocusStr || "Recovery & Mobility").slice(0, 80),
         isRecoveryDay: true,
         recoveryNotes: String(rawDay.recoveryNotes || "Prioritize sleep, hydration, and light mobility.").slice(0, 220),
         drills: [],
@@ -344,13 +357,69 @@ export function validateAndNormalizeWeekPlanResponse(
     const hydrated = hydrateVerifiedAiDrills(
       rawDrills,
       params.eligibleMap,
-      params.maxDrillsPerDay || 8
+      maxDrills
     );
     droppedUnverifiedCount += hydrated.droppedIds.length;
 
-    if (hydrated.drills.length === 0) {
+    const finalDrills = [...hydrated.drills];
+
+    // If caller opted in and pool has verified GIF exercises, top up days under minDrills (7)
+    // while strictly avoiding duplicates inside the day and prioritizing exercises NOT used yesterday.
+    if (params.topUpShortDaysFromPool && finalDrills.length > 0 && finalDrills.length < minDrills && allEligibleList.length > 0) {
+      const usedToday = new Set(finalDrills.map((d) => d.exerciseId));
+      const dayFocusLower = `${String(rawDay.title || "")} ${String(rawDay.focus || "")}`.toLowerCase();
+      const focusTokens = dayFocusLower
+        .split(/[^a-z]+/)
+        .filter((tok) => tok.length >= 3 && !["day", "workout", "training", "session", "and", "the", "with"].includes(tok));
+
+      const candidates = allEligibleList
+        .filter((rec) => !usedToday.has(rec.id) && rec.gifUrl && /^https?:\/\//i.test(rec.gifUrl))
+        .sort((a, b) => {
+          const aUsedPrev = prevDayIds.has(a.id) ? 1 : 0;
+          const bUsedPrev = prevDayIds.has(b.id) ? 1 : 0;
+          if (aUsedPrev !== bUsedPrev) return aUsedPrev - bUsedPrev;
+
+          const aFreq = weeklyUsageCount.get(a.id) || 0;
+          const bFreq = weeklyUsageCount.get(b.id) || 0;
+          if (aFreq !== bFreq) return aFreq - bFreq;
+
+          const aText = `${a.muscleGroup} ${a.category} ${a.name}`.toLowerCase();
+          const bText = `${b.muscleGroup} ${b.category} ${b.name}`.toLowerCase();
+          const aMatch = focusTokens.some((tok) => aText.includes(tok)) ? 1 : 0;
+          const bMatch = focusTokens.some((tok) => bText.includes(tok)) ? 1 : 0;
+          if (aMatch !== bMatch) return bMatch - aMatch;
+          return a.name.localeCompare(b.name);
+        });
+
+      const defaultSets = params.level === "advanced" ? 4 : params.level === "intermediate" ? 3 : 3;
+      const defaultRest = params.level === "beginner" ? 60 : 75;
+      for (const cand of candidates) {
+        if (finalDrills.length >= minDrills) break;
+        if (usedToday.has(cand.id)) continue;
+        usedToday.add(cand.id);
+        finalDrills.push({
+          exerciseId: cand.id,
+          exerciseName: cand.name,
+          equipment: cand.equipment,
+          muscleGroup: cand.muscleGroup,
+          gifUrl: cand.gifUrl,
+          imageUrl: cand.imageUrl,
+          sets: defaultSets,
+          reps: cand.recommendedReps || "10-12",
+          restSeconds: cand.restSeconds || defaultRest,
+          note: "",
+        });
+      }
+    }
+
+    if (finalDrills.length === 0) {
       // Never save a broken empty training day; skip or fail if all training days end up empty
       continue;
+    }
+
+    prevDayIds = new Set(finalDrills.map((d) => d.exerciseId));
+    for (const dr of finalDrills) {
+      weeklyUsageCount.set(dr.exerciseId, (weeklyUsageCount.get(dr.exerciseId) || 0) + 1);
     }
 
     trainingDayCount += 1;
@@ -360,7 +429,7 @@ export function validateAndNormalizeWeekPlanResponse(
       title: String(rawDay.title || `Day ${globalDayNumber} Training`).slice(0, 80),
       focus: String(rawDay.focus || "Full Body").slice(0, 80),
       isRecoveryDay: false,
-      drills: hydrated.drills,
+      drills: finalDrills,
     });
   }
 
