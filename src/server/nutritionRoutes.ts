@@ -1,6 +1,12 @@
 import type { Express, Request, Response } from "express";
 import { GoogleGenAI } from "@google/genai";
 import { callGroqAiChat } from "./groqService";
+import {
+  buildAiTimeSystemInstruction,
+  getLocalDateKey,
+  resolveServerTimeContext,
+  type ServerResolvedTimeContext
+} from "./dateTimeContext";
 
 export interface NutritionRouteDeps {
   verifyFirebaseIdToken: (
@@ -47,6 +53,21 @@ export interface PlannedMealItem {
   calorieSource: "Estimated" | "Verified";
 }
 
+export interface NextMealSuggestionResult {
+  slot: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  dishName: string;
+  reason: string;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  ingredients: string[];
+  prepMinutes: number;
+  estimatedCost?: string;
+  isWorkoutDay?: boolean;
+  remainingCaloriesBeforeMeal?: number;
+}
+
 export interface CountryMealPlanResult {
   dateKey: string;
   country: string;
@@ -55,6 +76,9 @@ export interface CountryMealPlanResult {
   calorieSource: "Estimated" | "Verified";
   safetyNote: string;
   generatedAt: string;
+  suggestedMealSlot?: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  trainingDayNote?: string;
+  nextMealSuggestion?: NextMealSuggestionResult;
   meals: PlannedMealItem[];
 }
 
@@ -244,11 +268,72 @@ export function sanitizeMealAnalysisOutput(raw: any): SanitizedMealAnalysis {
 
 function normalizePlannedSlot(slot: unknown, idx: number): "Breakfast" | "Lunch" | "Dinner" | "Snack" {
   const s = String(slot || "").toLowerCase();
-  if (s.includes("break")) return "Breakfast";
-  if (s.includes("lunch")) return "Lunch";
-  if (s.includes("din")) return "Dinner";
+  if (s.includes("break") || s.includes("morn")) return "Breakfast";
+  if (s.includes("lunch") || s.includes("after")) return "Lunch";
+  if (s.includes("din") || s.includes("even") || s.includes("night")) return "Dinner";
   if (s.includes("snack")) return "Snack";
   return idx === 0 ? "Breakfast" : idx === 1 ? "Lunch" : idx === 2 ? "Dinner" : "Snack";
+}
+
+function buildNextMealSuggestionForPlan(
+  meals: PlannedMealItem[],
+  timeCtx: ServerResolvedTimeContext,
+  opts: {
+    loggedToday?: Array<{ mealSlot?: string; mealName?: string; calories?: number }>;
+    remainingTargets?: { calories?: number; proteinG?: number; carbsG?: number; fatG?: number };
+    isWorkoutDay?: boolean;
+    workoutTitle?: string;
+  }
+): {
+  suggestedMealSlot: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  trainingDayNote: string;
+  nextMealSuggestion?: NextMealSuggestionResult;
+} {
+  const slot = (timeCtx.suggestedMealSlot || "Lunch") as "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  const loggedSlots = new Set(
+    (opts.loggedToday || []).map((m) => String(m?.mealSlot || "").toLowerCase())
+  );
+  const exactMatch = meals.find((m) => m.slot.toLowerCase() === slot.toLowerCase());
+  const firstUnlogged = meals.find((m) => !loggedSlots.has(m.slot.toLowerCase()));
+  const chosen = (!loggedSlots.has(slot.toLowerCase()) && exactMatch) || exactMatch || firstUnlogged || meals[0];
+  const isWorkout = opts.isWorkoutDay !== false;
+  const remCal = Math.max(0, Math.round(Number(opts.remainingTargets?.calories) || 0));
+  const remProt = Math.max(0, Math.round(Number(opts.remainingTargets?.proteinG) || 0));
+  const trainingDayNote = isWorkout
+    ? `Training Day${opts.workoutTitle ? ` (${opts.workoutTitle})` : ""}: prioritize protein & clean energy carbs around your workout.`
+    : "Rest Day: focus on steady protein, micronutrient vegetables, fruit-only snacks & hydration.";
+
+  if (!chosen) {
+    return { suggestedMealSlot: slot, trainingDayNote };
+  }
+
+  const slotLogged = loggedSlots.has(slot.toLowerCase());
+  const reasonParts = [
+    slotLogged ? `${slot} already logged — next recommended: ${chosen.slot}` : `Ideal for ${timeCtx.localTime} (${slot})`,
+    remCal > 0
+      ? `${remCal} kcal${remProt > 0 ? ` & ${remProt}g protein` : ""} remaining today`
+      : "Daily macro balance nearly complete",
+    isWorkout ? "workout fuel calibration" : "rest-day recovery balance"
+  ];
+
+  return {
+    suggestedMealSlot: slot,
+    trainingDayNote,
+    nextMealSuggestion: {
+      slot: chosen.slot,
+      dishName: chosen.dishName,
+      reason: reasonParts.join(" · "),
+      calories: chosen.calories,
+      proteinG: chosen.proteinG,
+      carbsG: chosen.carbsG,
+      fatG: chosen.fatG,
+      ingredients: chosen.ingredients,
+      prepMinutes: chosen.prepMinutes,
+      estimatedCost: chosen.estimatedCost,
+      isWorkoutDay: isWorkout,
+      remainingCaloriesBeforeMeal: remCal || undefined,
+    }
+  };
 }
 
 function sanitizePlannedMeals(rawMeals: any[]): PlannedMealItem[] {
@@ -438,7 +523,7 @@ export function buildFallbackCountryMealPlan(params: {
   const selected = (safeMeals.length > 0 ? safeMeals : baseCandidates.filter((m) => m.slot === "Snack")).slice(0, mealsCount);
 
   return {
-    dateKey: new Date().toISOString().slice(0, 10),
+    dateKey: getLocalDateKey(Date.now(), "UTC"),
     country: params.country || (isNigeria ? "Nigeria" : "International"),
     currency: params.currency || (isNigeria ? "NGN" : "USD"),
     budget: params.budget || "Budget friendly",
@@ -596,10 +681,10 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
           : "Analyze the meal shown in the photo and return realistic portion nutrition estimates."
       });
 
+      const timeCtx = resolveServerTimeContext(req);
       const interaction = await ai.interactions.create({
         model: "gemini-4-hydrogen",
-        system_instruction:
-          "You are an expert sports nutritionist specializing in African and international whole-food meals. Estimate realistic calories and macros conservatively for one serving.",
+        system_instruction: `${buildAiTimeSystemInstruction(timeCtx)}\n\nYou are an expert sports nutritionist specializing in African and international whole-food meals. Estimate realistic calories and macros conservatively for one serving.`,
         input: inputParts,
         store: false,
         response_format: {
@@ -657,11 +742,18 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       const verified = await requireVerifiedPremiumUser(req, res);
       if (!verified) return;
 
+      const timeCtx = resolveServerTimeContext(req);
       const dateKey =
         typeof req.body?.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dateKey)
           ? req.body.dateKey
-          : new Date().toISOString().slice(0, 10);
+          : timeCtx.dateKey;
       const forceRegenerate = Boolean(req.body?.forceRegenerate);
+      const loggedToday = Array.isArray(req.body?.loggedToday) ? req.body.loggedToday.slice(0, 20) : [];
+      const remainingTargets = req.body?.remainingTargets && typeof req.body.remainingTargets === "object"
+        ? req.body.remainingTargets
+        : {};
+      const isWorkoutDay = req.body?.isWorkoutDay !== false;
+      const workoutTitle = typeof req.body?.workoutTitle === "string" ? req.body.workoutTitle.trim().slice(0, 100) : "";
 
       const profile = verified.profile || {};
       const country = String(req.body?.country || profile.country || profile.countryRegion || "Nigeria").trim().slice(0, 64);
@@ -685,7 +777,7 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       const targets = req.body?.targets || profile.nutritionProfile || {};
       const targetCalories = clampInt(targets?.calorieTarget, 1100, 5000, 0);
 
-      // Return cached plan for today if available and not forcing regeneration
+      // Return cached plan for today if available and not forcing regeneration, updated with live nextMealSuggestion
       if (!forceRegenerate && deps.getServerFirestoreDoc) {
         const cachedDoc = await deps
           .getServerFirestoreDoc(`users/${encodeURIComponent(verified.uid)}/meal_plans`, dateKey, verified.token)
@@ -694,7 +786,13 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
           const cached = cachedDoc.data();
           const safetyCheck = filterPlanMealsForSafety(cached.meals, { allergies, dislikes });
           if (safetyCheck.flaggedMeals.length === 0) {
-            return res.json({ success: true, cached: true, plan: cached });
+            const dynamicMeta = buildNextMealSuggestionForPlan(cached.meals, timeCtx, {
+              loggedToday,
+              remainingTargets,
+              isWorkoutDay,
+              workoutTitle,
+            });
+            return res.json({ success: true, cached: true, plan: { ...cached, ...dynamicMeta } });
           }
         }
       }
@@ -707,10 +805,23 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       }
 
       let planResult: CountryMealPlanResult | null = null;
+      const loggedSummaryText = loggedToday.length > 0
+        ? loggedToday.map((m: any) => `${m.mealSlot || "Meal"}: ${m.mealName || "Logged food"} (${Math.round(Number(m.calories) || 0)} kcal)`).join("; ")
+        : "Nothing logged yet today";
+      const remainingCal = Number.isFinite(Number(remainingTargets?.calories))
+        ? `${Math.max(0, Math.round(Number(remainingTargets.calories)))} kcal remaining (P ${Math.max(0, Math.round(Number(remainingTargets.proteinG) || 0))}g, C ${Math.max(0, Math.round(Number(remainingTargets.carbsG) || 0))}g, F ${Math.max(0, Math.round(Number(remainingTargets.fatG) || 0))}g)`
+        : "Full daily target still remaining";
+
       const generateWithGemini = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
-        const systemInstruction = "You are an expert sports nutritionist creating affordable, realistic whole-food daily meal plans tailored to the user's preferences. MANDATORY RULES: 1. Morning routine / slot must start with a healthy detox hydration of Warm Water with Lemon, Salt & Cucumber slices, paired with a healthy breakfast. 2. Slots must include Morning, Afternoon, Evening, Night, and Snack. 3. Every Snack slot must be 100% replaced by fresh healthy fruits (e.g. fresh seasonal fruit bowl or fruit platter). 4. STRICTLY avoid every allergen and disliked food listed. Return strictly valid JSON.";
-        const promptInput = `Create a complete daily meal plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}).
+        const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
+
+You are an expert sports nutritionist creating affordable, realistic whole-food daily meal plans tailored to the user's preferences and real-time context. MANDATORY RULES: 1. Morning routine / slot must start with a healthy detox hydration of Warm Water with Lemon, Salt & Cucumber slices, paired with a healthy breakfast. 2. Slots must cover Breakfast (Morning), Lunch (Afternoon), Dinner (Evening/Night), and Snack. 3. Every Snack slot must be 100% replaced by fresh healthy fruits (e.g. fresh seasonal fruit bowl or fruit platter). 4. Pay special attention to the next meal slot (${timeCtx.suggestedMealSlot}) for the current local time (${timeCtx.localTime}), calibrating portion macros to remaining targets and ${isWorkoutDay ? "Workout Day performance fueling" : "Rest Day recovery nutrition"}. 5. STRICTLY avoid every allergen and disliked food listed. Return strictly valid JSON.`;
+        const promptInput = `Create a complete daily meal plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}) on ${timeCtx.localDate} (${timeCtx.dayName}) at ${timeCtx.localTime} (${timeCtx.timeZone}).
 Targets: ${targetCalories > 0 ? `${targetCalories} kcal/day, Protein ${targets?.proteinTargetG || ""}g, Carbs ${targets?.carbsTargetG || ""}g, Fat ${targets?.fatTargetG || ""}g` : "Balanced daily maintenance macros"}.
+Today's Training Status: ${isWorkoutDay ? `WORKOUT DAY${workoutTitle ? ` (${workoutTitle})` : ""} — support performance & muscle recovery.` : "REST DAY — moderate energy, emphasize lean protein, vegetables & whole fruits."}
+Already Logged Today: ${loggedSummaryText}.
+Remaining Daily Nutrition Budget: ${remainingCal}.
+Next Recommended Meal Slot Right Now: ${timeCtx.suggestedMealSlot}.
 Diet style: ${dietaryRestrictions}. Max cooking time: ${cookingTime} mins.
 Staple foods they eat: ${availableFoods.join(", ") || "local whole grains, beans, chicken, fish, eggs, vegetables, fruits"}.
 Cravings to help control naturally: ${cravings.join(", ") || "none specified"}.
@@ -801,6 +912,12 @@ ${extraExclusionWarning}`;
         // Deterministic final drop guard
         const finalSafeMeals = safety.safeMeals;
         if (finalSafeMeals.length > 0) {
+          const dynamicMeta = buildNextMealSuggestionForPlan(finalSafeMeals, timeCtx, {
+            loggedToday,
+            remainingTargets,
+            isWorkoutDay,
+            workoutTitle,
+          });
           planResult = {
             dateKey,
             country,
@@ -812,6 +929,7 @@ ${extraExclusionWarning}`;
                 ? `Filtered out ${safety.flaggedMeals.length} item(s) matching your exclusions. Educational guidance, not medical advice.`
                 : "Personalized using local foods in your country & budget. Educational guidance, not medical advice.",
             generatedAt: new Date().toISOString(),
+            ...dynamicMeta,
             meals: finalSafeMeals
           };
         }
@@ -874,10 +992,13 @@ ${extraExclusionWarning}`;
         return res.status(401).json({ error: "Invalid or expired authentication session." });
       }
 
+      const coachTimeCtx = resolveServerTimeContext(req, {
+        timeZone: typeof req.body?.userProfile?.timeZone === "string" ? req.body.userProfile.timeZone : undefined,
+      });
       const dateKey =
         typeof req.body?.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dateKey)
           ? req.body.dateKey
-          : new Date().toISOString().slice(0, 10);
+          : coachTimeCtx.dateKey;
 
       const memKey = `${decoded.uid}:${dateKey}`;
       const cachedAuth = premiumProfileCache.get(decoded.uid);
@@ -956,7 +1077,9 @@ ${extraExclusionWarning}`;
             .join("\n")
         : "";
 
-      const systemInstruction = `You are Coach Aura, the 24/7 AI Fitness & Nutrition Coach inside AlexFitnessHub.
+      const systemInstruction = `${buildAiTimeSystemInstruction(coachTimeCtx)}
+
+You are Coach Aura, the 24/7 AI Fitness & Nutrition Coach inside AlexFitnessHub.
 Give crisp, actionable, science-backed guidance tailored to the user's real profile, active program, onboarding answers, workout history, progress records, and nutrition data.
 CRITICAL RULES:
 1. NEVER recommend foods listed under allergies (${mergedProfile.foodAllergies || "None"}) or dislikes (${mergedProfile.foodDislikes || "None"}).

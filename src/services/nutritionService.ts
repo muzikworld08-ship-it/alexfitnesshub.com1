@@ -23,6 +23,14 @@ import {
   waitForVerifiedFirebaseUid
 } from "../lib/firebase";
 import type { NutritionGoalKey } from "../types";
+import {
+  addDaysToLocalDateKey,
+  buildClientTimeContextPayload,
+  getLocalDateKey as tzGetLocalDateKey,
+  getNowTimeContext,
+  getWeekStartMondayKey,
+  resolveUserTimeZone,
+} from "../utils/timezone";
 
 export type NutritionEntryType =
   | "food"
@@ -106,6 +114,21 @@ export interface PlannedMealItem {
   calorieSource: "Estimated" | "Verified";
 }
 
+export interface NextMealRecommendation {
+  slot: MealSlot;
+  dishName: string;
+  reason: string;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  ingredients: string[];
+  prepMinutes: number;
+  estimatedCost?: string;
+  isWorkoutDay?: boolean;
+  remainingCaloriesBeforeMeal?: number;
+}
+
 export interface CountryMealPlan {
   dateKey: string;
   country: string;
@@ -114,6 +137,9 @@ export interface CountryMealPlan {
   calorieSource: "Estimated" | "Verified";
   safetyNote: string;
   generatedAt: string;
+  suggestedMealSlot?: MealSlot;
+  trainingDayNote?: string;
+  nextMealSuggestion?: NextMealRecommendation;
   meals: PlannedMealItem[];
 }
 
@@ -199,27 +225,16 @@ export interface ResizedJpegResult {
 
 const LOCAL_CACHE_PREFIX = "afh_nutrition_entries_v1_";
 
-export function getLocalDateKey(input: Date = new Date()): string {
-  const y = input.getFullYear();
-  const m = String(input.getMonth() + 1).padStart(2, "0");
-  const d = String(input.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+export function getLocalDateKey(input: Date = new Date(), timeZone?: string | null): string {
+  return tzGetLocalDateKey(input, resolveUserTimeZone(timeZone));
 }
 
 export function addDaysToDateKey(dateKey: string, offsetDays: number): string {
-  const [y, m, d] = dateKey.split("-").map((n) => Number(n));
-  const dt = new Date(y || 2026, (m || 1) - 1, d || 1, 12, 0, 0, 0);
-  dt.setDate(dt.getDate() + offsetDays);
-  return getLocalDateKey(dt);
+  return addDaysToLocalDateKey(dateKey, offsetDays);
 }
 
 export function getWeekStartMonday(dateKey: string): string {
-  const [y, m, d] = dateKey.split("-").map((n) => Number(n));
-  const dt = new Date(y || 2026, (m || 1) - 1, d || 1, 12, 0, 0, 0);
-  const day = dt.getDay(); // 0=Sun..6=Sat
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  dt.setDate(dt.getDate() + diffToMonday);
-  return getLocalDateKey(dt);
+  return getWeekStartMondayKey(dateKey);
 }
 
 export function computeBase64ByteLength(base64: string): number {
@@ -316,6 +331,10 @@ function readLocalCache(uid: string): NutritionEntry[] {
   } catch {
     return [];
   }
+}
+
+export function readLocalNutritionEntries(uid: string): NutritionEntry[] {
+  return readLocalCache(uid);
 }
 
 function writeLocalCache(uid: string, entries: NutritionEntry[]): void {
@@ -663,13 +682,15 @@ export async function deleteNutritionEntry(
 export async function analyzeMealPhotoWithServer(payload: {
   imageBase64?: string;
   notes?: string;
+  timeZone?: string | null;
 }): Promise<{ ok: boolean; result?: MealAnalysisResult; fallback?: boolean; error?: string }> {
   try {
     const res = await fetchWithFirebaseAuth("/api/nutrition/analyze", {
       method: "POST",
       body: JSON.stringify({
         imageBase64: payload.imageBase64 || "",
-        notes: payload.notes || ""
+        notes: payload.notes || "",
+        clientTimeContext: buildClientTimeContextPayload(payload.timeZone)
       })
     });
 
@@ -778,6 +799,89 @@ export function writeCachedMealPlanLocal(uid: string, plan: CountryMealPlan): vo
   } catch {}
 }
 
+export interface LoggedMealBrief {
+  mealSlot?: string;
+  mealName?: string;
+  calories?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+}
+
+export interface RemainingTargetsBrief {
+  calories?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+}
+
+export function enrichPlanWithLiveNextMeal(
+  plan: CountryMealPlan,
+  opts: {
+    timeZone?: string | null;
+    loggedToday?: LoggedMealBrief[];
+    remainingTargets?: RemainingTargetsBrief;
+    isWorkoutDay?: boolean;
+    workoutTitle?: string;
+  }
+): CountryMealPlan {
+  const nowCtx = getNowTimeContext(opts.timeZone);
+  const slot = nowCtx.suggestedMealSlot as MealSlot;
+  const loggedSlots = new Set(
+    (opts.loggedToday || []).map((m) => String(m.mealSlot || "").toLowerCase())
+  );
+  const meals = Array.isArray(plan.meals) ? plan.meals : [];
+  const exactSlotMeal = meals.find((m) => m.slot.toLowerCase() === slot.toLowerCase());
+  const firstUnloggedMeal = meals.find((m) => !loggedSlots.has(m.slot.toLowerCase()));
+  const chosen = (!loggedSlots.has(slot.toLowerCase()) && exactSlotMeal) || exactSlotMeal || firstUnloggedMeal || meals[0];
+
+  const remCal = Math.max(0, Math.round(Number(opts.remainingTargets?.calories) || 0));
+  const remProt = Math.max(0, Math.round(Number(opts.remainingTargets?.proteinG) || 0));
+  const isWorkout = Boolean(opts.isWorkoutDay);
+  const trainingDayNote = isWorkout
+    ? `Training Day${opts.workoutTitle ? ` (${opts.workoutTitle})` : ""}: prioritize lean protein + clean carbohydrates for energy & recovery.`
+    : "Rest & Recovery Day: focus on whole-food protein, micronutrient vegetables, fruit snacks, and steady hydration.";
+
+  if (!chosen) {
+    return {
+      ...plan,
+      suggestedMealSlot: slot,
+      trainingDayNote,
+    };
+  }
+
+  const slotAlreadyLogged = loggedSlots.has(slot.toLowerCase());
+  const reasonParts = [
+    slotAlreadyLogged
+      ? `${slot} already logged — next up is ${chosen.slot}`
+      : `Best fit for right now (${nowCtx.localTime} · ${slot})`,
+    remCal > 0
+      ? `${remCal} kcal${remProt > 0 ? ` & ${remProt}g protein` : ""} left today`
+      : "Targets nearly met — keep portions light & clean",
+    isWorkout ? "workout fuel priority" : "rest-day recovery balance"
+  ];
+
+  return {
+    ...plan,
+    suggestedMealSlot: slot,
+    trainingDayNote,
+    nextMealSuggestion: {
+      slot: chosen.slot,
+      dishName: chosen.dishName,
+      reason: reasonParts.join(" · "),
+      calories: chosen.calories,
+      proteinG: chosen.proteinG,
+      carbsG: chosen.carbsG,
+      fatG: chosen.fatG,
+      ingredients: chosen.ingredients,
+      prepMinutes: chosen.prepMinutes,
+      estimatedCost: chosen.estimatedCost,
+      isWorkoutDay: isWorkout,
+      remainingCaloriesBeforeMeal: remCal || undefined,
+    }
+  };
+}
+
 export async function requestCountryMealPlan(
   uid: string,
   payload: {
@@ -794,20 +898,37 @@ export async function requestCountryMealPlan(
     dietaryRestrictions?: string;
     dateKey?: string;
     forceRegenerate?: boolean;
+    timeZone?: string | null;
+    loggedToday?: LoggedMealBrief[];
+    remainingTargets?: RemainingTargetsBrief;
+    isWorkoutDay?: boolean;
+    workoutTitle?: string;
   }
 ): Promise<{ ok: boolean; plan?: CountryMealPlan; premiumRequired?: boolean; error?: string }> {
-  const dateKey = payload.dateKey || getLocalDateKey();
+  const tz = resolveUserTimeZone(payload.timeZone);
+  const dateKey = payload.dateKey || tzGetLocalDateKey(Date.now(), tz);
   if (!payload.forceRegenerate) {
     const localHit = readCachedMealPlanLocal(uid, dateKey);
     if (localHit && Array.isArray(localHit.meals) && localHit.meals.length > 0) {
-      return { ok: true, plan: localHit };
+      const enriched = enrichPlanWithLiveNextMeal(localHit, {
+        timeZone: tz,
+        loggedToday: payload.loggedToday,
+        remainingTargets: payload.remainingTargets,
+        isWorkoutDay: payload.isWorkoutDay,
+        workoutTitle: payload.workoutTitle
+      });
+      return { ok: true, plan: enriched };
     }
   }
 
   try {
     const res = await fetchWithFirebaseAuth("/api/nutrition/meal-plan", {
       method: "POST",
-      body: JSON.stringify({ ...payload, dateKey })
+      body: JSON.stringify({
+        ...payload,
+        dateKey,
+        clientTimeContext: buildClientTimeContextPayload(tz)
+      })
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 403 && data?.premiumRequired) {
@@ -816,8 +937,15 @@ export async function requestCountryMealPlan(
     if (!res.ok || !data?.plan) {
       return { ok: false, error: data?.error || "Could not load today's meal plan." };
     }
-    writeCachedMealPlanLocal(uid, data.plan as CountryMealPlan);
-    return { ok: true, plan: data.plan as CountryMealPlan };
+    const enriched = enrichPlanWithLiveNextMeal(data.plan as CountryMealPlan, {
+      timeZone: tz,
+      loggedToday: payload.loggedToday,
+      remainingTargets: payload.remainingTargets,
+      isWorkoutDay: payload.isWorkoutDay,
+      workoutTitle: payload.workoutTitle
+    });
+    writeCachedMealPlanLocal(uid, enriched);
+    return { ok: true, plan: enriched };
   } catch (err: any) {
     return { ok: false, error: err?.message || "Network unavailable while loading meal plan." };
   }
@@ -974,7 +1102,8 @@ export async function sendCoachChatMessage(params: {
   aborted?: boolean;
   error?: string;
 }> {
-  const dateKey = params.dateKey || getLocalDateKey();
+  const tz = resolveUserTimeZone(params.userProfile?.timeZone);
+  const dateKey = params.dateKey || tzGetLocalDateKey(Date.now(), tz);
   const timeoutController = new AbortController();
   let timedOut = false;
   const timeoutId = setTimeout(() => {
@@ -994,7 +1123,8 @@ export async function sendCoachChatMessage(params: {
     const res = await fetchWithFirebaseAuth("/api/coach/chat", {
       method: "POST",
       headers: {
-        Accept: "text/event-stream"
+        Accept: "text/event-stream",
+        "X-User-Timezone": tz
       },
       signal: timeoutController.signal,
       body: JSON.stringify({
@@ -1003,7 +1133,8 @@ export async function sendCoachChatMessage(params: {
         history: params.history.slice(-8),
         userProfile: params.userProfile || undefined,
         coachContextSummary: params.coachContextSummary || undefined,
-        dateKey
+        dateKey,
+        clientTimeContext: buildClientTimeContextPayload(tz)
       })
     });
 

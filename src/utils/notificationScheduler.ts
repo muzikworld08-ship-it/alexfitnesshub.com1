@@ -1,3 +1,9 @@
+import {
+  addDaysToLocalDateKey,
+  getLocalDateKey as tzGetLocalDateKey,
+  resolveUserTimeZone,
+} from "./timezone";
+
 export interface ScheduledMorningNotification {
   programId: string;
   programName: string;
@@ -14,13 +20,10 @@ const STORAGE_KEY_NOTIFICATIONS = "alexfit_scheduled_morning_notifications";
 const NOTIFICATION_EVENT = "alexfit:morning_notification_update";
 
 /**
- * Get formatted YYYY-MM-DD string
+ * Get formatted YYYY-MM-DD string in user's local timezone
  */
-export function getFormattedDate(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+export function getFormattedDate(date: Date = new Date(), timeZone?: string | null): string {
+  return tzGetLocalDateKey(date, resolveUserTimeZone(timeZone));
 }
 
 /**
@@ -62,13 +65,8 @@ export function scheduleNextDayMorningNotification({
   }
 
   const nextDay = completedDay + 1;
-  const today = new Date();
-  const completedDate = getFormattedDate(today);
-
-  // Next morning target
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const targetDate = getFormattedDate(tomorrow);
+  const completedDate = getFormattedDate();
+  const targetDate = addDaysToLocalDateKey(completedDate, 1);
 
   const notificationItem: ScheduledMorningNotification = {
     programId,
@@ -241,7 +239,7 @@ export async function dispatchMorningWorkoutEmailNotification(
             </div>
             <div style="margin-top: 36px; padding-top: 20px; border-top: 1px solid #1e293b; text-align: center; color: #64748b; font-size: 12px;">
               <p style="margin: 0;">Stay committed. Consistency transforms athletic potential.</p>
-              <p style="margin: 4px 0 0;">AlexFitnessHub &copy; 2026. All rights reserved.</p>
+              <p style="margin: 4px 0 0;">AlexFitnessHub &copy; ${new Date().getFullYear()}. All rights reserved.</p>
             </div>
           </div>
         `;
@@ -406,7 +404,7 @@ export async function deliverProgramNotificationToEmail(
           <div style="border-top: 1px solid #1e293b; padding-top: 20px; text-align: center; color: #64748b; font-size: 12px; line-height: 1.5;">
             <p style="margin: 0;">Delivered directly to ${userEmail} according to your program and tracking schedule.</p>
             <p style="margin: 4px 0 0;">Manage alert frequency anytime in the Hamburger Menu > Notification Settings.</p>
-            <p style="margin: 12px 0 0; color: #475569;">AlexFitnessHub &copy; 2026. All rights reserved.</p>
+            <p style="margin: 12px 0 0; color: #475569;">AlexFitnessHub &copy; ${new Date().getFullYear()}. All rights reserved.</p>
           </div>
 
         </div>

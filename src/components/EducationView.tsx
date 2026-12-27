@@ -2158,7 +2158,7 @@ export default function EducationView({ setView }: EducationViewProps) {
             <a href={BRAND_CONTACTS.whatsapp.url} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">WhatsApp {BRAND_CONTACTS.whatsapp.formatted}</a>
           </div>
           <NewsletterSubscription />
-          <p className="text-[11px] text-neutral-500">© 2026 AlexFitnessHub</p>
+          <p className="text-[11px] text-neutral-500">© {new Date().getFullYear()} AlexFitnessHub</p>
         </div>
       </section>
     </div>

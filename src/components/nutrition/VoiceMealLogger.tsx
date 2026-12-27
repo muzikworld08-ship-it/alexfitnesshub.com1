@@ -7,6 +7,7 @@ import EditableEstimatedIngredients, {
   sumMealIngredients,
   type EditableMealIngredient,
 } from "./EditableEstimatedIngredients";
+import { buildClientTimeContextPayload } from "../../services/dateTimeService";
 
 interface ParsedMeal {
   mealName: string;
@@ -119,7 +120,10 @@ export default function VoiceMealLogger({ onLogMeal }: VoiceMealLoggerProps) {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ text: text.trim() }),
+        body: JSON.stringify({
+          text: text.trim(),
+          clientTimeContext: buildClientTimeContextPayload(),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {

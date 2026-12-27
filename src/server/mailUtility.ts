@@ -64,7 +64,7 @@ const brandFooterHtml = `
       <a href="https://www.facebook.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Facebook</a>
     </div>
     <p style="color: #475569; font-family: 'JetBrains Mono', monospace; font-size: 9px; margin: 16px 0 0 0; letter-spacing: 1px;">
-      &copy; 2026 ALEXFITNESSHUB. ALL RIGHTS RESERVED.
+      &copy; ${new Date().getFullYear()} ALEXFITNESSHUB. ALL RIGHTS RESERVED.
     </p>
   </div>
 `;
@@ -221,7 +221,7 @@ export async function sendWorkoutSummaryNotification(params: WorkoutSummaryParam
     totalWorkoutsWeek,
     milestones = [],
     advice,
-    loggedAt = new Date().toLocaleDateString()
+    loggedAt = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
   } = params;
 
   const athleteName = recipientName || recipientEmail.split("@")[0] || "Athlete";

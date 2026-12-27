@@ -22,6 +22,7 @@ import { useProgramCatalog } from "../../hooks/useProgramCatalog";
 import { fetchWithFirebaseAuth } from "../../lib/firebase";
 import { INJURY_FILTER_RULES } from "../../utils/injuryFilter";
 import AdminJointPainReviewsCard from "./AdminJointPainReviewsCard";
+import { buildClientTimeContextPayload } from "../../services/dateTimeService";
 import {
   fetchAiPlanReviewQueue,
   fetchAiWorkoutPlanDoc,
@@ -196,6 +197,7 @@ export default function AdminAiWorkoutRulesPanel() {
           daysCount,
           goal,
           candidates,
+          clientTimeContext: buildClientTimeContextPayload(user?.timeZone),
         }),
       });
 

@@ -98,6 +98,14 @@ import {
   type SavedDishRecord,
 } from "../services/savedDishesService";
 import { buildAiCoachUserContext } from "../utils/aiCoachContextBuilder";
+import {
+  buildClientTimeContextPayload,
+  extractLocalDateKey,
+  formatLocalDate,
+  getNowTimeContext,
+  resolveUserTimeZone,
+  useLocalDateKey
+} from "../services/dateTimeService";
 
 interface SeedMeal {
   name: string;
@@ -194,13 +202,15 @@ function getNutritionRouteForTab(tab: NutritionSubTab): string {
 const MEAL_SLOTS: MealSlot[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function formatShortDayHeader(dateKey: string): string {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  const dt = new Date(y || 2026, (m || 1) - 1, d || 1, 12);
-  const today = getLocalDateKey();
+function formatShortDayHeader(dateKey: string, timeZone?: string | null): string {
+  const tz = resolveUserTimeZone(timeZone);
+  const today = getLocalDateKey(new Date(), tz);
   if (dateKey === today) return "Today";
   if (dateKey === addDaysToDateKey(today, -1)) return "Yesterday";
-  return dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const [y, m, d] = dateKey.split("-").map(Number);
+  if (!y || !m || !d) return dateKey;
+  const noonUtc = Date.UTC(y, m - 1, d, 12, 0, 0);
+  return formatLocalDate(noonUtc, tz, { weekday: "short", month: "short", day: "numeric" });
 }
 
 function SemicircleGauge({
@@ -280,7 +290,9 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   } = useApp();
   const setView = propSetView || ctxSetView;
   const uid = user?.uid || auth?.currentUser?.uid || "guest";
-  const todayKey = getLocalDateKey();
+  const userTimeZone = resolveUserTimeZone(user?.timeZone);
+  const todayKey = useLocalDateKey(userTimeZone);
+  const prevTodayKeyRef = useRef<string>(todayKey);
 
   // Primary navigation within nutrition hub (URL-synced via ModuleShell)
   const [subTab, setSubTab] = useState<NutritionSubTab>(() => {
@@ -339,6 +351,19 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
 
   // Charts week navigation
   const [chartsWeekStart, setChartsWeekStart] = useState<string>(() => getWeekStartMonday(todayKey));
+
+  useEffect(() => {
+    const prevToday = prevTodayKeyRef.current;
+    if (prevToday !== todayKey) {
+      prevTodayKeyRef.current = todayKey;
+      setSelectedDate((curr) => (curr === prevToday ? todayKey : curr));
+      setChartsWeekStart((curr) =>
+        curr === getWeekStartMonday(prevToday)
+          ? getWeekStartMonday(todayKey)
+          : curr
+      );
+    }
+  }, [todayKey]);
 
   // `+` Quick Action Sheet & Modals
   const [showAddMenu, setShowAddMenu] = useState(false);
@@ -636,6 +661,26 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       remainingCalories
     };
   }, [dayEntries, deductActive, activeProfile.calorieTarget]);
+
+  const { isWorkoutDayToday, todayWorkoutTitle } = useMemo(() => {
+    const activeProg = activeProgramId ? programProgress?.[activeProgramId] : undefined;
+    const trainedToday = (activityLogs || []).some(
+      (log) => extractLocalDateKey(log?.date, userTimeZone) === todayKey
+    ) || dayTotals.exercises.length > 0;
+    const activeProgName = activeProg?.programTitle || "";
+    const weekdayName = getNowTimeContext(userTimeZone).dayName.toLowerCase();
+    const restDayNames = Array.isArray((user as any)?.restDays)
+      ? (user as any).restDays.map((d: any) => String(d).toLowerCase())
+      : [];
+    const scheduledRest = restDayNames.some((d: string) => weekdayName.startsWith(d.slice(0, 3)));
+    const isRest = scheduledRest && !trainedToday;
+    return {
+      isWorkoutDayToday: !isRest,
+      todayWorkoutTitle: isRest
+        ? "Rest & Recovery Day"
+        : activeProgName || (dayTotals.exercises[0]?.exerciseName || "Scheduled Training Day"),
+    };
+  }, [activityLogs, activeProgramId, programProgress, dayTotals.exercises, user, userTimeZone, todayKey]);
 
   const streakDays = useMemo(() => computeLoggingStreak(rangeEntries, todayKey), [rangeEntries, todayKey]);
 
@@ -1499,13 +1544,19 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     setAnalyzerResult(null);
     try {
       const token = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
+      const clientTimeContext = buildClientTimeContextPayload(userTimeZone);
       const response = await fetch("/api/gemini/analyze-food", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-User-Timezone": userTimeZone,
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({ text: analyzerText, image: analyzerImage })
+        body: JSON.stringify({
+          text: analyzerText,
+          image: analyzerImage,
+          clientTimeContext
+        })
       });
       const data = await response.json().catch(() => ({ success: false }));
       if (!response.ok || !data?.success || !data?.result) {
@@ -1539,13 +1590,38 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     setGeneratedPlanText(null);
     try {
       const token = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
+      const clientTimeContext = buildClientTimeContextPayload(userTimeZone);
+      const todayLoggedMeals = dayEntries
+        .filter((e) => e.type === "food")
+        .map((e) => ({
+          mealSlot: e.mealSlot,
+          mealName: e.mealName,
+          calories: e.calories || 0,
+          proteinG: e.proteinG || 0,
+          carbsG: e.carbsG || 0,
+          fatG: e.fatG || 0,
+        }));
+      const remainingTargets = {
+        calories: Math.max(0, Math.round(activeProfile.calorieTarget - dayTotals.foodCalories)),
+        proteinG: Math.max(0, Math.round(activeProfile.proteinTargetG - dayTotals.proteinG)),
+        carbsG: Math.max(0, Math.round(activeProfile.carbsTargetG - dayTotals.carbsG)),
+        fatG: Math.max(0, Math.round(activeProfile.fatTargetG - dayTotals.fatG)),
+      };
       const response = await fetch("/api/gemini/nutrition-planner", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-User-Timezone": userTimeZone,
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({ goal: selectedGoal })
+        body: JSON.stringify({
+          goal: selectedGoal,
+          clientTimeContext,
+          todayLoggedMeals,
+          remainingTargets,
+          isWorkoutDay: isWorkoutDayToday,
+          workoutTitle: todayWorkoutTitle
+        })
       });
       const data = await response.json().catch(() => ({ success: false }));
       if (!response.ok || !data?.success || !data?.text) {
@@ -2462,6 +2538,10 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                 user={user}
                 targets={hasCompleteProfile ? activeProfile : null}
                 dateKey={selectedDate}
+                todayEntries={dayEntries}
+                consumedTotals={dayTotals}
+                isWorkoutDay={isWorkoutDayToday}
+                workoutTitle={todayWorkoutTitle}
                 onUpdateUserProfile={updateProfileDetails}
                 onMealLogged={refreshRangeEntries}
                 onToast={showToast}

@@ -16,6 +16,11 @@ import {
   recordFirestoreWrite,
 } from "../lib/firestoreDiagnostics";
 import type { AiChallengeConfig, AiPlanVersionEntry } from "../types/aiChallenge";
+import {
+  buildClientTimeContextPayload,
+  getLocalDateKey,
+  resolveUserTimeZone,
+} from "../utils/timezone";
 import type {
   AiPlanDay,
   AiPlanDrill,
@@ -293,14 +298,11 @@ export function buildAiChallengeEnrollmentPayload(params: {
   timeZone?: string;
   status?: "active" | "paused" | "completed";
 }): Omit<MemberEnrollmentDoc, "userId" | "updatedAt"> {
-  const timeZone =
-    params.timeZone ||
-    (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC") ||
-    "UTC";
+  const timeZone = resolveUserTimeZone(params.timeZone);
   const todayKey =
     params.startDateKey && /^\d{4}-\d{2}-\d{2}$/.test(params.startDateKey)
       ? params.startDateKey
-      : new Date().toISOString().slice(0, 10);
+      : getLocalDateKey(Date.now(), timeZone);
   return {
     programId: sanitizeDocId(params.programId, 80),
     startDateKey: todayKey,
@@ -328,7 +330,10 @@ export async function requestAiChallengeWeekGeneration(params: {
     const res = await fetchWithFirebaseAuth("/api/ai-challenges/generate-week", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
+      body: JSON.stringify({
+        ...params,
+        clientTimeContext: buildClientTimeContextPayload(),
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.success || !data?.plan) {
@@ -668,7 +673,10 @@ export async function requestAiExerciseSubstitutes(params: {
     const res = await fetchWithFirebaseAuth("/api/ai-challenges/substitute-exercise", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
+      body: JSON.stringify({
+        ...params,
+        clientTimeContext: buildClientTimeContextPayload(),
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.success) {

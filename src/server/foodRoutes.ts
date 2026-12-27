@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { GoogleGenAI } from "@google/genai";
+import { buildAiTimeSystemInstruction, resolveServerTimeContext } from "./dateTimeContext";
 
 export interface FoodRouteDeps {
   verifyFirebaseIdToken: (
@@ -145,8 +146,10 @@ export function registerFoodRoutes(app: Express, deps: FoodRouteDeps): void {
         `Description: "${rawText}"`,
       ].join("\n");
 
+      const timeCtx = resolveServerTimeContext(req);
       const interaction = await ai.interactions.create({
         model: "gemini-3.5-flash-lite",
+        system_instruction: `${buildAiTimeSystemInstruction(timeCtx)}\n\nParse spoken or typed food descriptions into realistic single-meal nutrition estimates.`,
         input: prompt,
         store: false,
         response_format: {

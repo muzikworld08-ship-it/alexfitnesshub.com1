@@ -1,15 +1,19 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useApp } from "../context/AppContext";
 import { Bell, BellOff, CheckCircle2, Circle, Clock, Flame, Info, Sparkles, X, ChevronRight, Activity, Sliders } from "lucide-react";
 import { dispatchMorningWorkoutEmailNotification } from "../utils/notificationScheduler";
 import {
   getSavedReminderSchedule,
+  getSavedMealReminderSchedule,
   checkAndTriggerScheduledReminder,
+  checkAndTriggerScheduledMealReminder,
   checkAndTriggerSevenDayProgressReminder,
+  cancelCompletedCategoryReminderForToday,
   NOTIFICATION_CLICK_NAV_EVENT,
   formatTime12Hour,
   REMINDER_SCHEDULE_EVENT,
   WorkoutReminderSchedule,
+  TodayReminderContext,
   isPushNotificationSupported,
   getNotificationPermission,
   requestNotificationPermission,
@@ -21,9 +25,38 @@ import WorkoutReminderModal from "./WorkoutReminderModal";
 import { createVisibilityAwareInterval } from "../utils/perfMonitor";
 import { resolveNotificationTargetView } from "../services/fcmNotificationService";
 import { hasPaidAccess } from "../utils/accessControl";
+import {
+  extractLocalDateKey,
+  getLocalDateKey,
+  getLocalDayOfWeek,
+  getLocalTimeParts,
+  getNextMealSlotForHour,
+  resolveUserTimeZone,
+  subscribeLocalMidnightRollover,
+  useLocalDateKey
+} from "../services/dateTimeService";
+import { readCachedMealPlanLocal, readLocalNutritionEntries } from "../services/nutritionService";
+
+const buildDefaultDailyTasks = (todayTitle?: string, isRestDay?: boolean) => [
+  {
+    id: "task-workout",
+    text: isRestDay
+      ? "Recovery day: light stretching & 10m walk"
+      : todayTitle
+      ? `Complete today's session: ${todayTitle}`
+      : "Complete today's workout session",
+    done: false,
+    category: "Workout"
+  },
+  { id: "task-hydration", text: "Hydrate: Log at least 3.0L of pure water", done: false, category: "Hydration" },
+  { id: "task-protein", text: "Log meal macros: Aim for 1.8g of protein per kg", done: false, category: "Nutrition" },
+  { id: "task-weight", text: "Register morning weight in telemetry logs", done: false, category: "Tracking" },
+];
 
 export default function DailyNotificationController() {
-  const { user, setView, activityLogs, vitalsLogs } = useApp();
+  const { user, setView, activityLogs, vitalsLogs, programProgress, activeProgramId } = useApp();
+  const resolvedTz = resolveUserTimeZone(user?.timeZone);
+  const todayKey = useLocalDateKey(resolvedTz);
 
   // Automatically dispatch next-day workout notification email via Resend API on active workout days
   useEffect(() => {
@@ -81,20 +114,103 @@ export default function DailyNotificationController() {
     };
   }, [setView, user]);
 
-  // Periodic check loop for scheduled workout push notifications (runs every 30s when visible)
+  const buildTodayContext = useCallback((): TodayReminderContext => {
+    const tz = resolveUserTimeZone(user?.timeZone);
+    const currentKey = getLocalDateKey(Date.now(), tz);
+    const nowParts = getLocalTimeParts(Date.now(), tz);
+    const dow = getLocalDayOfWeek(Date.now(), tz);
+
+    const workoutDoneToday = (activityLogs || []).some(
+      (log) => extractLocalDateKey(log.date, tz) === currentKey
+    );
+
+    const progressEntries = Object.values(programProgress || {}).filter(
+      (p: any) => p?.enrolled || p?.hasJoined || p?.enrolledByUser
+    );
+    const activeProg: any =
+      (activeProgramId && programProgress?.[activeProgramId]) || progressEntries[0] || null;
+
+    const currentDayNum = Number(activeProg?.currentDay) || 1;
+    const isProgramRestDay = activeProg
+      ? currentDayNum % 7 === 0
+      : dow === 0;
+    const todayWorkoutTitle = activeProg?.programTitle
+      ? `${activeProg.programTitle} · Day ${currentDayNum}`
+      : undefined;
+
+    const uid = user?.uid || "";
+    const localMeals = uid
+      ? readLocalNutritionEntries(uid).filter(
+          (entry) => entry.type === "food" && entry.date === currentKey
+        )
+      : [];
+    const loggedMealSlotsToday = localMeals
+      .map((m) => m.mealSlot)
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+    const caloriesLogged = localMeals.reduce((acc, m) => acc + (Number(m.calories) || 0), 0);
+    const calorieGoal = Number(user?.nutritionProfile?.calorieTarget) || 0;
+    const remainingCalories =
+      calorieGoal > 0 ? Math.max(0, Math.round(calorieGoal - caloriesLogged)) : undefined;
+
+    const suggestedMealSlot = getNextMealSlotForHour(nowParts.hour);
+    const cachedPlan = uid ? readCachedMealPlanLocal(uid, currentKey) : null;
+    const matchedDish =
+      cachedPlan?.nextMealSuggestion?.slot?.toLowerCase() === suggestedMealSlot.toLowerCase()
+        ? cachedPlan?.nextMealSuggestion?.dishName
+        : cachedPlan?.meals?.find((m) => m.slot.toLowerCase() === suggestedMealSlot.toLowerCase())
+            ?.dishName;
+
+    return {
+      timeZone: tz,
+      workoutDoneToday,
+      isRestDayToday: isProgramRestDay,
+      todayWorkoutTitle,
+      loggedMealSlotsToday,
+      suggestedMealSlot,
+      nextMealDishName: matchedDish,
+      remainingCalories
+    };
+  }, [user?.timeZone, user?.uid, user?.nutritionProfile?.calorieTarget, activityLogs, programProgress, activeProgramId]);
+
+  const activePlanSummary = useMemo(() => buildTodayContext(), [buildTodayContext]);
+
+  // Cancel today's native workout/nutrition reminder slots immediately once completed
   useEffect(() => {
-    const checkReminder = () => {
+    if (activePlanSummary.workoutDoneToday) {
+      void cancelCompletedCategoryReminderForToday("workout", resolvedTz);
+    }
+    if (
+      activePlanSummary.suggestedMealSlot &&
+      (activePlanSummary.loggedMealSlotsToday || []).some(
+        (s) => s.toLowerCase() === activePlanSummary.suggestedMealSlot?.toLowerCase()
+      )
+    ) {
+      void cancelCompletedCategoryReminderForToday("nutrition", resolvedTz);
+    }
+  }, [
+    activePlanSummary.workoutDoneToday,
+    activePlanSummary.suggestedMealSlot,
+    activePlanSummary.loggedMealSlotsToday,
+    resolvedTz
+  ]);
+
+  // Periodic check loop for scheduled workout & meal push notifications (runs every 30s when visible)
+  useEffect(() => {
+    const checkReminders = () => {
+      const ctx = buildTodayContext();
       const schedule = getSavedReminderSchedule();
-      checkAndTriggerScheduledReminder(schedule, user?.displayName);
+      void checkAndTriggerScheduledReminder(schedule, user?.displayName, ctx);
+      const mealSchedule = getSavedMealReminderSchedule();
+      void checkAndTriggerScheduledMealReminder(mealSchedule, user?.displayName, ctx);
     };
 
-    const initialTimer = setTimeout(checkReminder, 2000);
-    const stopInterval = createVisibilityAwareInterval(checkReminder, 30000, { runOnVisible: true });
+    const initialTimer = setTimeout(checkReminders, 2000);
+    const stopInterval = createVisibilityAwareInterval(checkReminders, 30000, { runOnVisible: true });
     return () => {
       clearTimeout(initialTimer);
       stopInterval();
     };
-  }, [user?.displayName]);
+  }, [user?.displayName, buildTodayContext]);
 
   // Periodic 7-day progress reminder check (reminds every 7 days about progress and effort)
   useEffect(() => {
@@ -126,35 +242,48 @@ export default function DailyNotificationController() {
     };
   }, [user, activityLogs, vitalsLogs]);
   
-  // Track daily tasks list (saved in localStorage to persist completion state)
+  // Track daily tasks list (resets at local midnight & app reopen, preserves prior logs in history)
   const [tasks, setTasks] = useState<{ id: string; text: string; done: boolean; category: string }[]>(() => {
     const saved = safeStorageGet("alexfit_daily_tasks_state");
+    const initDateKey = getLocalDateKey(Date.now(), resolvedTz);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // Check if it was saved on a previous day. If so, reset!
         const lastSavedDate = safeStorageGet("alexfit_daily_tasks_date");
-        const todayStr = new Date().toDateString();
-        if (lastSavedDate === todayStr) {
+        if (lastSavedDate === initDateKey && Array.isArray(parsed)) {
           return parsed;
         }
       } catch (e) {}
     }
-
-    // Default checklist depending on user preferences or profile
-    return [
-      { id: "task-workout", text: "Complete today's workout session", done: false, category: "Workout" },
-      { id: "task-hydration", text: "Hydrate: Log at least 3.0L of pure water", done: false, category: "Hydration" },
-      { id: "task-protein", text: "Log meal macros: Aim for 1.8g of protein per kg", done: false, category: "Nutrition" },
-      { id: "task-weight", text: "Register morning weight in telemetry logs", done: false, category: "Tracking" },
-    ];
+    return buildDefaultDailyTasks(activePlanSummary.todayWorkoutTitle, activePlanSummary.isRestDayToday);
   });
 
-  // Persist tasks and today's date
+  // Reset daily tasks cleanly on local midnight rollover or app reopen on a new calendar date
+  useEffect(() => {
+    const lastSavedDate = safeStorageGet("alexfit_daily_tasks_date");
+    if (lastSavedDate !== todayKey) {
+      const fresh = buildDefaultDailyTasks(activePlanSummary.todayWorkoutTitle, activePlanSummary.isRestDayToday);
+      setTasks(fresh);
+      safeStorageSet("alexfit_daily_tasks_state", JSON.stringify(fresh));
+      safeStorageSet("alexfit_daily_tasks_date", todayKey);
+    }
+
+    return subscribeLocalMidnightRollover(
+      () => resolvedTz,
+      (detail) => {
+        const fresh = buildDefaultDailyTasks(activePlanSummary.todayWorkoutTitle, activePlanSummary.isRestDayToday);
+        setTasks(fresh);
+        safeStorageSet("alexfit_daily_tasks_state", JSON.stringify(fresh));
+        safeStorageSet("alexfit_daily_tasks_date", detail.currentDateKey);
+      }
+    );
+  }, [todayKey, resolvedTz, activePlanSummary.todayWorkoutTitle, activePlanSummary.isRestDayToday]);
+
+  // Persist tasks and today's local date key
   useEffect(() => {
     safeStorageSet("alexfit_daily_tasks_state", JSON.stringify(tasks));
-    safeStorageSet("alexfit_daily_tasks_date", new Date().toDateString());
-  }, [tasks]);
+    safeStorageSet("alexfit_daily_tasks_date", todayKey);
+  }, [tasks, todayKey]);
 
   // Sync notification permission status
   useEffect(() => {
@@ -239,30 +368,31 @@ export default function DailyNotificationController() {
     );
   };
 
-  // Time-based periodic check (paused when tab hidden)
+  // Time-based periodic check using resolved local timezone; skips completed items
   useEffect(() => {
     const stopInterval = createVisibilityAwareInterval(() => {
-      const now = new Date();
-      const currentHrMin = `${now.getHours().toString().padStart(2, "0")}:${now.getMinutes().toString().padStart(2, "0")}`;
-      
+      const nowParts = getLocalTimeParts(Date.now(), resolvedTz);
+      const currentHrMin = `${String(nowParts.hour).padStart(2, "0")}:${String(nowParts.minute).padStart(2, "0")}`;
+
       if (currentHrMin === reminderTime && notificationsEnabled) {
-        const remainingTasks = tasks.filter(t => !t.done).length;
+        const dedupeKey = `alexfit_checklist_notif_${nowParts.dateKey}_${currentHrMin}`;
+        if (safeStorageGet(dedupeKey) === "1") return;
+
+        const remainingTasks = tasks.filter(
+          (t) => !t.done && !(t.id === "task-workout" && activePlanSummary.workoutDoneToday)
+        ).length;
         if (remainingTasks > 0) {
+          safeStorageSet(dedupeKey, "1");
           triggerLocalNotification(
             "AlexFitnessHub: Daily Reminder! ⏰",
             `You have ${remainingTasks} active training items left for today. Keep the streak alive!`
-          );
-        } else {
-          triggerLocalNotification(
-            "Perfect Day Achieved! ⭐",
-            "Awesome work! All physical daily protocols have been successfully executed."
           );
         }
       }
     }, 60000);
 
     return () => stopInterval();
-  }, [reminderTime, notificationsEnabled, tasks]);
+  }, [reminderTime, notificationsEnabled, tasks, resolvedTz, activePlanSummary.workoutDoneToday]);
 
   // Handle reminder time change
   const handleTimeChange = (time: string) => {

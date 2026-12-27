@@ -4,7 +4,17 @@ import { doc, updateDoc } from "firebase/firestore";
 import { LocalNotifications, type Weekday } from "@capacitor/local-notifications";
 import { db, getVerifiedFirebaseUid } from "../lib/firebase";
 import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
-import { getLocalDateKey } from "./timezone";
+import {
+  addDaysToLocalDateKey,
+  formatLocalDate,
+  getLocalDateKey,
+  getLocalDayOfWeek,
+  getLocalTimeParts,
+  getNextMealSlotForHour,
+  getUtcOffsetMinutes,
+  resolveUserTimeZone,
+  type MealSlotType
+} from "./timezone";
 import {
   ANNOUNCEMENT_ANDROID_CHANNEL,
   APP_NOTIFICATION_BADGE,
@@ -21,11 +31,39 @@ import {
 } from "./notificationEnvironment";
 
 export const STORAGE_KEY_REMINDER_SCHEDULE = "alexfit_workout_reminder_schedule";
+export const STORAGE_KEY_MEAL_REMINDER_SCHEDULE = "alexfit_meal_reminder_schedule";
 export const REMINDER_SCHEDULE_EVENT = "alexfit:workout_reminder_schedule_updated";
 export const NOTIFICATION_CLICK_NAV_EVENT = "alexfit:notification_navigate";
 
 const NATIVE_REMINDER_CHANNEL_ID = BRANDED_NOTIFICATION_CATEGORIES.workout.channelId;
 const NATIVE_REMINDER_ID_BASE = BRANDED_NOTIFICATION_CATEGORIES.workout.nativeChannelNumericBase; // 4100..4106 represent Sun..Sat
+const NATIVE_MEAL_CHANNEL_ID = BRANDED_NOTIFICATION_CATEGORIES.nutrition.channelId;
+const NATIVE_MEAL_ID_BASE = BRANDED_NOTIFICATION_CATEGORIES.nutrition.nativeChannelNumericBase; // 4300..4306
+
+export interface MealReminderSchedule {
+  enabled: boolean;
+  scheduledTime: string; // HH:mm 24h
+  activeDays: number[]; // 0=Sun..6=Sat
+  soundEnabled: boolean;
+}
+
+export const DEFAULT_MEAL_REMINDER_SCHEDULE: MealReminderSchedule = {
+  enabled: false,
+  scheduledTime: "12:30",
+  activeDays: [0, 1, 2, 3, 4, 5, 6],
+  soundEnabled: true
+};
+
+export interface TodayReminderContext {
+  timeZone?: string | null;
+  workoutDoneToday?: boolean;
+  isRestDayToday?: boolean;
+  todayWorkoutTitle?: string;
+  loggedMealSlotsToday?: string[];
+  suggestedMealSlot?: MealSlotType;
+  nextMealDishName?: string;
+  remainingCalories?: number;
+}
 
 export const DEFAULT_REMINDER_SCHEDULE: WorkoutReminderSchedule = {
   enabled: false,
@@ -177,6 +215,85 @@ export function getSavedReminderSchedule(): WorkoutReminderSchedule {
     console.error("[Push Notification] Failed to load schedule from storage:", e);
   }
   return { ...DEFAULT_REMINDER_SCHEDULE };
+}
+
+export function getSavedMealReminderSchedule(): MealReminderSchedule {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_MEAL_REMINDER_SCHEDULE);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return {
+        ...DEFAULT_MEAL_REMINDER_SCHEDULE,
+        ...parsed
+      };
+    }
+  } catch {}
+  return { ...DEFAULT_MEAL_REMINDER_SCHEDULE };
+}
+
+export async function scheduleNativeMealReminders(
+  schedule: MealReminderSchedule
+): Promise<void> {
+  if (!isCapacitorNative()) return;
+  try {
+    const idsToCancel = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      id: NATIVE_MEAL_ID_BASE + day
+    }));
+    await LocalNotifications.cancel({ notifications: idsToCancel }).catch(() => {});
+
+    if (!schedule.enabled || !schedule.activeDays || schedule.activeDays.length === 0) {
+      return;
+    }
+
+    const perm = await syncNativeNotificationPermission();
+    if (perm !== "granted") return;
+    await ensureNativeNotificationChannel();
+
+    const trigger = calculateTriggerTime(schedule.scheduledTime, 0);
+    const mealSlot = getNextMealSlotForHour(trigger.hour);
+    const notifications = schedule.activeDays
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+      .map((jsDay) => ({
+        id: NATIVE_MEAL_ID_BASE + jsDay,
+        title: `${mealSlot.toUpperCase()} REMINDER`,
+        body: `Time for your ${mealSlot.toLowerCase()}. Open ALEXFITNESSHUB Nutrition to check today's macro target.`,
+        channelId: NATIVE_MEAL_CHANNEL_ID,
+        isExactNotification: false,
+        schedule: {
+          on: {
+            weekday: (jsDay + 1) as Weekday,
+            hour: trigger.hour,
+            minute: trigger.minute
+          },
+          repeats: true,
+          allowWhileIdle: true
+        },
+        extra: {
+          url: "/?view=nutrition",
+          category: "nutrition",
+          action: "scheduled_meal_reminder",
+          scheduledTime: schedule.scheduledTime
+        }
+      }));
+
+    if (notifications.length > 0) {
+      await LocalNotifications.schedule({ notifications });
+    }
+  } catch (err) {
+    console.warn("[Native Notification] Failed to schedule repeating meal reminders:", err);
+  }
+}
+
+export function saveMealReminderSchedule(schedule: MealReminderSchedule): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_MEAL_REMINDER_SCHEDULE, JSON.stringify(schedule));
+    window.dispatchEvent(new CustomEvent(REMINDER_SCHEDULE_EVENT, { detail: { mealSchedule: schedule } }));
+    if (isCapacitorNative()) {
+      void scheduleNativeMealReminders(schedule);
+    }
+  } catch (err) {
+    console.error("[Push Notification] Failed to save meal schedule:", err);
+  }
 }
 
 /**
@@ -564,46 +681,82 @@ export function calculateTriggerTime(
 }
 
 /**
+ * Resolves exact UTC epoch ms corresponding to a wall-clock YYYY-MM-DD HH:mm
+ * in a specific IANA timezone, handling DST offsets cleanly.
+ */
+export function getTimestampForLocalWallClock(
+  dateKey: string,
+  hour: number,
+  minute: number,
+  timeZone?: string | null
+): number {
+  const tz = resolveUserTimeZone(timeZone);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || "").trim());
+  if (!m) return Date.now();
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const targetUtcAsWall = Date.UTC(y, mo - 1, d, hour, minute, 0, 0);
+  const firstOffsetMin = getUtcOffsetMinutes(targetUtcAsWall, tz);
+  let candidateMs = targetUtcAsWall - firstOffsetMin * 60000;
+  // Refine once across DST transitions where the offset at candidateMs differs from noon/nominal
+  const secondOffsetMin = getUtcOffsetMinutes(candidateMs, tz);
+  if (secondOffsetMin !== firstOffsetMin) {
+    candidateMs = targetUtcAsWall - secondOffsetMin * 60000;
+  }
+  return candidateMs;
+}
+
+/**
  * Calculate the next upcoming scheduled reminder occurrence description
+ * in the user's configured or device timezone, resilient across DST changes.
  */
 export function getNextScheduledReminderInfo(
-  schedule: WorkoutReminderSchedule
+  schedule: WorkoutReminderSchedule,
+  timeZone?: string | null,
+  nowMs: number = Date.now()
 ): {
   isScheduled: boolean;
   nextDate: Date | null;
   displaySummary: string;
   timeRemaining: string;
+  timeZone: string;
 } {
+  const tz = resolveUserTimeZone(timeZone);
   if (!schedule.enabled || !schedule.activeDays || schedule.activeDays.length === 0) {
     return {
       isScheduled: false,
       nextDate: null,
       displaySummary: "Reminders are currently paused",
-      timeRemaining: ""
+      timeRemaining: "",
+      timeZone: tz
     };
   }
 
-  const now = new Date();
+  const nowParts = getLocalTimeParts(nowMs, tz);
+  const todayKey = nowParts.dateKey;
   const triggerTime = calculateTriggerTime(schedule.scheduledTime, schedule.leadTimeMinutes);
 
-  // Look ahead up to 7 days
+  // Look ahead up to 7 local calendar days
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
-    const candidate = new Date(now);
-    candidate.setDate(candidate.getDate() + dayOffset);
-    candidate.setHours(triggerTime.hour, triggerTime.minute, 0, 0);
-
-    const dayOfWeek = candidate.getDay(); // 0 = Sunday, 1 = Monday...
+    const candidateKey = addDaysToLocalDateKey(todayKey, dayOffset);
+    const dayOfWeek = getLocalDayOfWeek(`${candidateKey}T12:00:00Z`, "UTC");
     if (!schedule.activeDays.includes(dayOfWeek)) {
       continue;
     }
 
-    // If dayOffset is 0 (today), candidate must be in the future
-    if (dayOffset === 0 && candidate.getTime() <= now.getTime()) {
+    const candidateMs = getTimestampForLocalWallClock(
+      candidateKey,
+      triggerTime.hour,
+      triggerTime.minute,
+      tz
+    );
+
+    if (candidateMs <= nowMs) {
       continue;
     }
 
-    // Found next occurrence!
-    const diffMs = candidate.getTime() - now.getTime();
+    const diffMs = candidateMs - nowMs;
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
 
@@ -617,7 +770,7 @@ export function getNextScheduledReminderInfo(
         ? "Today"
         : dayOffset === 1
         ? "Tomorrow"
-        : candidate.toLocaleDateString(undefined, { weekday: "long" });
+        : formatLocalDate(`${candidateKey}T12:00:00Z`, "UTC", { weekday: "long" });
 
     const leadNote =
       schedule.leadTimeMinutes > 0
@@ -626,11 +779,12 @@ export function getNextScheduledReminderInfo(
 
     return {
       isScheduled: true,
-      nextDate: candidate,
+      nextDate: new Date(candidateMs),
       displaySummary: `${dayName} at ${formatTime12Hour(
         `${String(triggerTime.hour).padStart(2, "0")}:${String(triggerTime.minute).padStart(2, "0")}`
       )}${leadNote}`,
-      timeRemaining: timeRemainingStr
+      timeRemaining: timeRemainingStr,
+      timeZone: tz
     };
   }
 
@@ -638,25 +792,79 @@ export function getNextScheduledReminderInfo(
     isScheduled: false,
     nextDate: null,
     displaySummary: "No upcoming scheduled days found",
-    timeRemaining: ""
+    timeRemaining: "",
+    timeZone: tz
   };
 }
 
 /**
- * Check if a reminder should fire right now based on current clock and schedule
+ * Cancels today's pending reminder slot for a completed activity (native & web guard)
+ * so completed workouts or logged meals are skipped without disturbing future days.
+ */
+export async function cancelCompletedCategoryReminderForToday(
+  category: "workout" | "nutrition",
+  timeZone?: string | null
+): Promise<void> {
+  const tz = resolveUserTimeZone(timeZone);
+  const todayStr = getLocalDateKey(Date.now(), tz);
+  markCategoryReminderDispatched(category, todayStr);
+  if (isCapacitorNative()) {
+    try {
+      const dow = getLocalDayOfWeek(Date.now(), tz);
+      const base = category === "workout" ? NATIVE_REMINDER_ID_BASE : NATIVE_MEAL_ID_BASE;
+      await LocalNotifications.cancel({ notifications: [{ id: base + dow }] }).catch(() => {});
+    } catch {}
+  }
+}
+
+/**
+ * Re-anchors repeating reminders when the user's timezone or DST rules change,
+ * preserving the same local wall-clock time.
+ */
+export async function resyncRemindersForTimeZoneChange(timeZone?: string | null): Promise<void> {
+  const tz = resolveUserTimeZone(timeZone);
+  const workoutSched = getSavedReminderSchedule();
+  const mealSched = getSavedMealReminderSchedule();
+  try {
+    const todayKey = getLocalDateKey(Date.now(), tz);
+    const prevKey = localStorage.getItem("alexfit_last_reminder_fired_key") || "";
+    if (prevKey && !prevKey.startsWith(todayKey)) {
+      localStorage.removeItem("alexfit_last_reminder_fired_key");
+    }
+  } catch {}
+  if (isCapacitorNative()) {
+    await scheduleNativeDailyReminders(workoutSched);
+    await scheduleNativeMealReminders(mealSched);
+  }
+}
+
+/**
+ * Check if a workout reminder should fire right now based on current local clock,
+ * today's actual plan, and completion status (skips if today's workout is already done).
  */
 export async function checkAndTriggerScheduledReminder(
   schedule: WorkoutReminderSchedule,
-  userName?: string
+  userName?: string,
+  todayContext?: TodayReminderContext
 ): Promise<boolean> {
   if (!schedule.enabled) return false;
+  const tz = resolveUserTimeZone(todayContext?.timeZone);
+  const nowMs = Date.now();
+  const nowParts = getLocalTimeParts(nowMs, tz);
+  const todayStr = nowParts.dateKey;
+
+  // Skip & cancel today's reminder if workout is already completed today
+  if (todayContext?.workoutDoneToday) {
+    await cancelCompletedCategoryReminderForToday("workout", tz);
+    return false;
+  }
+
   // On Capacitor Native, OS LocalNotifications handles scheduled repeating reminders directly; skip foreground poller to avoid duplicates.
   if (isCapacitorNative()) return false;
   if (!isPushNotificationSupported()) return false;
   if (getNotificationPermission() !== "granted") return false;
 
-  const now = new Date();
-  const currentDayOfWeek = now.getDay();
+  const currentDayOfWeek = getLocalDayOfWeek(nowMs, tz);
 
   // 1. Is today an active workout day?
   if (!schedule.activeDays.includes(currentDayOfWeek)) {
@@ -665,15 +873,14 @@ export async function checkAndTriggerScheduledReminder(
 
   // 2. Compute trigger time
   const trigger = calculateTriggerTime(schedule.scheduledTime, schedule.leadTimeMinutes);
-  const currentHour = now.getHours();
-  const currentMinute = now.getMinutes();
+  const currentHour = nowParts.hour;
+  const currentMinute = nowParts.minute;
 
   if (currentHour !== trigger.hour || currentMinute !== trigger.minute) {
     return false;
   }
 
   // 3. Prevent duplicate triggers on the exact same date and trigger time (also suppresses duplicate if FCM already arrived)
-  const todayStr = getLocalDateKey(now); // YYYY-MM-DD in user timezone
   if (wasCategoryReminderDispatched("workout", todayStr)) {
     return false;
   }
@@ -684,17 +891,26 @@ export async function checkAndTriggerScheduledReminder(
     return false;
   }
 
-  // Prepare branded notification copy
+  // Prepare branded notification copy matched to today's actual plan
   const athleteName = userName ? userName.split(" ")[0] : "Athlete";
   const workoutTimeDisplay = formatTime12Hour(schedule.scheduledTime);
   const isEarlyLead = schedule.leadTimeMinutes > 0;
+  const planTitle = todayContext?.todayWorkoutTitle?.trim();
 
   let title = BRANDED_NOTIFICATION_CATEGORIES.workout.title;
   let body = BRANDED_NOTIFICATION_CATEGORIES.workout.body;
 
-  if (isEarlyLead) {
+  if (todayContext?.isRestDayToday) {
+    title = "REST & RECOVERY DAY";
+    body = `${athleteName}, today is a scheduled rest day. Focus on light mobility, hydration, and recovery in ALEXFITNESSHUB.`;
+  } else if (isEarlyLead) {
     title = `WORKOUT REMINDER (${schedule.leadTimeMinutes}m)`;
-    body = `${athleteName}, your scheduled workout begins at ${workoutTimeDisplay}. Open ALEXFITNESSHUB.`;
+    body = planTitle
+      ? `${athleteName}, "${planTitle}" starts at ${workoutTimeDisplay}. Open ALEXFITNESSHUB.`
+      : `${athleteName}, your scheduled workout begins at ${workoutTimeDisplay}. Open ALEXFITNESSHUB.`;
+  } else if (planTitle) {
+    title = `TODAY'S WORKOUT · ${planTitle.toUpperCase()}`;
+    body = `${athleteName}, time for "${planTitle}" at ${workoutTimeDisplay}. Tap to launch today's session.`;
   }
 
   const dispatched = await dispatchBrowserWorkoutNotification({
@@ -721,6 +937,79 @@ export async function checkAndTriggerScheduledReminder(
     saveReminderSchedule(updatedSchedule);
   }
 
+  return dispatched;
+}
+
+/**
+ * Check if a meal reminder should fire right now at the user's chosen local time.
+ * Matches today's suggested meal slot and skips if that meal is already logged today.
+ */
+export async function checkAndTriggerScheduledMealReminder(
+  schedule: MealReminderSchedule,
+  userName?: string,
+  todayContext?: TodayReminderContext
+): Promise<boolean> {
+  if (!schedule.enabled) return false;
+  const tz = resolveUserTimeZone(todayContext?.timeZone);
+  const nowMs = Date.now();
+  const nowParts = getLocalTimeParts(nowMs, tz);
+  const todayStr = nowParts.dateKey;
+  const slot = todayContext?.suggestedMealSlot || getNextMealSlotForHour(nowParts.hour);
+  const loggedSlots = new Set(
+    (todayContext?.loggedMealSlotsToday || []).map((s) => String(s || "").trim().toLowerCase())
+  );
+
+  // Skip if user already logged today's meal for this slot
+  if (loggedSlots.has(slot.toLowerCase())) {
+    await cancelCompletedCategoryReminderForToday("nutrition", tz);
+    return false;
+  }
+
+  if (isCapacitorNative()) return false;
+  if (!isPushNotificationSupported()) return false;
+  if (getNotificationPermission() !== "granted") return false;
+
+  const currentDayOfWeek = getLocalDayOfWeek(nowMs, tz);
+  if (!schedule.activeDays.includes(currentDayOfWeek)) return false;
+
+  const [hStr, mStr] = (schedule.scheduledTime || "12:30").split(":");
+  const targetH = parseInt(hStr || "12", 10);
+  const targetM = parseInt(mStr || "30", 10);
+  if (nowParts.hour !== targetH || nowParts.minute !== targetM) {
+    return false;
+  }
+
+  if (wasCategoryReminderDispatched("nutrition", todayStr)) {
+    return false;
+  }
+
+  const athleteName = userName ? userName.split(" ")[0] : "Athlete";
+  const dishNote = todayContext?.nextMealDishName
+    ? `Suggested: ${todayContext.nextMealDishName}. `
+    : "";
+  const kcalNote =
+    typeof todayContext?.remainingCalories === "number" && todayContext.remainingCalories > 0
+      ? `${todayContext.remainingCalories} kcal left today.`
+      : todayContext?.isRestDayToday
+      ? "Keep recovery meals balanced."
+      : "Fuel up for today's training.";
+
+  const dispatched = await dispatchBrowserWorkoutNotification({
+    title: `${slot.toUpperCase()} REMINDER`,
+    body: `${athleteName}, it's time for ${slot}. ${dishNote}${kcalNote}`.trim(),
+    tag: `alexfit-scheduled-meal-${todayStr}`,
+    playSound: schedule.soundEnabled,
+    data: {
+      url: "/?view=nutrition",
+      category: "nutrition",
+      action: "scheduled_meal_reminder",
+      scheduledTime: schedule.scheduledTime
+    }
+  });
+
+  if (dispatched) {
+    markCategoryReminderDispatched("nutrition", todayStr);
+  }
   return dispatched;
 }
 

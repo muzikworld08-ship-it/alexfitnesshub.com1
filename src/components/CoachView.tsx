@@ -19,6 +19,7 @@ import {
   saveNutritionEntry,
   type NutritionEntry,
 } from "../services/nutritionService";
+import { buildClientTimeContextPayload, resolveUserTimeZone } from "../services/dateTimeService";
 
 interface InspirationItem {
   id: string;
@@ -159,15 +160,18 @@ export default function CoachView() {
 
     try {
       const token = await auth?.currentUser?.getIdToken();
+      const tz = resolveUserTimeZone(user?.timeZone);
       const response = await fetch("/api/gemini/generate-image", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "X-User-Timezone": tz,
           ...(token ? { "Authorization": `Bearer ${token}` } : {})
         },
         body: JSON.stringify({
           prompt: artPrompt,
-          aspectRatio: selectedRatio
+          aspectRatio: selectedRatio,
+          clientTimeContext: buildClientTimeContextPayload(tz)
         })
       });
 

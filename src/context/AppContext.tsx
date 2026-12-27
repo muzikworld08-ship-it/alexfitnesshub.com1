@@ -98,7 +98,13 @@ import { sendEmail } from "../services/emailNotificationService";
 import { isRestrictedHomeWorkout } from "../utils/adminWorkoutCleaner";
 import { sanitizeFormInstructions } from "../utils/formInstructions";
 import { updatePublicAthleteProfileSummary } from "../services/cardioService";
-import { getLocalDateKey, resolveUserTimeZone, setStoredTimeZone } from "../utils/timezone";
+import {
+  buildClientTimeContextPayload,
+  getLocalDateKey,
+  resolveUserTimeZone,
+  setStoredTimeZone,
+  subscribeLocalMidnightRollover
+} from "../utils/timezone";
 import { normalizeProgramCatalogKey } from "../constants/programCatalog";
 
 export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
@@ -3467,16 +3473,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setWeightLogs([]);
       }
     } else {
-      // Default logs to draw an initial pretty progress chart
-      const initialLogs: WeightGoalLog[] = [
-        { id: "1", date: "2026-06-01", weight: 81.2 },
-        { id: "2", date: "2026-06-03", weight: 80.8 },
-        { id: "3", date: "2026-06-06", weight: 80.5 },
-        { id: "4", date: "2026-06-09", weight: 79.9 },
-        { id: "5", date: "2026-06-12", weight: 79.2 },
-      ];
-      setWeightLogs(initialLogs);
-      safeSetItem(`fit_weights_${uid}`, JSON.stringify(initialLogs));
+      setWeightLogs([]);
     }
 
     // Load progress logs from Firestore if active
@@ -3511,15 +3508,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setVitalsLogs([]);
       }
     } else {
-      const initialVitals: VitalsLog[] = [
-        { id: "v1", userId: uid, date: "2026-06-01", restingHeartRate: 68, sleepDuration: 7.2, hydrationGlasses: 8, readinessScore: 82 },
-        { id: "v2", userId: uid, date: "2026-06-03", restingHeartRate: 65, sleepDuration: 6.8, hydrationGlasses: 7, readinessScore: 76 },
-        { id: "v3", userId: uid, date: "2026-06-06", restingHeartRate: 62, sleepDuration: 8.0, hydrationGlasses: 10, readinessScore: 94 },
-        { id: "v4", userId: uid, date: "2026-06-09", restingHeartRate: 64, sleepDuration: 7.5, hydrationGlasses: 8, readinessScore: 86 },
-        { id: "v5", userId: uid, date: "2026-06-12", restingHeartRate: 60, sleepDuration: 8.2, hydrationGlasses: 9, readinessScore: 96 },
-      ];
-      setVitalsLogs(initialVitals);
-      safeSetItem(`fit_vitals_${uid}`, JSON.stringify(initialVitals));
+      setVitalsLogs([]);
     }
 
     if (verifiedAuthUid) {
@@ -4684,10 +4673,13 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     try {
       // 2. Query Gemini-certified proxy
       const token = await auth?.currentUser?.getIdToken();
+      const tz = resolveUserTimeZone(user.timeZone);
+      const clientTimeContext = buildClientTimeContextPayload(tz);
       const response = await fetch("/api/gemini/coach", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
+          "X-User-Timezone": tz,
           ...(token ? { "Authorization": `Bearer ${token}` } : {})
         },
         body: JSON.stringify({
@@ -4698,7 +4690,9 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           history: chatMessages.slice(-8), // send last 8 turns of context
           userEmail: user.email,
           includeWarmup: options?.includeWarmup ?? false,
+          clientTimeContext,
           coachContextSummary: [
+            `LocalClock: ${clientTimeContext.localDate} ${clientTimeContext.localTime} (${clientTimeContext.dayName}, ${clientTimeContext.timeOfDayPeriod}, TZ: ${clientTimeContext.timeZone})`,
             user.gender ? `Gender: ${user.gender}` : "",
             user.fitnessLevel || user.workoutExperience ? `Level: ${user.fitnessLevel || user.workoutExperience}` : "",
             user.trainingLocation ? `Location: ${user.trainingLocation}` : "",
@@ -5608,6 +5602,31 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     };
     await syncUserToStorageAndPlatform(updated);
   };
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    const tz = resolveUserTimeZone(user.timeZone);
+    const checkDailyHydrationReset = (dateKey: string) => {
+      if (user.waterLastLogged && user.waterLastLogged !== dateKey) {
+        const rolled: UserProfile = {
+          ...user,
+          waterIntakeToday: 0,
+          waterLastLogged: dateKey,
+        };
+        setUser(rolled);
+        safeSetItem(`fit_user_${user.uid}`, JSON.stringify(rolled));
+        safeSetItem("fit_active_user", JSON.stringify(rolled));
+        void syncUserToStorageAndPlatform(rolled).catch(() => {});
+      }
+    };
+    checkDailyHydrationReset(getLocalDateKey(Date.now(), tz));
+    return subscribeLocalMidnightRollover(
+      () => tz,
+      (detail) => {
+        checkDailyHydrationReset(detail.currentDateKey);
+      }
+    );
+  }, [user?.uid, user?.timeZone, user?.waterLastLogged]);
 
   const addCommunityPost = async (content: string, category: "Progress Picture" | "Workout Result" | "Transformation Story" | "Achievement" | "General Discussion" | "Challenge", imageUrl?: string) => {
     if (!user) return;

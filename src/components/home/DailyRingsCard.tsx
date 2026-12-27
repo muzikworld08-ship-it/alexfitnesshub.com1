@@ -8,11 +8,13 @@ import {
   subscribeDailyMetrics,
   type DailyMetricsRecord,
 } from "../../services/dailyMetricsService";
-import { loadNutritionEntriesRange, getLocalDateKey } from "../../services/nutritionService";
+import { loadNutritionEntriesRange } from "../../services/nutritionService";
+import { extractLocalDateKey, resolveUserTimeZone, useLocalDateKey } from "../../services/dateTimeService";
 import type { ActivityLog } from "../../types";
 
 interface DailyRingsCardProps {
   userId?: string;
+  timeZone?: string | null;
   calorieTarget?: number;
   activityLogs: ActivityLog[];
   onOpenNutrition?: () => void;
@@ -66,11 +68,13 @@ function RingCircle({
 
 export default function DailyRingsCard({
   userId,
+  timeZone,
   calorieTarget = 2100,
   activityLogs,
   onOpenNutrition,
 }: DailyRingsCardProps) {
-  const todayKey = getTodayMetricsDateKey();
+  const activeTimeZone = resolveUserTimeZone(timeZone);
+  const todayKey = useLocalDateKey(activeTimeZone);
   const [metrics, setMetrics] = useState<DailyMetricsRecord>(() =>
     loadLocalDailyMetrics(userId, todayKey)
   );
@@ -88,8 +92,7 @@ export default function DailyRingsCard({
 
   useEffect(() => {
     let active = true;
-    const nutKey = getLocalDateKey();
-    loadNutritionEntriesRange(userId || "guest", nutKey, nutKey)
+    loadNutritionEntriesRange(userId || "guest", todayKey, todayKey)
       .then((res) => {
         if (!active) return;
         const list = Array.isArray(res) ? res : res?.entries || [];
@@ -109,14 +112,14 @@ export default function DailyRingsCard({
     let burn = 0;
     for (const log of activityLogs || []) {
       const raw = (log as any)?.date || (log as any)?.completedAt || (log as any)?.timestamp || (log as any)?.createdAt;
-      const dk = typeof raw === "string" ? raw.slice(0, 10) : "";
+      const dk = extractLocalDateKey(raw, activeTimeZone) || "";
       if (dk === todayKey) {
         burn += Math.max(0, Number((log as any)?.caloriesBurned || (log as any)?.calories || 0));
       }
     }
     const stepBurn = Math.round((metrics.steps || 0) * 0.04);
     return Math.max(metrics.activeCaloriesBurned || 0, Math.round(burn + stepBurn));
-  }, [activityLogs, metrics.activeCaloriesBurned, metrics.steps, todayKey]);
+  }, [activityLogs, activeTimeZone, metrics.activeCaloriesBurned, metrics.steps, todayKey]);
 
   const activityGoal = 500;
   const activityPct = clampPct(activeCaloriesToday, activityGoal);

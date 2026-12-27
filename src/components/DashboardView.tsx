@@ -42,6 +42,7 @@ import OfflineMediaPackCard from "./OfflineMediaPackCard";
 import { getWorkoutForProgramAndDay } from "../data/challengeEngineDatabase";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveAthleteTier, resolveActiveProgramId } from "../utils/athleteContext";
+import { formatLocalDate, useLocalDateKey } from "../services/dateTimeService";
 
 const DashTabFallback = () => (
   <div className="py-12 space-y-4 animate-pulse">
@@ -337,7 +338,7 @@ export default function DashboardView({ activeView = "dashboard", setView }: Das
                     Premium Subscription Expiring Soon
                   </h4>
                   <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD] mt-1 leading-relaxed font-semibold">
-                    Your premium subscription is expiring in <strong className="font-extrabold text-[#171717] dark:text-white">{expiryDays === 0 ? "today" : expiryDays === 1 ? "1 day" : `${expiryDays} days`}</strong> on {new Date(user!.subscriptionExpiry!).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}. Renew now to preserve full access to elite training library, custom nutritional splits, active AI coaching, and biometrics.
+                    Your premium subscription is expiring in <strong className="font-extrabold text-[#171717] dark:text-white">{expiryDays === 0 ? "today" : expiryDays === 1 ? "1 day" : `${expiryDays} days`}</strong> on {formatLocalDate(user!.subscriptionExpiry!, user?.timeZone, { month: 'long', day: 'numeric', year: 'numeric' })}. Renew now to preserve full access to elite training library, custom nutritional splits, active AI coaching, and biometrics.
                   </p>
                 </div>
               </div>
@@ -1245,6 +1246,7 @@ function RoutinesAndSetsView() {
 // 1. WEEKLY REPORTS (PREMIUM AUDITS) SUBVIEW
 // ==========================================
 function WeeklyReportsView({ reports, onGenerate }: { reports: any[]; onGenerate: () => Promise<void> }) {
+  const { user } = useApp();
   const [generating, setGenerating] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1327,7 +1329,7 @@ function WeeklyReportsView({ reports, onGenerate }: { reports: any[]; onGenerate
                     <div className="flex items-center gap-3 text-[10px] text-[#666666] dark:text-[#BDBDBD] font-bold">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5" />
-                        {new Date(report.sentAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                        {formatLocalDate(report.sentAt, user?.timeZone, { month: 'short', day: 'numeric', year: 'numeric' })}
                       </span>
                       <span>•</span>
                       <span className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 px-1.5 py-0.5 rounded uppercase font-bold text-[8px] tracking-wide">
@@ -1393,23 +1395,29 @@ function WeeklyReportsView({ reports, onGenerate }: { reports: any[]; onGenerate
 // 2. DAILY HABIT TRACKER SUBVIEW
 // ==========================================
 function HabitTrackerView() {
-  const [habits, setHabits] = useState<Array<{ id: string; name: string; desc: string; done: boolean }>>([
+  const { user } = useApp();
+  const buildDefaultHabits = () => [
     { id: "hydration", name: "Lemon & Cucumber Hydration Protocol", desc: "Consumed at least 8 glasses of cucumber/lemon ambient water", done: false },
     { id: "protein", name: "Lean Protein Target", desc: "Secure 1.6g to 2.2g of high quality protein per kg of body weight", done: false },
     { id: "sleep", name: "8 Hours Growth Sleep", desc: "Optimal sleep hygiene for nocturnal growth hormone release", done: false },
     { id: "core", name: "Daily Core Conditioning", desc: "Completed 5-10 minute specialized kinetic abdominal strengthening", done: false },
     { id: "mobility", name: "Post-Workout Eccentric Stretch", desc: "3-5 sets of passive active stretch to release tissue micro-tears", done: false }
-  ]);
+  ];
+  const [habits, setHabits] = useState<Array<{ id: string; name: string; desc: string; done: boolean }>>(buildDefaultHabits);
 
   const [history, setHistory] = useState<Record<string, number>>({});
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = useLocalDateKey(user?.timeZone);
 
   useEffect(() => {
     const savedHabits = localStorage.getItem(`alexfit_habits_status_${todayStr}`);
     if (savedHabits) {
       try {
         setHabits(JSON.parse(savedHabits));
-      } catch (e) {}
+      } catch (e) {
+        setHabits(buildDefaultHabits());
+      }
+    } else {
+      setHabits(buildDefaultHabits());
     }
     const savedHistory = localStorage.getItem("alexfit_habits_streak");
     if (savedHistory) {
@@ -1417,7 +1425,7 @@ function HabitTrackerView() {
         setHistory(JSON.parse(savedHistory));
       } catch (e) {}
     }
-  }, []);
+  }, [todayStr]);
 
   const handleToggleHabit = (id: string) => {
     const updated = habits.map(h => {

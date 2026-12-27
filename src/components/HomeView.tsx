@@ -455,12 +455,14 @@ function HomeView({ setView }: HomeViewProps) {
 
         <HomeWeeklySummaryCard
           userId={user.uid}
+          timeZone={user.timeZone}
           activityLogs={activityLogs || []}
           onOpenCardio={() => setView("cardio")}
         />
 
         <DailyRingsCard
           userId={user.uid}
+          timeZone={user.timeZone}
           calorieTarget={(user as any)?.nutritionProfile?.calorieTarget || 2100}
           activityLogs={activityLogs || []}
           onOpenNutrition={() => setView("nutrition")}

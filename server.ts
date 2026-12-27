@@ -110,6 +110,14 @@ import {
   type ChallengeDayScheduleMeta,
   type ChallengeLockRecord,
 } from "./src/utils/challengeScheduleLock";
+import {
+  addDaysToLocalDateKey,
+  buildAiTimeSystemInstruction,
+  getLocalDateKey,
+  isValidTimeZone,
+  resolveServerTimeContext,
+  type AiTimeContext
+} from "./src/server/dateTimeContext";
 
 // Load environment variables
 dotenv.config();
@@ -864,7 +872,7 @@ const brandFooter = `
       <a href="https://www.facebook.com/alexfitnesshub" style="color: #94A3B8; text-decoration: none; margin: 0 6px;">Facebook</a>
     </div>
     <p style="color: #475569; font-family: 'JetBrains Mono', monospace; font-size: 9px; margin: 16px 0 0 0; letter-spacing: 1px;">
-      &copy; 2026 ALEXFITNESSHUB. ALL RIGHTS RESERVED.
+      &copy; ${new Date().getFullYear()} ALEXFITNESSHUB. ALL RIGHTS RESERVED.
     </p>
   </div>
 `;
@@ -2491,6 +2499,7 @@ app.post("/api/mail/subscribe", async (req: any, res: any) => {
 // 1. AI COACH PROFILE PROXY
 app.post("/api/gemini/coach", requirePremium, async (req, res) => {
   const { goal, currentWeight, targetWeight, query, history = [], userEmail, includeWarmup, coachContextSummary } = req.body;
+  const timeCtx = resolveServerTimeContext(req);
 
   const warmupInstruction = includeWarmup ? `
 ### WARM-UP GENERATOR IS ACTIVATED:
@@ -2501,7 +2510,9 @@ You MUST prepend a dedicated "5-Minute Dynamic Warm-Up Sequence" before any reco
       ? `\n\n[AUTHENTICATED USER CONTEXT]\n${coachContextSummary.trim().slice(0, 2200)}`
       : "";
 
-  const systemInstruction = `You are Coach Aura, the virtual premium personal trainer and expert diet coach at "AlexFitnessHub".
+  const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
+
+You are Coach Aura, the virtual premium personal trainer and expert diet coach at "AlexFitnessHub".
 The user has a current weight of ${currentWeight || "unspecified"} kg and a target weight of ${targetWeight || "unspecified"} kg.
 Their primary goal is "${goal || "Fitness Maintenance"}".
 Never fabricate stats or progress not present in the context. Keep guidance practical, science-backed, and cleanly formatted in Markdown.${warmupInstruction}`;
@@ -2563,6 +2574,7 @@ Never fabricate stats or progress not present in the context. Keep guidance prac
 // 1.25. AI-POWERED IMAGE GENERATOR WITH ASPECT RATIOS
 app.post("/api/gemini/generate-image", requirePremium, async (req, res) => {
   const { prompt, aspectRatio = "1:1" } = req.body;
+  const timeCtx = resolveServerTimeContext(req);
 
   if (!prompt || !prompt.trim()) {
     return res.status(400).json({ error: "Please specify a detailed prompt to generate an image." });
@@ -2591,7 +2603,7 @@ app.post("/api/gemini/generate-image", requirePremium, async (req, res) => {
 
     const interaction = await ai.interactions.create({
       model: "gemini-3.1-flash-image",
-      input: prompt,
+      input: `${prompt.trim()}\n[Context: local ${timeCtx.timeOfDayPeriod}, ${timeCtx.dayName} ${timeCtx.localDate} in ${timeCtx.timeZone}]`,
       store: false,
       response_modalities: ["IMAGE"],
       generation_config: {
@@ -2662,7 +2674,10 @@ app.post("/api/gemini/quick-tip", requirePremium, async (req, res) => {
       contents = `The user has logged the following recent exercises:\n${logsSummary}\n\nTheir goal is: ${goal || "General Fitness"}.\nGenerate a highly personalized "Quick Tip" containing form advice and recovery/nutrition suggestions specifically for these exercises. Focus on joint health, stretching, or specific biomechanical tips.`;
     }
 
-    const systemInstruction = `You are a high-level sports biomechanics expert and elite athletic recovery scientist.
+    const timeCtx = resolveServerTimeContext(req);
+    const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
+
+You are a high-level sports biomechanics expert and elite athletic recovery scientist.
 Provide a single, impact-focused, highly action-oriented wellness/recovery tip called "AI Form & Recovery Guide".
 Keep it very concise, formatting it as clean Markdown with exactly 3 highly direct actionable bullets. Use encouraging, high-level sports science terminology. Avoid prefaces, introductions, or lengthy paragraphs. Ensure it fits easily inside a dashboard element.`;
 
@@ -2692,8 +2707,9 @@ Keep it very concise, formatting it as clean Markdown with exactly 3 highly dire
 
 // 1.7. AI-POWERED PERSONAL FITNESS PLAN GENERATOR ENDPOINT
 app.post("/api/gemini/generate-plan", requirePremium, async (req: any, res: any) => {
-  let { scaleDaysState = "Normal" } = req.body;
+  let { scaleDaysState = "Normal", todayScheduleContext = null, lastWorkout = null } = req.body;
   let profile = req.user?.profile || req.body.profile || req.user || {};
+  const timeCtx = resolveServerTimeContext(req, { timeZone: profile?.timeZone });
   const isPremium = true;
 
   // Fallback engine if Gemini is not present, or if it errors out
@@ -2892,7 +2908,28 @@ app.post("/api/gemini/generate-plan", requirePremium, async (req: any, res: any)
       });
     }
 
-    const waterSchedule = `Drink 500ml upon waking, 500ml mid-morning, 500ml pre-workout, 500ml post-workout, 500ml with lunch, 500ml with dinner.`;
+    const isRestScheduledToday = Boolean(todayScheduleContext?.isRestDay);
+    const isCardioScheduledToday = Boolean(todayScheduleContext?.isCardioOnly);
+    const timeCue =
+      timeCtx.timeOfDayPeriod === "morning"
+        ? "Morning Training Window (prioritize thorough dynamic warm-up & clean pre-training hydration)"
+        : timeCtx.timeOfDayPeriod === "afternoon"
+        ? "Afternoon Peak Strength Window"
+        : timeCtx.timeOfDayPeriod === "evening"
+        ? "Evening Training Window (controlled intensity so sleep quality stays high)"
+        : "Late Night Recovery Window (keep volume gentle or shift heavy lifts to tomorrow morning)";
+    const lastWorkoutNote =
+      lastWorkout && (lastWorkout.exerciseName || lastWorkout.dateKey)
+        ? ` | Last workout: ${lastWorkout.exerciseName || "Session"} (${typeof lastWorkout.daysAgo === "number" ? (lastWorkout.daysAgo === 0 ? "earlier today" : `${lastWorkout.daysAgo}d ago`) : lastWorkout.dateKey})`
+        : "";
+
+    if (isRestScheduledToday) {
+      lifts = [];
+      duration = 20;
+      cardio = "Scheduled Rest & Active Recovery Day — 20 min light mobility & gentle walk only.";
+    }
+
+    const waterSchedule = `Drink 500ml warm lemon, cucumber & pinch of salt water upon waking, 500ml mid-morning, 500ml pre-workout, 500ml post-workout, 500ml with lunch, 500ml with dinner.`;
     const waterTargetMl = Math.round(weight * 35 + (activity.toLowerCase().includes("very") ? 600 : 0));
 
     return {
@@ -2901,7 +2938,11 @@ app.post("/api/gemini/generate-plan", requirePremium, async (req: any, res: any)
       morningRoutine: mornRoutine,
       breakfastRecommendation: breakfast,
       waterIntakeSchedule: waterSchedule,
-      workoutRecommendation: `Today's customized workout session: ${experience} ${goal} protocol (Duration: ${duration} mins)`,
+      workoutRecommendation: isRestScheduledToday
+        ? `Today (${timeCtx.dayName}, ${timeCtx.localDate}) is a Scheduled Rest Day — allow tissue repair, keep steps easy, and focus on hydration & whole foods.${lastWorkoutNote}`
+        : isCardioScheduledToday
+        ? `${timeCtx.dayName} Cardio Focus (${timeCue}): ${experience} endurance conditioning (${duration} mins)${lastWorkoutNote}`
+        : `${timeCtx.dayName} ${timeCue}: ${experience} ${goal} protocol (${duration} mins)${lastWorkoutNote}`,
       lunchRecommendation: lunch,
       snackRecommendation: snack,
       dinnerRecommendation: dinner,
@@ -2967,11 +3008,15 @@ User profile details:
 - Wake Up Time: ${profile.wakeUpTime || "06:00 AM"}
 - Bed Time: ${profile.bedTime || "10:00 PM"}
 - Country and Region: ${profile.countryRegion || "Nigeria"}
+- Today's Local Date & Clock: ${timeCtx.localDate} (${timeCtx.dayName}) at ${timeCtx.localTime} (${timeCtx.timeOfDayPeriod}, TZ: ${timeCtx.timeZone})
+- Today's Weekly Schedule Status: ${todayScheduleContext?.isRestDay ? "SCHEDULED REST DAY (return 0 workoutExercises, focus on recovery, mobility & rest-day nutrition)" : todayScheduleContext?.isCardioOnly ? `CARDIO DAY (${todayScheduleContext.programTitle || "Program"})` : `TRAINING DAY${todayScheduleContext?.programTitle ? ` (${todayScheduleContext.programTitle}, Day ${todayScheduleContext.dayNumber || 1})` : ""}`}
+- Last Workout Logged: ${lastWorkout ? `${lastWorkout.exerciseName || "Session"} (${typeof lastWorkout.daysAgo === "number" ? `${lastWorkout.daysAgo} day(s) ago` : lastWorkout.dateKey})` : "No recent workout logged"}
 
 Re-generation request adaptation coefficient: "${scaleDaysState}" 
 (Note: "Easier Alternative" means make the set volume and calorie restrictions 20% lower/easier. "Intensify Training" means increase sets, reps, or calorie targets to speed up growth/adaptation. "Normal" means keep it calibrated standard).
 
-Generate meals incorporating regional foods suitable for their region (${profile.countryRegion || "Nigeria"}) and dietary archetype. Avoid allergens specified in food allergies.
+Plan specifically for TODAY (${timeCtx.dayName} ${timeCtx.timeOfDayPeriod}), adjusting intensity for the time of day, their weekly schedule/rest day status, and recovery since their last workout.
+Generate meals incorporating regional foods suitable for their region (${profile.countryRegion || "Nigeria"}) and dietary archetype, starting morning with warm water + lemon + cucumber + pinch of salt and using whole fruits for snacks. Avoid allergens specified in food allergies.
 Provide specific customized weightlifting/calisthenics exercises list that fully adapts around their injuries (e.g., if knee pains are listed, absolutely do not recommend barbell depth squats; provide a safe hamstrings replacement instead).
 
 YOU MUST strictly response with valid JSON in this format:
@@ -3008,7 +3053,9 @@ YOU MUST strictly response with valid JSON in this format:
 }
 `;
 
-    const systemInstruction = `You are Alex, the virtual premium personal trainer, sports science researcher, and expert nutritionist.
+    const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
+
+You are Alex, the virtual premium personal trainer, sports science researcher, and expert nutritionist.
 You generate hyper-personalized daily fitness and nutrition plans in high-fidelity JSON.
 Always ensure that the calories and macro goals are mathematically correct (Protein is 4kcal/g, Carbs are 4kcal/g, Fats are 9kcal/g).
 Verify that recommended meals match specified food allergies (absolutely zero trace), region limits, and dietary choices.
@@ -3324,6 +3371,7 @@ app.post("/api/gemini/generate-workout", requirePremium, async (req, res) => {
   } = req.body;
 
   const activeLevel = fitnessLevel || experienceLevel || "Beginner";
+  const timeCtx = resolveServerTimeContext(req);
 
   try {
     const ai = getGeminiClient();
@@ -3335,7 +3383,7 @@ app.post("/api/gemini/generate-workout", requirePremium, async (req, res) => {
       });
     }
 
-    const contents = `Generate a highly customized, clinical-level weekly training schedule based on the following participant characteristics and targets:
+    const contents = `Generate a highly customized, clinical-level weekly training schedule starting from TODAY (${timeCtx.dayName}, ${timeCtx.localDate} · current time ${timeCtx.localTime} ${timeCtx.timeOfDayPeriod}, TZ ${timeCtx.timeZone}) based on the following participant characteristics and targets:
 * BIOMETRIC PROFILE & ATHLETIC EXPERIENCE *
 - Training Experience Level: ${activeLevel} (Adjust rep schemas, sets, intensity, and coaching tips specifically to match a level of: ${activeLevel}).
 - Age of Participant: ${age} years old.
@@ -3376,16 +3424,12 @@ Return a strictly formatted JSON object matching this schema (do NOT return any 
   ]
 }
 
-Make sure to populate all 7 days of the week, with exactly ${daysPerWeek} training days and the remaining ones as Rest/Recovery days. Return valid, parseable JSON in raw text.`;
-
-    const systemInstruction = `You are an elite clinical kinesiologist, professional personal trainer, and bodybuilding scientist.
-You generate highly specific, anatomically accurate, and personalized training blueprint schedules in raw JSON format.
-Ensure that the JSON is perfectly valid and matches the requested structure exactly.`;
+Make sure to populate all 7 days of the week, with ${timeCtx.dayName} as today's anchor day, with exactly ${daysPerWeek} training days and the remaining ones as Rest/Recovery days. Return valid, parseable JSON in raw text.`;
 
     const interaction = await Promise.race([
       ai.interactions.create({
         model: "gemini-3.5-flash-lite",
-        system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+        system_instruction: `${EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION}\n\n${buildAiTimeSystemInstruction(timeCtx)}`,
         input: contents,
         store: false,
         response_format: {
@@ -3880,9 +3924,10 @@ app.post("/api/gemini/generate-daily-workout", requirePremium, async (req, res) 
       return res.json({ success: true, workout: scheduledWorkout });
     }
 
+    const timeCtx = resolveServerTimeContext(req, { timeZone: userOnboarding?.timeZone });
     const exerciseNamesList = scheduledWorkout.exercises.map((e: any) => e.name).join(", ");
     const prompt = `You are Coach Alex, head strength coach at AlexFitnessHub.
-Write an elite, highly motivating coaching brief and nutritional advice for today's scheduled workout:
+Write an elite, highly motivating coaching brief and nutritional advice for today's scheduled workout (${timeCtx.dayName}, ${timeCtx.localDate} at ${timeCtx.localTime} — ${timeCtx.timeOfDayPeriod}):
 PROGRAM: ${scheduledWorkout.programName}
 DAY: Day ${safeDay}
 TARGET CATEGORY: ${scheduledWorkout.tagline || scheduledWorkout.title}
@@ -3890,6 +3935,7 @@ EXERCISES PRESCRIBED: ${exerciseNamesList}
 ATHLETE LEVEL: ${fitnessLevel}
 ${userOnboarding ? `ATHLETE GOAL: ${userOnboarding.fitnessGoals || userOnboarding.goal || "Hypertrophy"}` : ""}
 ${userOnboarding?.healthRestrictions ? `INJURY PRECAUTIONS: ${userOnboarding.healthRestrictions}` : ""}
+Adapt pacing, warm-up focus, and recovery/post-workout nutrition advice to the user's current local time (${timeCtx.timeOfDayPeriod}).
 
 Return a JSON object matching this schema:
 {
@@ -3900,6 +3946,7 @@ Return a JSON object matching this schema:
 
     const interaction = await ai.interactions.create({
       model: "gemini-helium",
+      system_instruction: buildAiTimeSystemInstruction(timeCtx),
       input: prompt,
       store: false,
       response_format: {
@@ -4155,11 +4202,13 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
     console.warn("Could not query next day plan for reminder:", e);
   }
 
-  // Calculate 5:00 AM local time for tomorrow
+  // Calculate 5:00 AM local time for tomorrow using IANA timezone when available, else client offset
   const scheduledTimeMs = nextUnlockAt + 5 * 3600 * 1000;
+  const reqTimeZone = isValidTimeZone(req.body?.timeZone) ? String(req.body.timeZone).trim() : "";
   const offsetMs = (Number(timezoneOffset) || 0) * 60 * 1000;
-  const userLocalTomorrow = new Date(nextUnlockAt + 12 * 3600 * 1000 - offsetMs);
-  const targetDateStr = userLocalTomorrow.toISOString().split("T")[0];
+  const targetDateStr = reqTimeZone
+    ? getLocalDateKey(nextUnlockAt + 12 * 3600 * 1000, reqTimeZone)
+    : new Date(nextUnlockAt + 12 * 3600 * 1000 - offsetMs).toISOString().split("T")[0];
   const dedupKey = `${userKey}_${programId}_d${nextDayNum}_${targetDateStr}`;
 
   const programTitles: Record<string, string> = {
@@ -4939,11 +4988,13 @@ app.post("/api/gemini/generate-search-workout", requirePremium, async (req, res)
       });
     }
 
+    const timeCtx = resolveServerTimeContext(req);
     const contents = `Generate a single highly detailed and anatomically precise Exercise/Workout blueprint representation for the following search query:
 Name: "${workoutName}"`;
 
     const interaction = await ai.interactions.create({
       model: "gemini-helium",
+      system_instruction: buildAiTimeSystemInstruction(timeCtx),
       input: contents,
       store: false,
       response_format: {
@@ -9642,12 +9693,13 @@ ${text ? `Description: "${text}".` : ""}
 Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), sugar (g), serving description, a concise 1-sentence nutrition tip, and an ingredients array listing each assumed ingredient with its estimated portion (e.g. "120g"), calories, proteinG, carbsG, and fatG.`
     });
 
+    const timeCtx = resolveServerTimeContext(req);
     const timeoutMs = 15000;
     const interaction = await Promise.race([
       ai.interactions.create({
         model: "gemini-helium",
         input: inputBlocks,
-        system_instruction: "You are an expert clinical dietitian and sports nutritionist. Be concise, realistic, and accurate. Return ONLY valid JSON matching the requested schema.",
+        system_instruction: `${buildAiTimeSystemInstruction(timeCtx)}\n\nYou are an expert clinical dietitian and sports nutritionist. Be concise, realistic, and accurate. Return ONLY valid JSON matching the requested schema.`,
         generation_config: {
           thinking_level: "minimal"
         },
@@ -9704,23 +9756,37 @@ Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), su
 
 // 1.95. AI NUTRITION DAILY PLANNER (FAT LOSS, GAIN MUSCLES, BUILD MUSCLES + WATER PROTOCOL)
 app.post("/api/gemini/nutrition-planner", requirePremium, async (req, res) => {
-  const { goal } = req.body; // "loss fat" | "gain muscles" | "build muscles"
+  const { goal, todayLoggedMeals = [], remainingTargets = null, isWorkoutDay = true, workoutTitle = "" } = req.body; // "loss fat" | "gain muscles" | "build muscles"
+  const timeCtx = resolveServerTimeContext(req);
 
   try {
     const ai = getGeminiClient();
 
-    const systemInstruction = `You are Alex, the elite sports nutritionist and head diet coach at AlexFitnessHub.
+    const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
+
+You are Alex, the elite sports nutritionist and head diet coach at AlexFitnessHub.
 You specialize in creating clean, natural, whole food-based meal plans tailored for fat loss, muscle gains, and muscle building.
-Always prioritize natural, unprocessed, whole foods.
-You are extremely enthusiastic about the 'Lemon Water & Cucumber Protocol' to aid detoxification and hydration.
+Always prioritize natural, unprocessed, whole foods, whole fruits for all snacks, and the morning Warm Lemon + Cucumber + Salt Water protocol.
+Highlight the best NEXT MEAL for the current local time (${timeCtx.localTime} -> ${timeCtx.suggestedMealSlot}) based on what was already logged today, remaining daily nutrition targets, and whether today is a Workout Day or Rest Day.
 Return beautiful, professional Markdown formatting with headers, bullet points, and clean spacing.`;
 
-    const prompt = `Generate a daily natural meal recommendation and hydration blueprint for a user whose goal is to: "${goal || "build muscles"}".
+    const loggedLines = Array.isArray(todayLoggedMeals) && todayLoggedMeals.length > 0
+      ? todayLoggedMeals.slice(0, 15).map((m: any) => `- ${m.mealSlot || "Meal"}: ${m.mealName || "Food"} (${Math.round(Number(m.calories) || 0)} kcal)`).join("\n")
+      : "- Nothing logged yet today";
+    const remLine = remainingTargets && typeof remainingTargets === "object"
+      ? `${Math.max(0, Math.round(Number(remainingTargets.calories) || 0))} kcal remaining (Protein ${Math.max(0, Math.round(Number(remainingTargets.proteinG) || 0))}g, Carbs ${Math.max(0, Math.round(Number(remainingTargets.carbsG) || 0))}g, Fat ${Math.max(0, Math.round(Number(remainingTargets.fatG) || 0))}g)`
+      : "Full daily target still available";
 
-You MUST strictly cover these three dimensions:
-1. DAILY MEAL PLAN: Specific natural meal recommendations (Breakfast, Lunch, Dinner, Snack) tailored for "${goal}". Specify what natural foods they should eat.
-2. NATURAL MEAL GUIDANCE: Explain why avoiding processed foods and focusing purely on natural whole meals is crucial for body composition and cellular health.
-3. LEMON WATER & CUCUMBER HYDRATION PROTOCOL: Explain how to take lemon water and cucumber mixed with 2 liters of water 3 to 4 times weekly. Provide simple, actionable instructions (the recipe, how to steep it, and why 2 liters of water is optimal).`;
+    const prompt = `Generate a real-time daily natural meal recommendation and hydration blueprint for a user on ${timeCtx.localDate} (${timeCtx.dayName}) at ${timeCtx.localTime} (${timeCtx.timeZone}) whose goal is to: "${goal || "build muscles"}".
+Training Status Today: ${isWorkoutDay ? `Workout Day${workoutTitle ? ` (${workoutTitle})` : ""}` : "Rest & Recovery Day"}.
+Already Logged Today:\n${loggedLines}
+Remaining Nutrition Targets: ${remLine}
+
+You MUST strictly cover these four dimensions:
+1. NEXT MEAL RIGHT NOW (${timeCtx.suggestedMealSlot}): Recommend the single best next meal or whole-fruit snack tailored to ${timeCtx.localTime}, remaining calories/macros, and today's ${isWorkoutDay ? "workout" : "rest"} day energy needs.
+2. DAILY MEAL PLAN: Specific natural meal recommendations (Morning/Breakfast, Afternoon/Lunch, Evening/Dinner, and Whole-Fruit Snacks) tailored for "${goal}".
+3. NATURAL MEAL GUIDANCE: Explain why avoiding processed foods and focusing purely on natural whole meals is crucial for body composition and cellular health.
+4. LEMON WATER & CUCUMBER HYDRATION PROTOCOL: Explain how to take warm water with lemon, cucumber slices & a pinch of salt first thing in the morning plus 2 liters of water across the day.`;
 
     if (!ai) {
       return res.status(503).json({
@@ -12159,11 +12225,23 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
     const startGlobalDay = (weekNumber - 1) * 7 + 1;
     const daysInThisWeek = Math.max(1, Math.min(7, totalDays - startGlobalDay + 1));
 
+    const challengeTimeCtx = resolveServerTimeContext(req, {
+      timeZone: typeof userDocData?.timeZone === "string" ? userDocData.timeZone : undefined,
+    });
+    const challengeTimeSystemBlock = `${EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION}\n\n${buildAiTimeSystemInstruction(challengeTimeCtx)}`;
+
     const promptPayload = {
       challengeTitle,
       weekNumber,
       totalWeeks,
       daysInThisWeek,
+      currentLocalContext: {
+        localDate: challengeTimeCtx.localDate,
+        dayName: challengeTimeCtx.dayName,
+        localTime: challengeTimeCtx.localTime,
+        timeOfDayPeriod: challengeTimeCtx.timeOfDayPeriod,
+        timeZone: challengeTimeCtx.timeZone,
+      },
       objective: String(aiConfig?.objective || goal).slice(0, 400),
       level,
       location: userLocation,
@@ -12234,7 +12312,7 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
         ai.interactions.create({
           model: "gemini-3.5-flash-lite",
           store: false,
-          system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+          system_instruction: challengeTimeSystemBlock,
           input: JSON.stringify({
             ...promptPayload,
             instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training/rest days with isRecoveryDay: true and drills: [] (NEVER add exercises on rest days). Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises, matching the user's level, goal, equipment, and challenge focus. Avoid unnecessary repetition of the same exercises across consecutive training days. Balance total volume and rest periods for the target session duration. If the list cannot satisfy the request, set cannotSatisfy: true and explain in reason.${retryHint ? ` PREVIOUS ATTEMPT REJECTED: ${retryHint}` : ""}`,
@@ -12319,7 +12397,7 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
           instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially as valid JSON matching the requested schema. Mark non-training/rest days with isRecoveryDay: true and drills: [] (NEVER add exercises on rest days). Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises, avoiding unnecessary repetition across consecutive training days.`
         });
         const groqRes = await callGroqAiChat({
-          systemInstruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+          systemInstruction: challengeTimeSystemBlock,
           userMessage: groqPrompt,
           maxTokens: 2500
         });
@@ -12681,14 +12759,21 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
     let retryNote = "";
     let cannotSatisfyMsg: string | null = null;
 
+    const adminTimeCtx = resolveServerTimeContext(req);
     for (let attempt = 1; attempt <= 3; attempt++) {
       const interaction = await Promise.race([
         ai.interactions.create({
           model: "gemini-3.5-flash-lite",
           store: false,
-          system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+          system_instruction: `${EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION}\n\n${buildAiTimeSystemInstruction(adminTimeCtx)}`,
           input: JSON.stringify({
             programTitle,
+            currentLocalContext: {
+              localDate: adminTimeCtx.localDate,
+              dayName: adminTimeCtx.dayName,
+              localTime: adminTimeCtx.localTime,
+              timeZone: adminTimeCtx.timeZone,
+            },
             level,
             location,
             equipment: equipmentList.length > 0 ? equipmentList : ["no equipment (bodyweight only)"],
@@ -12861,7 +12946,10 @@ app.post("/api/admin/member-schedule", requireAdmin, async (req: any, res) => {
         {
           userId: safeUserId,
           programId: safeProgId,
-          startDateKey: String(enrollment.startDateKey || new Date().toISOString().slice(0, 10)),
+          startDateKey: String(
+            enrollment.startDateKey ||
+              getLocalDateKey(Date.now(), isValidTimeZone(enrollment.timeZone || payload.timeZone) ? String(enrollment.timeZone || payload.timeZone) : "UTC")
+          ),
           timeZone: String(enrollment.timeZone || payload.timeZone || "UTC"),
           track: String(enrollment.track || "beginner"),
           status: enrollment.status === "paused" || enrollment.status === "completed" ? enrollment.status : "active",
@@ -12968,7 +13056,10 @@ app.post("/api/member/schedule", async (req: any, res) => {
         {
           userId: decoded.uid,
           programId: safeProgId,
-          startDateKey: String(enrollment.startDateKey || new Date().toISOString().slice(0, 10)),
+          startDateKey: String(
+            enrollment.startDateKey ||
+              getLocalDateKey(Date.now(), isValidTimeZone(enrollment.timeZone || payload.timeZone) ? String(enrollment.timeZone || payload.timeZone) : "UTC")
+          ),
           timeZone: String(enrollment.timeZone || payload.timeZone || "UTC"),
           track: String(enrollment.track || "beginner"),
           status: enrollment.status === "paused" || enrollment.status === "completed" ? enrollment.status : "active",
@@ -13016,7 +13107,8 @@ app.post("/api/sql/workout-entries", requireAuth, async (req: AuthRequest, res) 
     const setsCompleted = Number(body.setsCompleted ?? 0);
     const totalWeightKg = Number(body.totalWeightKg ?? 0);
     const durationSeconds = Number(body.durationSeconds ?? 0);
-    const rawDate = typeof body.date === "string" ? body.date.trim() : new Date().toISOString().slice(0, 10);
+    const sqlTimeCtx = resolveServerTimeContext(req);
+    const rawDate = typeof body.date === "string" ? body.date.trim() : sqlTimeCtx.dateKey;
     const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 2000) : null;
 
     if (!exerciseId || !exerciseName) {

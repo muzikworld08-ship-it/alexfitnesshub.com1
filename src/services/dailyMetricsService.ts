@@ -6,6 +6,7 @@ import {
   recordFirestoreSuccess,
   recordFirestoreWrite,
 } from "../lib/firestoreDiagnostics";
+import { getLocalDateKey, resolveUserTimeZone } from "../utils/timezone";
 
 export interface DailyMetricsRecord {
   dateKey: string;
@@ -28,11 +29,11 @@ function sanitizeId(raw: string): string {
     .slice(0, 80);
 }
 
-export function getTodayMetricsDateKey(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+export function getTodayMetricsDateKey(
+  date: Date = new Date(),
+  timeZone?: string | null
+): string {
+  return getLocalDateKey(date, resolveUserTimeZone(timeZone));
 }
 
 export function createDefaultDailyMetrics(dateKey: string = getTodayMetricsDateKey()): DailyMetricsRecord {

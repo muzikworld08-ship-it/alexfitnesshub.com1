@@ -14,6 +14,12 @@ import {
   getAndroidChannelIdForCategory,
   resolveBrandedCategory
 } from "../constants/notificationBranding";
+import {
+  getLocalDayOfWeek,
+  getLocalTimeParts,
+  getNextMealSlotForHour,
+  isValidTimeZone
+} from "./dateTimeContext";
 
 export interface NotificationRoutesDeps {
   verifyFirebaseIdToken: (token: string) => Promise<{ uid: string; email?: string; email_verified?: boolean } | null>;
@@ -224,41 +230,18 @@ function safeCompareSecret(provided: string, expected: string): boolean {
 function getLocalClock(
   now: Date,
   timeZone: string
-): { dateKey: string; minutes: number; dayOfYear: number; weekday: number } {
-  let tz = "UTC";
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone }).format(now);
-    tz = timeZone;
-  } catch {
-    tz = "UTC";
-  }
-
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false
-  }).formatToParts(now);
-
-  const get = (t: string) => parts.find((p) => p.type === t)?.value || "00";
-  const year = get("year");
-  const month = get("month");
-  const day = get("day");
-  let hour = parseInt(get("hour"), 10);
-  if (hour === 24) hour = 0;
-  const minute = parseInt(get("minute"), 10);
-
-  const startOfYear = Date.UTC(parseInt(year, 10), 0, 1);
-  const currentDay = Date.UTC(parseInt(year, 10), parseInt(month, 10) - 1, parseInt(day, 10));
+): { dateKey: string; minutes: number; hour: number; dayOfYear: number; weekday: number } {
+  const tz = isValidTimeZone(timeZone) ? timeZone.trim() : "UTC";
+  const parts = getLocalTimeParts(now.getTime(), tz);
+  const startOfYear = Date.UTC(parts.year, 0, 1);
+  const currentDay = Date.UTC(parts.year, parts.month - 1, parts.day);
   const dayOfYear = Math.floor((currentDay - startOfYear) / 86400000) + 1;
-  const weekday = new Date(currentDay).getUTCDay();
+  const weekday = getLocalDayOfWeek(now.getTime(), tz);
 
   return {
-    dateKey: `${year}-${month}-${day}`,
-    minutes: hour * 60 + minute,
+    dateKey: parts.dateKey,
+    minutes: parts.hour * 60 + parts.minute,
+    hour: parts.hour,
     dayOfYear,
     weekday
   };
@@ -554,30 +537,74 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
         const isPaid = userHasPaidAccess(userData, deps.isServerAdminEmail);
         const firstName = formatFirstName(userData);
 
-        const progressSnap = await ctx.db
-          .collection("workout_progress")
-          .doc(`${uid}_${clock.dateKey}`)
-          .get()
-          .catch(() => null);
+        const [progressSnap, routineSnap, nutritionTodaySnap] = await Promise.all([
+          ctx.db
+            .collection("workout_progress")
+            .doc(`${uid}_${clock.dateKey}`)
+            .get()
+            .catch(() => null),
+          ctx.db
+            .collection("users")
+            .doc(uid)
+            .collection("dailyRoutines")
+            .doc(clock.dateKey)
+            .get()
+            .catch(() => null),
+          ctx.db
+            .collection("nutrition_entries")
+            .where("userId", "==", uid)
+            .where("date", "==", clock.dateKey)
+            .limit(25)
+            .get()
+            .catch(() => null)
+        ]);
+
+        const routineData = routineSnap?.data() || {};
+        const nutritionDocs = nutritionTodaySnap?.docs?.map((d) => d.data() || {}) || [];
+        const hasExerciseLogToday = nutritionDocs.some((e) => e.type === "exercise");
         const workoutDoneToday = Boolean(
-          progressSnap?.exists && (progressSnap.data()?.setsCompleted || 0) > 0
+          (progressSnap?.exists && (progressSnap.data()?.setsCompleted || 0) > 0) ||
+            routineData.workoutCompleted === true ||
+            userData?.lastWorkoutDate === clock.dateKey ||
+            hasExerciseLogToday
         );
+
+        const loggedMealSlots = new Set<string>(
+          nutritionDocs
+            .filter((e) => e.type === "food" && typeof e.mealSlot === "string")
+            .map((e) => String(e.mealSlot).toLowerCase())
+        );
+        const loggedWaterMl = nutritionDocs
+          .filter((e) => e.type === "water")
+          .reduce((acc, e) => acc + (Number(e.waterMl) || Number(e.waterGlasses || 0) * 250), 0);
+        const waterGoalMl = Number(userData?.waterGoal) || Number(userData?.nutritionProfile?.waterTargetMl) || 3000;
+        const hydrationDoneToday = loggedWaterMl >= waterGoalMl;
+        const suggestedMealSlot = getNextMealSlotForHour(clock.hour);
+        const mealSlotDoneToday = loggedMealSlots.has(suggestedMealSlot.toLowerCase());
         const assignedCardioToday = hasAdminAssignedCardioToday(userData, clock.dateKey);
 
-        let chosenCat: NotificationCategory | null = dueCustomCategories[0]?.cat || null;
+        // Filter out custom scheduled categories whose today activity is already completed
+        const eligibleCustomCategories = dueCustomCategories.filter(({ cat }) => {
+          if ((cat === "workout" || cat === "challenge") && workoutDoneToday) return false;
+          if (cat === "nutrition" && mealSlotDoneToday) return false;
+          if (cat === "hydration" && hydrationDoneToday) return false;
+          return true;
+        });
+
+        let chosenCat: NotificationCategory | null = eligibleCustomCategories[0]?.cat || null;
         if (!chosenCat && primaryWindowMatch) {
           if (cats.workout !== false && !workoutDoneToday) {
             chosenCat = "workout";
-          } else if (cats.challenge !== false && isPaid) {
+          } else if (cats.challenge !== false && isPaid && !workoutDoneToday) {
             chosenCat = "challenge";
-          } else if (cats.nutrition !== false && isPaid) {
+          } else if (cats.nutrition !== false && isPaid && !mealSlotDoneToday) {
             chosenCat = "nutrition";
           } else if (cats.cardio !== false && assignedCardioToday) {
             chosenCat = "cardio";
           } else {
             const rotation: NotificationCategory[] = [];
             if ((cats.dailyHabit ?? cats.motivation) !== false) rotation.push("dailyHabit");
-            if (cats.hydration !== false) rotation.push("hydration");
+            if (cats.hydration !== false && !hydrationDoneToday) rotation.push("hydration");
             if (cats.progress !== false) rotation.push("progress");
             if (rotation.length > 0) {
               chosenCat = rotation[clock.dayOfYear % rotation.length];
@@ -592,7 +619,7 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
 
         // Idempotent daily lock per user + category + dateKey so retries never send duplicates
         const lockDocId =
-          dueCustomCategories.length > 0
+          eligibleCustomCategories.length > 0
             ? `daily_${uid}_${chosenCat}_${clock.dateKey}`
             : `daily_${uid}_${clock.dateKey}`;
         const lockRef = ctx.db.collection("notification_history").doc(lockDocId);
@@ -620,8 +647,29 @@ export function registerNotificationRoutes(app: Express, deps: NotificationRoute
           : DEFAULT_TEMPLATES.find((t) => t.category === chosenCat) ||
             DEFAULT_TEMPLATES.find((t) => t.category === "hydration")!;
 
-        const finalTitle = interpolateName(rawTpl.title, firstName);
-        const finalBody = interpolateName(rawTpl.body, firstName);
+        let finalTitle = interpolateName(rawTpl.title, firstName);
+        let finalBody = interpolateName(rawTpl.body, firstName);
+
+        // Tailor message copy to today's actual plan or meal slot
+        const activeProgTitle =
+          typeof userData?.activeProgramTitle === "string" && userData.activeProgramTitle.trim()
+            ? userData.activeProgramTitle.trim()
+            : typeof userData?.activeProgramId === "string" && userData.activeProgramId.trim()
+            ? userData.activeProgramId.replace(/_/g, " ")
+            : "";
+        const isRestDayToday = Boolean(routineData.isRestDay || userData?.isRestDayToday || clock.weekday === 0);
+
+        if ((chosenCat === "workout" || chosenCat === "challenge")) {
+          if (isRestDayToday) {
+            finalTitle = "REST & RECOVERY DAY";
+            finalBody = `${firstName}, today is a recovery day. Focus on hydration, light stretching, and readiness in ALEXFITNESSHUB.`;
+          } else if (activeProgTitle) {
+            finalBody = `${firstName}, your ${activeProgTitle} session is scheduled for today (${clock.dateKey}). Open ALEXFITNESSHUB to begin.`;
+          }
+        } else if (chosenCat === "nutrition") {
+          finalTitle = `${suggestedMealSlot.toUpperCase()} REMINDER`;
+          finalBody = `${firstName}, it's time for ${suggestedMealSlot}. Open ALEXFITNESSHUB Nutrition to check your remaining targets.`;
+        }
 
         // Fetch active tokens across both isActive and legacy active fields
         const tokenMap = new Map<string, string>();

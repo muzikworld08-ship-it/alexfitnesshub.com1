@@ -28,6 +28,11 @@ import {
   resolveNotificationTargetView
 } from "../services/fcmNotificationService";
 import { subscribeAuthUid } from "../lib/firebase";
+import {
+  getLocalDateKey,
+  resolveUserTimeZone,
+  useLocalDateKey,
+} from "../services/dateTimeService";
 
 interface NavbarProps {
   currentView: string;
@@ -78,12 +83,14 @@ const DEFAULT_DAILY_REMINDER_TASKS: ReminderTaskItem[] = [
   { id: "task-weight", text: "Register morning weight in telemetry logs", done: false, category: "Tracking" },
 ];
 
-function readTodayReminderTasks(): ReminderTaskItem[] {
+function readTodayReminderTasks(timeZone?: string | null): ReminderTaskItem[] {
   try {
     const saved = safeStorageGet("alexfit_daily_tasks_state");
     const lastSavedDate = safeStorageGet("alexfit_daily_tasks_date");
-    const todayStr = new Date().toDateString();
-    if (saved && lastSavedDate === todayStr) {
+    const tz = resolveUserTimeZone(timeZone);
+    const todayKey = getLocalDateKey(Date.now(), tz);
+    // Support matching either new YYYY-MM-DD key or legacy toDateString on first transition only
+    if (saved && (lastSavedDate === todayKey || lastSavedDate === new Date().toDateString())) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
@@ -97,11 +104,14 @@ function readTodayReminderTasks(): ReminderTaskItem[] {
 
 export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   const { user } = useApp();
+  const liveDateKey = useLocalDateKey(user?.timeZone);
   const { isInstalled, isInstallable, isIOS } = usePWAInstall();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [menuSearch, setMenuSearch] = useState("");
-  const [reminderTasks, setReminderTasks] = useState<ReminderTaskItem[]>(() => readTodayReminderTasks());
+  const [reminderTasks, setReminderTasks] = useState<ReminderTaskItem[]>(() =>
+    readTodayReminderTasks(user?.timeZone)
+  );
   const [scheduledCount, setScheduledCount] = useState<number>(0);
   const [scheduleTimeLabel, setScheduleTimeLabel] = useState<string>(() =>
     formatTime12Hour(getSavedReminderSchedule().scheduledTime)
@@ -169,10 +179,10 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     return FORCE_DARK_VIEWS.has(currentView) || currentView.startsWith("custom-program");
   }, [currentView]);
 
-  // Refresh reminder badge count from existing reminder/task state (no new backend)
+  // Refresh reminder badge count from existing reminder/task state & reset cleanly on local midnight rollover
   useEffect(() => {
     const syncReminders = () => {
-      setReminderTasks(readTodayReminderTasks());
+      setReminderTasks(readTodayReminderTasks(user?.timeZone));
       const morningMap = getAllScheduledMorningNotifications();
       const morningKeys = Object.keys(morningMap);
       const sched = getSavedReminderSchedule();
@@ -186,13 +196,13 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
       window.removeEventListener(REMINDER_SCHEDULE_EVENT, syncReminders);
       window.removeEventListener("storage", syncReminders);
     };
-  }, [currentView, isRemindersOpen]);
+  }, [currentView, isRemindersOpen, liveDateKey, user?.timeZone]);
 
   const toggleReminderTask = (taskId: string) => {
     setReminderTasks((prev) => {
       const next = prev.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t));
       safeStorageSet("alexfit_daily_tasks_state", JSON.stringify(next));
-      safeStorageSet("alexfit_daily_tasks_date", new Date().toDateString());
+      safeStorageSet("alexfit_daily_tasks_date", getLocalDateKey(Date.now(), resolveUserTimeZone(user?.timeZone)));
       return next;
     });
   };

@@ -9,6 +9,7 @@ import {
   recordFirestoreSuccess,
   recordFirestoreWrite,
 } from "./firestoreDiagnostics";
+import { resolveUserTimeZone } from "../utils/timezone";
 
 // Silence benign internal gRPC idle stream cancellation messages
 try {
@@ -803,6 +804,12 @@ export async function fetchWithFirebaseAuth(input: RequestInfo | URL, init: Requ
   if (!headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  if (!headers.has("X-User-Timezone")) {
+    headers.set("X-User-Timezone", resolveUserTimeZone());
+  }
+  if (!headers.has("X-Client-Time-Iso")) {
+    headers.set("X-Client-Time-Iso", new Date().toISOString());
+  }
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
@@ -814,6 +821,12 @@ export async function fetchWithFirebaseAuth(input: RequestInfo | URL, init: Requ
       const retryHeaders = new Headers(init.headers || {});
       if (!retryHeaders.has("Content-Type")) {
         retryHeaders.set("Content-Type", "application/json");
+      }
+      if (!retryHeaders.has("X-User-Timezone")) {
+        retryHeaders.set("X-User-Timezone", resolveUserTimeZone());
+      }
+      if (!retryHeaders.has("X-Client-Time-Iso")) {
+        retryHeaders.set("X-Client-Time-Iso", new Date().toISOString());
       }
       retryHeaders.set("Authorization", `Bearer ${refreshedToken}`);
       res = await fetch(resolvedInput, { ...init, headers: retryHeaders });

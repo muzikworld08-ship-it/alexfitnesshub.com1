@@ -12,6 +12,13 @@ import {
 } from "../constants/programCatalog";
 import { resolvePrimaryActiveProgram } from "./trainingRecommendationEngine";
 import type { DailyCheckInSnapshot } from "./bodyNeedsEngine";
+import {
+  addDaysToLocalDateKey,
+  extractLocalDateKey,
+  getLocalDateKey,
+  getNowTimeContext,
+  resolveUserTimeZone,
+} from "./timezone";
 
 export interface NutritionEntryLite {
   id?: string;
@@ -185,19 +192,7 @@ export interface AiCoachUserContextSnapshot {
 }
 
 function getLocalTodayKey(timeZone?: string | null): string {
-  try {
-    const fmt = new Intl.DateTimeFormat("en-CA", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      ...(timeZone ? { timeZone } : {}),
-    });
-    const out = fmt.format(new Date());
-    if (/^\d{4}-\d{2}-\d{2}$/.test(out)) return out;
-  } catch {
-    // fallback
-  }
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateKey(Date.now(), resolveUserTimeZone(timeZone));
 }
 
 function computeInitials(name?: string | null): string {
@@ -210,35 +205,29 @@ function computeInitials(name?: string | null): string {
 
 function computeStreakDaysFromLogs(
   activityLogs: ActivityLog[],
-  cardioLogs: CardioLogLite[]
+  cardioLogs: CardioLogLite[],
+  timeZone?: string | null
 ): number {
+  const tz = resolveUserTimeZone(timeZone);
   const activeDates = new Set<string>();
   for (const log of activityLogs || []) {
-    if (!log?.date) continue;
-    const d = new Date(log.date);
-    if (!Number.isNaN(d.getTime())) {
-      activeDates.add(d.toISOString().slice(0, 10));
-    }
+    const dk = extractLocalDateKey(log?.date, tz);
+    if (dk) activeDates.add(dk);
   }
   for (const c of cardioLogs || []) {
-    if (!c?.date) continue;
-    const d = new Date(c.date);
-    if (!Number.isNaN(d.getTime())) {
-      activeDates.add(d.toISOString().slice(0, 10));
-    }
+    const dk = extractLocalDateKey(c?.date, tz);
+    if (dk) activeDates.add(dk);
   }
   if (activeDates.size === 0) return 0;
 
   let streak = 0;
-  const cursor = new Date();
-  cursor.setUTCHours(0, 0, 0, 0);
-  const todayStr = cursor.toISOString().slice(0, 10);
-  if (!activeDates.has(todayStr)) {
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  let cursorKey = getLocalTodayKey(tz);
+  if (!activeDates.has(cursorKey)) {
+    cursorKey = addDaysToLocalDateKey(cursorKey, -1);
   }
-  while (activeDates.has(cursor.toISOString().slice(0, 10))) {
+  while (activeDates.has(cursorKey)) {
     streak++;
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
+    cursorKey = addDaysToLocalDateKey(cursorKey, -1);
   }
   return streak;
 }
@@ -273,7 +262,8 @@ export function buildAiCoachUserContext(params: {
     preferredUnits = "kg",
   } = params;
 
-  const todayKey = params.todayDateKey || getLocalTodayKey(user?.timeZone);
+  const activeTz = resolveUserTimeZone(user?.timeZone);
+  const todayKey = params.todayDateKey || getLocalTodayKey(activeTz);
 
   // Resolve equipment cleanly
   const eqSet = new Set<string>();
@@ -418,9 +408,11 @@ export function buildAiCoachUserContext(params: {
     : null;
 
   // Nutrition metrics strictly for today
-  const todaysNutrition = (nutritionEntries || []).filter(
-    (e) => !e.date || e.date === todayKey
-  );
+  const todaysNutrition = (nutritionEntries || []).filter((e) => {
+    if (!e.date) return true;
+    const entryKey = extractLocalDateKey(e.date, activeTz);
+    return !entryKey || entryKey === todayKey;
+  });
   let todayConsumedKcal = 0;
   let todayProteinG = 0;
   let todayCarbsG = 0;
@@ -541,7 +533,7 @@ export function buildAiCoachUserContext(params: {
     completedSessions: {
       totalCompletedProgramDays,
       enrolledProgramsCount,
-      currentStreakDays: computeStreakDaysFromLogs(activityLogs, cardioLogs),
+      currentStreakDays: computeStreakDaysFromLogs(activityLogs, cardioLogs, activeTz),
     },
     progressRecords: {
       latestWeightKg,
@@ -587,7 +579,7 @@ export function buildAiCoachUserContext(params: {
       todayMealNames,
     },
     preferences: {
-      timeZone: user?.timeZone || null,
+      timeZone: activeTz,
       absWorkoutPreference: user?.absWorkoutPreference || null,
       cardioPreference: user?.cardioPreference || null,
       preferredUnits,
@@ -598,6 +590,10 @@ export function buildAiCoachUserContext(params: {
 
 export function formatAiCoachContextSummary(ctx: AiCoachUserContextSnapshot): string {
   const lines: string[] = [];
+  const liveClock = getNowTimeContext(ctx.preferences.timeZone);
+  lines.push(
+    `LIVE LOCAL CLOCK: ${liveClock.localDate} (${liveClock.dayName}) ${liveClock.localTime} [${liveClock.timeOfDayPeriod}, next meal: ${liveClock.suggestedMealSlot}, tz: ${liveClock.timeZone} ${liveClock.utcOffsetLabel}]`
+  );
 
   const profileBits = [
     ctx.profile.displayName ? `Name: ${ctx.profile.displayName}` : "",

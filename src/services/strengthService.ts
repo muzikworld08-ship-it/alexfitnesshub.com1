@@ -21,6 +21,7 @@ import {
   waitForVerifiedFirebaseUid,
 } from "../lib/firebase";
 import { STRENGTH_EXERCISES_SEED } from "../data/strengthExercisesSeed";
+import { getLocalDateKey, resolveUserTimeZone } from "../utils/timezone";
 import type {
   CompetitionEntry,
   FitnessCompetition,
@@ -191,7 +192,7 @@ export async function submitStrengthRecord(params: {
   notes?: string;
 }): Promise<StrengthRecord> {
   const { userId, exercise } = params;
-  const dateKey = new Date().toISOString().slice(0, 10);
+  const dateKey = getLocalDateKey(Date.now(), resolveUserTimeZone());
 
   // Enforce daily submission cap (max 5/day)
   try {

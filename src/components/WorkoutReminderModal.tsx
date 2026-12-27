@@ -17,8 +17,11 @@ import {
 } from "lucide-react";
 import {
   WorkoutReminderSchedule,
+  MealReminderSchedule,
   getSavedReminderSchedule,
+  getSavedMealReminderSchedule,
   saveReminderSchedule,
+  saveMealReminderSchedule,
   getNotificationPermission,
   requestNotificationPermission,
   sendTestWorkoutReminder,
@@ -29,6 +32,7 @@ import {
 } from "../utils/pushNotificationService";
 import { useApp } from "../context/AppContext";
 import { detectNotificationEnvironment } from "../utils/notificationEnvironment";
+import { resolveUserTimeZone } from "../utils/timezone";
 
 interface WorkoutReminderModalProps {
   isOpen: boolean;
@@ -64,6 +68,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
   const { user } = useApp();
 
   const [schedule, setSchedule] = useState<WorkoutReminderSchedule>(() => getSavedReminderSchedule());
+  const [mealSchedule, setMealSchedule] = useState<MealReminderSchedule>(() => getSavedMealReminderSchedule());
   const [permission, setPermission] = useState<PushPermissionStatus>(() => getNotificationPermission());
   const [isRequestingPermission, setIsRequestingPermission] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
@@ -74,6 +79,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
   useEffect(() => {
     if (isOpen) {
       setSchedule(getSavedReminderSchedule());
+      setMealSchedule(getSavedMealReminderSchedule());
       setPermission(getNotificationPermission());
       setTestResult(null);
       setSaveSuccess(false);
@@ -184,6 +190,7 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
 
   const handleManualSave = async () => {
     await saveReminderSchedule(schedule, user?.uid);
+    saveMealReminderSchedule(mealSchedule);
     setSaveSuccess(true);
     setTimeout(() => {
       setSaveSuccess(false);
@@ -191,7 +198,8 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
     }, 1200);
   };
 
-  const nextOccurrence = getNextScheduledReminderInfo(schedule);
+  const activeTimeZone = resolveUserTimeZone(user?.timeZone);
+  const nextOccurrence = getNextScheduledReminderInfo(schedule, activeTimeZone);
 
   return (
     <div className="fixed inset-0 z-[140] flex items-center justify-center p-3 pb-24 sm:p-4 bg-black/75 backdrop-blur-xs animate-fade-in overflow-y-auto">
@@ -487,6 +495,50 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
             </button>
           </div>
 
+          {/* Section 4b: Daily Meal Reminder */}
+          <div className="p-4 bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold text-[#171717] dark:text-white">Daily Meal Reminder</p>
+                <p className="text-[11px] text-[#666666] dark:text-[#BDBDBD]">
+                  Reminds you for the next meal slot ({activeTimeZone}) and skips automatically if already logged.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const updated = { ...mealSchedule, enabled: !mealSchedule.enabled };
+                  setMealSchedule(updated);
+                  saveMealReminderSchedule(updated);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
+                  mealSchedule.enabled
+                    ? "bg-[#E10600]/15 text-[#E10600] dark:text-white border-[#E10600]/40"
+                    : "bg-white dark:bg-[#1C1C1C] text-[#666666] dark:text-neutral-400 border-[#E5E5E5] dark:border-[#303030]"
+                }`}
+              >
+                {mealSchedule.enabled ? "On" : "Off"}
+              </button>
+            </div>
+            {mealSchedule.enabled && (
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E5E5E5] dark:border-[#303030]">
+                <span className="text-[11px] font-semibold text-[#666666] dark:text-[#BDBDBD]">
+                  Local meal reminder time
+                </span>
+                <input
+                  type="time"
+                  value={mealSchedule.scheduledTime}
+                  onChange={(e) => {
+                    const updated = { ...mealSchedule, scheduledTime: e.target.value || "12:30" };
+                    setMealSchedule(updated);
+                    saveMealReminderSchedule(updated);
+                  }}
+                  className="px-3 py-1.5 bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-xl text-xs font-mono font-bold text-[#171717] dark:text-white"
+                />
+              </div>
+            )}
+          </div>
+
           {/* Section 5: Direct Email Workout Dispatches */}
           <div className="p-4 bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] rounded-2xl space-y-3">
             <div className="flex items-center justify-between gap-4">
@@ -557,6 +609,9 @@ export default function WorkoutReminderModal({ isOpen, onClose }: WorkoutReminde
               <div>
                 <span className="font-bold text-[#171717] dark:text-white">Next Reminder: </span>
                 <span>{nextOccurrence.displaySummary}</span>
+                <span className="block text-[10px] text-[#666666] dark:text-[#BDBDBD] mt-0.5">
+                  Local time zone: {nextOccurrence.timeZone} (kept across DST &amp; travel)
+                </span>
               </div>
             </div>
             {nextOccurrence.timeRemaining && (

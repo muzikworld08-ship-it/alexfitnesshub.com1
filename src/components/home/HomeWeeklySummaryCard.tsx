@@ -2,63 +2,51 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Flame, Footprints, Plus, Zap } from "lucide-react";
 import {
   fetchDailyMetricsRemote,
-  getTodayMetricsDateKey,
   loadLocalDailyMetrics,
   saveDailyMetrics,
   subscribeDailyMetrics,
   type DailyMetricsRecord,
 } from "../../services/dailyMetricsService";
+import {
+  addDaysToLocalDateKey,
+  extractLocalDateKey,
+  getWeekStartMondayKey,
+  resolveUserTimeZone,
+  useLocalDateKey,
+} from "../../services/dateTimeService";
 import type { ActivityLog } from "../../types";
 
 interface HomeWeeklySummaryCardProps {
   userId?: string;
+  timeZone?: string | null;
   activityLogs: ActivityLog[];
   onOpenCardio?: () => void;
 }
 
 const WEEK_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function toLocalDateKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function getCurrentWeekDates(): { label: string; dateKey: string; dayNum: number; isToday: boolean }[] {
-  const now = new Date();
-  const todayKey = toLocalDateKey(now);
-  const dow = now.getDay(); // 0=Sun..6=Sat
-  const offsetToMon = dow === 0 ? -6 : 1 - dow;
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetToMon);
+function getCurrentWeekDates(todayKey: string): { label: string; dateKey: string; dayNum: number; isToday: boolean }[] {
+  const mondayKey = getWeekStartMondayKey(todayKey);
 
   return WEEK_LABELS.map((label, i) => {
-    const dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-    const dateKey = toLocalDateKey(dt);
-    return { label, dateKey, dayNum: dt.getDate(), isToday: dateKey === todayKey };
+    const dateKey = addDaysToLocalDateKey(mondayKey, i);
+    const dayNum = Number(dateKey.split("-")[2]) || 1;
+    return { label, dateKey, dayNum, isToday: dateKey === todayKey };
   });
 }
 
-function extractActivityDateKey(log: ActivityLog): string | null {
+function extractActivityDateKey(log: ActivityLog, timeZone?: string | null): string | null {
   const raw = (log as any)?.date || (log as any)?.completedAt || (log as any)?.timestamp || (log as any)?.createdAt;
-  if (!raw) return null;
-  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw)) {
-    return raw.slice(0, 10);
-  }
-  const dt = new Date(raw);
-  if (Number.isNaN(dt.getTime())) return null;
-  return toLocalDateKey(dt);
+  return extractLocalDateKey(raw, timeZone);
 }
 
-function computeStreakDays(completedDates: Set<string>): number {
+function computeStreakDays(completedDates: Set<string>, todayKey: string): number {
   let streak = 0;
-  const now = new Date();
-  // Allow streak to start today or yesterday if today isn't logged yet
-  const startOffset = completedDates.has(toLocalDateKey(now)) ? 0 : 1;
-  for (let i = startOffset; i < 365; i += 1) {
-    const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    if (completedDates.has(toLocalDateKey(dt))) {
+  let cursorKey = completedDates.has(todayKey) ? todayKey : addDaysToLocalDateKey(todayKey, -1);
+  for (let i = 0; i < 365; i += 1) {
+    if (completedDates.has(cursorKey)) {
       streak += 1;
+      cursorKey = addDaysToLocalDateKey(cursorKey, -1);
     } else {
       break;
     }
@@ -68,9 +56,11 @@ function computeStreakDays(completedDates: Set<string>): number {
 
 export default function HomeWeeklySummaryCard({
   userId,
+  timeZone,
   activityLogs,
 }: HomeWeeklySummaryCardProps) {
-  const todayKey = getTodayMetricsDateKey();
+  const activeTimeZone = resolveUserTimeZone(timeZone);
+  const todayKey = useLocalDateKey(activeTimeZone);
   const [metrics, setMetrics] = useState<DailyMetricsRecord>(() =>
     loadLocalDailyMetrics(userId, todayKey)
   );
@@ -90,7 +80,7 @@ export default function HomeWeeklySummaryCard({
     let todayBurn = 0;
 
     for (const log of activityLogs || []) {
-      const dk = extractActivityDateKey(log);
+      const dk = extractActivityDateKey(log, activeTimeZone);
       if (dk) {
         dateSet.add(dk);
         if (dk === todayKey) {
@@ -105,8 +95,8 @@ export default function HomeWeeklySummaryCard({
       const parsed = rawCardio ? JSON.parse(rawCardio) : [];
       if (Array.isArray(parsed)) {
         for (const c of parsed) {
-          const dk = String(c?.startedAt || c?.createdAt || "").slice(0, 10);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(dk)) {
+          const dk = extractLocalDateKey(c?.startedAt || c?.createdAt, activeTimeZone);
+          if (dk) {
             dateSet.add(dk);
             if (dk === todayKey) {
               todayBurn += Math.max(0, Number(c?.caloriesBurned || c?.calories || 0));
@@ -116,17 +106,17 @@ export default function HomeWeeklySummaryCard({
       }
     } catch {}
 
-    const days = getCurrentWeekDates().map((d) => ({
+    const days = getCurrentWeekDates(todayKey).map((d) => ({
       ...d,
       done: dateSet.has(d.dateKey),
     }));
 
     return {
       weekDays: days,
-      streakDays: computeStreakDays(dateSet),
+      streakDays: computeStreakDays(dateSet, todayKey),
       todayWorkoutCalories: Math.round(todayBurn),
     };
-  }, [activityLogs, todayKey, userId]);
+  }, [activityLogs, activeTimeZone, todayKey, userId]);
 
   const estimatedStepCalories = Math.round((metrics.steps || 0) * 0.04);
   const totalCaloriesBurned = Math.max(

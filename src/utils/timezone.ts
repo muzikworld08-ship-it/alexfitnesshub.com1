@@ -64,6 +64,7 @@ export function setStoredTimeZone(tz?: string | null): void {
     } else {
       localStorage.setItem(TIMEZONE_STORAGE_KEY, tz.trim());
     }
+    dispatchTimeZoneChanged(tz);
   } catch {}
 }
 
@@ -252,3 +253,343 @@ export function formatTimeZoneClockPreview(
     return new Date(nowMs).toUTCString();
   }
 }
+
+export type TimeOfDayPeriod = "morning" | "afternoon" | "evening" | "night";
+export type MealSlotType = "Breakfast" | "Lunch" | "Snack" | "Dinner";
+
+export interface ClientTimeContextPayload {
+  utcIso: string;
+  timestampMs: number;
+  localDate: string;
+  dateKey: string;
+  dayOfWeek: number; // 0 = Sunday .. 6 = Saturday
+  dayName: string;
+  shortDayName: string;
+  localTime: string; // e.g. "07:35 AM"
+  time24: string; // e.g. "07:35"
+  time12: string;
+  hour: number;
+  minute: number;
+  timeOfDayPeriod: TimeOfDayPeriod;
+  suggestedMealSlot: MealSlotType;
+  timeZone: string;
+  utcOffsetMinutes: number;
+  utcOffsetLabel: string;
+}
+
+const WEEKDAY_LONG = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+export function getTimeOfDayPeriod(hour: number): TimeOfDayPeriod {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 5 && h < 12) return "morning";
+  if (h >= 12 && h < 17) return "afternoon";
+  if (h >= 17 && h < 21) return "evening";
+  return "night";
+}
+
+export function getNextMealSlotForHour(hour: number): MealSlotType {
+  const h = ((Math.floor(hour) % 24) + 24) % 24;
+  if (h >= 4 && h < 11) return "Breakfast";
+  if (h >= 11 && h < 15) return "Lunch";
+  if (h >= 15 && h < 18) return "Snack";
+  return "Dinner";
+}
+
+export function getLocalDayOfWeek(
+  input: Date | number | string = Date.now(),
+  timeZone?: string | null
+): number {
+  const parts = getLocalTimeParts(input, timeZone);
+  const utc = new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 12, 0, 0));
+  return utc.getUTCDay();
+}
+
+export function getLocalDayNames(
+  input: Date | number | string = Date.now(),
+  timeZone?: string | null
+): { dayOfWeek: number; dayName: string; shortDayName: string } {
+  const dow = getLocalDayOfWeek(input, timeZone);
+  return {
+    dayOfWeek: dow,
+    dayName: WEEKDAY_LONG[dow] || "Monday",
+    shortDayName: WEEKDAY_SHORT[dow] || "Mon",
+  };
+}
+
+export function getUtcOffsetMinutes(
+  input: Date | number | string = Date.now(),
+  timeZone?: string | null
+): number {
+  const tz = resolveUserTimeZone(timeZone);
+  const d =
+    input instanceof Date
+      ? input
+      : typeof input === "number"
+      ? new Date(input)
+      : new Date(input);
+  const valid = Number.isNaN(d.getTime()) ? new Date() : d;
+  const parts = getLocalTimeParts(valid, tz);
+  const wallAsUtcMs = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second
+  );
+  const instantSecMs = Math.floor(valid.getTime() / 1000) * 1000;
+  return Math.round((wallAsUtcMs - instantSecMs) / 60000);
+}
+
+export function formatUtcOffsetLabel(offsetMinutes: number): string {
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const abs = Math.abs(Math.round(offsetMinutes));
+  const hh = String(Math.floor(abs / 60)).padStart(2, "0");
+  const mm = String(abs % 60).padStart(2, "0");
+  return `UTC${sign}${hh}:${mm}`;
+}
+
+export function toUtcIso(input: Date | number | string = Date.now()): string {
+  const d =
+    input instanceof Date
+      ? input
+      : typeof input === "number"
+      ? new Date(input)
+      : new Date(input);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
+export function addDaysToLocalDateKey(dateKey: string, deltaDays: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || "").trim());
+  if (!m) {
+    const base = getLocalDateKey(Date.now());
+    return addDaysToLocalDateKey(base, deltaDays);
+  }
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + deltaDays, 12, 0, 0));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    d.getUTCDate()
+  ).padStart(2, "0")}`;
+}
+
+export function daysBetweenLocalDateKeys(startKey: string, endKey: string): number {
+  const m1 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(startKey || "").trim());
+  const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(endKey || "").trim());
+  if (!m1 || !m2) return 0;
+  const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]), 12, 0, 0);
+  const t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]), 12, 0, 0);
+  return Math.round((t2 - t1) / 86400000);
+}
+
+export function getWeekStartMondayKey(dateKey: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || "").trim());
+  if (!m) return dateKey;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+  const dow = d.getUTCDay();
+  const offsetToMon = dow === 0 ? -6 : 1 - dow;
+  return addDaysToLocalDateKey(dateKey, offsetToMon);
+}
+
+export function extractLocalDateKey(
+  rawValue: Date | number | string | null | undefined,
+  timeZone?: string | null
+): string | null {
+  if (rawValue === null || rawValue === undefined || rawValue === "") return null;
+  if (typeof rawValue === "string") {
+    const trimmed = rawValue.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const d = new Date(trimmed);
+    if (!Number.isNaN(d.getTime())) {
+      return getLocalDateKey(d, timeZone);
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+    return null;
+  }
+  const d = rawValue instanceof Date ? rawValue : new Date(rawValue);
+  if (Number.isNaN(d.getTime())) return null;
+  return getLocalDateKey(d, timeZone);
+}
+
+export function getNowTimeContext(
+  preferredTz?: string | null,
+  nowMs: number = Date.now()
+): ClientTimeContextPayload {
+  const tz = resolveUserTimeZone(preferredTz);
+  const parts = getLocalTimeParts(nowMs, tz);
+  const { dayOfWeek, dayName, shortDayName } = getLocalDayNames(nowMs, tz);
+  const time24 = `${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+  const period12 = parts.hour >= 12 ? "PM" : "AM";
+  const h12 = parts.hour % 12 === 0 ? 12 : parts.hour % 12;
+  const time12 = `${String(h12).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")} ${period12}`;
+  const offsetMin = getUtcOffsetMinutes(nowMs, tz);
+
+  return {
+    utcIso: new Date(nowMs).toISOString(),
+    timestampMs: nowMs,
+    localDate: parts.dateKey,
+    dateKey: parts.dateKey,
+    dayOfWeek,
+    dayName,
+    shortDayName,
+    localTime: time12,
+    time24,
+    time12,
+    hour: parts.hour,
+    minute: parts.minute,
+    timeOfDayPeriod: getTimeOfDayPeriod(parts.hour),
+    suggestedMealSlot: getNextMealSlotForHour(parts.hour),
+    timeZone: tz,
+    utcOffsetMinutes: offsetMin,
+    utcOffsetLabel: formatUtcOffsetLabel(offsetMin),
+  };
+}
+
+export const buildClientTimeContextPayload = getNowTimeContext;
+
+export function formatLocalDate(
+  input: Date | number | string | null | undefined,
+  timeZone?: string | null,
+  options: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", year: "numeric" }
+): string {
+  if (input === null || input === undefined || input === "") return "";
+  const tz = resolveUserTimeZone(timeZone);
+  let dateObj: Date;
+  if (input instanceof Date) {
+    dateObj = input;
+  } else if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.trim())) {
+    const [y, m, d] = input.trim().split("-").map(Number);
+    dateObj = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  } else {
+    dateObj = new Date(input);
+  }
+  if (Number.isNaN(dateObj.getTime())) return String(input);
+  try {
+    return new Intl.DateTimeFormat(undefined, { ...options, timeZone: tz }).format(dateObj);
+  } catch {
+    return dateObj.toDateString();
+  }
+}
+
+export function formatLocalTime(
+  input: Date | number | string | null | undefined,
+  timeZone?: string | null,
+  options: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" }
+): string {
+  if (input === null || input === undefined || input === "") return "";
+  const tz = resolveUserTimeZone(timeZone);
+  const dateObj = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(dateObj.getTime())) return String(input);
+  try {
+    return new Intl.DateTimeFormat(undefined, { ...options, timeZone: tz }).format(dateObj);
+  } catch {
+    return dateObj.toTimeString().slice(0, 5);
+  }
+}
+
+export function formatLocalDateTime(
+  input: Date | number | string | null | undefined,
+  timeZone?: string | null
+): string {
+  if (input === null || input === undefined || input === "") return "";
+  const tz = resolveUserTimeZone(timeZone);
+  const dateObj = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(dateObj.getTime())) return String(input);
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: tz,
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(dateObj);
+  } catch {
+    return dateObj.toLocaleString();
+  }
+}
+
+export const TIMEZONE_CHANGED_EVENT = "afh:timezone-changed";
+export const MIDNIGHT_ROLLOVER_EVENT = "afh:local-midnight-rollover";
+
+export function dispatchTimeZoneChanged(timeZone?: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(TIMEZONE_CHANGED_EVENT, {
+        detail: { timeZone: resolveUserTimeZone(timeZone) },
+      })
+    );
+  } catch {}
+}
+
+export interface MidnightRolloverEventDetail {
+  previousDateKey: string;
+  currentDateKey: string;
+  timeZone: string;
+  reason: "midnight" | "reopen" | "timezone_change";
+}
+
+export function subscribeLocalMidnightRollover(
+  getTimeZone: () => string | null | undefined,
+  onRollover: (detail: MidnightRolloverEventDetail) => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  let lastTz = resolveUserTimeZone(getTimeZone());
+  let lastDateKey = getLocalDateKey(Date.now(), lastTz);
+
+  const checkAndSchedule = (reason: MidnightRolloverEventDetail["reason"]) => {
+    const tz = resolveUserTimeZone(getTimeZone());
+    const currentKey = getLocalDateKey(Date.now(), tz);
+    if (currentKey !== lastDateKey || tz !== lastTz) {
+      const prevKey = lastDateKey;
+      lastDateKey = currentKey;
+      lastTz = tz;
+      if (currentKey !== prevKey || reason === "timezone_change") {
+        onRollover({
+          previousDateKey: prevKey,
+          currentDateKey: currentKey,
+          timeZone: tz,
+          reason,
+        });
+      }
+    }
+    if (timerId !== null) clearTimeout(timerId);
+    const msLeft = Math.min(getMsUntilLocalMidnight(Date.now(), tz) + 120, 24 * 3600 * 1000);
+    timerId = setTimeout(() => checkAndSchedule("midnight"), msLeft);
+  };
+
+  const onVisibility = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "visible") {
+      checkAndSchedule("reopen");
+    }
+  };
+  const onFocus = () => checkAndSchedule("reopen");
+  const onTzChange = () => checkAndSchedule("timezone_change");
+
+  checkAndSchedule("midnight");
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibility);
+  }
+  window.addEventListener("focus", onFocus);
+  window.addEventListener(TIMEZONE_CHANGED_EVENT, onTzChange);
+
+  return () => {
+    if (timerId !== null) clearTimeout(timerId);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onVisibility);
+    }
+    window.removeEventListener("focus", onFocus);
+    window.removeEventListener(TIMEZONE_CHANGED_EVENT, onTzChange);
+  };
+}
+

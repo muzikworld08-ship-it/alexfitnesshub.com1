@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ChefHat,
@@ -13,12 +13,15 @@ import {
 } from "lucide-react";
 import type { NutritionProfile, UserProfile } from "../../types";
 import {
+  enrichPlanWithLiveNextMeal,
   getLocalDateKey,
   requestCountryMealPlan,
   saveNutritionEntry,
   type CountryMealPlan,
+  type NutritionEntry,
   type PlannedMealItem
 } from "../../services/nutritionService";
+import { getNowTimeContext, resolveUserTimeZone } from "../../services/dateTimeService";
 
 const QUICK_COUNTRIES = [
   { country: "Nigeria", currency: "NGN" },
@@ -37,6 +40,15 @@ interface Props {
   user: UserProfile | null;
   targets: NutritionProfile | null;
   dateKey?: string;
+  todayEntries?: NutritionEntry[];
+  consumedTotals?: {
+    foodCalories: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+  };
+  isWorkoutDay?: boolean;
+  workoutTitle?: string;
   onUpdateUserProfile: (patch: Partial<UserProfile>) => Promise<void>;
   onMealLogged: () => Promise<void>;
   onToast: (msg: string) => void;
@@ -47,6 +59,10 @@ export default function TodayMealPlanSection({
   user,
   targets,
   dateKey = getLocalDateKey(),
+  todayEntries = [],
+  consumedTotals,
+  isWorkoutDay = true,
+  workoutTitle,
   onUpdateUserProfile,
   onMealLogged,
   onToast
@@ -62,6 +78,43 @@ export default function TodayMealPlanSection({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [loggedIds, setLoggedIds] = useState<string[]>([]);
+  const [clockTick, setClockTick] = useState(() => Date.now());
+
+  const userTimeZone = resolveUserTimeZone(user?.timeZone);
+
+  useEffect(() => {
+    const id = setInterval(() => setClockTick(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const loggedTodayBrief = useMemo(
+    () =>
+      todayEntries
+        .filter((e) => e.type === "food")
+        .map((e) => ({
+          mealSlot: e.mealSlot,
+          mealName: e.mealName,
+          calories: e.calories || 0,
+          proteinG: e.proteinG || 0,
+          carbsG: e.carbsG || 0,
+          fatG: e.fatG || 0,
+        })),
+    [todayEntries]
+  );
+
+  const remainingTargets = useMemo(() => {
+    const base = targets || user?.nutritionProfile;
+    const calGoal = Number(base?.calorieTarget) || 2100;
+    const pGoal = Number(base?.proteinTargetG) || 140;
+    const cGoal = Number(base?.carbsTargetG) || 220;
+    const fGoal = Number(base?.fatTargetG) || 65;
+    return {
+      calories: Math.max(0, Math.round(calGoal - (consumedTotals?.foodCalories || 0))),
+      proteinG: Math.max(0, Math.round(pGoal - (consumedTotals?.proteinG || 0))),
+      carbsG: Math.max(0, Math.round(cGoal - (consumedTotals?.carbsG || 0))),
+      fatG: Math.max(0, Math.round(fGoal - (consumedTotals?.fatG || 0))),
+    };
+  }, [targets, user?.nutritionProfile, consumedTotals]);
 
   useEffect(() => {
     setCountry(user?.country || user?.countryRegion || "Nigeria");
@@ -88,7 +141,12 @@ export default function TodayMealPlanSection({
       cravings: user?.cravings || [],
       dietaryRestrictions: user?.dietaryPreference || "Standard Mixed",
       dateKey,
-      forceRegenerate
+      forceRegenerate,
+      timeZone: userTimeZone,
+      loggedToday: loggedTodayBrief,
+      remainingTargets,
+      isWorkoutDay,
+      workoutTitle,
     });
     if (res.ok && res.plan) {
       setPlan(res.plan);
@@ -102,6 +160,24 @@ export default function TodayMealPlanSection({
     void fetchPlan(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, dateKey]);
+
+  // Re-evaluate live Next Meal recommendation when time of day, logged food, or training status changes
+  const livePlan = useMemo(() => {
+    if (!plan) return null;
+    void clockTick;
+    return enrichPlanWithLiveNextMeal(plan, {
+      timeZone: userTimeZone,
+      loggedToday: loggedTodayBrief,
+      remainingTargets,
+      isWorkoutDay,
+      workoutTitle,
+    });
+  }, [plan, clockTick, userTimeZone, loggedTodayBrief, remainingTargets, isWorkoutDay, workoutTitle]);
+
+  const nowCtx = useMemo(() => {
+    void clockTick;
+    return getNowTimeContext(userTimeZone);
+  }, [clockTick, userTimeZone]);
 
   const handleSavePrefsAndRefresh = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,6 +212,27 @@ export default function TodayMealPlanSection({
     await onMealLogged();
   };
 
+  const handleQuickLogNextMeal = async () => {
+    const nextMeal = livePlan?.nextMealSuggestion;
+    if (!nextMeal) return;
+    await saveNutritionEntry(uid, {
+      type: "food",
+      date: dateKey,
+      mealSlot: nextMeal.slot,
+      mealName: nextMeal.dishName,
+      ingredients: nextMeal.ingredients,
+      calories: nextMeal.calories,
+      proteinG: nextMeal.proteinG,
+      carbsG: nextMeal.carbsG,
+      fatG: nextMeal.fatG,
+      notes: `${nextMeal.reason}`
+    });
+    onToast(`Logged ${nextMeal.dishName} (${nextMeal.slot}) to Diary.`);
+    await onMealLogged();
+  };
+
+  const activePlan = livePlan || plan;
+
   return (
     <div className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-3xl p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -146,7 +243,7 @@ export default function TodayMealPlanSection({
               Today&apos;s Country Meal Plan
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-300">
-              {plan?.calorieSource || "Estimated"}
+              {activePlan?.calorieSource || "Estimated"}
             </span>
           </div>
           <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 flex items-center gap-1.5 flex-wrap">
@@ -182,6 +279,50 @@ export default function TodayMealPlanSection({
           </button>
         </div>
       </div>
+
+      {activePlan?.nextMealSuggestion && (
+        <div className="p-3.5 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/30 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#E10600] text-white font-black">
+                Next Meal · {activePlan.nextMealSuggestion.slot}
+              </span>
+              <span className="text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-300">
+                {nowCtx.localTime} · {isWorkoutDay ? "Workout Day" : "Rest Day"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleQuickLogNextMeal()}
+              className="min-h-[30px] px-2.5 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Utensils className="w-3 h-3" />
+              <span>Log Next Meal</span>
+            </button>
+          </div>
+          <div>
+            <div className="text-sm font-black text-[var(--text)] dark:text-white">
+              {activePlan.nextMealSuggestion.dishName}
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">
+              {activePlan.nextMealSuggestion.reason}
+            </p>
+            {activePlan.trainingDayNote && (
+              <p className="text-[11px] text-amber-700 dark:text-amber-300/90 mt-1">
+                {activePlan.trainingDayNote}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-300">
+            <span>
+              Remaining today: {remainingTargets.calories} kcal · P{remainingTargets.proteinG}g · C{remainingTargets.carbsG}g · F{remainingTargets.fatG}g
+            </span>
+            <span className="font-bold text-[var(--text)] dark:text-white tabular-nums">
+              Meal: {activePlan.nextMealSuggestion.calories} kcal · P{activePlan.nextMealSuggestion.proteinG} C{activePlan.nextMealSuggestion.carbsG} F{activePlan.nextMealSuggestion.fatG}
+            </span>
+          </div>
+        </div>
+      )}
 
       {editingPrefs && (
         <form
@@ -288,14 +429,14 @@ export default function TodayMealPlanSection({
         </div>
       )}
 
-      {loading && !plan ? (
+      {loading && !activePlan ? (
         <div className="py-8 text-center text-xs text-[var(--text-muted)] dark:text-neutral-400 flex flex-col items-center gap-2">
           <Sparkles className="w-5 h-5 text-[#E10600] animate-pulse" />
           <span>Crafting local meals for {country} within your targets...</span>
         </div>
-      ) : plan && plan.meals.length > 0 ? (
+      ) : activePlan && activePlan.meals.length > 0 ? (
         <div className="space-y-2.5">
-          {plan.meals.map((meal) => {
+          {activePlan.meals.map((meal) => {
             const isLogged = loggedIds.includes(meal.id);
             return (
               <div
@@ -349,9 +490,10 @@ export default function TodayMealPlanSection({
               </div>
             );
           })}
-          <p className="text-[11px] text-neutral-500 text-center pt-1">{plan.safetyNote}</p>
+          <p className="text-[11px] text-neutral-500 text-center pt-1">{activePlan.safetyNote}</p>
         </div>
       ) : null}
     </div>
   );
 }
+

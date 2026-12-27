@@ -30,6 +30,13 @@ import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { resolveExerciseFormInstructions } from "../utils/formInstructions";
 import { scrollToGifPlayer } from "../utils/scrollToGifPlayer";
 import { GymPageBackdrop } from "./GymBackgroundStage";
+import {
+  buildClientTimeContextPayload,
+  daysBetweenLocalDateKeys,
+  extractLocalDateKey,
+  getNowTimeContext,
+  resolveUserTimeZone,
+} from "../services/dateTimeService";
 
 interface DailyPlanSchema {
   wakeUpTime: string;
@@ -280,13 +287,32 @@ export default function DailyPlanView() {
         fruits = ["Papaya", "Watermelon", "Mango", "Banana"];
       }
 
+      const tz = resolveUserTimeZone(user?.timeZone);
+      const nowCtx = getNowTimeContext(tz);
+      const sortedLogs = [...(activityLogs || [])]
+        .filter((l) => Boolean(l?.date))
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      const latestLog = sortedLogs[0];
+      const latestLogDateKey = latestLog ? extractLocalDateKey(latestLog.date, tz) : "";
+      const lastWorkoutDaysAgo = latestLogDateKey ? daysBetweenLocalDateKeys(latestLogDateKey, nowCtx.dateKey) : null;
+      const workoutWindowLabel =
+        nowCtx.timeOfDayPeriod === "morning"
+          ? "Morning Session"
+          : nowCtx.timeOfDayPeriod === "afternoon"
+          ? "Afternoon Session"
+          : nowCtx.timeOfDayPeriod === "evening"
+          ? "Evening Session (controlled CNS intensity)"
+          : "Night Recovery / Light Session";
+
       return {
         wakeUpTime: wakeUp,
         bedTime: bed,
-        morningRoutine: "500ml water upon waking followed by 10 minutes of active dynamic joint mobility.",
+        morningRoutine: "500ml warm water with lemon, cucumber & pinch of salt upon waking followed by 10 minutes of active dynamic joint mobility.",
         breakfastRecommendation: breakfast,
         waterIntakeSchedule: "500ml upon waking, 500ml with lunch, 500ml pre-workout, 500ml with dinner, 500ml evening.",
-        workoutRecommendation: `Today's customized workout session: ${exp} ${goal} protocol (Duration: 45 mins)`,
+        workoutRecommendation: resolvedSchedule.isRestDay
+          ? `Today (${nowCtx.dayName}, ${nowCtx.localTime}) is a Scheduled Rest Day — skip heavy lifting, recover, hydrate, and keep steps light.`
+          : `Today's ${workoutWindowLabel} (${nowCtx.dayName}): ${exp} ${goal} protocol${latestLog?.exerciseName && lastWorkoutDaysAgo !== null ? ` (Last trained: ${latestLog.exerciseName}, ${lastWorkoutDaysAgo === 0 ? "earlier today" : `${lastWorkoutDaysAgo}d ago`})` : ""} (Duration: 45 mins)`,
         lunchRecommendation: lunch,
         snackRecommendation: snack,
         dinnerRecommendation: dinner,
@@ -334,16 +360,45 @@ export default function DailyPlanView() {
       if (!token) {
         throw new Error("Please sign in to generate your personalized AI daily plan.");
       }
+      const tz = resolveUserTimeZone(user?.timeZone);
+      const clientTimeContext = buildClientTimeContextPayload(tz);
+      const latestLog = [...(activityLogs || [])]
+        .filter((l) => Boolean(l?.date))
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+      const latestLogDateKey = latestLog ? extractLocalDateKey(latestLog.date, tz) : "";
       const response = await fetch("/api/gemini/generate-plan", {
         method: "POST",
         signal: abortCtrl.signal,
         headers: {
           "Content-Type": "application/json",
+          "X-User-Timezone": tz,
           "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify({
           profile: user,
-          scaleDaysState: mode
+          scaleDaysState: mode,
+          clientTimeContext,
+          todayScheduleContext: {
+            dateKey: clientTimeContext.dateKey,
+            weekdayName: clientTimeContext.dayName,
+            timeOfDayPeriod: clientTimeContext.timeOfDayPeriod,
+            programId: activeProgId,
+            programTitle: activeProgramMeta?.name || activeProgId,
+            dayNumber: currentPlanDay,
+            isRestDay: resolvedSchedule.isRestDay,
+            isCardioOnly: resolvedSchedule.isCardioOnly,
+            isCombined: resolvedSchedule.isCombined,
+            isUnassigned: resolvedSchedule.isUnassigned,
+            isDayCompleted,
+            scheduledExercisesCount: resolvedSchedule.workoutExercises.length,
+          },
+          lastWorkout: latestLog
+            ? {
+                dateKey: latestLogDateKey,
+                daysAgo: latestLogDateKey ? daysBetweenLocalDateKeys(latestLogDateKey, clientTimeContext.dateKey) : null,
+                exerciseName: latestLog.exerciseName || "",
+              }
+            : null
         })
       });
 

@@ -29,6 +29,7 @@ import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import ProgramTodayStage from "./ProgramTodayStage";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { resolveAthleteTier } from "../utils/athleteContext";
+import { useLocalDateKey } from "../services/dateTimeService";
 import { cleanFirestoreData, getFirebaseIdToken } from "../lib/firebase";
 import { 
   isChestExercise, 
@@ -867,12 +868,12 @@ export default function BellyFatShredView() {
     };
   }, [guideTimerRunning]);
 
-  // Generate today date string key
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Live local date key in user's device/selected timezone (resets on midnight rollover)
+  const todayStr = useLocalDateKey(user?.timeZone);
 
   useEffect(() => {
     loadUserData();
-  }, [user?.uid]);
+  }, [user?.uid, todayStr]);
 
   const loadUserData = async () => {
     const uid = user?.uid || "guest";
@@ -889,17 +890,9 @@ export default function BellyFatShredView() {
       hydrationHistory: {},
       walkingHistory: {},
       nutritionChecklist: {},
-      weightHistory: [
-        { date: "2026-07-01", value: defaultWeight },
-        { date: "2026-07-08", value: defaultWeight - 0.8 }
-      ],
-      waistHistory: [
-        { date: "2026-07-01", value: defaultWaist },
-        { date: "2026-07-08", value: defaultWaist - 0.5 }
-      ],
-      progressPhotos: [
-        { date: "2026-07-01", url: "/images/belly-fat-shred-hero.png", note: "Initial transformation baseline" }
-      ],
+      weightHistory: [],
+      waistHistory: [],
+      progressPhotos: [],
       achievements: ["welcomed_to_shred"],
       streaks: {
         workoutStreak: 0,

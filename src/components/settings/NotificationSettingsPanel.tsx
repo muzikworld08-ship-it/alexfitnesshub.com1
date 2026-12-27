@@ -40,9 +40,12 @@ import {
   dispatchBrowserWorkoutNotification,
   getNotificationPermission,
   requestNotificationPermission,
+  resyncRemindersForTimeZoneChange,
+  saveMealReminderSchedule,
   syncNativeCategoryReminders
 } from "../../utils/pushNotificationService";
 import { hasPaidAccess } from "../../utils/accessControl";
+import { setStoredTimeZone } from "../../utils/timezone";
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -280,6 +283,17 @@ export default function NotificationSettingsPanel() {
   const handleSave = async () => {
     setSaving(true);
     setSavedOk(false);
+    setStoredTimeZone(settings.timezone);
+    const nutritionCat = settings.categorySchedules?.nutrition;
+    if (nutritionCat) {
+      saveMealReminderSchedule({
+        enabled: Boolean(settings.pushEnabled && nutritionCat.enabled),
+        scheduledTime: nutritionCat.time || "12:30",
+        activeDays: Array.isArray(nutritionCat.days) && nutritionCat.days.length > 0 ? nutritionCat.days : [0, 1, 2, 3, 4, 5, 6],
+        soundEnabled: nutritionCat.soundEnabled !== false && settings.soundEnabled !== false
+      });
+    }
+    await resyncRemindersForTimeZoneChange(settings.timezone);
     const ok = await saveNotificationSettings(settings);
     if (ok && envReport.isCapacitor) {
       await syncNativeCategoryReminders(
@@ -522,7 +536,12 @@ export default function NotificationSettingsPanel() {
           </span>
           <select
             value={settings.timezone}
-            onChange={(e) => setSettings((prev) => ({ ...prev, timezone: e.target.value }))}
+            onChange={(e) => {
+              const nextTz = e.target.value;
+              setSettings((prev) => ({ ...prev, timezone: nextTz }));
+              setStoredTimeZone(nextTz);
+              void resyncRemindersForTimeZoneChange(nextTz);
+            }}
             className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--surface-2)] dark:bg-[#141414] border border-[var(--border)] dark:border-[#303030] text-sm text-[var(--text)] dark:text-white"
           >
             {timezoneOptions.map((tz) => (

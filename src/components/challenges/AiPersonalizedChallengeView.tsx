@@ -19,7 +19,7 @@ import { useApp } from "../../context/AppContext";
 import { useWorkoutTimer } from "../../context/WorkoutTimerContext";
 import type { ProgramCatalogEntry } from "../../constants/programCatalog";
 import { hasPaidAccess, isFreeProgramId, redirectToUpgradePricing } from "../../utils/accessControl";
-import { getUserTimeZone } from "../../utils/timezone";
+import { getLocalDateKey, getUserTimeZone } from "../../utils/timezone";
 import { recordDailyWorkoutCompletionAsync } from "../../utils/programWaitManager";
 import {
   recordMemberDailyRoutine,
@@ -672,7 +672,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
     }
     setServerLock(serverRes);
 
-    const dateKey = new Date().toISOString().slice(0, 10);
+    const dateKey = getLocalDateKey(Date.now(), activeTimeZone);
     await markProgramWorkoutComplete(
       programKey,
       session.id,

@@ -33,6 +33,7 @@ import {
   NotificationEnvironmentReport
 } from "../utils/notificationEnvironment";
 import { resolveViewFromPath } from "../constants/routes";
+import { getLocalDateKey, resolveUserTimeZone } from "../utils/timezone";
 
 export interface NotificationCategories {
   workout: boolean;
@@ -677,7 +678,7 @@ export async function subscribeForegroundPushMessages(
       const url = msg.data?.url;
       const category = msg.data?.category;
       if (category) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = getLocalDateKey(Date.now(), resolveUserTimeZone());
         markCategoryReminderDispatched(category, today);
       }
       onPayload({ title, body, url, category });

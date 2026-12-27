@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { resolveUserTimeZone } from "../utils/timezone";
 
 declare global {
   interface Window {
@@ -119,5 +120,12 @@ export function installNativeFetchInterceptor(): void {
 }
 
 export function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  return fetch(resolveApiUrl(input), init);
+  const headers = new Headers(init?.headers || {});
+  if (!headers.has("X-User-Timezone")) {
+    headers.set("X-User-Timezone", resolveUserTimeZone());
+  }
+  if (!headers.has("X-Client-Time-Iso")) {
+    headers.set("X-Client-Time-Iso", new Date().toISOString());
+  }
+  return fetch(resolveApiUrl(input), { ...init, headers });
 }
