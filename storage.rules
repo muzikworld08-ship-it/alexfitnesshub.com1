@@ -47,6 +47,29 @@ service firebase.storage {
         request.resource.contentType.matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg))$');
     }
 
+    function isValidAudioPayload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 15 * 1024 * 1024 &&
+        request.resource.contentType != null &&
+        request.resource.contentType.matches('^audio/(mpeg|mp3|mp4|wav|webm|ogg|aac|x-m4a|m4a|opus)$');
+    }
+
+    function isValidCommunityMediaPayload() {
+      return request.resource != null &&
+        request.resource.size > 0 && (
+          (request.resource.size <= 25 * 1024 * 1024 &&
+           request.resource.contentType != null &&
+           request.resource.contentType.matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$')) ||
+          (request.resource.size <= 50 * 1024 * 1024 &&
+           request.resource.contentType != null &&
+           request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)$')) ||
+          (request.resource.size <= 15 * 1024 * 1024 &&
+           request.resource.contentType != null &&
+           request.resource.contentType.matches('^audio/(mpeg|mp3|mp4|wav|webm|ogg|aac|x-m4a|m4a|opus)$'))
+        );
+    }
+
     function isValidUserUploadPayload() {
       return request.resource != null &&
         request.resource.size > 0 &&
@@ -198,7 +221,14 @@ service firebase.storage {
 
     match /community/{userId}/{allPaths=**} {
       allow read: if isSignedIn();
-      allow create, update: if isAdmin() || (isOwner(userId) && isValidImageOrVideoPayload());
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidCommunityMediaPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Community media uploads: images up to 25MB, short videos up to 50MB, audio voice notes up to 15MB
+    match /community_media/{userId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidCommunityMediaPayload());
       allow delete: if isOwner(userId) || isAdmin();
     }
 

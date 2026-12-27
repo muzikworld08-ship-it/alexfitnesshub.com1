@@ -335,6 +335,57 @@ app.get(["/health", "/api/health", "/api/version"], async (req, res) => {
   });
 });
 
+// Administrative Community Analytics & Cloud SQL Relational Reporting Endpoint
+app.get("/api/sql/community-analytics", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const todayStr = new Date().toISOString().split("T")[0];
+    let sqlConnected = false;
+    let sqlRecord: any = null;
+
+    if (process.env["SQL_HOST"] && process.env["SQL_USER"]) {
+      try {
+        const { db: sqlDb } = await import("./src/db/index.js");
+        const { communityAnalytics } = await import("./src/db/schema.js");
+        if (sqlDb) {
+          sqlConnected = true;
+          sqlRecord = await sqlDb.select().from(communityAnalytics).limit(10);
+        }
+      } catch (sqlErr) {
+        // Non-blocking SQL reporting
+      }
+    }
+
+    let totalPosts = 0;
+    let totalReports = 0;
+    try {
+      const postsDocs = await getServerFirestoreCollection("community_posts");
+      totalPosts = postsDocs.length;
+      const reportsDocs = await getServerFirestoreCollection("community_reports");
+      totalReports = reportsDocs.length;
+    } catch {}
+
+    return res.status(200).json({
+      success: true,
+      timestamp: new Date().toISOString(),
+      date: todayStr,
+      metrics: {
+        totalPosts,
+        totalReports,
+        sqlConnected,
+        sqlReportingLayer: sqlConnected ? "active" : "optional_relational_idle",
+      },
+      sqlRecord,
+    });
+  } catch (err: any) {
+    return res.status(200).json({
+      success: true,
+      metrics: { totalPosts: 0, totalReports: 0, sqlConnected: false },
+      error: err?.message,
+    });
+  }
+});
+
 const ASSETS_DIR = path.join(process.cwd(), "assets");
 if (!fs.existsSync(ASSETS_DIR)) {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });

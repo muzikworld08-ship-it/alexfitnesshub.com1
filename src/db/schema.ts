@@ -35,3 +35,15 @@ export const workoutEntriesRelations = relations(workoutEntries, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+export const communityAnalytics = pgTable("community_analytics", {
+  id: serial("id").primaryKey(),
+  metricDate: text("metric_date").notNull(),
+  totalPosts: integer("total_posts").default(0),
+  totalComments: integer("total_comments").default(0),
+  totalLikes: integer("total_likes").default(0),
+  totalReports: integer("total_reports").default(0),
+  activeAthletes: integer("active_athletes").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+

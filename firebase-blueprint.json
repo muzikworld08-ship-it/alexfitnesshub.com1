@@ -3152,7 +3152,31 @@
     },
     "community_posts/{postId}": {
       "schema": "GenericStateDocument",
-      "description": "Athlete community forum posts and updates."
+      "description": "Athlete community forum posts, multimedia, voice notes, and updates."
+    },
+    "community_posts/{postId}/comments/{commentId}": {
+      "schema": "GenericStateDocument",
+      "description": "Threaded community post comments and replies."
+    },
+    "community_posts/{postId}/likes/{userId}": {
+      "schema": "GenericStateDocument",
+      "description": "Deterministic post like markers preventing duplicates."
+    },
+    "community_followers/{userId}/following/{targetUserId}": {
+      "schema": "GenericStateDocument",
+      "description": "User follow relationships mapping who this user follows."
+    },
+    "community_follows/{followId}": {
+      "schema": "GenericStateDocument",
+      "description": "Global follow relationship lookup."
+    },
+    "community_notifications/{notificationId}": {
+      "schema": "GenericStateDocument",
+      "description": "Real-time in-app athlete community notifications for likes, comments, and follows."
+    },
+    "community_profiles/{userId}": {
+      "schema": "GenericStateDocument",
+      "description": "Public community profile cards, bio, fitness interests, and stats."
     },
     "todos/{todoId}": {
       "schema": "GenericStateDocument",

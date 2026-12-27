@@ -172,6 +172,63 @@ export interface ChatMessage {
   timestamp: string;
 }
 
+export type CommunityCategory =
+  | "General Discussion"
+  | "Workout Result"
+  | "Progress Picture"
+  | "Transformation Story"
+  | "Achievement"
+  | "Challenge"
+  | "Nutrition & Fuel"
+  | "Form Check"
+  | "Motivation";
+
+export interface CommunityCommentItem {
+  id: string;
+  postId?: string;
+  userId: string;
+  userDisplayName: string;
+  userUsername?: string;
+  userPhotoUrl?: string;
+  content: string;
+  createdAt: string;
+  parentId?: string; // For nested replies
+  replyToDisplayName?: string;
+}
+
+export interface CommunityNotification {
+  id: string;
+  recipientId: string;
+  senderId: string;
+  senderName: string;
+  senderUsername?: string;
+  senderPhotoUrl?: string;
+  type: "like" | "comment" | "reply" | "follow";
+  postId?: string;
+  postSnippet?: string;
+  commentId?: string;
+  commentText?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface CommunityUserProfile {
+  userId: string;
+  displayName: string;
+  username?: string;
+  photoURL?: string;
+  bio?: string;
+  fitnessInterests?: string[];
+  primaryGoal?: string;
+  location?: string;
+  badge?: string;
+  postsCount: number;
+  followersCount: number;
+  followingCount: number;
+  joinedAt?: string;
+  updatedAt?: string;
+}
+
 // Social Community Post
 export interface CommunityPost {
   id: string;
@@ -181,21 +238,24 @@ export interface CommunityPost {
   userPhotoUrl?: string;
   userEmail: string;
   content: string;
-  category: "Progress Picture" | "Workout Result" | "Transformation Story" | "Achievement" | "General Discussion" | "Challenge";
+  category: CommunityCategory;
   imageUrl?: string;
+  videoUrl?: string;
+  audioUrl?: string;
+  audioDurationSec?: number;
+  mediaType?: "image" | "video" | "audio" | "none";
+  challengeId?: string;
+  challengeTitle?: string;
+  challengeDayNumber?: number;
+  likeCount?: number;
+  commentCount?: number;
+  sharesCount?: number;
   likes: string[]; // list of user Uids
-  comments: {
-    id: string;
-    userId: string;
-    userDisplayName: string;
-    userUsername?: string;
-    userPhotoUrl?: string;
-    content: string;
-    createdAt: string;
-  }[];
+  comments: CommunityCommentItem[];
   reports?: string[]; // list of user Uids who reported it
-  status: "active" | "moderated" | "reported";
+  status: "active" | "moderated" | "reported" | "hidden";
   createdAt: string; // ISO string
+  updatedAt?: string;
 }
 
 // Dedicated Success Testimonial (Success Story)

@@ -625,7 +625,74 @@ service cloud.firestore {
       allow get: if isSignedIn() && (isAdmin() || resource == null || !exists(/databases/$(database)/documents/users/$(request.auth.uid)/blockedUsers/$(resource.data.userId)));
       allow list: if isSignedIn();
       allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (
+        isSignedIn() && (
+          resource.data.userId == request.auth.uid ||
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'commentCount', 'sharesCount', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      // Comments subcollection with nested reply support
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.postId == postId
+          && request.resource.data.keys().size() <= 20;
+        allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      }
+
+      // Likes subcollection (deterministic ID == request.auth.uid)
+      match /likes/{likeUserId} {
+        allow read: if isSignedIn();
+        allow create, update: if isSignedIn()
+          && request.auth.uid == likeUserId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.keys().size() <= 10;
+        allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == likeUserId);
+      }
+    }
+
+    // Community Follows (Follower -> Following graph)
+    match /community_followers/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || isOwner(userId);
+
+      match /following/{targetUserId} {
+        allow read: if isSignedIn();
+        allow create, update, delete: if isAdmin() || isOwner(userId);
+      }
+      match /followers/{sourceUserId} {
+        allow read: if isSignedIn();
+        allow create, update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == sourceUserId);
+      }
+    }
+
+    // Flat follows collection backup for direct querying
+    match /community_follows/{followId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.followerId == request.auth.uid;
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.followerId == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource.data.followerId == request.auth.uid);
+    }
+
+    // In-app Community Notifications
+    match /community_notifications/{notificationId} {
+      allow read: if isAdmin() || (isSignedIn() && (resource == null || resource.data.recipientId == request.auth.uid || resource.data.userId == request.auth.uid));
+      allow list: if isSignedIn();
+      allow create: if isSignedIn()
+        && (request.resource.data.senderId == request.auth.uid || request.resource.data.actorId == request.auth.uid || request.resource.data.recipientId == request.auth.uid)
+        && request.resource.data.keys().size() <= 20;
+      allow update: if isAdmin() || (isSignedIn() && (resource.data.recipientId == request.auth.uid || resource.data.userId == request.auth.uid));
+      allow delete: if isAdmin() || (isSignedIn() && (resource.data.recipientId == request.auth.uid || resource.data.userId == request.auth.uid));
+    }
+
+    // Dedicated Public Community Profiles
+    match /community_profiles/{profileUserId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || isOwner(profileUserId);
+      allow delete: if isAdmin();
     }
 
     match /todos/{todoId} {
@@ -1401,10 +1468,8 @@ service cloud.firestore {
         && isValidId(reportId)
         && request.resource.data.reportId == reportId
         && request.resource.data.reporterId == request.auth.uid
-        && request.resource.data.status == 'open'
-        && request.resource.data.reason in ['harassment', 'spam', 'inappropriate', 'health_misinfo', 'other']
-        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
-        && request.resource.data.keys().size() <= 14;
+        && request.resource.data.status in ['open', 'pending', 'resolved']
+        && request.resource.data.keys().size() <= 20;
       allow update, delete: if isAdmin() && isValidId(reportId);
     }
 
