@@ -3,6 +3,8 @@ import { collection, getDocs, limit, onSnapshot, query, where } from "firebase/f
 import { db } from "../lib/firebase";
 import {
   CORE_PROGRAM_CATALOG_UI,
+  getProgramFallbackArtwork,
+  isEphemeralServerAssetUrl,
   normalizeProgramCatalogKey,
   type ProgramCatalogEntry,
   type ProgramEnvironment,
@@ -13,6 +15,7 @@ import {
   getAllowedAudiencesForGender,
   isAudienceVisibleToUser,
   normalizeContentAudience,
+  resolveItemAudience,
 } from "../utils/audienceFilter";
 
 function parseEnvironment(raw: unknown): ProgramEnvironment | undefined {
@@ -31,6 +34,37 @@ let cachedProgramsDocs: Record<string, any> | null = null;
 let cachedChallengesDocs: Record<string, any> | null = null;
 let catalogCacheFetchedAt = 0;
 let catalogCacheScopeKey = "";
+const catalogCacheInvalidationListeners = new Set<() => void>();
+
+/**
+ * Clears the in-memory program catalog cache and triggers every mounted
+ * `useProgramCatalog` hook (public Training Hub, Workouts tab, Home, etc.)
+ * to fetch fresh cover images, published flags, and program metadata immediately.
+ */
+export function invalidateProgramCatalogCache(): void {
+  cachedProgramsDocs = null;
+  cachedChallengesDocs = null;
+  catalogCacheFetchedAt = 0;
+  catalogCacheScopeKey = "";
+  catalogCacheInvalidationListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {}
+  });
+}
+
+function pickPreferredMediaUrl(
+  candidate: unknown,
+  fallback: string,
+  allowEphemeralRaw: boolean
+): string {
+  const clean = typeof candidate === "string" ? candidate.trim() : "";
+  if (!clean) return fallback;
+  if (!allowEphemeralRaw && isEphemeralServerAssetUrl(clean)) {
+    return fallback;
+  }
+  return clean;
+}
 
 export interface UseProgramCatalogResult {
   programs: ProgramCatalogEntry[];
@@ -50,7 +84,13 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
   const isAdminUser = Boolean(
     user && (user.role === "admin" || (user.email && isEmailAdmin(user.email)))
   );
-  const userGender = user?.gender || "";
+  const userGender =
+    user?.gender ||
+    (user?.workoutTrack === "female" || user?.trainingPreferences?.workoutTrack === "female"
+      ? "Female"
+      : user?.workoutTrack === "male" || user?.trainingPreferences?.workoutTrack === "male"
+        ? "Male"
+        : "");
   const [programsDocs, setProgramsDocs] = useState<Record<string, any>>(() => cachedProgramsDocs || {});
   const [challengesDocs, setChallengesDocs] = useState<Record<string, any>>(() => cachedChallengesDocs || {});
   const [loading, setLoading] = useState<boolean>(Boolean(db) && (includeUnpublished || !cachedProgramsDocs));
@@ -58,10 +98,23 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   const retry = useCallback(() => {
+    cachedProgramsDocs = null;
+    cachedChallengesDocs = null;
     catalogCacheFetchedAt = 0;
+    catalogCacheScopeKey = "";
     setError(null);
     setLoading(Boolean(db));
     setReloadNonce((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    const onInvalidate = () => {
+      setReloadNonce((n) => n + 1);
+    };
+    catalogCacheInvalidationListeners.add(onInvalidate);
+    return () => {
+      catalogCacheInvalidationListeners.delete(onInvalidate);
+    };
   }, []);
 
   useEffect(() => {
@@ -198,6 +251,19 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
       const normalizedKey = normalizeProgramCatalogKey(docId);
       const existing = mergedMap.get(normalizedKey);
       if (existing) {
+        const resolvedAudience = resolveItemAudience({
+          id: existing.id,
+          programId: existing.programId,
+          title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
+          shortDescription: data.shortDescription || existing.shortDescription,
+          description: data.description || existing.description,
+          category: data.category || existing.category,
+          audience: data.audience || existing.audience,
+        });
+        const fallbackThumb = getProgramFallbackArtwork(existing, "thumbnail");
+        const fallbackHero = getProgramFallbackArtwork(existing, "hero");
+        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, existing.thumbnailUrl || fallbackThumb, includeUnpublished);
+        const nextHero = pickPreferredMediaUrl(data.heroImageUrl, existing.heroImageUrl || fallbackHero, includeUnpublished);
         mergedMap.set(normalizedKey, {
           ...existing,
           title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
@@ -230,7 +296,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             existing.id === "free_foundation_workout"
               ? "both"
               : parseEnvironment(data.environment) || existing.environment,
-          audience: data.audience ? normalizeContentAudience(data.audience) : existing.audience,
+          audience: resolvedAudience,
           audienceNeedsReview:
             typeof data.audienceNeedsReview === "boolean"
               ? data.audienceNeedsReview
@@ -249,19 +315,36 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               ? normalizeAiChallengeConfig(data.aiConfig)
               : existing.aiConfig,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
-          thumbnailUrl:
-            typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
-              ? data.thumbnailUrl.trim()
-              : existing.thumbnailUrl,
-          heroImageUrl:
-            typeof data.heroImageUrl === "string" && data.heroImageUrl.trim()
-              ? data.heroImageUrl.trim()
-              : existing.heroImageUrl,
+          thumbnailUrl: nextThumb,
+          heroImageUrl: nextHero,
           customWorkouts: Array.isArray(data.workouts) ? data.workouts : existing.customWorkouts,
           updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : existing.updatedAt,
         });
       } else if (data?.title) {
         const totalDays = Number(data.totalDays || data.durationDays) || 30;
+        const resolvedEnv =
+          docId === "free_foundation_workout"
+            ? "both"
+            : parseEnvironment(data.environment) || parseEnvironment(data.category);
+        const resolvedAudience = resolveItemAudience({
+          id: docId,
+          programId: docId,
+          title: data.title,
+          shortDescription: data.shortDescription,
+          description: data.description,
+          category: data.category,
+          audience: data.audience,
+        });
+        const fallbackThumb = getProgramFallbackArtwork(
+          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
+          "thumbnail"
+        );
+        const fallbackHero = getProgramFallbackArtwork(
+          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
+          "hero"
+        );
+        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, includeUnpublished ? "" : fallbackThumb, includeUnpublished);
+        const nextHero = pickPreferredMediaUrl(data.heroImageUrl || data.thumbnailUrl, includeUnpublished ? "" : fallbackHero, includeUnpublished);
         mergedMap.set(docId, {
           id: docId,
           programId: docId,
@@ -273,11 +356,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           totalDays,
           difficulty: String(data.difficulty || "All Levels"),
           category: String(data.category || "Custom Challenge"),
-          environment:
-            docId === "free_foundation_workout"
-              ? "both"
-              : parseEnvironment(data.environment) || parseEnvironment(data.category),
-          audience: data.audience ? normalizeContentAudience(data.audience) : "Everyone",
+          environment: resolvedEnv,
+          audience: resolvedAudience,
           audienceNeedsReview:
             typeof data.audienceNeedsReview === "boolean" ? data.audienceNeedsReview : !data.audience,
           isPremium: Boolean(data.isPremium),
@@ -289,16 +369,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               ? normalizeAiChallengeConfig(data.aiConfig)
               : undefined,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
-          thumbnailUrl:
-            typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
-              ? data.thumbnailUrl.trim()
-              : "",
-          heroImageUrl:
-            typeof data.heroImageUrl === "string" && data.heroImageUrl.trim()
-              ? data.heroImageUrl.trim()
-              : typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
-              ? data.thumbnailUrl.trim()
-              : "",
+          thumbnailUrl: nextThumb,
+          heroImageUrl: nextHero,
           routeView: `custom-program:${docId}`,
           isCoreFlagship: false,
           catalogGroup: data.catalogGroup === "academy" ? "academy" : "challenge",
@@ -315,6 +387,27 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
       const targetKey = existing ? existing.id : docId;
 
       if (existing) {
+        const resolvedAudience = resolveItemAudience({
+          id: existing.id,
+          programId: existing.programId,
+          title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
+          shortDescription: data.shortDescription || existing.shortDescription,
+          description: data.description || existing.description,
+          category: data.category || existing.category,
+          audience: data.audience || existing.audience,
+        });
+        const fallbackThumb = getProgramFallbackArtwork(existing, "thumbnail");
+        const fallbackHero = getProgramFallbackArtwork(existing, "hero");
+        const nextThumb = pickPreferredMediaUrl(
+          data.thumbnailUrl,
+          existing.thumbnailUrl || fallbackThumb,
+          includeUnpublished
+        );
+        const nextHero = pickPreferredMediaUrl(
+          data.heroImageUrl,
+          existing.heroImageUrl || fallbackHero,
+          includeUnpublished
+        );
         mergedMap.set(targetKey, {
           ...existing,
           title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
@@ -347,7 +440,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             targetKey === "free_foundation_workout"
               ? "both"
               : parseEnvironment(data.environment) || existing.environment,
-          audience: data.audience ? normalizeContentAudience(data.audience) : existing.audience,
+          audience: resolvedAudience,
           audienceNeedsReview:
             typeof data.audienceNeedsReview === "boolean"
               ? data.audienceNeedsReview
@@ -366,19 +459,36 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               ? normalizeAiChallengeConfig(data.aiConfig)
               : existing.aiConfig,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
-          thumbnailUrl:
-            typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
-              ? data.thumbnailUrl.trim()
-              : existing.thumbnailUrl,
-          heroImageUrl:
-            typeof data.heroImageUrl === "string" && data.heroImageUrl.trim()
-              ? data.heroImageUrl.trim()
-              : existing.heroImageUrl,
+          thumbnailUrl: nextThumb,
+          heroImageUrl: nextHero,
           customWorkouts: Array.isArray(data.customWorkouts) ? data.customWorkouts : existing.customWorkouts,
           updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : existing.updatedAt,
         });
       } else if (data?.title) {
         const totalDays = Number(data.totalDays || data.durationDays) || 30;
+        const resolvedEnv =
+          docId === "free_foundation_workout"
+            ? "both"
+            : parseEnvironment(data.environment) || parseEnvironment(data.category);
+        const resolvedAudience = resolveItemAudience({
+          id: docId,
+          programId: docId,
+          title: data.title,
+          shortDescription: data.shortDescription,
+          description: data.description,
+          category: data.category,
+          audience: data.audience,
+        });
+        const fallbackThumb = getProgramFallbackArtwork(
+          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
+          "thumbnail"
+        );
+        const fallbackHero = getProgramFallbackArtwork(
+          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
+          "hero"
+        );
+        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, includeUnpublished ? "" : fallbackThumb, includeUnpublished);
+        const nextHero = pickPreferredMediaUrl(data.heroImageUrl || data.thumbnailUrl, includeUnpublished ? "" : fallbackHero, includeUnpublished);
         mergedMap.set(docId, {
           id: docId,
           programId: docId,
@@ -390,11 +500,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           totalDays,
           difficulty: String(data.difficulty || "All Levels"),
           category: String(data.category || "Program"),
-          environment:
-            docId === "free_foundation_workout"
-              ? "both"
-              : parseEnvironment(data.environment) || parseEnvironment(data.category),
-          audience: data.audience ? normalizeContentAudience(data.audience) : "Everyone",
+          environment: resolvedEnv,
+          audience: resolvedAudience,
           audienceNeedsReview:
             typeof data.audienceNeedsReview === "boolean" ? data.audienceNeedsReview : !data.audience,
           isPremium: Boolean(data.isPremium),
@@ -406,16 +513,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
               ? normalizeAiChallengeConfig(data.aiConfig)
               : undefined,
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
-          thumbnailUrl:
-            typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
-              ? data.thumbnailUrl.trim()
-              : "",
-          heroImageUrl:
-            typeof data.heroImageUrl === "string" && data.heroImageUrl.trim()
-              ? data.heroImageUrl.trim()
-              : typeof data.thumbnailUrl === "string" && data.thumbnailUrl.trim()
-              ? data.thumbnailUrl.trim()
-              : "",
+          thumbnailUrl: nextThumb,
+          heroImageUrl: nextHero,
           routeView: typeof data.routeView === "string" && data.routeView.trim() ? data.routeView.trim() : `custom-program:${docId}`,
           isCoreFlagship: false,
           catalogGroup: data.catalogGroup === "academy" ? "academy" : "challenge",
@@ -426,7 +525,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
     }
 
     return Array.from(mergedMap.values()).sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
-  }, [programsDocs, challengesDocs]);
+  }, [programsDocs, challengesDocs, includeUnpublished]);
 
   const programs = useMemo(
     () =>
@@ -435,7 +534,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
         : allProgramsIncludingHidden.filter(
             (p) =>
               p.published !== false &&
-              isAudienceVisibleToUser(p.audience || "Everyone", userGender, isAdminUser)
+              isAudienceVisibleToUser(resolveItemAudience(p), userGender, isAdminUser)
           ),
     [allProgramsIncludingHidden, includeUnpublished, userGender, isAdminUser]
   );

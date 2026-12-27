@@ -350,6 +350,22 @@ app.get("/assets/:filename", async (req, res, next) => {
     return next();
   }
 
+  // Resolve legacy /assets/sha256_* URLs via media hash index if a persistent Firebase Storage URL exists
+  if (filename.startsWith("sha256_")) {
+    try {
+      const m = filename.match(/^sha256_([a-f0-9]{12,64})/i);
+      if (m) {
+        const prefix = m[1].toLowerCase();
+        const hashIndex = getMediaHashIndex();
+        for (const [fullHash, url] of Object.entries(hashIndex)) {
+          if (fullHash.toLowerCase().startsWith(prefix) && typeof url === "string" && /^https:\/\//i.test(url)) {
+            return res.redirect(302, url);
+          }
+        }
+      }
+    } catch {}
+  }
+
   // Only redirect to cloud Firebase Storage URLs for custom_ex_* records; never download imported third-party GIFs
   if (filename.startsWith("exercise_custom_ex_")) {
     try {
@@ -5414,7 +5430,8 @@ async function uploadFileToFirebaseStorageServer(
   filename: string,
   userToken?: string,
   explicitSha256?: string,
-  targetFolder?: string
+  targetFolder?: string,
+  userUid?: string
 ): Promise<{ url: string | null; status?: number; error?: string }> {
   const sha256 = explicitSha256 || crypto.createHash("sha256").update(buffer).digest("hex");
   const existingUrl = getMediaHashIndex()[sha256];
@@ -5424,56 +5441,71 @@ async function uploadFileToFirebaseStorageServer(
 
   const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
   const saToken = (await getMetadataServiceAccountToken()) || "";
-  const token = saToken || userToken || "";
 
   const ext = filename.includes(".") ? filename.split(".").pop()!.replace(/[^a-zA-Z0-9]/g, "") : "bin";
   const deterministicFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
   const cleanFolder = String(targetFolder || "uploads").replace(/[^a-zA-Z0-9_/-]/g, "").replace(/^\/+|\/+$/g, "") || "uploads";
-  const storageObjectPath = `${cleanFolder}/${deterministicFilename}`;
-  const encodedName = encodeURIComponent(storageObjectPath);
-  const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?name=${encodedName}&uploadType=media`;
+  const primaryObjectPath = `${cleanFolder}/${deterministicFilename}`;
 
-  const tryRestUpload = async (authToken: string) => {
+  const tryRestUpload = async (objectPath: string, authToken: string, authScheme: "Bearer" | "Firebase") => {
+    const encodedName = encodeURIComponent(objectPath);
+    const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?name=${encodedName}&uploadType=media`;
     const headers: Record<string, string> = {
       "Content-Type": mimeType
     };
     if (authToken) {
-      headers["Authorization"] = `Bearer ${authToken}`;
+      headers["Authorization"] = `${authScheme} ${authToken}`;
     }
-    return fetch(uploadUrl, {
-      method: "POST",
-      headers,
-      body: new Uint8Array(buffer)
-    });
+    return {
+      encodedName,
+      objectPath,
+      res: await fetch(uploadUrl, {
+        method: "POST",
+        headers,
+        body: new Uint8Array(buffer)
+      })
+    };
   };
 
   try {
-    let uploadRes = await tryRestUpload(token);
+    let attempt = saToken
+      ? await tryRestUpload(primaryObjectPath, saToken, "Bearer")
+      : await tryRestUpload(primaryObjectPath, userToken || "", "Firebase");
 
-    // If metadata service-account token is rejected (401/403) and caller supplied a user Firebase ID token,
-    // mark metadata denied and retry once with the user's token (passes storage.rules /programs/* or /uploads/{uid}/*).
-    if (!uploadRes.ok && saToken && (uploadRes.status === 401 || uploadRes.status === 403)) {
-      markMetadataRestPermissionDenied(uploadRes.status);
-      if (userToken && userToken !== saToken) {
-        uploadRes = await tryRestUpload(userToken);
+    // If metadata service-account token is rejected (401/403), mark metadata denied and retry with Firebase ID token (`Authorization: Firebase <idToken>`).
+    if (!attempt.res.ok && saToken && (attempt.res.status === 401 || attempt.res.status === 403)) {
+      markMetadataRestPermissionDenied(attempt.res.status);
+      if (userToken) {
+        attempt = await tryRestUpload(primaryObjectPath, userToken, "Firebase");
       }
     }
 
-    if (uploadRes.ok) {
-      const data: any = await uploadRes.json();
+    // If `/programs/*` or `/uploads/*` rejects the user's Firebase ID token (e.g. unverified email claim),
+    // upload under owner-scoped `users/{uid}/{folder}/...` which is permitted by storage.rules and yields a public download token URL.
+    if (!attempt.res.ok && userToken && userUid && (attempt.res.status === 401 || attempt.res.status === 403)) {
+      const userScopedPath = cleanFolder.startsWith(`users/${userUid}`)
+        ? primaryObjectPath
+        : `users/${userUid}/${cleanFolder}/${deterministicFilename}`;
+      if (userScopedPath !== attempt.objectPath) {
+        attempt = await tryRestUpload(userScopedPath, userToken, "Firebase");
+      }
+    }
+
+    if (attempt.res.ok) {
+      const data: any = await attempt.res.json();
       const rawTokens = String(data.downloadTokens || data.token || "").trim();
       const downloadToken = rawTokens ? rawTokens.split(",")[0].trim() : "";
       const publicUrl = downloadToken
-        ? `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media&token=${downloadToken}`
-        : `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}?alt=media`;
+        ? `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}?alt=media&token=${downloadToken}`
+        : `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}?alt=media`;
       setMediaHashMapping(sha256, publicUrl);
       console.log(`[Server Cloud Storage OK] Uploaded persistent URL: ${publicUrl}`);
       return { url: publicUrl };
     } else {
-      const errText = await uploadRes.text().catch(() => "");
-      const concise = extractConciseApiError(errText, uploadRes.status);
-      console.warn(`[Server Cloud Storage REST Notice] Status ${uploadRes.status} (${storageObjectPath}): ${concise}`);
-      return { url: null, status: uploadRes.status, error: concise };
+      const errText = await attempt.res.text().catch(() => "");
+      const concise = extractConciseApiError(errText, attempt.res.status);
+      console.warn(`[Server Cloud Storage REST Notice] Status ${attempt.res.status} (${attempt.objectPath}): ${concise}`);
+      return { url: null, status: attempt.res.status, error: concise };
     }
   } catch (err: any) {
     console.warn("[Server Cloud Storage Upload Notice]:", err?.message || err);
@@ -5580,7 +5612,8 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       fullFilename,
       reqToken,
       sha256,
-      resolvedFolder
+      resolvedFolder,
+      decodedUser.uid
     );
 
     if (cloudUpload.url) {
@@ -6720,16 +6753,18 @@ async function runImportedExerciseAndGifPurge(userToken?: string): Promise<{
   // 5. Clean confirmed orphaned imported GIFs in Firebase Storage (never touch custom_ex_*, products, users, pdfs)
   if (userToken || !metadataRestDisabled) {
     try {
+      const saToken = !metadataRestDisabled ? (await getMetadataServiceAccountToken()) || "" : "";
+      const token = userToken || saToken;
+      const authHeaderValue = token ? `${userToken ? "Firebase" : "Bearer"} ${token}` : "";
       const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
-      const token = userToken || (await getMetadataServiceAccountToken()) || "";
-      if (token) {
+      if (authHeaderValue) {
         for (const prefix of ["exercises/", "uploads/"]) {
           let pageToken = "";
           do {
             const qs = new URLSearchParams({ prefix, maxResults: "500" });
             if (pageToken) qs.set("pageToken", pageToken);
             const listRes = await fetch(`https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?${qs.toString()}`, {
-              headers: { "Authorization": `Bearer ${token}` }
+              headers: { "Authorization": authHeaderValue }
             });
             if (!listRes.ok) break;
             const listJson: any = await listRes.json().catch(() => ({}));
@@ -6756,7 +6791,7 @@ async function runImportedExerciseAndGifPurge(userToken?: string): Promise<{
               if (isImportedObjectPath || matchesImportedUrl) {
                 const delObjRes = await fetch(
                   `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(objName)}`,
-                  { method: "DELETE", headers: { "Authorization": `Bearer ${token}` } }
+                  { method: "DELETE", headers: { "Authorization": authHeaderValue } }
                 );
                 if (delObjRes.ok || delObjRes.status === 404) {
                   deletedStorageFiles++;

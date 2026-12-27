@@ -77,6 +77,7 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
           alt={alt}
           loading="eager"
           decoding="async"
+          referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={handleError}
           className={`w-full h-full object-cover object-center transition-opacity duration-200 ${

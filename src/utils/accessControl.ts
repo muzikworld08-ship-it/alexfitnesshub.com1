@@ -1,6 +1,7 @@
 import type { UserProfile } from "../types";
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from "./iosCompat";
 import { getOnboardingState, hasSavedBodyStats } from "../services/onboardingService";
+import { normalizeUserGender } from "./audienceFilter";
 
 export const ADMIN_EMAILS = [
   "alexfitnesshub@gmail.com",
@@ -230,6 +231,21 @@ export function resolveGuardedNavigation(
   }
 
   if (hasPaidAccess(user)) {
+    const isAdminUser = Boolean(
+      user.role === "admin" || (user.email && isAdminEmailAddress(user.email))
+    );
+    const explicitGender = normalizeUserGender(
+      user.gender || user.workoutTrack || user.trainingPreferences?.workoutTrack
+    );
+    if (!isAdminUser && explicitGender === "Male" && view === "women-confidence") {
+      return {
+        allowed: true,
+        targetView: "training-hub",
+        redirectedToAuth: false,
+        redirectedToPricing: false,
+        gatedFeatureLabel: null
+      };
+    }
     return {
       allowed: true,
       targetView: view,

@@ -55,30 +55,93 @@ export function isAudienceVisibleToUser(
   return aud === g;
 }
 
+function detectsCoedMenAndWomen(text: string): boolean {
+  const lower = text.toLowerCase();
+  return (
+    /\bmen\s*(?:and|&|\/)\s*women\b/.test(lower) ||
+    /\bwomen\s*(?:and|&|\/)\s*men\b/.test(lower) ||
+    /\bfor\s+(?:both\s+)?(?:men|males)\s+(?:and|&)\s+(?:women|females)\b/.test(lower)
+  );
+}
+
+function detectsFemaleExclusiveText(text: string): boolean {
+  const lower = text.toLowerCase();
+  if (!lower.trim() || detectsCoedMenAndWomen(lower)) return false;
+  return (
+    /\b(women|woman|women's|womens|female|ladies|hourglass|bikini|postpartum|pregnancy)\b/.test(lower) ||
+    /women[_-]confidence/.test(lower) ||
+    /womens[_-]confidence/.test(lower)
+  );
+}
+
+function detectsMaleExclusiveText(text: string): boolean {
+  const lower = text.toLowerCase();
+  if (!lower.trim() || detectsCoedMenAndWomen(lower)) return false;
+  return (
+    /\b(men's|mens|for\s+men|men\s+immortal|men\s+hybrid|male)\b/.test(lower) ||
+    /(?:^|[\s_-])men(?:[\s_-]|$)/.test(lower)
+  );
+}
+
 /**
- * Resolves the effective audience of an exercise or program record from any legacy field.
+ * Resolves the effective audience of an exercise, workout, or program record from any explicit or textual field.
+ * Even if an item omits `audience` or mistakenly stores `Everyone`, female-exclusive titles/descriptions resolve to `Female`.
  */
 export function resolveItemAudience(record: {
+  id?: unknown;
+  programId?: unknown;
+  title?: unknown;
+  name?: unknown;
+  shortDescription?: unknown;
+  description?: unknown;
   audience?: unknown;
   genderSuitability?: unknown;
   womenCategories?: unknown;
   category?: unknown;
+  searchTags?: unknown;
 } | null | undefined): ContentAudience {
   if (!record) return "Everyone";
-  if (record.audience !== undefined && record.audience !== null && String(record.audience).trim() !== "") {
-    return normalizeContentAudience(record.audience);
+
+  if (Array.isArray(record.womenCategories) && record.womenCategories.length > 0) {
+    return "Female";
   }
-  if (
-    record.genderSuitability !== undefined &&
-    record.genderSuitability !== null &&
-    String(record.genderSuitability).trim() !== ""
-  ) {
-    return normalizeContentAudience(record.genderSuitability);
+
+  const explicitAud =
+    record.audience !== undefined && record.audience !== null && String(record.audience).trim() !== ""
+      ? normalizeContentAudience(record.audience)
+      : record.genderSuitability !== undefined &&
+          record.genderSuitability !== null &&
+          String(record.genderSuitability).trim() !== ""
+        ? normalizeContentAudience(record.genderSuitability)
+        : null;
+
+  if (explicitAud === "Female") return "Female";
+  if (explicitAud === "Male") return "Male";
+
+  const tagsText = Array.isArray(record.searchTags) ? record.searchTags.join(" ") : "";
+  const combinedTitleAndMeta = [
+    record.id,
+    record.programId,
+    record.title,
+    record.name,
+    record.category,
+    record.shortDescription,
+    record.description,
+    tagsText,
+  ]
+    .map((v) => String(v ?? "").trim())
+    .filter(Boolean)
+    .join(" ");
+
+  if (detectsFemaleExclusiveText(combinedTitleAndMeta)) {
+    return "Female";
   }
-  const cat = String(record.category ?? "").toLowerCase();
-  if (cat.includes("women") || cat.includes("female")) return "Female";
-  if (cat.includes("men's") || cat.includes("mens") || cat.includes("male")) return "Male";
-  if (Array.isArray(record.womenCategories) && record.womenCategories.length > 0) return "Female";
+
+  if (detectsMaleExclusiveText(combinedTitleAndMeta)) {
+    return "Male";
+  }
+
+  if (explicitAud) return explicitAud;
   return "Everyone";
 }
 

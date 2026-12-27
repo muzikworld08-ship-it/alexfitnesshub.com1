@@ -28,7 +28,7 @@ import {
   ProgramTabPanel,
   type ProgramTabId
 } from "./ProgramPageTabs";
-import { FREE_FOUNDATION_TRACK_WORKOUTS, normalizeProgramCatalogKey, type FreeWorkoutTrackKey } from "../constants/programCatalog";
+import { FREE_FOUNDATION_TRACK_WORKOUTS, getProgramFallbackArtwork, normalizeProgramCatalogKey, type FreeWorkoutTrackKey } from "../constants/programCatalog";
 import { resolvePrimaryActiveProgram } from "../utils/trainingRecommendationEngine";
 import SwitchActiveProgramModal from "./SwitchActiveProgramModal";
 import AiPersonalizedChallengeView from "./challenges/AiPersonalizedChallengeView";
@@ -545,8 +545,8 @@ export function CustomProgramDetailView({
       <ProgramHeroBanner
         title={entry.title}
         shortDescription={entry.shortDescription || entry.description}
-        heroImageUrl={entry.heroImageUrl || entry.thumbnailUrl}
-        fallbackImageUrl={entry.thumbnailUrl || ""}
+        heroImageUrl={entry.heroImageUrl || entry.thumbnailUrl || getProgramFallbackArtwork(entry, "hero")}
+        fallbackImageUrl={entry.thumbnailUrl || getProgramFallbackArtwork(entry, "hero")}
         duration={entry.duration}
         difficulty={entry.difficulty}
         isPremium={!isFreeEntry && entry.isPremium}

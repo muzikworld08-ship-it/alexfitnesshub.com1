@@ -434,7 +434,10 @@ function HomeView({ setView }: HomeViewProps) {
             }
             if (progId === "belly_fat_shred") setView("belly-fat-shred");
             else if (progId === "lifestyle_academy") setView("lifestyle-academy");
-            else if (progId === "women_confidence_180") setView("women-confidence");
+            else if (progId === "women_confidence_180") {
+              const g = String(user?.gender || user?.workoutTrack || "").toLowerCase();
+              setView(g === "male" || g === "men" ? "training-hub" : "women-confidence");
+            }
             else setView("home-workout-challenge");
           }}
         />

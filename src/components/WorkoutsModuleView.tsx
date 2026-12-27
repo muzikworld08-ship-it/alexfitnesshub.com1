@@ -38,9 +38,15 @@ import { isEmailAdmin, useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import {
   FREE_FOUNDATION_PROGRAM,
+  getProgramFallbackArtwork,
   normalizeProgramCatalogKey,
   type ProgramCatalogEntry
 } from "../constants/programCatalog";
+import {
+  isAudienceVisibleToUser,
+  normalizeUserGender,
+  resolveItemAudience
+} from "../utils/audienceFilter";
 import { hasPaidAccess } from "../utils/accessControl";
 import { calculateConsistencyStreak } from "../utils/streakManager";
 import { PROGRAM_UNLOCKED_EVENT, getProgramWaitState } from "../utils/programWaitManager";
@@ -219,6 +225,23 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
     [activityLogs]
   );
 
+  const explicitUserGender = useMemo(
+    () =>
+      normalizeUserGender(
+        user?.gender ||
+          (user?.workoutTrack === "female"
+            ? "Female"
+            : user?.workoutTrack === "male"
+              ? "Male"
+              : "")
+      ),
+    [user]
+  );
+
+  const isAdmin = Boolean(
+    user?.role === "admin" || (user?.email && isEmailAdmin(user.email))
+  );
+
   const enrolledPrograms = useMemo(() => {
     const hasFree = programs.some(
       (p) => p.id === FREE_FOUNDATION_PROGRAM.id || p.isPremium === false
@@ -228,6 +251,13 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
 
     return allPrograms
       .filter((program) => {
+        if (
+          !isAdmin &&
+          explicitUserGender &&
+          !isAudienceVisibleToUser(resolveItemAudience(program), explicitUserGender, false)
+        ) {
+          return false;
+        }
         const unlocked = isProgramFreeEntry(program) || isPaidMember;
         if (!unlocked) return false;
         const progress = programProgress[program.progressKey] || programProgress[program.id];
@@ -248,7 +278,7 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
         }
         return 0;
       });
-  }, [programs, programProgress, isPaidMember, activeProgramId]);
+  }, [programs, programProgress, isPaidMember, activeProgramId, explicitUserGender, isAdmin]);
 
   const formattedTodayLabel = useMemo(() => {
     try {
@@ -262,10 +292,6 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
       return "Today";
     }
   }, [timeZone]);
-
-  const isAdmin = Boolean(
-    user?.role === "admin" || (user?.email && isEmailAdmin(user.email))
-  );
 
   // Read real Daily Lifestyle Checklist & 5 KM cardio progress from existing challenge storage
   const challengeSnapshot = useMemo(() => {
@@ -537,6 +563,7 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
                       <div className="flex items-center gap-3">
                         <ProgramThumbnailImage
                           src={program.thumbnailUrl}
+                          fallbackSrc={getProgramFallbackArtwork(program, "thumbnail")}
                           alt={program.title}
                           sizeClassName="w-16 h-16"
                         />
@@ -592,6 +619,22 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
                 })}
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => switchToTab("programs")}
+              className="w-full rounded-2xl bg-[var(--surface)] border border-dashed border-[var(--line)] hover:border-[var(--primary)] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
+                  Explore Challenges You Haven&apos;t Joined Yet
+                </p>
+                <p className="text-[11px] text-[var(--fg-muted)] truncate">
+                  View all unjoined Home &amp; Gym challenges tailored to your profile
+                </p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[var(--primary)] shrink-0" />
+            </button>
           </section>
 
           {/* Today's Daily Lifestyle Checklist Score */}

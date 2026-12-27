@@ -7,6 +7,20 @@ import {
 import type { CardioProgramme } from "../types/cardio";
 import type { ProgramProgressItem, UserProfile } from "../types";
 import { hasPaidAccess, isFreeProgramId } from "./accessControl";
+import {
+  isAudienceVisibleToUser,
+  normalizeUserGender,
+  resolveItemAudience,
+  type UserGenderValue,
+} from "./audienceFilter";
+
+function resolveExplicitUserGender(user?: Partial<UserProfile> | null): UserGenderValue {
+  if (!user) return "";
+  const direct = normalizeUserGender(user.gender);
+  if (direct) return direct;
+  const track = normalizeUserGender(user.workoutTrack || user.trainingPreferences?.workoutTrack);
+  return track;
+}
 
 export interface NormalizedOnboardingProfile {
   goal: string;
@@ -461,8 +475,12 @@ export function recommendTrainingForUser(
   const profile = extractNormalizedOnboardingProfile(user);
 
   const hasFree = programs.some((p) => isCatalogEntryFree(p));
+  const explicitGender = resolveExplicitUserGender(user);
   const publishedPrograms = (hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs]).filter(
-    (p) => p && p.published !== false
+    (p) =>
+      p &&
+      p.published !== false &&
+      (!explicitGender || isAudienceVisibleToUser(resolveItemAudience(p), explicitGender, false))
   );
 
   const ranked = publishedPrograms
@@ -497,11 +515,17 @@ export function recommendTrainingForUser(
 
 export function categorizeTrainingHubCatalog(
   programs: ProgramCatalogEntry[] = [],
-  cardioProgrammes: CardioProgramme[] = []
+  cardioProgrammes: CardioProgramme[] = [],
+  user?: Partial<UserProfile> | null,
+  isAdmin = false
 ): TrainingHubCategorizedCatalog {
+  const explicitGender = resolveExplicitUserGender(user);
   const hasFree = programs.some((p) => isCatalogEntryFree(p));
   const visible = (hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs]).filter(
-    (p) => p && p.published !== false
+    (p) =>
+      p &&
+      p.published !== false &&
+      (isAdmin || !explicitGender || isAudienceVisibleToUser(resolveItemAudience(p), explicitGender, false))
   );
 
   const homeWorkouts: ProgramCatalogEntry[] = [];

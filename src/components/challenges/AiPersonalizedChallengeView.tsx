@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { useWorkoutTimer } from "../../context/WorkoutTimerContext";
-import type { ProgramCatalogEntry } from "../../constants/programCatalog";
+import { getProgramFallbackArtwork, type ProgramCatalogEntry } from "../../constants/programCatalog";
 import { hasPaidAccess, isFreeProgramId, redirectToUpgradePricing } from "../../utils/accessControl";
 import { getLocalDateKey, getUserTimeZone } from "../../utils/timezone";
 import { recordDailyWorkoutCompletionAsync } from "../../utils/programWaitManager";
@@ -813,8 +813,8 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
       <ProgramHeroBanner
         title={entry.title}
         shortDescription={entry.shortDescription || entry.description}
-        heroImageUrl={entry.heroImageUrl || entry.thumbnailUrl}
-        fallbackImageUrl={entry.thumbnailUrl || ""}
+        heroImageUrl={entry.heroImageUrl || entry.thumbnailUrl || getProgramFallbackArtwork(entry, "hero")}
+        fallbackImageUrl={entry.thumbnailUrl || getProgramFallbackArtwork(entry, "hero")}
         duration={entry.duration}
         difficulty={savedPreferences?.level || entry.difficulty}
         isPremium={!isFreeEntry && entry.isPremium}

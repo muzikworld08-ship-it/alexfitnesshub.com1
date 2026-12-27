@@ -63,6 +63,8 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
             src={bannerSrc}
             alt={title}
             loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center"
             onError={() => {
               if (fallbackImageUrl && bannerSrc !== fallbackImageUrl) {

@@ -30,8 +30,13 @@ import {
   storage,
   waitForVerifiedFirebaseUid,
 } from "../../lib/firebase";
-import { useProgramCatalog } from "../../hooks/useProgramCatalog";
-import { ProgramCatalogEntry, type ProgramEnvironment } from "../../constants/programCatalog";
+import { invalidateProgramCatalogCache, useProgramCatalog } from "../../hooks/useProgramCatalog";
+import {
+  getProgramFallbackArtwork,
+  isEphemeralServerAssetUrl,
+  ProgramCatalogEntry,
+  type ProgramEnvironment,
+} from "../../constants/programCatalog";
 import { ProgramThumbnailImage } from "../ProgramThumbnailImage";
 import type { DayCardioAssignment, CardioAssignmentSport } from "../../types/challengeEngine";
 import {
@@ -279,16 +284,17 @@ async function uploadProgramImageViaServer(
 async function uploadProgramImageResilient(params: {
   primaryPath: string;
   fallbackStoragePath: string;
+  userScopedPathPrefix?: string;
   payload: Blob | File;
   filename: string;
   contentType: string;
   onProgress?: (pct: number) => void;
-}): Promise<{ url: string; source: "storage" | "storage_uploads" | "server"; warning?: string }> {
-  const { primaryPath, fallbackStoragePath, payload, filename, contentType, onProgress } = params;
+}): Promise<{ url: string; source: "storage" | "storage_uploads" | "server" }> {
+  const { primaryPath, fallbackStoragePath, userScopedPathPrefix, payload, filename, contentType, onProgress } = params;
 
-  // Ensure Firebase Auth state & ID token are hydrated before Storage/API requests
-  await waitForVerifiedFirebaseUid(undefined, 2500).catch(() => null);
-  await getFirebaseIdToken(false).catch(() => null);
+  // Ensure Firebase Auth state & ID token are freshly hydrated before Storage/API requests
+  const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 2500).catch(() => null);
+  await getFirebaseIdToken(true).catch(() => null);
 
   let lastErr: unknown = null;
 
@@ -305,38 +311,49 @@ async function uploadProgramImageResilient(params: {
       return { url, source: "storage" };
     } catch (err) {
       lastErr = err;
-      console.warn(`[AdminProgramManager] Primary upload (${primaryPath}) failed, trying uploads/ fallback:`, err);
+      console.warn(`[AdminProgramManager] Primary upload (${primaryPath}) failed, trying user-scoped Storage fallback:`, err);
     }
 
-    // 2. Secondary: Signed-in valid image Storage path (`uploads/programs/...`)
-    try {
-      onProgress?.(20);
-      const url = await uploadBlobToStorageWithTimeout(
-        fallbackStoragePath,
-        payload,
-        contentType,
-        onProgress,
-        12000
-      );
-      return { url, source: "storage_uploads" };
-    } catch (err) {
-      lastErr = err;
-      console.warn(`[AdminProgramManager] Secondary upload (${fallbackStoragePath}) failed, trying server fallback:`, err);
+    // 2. Secondary: Owner-scoped persistent Storage path (`users/{uid}/programs/...` & `uploads/{uid}/...`)
+    // Matches `storage.rules` owner rules even if email_verified claim lags on session token.
+    const secondaryPaths: string[] = [];
+    if (verifiedUid) {
+      const suffix = userScopedPathPrefix ? `${userScopedPathPrefix}/${filename}` : filename;
+      secondaryPaths.push(`users/${verifiedUid}/programs/${suffix}`);
+      secondaryPaths.push(`uploads/${verifiedUid}/${suffix}`);
+    }
+    secondaryPaths.push(fallbackStoragePath);
+
+    for (const candidatePath of secondaryPaths) {
+      try {
+        onProgress?.(25);
+        const url = await uploadBlobToStorageWithTimeout(
+          candidatePath,
+          payload,
+          contentType,
+          onProgress,
+          12000
+        );
+        return { url, source: "storage_uploads" };
+      } catch (err) {
+        lastErr = err;
+        console.warn(`[AdminProgramManager] Secondary upload (${candidatePath}) failed:`, err);
+      }
     }
   }
 
-  // 3. Tertiary: Authenticated backend `/api/media/upload` (Firebase Storage REST + deduplicated /assets fallback)
+  // 3. Tertiary: Authenticated backend `/api/media/upload` (Firebase Storage REST with Firebase ID token -> HTTPS URL)
   try {
     onProgress?.(60);
     const serverRes = await uploadProgramImageViaServer(payload, filename, contentType);
     onProgress?.(100);
-    return { url: serverRes.url, source: "server", warning: serverRes.warning };
+    return { url: serverRes.url, source: "server" };
   } catch (serverErr) {
     const primaryMsg = lastErr ? formatStorageUploadError(lastErr) : "";
     const serverMsg = serverErr instanceof Error ? serverErr.message : String(serverErr);
     throw new Error(
       primaryMsg && serverMsg
-        ? `${primaryMsg} Server fallback also failed: ${serverMsg}`
+        ? `${primaryMsg} Server upload also failed: ${serverMsg}`
         : serverMsg || primaryMsg || "Failed to upload image."
     );
   }
@@ -545,6 +562,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       const uploaded = await uploadProgramImageResilient({
         primaryPath: `programs/cardio/cardio_day_${ts}.${ext}`,
         fallbackStoragePath: `uploads/programs/cardio_day_${ts}.${ext}`,
+        userScopedPathPrefix: "cardio",
         payload: uploadPayload,
         filename: `cardio_day_${ts}.${ext}`,
         contentType,
@@ -554,11 +572,10 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         setFeedback({ type: "error", text: saveRes.error || "Image uploaded, but saving setting failed." });
       } else {
         setCardioImageDraft(uploaded.url);
+        invalidateProgramCatalogCache();
         setFeedback({
           type: "success",
-          text: uploaded.warning
-            ? "Global Cardio Day image saved via server backup."
-            : "Global Cardio Day image updated for all programs.",
+          text: "Global Cardio Day image updated in Firebase Storage for all programs.",
         });
       }
     } catch (err: any) {
@@ -579,6 +596,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       const res = await saveCardioDayImageUrl(candidate, "admin");
       if (res.success) {
         setCardioImageDraft("");
+        invalidateProgramCatalogCache();
         setFeedback({ type: "success", text: "Global Cardio Day image saved." });
       } else {
         setFeedback({ type: "error", text: res.error || "Could not save Cardio Day image URL." });
@@ -714,6 +732,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       const uploaded = await uploadProgramImageResilient({
         primaryPath: `programs/${effectiveId}/${slot}_${ts}.${extension}`,
         fallbackStoragePath: `uploads/programs/${effectiveId}_${slot}_${ts}.${extension}`,
+        userScopedPathPrefix: effectiveId,
         payload: uploadPayload,
         filename: `${effectiveId}_${slot}_${ts}.${extension}`,
         contentType,
@@ -721,6 +740,10 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       });
 
       const downloadUrl = uploaded.url;
+      const shouldFillHeroFromThumb =
+        slot === "thumbnail" &&
+        (!editingDraft.heroImageUrl.trim() || isEphemeralServerAssetUrl(editingDraft.heroImageUrl));
+
       setEditingDraft((prev) => {
         if (!prev) return prev;
         const resolvedId = prev.id.trim() || effectiveId;
@@ -729,7 +752,10 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
             ...prev,
             id: resolvedId,
             thumbnailUrl: downloadUrl,
-            heroImageUrl: !prev.heroImageUrl.trim() ? downloadUrl : prev.heroImageUrl,
+            heroImageUrl:
+              !prev.heroImageUrl.trim() || isEphemeralServerAssetUrl(prev.heroImageUrl)
+                ? downloadUrl
+                : prev.heroImageUrl,
           };
         }
         return {
@@ -739,15 +765,38 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         };
       });
 
+      // Immediately persist uploaded cover artwork to Cloud Firestore when editing an existing program/challenge
+      // so the public website reflects the new image even before submitting other metadata fields.
+      let publishedImmediately = false;
+      if (!isCreatingNew && db && effectiveId) {
+        const nowIso = new Date().toISOString();
+        const imagePatch: Record<string, any> = {
+          id: effectiveId,
+          programId: effectiveId,
+          updatedAt: nowIso,
+          ...(slot === "thumbnail"
+            ? {
+                thumbnailUrl: downloadUrl,
+                ...(shouldFillHeroFromThumb ? { heroImageUrl: downloadUrl } : {}),
+              }
+            : { heroImageUrl: downloadUrl }),
+        };
+        const [progRes] = await Promise.all([
+          safeFirestoreSetDocWithResult(doc(db, "programs", effectiveId), imagePatch, { merge: true }, true),
+          safeFirestoreSetDocWithResult(doc(db, "challenges", effectiveId), imagePatch, { merge: true }, true).catch(() => ({ ok: false })),
+        ]);
+        publishedImmediately = progRes.ok === true;
+        if (publishedImmediately) {
+          invalidateProgramCatalogCache();
+        }
+      }
+
       const slotLabel = slot === "thumbnail" ? "1:1 Thumbnail" : "Hero Banner";
-      const successMsg =
-        uploaded.source === "storage"
-          ? `${slotLabel} uploaded to Firebase Storage.`
-          : uploaded.source === "storage_uploads"
-          ? `${slotLabel} uploaded to Firebase Storage.`
-          : uploaded.warning
-          ? `${slotLabel} saved via server backup.`
-          : `${slotLabel} uploaded via server to Firebase Storage.`;
+      const successMsg = publishedImmediately
+        ? `${slotLabel} uploaded to Firebase Storage and published live.`
+        : uploaded.source === "server"
+        ? `${slotLabel} uploaded to Firebase Storage. Click "Save Program" to publish.`
+        : `${slotLabel} uploaded to Firebase Storage. Click "Save Program" to publish.`;
 
       setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "success", text: successMsg } }));
       setFeedback({ type: "success", text: successMsg });
@@ -917,6 +966,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         true
       );
 
+      invalidateProgramCatalogCache();
       setFeedback({
         type: "success",
         text: `Saved "${cleanTitle}" cleanly to Cloud Firestore.`,
@@ -958,6 +1008,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       if (!res.ok) {
         throw new Error(res.error || "Failed to update visibility status.");
       }
+      invalidateProgramCatalogCache();
       setFeedback({
         type: "success",
         text: `"${entry.title}" is now ${nextPublished ? "Published" : "Hidden"} in Challenges Hub.`,
@@ -1050,6 +1101,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       if (!deleteResult.ok) {
         throw new Error(deleteResult.error || "Could not archive and delete program document.");
       }
+      invalidateProgramCatalogCache();
       setConfirmDeleteId(null);
       setFeedback({
         type: "success",
@@ -1609,6 +1661,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
               <div className="flex items-center gap-4">
                 <ProgramThumbnailImage
                   src={editingDraft.thumbnailUrl}
+                  fallbackSrc={getProgramFallbackArtwork(editingDraft.id, "thumbnail")}
                   alt={editingDraft.title || "Thumbnail preview"}
                   className="w-20 h-20"
                 />
@@ -2082,6 +2135,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                 <div className="flex items-center gap-4 min-w-0">
                   <ProgramThumbnailImage
                     src={entry.thumbnailUrl}
+                    fallbackSrc={getProgramFallbackArtwork(entry, "thumbnail")}
                     alt={entry.title}
                     className="w-[76px] h-[76px] sm:w-[84px] sm:h-[84px]"
                   />
@@ -2112,6 +2166,11 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                       {(entry.audienceNeedsReview || !entry.audience) && (
                         <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
                           Needs Review
+                        </span>
+                      )}
+                      {(isEphemeralServerAssetUrl(entry.thumbnailUrl) || isEphemeralServerAssetUrl(entry.heroImageUrl)) && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                          Legacy Cover — Re-upload Recommended
                         </span>
                       )}
                       {entry.challengeMode === "ai_personalized" && (

@@ -226,6 +226,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "All Levels",
     category: "Elite Transformation",
     environment: "gym",
+    audience: "Male",
     isPremium: true,
     published: true,
     sortOrder: 1,
@@ -248,6 +249,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "Beginner–Advanced",
     category: "Home Bodyweight",
     environment: "home",
+    audience: "Everyone",
     isPremium: true,
     published: true,
     sortOrder: 2,
@@ -270,6 +272,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "All Levels",
     category: "Gym",
     environment: "gym",
+    audience: "Female",
     isPremium: true,
     published: true,
     sortOrder: 3,
@@ -292,6 +295,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "Intermediate",
     category: "Core & Conditioning",
     environment: "both",
+    audience: "Everyone",
     isPremium: true,
     published: true,
     sortOrder: 4,
@@ -314,6 +318,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "All Levels",
     category: "Combat & Hybrid Athlete",
     environment: "gym",
+    audience: "Male",
     isPremium: true,
     published: true,
     sortOrder: 5,
@@ -358,6 +363,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "All Levels",
     category: "Education & Technique",
     environment: "both",
+    audience: "Everyone",
     isPremium: true,
     published: true,
     sortOrder: 99,
@@ -380,6 +386,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "All Levels",
     category: "Mobility & Recovery",
     environment: "both",
+    audience: "Everyone",
     isPremium: true,
     published: true,
     sortOrder: 98,
@@ -402,6 +409,7 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     difficulty: "Beginner",
     category: "Free Foundation",
     environment: "both",
+    audience: "Everyone",
     isPremium: false,
     published: true,
     sortOrder: 100,
@@ -459,4 +467,52 @@ export function getCoreProgramCatalogEntry(rawId?: string): ProgramCatalogEntry 
     CORE_PROGRAM_CATALOG_UI.find((p) => p.id === normalized || p.programId === normalized) ||
     CORE_PROGRAM_CATALOG_UI[0]
   );
+}
+
+/**
+ * Returns true if the URL points to an ephemeral local `/assets/sha256_*` backup file
+ * that may not survive server restarts / deployments.
+ */
+export function isEphemeralServerAssetUrl(url?: string | null): boolean {
+  const clean = String(url || "").trim();
+  return /^\/assets\/sha256_/i.test(clean);
+}
+
+/**
+ * Returns a guaranteed static `/assets/programs/*.jpg` fallback URL for any challenge/program,
+ * so cards and hero banners never render broken 404 boxes even if Firestore contains legacy paths.
+ */
+export function getProgramFallbackArtwork(
+  entryOrId?: Pick<ProgramCatalogEntry, "id" | "programId" | "title" | "category" | "environment" | "audience"> | string | null,
+  slot: "thumbnail" | "hero" = "thumbnail"
+): string {
+  const rawId = typeof entryOrId === "string" ? entryOrId : (entryOrId?.id || entryOrId?.programId || "");
+  const normalized = normalizeProgramCatalogKey(rawId);
+  const coreMatch = CORE_PROGRAM_CATALOG_UI.find((p) => p.id === normalized || p.programId === normalized);
+  if (coreMatch) {
+    const candidate = slot === "hero" ? coreMatch.heroImageUrl : coreMatch.thumbnailUrl;
+    if (candidate) return candidate;
+  }
+
+  const text = typeof entryOrId === "string"
+    ? entryOrId.toLowerCase()
+    : `${rawId} ${entryOrId?.title || ""} ${entryOrId?.category || ""} ${entryOrId?.audience || ""}`.toLowerCase();
+
+  if (text.includes("women") || text.includes("female") || text.includes("hourglass")) {
+    return "/assets/programs/women-confidence.jpg";
+  }
+  if (text.includes("belly") || text.includes("weight_loss") || text.includes("weight loss") || text.includes("shred")) {
+    return "/assets/programs/belly-fat-shred.jpg";
+  }
+  if (text.includes("hybrid") || text.includes("warrior") || text.includes("combat")) {
+    return "/assets/programs/hybrid-warrior-180.jpg";
+  }
+  if (text.includes("posture") || text.includes("academy") || text.includes("mobility")) {
+    return "/assets/programs/programs-academy.jpg";
+  }
+  const env = typeof entryOrId === "object" && entryOrId ? entryOrId.environment : undefined;
+  if (env === "home" || text.includes("home")) {
+    return "/assets/programs/home-workout-180-day.jpg";
+  }
+  return "/assets/programs/immortal-90-day.jpg";
 }

@@ -20,14 +20,20 @@ import {
   Unlock,
   X,
 } from "lucide-react";
-import { useApp } from "../context/AppContext";
+import { useApp, isEmailAdmin } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import {
   FREE_FOUNDATION_PROGRAM,
   getCoreProgramCatalogEntry,
+  getProgramFallbackArtwork,
   normalizeProgramCatalogKey,
   type ProgramCatalogEntry,
 } from "../constants/programCatalog";
+import {
+  isAudienceVisibleToUser,
+  normalizeUserGender,
+  resolveItemAudience,
+} from "../utils/audienceFilter";
 import type { CardioProgramme } from "../types/cardio";
 import { subscribePublishedCardioProgrammes } from "../services/cardioService";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
@@ -49,6 +55,7 @@ import SwitchActiveProgramModal from "./SwitchActiveProgramModal";
 
 type HubSectionTab =
   | "all"
+  | "unjoined"
   | "recommended"
   | "home"
   | "gym"
@@ -58,6 +65,7 @@ type HubSectionTab =
 
 const SECTION_TABS: Array<{ id: HubSectionTab; label: string }> = [
   { id: "all", label: "All Sections" },
+  { id: "unjoined", label: "Not Joined Yet" },
   { id: "recommended", label: "Recommended" },
   { id: "home", label: "Home Workout" },
   { id: "gym", label: "Gym Programs" },
@@ -97,8 +105,24 @@ export default function TrainingHubView({
   const navigate = propSetView || contextSetView;
   const { programs, loading, error, retry } = useProgramCatalog(false);
   const isPaidMember = hasPaidAccess(user);
+  const isAdmin = Boolean(
+    user && (user.role === "admin" || (user.email && isEmailAdmin(user.email)))
+  );
+  const explicitUserGender = useMemo(
+    () =>
+      normalizeUserGender(
+        user?.gender ||
+          (user?.workoutTrack === "female"
+            ? "Female"
+            : user?.workoutTrack === "male"
+              ? "Male"
+              : "")
+      ),
+    [user]
+  );
 
   const [sectionTab, setSectionTab] = useState<HubSectionTab>("all");
+  const [unjoinedFilter, setUnjoinedFilter] = useState<"all" | "gym" | "home" | "challenge">("all");
   const [cardioProgrammes, setCardioProgrammes] = useState<CardioProgramme[]>([]);
   const [lockedPreviewEntry, setLockedPreviewEntry] = useState<ProgramCatalogEntry | null>(null);
   const [lockedPaywallTitle, setLockedPaywallTitle] = useState<string | null>(null);
@@ -123,8 +147,15 @@ export default function TrainingHubView({
       (p) => p.id === FREE_FOUNDATION_PROGRAM.id || isCatalogEntryFree(p)
     );
     const merged = hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
-    return merged.filter((p) => p && p.published !== false);
-  }, [programs]);
+    return merged.filter(
+      (p) =>
+        p &&
+        p.published !== false &&
+        (isAdmin ||
+          !explicitUserGender ||
+          isAudienceVisibleToUser(resolveItemAudience(p), explicitUserGender, false))
+    );
+  }, [programs, explicitUserGender, isAdmin]);
 
   const recommendationResult = useMemo(
     () => recommendTrainingForUser(user, allCatalogPrograms, { isPaidMember }),
@@ -132,8 +163,8 @@ export default function TrainingHubView({
   );
 
   const categorized = useMemo(
-    () => categorizeTrainingHubCatalog(allCatalogPrograms, cardioProgrammes),
-    [allCatalogPrograms, cardioProgrammes]
+    () => categorizeTrainingHubCatalog(allCatalogPrograms, cardioProgrammes, user, isAdmin),
+    [allCatalogPrograms, cardioProgrammes, user, isAdmin]
   );
 
   const primaryActive = useMemo(
@@ -151,6 +182,55 @@ export default function TrainingHubView({
       ) || getCoreProgramCatalogEntry(primaryActive.programId)
     );
   }, [primaryActive, allCatalogPrograms]);
+
+  const { joinedPrograms, unjoinedPrograms } = useMemo(() => {
+    const joined: ProgramCatalogEntry[] = [];
+    const unjoined: ProgramCatalogEntry[] = [];
+    for (const entry of allCatalogPrograms) {
+      const targetKey = entry.progressKey || entry.id;
+      const progress = programProgress?.[targetKey] || programProgress?.[entry.id];
+      const isActivePrimary = Boolean(
+        primaryActive && sameProgram(primaryActive.programId, targetKey)
+      );
+      const hasJoined = Boolean(
+        isActivePrimary ||
+          (progress?.enrolled &&
+            (progress.hasJoined ||
+              progress.enrolledByUser ||
+              (progress.completedWorkoutIds && progress.completedWorkoutIds.length > 0) ||
+              (progress.progressPercent && progress.progressPercent > 0)))
+      );
+      if (hasJoined) {
+        joined.push(entry);
+      } else {
+        unjoined.push(entry);
+      }
+    }
+    joined.sort((a, b) => {
+      const aKey = a.progressKey || a.id;
+      const bKey = b.progressKey || b.id;
+      const aPrimary = primaryActive && sameProgram(primaryActive.programId, aKey) ? 0 : 1;
+      const bPrimary = primaryActive && sameProgram(primaryActive.programId, bKey) ? 0 : 1;
+      return aPrimary - bPrimary;
+    });
+    return { joinedPrograms: joined, unjoinedPrograms: unjoined };
+  }, [allCatalogPrograms, programProgress, primaryActive]);
+
+  const filteredUnjoinedPrograms = useMemo(() => {
+    return unjoinedPrograms.filter((prog) => {
+      if (unjoinedFilter === "all") return true;
+      const env = resolveProgramEnvironment(prog);
+      const cat = String(prog.category || "").toLowerCase();
+      if (unjoinedFilter === "gym") return env === "gym" || env === "both";
+      if (unjoinedFilter === "home") return env === "home" || env === "both";
+      return (
+        prog.catalogGroup === "challenge" ||
+        cat.includes("challenge") ||
+        cat.includes("transformation") ||
+        cat.includes("combat")
+      );
+    });
+  }, [unjoinedPrograms, unjoinedFilter]);
 
   const recommendationById = useMemo(() => {
     const map = new Map<string, ProgramRecommendation>();
@@ -236,7 +316,11 @@ export default function TrainingHubView({
         badge="Elite Premium Access"
         benefits={[
           "90-Day Immortal, 180-Day Home & 5-Month Belly Fat Shred",
-          "Posture Correction, Women Confidence & Hybrid Warrior 180",
+          explicitUserGender === "Male"
+            ? "Posture & Vitality, Men's Immortal 90 & Hybrid Warrior 180"
+            : explicitUserGender === "Female"
+              ? "Posture Correction, Women Confidence & Toning Track"
+              : "Posture Correction, Transformation Tracks & Hybrid Warrior 180",
           "Programs & Academy full movement instruction library",
           "Personalized daily plan synced to your training days",
           "Full Nutrition Hub & 24/7 AI Fitness Coach",
@@ -283,7 +367,9 @@ export default function TrainingHubView({
     const currentDay = Math.max(1, progress?.currentDay || 1);
     const rec = recommendationById.get(entry.id);
     const locationLabel = formatLocationLabel(entry);
-    const bannerSrc = entry.heroImageUrl || entry.thumbnailUrl;
+    const bannerFallback = getProgramFallbackArtwork(entry, "hero");
+    const thumbFallback = getProgramFallbackArtwork(entry, "thumbnail");
+    const bannerSrc = entry.heroImageUrl || entry.thumbnailUrl || bannerFallback;
 
     return (
       <article
@@ -308,6 +394,13 @@ export default function TrainingHubView({
                   src={bannerSrc}
                   alt={entry.title}
                   loading="eager"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    if (bannerFallback && e.currentTarget.src !== bannerFallback) {
+                      e.currentTarget.src = bannerFallback;
+                    }
+                  }}
                   className="w-full h-full object-cover object-center"
                 />
               ) : (
@@ -395,6 +488,7 @@ export default function TrainingHubView({
             <div className="relative shrink-0">
               <ProgramThumbnailImage
                 src={entry.thumbnailUrl}
+                fallbackSrc={thumbFallback}
                 alt={entry.title}
                 sizeClassName="w-20 h-20 sm:w-24 sm:h-24"
               />
@@ -556,8 +650,17 @@ export default function TrainingHubView({
     );
   };
 
-  const primaryRec = recommendationResult.primaryRecommendation;
-  const secondaryRecs = recommendationResult.alternatives.slice(0, 2);
+  const joinedIdSet = new Set(joinedPrograms.map((p) => p.id));
+  const otherJoinedPrograms = joinedPrograms.filter(
+    (p) => !(primaryActive && sameProgram(primaryActive.programId, p.progressKey || p.id))
+  );
+  const primaryRec =
+    (joinedPrograms.length > 0
+      ? recommendationResult.allRanked.find((r) => !joinedIdSet.has(r.program.id))
+      : null) || recommendationResult.primaryRecommendation;
+  const secondaryRecs = recommendationResult.allRanked
+    .filter((r) => r.program.id !== primaryRec?.program.id && !joinedIdSet.has(r.program.id))
+    .slice(0, 2);
   const showSection = (id: HubSectionTab) => sectionTab === "all" || sectionTab === id;
 
   return (
@@ -816,6 +919,95 @@ export default function TrainingHubView({
           <ChallengeListSkeleton count={4} />
         ) : (
           <div className="space-y-6">
+            {/* 0A. ADDITIONAL JOINED CHALLENGES (KEPT DISTINCT FROM UNJOINED) */}
+            {sectionTab === "all" && otherJoinedPrograms.length > 0 && (
+              <section id="hub-joined-challenges" className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--fg)] flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                    <span>Your Joined Challenges</span>
+                  </h2>
+                  <span className="text-xs font-bold text-[var(--fg-muted)] tabular-nums">
+                    {otherJoinedPrograms.length} joined
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-3">
+                  {otherJoinedPrograms.map((prog) => renderProgramCard(prog))}
+                </div>
+              </section>
+            )}
+
+            {/* 0B. DEDICATED SECTION FOR CHALLENGES USER HASN'T JOINED YET */}
+            {showSection("unjoined") && (
+              <section
+                id="hub-unjoined-challenges"
+                className="rounded-3xl border border-[var(--line)] bg-[var(--surface)]/75 p-4 sm:p-5 space-y-4 shadow-xs"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h2 className="text-lg font-black uppercase tracking-tight text-[var(--fg)] flex items-center gap-2">
+                      <Trophy className="w-5 h-5 text-[#E10600]" />
+                      <span>Challenges You Haven&apos;t Joined Yet</span>
+                    </h2>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      All available challenges and programs tailored to your profile that you haven&apos;t started yet.
+                    </p>
+                  </div>
+                  <span className="self-start sm:self-center px-2.5 py-1 rounded-lg bg-[var(--surface-2)] border border-[var(--line)] text-xs font-black text-[var(--fg)] tabular-nums shrink-0">
+                    {unjoinedPrograms.length} available
+                  </span>
+                </div>
+
+                {unjoinedPrograms.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: "all", label: `All (${unjoinedPrograms.length})` },
+                        { id: "gym", label: "Gym" },
+                        { id: "home", label: "Home" },
+                        { id: "challenge", label: "Challenges" },
+                      ] as const
+                    ).map((pill) => {
+                      const active = unjoinedFilter === pill.id;
+                      return (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          onClick={() => setUnjoinedFilter(pill.id)}
+                          className={`min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-black uppercase tracking-wider cursor-pointer transition ${
+                            active
+                              ? "bg-[#E10600] border-[#E10600] text-white"
+                              : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {filteredUnjoinedPrograms.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-3">
+                    {filteredUnjoinedPrograms.map((prog) => renderProgramCard(prog))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] p-5 text-center space-y-1">
+                    <p className="text-sm font-black text-[var(--fg)]">
+                      {unjoinedPrograms.length === 0
+                        ? "You've joined every available challenge!"
+                        : "No unjoined challenges match this filter."}
+                    </p>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      {unjoinedPrograms.length === 0
+                        ? "Continue your active challenge above or explore cardio and mobility workouts below."
+                        : "Try switching back to All to see every unjoined program available for your account."}
+                    </p>
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* 1. RECOMMENDED FOR YOU */}
             {showSection("recommended") && primaryRec && (
               <section id="hub-recommended" className="space-y-3">

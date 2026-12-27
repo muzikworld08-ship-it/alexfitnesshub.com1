@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { isHomeEligibleExercise } from "../utils/dynamicWorkoutEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
-import { isAudienceVisibleToUser, resolveItemAudience } from "../utils/audienceFilter";
+import { isAudienceVisibleToUser, normalizeUserGender, resolveItemAudience } from "../utils/audienceFilter";
 import WorkoutVisual from "./WorkoutVisual";
 import MuscleAnatomyVisual from "./MuscleAnatomyVisual";
 import PageHero from "./PageHero";
@@ -367,6 +367,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   const workoutTimer = useWorkoutTimer();
   const isUserPremium = Boolean(user && (user.subscriptionStatus === "premium" || user.role === "admin"));
   const isAdmin = Boolean(user && (user.role === "admin" || (user.email && isEmailAdmin(user.email))));
+  const explicitUserGender = useMemo(
+    () =>
+      normalizeUserGender(
+        user?.gender ||
+          (user?.workoutTrack === "female"
+            ? "Female"
+            : user?.workoutTrack === "male"
+              ? "Male"
+              : "")
+      ),
+    [user]
+  );
   
   const {
     searchQuery,
@@ -669,7 +681,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
     const extras: string[] = [];
     if (Array.isArray(exercises)) {
       exercises.forEach(e => {
-        if (!e) return;
+        if (!e || (e as any).isDeleted === true) return;
+        const exAud = resolveItemAudience({
+          id: e.id,
+          name: e.name,
+          audience: (e as any).audience,
+          genderSuitability: (e as any).genderSuitability,
+          womenCategories: (e as any).womenCategories,
+          category: e.category,
+          description: e.description,
+        });
+        if (!isAudienceVisibleToUser(exAud, explicitUserGender || user?.gender, isAdmin)) return;
+        if (!isAdmin && explicitUserGender === "Male" && isExplicitlyMarkedWomenWorkout(e)) return;
         const cats = [
           ...(Array.isArray(e.categories) ? e.categories : []),
           ...(e.category ? [e.category] : [])
@@ -678,6 +701,13 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           const cat = String(rawCat || "").trim();
           if (!cat) return;
           const lower = cat.toLowerCase();
+          if (
+            !isAdmin &&
+            explicitUserGender === "Male" &&
+            (lower.includes("women") || lower.includes("female") || lower.includes("pregnancy"))
+          ) {
+            return;
+          }
           presentLower.add(lower);
           if (!mapLowerToCanonical.has(lower)) {
             mapLowerToCanonical.set(lower, cat);
@@ -693,7 +723,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
       }
     });
     return ["All", ...sorted];
-  }, [exercises]);
+  }, [exercises, explicitUserGender, user?.gender, isAdmin]);
 
   const muscleGroupsList = useMemo(() => {
     const set = new Set<string>();
@@ -747,13 +777,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         if (!ex || (ex as any).isDeleted === true) return false;
         // Strict gender audience enforcement across lists, search, recommendations, and relaxed passes
         const exAudience = resolveItemAudience({
+          id: ex.id,
+          name: ex.name,
+          title: (ex as any).title,
           audience: (ex as any).audience,
           genderSuitability: (ex as any).genderSuitability,
           womenCategories: (ex as any).womenCategories,
           category: ex.category,
+          description: ex.description,
+          searchTags: (ex as any).tags,
         });
-        if (!isAudienceVisibleToUser(exAudience, user?.gender, isAdmin)) return false;
-        // Women-tagged exercises remain discoverable to Female users during explicit searches, admin browsing, or relaxed search passes
+        if (!isAudienceVisibleToUser(exAudience, explicitUserGender || user?.gender, isAdmin)) return false;
+        if (!isAdmin && explicitUserGender === "Male" && isExplicitlyMarkedWomenWorkout(ex)) return false;
         if (!relaxFilters && !query && !isAdmin && isExplicitlyMarkedWomenWorkout(ex)) return false;
 
         const exCategories = Array.isArray(ex.categories) ? ex.categories : [];
@@ -976,7 +1011,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
     }
 
     return { list: strictResults, relaxed: false };
-  }, [exercises, deferredSearchQuery, selectedCategory, selectedDifficulty, selectedMuscleGroup, selectedEquipment, selectedExerciseType, selectedTrainingGoal, selectedEnvironment, isUserPremium, isAdmin, user?.gender, activeFiltersCount]);
+  }, [exercises, deferredSearchQuery, selectedCategory, selectedDifficulty, selectedMuscleGroup, selectedEquipment, selectedExerciseType, selectedTrainingGoal, selectedEnvironment, isUserPremium, isAdmin, explicitUserGender, user?.gender, activeFiltersCount]);
 
   const filteredExercises = filteredExercisesResult.list;
   const usedFilterRelaxation = filteredExercisesResult.relaxed;
@@ -988,6 +1023,17 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
     return WORKOUTS_DATABASE.filter(workout => {
       if (!workout) return false;
+      const workoutAudience = resolveItemAudience({
+        id: workout.id,
+        name: workout.name,
+        description: workout.description,
+        category: workout.category,
+        audience: (workout as any).audience,
+        genderSuitability: (workout as any).genderSuitability,
+      });
+      if (!isAudienceVisibleToUser(workoutAudience, explicitUserGender || user?.gender, isAdmin)) {
+        return false;
+      }
 
       // Difficulty filter
       if (selectedDifficulty !== "All" && workout.difficulty !== selectedDifficulty) {
@@ -1067,7 +1113,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
         return false;
       });
     });
-  }, [deferredSearchQuery, selectedMuscleGroup, selectedDifficulty, selectedEnvironment]);
+  }, [deferredSearchQuery, selectedMuscleGroup, selectedDifficulty, selectedEnvironment, explicitUserGender, user?.gender, isAdmin]);
 
   // Paginate heavy lists (even on broad searches) to avoid mounting hundreds of cards/GIFs at once
   const exerciseBatchLimit = deferredSearchQuery.trim() ? Math.max(visibleCount, 48) : visibleCount;
@@ -1108,14 +1154,17 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
   // Programs mapping for the search term
   const filteredPrograms = useMemo(() => {
-    if (!searchQuery) return PROGRAMS;
+    const audienceVisiblePrograms = PROGRAMS.filter((prog) =>
+      isAudienceVisibleToUser(resolveItemAudience(prog), explicitUserGender || user?.gender, isAdmin)
+    );
+    if (!searchQuery) return audienceVisiblePrograms;
     const query = searchQuery.toLowerCase();
     
     // Exact requested search specifications:
     // - "Chest" -> pull Programs mentioning Chest, V-Taper, hypertrophy
     // - "Home Workout" -> pull programs matching home, bodyweight, no equipment
     // - "Weight Loss" -> pull weight loss, shred, lean toning, fat loss
-    return PROGRAMS.filter(prog => {
+    return audienceVisiblePrograms.filter(prog => {
       const matchesName = prog.name.toLowerCase().includes(query);
       const matchesDesc = prog.description.toLowerCase().includes(query);
       const matchesTags = prog.searchTags.some(tag => tag.toLowerCase().includes(query));
@@ -1132,7 +1181,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
 
       return matchesName || matchesDesc || matchesTags || matchesCategory || contextualMatch;
     });
-  }, [searchQuery]);
+  }, [searchQuery, explicitUserGender, user?.gender, isAdmin]);
 
   // Meal Plans derived from filtered programs for requested "Weight Loss" search mapping
   const filteredMealPlans = useMemo(() => {
@@ -2903,7 +2952,9 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   Full-Catalog Search Expanded
                 </span>
                 <span>
-                  Showing all catalog matches for &ldquo;{searchQuery.trim()}&rdquo; across categories, equipment, and Women Confidence tracks.
+                  {explicitUserGender === "Male"
+                    ? `Showing all catalog matches for “${searchQuery.trim()}” across categories and equipment.`
+                    : `Showing all catalog matches for “${searchQuery.trim()}” across categories, equipment, and Women Confidence tracks.`}
                 </span>
               </div>
               <button
@@ -3146,136 +3197,189 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                     </div>
 
                     {/* Filter Pills */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setCategorySectionFilter("all")}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                          categorySectionFilter === "all"
-                            ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
-                        }`}
-                      >
-                        All ({WORKOUT_CATEGORIES_INFO.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCategorySectionFilter("programs")}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          categorySectionFilter === "programs"
-                            ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
-                        }`}
-                      >
-                        <Award className="w-3.5 h-3.5" />
-                        Flagship Programs (4)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCategorySectionFilter("muscle")}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          categorySectionFilter === "muscle"
-                            ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
-                        }`}
-                      >
-                        <Dumbbell className="w-3.5 h-3.5" />
-                        Target Muscles (7)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCategorySectionFilter("styles")}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          categorySectionFilter === "styles"
-                            ? "bg-[#E53935] text-white shadow-xs"
-                            : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
-                        }`}
-                      >
-                        <Activity className="w-3.5 h-3.5" />
-                        Disciplines (5)
-                      </button>
-                    </div>
-                  </div>
+                    {(() => {
+                      const visibleWorkoutCategories = WORKOUT_CATEGORIES_INFO.filter((cat) =>
+                        isAudienceVisibleToUser(
+                          resolveItemAudience({
+                            id: cat.id,
+                            name: cat.name,
+                            description: cat.desc,
+                          }),
+                          explicitUserGender || user?.gender,
+                          isAdmin
+                        )
+                      );
+                      const flagshipCount = visibleWorkoutCategories.filter((cat) => cat.isProgram).length;
+                      const muscleCount = visibleWorkoutCategories.filter(
+                        (cat) => !cat.isProgram && ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id)
+                      ).length;
+                      const disciplineCount = visibleWorkoutCategories.filter(
+                        (cat) => !cat.isProgram && ["Bodyweight", "HIIT", "Fat Burning", "Strength", "Cardio"].includes(cat.id)
+                      ).length;
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {WORKOUT_CATEGORIES_INFO
-                      .filter((cat) => {
-                        if (categorySectionFilter === "programs") return cat.isProgram;
-                        if (categorySectionFilter === "muscle") return !cat.isProgram && ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id);
-                        if (categorySectionFilter === "styles") return !cat.isProgram && ["Bodyweight", "HIIT", "Fat Burning", "Strength", "Cardio"].includes(cat.id);
-                        return true;
-                      })
-                      .map((cat) => {
-                        const catExCount = getExercisesForWorkoutCategory(cat.id, exercises).length;
-                        const catRoutinesCount = WORKOUTS_DATABASE.filter(w => getWorkoutMappedCategory(w) === cat.id).length;
-                        const progDuration = calculateProgramWorkoutDuration(cat.id, exercises);
-
-                        return (
-                          <div
-                            key={cat.id}
-                            onClick={() => setSelectedWorkoutCategory(cat.id)}
-                            className={`group cv-auto bg-white dark:bg-[#121216] border rounded-[18px] overflow-hidden shadow-xs hover:-translate-y-1 active:scale-[0.98] hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between ${
-                              cat.isProgram ? "border-[#E53935]/40 hover:border-[#E53935]" : "border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50"
-                            }`}
-                          >
-                            <div className="relative h-44 w-full bg-[var(--background)] dark:bg-[#0B0B0F] overflow-hidden">
-                              <OptimizedImage
-                                src={cat.img}
-                                alt={cat.name}
-                                aspectRatio="16/9"
-                                className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
-                              />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                              
-                              {/* Program or Muscle Tag */}
-                              <div className="absolute top-3 right-3">
-                                {cat.isProgram ? (
-                                  <span className="bg-[#E53935] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-xs flex items-center gap-1">
-                                    <Crown className="w-3 h-3 text-[#D4AF37]" />
-                                    Flagship Program
-                                  </span>
-                                ) : (
-                                  <span className="bg-black/85 text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-[var(--border)] dark:border-white/15">
-                                    {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id) ? "Muscle Target" : "Training Style"}
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="absolute bottom-3 left-4 right-4 text-white">
-                                <h3 className="text-xl font-bold uppercase tracking-tight">
-                                  {cat.name}
-                                </h3>
-                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/90 font-mono mt-1">
-                                  <span className="flex items-center gap-1 bg-black/75 px-2 py-0.5 rounded-full border border-[var(--border)] dark:border-white/15 text-[#D4AF37] font-bold" title={progDuration.calculationSummary}>
-                                    <Clock className="w-3 h-3 text-[#D4AF37]" />
-                                    {progDuration.formatted} {cat.isProgram ? "/ session" : "est."}
-                                  </span>
-                                  <span className="text-white/80">
-                                    {catExCount} Moves • {progDuration.totalSets} Sets
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="p-5 flex-1 flex flex-col justify-between">
-                              <p className="text-sm text-[#666666] dark:text-neutral-400 leading-relaxed mb-4 line-clamp-3">
-                                {cat.desc}
-                              </p>
-                              <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] dark:border-neutral-800">
-                                <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#171717] dark:text-neutral-200" title={progDuration.calculationSummary}>
-                                  <Clock className="w-3.5 h-3.5 text-[#E53935]" />
-                                  <span>{progDuration.formatted}</span>
-                                  <span className="text-[10px] text-[#777777] dark:text-neutral-500 font-normal">({progDuration.totalSets} sets)</span>
-                                </div>
-                                <span className="text-[13px] font-bold text-[#E53935] flex items-center gap-1 group-hover:translate-x-1.5 transition-transform">
-                                  {cat.isProgram ? "Open Program" : "View Category"}
-                                  <ArrowRight className="w-4 h-4" />
-                                </span>
-                              </div>
-                            </div>
+                      return (
+                        <>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setCategorySectionFilter("all")}
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                                categorySectionFilter === "all"
+                                  ? "bg-[#E53935] text-white shadow-xs"
+                                  : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                              }`}
+                            >
+                              All ({visibleWorkoutCategories.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCategorySectionFilter("programs")}
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                                categorySectionFilter === "programs"
+                                  ? "bg-[#E53935] text-white shadow-xs"
+                                  : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                              }`}
+                            >
+                              <Award className="w-3.5 h-3.5" />
+                              Flagship Programs ({flagshipCount})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCategorySectionFilter("muscle")}
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                                categorySectionFilter === "muscle"
+                                  ? "bg-[#E53935] text-white shadow-xs"
+                                  : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                              }`}
+                            >
+                              <Dumbbell className="w-3.5 h-3.5" />
+                              Target Muscles ({muscleCount})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCategorySectionFilter("styles")}
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                                categorySectionFilter === "styles"
+                                  ? "bg-[#E53935] text-white shadow-xs"
+                                  : "bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 hover:text-[#171717] dark:hover:text-white"
+                              }`}
+                            >
+                              <Activity className="w-3.5 h-3.5" />
+                              Disciplines ({disciplineCount})
+                            </button>
                           </div>
-                        );
-                      })}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mt-6">
+                            {visibleWorkoutCategories
+                              .filter((cat) => {
+                                if (categorySectionFilter === "programs") return cat.isProgram;
+                                if (categorySectionFilter === "muscle") return !cat.isProgram && ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id);
+                                if (categorySectionFilter === "styles") return !cat.isProgram && ["Bodyweight", "HIIT", "Fat Burning", "Strength", "Cardio"].includes(cat.id);
+                                return true;
+                              })
+                              .map((cat) => {
+                                const catExercises = getExercisesForWorkoutCategory(cat.id, exercises).filter((ex) => {
+                                  const exAud = resolveItemAudience({
+                                    id: ex.id,
+                                    name: ex.name,
+                                    audience: (ex as any).audience,
+                                    genderSuitability: (ex as any).genderSuitability,
+                                    womenCategories: (ex as any).womenCategories,
+                                    category: ex.category,
+                                    description: ex.description,
+                                  });
+                                  return (
+                                    isAudienceVisibleToUser(exAud, explicitUserGender || user?.gender, isAdmin) &&
+                                    !(!isAdmin && explicitUserGender === "Male" && isExplicitlyMarkedWomenWorkout(ex))
+                                  );
+                                });
+                                const catExCount = catExercises.length;
+                                const catRoutinesCount = WORKOUTS_DATABASE.filter(
+                                  (w) =>
+                                    getWorkoutMappedCategory(w) === cat.id &&
+                                    isAudienceVisibleToUser(
+                                      resolveItemAudience({
+                                        id: w.id,
+                                        name: w.name,
+                                        description: w.description,
+                                        category: w.category,
+                                      }),
+                                      explicitUserGender || user?.gender,
+                                      isAdmin
+                                    )
+                                ).length;
+                                const progDuration = calculateProgramWorkoutDuration(cat.id, catExercises);
+
+                                return (
+                                  <div
+                                    key={cat.id}
+                                    onClick={() => setSelectedWorkoutCategory(cat.id)}
+                                    className={`group cv-auto bg-white dark:bg-[#121216] border rounded-[18px] overflow-hidden shadow-xs hover:-translate-y-1 active:scale-[0.98] hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+                                      cat.isProgram ? "border-[#E53935]/40 hover:border-[#E53935]" : "border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/50"
+                                    }`}
+                                  >
+                                    <div className="relative h-44 w-full bg-[var(--background)] dark:bg-[#0B0B0F] overflow-hidden">
+                                      <OptimizedImage
+                                        src={cat.img}
+                                        alt={cat.name}
+                                        aspectRatio="16/9"
+                                        className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
+                                      />
+                                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                                      
+                                      {/* Program or Muscle Tag */}
+                                      <div className="absolute top-3 right-3">
+                                        {cat.isProgram ? (
+                                          <span className="bg-[#E53935] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-xs flex items-center gap-1">
+                                            <Crown className="w-3 h-3 text-[#D4AF37]" />
+                                            Flagship Program
+                                          </span>
+                                        ) : (
+                                          <span className="bg-black/85 text-white/90 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-[var(--border)] dark:border-white/15">
+                                            {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"].includes(cat.id) ? "Muscle Target" : "Training Style"}
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div className="absolute bottom-3 left-4 right-4 text-white">
+                                        <h3 className="text-xl font-bold uppercase tracking-tight">
+                                          {cat.name}
+                                        </h3>
+                                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/90 font-mono mt-1">
+                                          <span className="flex items-center gap-1 bg-black/75 px-2 py-0.5 rounded-full border border-[var(--border)] dark:border-white/15 text-[#D4AF37] font-bold" title={progDuration.calculationSummary}>
+                                            <Clock className="w-3 h-3 text-[#D4AF37]" />
+                                            {progDuration.formatted} {cat.isProgram ? "/ session" : "est."}
+                                          </span>
+                                          <span className="text-white/80">
+                                            {catExCount} Moves • {progDuration.totalSets} Sets
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <div className="p-5 flex-1 flex flex-col justify-between">
+                                      <p className="text-sm text-[#666666] dark:text-neutral-400 leading-relaxed mb-4 line-clamp-3">
+                                        {cat.desc}
+                                      </p>
+                                      <div className="flex items-center justify-between pt-2 border-t border-[#E5E5E5] dark:border-neutral-800">
+                                        <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#171717] dark:text-neutral-200" title={progDuration.calculationSummary}>
+                                          <Clock className="w-3.5 h-3.5 text-[#E53935]" />
+                                          <span>{progDuration.formatted}</span>
+                                          <span className="text-[10px] text-[#777777] dark:text-neutral-500 font-normal">({progDuration.totalSets} sets)</span>
+                                        </div>
+                                        <span className="text-[13px] font-bold text-[#E53935] flex items-center gap-1 group-hover:translate-x-1.5 transition-transform">
+                                          {cat.isProgram ? "Open Program" : "View Category"}
+                                          <ArrowRight className="w-4 h-4" />
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               ) : (
@@ -3283,8 +3387,29 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                 <div className="space-y-8 max-w-[1400px] mx-auto">
                   {(() => {
                     const currentCat = WORKOUT_CATEGORIES_INFO.find(c => c.id === selectedWorkoutCategory);
-                    const allCatExercises = getExercisesForWorkoutCategory(selectedWorkoutCategory, exercises);
+                    const allCatExercises = getExercisesForWorkoutCategory(selectedWorkoutCategory, exercises).filter((ex) => {
+                      const exAud = resolveItemAudience({
+                        id: ex.id,
+                        name: ex.name,
+                        audience: (ex as any).audience,
+                        genderSuitability: (ex as any).genderSuitability,
+                        womenCategories: (ex as any).womenCategories,
+                        category: ex.category,
+                        description: ex.description,
+                      });
+                      return (
+                        isAudienceVisibleToUser(exAud, explicitUserGender || user?.gender, isAdmin) &&
+                        !(!isAdmin && explicitUserGender === "Male" && isExplicitlyMarkedWomenWorkout(ex))
+                      );
+                    });
                     const categoryWorkouts = WORKOUTS_DATABASE.filter(w => {
+                      const wAud = resolveItemAudience({
+                        id: w.id,
+                        name: w.name,
+                        description: w.description,
+                        category: w.category,
+                      });
+                      if (!isAudienceVisibleToUser(wAud, explicitUserGender || user?.gender, isAdmin)) return false;
                       if (getWorkoutMappedCategory(w) !== selectedWorkoutCategory) return false;
                       if (selectedWorkoutCategory === "Home-Workout-180" || selectedEnvironment === "home") {
                         const eq = (w.equipmentNeeded || "").toLowerCase();
