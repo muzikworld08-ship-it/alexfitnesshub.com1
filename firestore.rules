@@ -50,8 +50,8 @@ service cloud.firestore {
         || !('audience' in data)
         || data.audience == 'Everyone'
         || (isSignedIn() && (
-          (currentUserGender() == 'Female' && data.audience in ['Female', 'Everyone']) ||
-          (currentUserGender() == 'Male' && data.audience in ['Male', 'Everyone'])
+          (currentUserGender() in ['Female', 'female'] && data.audience in ['Female', 'Everyone']) ||
+          (currentUserGender() in ['Male', 'male'] && data.audience in ['Male', 'Everyone'])
         ));
     }
 
@@ -238,16 +238,16 @@ service cloud.firestore {
         (!('admin' in request.resource.data) || request.resource.data.admin == false) &&
         (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false) &&
         (!('subscriptionStatus' in request.resource.data) || request.resource.data.subscriptionStatus in ['free', 'none', '']) &&
-        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', ''])
+        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', 'female', 'male', 'prefer_not_to_say', 'other', ''])
       );
       allow update: if isAdmin() || (
         isOwner(userId) &&
-        (!('role' in request.resource.data) || (('role' in resource.data) && request.resource.data.role == resource.data.role)) &&
-        (!('isAdmin' in request.resource.data) || (('isAdmin' in resource.data) && request.resource.data.isAdmin == resource.data.isAdmin)) &&
-        (!('admin' in request.resource.data) || (('admin' in resource.data) && request.resource.data.admin == resource.data.admin)) &&
-        (!('isPremium' in request.resource.data) || (('isPremium' in resource.data) && request.resource.data.isPremium == resource.data.isPremium)) &&
-        (!('subscriptionStatus' in request.resource.data) || (('subscriptionStatus' in resource.data) && request.resource.data.subscriptionStatus == resource.data.subscriptionStatus)) &&
-        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', '']) &&
+        (!('role' in request.resource.data) || (('role' in resource.data) ? request.resource.data.role == resource.data.role : request.resource.data.role == 'user')) &&
+        (!('isAdmin' in request.resource.data) || (('isAdmin' in resource.data) ? request.resource.data.isAdmin == resource.data.isAdmin : request.resource.data.isAdmin == false)) &&
+        (!('admin' in request.resource.data) || (('admin' in resource.data) ? request.resource.data.admin == resource.data.admin : request.resource.data.admin == false)) &&
+        (!('isPremium' in request.resource.data) || (('isPremium' in resource.data) ? request.resource.data.isPremium == resource.data.isPremium : request.resource.data.isPremium == false)) &&
+        (!('subscriptionStatus' in request.resource.data) || (('subscriptionStatus' in resource.data) ? request.resource.data.subscriptionStatus == resource.data.subscriptionStatus : request.resource.data.subscriptionStatus in ['free', 'none', ''])) &&
+        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', 'female', 'male', 'prefer_not_to_say', 'other', '']) &&
         (!('onboardingCompleted' in request.resource.data) || request.resource.data.onboardingCompleted is bool) &&
         (!('onboardingStep' in request.resource.data) || (request.resource.data.onboardingStep is number && request.resource.data.onboardingStep >= 1 && request.resource.data.onboardingStep <= 5)) &&
         (!('onboardingCompletedAt' in request.resource.data) || request.resource.data.onboardingCompletedAt is timestamp || request.resource.data.onboardingCompletedAt is string) &&

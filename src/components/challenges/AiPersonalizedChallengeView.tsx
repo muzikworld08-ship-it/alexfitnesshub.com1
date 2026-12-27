@@ -1024,42 +1024,19 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
         )
       )}
 
-      {/* Next Workout Spotlight (only when unlocked by server) */}
+      {/* Next Workout Spotlight (only when unlocked by server; exercises stay hidden until Start Workout) */}
       {nextSession && !isLocked && !effectiveLockStatus.isLocked && (
         <section className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[#E10600]/35 bg-[#E10600]/5 p-4 flex flex-col gap-3.5">
-          <div className="space-y-1.5 min-w-0">
+          <div className="space-y-1 min-w-0">
             <p className="text-[10px] font-black uppercase tracking-wider text-[#E10600]">
               Up Next · Week {nextSession.weekNumber} · Day {nextSession.dayNumber}
             </p>
             <h3 className="text-base sm:text-lg font-black text-[var(--fg)] break-words leading-snug">
-              {nextSession.title}
+              Day {nextSession.dayNumber} Workout Ready
             </h3>
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              {nextSession.focus && (
-                <span className="px-2.5 py-1 rounded-lg bg-[#E10600]/12 border border-[#E10600]/30 text-[11px] font-black text-[#E10600] capitalize">
-                  {nextSession.focus}
-                </span>
-              )}
-              {Array.from(
-                new Set(
-                  nextSession.drills
-                    .map((d) => String(d.muscleGroup || "").trim())
-                    .filter(Boolean)
-                )
-              )
-                .slice(0, 3)
-                .map((mg) => (
-                  <span
-                    key={mg}
-                    className="px-2 py-0.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[10px] font-bold text-[var(--fg)] capitalize"
-                  >
-                    {mg}
-                  </span>
-                ))}
-              <span className="text-[11px] font-semibold text-[var(--fg-muted)]">
-                · {nextSession.drills.length} verified exercises
-              </span>
-            </div>
+            <p className="text-xs text-[var(--fg-muted)]">
+              Tap Start Workout to reveal today&apos;s guided exercises one step at a time.
+            </p>
           </div>
           <button
             type="button"
@@ -1165,7 +1142,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
                   <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Awaiting Coach Review:</strong> Your plan is saved safely and will unlock for guided training once a coach approves it. Recovery days remain visible below.
+                    <strong>Awaiting Coach Review:</strong> Your plan is saved safely and will unlock for guided training once a coach approves it.
                   </span>
                 </div>
               )}
@@ -1192,43 +1169,20 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
               )}
             </div>
 
-            {/* Days List */}
+            {/* Days List — upcoming rest days, workout details, and exercise lists are completely hidden */}
             <div className="space-y-2.5">
               {activeWeekSessions.map((session) => {
                 const isDone =
                   completedIds.includes(session.id) ||
                   effectiveLockStatus.completedDays.includes(session.dayNumber);
                 const isDayUnlocked =
-                  isDone ||
-                  isChallengeDayAccessible(session.dayNumber, effectiveLockStatus) ||
-                  (!effectiveLockStatus.isLocked && session.dayNumber <= (nextSession?.dayNumber || 1));
+                  !session.isRecoveryDay &&
+                  (isDone ||
+                    isChallengeDayAccessible(session.dayNumber, effectiveLockStatus) ||
+                    (!effectiveLockStatus.isLocked && session.dayNumber <= (nextSession?.dayNumber || 1)));
 
-                if (session.isRecoveryDay) {
-                  return (
-                    <RestDayCard
-                      key={session.id}
-                      programId={entry.id}
-                      programName={entry.title}
-                      dayNumber={session.dayNumber}
-                      totalDays={totalDays}
-                      restNotes={session.focus}
-                      nextTrainingDayNumber={
-                        effectiveLockStatus.nextDayIsRestDay
-                          ? effectiveLockStatus.nextTrainingDayNumber
-                          : undefined
-                      }
-                      nextTrainingUnlockAtMs={
-                        effectiveLockStatus.nextDayIsRestDay
-                          ? effectiveLockStatus.nextTrainingUnlockAtMs
-                          : undefined
-                      }
-                      serverNowOffsetMs={serverOffsetMs}
-                    />
-                  );
-                }
-
-                // Server-enforced locked future workout day: NEVER display exercises before unlock time
-                if (!isDayUnlocked) {
+                // Never reveal rest days or future workouts inline in the schedule list
+                if (session.isRecoveryDay || !isDayUnlocked) {
                   return (
                     <div
                       key={session.id}
@@ -1243,13 +1197,10 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
                           <p className="text-[10px] font-black uppercase tracking-wider text-[var(--fg-muted)]">
                             Day {session.dayNumber} · Locked
                           </p>
-                          <h4 className="text-sm font-black text-[var(--fg)] truncate">
-                            {session.focus || "Upcoming Workout"}
-                          </h4>
-                          <p className="text-[11px] text-[var(--fg-muted)]">
+                          <p className="text-xs font-semibold text-[var(--fg-muted)] truncate">
                             {effectiveLockStatus.isLocked && session.dayNumber === effectiveLockStatus.nextDayNumber
-                              ? "Complete your rest countdown to unlock this session."
-                              : "Complete previous training days to unlock."}
+                              ? "Unlocks after your countdown finishes."
+                              : "Complete previous days to unlock."}
                           </p>
                         </div>
                       </div>
@@ -1263,148 +1214,77 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
                 return (
                   <div
                     key={session.id}
-                    className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3 shadow-xs"
+                    className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
                   >
-                    <div className="flex flex-col gap-3">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-black uppercase tracking-wider text-[#E10600]">
-                            Day {session.dayNumber}
-                          </span>
-                          {session.focus && (
-                            <span className="px-2 py-0.5 rounded-md bg-[#E10600]/10 border border-[#E10600]/30 text-[10px] font-black uppercase tracking-wider text-[#E10600]">
-                              {session.focus}
-                            </span>
-                          )}
-                          {isDone && (
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Completed
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="text-sm sm:text-base font-black text-[var(--fg)] break-words leading-snug">
-                          {session.title}
-                        </h4>
-                        <div className="flex flex-wrap gap-1">
-                          {Array.from(
-                            new Set(
-                              session.drills
-                                .map((d) => String(d.muscleGroup || "").trim())
-                                .filter(Boolean)
-                            )
-                          )
-                            .slice(0, 4)
-                            .map((mg) => (
-                              <span
-                                key={mg}
-                                className="px-2 py-0.5 rounded-md bg-[var(--surface-2)] border border-[var(--line)] text-[10px] font-bold text-[var(--fg-muted)] capitalize"
-                              >
-                                {mg}
-                              </span>
-                            ))}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {session.isApproved ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={verifyingDayId === session.id}
-                              onClick={() => void handleOpenSessionSafely(session)}
-                              className="flex-1 sm:flex-none min-h-[48px] px-5 rounded-xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs"
-                            >
-                              <Play className="w-4 h-4 fill-current shrink-0" />
-                              <span>
-                                {verifyingDayId === session.id
-                                  ? "Checking..."
-                                  : isDone
-                                  ? "Replay Workout"
-                                  : "Start Workout"}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                startGuidedWorkout({
-                                  title: session.title,
-                                  category: entry.category || "ai_challenge",
-                                  programId: programKey,
-                                  dayNumber: session.dayNumber,
-                                  exercises: session.drills.map((d) => ({
-                                    id: d.exerciseId,
-                                    name: d.exerciseName,
-                                    sets: d.sets,
-                                    reps: d.reps,
-                                    restSeconds: d.restSeconds,
-                                    gifUrl: d.gifUrl,
-                                    mediaUrl: d.gifUrl,
-                                  })),
-                                })
-                              }
-                              className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Clock className="w-3.5 h-3.5 text-[#E10600]" />
-                              <span>Timer</span>
-                            </button>
-                          </>
-                        ) : (
-                          <span className="min-h-[36px] px-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold inline-flex items-center gap-1.5">
-                            <Lock className="w-3.5 h-3.5" />
-                            <span>Pending Coach Approval</span>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-[#E10600]">
+                          Day {session.dayNumber}
+                        </span>
+                        {isDone && (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Completed
                           </span>
                         )}
                       </div>
+                      <h4 className="text-sm sm:text-base font-black text-[var(--fg)] break-words leading-snug">
+                        Day {session.dayNumber} Workout
+                      </h4>
+                      <p className="text-[11px] text-[var(--fg-muted)]">
+                        Exercises are hidden until you tap Start Workout.
+                      </p>
                     </div>
 
-                    {/* Verified Exercises with Real GIF Demonstrations (shown ONLY for unlocked/completed days) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--line)]">
-                      {session.drills.map((d, dIdx) => (
-                        <div
-                          key={`${session.id}_${d.exerciseId}_${dIdx}`}
-                          className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--line)]"
-                        >
-                          <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-[var(--surface)] border border-[var(--line)]">
-                            {d.gifUrl ? (
-                              <UnifiedExerciseMedia
-                                exerciseName={d.exerciseName}
-                                mediaUrl={d.gifUrl}
-                                fitContainer
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[var(--fg-muted)]">
-                                <Dumbbell className="w-4 h-4" />
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-[var(--fg)] truncate">
-                              {d.exerciseName}
-                            </p>
-                            <p className="text-[11px] text-[var(--fg-muted)] tabular-nums">
-                              {d.sets} sets · {d.reps} · {d.restSeconds}s rest
-                            </p>
-                            {d.note && (
-                              <p className="text-[10px] text-[var(--fg-muted)] truncate mt-0.5">
-                                {d.note}
-                              </p>
-                            )}
-                          </div>
-                          {session.isApproved && !isDone && (
-                            <button
-                              type="button"
-                              onClick={() => void handleOpenSwapModal(session, d)}
-                              title={`Swap ${d.exerciseName}`}
-                              className="min-h-[34px] px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] hover:border-[#E10600]/60 text-[10px] font-bold text-[var(--fg)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                            >
-                              <ArrowLeftRight className="w-3 h-3 text-[#E10600]" />
-                              <span>Swap</span>
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {session.isApproved ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={verifyingDayId === session.id}
+                            onClick={() => void handleOpenSessionSafely(session)}
+                            className="flex-1 sm:flex-none min-h-[46px] px-5 rounded-xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                          >
+                            <Play className="w-4 h-4 fill-current shrink-0" />
+                            <span>
+                              {verifyingDayId === session.id
+                                ? "Checking..."
+                                : isDone
+                                ? "Replay Workout"
+                                : "Start Workout"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startGuidedWorkout({
+                                title: session.title,
+                                category: entry.category || "ai_challenge",
+                                programId: programKey,
+                                dayNumber: session.dayNumber,
+                                exercises: session.drills.map((d) => ({
+                                  id: d.exerciseId,
+                                  name: d.exerciseName,
+                                  sets: d.sets,
+                                  reps: d.reps,
+                                  restSeconds: d.restSeconds,
+                                  gifUrl: d.gifUrl,
+                                  mediaUrl: d.gifUrl,
+                                })),
+                              })
+                            }
+                            className="min-h-[46px] px-3.5 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Clock className="w-3.5 h-3.5 text-[#E10600]" />
+                            <span>Timer</span>
+                          </button>
+                        </>
+                      ) : (
+                        <span className="min-h-[36px] px-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold inline-flex items-center gap-1.5">
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Pending Coach Approval</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

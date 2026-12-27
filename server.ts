@@ -202,7 +202,7 @@ app.use((req, res, next) => {
   res.removeHeader("X-Frame-Options");
   res.removeHeader("Cross-Origin-Opener-Policy");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
+  res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=*, fullscreen=(self)");
   next();
 });
 
@@ -373,7 +373,7 @@ app.get("/assets/:filename", async (req, res, next) => {
 app.use("/assets", express.static(ASSETS_DIR, {
   setHeaders: (res) => {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=*, fullscreen=(self)");
   }
 }));
 
@@ -4438,18 +4438,23 @@ app.get("/api/challenges/:programId/schedule-status", async (req: any, res: any)
       defaultTimeZone: timeZone || "UTC",
     });
 
-    // Return metadata ONLY for days (ZERO exercises for future locked days)
+    // Return metadata ONLY for accessible/completed days; completely hide future locked day titles, focus, rest days, and exercises
     const daySummaries = scheduleMeta.map((meta) => {
       const accessible = isChallengeDayAccessible(meta.dayNumber, status);
       const isCompleted = status.completedDays.includes(meta.dayNumber);
+      const isCurrentLockedRestDay =
+        !accessible &&
+        status.nextDayIsRestDay === true &&
+        meta.dayNumber === status.nextDayNumber;
+      const revealDayInfo = accessible || isCompleted || isCurrentLockedRestDay;
       return {
         dayNumber: meta.dayNumber,
-        title: meta.title,
-        focus: meta.focus,
-        isRecoveryDay: Boolean(meta.isRecoveryDay),
+        title: revealDayInfo ? meta.title : `Day ${meta.dayNumber}`,
+        focus: revealDayInfo ? meta.focus : "",
+        isRecoveryDay: revealDayInfo ? Boolean(meta.isRecoveryDay) : false,
         isCompleted,
         isLocked: !accessible,
-        drillCount: accessible && !meta.isRecoveryDay ? (meta.drillCount || 0) : 0,
+        drillCount: 0,
       };
     });
 
@@ -13083,7 +13088,7 @@ async function startServer() {
     });
     app.use((req, res, next) => {
       res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-      res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
+      res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=*, fullscreen=(self)");
       if (req.path.startsWith("/api/")) {
         return res.status(404).json({ error: "API endpoint not found", path: req.path });
       }
@@ -13115,7 +13120,7 @@ async function startServer() {
       maxAge: 0,
       setHeaders: (res, filePath) => {
         res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-        res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
+        res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=*, fullscreen=(self)");
         const lowerPath = filePath.toLowerCase();
         if (lowerPath.endsWith("manifest.json")) {
           res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
@@ -13165,7 +13170,7 @@ async function startServer() {
 
       // Set explicit Referrer-Policy and Permissions-Policy on SPA document responses
       res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-      res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), fullscreen=(self)");
+      res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=*, fullscreen=(self)");
 
       // Force index.html to NEVER be cached by browser, mobile proxy, carrier, or CDN
       res.setHeader("Cache-Control", "private, no-cache, no-store, must-revalidate, max-age=0, s-maxage=0");

@@ -759,16 +759,14 @@ export function CustomProgramDetailView({
                             Day {session.dayNumber}
                             {dateInfo ? ` · ${dateInfo.fullLabel}` : ""}
                             {dateInfo?.isToday ? " (Today)" : ""}
-                            {` · ${session.focus} · ${session.duration}`}
+                            {` · ${session.duration}`}
                           </div>
                           <h3 className="text-sm sm:text-base font-bold text-[var(--fg)]">
-                            {session.title}
+                            Day {session.dayNumber} Workout
                           </h3>
-                          {session.notes && (
-                            <p className="text-xs text-[var(--fg-muted)] line-clamp-2">
-                              {session.notes}
-                            </p>
-                          )}
+                          <p className="text-xs text-[var(--fg-muted)]">
+                            Tap Start Workout to view today&apos;s exercises one step at a time.
+                          </p>
                           {session.cardio?.enabled === true && (
                             <p className="text-[11px] font-bold text-[var(--primary)]">
                               Cardio assigned: {session.cardio.sport.toUpperCase()} · {session.cardio.targetMinutes} min
@@ -852,33 +850,6 @@ export function CustomProgramDetailView({
                         </div>
                       </div>
 
-                      {Array.isArray(session.exercises) && session.exercises.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--line)]">
-                          {session.exercises.map((ex: any, exIdx: number) => (
-                            <div
-                              key={`${session.id}_ex_${exIdx}`}
-                              className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--line)]"
-                            >
-                              <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-[var(--surface)] border border-[var(--line)]">
-                                <UnifiedExerciseMedia
-                                  exerciseName={String(ex.name || ex.exerciseName || "Exercise")}
-                                  mediaUrl={ex.gifUrl || ex.mediaUrl}
-                                  fitContainer
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-[var(--fg)] truncate">
-                                  {ex.name || ex.exerciseName || "Exercise"}
-                                </p>
-                                <p className="text-[11px] text-[var(--fg-muted)]">
-                                  {ex.sets ? `${ex.sets} sets` : "3 sets"} · {ex.reps || "12 reps"}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   );
                 })}

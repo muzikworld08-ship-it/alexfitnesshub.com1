@@ -123,10 +123,17 @@ export function buildCompletedOnboardingProfilePayload(
       ? existingData.displayName.trim()
       : undefined;
 
-  return stripUndefined({
+  const normalizedGender =
+    draft.gender === "female"
+      ? "Female"
+      : draft.gender === "male"
+        ? "Male"
+        : "";
+
+  const payload = stripUndefined({
     name: existingName || trimmedName || undefined,
     displayName: existingDisplayName || trimmedName || undefined,
-    gender: draft.gender,
+    gender: normalizedGender,
     workoutTrack: track,
     goal: draft.goal,
     fitnessGoals: goalOpt?.fitnessGoalLabel || undefined,
@@ -189,6 +196,12 @@ export function buildCompletedOnboardingProfilePayload(
     onboardingFlowVersion: 2,
     updatedAt: new Date().toISOString(),
   });
+  delete (payload as Record<string, unknown>).role;
+  delete (payload as Record<string, unknown>).isAdmin;
+  delete (payload as Record<string, unknown>).admin;
+  delete (payload as Record<string, unknown>).isPremium;
+  delete (payload as Record<string, unknown>).subscriptionStatus;
+  return payload;
 }
 
 /**

@@ -2079,9 +2079,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ...baseProfile,
             onboardingCompleted: false
           };
+          const canAssignAdminAtCreate = Boolean(isAdmin && firebaseUser.emailVerified);
           const createPayload = cleanFirestoreData({
             ...profile,
-            role: isAdmin ? "admin" : "user"
+            role: canAssignAdminAtCreate ? "admin" : "user",
+            subscriptionStatus: canAssignAdminAtCreate ? "premium" : "free",
+            subscriptionTier: canAssignAdminAtCreate ? "yearly" : "none",
+            isPremium: canAssignAdminAtCreate,
           });
           delete (createPayload as any).onboarded;
           await runTransaction(db, async (tx) => {
@@ -3684,6 +3688,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (authUid) {
       const syncPayload = cleanFirestoreData({ ...updated });
       delete (syncPayload as any).role;
+      delete (syncPayload as any).isAdmin;
+      delete (syncPayload as any).admin;
       delete (syncPayload as any).onboarded;
       if ("onboardingStep" in syncPayload) {
         const step = Number((syncPayload as any).onboardingStep);
