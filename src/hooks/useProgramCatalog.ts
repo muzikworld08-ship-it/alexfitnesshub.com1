@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { collection, getDocs, limit, onSnapshot, query } from "firebase/firestore";
+import { collection, getDocs, limit, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import {
   CORE_PROGRAM_CATALOG_UI,
@@ -8,6 +8,12 @@ import {
   type ProgramEnvironment,
 } from "../constants/programCatalog";
 import { normalizeAiChallengeConfig, normalizeChallengeMode } from "../types/aiChallenge";
+import { useApp, isEmailAdmin } from "../context/AppContext";
+import {
+  getAllowedAudiencesForGender,
+  isAudienceVisibleToUser,
+  normalizeContentAudience,
+} from "../utils/audienceFilter";
 
 function parseEnvironment(raw: unknown): ProgramEnvironment | undefined {
   if (raw === "home" || raw === "gym" || raw === "both") return raw;
@@ -24,6 +30,7 @@ const CATALOG_CACHE_TTL_MS = 3 * 60 * 1000;
 let cachedProgramsDocs: Record<string, any> | null = null;
 let cachedChallengesDocs: Record<string, any> | null = null;
 let catalogCacheFetchedAt = 0;
+let catalogCacheScopeKey = "";
 
 export interface UseProgramCatalogResult {
   programs: ProgramCatalogEntry[];
@@ -39,6 +46,11 @@ export interface UseProgramCatalogResult {
  * Uses bounded 3-min cached getDocs on public/member views and real-time listeners for Admin.
  */
 export function useProgramCatalog(includeUnpublished: boolean = false): UseProgramCatalogResult {
+  const { user } = useApp();
+  const isAdminUser = Boolean(
+    user && (user.role === "admin" || (user.email && isEmailAdmin(user.email)))
+  );
+  const userGender = user?.gender || "";
   const [programsDocs, setProgramsDocs] = useState<Record<string, any>>(() => cachedProgramsDocs || {});
   const [challengesDocs, setChallengesDocs] = useState<Record<string, any>>(() => cachedChallengesDocs || {});
   const [loading, setLoading] = useState<boolean>(Boolean(db) && (includeUnpublished || !cachedProgramsDocs));
@@ -58,10 +70,13 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
       return;
     }
 
+    const scopeKey = `${isAdminUser ? "admin" : "user"}:${userGender || "none"}`;
+
     if (!includeUnpublished) {
       if (
         cachedProgramsDocs &&
         cachedChallengesDocs &&
+        catalogCacheScopeKey === scopeKey &&
         Date.now() - catalogCacheFetchedAt < CATALOG_CACHE_TTL_MS
       ) {
         setProgramsDocs(cachedProgramsDocs);
@@ -71,9 +86,17 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
       }
 
       let cancelled = false;
+      const allowedAudiences = getAllowedAudiencesForGender(userGender);
+      const programsQuery = isAdminUser
+        ? query(collection(db, "programs"), limit(60))
+        : query(collection(db, "programs"), where("audience", "in", allowedAudiences), limit(60));
+      const challengesQuery = isAdminUser
+        ? query(collection(db, "challenges"), limit(60))
+        : query(collection(db, "challenges"), where("audience", "in", allowedAudiences), limit(60));
+
       Promise.all([
-        getDocs(query(collection(db, "programs"), limit(60))),
-        getDocs(query(collection(db, "challenges"), limit(60))).catch(() => null),
+        getDocs(programsQuery),
+        getDocs(challengesQuery).catch(() => null),
       ])
         .then(([progSnap, chalSnap]) => {
           if (cancelled) return;
@@ -90,6 +113,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           cachedProgramsDocs = nextPrograms;
           cachedChallengesDocs = nextChallenges;
           catalogCacheFetchedAt = Date.now();
+          catalogCacheScopeKey = scopeKey;
           setProgramsDocs(nextPrograms);
           setChallengesDocs(nextChallenges);
           setError(null);
@@ -159,7 +183,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
       unsubPrograms();
       unsubChallenges();
     };
-  }, [reloadNonce, includeUnpublished]);
+  }, [reloadNonce, includeUnpublished, isAdminUser, userGender]);
 
   const allProgramsIncludingHidden = useMemo(() => {
     const mergedMap = new Map<string, ProgramCatalogEntry>();
@@ -206,6 +230,13 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             existing.id === "free_foundation_workout"
               ? "both"
               : parseEnvironment(data.environment) || existing.environment,
+          audience: data.audience ? normalizeContentAudience(data.audience) : existing.audience,
+          audienceNeedsReview:
+            typeof data.audienceNeedsReview === "boolean"
+              ? data.audienceNeedsReview
+              : !data.audience
+              ? true
+              : existing.audienceNeedsReview,
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
           aiRulesEnabled: typeof data.aiRulesEnabled === "boolean" ? data.aiRulesEnabled : Boolean(existing.aiRulesEnabled),
@@ -246,6 +277,9 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             docId === "free_foundation_workout"
               ? "both"
               : parseEnvironment(data.environment) || parseEnvironment(data.category),
+          audience: data.audience ? normalizeContentAudience(data.audience) : "Everyone",
+          audienceNeedsReview:
+            typeof data.audienceNeedsReview === "boolean" ? data.audienceNeedsReview : !data.audience,
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
           aiRulesEnabled: Boolean(data.aiRulesEnabled),
@@ -313,6 +347,13 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             targetKey === "free_foundation_workout"
               ? "both"
               : parseEnvironment(data.environment) || existing.environment,
+          audience: data.audience ? normalizeContentAudience(data.audience) : existing.audience,
+          audienceNeedsReview:
+            typeof data.audienceNeedsReview === "boolean"
+              ? data.audienceNeedsReview
+              : !data.audience
+              ? true
+              : existing.audienceNeedsReview,
           isPremium: typeof data.isPremium === "boolean" ? data.isPremium : existing.isPremium,
           published: typeof data.published === "boolean" ? data.published : existing.published,
           aiRulesEnabled: typeof data.aiRulesEnabled === "boolean" ? data.aiRulesEnabled : Boolean(existing.aiRulesEnabled),
@@ -353,6 +394,9 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             docId === "free_foundation_workout"
               ? "both"
               : parseEnvironment(data.environment) || parseEnvironment(data.category),
+          audience: data.audience ? normalizeContentAudience(data.audience) : "Everyone",
+          audienceNeedsReview:
+            typeof data.audienceNeedsReview === "boolean" ? data.audienceNeedsReview : !data.audience,
           isPremium: Boolean(data.isPremium),
           published: typeof data.published === "boolean" ? data.published : true,
           aiRulesEnabled: Boolean(data.aiRulesEnabled),
@@ -388,8 +432,12 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
     () =>
       includeUnpublished
         ? allProgramsIncludingHidden
-        : allProgramsIncludingHidden.filter((p) => p.published !== false),
-    [allProgramsIncludingHidden, includeUnpublished]
+        : allProgramsIncludingHidden.filter(
+            (p) =>
+              p.published !== false &&
+              isAudienceVisibleToUser(p.audience || "Everyone", userGender, isAdminUser)
+          ),
+    [allProgramsIncludingHidden, includeUnpublished, userGender, isAdminUser]
   );
 
   return {

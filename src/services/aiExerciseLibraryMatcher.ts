@@ -1,5 +1,14 @@
 import { isMediaUrlConflictingWithExercise } from "../utils/exerciseMatching";
+import {
+  isAudienceVisibleToUser,
+  normalizeContentAudience,
+  resolveItemAudience,
+  type ContentAudience,
+} from "../utils/audienceFilter";
 import type { AiChallengeConfig, AiChallengeLevel } from "../types/aiChallenge";
+
+export const EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION =
+  "You are a fitness coach. Use ONLY exercises from the provided list. Never add or substitute equipment. Match the user's location, equipment, gender audience, goal, level, duration and injuries. If the list cannot satisfy the request, say so instead of inventing exercises.";
 
 export interface RawLibraryExercise {
   id: string;
@@ -12,7 +21,12 @@ export interface RawLibraryExercise {
   category?: string;
   categories?: string[];
   difficulty?: string;
+  level?: string;
   locationSuitability?: string;
+  location?: string | string[];
+  audience?: string;
+  genderSuitability?: string;
+  womenCategories?: string[];
   gifUrl?: string;
   customMediaUrl?: string;
   imageUrl?: string;
@@ -37,6 +51,7 @@ export interface SafetyTagSnapshot {
   status?: "pending" | "approved" | "rejected";
   aiEnabled?: boolean;
   equipment?: string;
+  audience?: string;
 }
 
 export interface EligibleExerciseRecord {
@@ -44,10 +59,13 @@ export interface EligibleExerciseRecord {
   name: string;
   equipment: string;
   equipmentList: string[];
+  location?: "home" | "gym" | "both";
+  audience?: ContentAudience;
   muscleGroup: string;
   category: string;
   categories: string[];
   difficulty: AiChallengeLevel;
+  level?: AiChallengeLevel;
   gifUrl: string;
   imageUrl: string;
   recommendedSets?: string;
@@ -61,6 +79,9 @@ export interface CompactPromptExercise {
   muscleGroup: string;
   category: string;
   equipment: string;
+  location: "home" | "gym" | "both";
+  audience: ContentAudience;
+  level: AiChallengeLevel;
   difficulty: AiChallengeLevel;
 }
 
@@ -75,6 +96,7 @@ export interface ExerciseFilterRejectionSummary {
   locationMismatch: number;
   equipmentMismatch: number;
   levelMismatch: number;
+  audienceMismatch: number;
 }
 
 export interface FilterEligibleExercisesInput {
@@ -86,7 +108,9 @@ export interface FilterEligibleExercisesInput {
   userLocation: "home" | "gym" | "both";
   userEquipment: string[];
   userLevel: AiChallengeLevel;
+  userGender?: string;
   userInjuries: string[];
+  requireGif?: boolean;
   maxPromptExercises?: number;
 }
 
@@ -134,16 +158,131 @@ const GYM_ONLY_KEYWORDS = [
   "preacher curl machine",
 ];
 
+const DISALLOWED_FOR_NO_EQUIPMENT_KEYWORDS = [
+  "dumbbell",
+  "barbell",
+  "kettlebell",
+  "band",
+  "resistance band",
+  "loop band",
+  "mini band",
+  "machine",
+  "bench",
+  "pull-up bar",
+  "pullup bar",
+  "chin-up bar",
+  "bar",
+  "cable",
+  "smith",
+  "leg press",
+  "lat pulldown",
+  "hack squat",
+  "pec deck",
+  "trx",
+  "suspension",
+  "ring",
+  "medicine ball",
+  "stability ball",
+  "swiss ball",
+  "bosu",
+  "plate",
+  "weight",
+  "rack",
+  "box",
+  "step",
+  "chair",
+  "table",
+  "rope",
+  "jump rope",
+  "sled",
+  "foam roller",
+  "erg",
+  "rower",
+  "treadmill",
+  "bike",
+  "elliptical",
+];
+
 const BODYWEIGHT_TOKENS = new Set([
   "",
   "none",
+  "no equipment",
   "bodyweight",
   "body weight",
-  "no equipment",
+  "bodyweight only",
   "mat",
   "yoga mat",
   "floor",
+  "floor mat",
 ]);
+
+/**
+ * Checks whether an exercise name or equipment list actually requires equipment.
+ * Strict: used to guarantee "No equipment" plans never leak dumbbells, bands, machines, bench, or pull-up bar.
+ */
+export function isStrictlyBodyweightOnly(
+  equipmentList: string[],
+  exerciseName: string = ""
+): boolean {
+  const normalizedEq = (equipmentList.length > 0 ? equipmentList : ["bodyweight"]).map((e) =>
+    String(e || "").trim().toLowerCase()
+  );
+  for (const eq of normalizedEq) {
+    if (BODYWEIGHT_TOKENS.has(eq)) continue;
+    return false;
+  }
+  const lowerName = exerciseName.toLowerCase();
+  const NAME_EQUIPMENT_TERMS = [
+    "dumbbell",
+    "barbell",
+    "kettlebell",
+    "cable",
+    "smith machine",
+    "leg press",
+    "lat pulldown",
+    "pec deck",
+    "resistance band",
+    "banded",
+    "pull-up",
+    "pullup",
+    "chin-up",
+    "chinup",
+    "hanging",
+    "bench press",
+    "incline bench",
+    "decline bench",
+    "ez bar",
+    "trap bar",
+    "trx",
+    "suspension",
+    "medicine ball",
+    "swiss ball",
+    "stability ball",
+    "jump rope",
+    "treadmill",
+    "stationary bike",
+    "elliptical",
+    "rowing machine",
+    "preacher curl",
+    "machine",
+    "table inverted row",
+    "seated row",
+  ];
+  if (NAME_EQUIPMENT_TERMS.some((term) => lowerName.includes(term))) {
+    // Allow explicit floor/bodyweight push-up variants or bodyweight exercises mentioning nothing external
+    if (!lowerName.includes("bodyweight") && !lowerName.includes("wall ")) {
+      return false;
+    }
+    if (
+      ["dumbbell", "barbell", "kettlebell", "cable", "machine", "band", "bench", "pull-up", "pullup"].some((hard) =>
+        lowerName.includes(hard)
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /**
  * Validates that a media URL is a genuine stored asset or HTTPS/HTTP URL (never placeholder or invented).
@@ -217,27 +356,46 @@ function normalizeDifficulty(raw?: string): AiChallengeLevel {
   return "beginner";
 }
 
-function isEquipmentCompatible(
+export function isEquipmentCompatible(
   exEquipment: string[],
   userEquipment: string[],
-  location: "home" | "gym" | "both"
+  location: "home" | "gym" | "both",
+  exerciseName: string = ""
 ): boolean {
   const normalizedEx = exEquipment.length > 0 ? exEquipment : ["bodyweight"];
-  const isPureBodyweight = normalizedEx.every((eq) => BODYWEIGHT_TOKENS.has(eq));
-  if (isPureBodyweight) return true;
+  const normalizedUser = userEquipment
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e && e !== "none" && e !== "no equipment" && e !== "bodyweight" && e !== "bodyweight only");
 
-  if (location === "gym") return true;
-
-  const normalizedUser = userEquipment.map((e) => e.trim().toLowerCase()).filter(Boolean);
-  if (normalizedUser.length === 0) {
-    // Home user with no equipment: allow only bodyweight/floor movements
-    return false;
+  const userSelectedNoEquipment = normalizedUser.length === 0;
+  if (userSelectedNoEquipment && location !== "gym") {
+    return isStrictlyBodyweightOnly(normalizedEx, exerciseName);
+  }
+  if (
+    userEquipment.some((e) => {
+      const low = e.trim().toLowerCase();
+      return low === "none" || low === "no equipment" || low === "bodyweight only";
+    }) &&
+    userSelectedNoEquipment
+  ) {
+    return isStrictlyBodyweightOnly(normalizedEx, exerciseName);
   }
 
-  // Reject gym-only machines unless the user explicitly listed that machine
+  const isPureBodyweight = isStrictlyBodyweightOnly(normalizedEx, exerciseName);
+  if (isPureBodyweight) return true;
+
+  if (location === "gym" && userSelectedNoEquipment) return true;
+
+  // Reject any gym-only machine or disallowed equipment unless the user explicitly selected it
   for (const eq of normalizedEx) {
+    if (BODYWEIGHT_TOKENS.has(eq)) continue;
     const isGymOnly = GYM_ONLY_KEYWORDS.some((kw) => eq.includes(kw));
     if (isGymOnly) {
+      const userHasIt = normalizedUser.some((ue) => eq.includes(ue) || ue.includes(eq));
+      if (!userHasIt) return false;
+    }
+    const isDisallowed = DISALLOWED_FOR_NO_EQUIPMENT_KEYWORDS.some((kw) => eq.includes(kw));
+    if (isDisallowed) {
       const userHasIt = normalizedUser.some((ue) => eq.includes(ue) || ue.includes(eq));
       if (!userHasIt) return false;
     }
@@ -285,7 +443,9 @@ export function filterEligibleExercisesForChallenge(
     locationMismatch: 0,
     equipmentMismatch: 0,
     levelMismatch: 0,
+    audienceMismatch: 0,
   };
+  const requireGif = input.requireGif !== false;
 
   const deletedSet = new Set((input.deletedIds || []).map((id) => String(id || "").trim().toLowerCase()));
   const allowlistOnly = input.challengeConfig?.exerciseSelectionMode === "allowlist_only";
@@ -375,20 +535,40 @@ export function filterEligibleExercisesForChallenge(
       rejectedSummary.conflictingMedia += 1;
       continue;
     }
-    if (!media.gifUrl) {
+    if (requireGif && !media.gifUrl) {
       rejectedSummary.missingGif += 1;
+      continue;
+    }
+
+    // 4b. Gender audience compatibility (Female sees Female+Everyone; Male sees Male+Everyone)
+    const exAudience: ContentAudience = approvedTag?.audience
+      ? normalizeContentAudience(approvedTag.audience)
+      : resolveItemAudience(raw);
+    if (input.userGender && !isAudienceVisibleToUser(exAudience, input.userGender, false)) {
+      rejectedSummary.audienceMismatch += 1;
       continue;
     }
 
     // 5. Location compatibility
     const tagLocs = (approvedTag?.locations || []).map((l) => String(l || "").toLowerCase()).filter(Boolean);
-    const exLoc = String(raw.locationSuitability || "").trim().toLowerCase();
+    const rawLocVal = Array.isArray(raw.location)
+      ? raw.location.join(",")
+      : String(raw.locationSuitability || raw.location || "");
+    const exLocRaw = rawLocVal.trim().toLowerCase();
+    const resolvedLocation: "home" | "gym" | "both" =
+      tagLocs.includes("both") || (tagLocs.includes("home") && tagLocs.includes("gym")) || exLocRaw.includes("both")
+        ? "both"
+        : tagLocs.includes("gym") || exLocRaw === "gym"
+        ? "gym"
+        : tagLocs.includes("home") || exLocRaw === "home"
+        ? "home"
+        : "both";
     if (effectiveLocation !== "both") {
       if (tagLocs.length > 0 && !tagLocs.includes("both") && !tagLocs.includes(effectiveLocation)) {
         rejectedSummary.locationMismatch += 1;
         continue;
       }
-      if (tagLocs.length === 0 && (exLoc === "home" || exLoc === "gym") && exLoc !== effectiveLocation) {
+      if (tagLocs.length === 0 && (resolvedLocation === "home" || resolvedLocation === "gym") && resolvedLocation !== effectiveLocation) {
         rejectedSummary.locationMismatch += 1;
         continue;
       }
@@ -396,7 +576,7 @@ export function filterEligibleExercisesForChallenge(
 
     // 6. Level compatibility (conservative: beginners skip advanced-only exercises)
     const tagLevels = (approvedTag?.levels || []).map((l) => String(l || "").toLowerCase()).filter(Boolean);
-    const exDifficulty = normalizeDifficulty(raw.difficulty);
+    const exDifficulty = normalizeDifficulty(raw.difficulty || raw.level);
     if (tagLevels.length > 0 && !tagLevels.includes(input.userLevel)) {
       rejectedSummary.levelMismatch += 1;
       continue;
@@ -406,9 +586,9 @@ export function filterEligibleExercisesForChallenge(
       continue;
     }
 
-    // 7. Equipment compatibility
+    // 7. Strict Equipment compatibility (no-equipment = bodyweight only)
     const equipmentList = normalizeEquipmentList(approvedTag?.equipment || raw.equipment);
-    if (!isEquipmentCompatible(equipmentList, effectiveEquipment, effectiveLocation)) {
+    if (!isEquipmentCompatible(equipmentList, effectiveEquipment, effectiveLocation, name)) {
       rejectedSummary.equipmentMismatch += 1;
       continue;
     }
@@ -427,10 +607,13 @@ export function filterEligibleExercisesForChallenge(
       name: name.slice(0, 120),
       equipment: equipmentList.join(", ").slice(0, 80),
       equipmentList,
+      location: resolvedLocation,
+      audience: exAudience,
       muscleGroup: muscleGroup.slice(0, 80),
       category: String(raw.category || categories[0] || "General").slice(0, 60),
       categories,
       difficulty: exDifficulty,
+      level: exDifficulty,
       gifUrl: media.gifUrl,
       imageUrl: media.imageUrl,
       ...(raw.recommendedSets ? { recommendedSets: String(raw.recommendedSets).slice(0, 24) } : {}),
@@ -462,10 +645,107 @@ export function filterEligibleExercisesForChallenge(
     muscleGroup: ex.muscleGroup,
     category: ex.category,
     equipment: ex.equipment,
+    location: ex.location,
+    audience: ex.audience,
+    level: ex.level,
     difficulty: ex.difficulty,
   }));
 
   return { eligible, eligibleMap, promptCatalog, rejectedSummary };
+}
+
+export interface PlanValidationResult {
+  valid: boolean;
+  cannotSatisfy?: boolean;
+  reason?: string;
+  errors: string[];
+  invalidIds: string[];
+  equipmentViolations: string[];
+}
+
+/**
+ * Post-generation validator: rejects ANY AI-generated plan containing unknown exercise IDs,
+ * exercises outside the filtered allowlist, or equipment violations (e.g., non-bodyweight drills
+ * when user chose no equipment).
+ */
+export function validateGeneratedPlanStrictly(params: {
+  parsed: any;
+  eligibleMap: Map<string, EligibleExerciseRecord>;
+  userEquipment: string[];
+  userLocation: "home" | "gym" | "both";
+  minTrainingDays?: number;
+}): PlanValidationResult {
+  const errors: string[] = [];
+  const invalidIds: string[] = [];
+  const equipmentViolations: string[] = [];
+
+  if (!params.parsed || typeof params.parsed !== "object") {
+    return { valid: false, errors: ["Response was not a valid JSON object."], invalidIds, equipmentViolations };
+  }
+
+  if (params.parsed.cannotSatisfy === true) {
+    return {
+      valid: false,
+      cannotSatisfy: true,
+      reason: String(params.parsed.reason || "The available exercise list cannot satisfy this request."),
+      errors: [String(params.parsed.reason || "Exercise list cannot satisfy request.")],
+      invalidIds,
+      equipmentViolations,
+    };
+  }
+
+  const rawDays = Array.isArray(params.parsed.days) ? params.parsed.days : [];
+  if (rawDays.length === 0) {
+    return { valid: false, errors: ["Plan returned zero days."], invalidIds, equipmentViolations };
+  }
+
+  let trainingDays = 0;
+  for (let dIdx = 0; dIdx < rawDays.length; dIdx++) {
+    const day = rawDays[dIdx];
+    const isRecovery = day?.isRecoveryDay === true;
+    const drills = Array.isArray(day?.drills) ? day.drills : [];
+    if (isRecovery) continue;
+    if (drills.length === 0) {
+      errors.push(`Day ${dIdx + 1} is marked as a training day but has zero exercises.`);
+      continue;
+    }
+    trainingDays += 1;
+    const seenInDay = new Set<string>();
+    for (const dr of drills) {
+      const eid = String(dr?.exerciseId || "").trim();
+      if (!eid) {
+        invalidIds.push(`day${dIdx + 1}:(empty)`);
+        errors.push(`Day ${dIdx + 1} contains a drill with a missing exerciseId.`);
+        continue;
+      }
+      if (seenInDay.has(eid)) {
+        errors.push(`Day ${dIdx + 1} duplicates exerciseId "${eid}".`);
+        continue;
+      }
+      seenInDay.add(eid);
+      const match = params.eligibleMap.get(eid);
+      if (!match) {
+        invalidIds.push(eid);
+        errors.push(`Exercise ID "${eid}" is not in the provided verified exercise list.`);
+        continue;
+      }
+      if (!isEquipmentCompatible(match.equipmentList, params.userEquipment, params.userLocation, match.name)) {
+        equipmentViolations.push(`${match.name} (${match.equipment})`);
+        errors.push(`Exercise "${match.name}" requires disallowed equipment (${match.equipment}).`);
+      }
+    }
+  }
+
+  if (trainingDays < (params.minTrainingDays ?? 1)) {
+    errors.push(`Expected at least ${params.minTrainingDays ?? 1} valid training day(s), got ${trainingDays}.`);
+  }
+
+  return {
+    valid: errors.length === 0 && invalidIds.length === 0 && equipmentViolations.length === 0,
+    errors,
+    invalidIds,
+    equipmentViolations,
+  };
 }
 
 /**

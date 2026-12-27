@@ -576,8 +576,7 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       const ai = getAi();
       if (!ai) {
         return res.status(503).json({
-          error: "Meal AI analyzer is not configured on the server. Enter macros manually.",
-          fallback: true
+          error: "Meal AI analyzer is not configured on the server. Please configure GEMINI_API_KEY and try again."
         });
       }
 
@@ -646,8 +645,7 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       const msg = err instanceof Error ? err.message : String(err || "Meal analysis failed");
       console.warn("[Nutrition Analyze Notice]:", msg);
       return res.status(502).json({
-        error: "Could not analyze meal right now. Enter calories & macros manually.",
-        fallback: true
+        error: "Could not analyze meal right now. Please tap Retry."
       });
     }
   });
@@ -701,15 +699,19 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
       }
 
       const ai = getAi();
-      let planResult: CountryMealPlanResult | null = null;
+      if (!ai) {
+        return res.status(503).json({
+          error: "AI meal planner is not configured on the server. Please try again later."
+        });
+      }
 
-      if (ai) {
-        const generateWithGemini = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
-          const interaction = await ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            system_instruction:
-              "You are a sports nutritionist creating affordable, realistic whole-food meal plans using real foods commonly sold in markets and stores in the user's country. STRICTLY avoid every allergen and disliked food listed. Never fabricate unsafe prescriptions.",
-            input: `Create a ${mealsPerDay}-meal daily plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}).
+      let planResult: CountryMealPlanResult | null = null;
+      const generateWithGemini = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
+        const interaction = await ai.interactions.create({
+          model: "gemini-4-hydrogen",
+          system_instruction:
+            "You are a sports nutritionist creating affordable, realistic whole-food meal plans using real foods commonly sold in markets and stores in the user's country. STRICTLY avoid every allergen and disliked food listed. Never fabricate unsafe prescriptions.",
+          input: `Create a ${mealsPerDay}-meal daily plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}).
 Targets: ${targetCalories > 0 ? `${targetCalories} kcal/day, Protein ${targets?.proteinTargetG || ""}g, Carbs ${targets?.carbsTargetG || ""}g, Fat ${targets?.fatTargetG || ""}g` : "Balanced daily maintenance macros"}.
 Diet style: ${dietaryRestrictions}. Max cooking time: ${cookingTime} mins.
 Staple foods they eat: ${availableFoods.join(", ") || "local whole grains, beans, chicken, fish, eggs, vegetables, fruits"}.
@@ -717,86 +719,85 @@ Cravings to help control naturally: ${cravings.join(", ") || "none specified"}.
 STRICT ALLERGIES TO EXCLUDE COMPLETELY: ${allergies || "None"}.
 FOODS THEY DISLIKE TO EXCLUDE COMPLETELY: ${dislikes || "None"}.
 ${extraExclusionWarning}`,
-            store: false,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  meals: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        slot: { type: "string" },
-                        dishName: { type: "string" },
-                        localNote: { type: "string" },
-                        ingredients: { type: "array", items: { type: "string" } },
-                        estimatedCost: { type: "string" },
-                        prepMinutes: { type: "number" },
-                        calories: { type: "number" },
-                        proteinG: { type: "number" },
-                        carbsG: { type: "number" },
-                        fatG: { type: "number" }
-                      },
-                      required: ["slot", "dishName", "ingredients", "calories", "proteinG", "carbsG", "fatG"]
-                    }
+          store: false,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                meals: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      slot: { type: "string" },
+                      dishName: { type: "string" },
+                      localNote: { type: "string" },
+                      ingredients: { type: "array", items: { type: "string" } },
+                      estimatedCost: { type: "string" },
+                      prepMinutes: { type: "number" },
+                      calories: { type: "number" },
+                      proteinG: { type: "number" },
+                      carbsG: { type: "number" },
+                      fatG: { type: "number" }
+                    },
+                    required: ["slot", "dishName", "ingredients", "calories", "proteinG", "carbsG", "fatG"]
                   }
-                },
-                required: ["meals"]
-              }
+                }
+              },
+              required: ["meals"]
             }
-          });
-          const parsed = JSON.parse(interaction.output_text?.trim() || "{}");
-          return sanitizePlannedMeals(parsed?.meals || []);
-        };
-
-        try {
-          let candidateMeals = await generateWithGemini();
-          let safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
-
-          // If any generated meal contains an allergen or dislike, regenerate ONCE explicitly forbidding them
-          if (safety.flaggedMeals.length > 0) {
-            candidateMeals = await generateWithGemini(
-              `CRITICAL RE-CHECK: Your previous draft violated exclusions (${safety.flaggedReasons.join("; ")}). Do NOT use ANY of those ingredients or derivatives.`
-            );
-            safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
           }
-
-          // Deterministic final drop guard
-          const finalSafeMeals = safety.safeMeals;
-          if (finalSafeMeals.length > 0) {
-            planResult = {
-              dateKey,
-              country,
-              currency,
-              budget,
-              calorieSource: "Estimated",
-              safetyNote:
-                safety.flaggedMeals.length > 0
-                  ? `Filtered out ${safety.flaggedMeals.length} item(s) matching your exclusions. Educational guidance, not medical advice.`
-                  : "Personalized using local foods in your country & budget. Educational guidance, not medical advice.",
-              generatedAt: new Date().toISOString(),
-              meals: finalSafeMeals
-            };
-          }
-        } catch (aiErr: any) {
-          console.warn("[Meal Plan AI Fallback Notice]:", aiErr?.message || aiErr);
+        });
+        const rawOut = interaction.output_text?.trim();
+        if (!rawOut) {
+          throw new Error("AI returned an empty meal plan response.");
         }
+        const parsed = JSON.parse(rawOut);
+        return sanitizePlannedMeals(parsed?.meals || []);
+      };
+
+      try {
+        let candidateMeals = await generateWithGemini();
+        let safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
+
+        // If any generated meal contains an allergen or dislike, regenerate ONCE explicitly forbidding them
+        if (safety.flaggedMeals.length > 0) {
+          candidateMeals = await generateWithGemini(
+            `CRITICAL RE-CHECK: Your previous draft violated exclusions (${safety.flaggedReasons.join("; ")}). Do NOT use ANY of those ingredients or derivatives.`
+          );
+          safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
+        }
+
+        // Deterministic final drop guard
+        const finalSafeMeals = safety.safeMeals;
+        if (finalSafeMeals.length > 0) {
+          planResult = {
+            dateKey,
+            country,
+            currency,
+            budget,
+            calorieSource: "Estimated",
+            safetyNote:
+              safety.flaggedMeals.length > 0
+                ? `Filtered out ${safety.flaggedMeals.length} item(s) matching your exclusions. Educational guidance, not medical advice.`
+                : "Personalized using local foods in your country & budget. Educational guidance, not medical advice.",
+            generatedAt: new Date().toISOString(),
+            meals: finalSafeMeals
+          };
+        }
+      } catch (aiErr: any) {
+        console.warn("[Meal Plan AI Error]:", aiErr?.message || aiErr);
+        return res.status(502).json({
+          error: "Could not generate your meal plan from AI right now. Please tap Retry."
+        });
       }
 
       if (!planResult) {
-        planResult = buildFallbackCountryMealPlan({
-          country,
-          currency,
-          budget,
-          mealsPerDay,
-          allergies,
-          dislikes,
-          targetCalories
+        return res.status(422).json({
+          error: "AI could not generate safe meals matching your allergies and dislikes. Please adjust your preferences and retry."
         });
-        planResult.dateKey = dateKey;
       }
 
       if (deps.setServerFirestoreDoc) {
@@ -808,7 +809,7 @@ ${extraExclusionWarning}`,
               userId: verified.uid,
               ...planResult
             },
-            false,
+            true,
             verified.token
           )
           .catch(() => {});
@@ -1017,8 +1018,7 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
           store: false,
           stream: true,
           generation_config: {
-            max_output_tokens: 950,
-            temperature: 0.65
+            max_output_tokens: 950
           }
         });
 
@@ -1036,20 +1036,19 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
             !fullText.trim() &&
             Array.isArray(event.interaction?.steps)
           ) {
-            // Safeguard if server emitted completed without prior text deltas
-            const fallbackOutput = (event.interaction as any)?.output_text;
-            if (typeof fallbackOutput === "string" && fallbackOutput.trim()) {
-              fullText = fallbackOutput;
-              res.write(`data: ${JSON.stringify({ delta: fallbackOutput })}\n\n`);
+            const completedOutput = (event.interaction as any)?.output_text;
+            if (typeof completedOutput === "string" && completedOutput.trim()) {
+              fullText = completedOutput;
+              res.write(`data: ${JSON.stringify({ delta: completedOutput })}\n\n`);
             }
           }
         }
 
         if (!clientClosed) {
           if (!fullText.trim()) {
-            const fallback = "Share your meal or training question and I'll tailor it to your goals.";
-            fullText = fallback;
-            res.write(`data: ${JSON.stringify({ delta: fallback })}\n\n`);
+            res.write(`data: ${JSON.stringify({ error: "Coach Aura returned an empty response. Please tap Retry." })}\n\n`);
+            res.end();
+            return;
           }
           res.write(
             `data: ${JSON.stringify({
@@ -1073,14 +1072,16 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
         input: promptInput,
         store: false,
         generation_config: {
-          max_output_tokens: 950,
-          temperature: 0.65
+          max_output_tokens: 950
         }
       });
 
-      const replyText =
-        interaction?.output_text?.trim() ||
-        "Let's adjust that together. Share your meal or training question and we will tailor it to your goals. (Educational guidance, not medical advice.)";
+      const replyText = interaction?.output_text?.trim() || "";
+      if (!replyText) {
+        return res.status(502).json({
+          error: "Coach Aura returned an empty response. Please tap Retry."
+        });
+      }
 
       persistUsageFireAndForget();
 

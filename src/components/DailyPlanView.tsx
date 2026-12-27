@@ -4,7 +4,7 @@ import { auth } from "../lib/firebase";
 import { 
   Sparkles, Check, CheckCircle2, Dumbbell, Droplet, 
   Clock, Coffee, Utensils, Moon, Activity, Award, Scale, RefreshCw, 
-  Trash2, Bell, ArrowUpRight, ShieldAlert, Footprints, Play
+  Trash2, Bell, ArrowUpRight, ShieldAlert, Footprints, Play, AlertCircle
 } from "lucide-react";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import ProgramTodayStage from "./ProgramTodayStage";
@@ -82,6 +82,7 @@ export default function DailyPlanView() {
   const [loading, setLoading] = useState(false);
   const [plan, setPlan] = useState<DailyPlanSchema | null>(null);
   const [method, setMethod] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [scaleDaysState, setScaleDaysState] = useState<"Normal" | "Easier Alternative" | "Intensify Training">("Normal");
   
   // Tracking inputs
@@ -325,19 +326,22 @@ export default function DailyPlanView() {
     };
 
     const abortCtrl = new AbortController();
-    const fetchTimer = setTimeout(() => abortCtrl.abort(), 1600);
+    const fetchTimer = setTimeout(() => abortCtrl.abort(), 20000);
     try {
-      const token = auth?.currentUser 
-        ? await auth.currentUser.getIdToken() 
-        : (localStorage.getItem("fit_active_uid") || "");
+      const token = auth?.currentUser
+        ? await auth.currentUser.getIdToken()
+        : "";
+      if (!token) {
+        throw new Error("Please sign in to generate your personalized AI daily plan.");
+      }
       const response = await fetch("/api/gemini/generate-plan", {
         method: "POST",
         signal: abortCtrl.signal,
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           profile: user,
           scaleDaysState: mode
         })
@@ -348,29 +352,31 @@ export default function DailyPlanView() {
       if (responseText && responseText.trim().length > 0) {
         try {
           data = JSON.parse(responseText);
-        } catch (jsonErr) {
-          console.warn("[DailyPlan] Non-JSON API response received:", responseText.slice(0, 100));
+        } catch {
+          throw new Error("Server returned an unexpected response while generating your daily plan.");
         }
       }
 
-      const clientPlan = buildClientFallbackPlan();
-      if (data && data.success && data.plan) {
-        // Ground workout exercises strictly in authoritative admin drills
-        const mergedPlan = {
-          ...data.plan,
-          workoutExercises: clientPlan.workoutExercises.length > 0 ? clientPlan.workoutExercises : data.plan.workoutExercises
-        };
-        setPlan(mergedPlan);
-        setMethod(data.method || "Dynamic AI Engine");
-      } else {
-        setPlan(clientPlan);
-        setMethod("Personalized Biometric Baseline");
+      if (!response.ok || !data?.success || !data?.plan) {
+        throw new Error(data?.error || `Could not generate daily plan (HTTP ${response.status}).`);
       }
-    } catch (err) {
-      console.warn("[DailyPlan] Using client-calculated biometric plan fallback:", err);
+
       const clientPlan = buildClientFallbackPlan();
-      setPlan(clientPlan);
-      setMethod("Personalized Biometric Baseline");
+      // Ground workout exercises strictly in authoritative admin drills when present
+      const mergedPlan = {
+        ...data.plan,
+        workoutExercises: clientPlan.workoutExercises.length > 0 ? clientPlan.workoutExercises : data.plan.workoutExercises
+      };
+      setPlan(mergedPlan);
+      setMethod(data.method || "gemini-helium");
+    } catch (err: any) {
+      const msg =
+        err?.name === "AbortError"
+          ? "AI daily plan request timed out. Please tap Retry."
+          : err?.message || "Could not reach the AI daily plan service. Please tap Retry.";
+      setError(msg);
+      setPlan(null);
+      setMethod("");
     } finally {
       clearTimeout(fetchTimer);
       setLoading(false);
@@ -664,6 +670,28 @@ export default function DailyPlanView() {
                 <span className="text-xs font-bold text-[#666666] dark:text-neutral-400 animate-pulse uppercase tracking-wider font-mono">
                   Formulating personalized circadian plan...
                 </span>
+              </div>
+            ) : error ? (
+              <div className="min-h-[260px] flex flex-col justify-center items-center text-center px-6 py-10 gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center">
+                  <AlertCircle className="w-6 h-6 text-[#E53935]" />
+                </div>
+                <div className="space-y-1.5 max-w-md">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-[#171717] dark:text-white">
+                    AI Daily Plan Unavailable
+                  </h2>
+                  <p className="text-xs text-[#555555] dark:text-neutral-400 leading-relaxed">
+                    {error}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fetchDailyPlan()}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Retry AI Plan
+                </button>
               </div>
             ) : (
               <>

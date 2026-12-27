@@ -79,8 +79,11 @@ import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
 import {
+  EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
   filterEligibleExercisesForChallenge,
+  isEquipmentCompatible,
   rankExerciseSubstitutes,
+  validateGeneratedPlanStrictly,
   type RawLibraryExercise,
   type SafetyTagSnapshot
 } from "./src/services/aiExerciseLibraryMatcher";
@@ -775,7 +778,7 @@ function getGeminiClient() {
   if (!aiClient) {
     const key = (process.env.GEMINI_API_KEY || "").trim();
     if (!key || key === "MY_GEMINI_API_KEY" || key.length < 10) {
-      console.warn("WARNING: GEMINI_API_KEY is not defined or is placeholder. AI coach will operate in descriptive rule-based fallback mode.");
+      console.warn("WARNING: GEMINI_API_KEY is not defined or is placeholder. AI endpoints will return 503 errors until configured.");
       return null;
     }
     aiClient = new GoogleGenAI({
@@ -2514,12 +2517,17 @@ Never fabricate stats or progress not present in the context. Keep guidance prac
       input: prompt,
       store: false,
       generation_config: {
-        temperature: 0.65,
         max_output_tokens: 700
       }
     });
 
-    const aiResponseText = interaction.output_text?.trim() || "I was unable to formulate a response. Please try reframing your query.";
+    const aiResponseText = interaction.output_text?.trim() || "";
+    if (!aiResponseText) {
+      return res.status(502).json({
+        success: false,
+        error: "AI Coach returned an empty response. Please tap Retry."
+      });
+    }
     return res.json({ success: true, text: aiResponseText });
 
   } catch (error: any) {
@@ -2543,14 +2551,9 @@ app.post("/api/gemini/generate-image", requirePremium, async (req, res) => {
     const ai = getGeminiClient();
 
     if (!ai) {
-      console.warn("WARNING: GEMINI_API_KEY is not defined. Using high-quality placeholder images.");
-      const width = aspectRatio === "16:9" ? 1024 : aspectRatio === "9:16" ? 576 : aspectRatio === "4:3" ? 800 : aspectRatio === "3:4" ? 600 : 512;
-      const height = aspectRatio === "16:9" ? 576 : aspectRatio === "9:16" ? 1024 : aspectRatio === "4:3" ? 600 : aspectRatio === "3:4" ? 800 : 512;
-      return res.json({
-        success: true,
-        imageUrl: `https://picsum.photos/seed/${encodeURIComponent(prompt.substring(0, 10))}/${width}/${height}`,
-        isPlaceholder: true,
-        message: "Operated in placeholder fallback mode. Specify a valid GEMINI_API_KEY to generate real images."
+      return res.status(503).json({
+        success: false,
+        error: "AI image generation is not configured on the server. Configure GEMINI_API_KEY to enable real image generation."
       });
     }
 
@@ -2565,36 +2568,33 @@ app.post("/api/gemini/generate-image", requirePremium, async (req, res) => {
       geminiAspectRatio = "16:9";
     }
 
-    console.log(`[Image Generation] Generating image using gemini-3.1-flash-image with prompt: "${prompt}", requested aspect ratio: ${aspectRatio}, mapped to: ${geminiAspectRatio}`);
-
-    const response = await ai.models.generateContent({
+    const interaction = await ai.interactions.create({
       model: "gemini-3.1-flash-image",
-      contents: {
-        parts: [
-          {
-            text: prompt,
-          },
-        ],
-      },
-      config: {
-        imageConfig: {
-          aspectRatio: geminiAspectRatio,
-          imageSize: "1K"
+      input: prompt,
+      store: false,
+      response_modalities: ["IMAGE"],
+      generation_config: {
+        image_config: {
+          aspect_ratio: geminiAspectRatio
         }
-      },
-    });
+      }
+    } as any);
 
     let base64Data: string | null = null;
     let fallbackText: string | null = null;
 
-    if (response.candidates && response.candidates[0]?.content?.parts) {
-      for (const part of response.candidates[0].content.parts) {
-        if (part.inlineData && part.inlineData.data) {
-          base64Data = part.inlineData.data;
-          break;
-        } else if (part.text) {
-          fallbackText = part.text;
-        }
+    const outputs = (interaction as any)?.outputs || (interaction as any)?.steps || [];
+    for (const part of outputs) {
+      if (part?.type === "image" && part?.data) {
+        base64Data = part.data;
+        break;
+      }
+      if (part?.inlineData?.data) {
+        base64Data = part.inlineData.data;
+        break;
+      }
+      if (typeof part?.text === "string" && part.text.trim()) {
+        fallbackText = part.text.trim();
       }
     }
 
@@ -2605,20 +2605,13 @@ app.post("/api/gemini/generate-image", requirePremium, async (req, res) => {
         imageUrl,
         isPlaceholder: false
       });
-    } else {
-      console.warn("No inline image data returned by Gemini. Text response:", fallbackText);
-      throw new Error(fallbackText || "Gemini model did not return image data.");
     }
-
+    throw new Error(fallbackText || "AI image model did not return image data.");
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { prompt, aspectRatio });
-    const width = aspectRatio === "16:9" ? 1024 : aspectRatio === "9:16" ? 576 : aspectRatio === "4:3" ? 800 : aspectRatio === "3:4" ? 600 : 512;
-    const height = aspectRatio === "16:9" ? 576 : aspectRatio === "9:16" ? 1024 : aspectRatio === "4:3" ? 600 : aspectRatio === "3:4" ? 800 : 512;
-    return res.json({
-      success: true,
-      imageUrl: `https://picsum.photos/seed/${encodeURIComponent(prompt.substring(0, 10))}/${width}/${height}`,
-      isPlaceholder: true,
-      error: error.message || "Unknown image generation failure"
+    return res.status(502).json({
+      success: false,
+      error: error?.message || "Image generation failed. Please tap Retry."
     });
   }
 });
@@ -2631,28 +2624,9 @@ app.post("/api/gemini/quick-tip", requirePremium, async (req, res) => {
     const ai = getGeminiClient();
 
     if (!ai) {
-      // Dynamic fallback based on the actual logs listed or goal
-      let fallbackText = "";
-      if (logs.length === 0) {
-        fallbackText = `### 💡 Kickstart Your Routine!
-Looks like you haven't logged any workouts recently. Here is an expert suggestion:
-
-1. **The 3-Second Rule:** Focus on a slow, controlled 3-second negative phase (eccentric phase) on any compound movement you do first. This triggers high muscle fiber recruitment.
-2. **Active Hydration:** Drink 250ml of water 15 minutes before your lift to sustain cellular ATP levels.
-3. **Core Stabilizer:** Spend 4 minutes doing plank holds at the end of your session to protect the lumbar spine.`;
-      } else {
-        const latestEx = logs[0].exerciseName || "compound lifts";
-        fallbackText = `### 💡 Form & Recovery checklist for ${latestEx}
-You recently completed a workout featuring **${latestEx}**! Here is your dynamic recovery guidance:
-
-1. **Cervical Alignment:** Keep your head in a neutral position (don't lookup) during execution to prevent spinal misalignment.
-2. **Post-Session Stretching:** Dedicate 5-7 minutes to stretching the targeted muscle group.
-3. **Targeted Hydration:** Drink at least 500ml water mixed with a pinch of pink salt or electrolytes to accelerate muscle glycogen replenishment.`;
-      }
-
-      return res.json({
-        success: true,
-        text: fallbackText
+      return res.status(503).json({
+        success: false,
+        error: "AI Quick Tip service is not configured on the server. Please configure GEMINI_API_KEY."
       });
     }
 
@@ -2660,10 +2634,10 @@ You recently completed a workout featuring **${latestEx}**! Here is your dynamic
     if (logs.length === 0) {
       contents = `No workouts have been logged recently. Generate an inspiring personalized form advice and recovery/nutrition tip based on their goal: ${goal || "General Fitness"}.`;
     } else {
-      const logsSummary = logs.slice(0, 4).map((l: any) => 
+      const logsSummary = logs.slice(0, 4).map((l: any) =>
         `- ${l.exerciseName}: Completed ${l.reps} reps with ${l.weight} kg. Notes: ${l.notes || "None"}`
       ).join("\n");
-      
+
       contents = `The user has logged the following recent exercises:\n${logsSummary}\n\nTheir goal is: ${goal || "General Fitness"}.\nGenerate a highly personalized "Quick Tip" containing form advice and recovery/nutrition suggestions specifically for these exercises. Focus on joint health, stretching, or specific biomechanical tips.`;
     }
 
@@ -2671,43 +2645,26 @@ You recently completed a workout featuring **${latestEx}**! Here is your dynamic
 Provide a single, impact-focused, highly action-oriented wellness/recovery tip called "AI Form & Recovery Guide".
 Keep it very concise, formatting it as clean Markdown with exactly 3 highly direct actionable bullets. Use encouraging, high-level sports science terminology. Avoid prefaces, introductions, or lengthy paragraphs. Ensure it fits easily inside a dashboard element.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents,
-      config: {
-        systemInstruction,
-        temperature: 0.8,
-      }
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      system_instruction: systemInstruction,
+      input: contents,
+      store: false
     });
 
-    const aiResponseText = response.text || "Keep neutral spine positions during weight-bearing activities to prevent spinal shearing force.";
+    const aiResponseText = interaction.output_text?.trim() || "";
+    if (!aiResponseText) {
+      return res.status(502).json({
+        success: false,
+        error: "AI Quick Tip returned an empty response. Please tap Retry."
+      });
+    }
     return res.json({ success: true, text: aiResponseText });
-
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { goal, logsSnippet: logs ? logs.slice(0, 2) : [] });
-    
-    let fallbackText = "";
-    if (!logs || logs.length === 0) {
-      fallbackText = `### 💡 Kickstart Your Routine!
-Looks like you haven't logged any workouts recently. Here is an expert suggestion:
-
-1. **The 3-Second Rule:** Focus on a slow, controlled 3-second negative phase (eccentric phase) on any compound movement you do first. This triggers high muscle fiber recruitment.
-2. **Active Hydration:** Drink 250ml of water 15 minutes before your lift to sustain cellular ATP levels.
-3. **Core Stabilizer:** Spend 4 minutes doing plank holds at the end of your session to protect the lumbar spine.`;
-    } else {
-      const latestEx = logs[0].exerciseName || "compound lifts";
-      fallbackText = `### 💡 Form & Recovery checklist for ${latestEx}
-You recently completed a workout featuring **${latestEx}**! Here is your dynamic recovery guidance:
-
-1. **Cervical Alignment:** Keep your head in a neutral position (don't lookup) during execution to prevent spinal misalignment.
-2. **Post-Session Stretching:** Dedicate 5-7 minutes to stretching the targeted muscle group.
-3. **Targeted Hydration:** Drink at least 500ml water mixed with a pinch of pink salt or electrolytes to accelerate muscle glycogen replenishment.`;
-    }
-
-    return res.json({
-      success: true,
-      text: fallbackText,
-      isFallback: true
+    return res.status(502).json({
+      success: false,
+      error: "Could not generate an AI Quick Tip right now. Please tap Retry."
     });
   }
 });
@@ -3037,39 +2994,80 @@ Verify that recommended meals match specified food allergies (absolutely zero tr
 Always replace any exercises that conflict with user injuries with safe biomechanical replacements.
 Only return valid, parseable JSON text. Do not wrap in markdown codeblocks (no \`\`\`json).`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: prompt,
-      config: {
-        systemInstruction,
-        temperature: 0.6,
-        responseMimeType: "application/json",
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      system_instruction: systemInstruction,
+      input: prompt,
+      store: false,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            wakeUpTime: { type: "string" },
+            bedTime: { type: "string" },
+            morningRoutine: { type: "string" },
+            breakfastRecommendation: { type: "string" },
+            waterIntakeSchedule: { type: "string" },
+            workoutRecommendation: { type: "string" },
+            lunchRecommendation: { type: "string" },
+            snackRecommendation: { type: "string" },
+            dinnerRecommendation: { type: "string" },
+            eveningRoutine: { type: "string" },
+            sleepReminder: { type: "string" },
+            dailyCalories: { type: "number" },
+            proteinTarget: { type: "number" },
+            carbohydrateTarget: { type: "number" },
+            fatTarget: { type: "number" },
+            fiberTarget: { type: "number" },
+            waterTargetMl: { type: "number" },
+            recommendedFruits: { type: "array", items: { type: "string" } },
+            recommendedVegetables: { type: "array", items: { type: "string" } },
+            cardioRecommendation: { type: "string" },
+            injuryRestoration: { type: "string" },
+            workoutExercises: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  sets: { type: "number" },
+                  reps: { type: "number" },
+                  rest: { type: "number" },
+                  desc: { type: "string" }
+                }
+              }
+            },
+            workoutDurationMinutes: { type: "number" },
+            dailyStepGoal: { type: "number" },
+            recoveryActivities: { type: "string" },
+            weeklyGoal: { type: "string" },
+            monthlyGoal: { type: "string" }
+          },
+          required: ["dailyCalories", "proteinTarget", "carbohydrateTarget", "fatTarget", "breakfastRecommendation", "lunchRecommendation", "dinnerRecommendation"]
+        }
       }
     });
 
-    const outputText = response.text || "";
-    try {
-      const parsedPlan = JSON.parse(outputText.trim());
-      return res.json({
-        success: true,
-        method: "gemini-3.8-flash AI engine",
-        plan: parsedPlan
-      });
-    } catch (parseError) {
-      console.warn("JSON parsing of Gemini plan failed. Relying on fallback builder:", parseError, outputText);
-      return res.json({
-        success: true,
-        method: "fail-safe rule-based engine",
-        plan: buildFallbackPlan()
+    const outputText = interaction.output_text?.trim() || "";
+    if (!outputText) {
+      return res.status(502).json({
+        success: false,
+        error: "AI returned an empty daily plan. Please tap Retry."
       });
     }
-
-  } catch (error: any) {
-    logDetailedError("ai_provider_error", error, { profile, scaleDaysState });
+    const parsedPlan = JSON.parse(outputText);
     return res.json({
       success: true,
-      method: "crash-safe rule-based fallback recovery",
-      plan: buildFallbackPlan()
+      method: "gemini-helium",
+      plan: parsedPlan
+    });
+  } catch (error: any) {
+    logDetailedError("ai_provider_error", error, { profile, scaleDaysState });
+    return res.status(502).json({
+      success: false,
+      error: "Could not generate your AI daily plan right now. Please tap Retry."
     });
   }
 });
@@ -3310,9 +3308,10 @@ app.post("/api/gemini/generate-workout", requirePremium, async (req, res) => {
     const ai = getGeminiClient();
 
     if (!ai) {
-      console.log("No Gemini key configured. Generating dynamic local program blueprint.");
-      const fallbackProgram = generateFallbackWorkout(daysPerWeek, bodyType, goal, weight, age, gender, experienceLevel, selectedMuscleGroup, fitnessLevel, equipment, duration);
-      return res.json({ success: true, program: fallbackProgram });
+      return res.status(503).json({
+        success: false,
+        error: "AI workout generator is not configured on the server. Please configure GEMINI_API_KEY."
+      });
     }
 
     const contents = `Generate a highly customized, clinical-level weekly training schedule based on the following participant characteristics and targets:
@@ -3362,39 +3361,75 @@ Make sure to populate all 7 days of the week, with exactly ${daysPerWeek} traini
 You generate highly specific, anatomically accurate, and personalized training blueprint schedules in raw JSON format.
 Ensure that the JSON is perfectly valid and matches the requested structure exactly.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents,
-      config: {
-        systemInstruction,
-        temperature: 0.7,
-        responseMimeType: "application/json"
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+      input: contents,
+      store: false,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            cannotSatisfy: { type: "boolean" },
+            reason: { type: "string" },
+            name: { type: "string" },
+            description: { type: "string" },
+            restPeriods: { type: "string" },
+            estimatedCaloriesBurned: { type: "string" },
+            recoveryRecommendations: { type: "string" },
+            waterIntakeRecommendations: { type: "string" },
+            schedule: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  day: { type: "string" },
+                  focus: { type: "string" },
+                  exercises: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        name: { type: "string" },
+                        sets: { type: "number" },
+                        reps: { type: "number" },
+                        notes: { type: "string" }
+                      },
+                      required: ["name", "sets", "reps"]
+                    }
+                  }
+                },
+                required: ["day", "focus", "exercises"]
+              }
+            }
+          },
+          required: ["name", "description", "schedule"]
+        }
       }
     });
 
-    let responseText = response.text || "";
-    responseText = responseText.trim();
-    if (responseText.startsWith("```")) {
-      responseText = responseText.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
+    const responseText = (interaction.output_text || "").trim();
+    if (!responseText) {
+      return res.status(502).json({
+        success: false,
+        error: "AI returned an empty workout blueprint. Please tap Retry."
+      });
     }
-
-    try {
-      const generatedProgram = JSON.parse(responseText);
-      return res.json({ success: true, program: generatedProgram });
-    } catch (parseErr) {
-      console.error("Failed to parse Gemini JSON output. Falling back to structured generator.", responseText);
-      const fallbackProgram = generateFallbackWorkout(daysPerWeek, bodyType, goal, weight, age, gender, experienceLevel);
-      return res.json({ success: true, program: fallbackProgram });
+    const generatedProgram = JSON.parse(responseText);
+    if (generatedProgram?.cannotSatisfy === true) {
+      return res.status(422).json({
+        success: false,
+        error: generatedProgram.reason || "Available exercises cannot satisfy your constraints."
+      });
     }
-
+    return res.json({ success: true, model: "gemini-helium", program: generatedProgram });
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { daysPerWeek, bodyType, goal, weight, age, gender, experienceLevel });
-    // Graceful fallback on any network error or rate limit to preserve flawless user experience
-    const fallbackProgram = generateFallbackWorkout(daysPerWeek, bodyType, goal, weight, age, gender, experienceLevel);
-    return res.json({
-      success: true,
-      program: fallbackProgram,
-      isFallback: true
+    return res.status(502).json({
+      success: false,
+      error: "Could not generate your AI workout blueprint right now. Please tap Retry."
     });
   }
 });
@@ -3816,35 +3851,46 @@ Return a JSON object matching this schema:
   "hydrationTip": "1 sentence of hydration advice for today's session"
 }`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.7
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      input: prompt,
+      store: false,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            coachingBrief: { type: "string" },
+            nutritionTip: { type: "string" },
+            hydrationTip: { type: "string" }
+          },
+          required: ["coachingBrief", "nutritionTip", "hydrationTip"]
+        }
       }
     });
 
-    let responseText = (response.text || "").trim();
-    if (responseText.startsWith("```")) {
-      responseText = responseText.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
+    const responseText = (interaction.output_text || "").trim();
+    if (!responseText) {
+      return res.status(502).json({
+        success: false,
+        error: "AI coaching brief returned empty. Please tap Retry."
+      });
     }
 
-    try {
-      const aiAdvice = JSON.parse(responseText);
-      if (aiAdvice.coachingBrief) scheduledWorkout.coachingBrief = aiAdvice.coachingBrief;
-      if (aiAdvice.nutritionTip) scheduledWorkout.nutritionTip = aiAdvice.nutritionTip;
-      if (aiAdvice.hydrationTip) scheduledWorkout.hydrationTip = aiAdvice.hydrationTip;
-      scheduledWorkout.isAiGenerated = true;
-    } catch (parseErr) {
-      console.warn("[AI Workout Notice] AI coaching brief parse failed, using scheduled notes:", parseErr);
-    }
+    const aiAdvice = JSON.parse(responseText);
+    if (aiAdvice.coachingBrief) scheduledWorkout.coachingBrief = aiAdvice.coachingBrief;
+    if (aiAdvice.nutritionTip) scheduledWorkout.nutritionTip = aiAdvice.nutritionTip;
+    if (aiAdvice.hydrationTip) scheduledWorkout.hydrationTip = aiAdvice.hydrationTip;
+    scheduledWorkout.isAiGenerated = true;
 
     return res.json({ success: true, workout: scheduledWorkout });
   } catch (error: any) {
-    // If Gemini API fails (e.g. quota limit, overloaded, or network timeout), smoothly return the scheduled workout!
-    console.warn("[AI Workout Notice] Gemini advice generation skipped due to API state, using scheduled notes:", error.message || error);
-    return res.json({ success: true, workout: scheduledWorkout });
+    console.warn("[AI Workout Brief Error]:", error?.message || error);
+    return res.status(502).json({
+      success: false,
+      error: "Could not generate today's AI coaching brief right now. Please tap Retry."
+    });
   }
 });
 
@@ -4327,54 +4373,70 @@ app.post("/api/gemini/generate-search-workout", requirePremium, async (req, res)
     const ai = getGeminiClient();
 
     if (!ai) {
-      console.log("No Gemini key configured. Yielding local backup exercise.");
-      const fallbackExercise = generateFallbackSearchExercise(workoutName);
-      return res.json({ success: true, exercise: fallbackExercise });
+      return res.status(503).json({
+        success: false,
+        error: "AI exercise search generator is not configured on the server. Please configure GEMINI_API_KEY."
+      });
     }
 
     const contents = `Generate a single highly detailed and anatomically precise Exercise/Workout blueprint representation for the following search query:
-Name: "${workoutName}"
+Name: "${workoutName}"`;
 
-Please analyze this target drill or routine, deduce its biomechanics, and return a strictly formatted JSON object matching this schema (do NOT return any other text, prefaces or markdowns, just raw JSON that matches the format below):
-{
-  "id": "gen_${Math.random().toString(36).substring(7)}",
-  "name": "Creative/Standard name of the workout based on: ${workoutName}",
-  "muscleGroups": ["List of main general muscle groups mapped, e.g. 'Biceps', 'Shoulders'"],
-  "difficulty": "Beginner" or "Intermediate" or "Advanced",
-  "instructions": ["Step 1", "Step 2", "Step 3", "Step 4"],
-  "equipment": ["List of equipment required, e.g. 'Dumbbells', 'Bodyweight'"],
-  "category": "Chest" or "Back" or "Shoulders" or "Arms" or "Legs" or "Core" or "Cardio" or "Mobility",
-  "startingPosition": "Anatomically precise setup position description",
-  "movementExecution": "Biomechanical phase-by-phase execution instructions during lift/movement",
-  "finishingPosition": "Ending phase, lockout, and proper eccentric transition description",
-  "commonMistakes": ["List of 2-3 most frequent form errors to avoid"],
-  "safetyTips": ["List of 2 safety checks to protect spine or joints during this lift"],
-  "alternativeExercises": ["List of 2 similar standard alternative exercises"],
-  "progressionVariations": ["List of 2 variations to make this exercise harder"],
-  "regressionVariations": ["List of 2 variations to make this exercise easier"],
-  "musclesWorked": ["List of all individual muscles targeted, e.g. 'Long head bicep', 'Brachialis'"],
-  "gifUrl": "",
-  "isPremium": true
-}`;
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents,
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      input: contents,
+      store: false,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            muscleGroups: { type: "array", items: { type: "string" } },
+            difficulty: { type: "string" },
+            instructions: { type: "array", items: { type: "string" } },
+            equipment: { type: "array", items: { type: "string" } },
+            category: { type: "string" },
+            startingPosition: { type: "string" },
+            movementExecution: { type: "string" },
+            finishingPosition: { type: "string" },
+            commonMistakes: { type: "array", items: { type: "string" } },
+            safetyTips: { type: "array", items: { type: "string" } },
+            alternativeExercises: { type: "array", items: { type: "string" } },
+            progressionVariations: { type: "array", items: { type: "string" } },
+            regressionVariations: { type: "array", items: { type: "string" } },
+            musclesWorked: { type: "array", items: { type: "string" } }
+          },
+          required: ["name", "muscleGroups", "difficulty", "instructions", "equipment", "category"]
+        }
+      }
     });
 
-    const bodyText = response.text || "";
-    // Clean JSON response
-    const jsonMatch = bodyText.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const generatedEx = JSON.parse(jsonMatch[0]);
-      return res.json({ success: true, exercise: generatedEx });
-    } else {
-      throw new Error("Invalid response format from Gemini model.");
+    const bodyText = (interaction.output_text || "").trim();
+    if (!bodyText) {
+      return res.status(502).json({
+        success: false,
+        error: "AI returned an empty exercise response. Please tap Retry."
+      });
     }
+    const generatedEx = JSON.parse(bodyText);
+    return res.json({
+      success: true,
+      exercise: {
+        ...generatedEx,
+        id: generatedEx.id || `gen_${crypto.randomBytes(4).toString("hex")}`,
+        gifUrl: "",
+        isPremium: true
+      }
+    });
   } catch (err: any) {
     logDetailedError("ai_provider_error", err, { workoutName });
-    const fallbackExercise = generateFallbackSearchExercise(workoutName);
-    return res.json({ success: true, exercise: fallbackExercise, isFallback: true });
+    return res.status(502).json({
+      success: false,
+      error: "Could not generate exercise details from AI right now. Please tap Retry."
+    });
   }
 });
 
@@ -8935,45 +8997,9 @@ app.post("/api/gemini/analyze-food", requirePremium, async (req, res) => {
     const ai = getGeminiClient();
 
     if (!ai) {
-      // Fallback rule-based analyzer when Gemini key is not configured
-      const lowerText = (text || "food").toLowerCase();
-      let estCalories = 350;
-      let estProtein = 15;
-      let estCarbs = 45;
-      let estFat = 10;
-      let estFiber = 3;
-      let estSugar = 5;
-
-      if (lowerText.includes("chicken") || lowerText.includes("poultry") || lowerText.includes("turkey") || lowerText.includes("meat")) {
-        estCalories = 240; estProtein = 32; estCarbs = 0; estFat = 12; estFiber = 0; estSugar = 0;
-      } else if (lowerText.includes("jollof") || lowerText.includes("rice") || lowerText.includes("pasta") || lowerText.includes("grain")) {
-        estCalories = 380; estProtein = 7; estCarbs = 76; estFat = 5; estFiber = 3; estSugar = 2;
-      } else if (lowerText.includes("egg")) {
-        estCalories = 140; estProtein = 12; estCarbs = 1; estFat = 10; estFiber = 0; estSugar = 0;
-      } else if (lowerText.includes("yam") || lowerText.includes("potato") || lowerText.includes("plantain") || lowerText.includes("swallow")) {
-        estCalories = 320; estProtein = 3; estCarbs = 72; estFat = 1; estFiber = 6; estSugar = 4;
-      } else if (lowerText.includes("shake") || lowerText.includes("protein powder") || lowerText.includes("whey")) {
-        estCalories = 180; estProtein = 26; estCarbs = 8; estFat = 2; estFiber = 1; estSugar = 2;
-      } else if (lowerText.includes("egusi") || lowerText.includes("soup") || lowerText.includes("stew")) {
-        estCalories = 450; estProtein = 20; estCarbs = 15; estFat = 35; estFiber = 4; estSugar = 1;
-      } else if (lowerText.includes("cucumber") || lowerText.includes("lemon") || lowerText.includes("salad")) {
-        estCalories = 45; estProtein = 1; estCarbs = 8; estFat = 0; estFiber = 3; estSugar = 3;
-      }
-
-      return res.json({
-        success: true,
-        method: "Rule-Based Dynamic Macro-Estimation",
-        result: {
-          foodName: text || "Uploaded Meal",
-          calories: estCalories,
-          protein: estProtein,
-          carbs: estCarbs,
-          fat: estFat,
-          fiber: estFiber,
-          sugar: estSugar,
-          serving: "1 standard portion",
-          explanation: "Analyzed using local high-fidelity macro databases. To enable full multimodal visual recognition and deep nutritional intelligence, configure your GEMINI_API_KEY in Settings."
-        }
+      return res.status(503).json({
+        success: false,
+        error: "AI food analyzer is not configured on the server. Please configure GEMINI_API_KEY and retry."
       });
     }
 
@@ -9078,33 +9104,9 @@ Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), su
 
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { text, imageSnippet: image ? { mimeType: image.mimeType, dataSize: image.data ? image.data.length : 0 } : null });
-    const lowerText = String(text || "food").toLowerCase();
-    let estCalories = 320, estProtein = 15, estCarbs = 42, estFat = 9, estFiber = 3, estSugar = 4;
-    if (lowerText.includes("chicken") || lowerText.includes("turkey") || lowerText.includes("meat")) {
-      estCalories = 240; estProtein = 32; estCarbs = 0; estFat = 11; estFiber = 0; estSugar = 0;
-    } else if (lowerText.includes("jollof") || lowerText.includes("rice") || lowerText.includes("pasta")) {
-      estCalories = 380; estProtein = 7; estCarbs = 76; estFat = 5; estFiber = 3; estSugar = 2;
-    } else if (lowerText.includes("egg")) {
-      estCalories = 140; estProtein = 12; estCarbs = 1; estFat = 10; estFiber = 0; estSugar = 0;
-    } else if (lowerText.includes("yam") || lowerText.includes("plantain") || lowerText.includes("swallow")) {
-      estCalories = 320; estProtein = 3; estCarbs = 72; estFat = 1; estFiber = 6; estSugar = 4;
-    } else if (lowerText.includes("shake") || lowerText.includes("whey") || lowerText.includes("protein")) {
-      estCalories = 180; estProtein = 26; estCarbs = 8; estFat = 2; estFiber = 1; estSugar = 2;
-    }
-    return res.json({
-      success: true,
-      method: "Estimated Macro Recovery Engine",
-      result: {
-        foodName: text || "Logged Food Portion",
-        calories: estCalories,
-        protein: estProtein,
-        carbs: estCarbs,
-        fat: estFat,
-        fiber: estFiber,
-        sugar: estSugar,
-        serving: "1 standard serving",
-        explanation: "Estimated instantly using standard macro references while live recognition recovers."
-      }
+    return res.status(502).json({
+      success: false,
+      error: "Could not analyze food with AI right now. Please tap Retry."
     });
   }
 });
@@ -9130,48 +9132,9 @@ You MUST strictly cover these three dimensions:
 3. LEMON WATER & CUCUMBER HYDRATION PROTOCOL: Explain how to take lemon water and cucumber mixed with 2 liters of water 3 to 4 times weekly. Provide simple, actionable instructions (the recipe, how to steep it, and why 2 liters of water is optimal).`;
 
     if (!ai) {
-      // Elegant rule-based fallback response if API key is missing
-      let mealDetails = "";
-      if (goal === "loss fat") {
-        mealDetails = `
-*   **🌅 Breakfast**: 3 Boiled Egg Whites + 1 Whole Egg, steamed spinach, and 1 cup of unsweetened green tea. (Approx. 22g protein, 3g carbs, 6g fat)
-*   **☀️ Lunch**: Grilled Tilapia or Chicken Breast (180g) with a large cucumber and red pepper salad, dressed with 1 tsp cold-pressed olive oil. (Approx. 40g protein, 10g carbs, 12g fat)
-*   **🍎 Snack**: 150g Low-fat Greek Yogurt or unsalted cashew nuts (30g). (Approx. 15g protein, 6g carbs, 10g fat)
-*   **🌙 Dinner**: Oven-baked Flaked Salmon (150g) with steamed local pumpkin leaves (Ugwu) and a small portion of boiled sweet potatoes (100g). (Approx. 35g protein, 25g carbs, 14g fat)
-        `;
-      } else if (goal === "gain muscles" || goal === "build muscles") {
-        mealDetails = `
-*   **🌅 Breakfast**: 3 Whole Eggs scrambled with diced onions and peppers, paired with a medium bowl of honey-sweetened Oats and 1 sliced banana. (Approx. 32g protein, 65g carbs, 18g fat)
-*   **☀️ Lunch**: Traditional Jollof Rice (250g) paired with charbroiled skinless Chicken Breast (200g) and steamed garden veggies. (Approx. 52g protein, 78g carbs, 14g fat)
-*   **🍎 Snack**: Creamy natural peanut butter (2 tbsp) spread on sliced apple rounds, or a double-scoop Whey protein isolate shake. (Approx. 28g protein, 24g carbs, 16g fat)
-*   **🌙 Dinner**: Traditional Eda or Swallow of choice with nutrient-rich Efo Riro spinach soup cooked with lean beef chucks and mackerel fish. (Approx. 48g protein, 55g carbs, 20g fat)
-        `;
-      }
-
-      return res.json({
-        success: true,
-        method: "Rule-Based Expert Advisor",
-        text: `### 🌿 Natural Daily Meal Plan for **${(goal || "muscle building").toUpperCase()}**
-
-${mealDetails}
-
----
-
-### 🍎 The Power of Eating Natural Meals
-Eating natural, unprocessed meals (whole foods like lean animal proteins, unrefined tubers, leafy greens, nuts, and clean water) is paramount for metabolic health. Processed foods are packed with inflammatory trans fats, artificial sodium, and hidden sugars that trigger insulin spikes, promote visceral fat storage, and degrade physical recovery. By eating natural meals, your body absorbs bioavailable micronutrients and fiber, stabilizing energy levels and supporting optimal muscle growth or fat loss.
-
----
-
-### 🍋 Cucumber & Lemon Water Hydration Protocol (3-4x Weekly)
-Proper hydration is the foundation of peak performance. To maximize your results, implement this hydration protocol **3 to 4 times weekly**:
-
-1.  **The Recipe**: Slice half of a fresh cucumber and one medium organic lemon into thin rounds.
-2.  **The Vessel**: Place the slices at the bottom of a **2-liter water pitcher** and fill it with clean filtered water.
-3.  **The Steep**: Let it steep in the refrigerator for at least **2 to 4 hours** (or overnight) to allow the active essential oils, vitamin C, and mineral electrolytes to infuse into the water.
-4.  **How to Drink**: Drink this refreshing 2-liter infusion throughout the day on your designated protocol days (e.g., Monday, Wednesday, Friday). 
-5.  **Scientific Benefits**: Cucumber provides natural silica and cooling antioxidants to reduce muscle swelling and bloating. Lemons supply high concentrations of citrate and potassium to alkalize the digestive tract and assist liver detoxification. Consuming **2 liters** ensures your cellular mitochondria are fully hydrated to optimize fat burning and muscle protein synthesis!
-
-*For a fully dynamic plan with personalized macronutrient goals, configure your real **GEMINI_API_KEY** in the environment variables.*`
+      return res.status(503).json({
+        success: false,
+        error: "AI Nutrition Planner is not configured on the server. Please configure GEMINI_API_KEY."
       });
     }
 
@@ -9180,9 +9143,6 @@ Proper hydration is the foundation of peak performance. To maximize your results
         model: "gemini-helium",
         input: prompt,
         system_instruction: systemInstruction,
-        generation_config: {
-          thinking_level: "minimal"
-        },
         store: false
       }),
       new Promise<never>((_, reject) =>
@@ -9190,23 +9150,25 @@ Proper hydration is the foundation of peak performance. To maximize your results
       )
     ]);
 
+    const planText = (interaction.output_text || "").trim();
+    if (!planText) {
+      return res.status(502).json({
+        success: false,
+        error: "AI Nutrition Planner returned an empty response. Please tap Retry."
+      });
+    }
+
     return res.json({
       success: true,
-      method: "Gemini Fast Nutrition Planner",
-      text: interaction.output_text || "Ensure your whole-food targets are met daily."
+      method: "gemini-helium",
+      text: planText
     });
 
   } catch (error: any) {
     logDetailedError("ai_provider_error", error, { goal });
-    return res.json({
-      success: true,
-      method: "Fail-Safe Default Recovery Engine",
-      text: `### 🌿 Natural Daily Meal Plan (Fallback Mode)
-
-*   **Breakfast**: Scrambled Egg whites with spinach and 1 cup of oats.
-*   **Lunch**: Roasted chicken breast with sweet potatoes and broccoli.
-*   **Dinner**: Baked fish fillet with traditional steamed local greens.
-*   **Hydration Protocol**: Steep half a cucumber and a whole sliced lemon in 2 liters of water 3-4 times weekly. Drink throughout the day to maximize fat burning and detoxification.`
+    return res.status(502).json({
+      success: false,
+      error: "Could not generate your AI nutrition plan right now. Please tap Retry."
     });
   }
 });
@@ -10993,58 +10955,44 @@ ONLY return a valid JSON object in this exact format, with NO markdown formattin
   let reportContent = "";
 
   const ai = getGeminiClient();
-  if (ai) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
-        contents: prompt,
-        config: {
-          systemInstruction,
-          temperature: 0.7,
-          responseMimeType: "application/json",
-        }
-      });
-
-      const outputText = response.text || "";
-      const parsed = JSON.parse(outputText.trim());
-      reportSubject = parsed.subject || reportSubject;
-      reportContent = parsed.reportContent || "";
-    } catch (geminiError) {
-      logDetailedError("ai_provider_error", geminiError, { userId, userEmail, displayName });
-    }
+  if (!ai) {
+    throw new Error("AI weekly report service is not configured on the server. Please configure GEMINI_API_KEY.");
   }
 
-  if (!reportContent) {
-    reportContent = `
-# AlexFitnessHub Premium Weekly Performance Review
-Hello **${userDisplayName}**,
+  try {
+    const interaction = await ai.interactions.create({
+      model: "gemini-helium",
+      system_instruction: systemInstruction,
+      input: prompt,
+      store: false,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            subject: { type: "string" },
+            reportContent: { type: "string" }
+          },
+          required: ["subject", "reportContent"]
+        }
+      }
+    });
 
-Congratulations on wrapping up another elite training week! Consistency is the bedrock of athletic transformation, and your efforts are starting to yield measurable metabolic adaptations.
+    const outputText = (interaction.output_text || "").trim();
+    if (!outputText) {
+      throw new Error("AI returned an empty weekly report. Please tap Retry.");
+    }
+    const parsed = JSON.parse(outputText);
+    reportSubject = parsed.subject || reportSubject;
+    reportContent = parsed.reportContent || "";
+  } catch (geminiError: any) {
+    logDetailedError("ai_provider_error", geminiError, { userId, userEmail, displayName });
+    throw new Error(geminiError?.message || "Could not generate your AI weekly report right now. Please tap Retry.");
+  }
 
-## 📊 Weekly Performance Metrics
-*   **Total Exercises Logged**: ${totalWorkouts} actions
-*   **Estimated Training Volume**: ${totalWorkoutTimeMinutes} active minutes
-*   **Starting Biometric Weight**: ${initialWeight} kg
-*   **Latest Biometric Weight**: ${latestWeight} kg (${weightDiff < 0 ? 'Lost' : 'Gained'} ${Math.abs(weightDiff)} kg)
-
-## 🏆 Progress Milestones Achieved
-${milestones.map(m => `*   **${m}**`).join("\n")}
-
----
-
-## 💡 Alex's Custom Sports Science Advice
-1.  **Biomechanical Eccentrics**: To maximize myofibrillar hypertrophy, ensure a controlled 3-second negative (eccentric) phase on all compound lifts. This increases micro-tears and accelerates metabolic conditioning.
-2.  **Nutrition Calibration**: Prioritize 1.6g to 2.2g of protein per kilogram of bodyweight. Lean proteins such as egg whites, grilled chicken breast, and locally sourced beans/lentils are excellent for recovery.
-3.  **Lemon Water & Cucumber Protocol**: Hydrate actively with our signature formula (ambient water infused with fresh lemon and sliced cucumber rounds) to optimize cellular volume and liver detoxification post-workout.
-
-## ⚔️ Next Week's Battle Strategy
-*   **Goal**: Target a 10% increase in estimated active minutes or add 1 additional logging checkpoint.
-*   **Action**: Try loading one of our custom programs or search the video library for an active recovery routine!
-
-*In health and strength,*  
-**Alex**  
-*Lead Sports Scientist & AI Head Coach, AlexFitnessHub*
-`;
+  if (!reportContent.trim()) {
+    throw new Error("AI weekly report content was empty. Please tap Retry.");
   }
 
   const reportId = "rep_" + crypto.randomBytes(8).toString("hex").toUpperCase();
@@ -11377,6 +11325,7 @@ async function loadServerAiExercisePool(params: {
   userLocation: "home" | "gym" | "both";
   userEquipment: string[];
   userLevel: "beginner" | "intermediate" | "advanced";
+  userGender?: string;
   userInjuries: string[];
   userToken?: string;
   forceRefreshLibrary?: boolean;
@@ -11400,6 +11349,7 @@ async function loadServerAiExercisePool(params: {
     userLocation: params.userLocation,
     userEquipment: params.userEquipment,
     userLevel: params.userLevel,
+    userGender: params.userGender,
     userInjuries: params.userInjuries,
   });
 }
@@ -11582,6 +11532,9 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
       Math.min(180, Math.round(Number(userPrefs.sessionDurationMinutes || aiConfig?.sessionDurationMinutes) || 40))
     );
     const goal = String(userPrefs.goal || aiConfig?.objective || "Build strength and stamina safely").trim().slice(0, 160);
+    const userDocSnap = await getServerFirestoreDoc("users", authed.uid, authed.token).catch(() => null);
+    const userDocData = userDocSnap && userDocSnap.exists ? (userDocSnap.data() || {}) : {};
+    const userGender = String(userDocData?.gender || userPrefs.gender || "").trim();
 
     // Stage 3 real library & GIF filtering
     const pool = await loadServerAiExercisePool({
@@ -11590,6 +11543,7 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
       userLocation,
       userEquipment,
       userLevel: level,
+      userGender,
       userInjuries,
       userToken: authed.token,
     });
@@ -11629,6 +11583,8 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
     const weekSchema = {
       type: "object",
       properties: {
+        cannotSatisfy: { type: "boolean" },
+        reason: { type: "string" },
         title: { type: "string" },
         summary: { type: "string" },
         days: {
@@ -11646,7 +11602,12 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
                 items: {
                   type: "object",
                   properties: {
-                    exerciseId: { type: "string" },
+                    exerciseId: {
+                      type: "string",
+                      ...(pool.promptCatalog.length <= 120
+                        ? { enum: pool.promptCatalog.map((e) => e.id) }
+                        : {}),
+                    },
                     sets: { type: "integer" },
                     reps: { type: "string" },
                     restSeconds: { type: "integer" },
@@ -11663,19 +11624,20 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
       required: ["title", "summary", "days"],
     };
 
-    // Bounded retries (max 2 attempts) for invalid JSON or unverified IDs
+    // Strict post-generation validation with up to 2 retries (3 total attempts)
     let validated = null;
     let lastValidationError = "AI generation failed.";
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    let retryHint = "";
+    let cannotSatisfyReason: string | null = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
       const interaction = await ai.interactions.create({
         model: "gemini-helium",
         store: false,
-        system_instruction:
-          "You are a conservative strength and conditioning coach building ONE weekly block of a personalized fitness challenge. " +
-          `Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training days with isRecoveryDay: true and drills: []. ` +
-          "For every training day, select 4 to 6 exercises using ONLY exact exerciseId strings from verified_exercises. " +
-          "Never invent exercise IDs, never include image or GIF URLs, and never give medical diagnoses.",
-        input: JSON.stringify(promptPayload),
+        system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+        input: JSON.stringify({
+          ...promptPayload,
+          instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training days with isRecoveryDay: true and drills: []. Select 4 to 6 exercises per training day using ONLY exact exerciseId strings from verified_exercises. If the list cannot satisfy the request, set cannotSatisfy: true and explain in reason.${retryHint ? ` PREVIOUS ATTEMPT REJECTED: ${retryHint}` : ""}`,
+        }),
         response_format: {
           type: "text",
           mime_type: "application/json",
@@ -11686,6 +11648,7 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
       const rawText = interaction.output_text?.trim() || "";
       if (!rawText) {
         lastValidationError = "AI returned an empty response.";
+        retryHint = lastValidationError;
         continue;
       }
 
@@ -11694,6 +11657,26 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
         parsed = JSON.parse(rawText);
       } catch {
         lastValidationError = "AI returned malformed JSON.";
+        retryHint = lastValidationError;
+        continue;
+      }
+
+      const strictCheck = validateGeneratedPlanStrictly({
+        parsed,
+        eligibleMap: pool.eligibleMap,
+        userEquipment,
+        userLocation,
+        minTrainingDays: 1,
+      });
+
+      if (strictCheck.cannotSatisfy) {
+        cannotSatisfyReason = strictCheck.reason || "The available exercise list cannot satisfy your constraints.";
+        break;
+      }
+
+      if (!strictCheck.valid) {
+        lastValidationError = strictCheck.errors.slice(0, 3).join(" ");
+        retryHint = `You returned invalid or disallowed exercises (${strictCheck.errors.slice(0, 3).join("; ")}). Use ONLY exact exerciseId values from verified_exercises and NEVER add equipment.`;
         continue;
       }
 
@@ -11705,17 +11688,26 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
         eligibleMap: pool.eligibleMap,
         maxDrillsPerDay: 8,
       });
-      if (check.ok) {
+      if (check.ok && check.droppedUnverifiedCount === 0) {
         validated = check;
         break;
       }
-      lastValidationError = check.error || "Generated week did not pass validation.";
+      lastValidationError = check.error || "Generated week contained unverified exercises.";
+      retryHint = lastValidationError;
+    }
+
+    if (cannotSatisfyReason) {
+      return res.status(422).json({
+        success: false,
+        cannotSatisfy: true,
+        error: `${cannotSatisfyReason} No exercises were invented.`,
+      });
     }
 
     if (!validated) {
-      return res.status(502).json({
+      return res.status(422).json({
         success: false,
-        error: `${lastValidationError} Your existing schedule was not changed.`,
+        error: `After 3 attempts, the AI could not produce a valid plan using only your allowed exercises and equipment (${lastValidationError}). Your existing schedule was not changed.`,
       });
     }
 
@@ -11903,6 +11895,8 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
       approvedInjuryFlags: string[];
     }>();
 
+    const requestedAudience = String(body.audience || body.gender || "").trim().toLowerCase();
+
     for (const item of rawCandidates.slice(0, 500)) {
       const id = String(item?.id || "").trim();
       const name = String(item?.name || "").trim();
@@ -11910,6 +11904,7 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
       const eq = String(item?.equipment || "bodyweight").trim().toLowerCase();
       const muscleGroup = String(item?.muscleGroup || "").trim();
       const category = String(item?.category || "").trim();
+      const itemAudience = String(item?.audience || item?.genderSuitability || "everyone").trim().toLowerCase();
       const locs: string[] = Array.isArray(item?.locations)
         ? item.locations.map((l: any) => String(l || "").toLowerCase()).filter(Boolean)
         : [];
@@ -11919,6 +11914,20 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
       const approvedFlags: string[] = Array.isArray(item?.approvedInjuryFlags)
         ? item.approvedInjuryFlags.map((f: any) => String(f || "").toLowerCase()).filter(Boolean)
         : [];
+
+      // Audience check: Female sees Female + Everyone; Male sees Male + Everyone
+      if (
+        (requestedAudience === "female" || requestedAudience === "women") &&
+        (itemAudience === "male" || itemAudience === "men")
+      ) {
+        continue;
+      }
+      if (
+        (requestedAudience === "male" || requestedAudience === "men") &&
+        (itemAudience === "female" || itemAudience === "women")
+      ) {
+        continue;
+      }
 
       // Exclude exercises carrying any approved injury tag matching the user's reported injuries
       if (injuries.length > 0 && approvedFlags.some((f) => injuries.includes(f))) {
@@ -11935,13 +11944,9 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
         continue;
       }
 
-      // Equipment check for home-only when explicit equipment list was provided
-      if (location === "home" && equipmentList.length > 0 && !eq.includes("bodyweight") && !eq.includes("none") && eq !== "") {
-        const matchesEq = equipmentList.some((userEq) => eq.includes(userEq) || userEq.includes(eq));
-        const isGymOnlyMachine = ["cable", "smith machine", "leg press", "lat pulldown", "hack squat", "pec deck"].some((m) => eq.includes(m));
-        if (isGymOnlyMachine && !matchesEq) {
-          continue;
-        }
+      // Strict equipment check (no-equipment / bodyweight excludes ALL equipment including bands, dumbbells, bench, machines, pull-up bar)
+      if (!isEquipmentCompatible(eq ? [eq] : [], equipmentList, location as "home" | "gym" | "both", name)) {
+        continue;
       }
 
       if (!allowedMap.has(id)) {
@@ -11973,97 +11978,147 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
       equipment: ex.equipment,
     }));
 
-    const interaction = await ai.interactions.create({
-      model: "gemini-helium",
-      store: false,
-      system_instruction:
-        "You are a conservative strength and conditioning planner. " +
-        "Build a structured workout plan using ONLY exact exercise IDs from the provided verified_exercises JSON list. " +
-        "Never invent, modify, or rename exercise IDs. Pick 4 to 6 exercises per day appropriate for the specified level, location, and equipment. " +
-        "Never diagnose injuries or give medical advice.",
-      input: JSON.stringify({
-        programTitle,
-        level,
-        location,
-        equipment: equipmentList.length > 0 ? equipmentList : ["bodyweight"],
-        reportedInjuriesAvoided: injuries,
-        goal,
-        daysCount,
-        verified_exercises: promptCatalog,
-      }),
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: {
-          type: "object",
-          properties: {
-            title: { type: "string" },
-            summary: { type: "string" },
-            days: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  dayNumber: { type: "integer" },
-                  title: { type: "string" },
-                  focus: { type: "string" },
-                  drills: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        exerciseId: { type: "string" },
-                        sets: { type: "integer" },
-                        reps: { type: "string" },
-                        restSeconds: { type: "integer" },
-                        note: { type: "string" }
-                      },
-                      required: ["exerciseId", "sets", "reps", "restSeconds"]
-                    }
-                  }
-                },
-                required: ["dayNumber", "title", "focus", "drills"]
+    const planSchema = {
+      type: "object",
+      properties: {
+        cannotSatisfy: { type: "boolean" },
+        reason: { type: "string" },
+        title: { type: "string" },
+        summary: { type: "string" },
+        days: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              dayNumber: { type: "integer" },
+              title: { type: "string" },
+              focus: { type: "string" },
+              drills: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    exerciseId: {
+                      type: "string",
+                      ...(promptCatalog.length <= 120
+                        ? { enum: promptCatalog.map((e) => e.id) }
+                        : {}),
+                    },
+                    sets: { type: "integer" },
+                    reps: { type: "string" },
+                    restSeconds: { type: "integer" },
+                    note: { type: "string" }
+                  },
+                  required: ["exerciseId", "sets", "reps", "restSeconds"]
+                }
               }
-            }
-          },
-          required: ["title", "summary", "days"]
+            },
+            required: ["dayNumber", "title", "focus", "drills"]
+          }
         }
-      }
-    });
+      },
+      required: ["title", "summary", "days"]
+    };
 
-    const rawText = interaction.output_text?.trim() || "";
-    if (!rawText) {
-      return res.status(502).json({
-        success: false,
-        error: "Gemini returned an empty response. Please try again."
+    const strictAllowedMap = new Map<string, any>();
+    for (const ex of allowedList) {
+      strictAllowedMap.set(ex.id, {
+        ...ex,
+        equipmentList: ex.equipment.split(/[,;/]+/).map((e) => e.trim().toLowerCase()).filter(Boolean),
       });
     }
 
-    const parsed = JSON.parse(rawText);
-    const rawDays = Array.isArray(parsed?.days) ? parsed.days : [];
-    let droppedUnverifiedCount = 0;
+    let validParsed: any = null;
+    let lastPlanError = "AI returned an invalid plan.";
+    let retryNote = "";
+    let cannotSatisfyMsg: string | null = null;
 
-    const verifiedDays = rawDays.slice(0, daysCount).map((d: any, idx: number) => {
-      const drillsIn = Array.isArray(d?.drills) ? d.drills : [];
-      const drillsOut: Array<{
-        exerciseId: string;
-        exerciseName: string;
-        equipment: string;
-        muscleGroup: string;
-        sets: number;
-        reps: string;
-        restSeconds: number;
-        note: string;
-      }> = [];
-
-      for (const dr of drillsIn.slice(0, 10)) {
-        const eid = String(dr?.exerciseId || "").trim();
-        const match = allowedMap.get(eid);
-        if (!match) {
-          droppedUnverifiedCount += 1;
-          continue;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        store: false,
+        system_instruction: EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION,
+        input: JSON.stringify({
+          programTitle,
+          level,
+          location,
+          equipment: equipmentList.length > 0 ? equipmentList : ["no equipment (bodyweight only)"],
+          audience: String(body.audience || "Everyone"),
+          reportedInjuriesAvoided: injuries,
+          goal,
+          daysCount,
+          verified_exercises: promptCatalog,
+          ...(retryNote ? { retryInstruction: retryNote } : {}),
+        }),
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: planSchema,
         }
-        drillsOut.push({
+      });
+
+      const rawText = interaction.output_text?.trim() || "";
+      if (!rawText) {
+        lastPlanError = "Gemini returned an empty response.";
+        retryNote = lastPlanError;
+        continue;
+      }
+
+      let parsed: any;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        lastPlanError = "Gemini returned malformed JSON.";
+        retryNote = lastPlanError;
+        continue;
+      }
+
+      const check = validateGeneratedPlanStrictly({
+        parsed,
+        eligibleMap: strictAllowedMap,
+        userEquipment: equipmentList,
+        userLocation: location as "home" | "gym" | "both",
+        minTrainingDays: 1,
+      });
+
+      if (check.cannotSatisfy) {
+        cannotSatisfyMsg = check.reason || "The provided exercise list cannot satisfy this request.";
+        break;
+      }
+
+      if (check.valid) {
+        validParsed = parsed;
+        break;
+      }
+
+      lastPlanError = check.errors.slice(0, 3).join(" ");
+      retryNote = `REJECTED: ${lastPlanError}. Use ONLY exact exerciseId values from verified_exercises and NEVER add or substitute equipment.`;
+    }
+
+    if (cannotSatisfyMsg) {
+      return res.status(422).json({
+        success: false,
+        cannotSatisfy: true,
+        error: `${cannotSatisfyMsg} No exercises were invented.`
+      });
+    }
+
+    if (!validParsed) {
+      return res.status(422).json({
+        success: false,
+        error: `After 3 attempts, the AI could not produce a valid workout plan using only the allowed exercises (${lastPlanError}).`
+      });
+    }
+
+    const parsed = validParsed;
+    const rawDays = Array.isArray(parsed?.days) ? parsed.days : [];
+    const verifiedDays = rawDays.slice(0, daysCount).map((d: any, idx: number) => ({
+      dayNumber: Math.max(1, Math.round(Number(d?.dayNumber) || idx + 1)),
+      title: String(d?.title || `Day ${idx + 1}`).slice(0, 80),
+      focus: String(d?.focus || "Full Body").slice(0, 80),
+      drills: (Array.isArray(d?.drills) ? d.drills : []).map((dr: any) => {
+        const match = allowedMap.get(String(dr?.exerciseId || "").trim())!;
+        return {
           exerciseId: match.id,
           exerciseName: match.name,
           equipment: match.equipment,
@@ -12072,34 +12127,20 @@ app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) 
           reps: String(dr?.reps || "10-12").slice(0, 32),
           restSeconds: Math.max(15, Math.min(300, Math.round(Number(dr?.restSeconds) || 60))),
           note: String(dr?.note || "").slice(0, 180),
-        });
-      }
-
-      return {
-        dayNumber: Math.max(1, Math.round(Number(d?.dayNumber) || idx + 1)),
-        title: String(d?.title || `Day ${idx + 1}`).slice(0, 80),
-        focus: String(d?.focus || "Full Body").slice(0, 80),
-        drills: drillsOut,
-      };
-    }).filter((d: any) => d.drills.length > 0);
-
-    if (verifiedDays.length === 0) {
-      return res.status(502).json({
-        success: false,
-        error: "Generated plan did not contain any verified exercise IDs from your library. Please try again."
-      });
-    }
+        };
+      }),
+    }));
 
     const safetyNotice =
       injuries.length > 0
         ? "This plan excludes exercises carrying approved injury flags for the reported areas. Because injury/pain info is present, this plan must be reviewed by a coach before publishing. If pain persists, consult a qualified healthcare professional."
-        : "Built strictly from verified library exercise IDs matching the selected location, level, and equipment.";
+        : "Built strictly from verified library exercise IDs matching the selected location, level, audience, and equipment.";
 
     return res.json({
       success: true,
       model: "gemini-helium",
       candidateCount: allowedList.length,
-      droppedUnverifiedCount,
+      droppedUnverifiedCount: 0,
       safetyNotice,
       plan: {
         title: String(parsed?.title || `${programTitle} (${level})`).slice(0, 120),

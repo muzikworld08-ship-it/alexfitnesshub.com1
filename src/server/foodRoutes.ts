@@ -132,24 +132,64 @@ export function registerFoodRoutes(app: Express, deps: FoodRouteDeps): void {
         });
       }
 
-      const ai = new GoogleGenAI({ apiKey });
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { "User-Agent": "aistudio-build" },
+        },
+      });
       const prompt = [
-        "Parse the following meal description into JSON ONLY (no markdown fences).",
+        "Parse the following meal description into structured nutrition estimates.",
         "If an amount is unclear, make a reasonable everyday portion estimate.",
         "Every item is an ESTIMATE and must include nutritionSource: 'Estimated'.",
-        'Return schema: {"mealName":string,"items":[{"name":string,"portion":string,"calories":number,"proteinG":number,"carbsG":number,"fatG":number}],"totalCalories":number,"totalProteinG":number,"totalCarbsG":number,"totalFatG":number,"nutritionSource":"Estimated"}',
         `Description: "${rawText}"`,
       ].join("\n");
 
       const interaction = await ai.interactions.create({
-        model: "gemini-2.5-flash",
+        model: "gemini-helium",
         input: prompt,
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              mealName: { type: "string" },
+              items: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    portion: { type: "string" },
+                    calories: { type: "number" },
+                    proteinG: { type: "number" },
+                    carbsG: { type: "number" },
+                    fatG: { type: "number" },
+                  },
+                  required: ["name", "portion", "calories", "proteinG", "carbsG", "fatG"],
+                },
+              },
+              totalCalories: { type: "number" },
+              totalProteinG: { type: "number" },
+              totalCarbsG: { type: "number" },
+              totalFatG: { type: "number" },
+              nutritionSource: { type: "string" },
+            },
+            required: ["mealName", "items", "totalCalories", "totalProteinG", "totalCarbsG", "totalFatG"],
+          },
+        },
       });
 
       const outText =
         typeof (interaction as { output_text?: string }).output_text === "string"
-          ? (interaction as { output_text: string }).output_text
-          : JSON.stringify(interaction);
+          ? (interaction as { output_text: string }).output_text.trim()
+          : "";
+
+      if (!outText) {
+        return res.status(502).json({ error: "AI returned an empty meal parse. Please try again." });
+      }
 
       const jsonMatch = outText.match(/\{[\s\S]*\}/);
       if (!jsonMatch) {

@@ -1,4 +1,5 @@
 import type { AiChallengeConfig, ChallengeMode } from "../types/aiChallenge";
+import type { ContentAudience } from "../utils/audienceFilter";
 
 export type ProgramEnvironment = "home" | "gym" | "both";
 export type FreeWorkoutTrackKey = "men_home" | "men_gym" | "women_home" | "women_gym";
@@ -15,6 +16,8 @@ export interface ProgramCatalogEntry {
   difficulty: string;
   category: string;
   environment?: ProgramEnvironment;
+  audience?: ContentAudience;
+  audienceNeedsReview?: boolean;
   isPremium: boolean;
   published: boolean;
   sortOrder: number;

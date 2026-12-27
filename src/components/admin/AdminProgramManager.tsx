@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { doc, deleteDoc } from "firebase/firestore";
+import { doc } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import {
   AlertCircle,
@@ -47,6 +47,12 @@ import {
   type AiChallengeConfig,
   type ChallengeMode,
 } from "../../types/aiChallenge";
+import {
+  CONTENT_AUDIENCE_OPTIONS,
+  resolveItemAudience,
+  type ContentAudience,
+} from "../../utils/audienceFilter";
+import { softDeleteFirestoreDocument } from "../../utils/softDeleteService";
 
 interface AdminProgramManagerProps {
   onEditSchedule?: (programId: string) => void;
@@ -72,6 +78,8 @@ interface ProgramFormDraft {
   difficulty: string;
   category: string;
   environment: ProgramEnvironment;
+  audience: ContentAudience;
+  audienceNeedsReview?: boolean;
   isPremium: boolean;
   published: boolean;
   sortOrder: number;
@@ -445,6 +453,8 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
         : `${entry.id}`.includes("immortal") || `${entry.id}`.includes("hybrid")
         ? "gym"
         : "home",
+    audience: resolveItemAudience({ audience: entry.audience, category: entry.category }),
+    audienceNeedsReview: Boolean(entry.audienceNeedsReview || !entry.audience),
     isPremium: Boolean(entry.isPremium),
     published: entry.published !== false,
     sortOrder: typeof entry.sortOrder === "number" ? entry.sortOrder : 10,
@@ -491,6 +501,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [migratingAudience, setMigratingAudience] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [slotFeedback, setSlotFeedback] = useState<
     Partial<Record<"thumbnail" | "hero", { type: "success" | "error"; text: string }>>
@@ -608,6 +619,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       difficulty: "All Levels",
       category: "Home Workout",
       environment: "home",
+      audience: "Everyone",
+      audienceNeedsReview: false,
       isPremium: false,
       published: !prefillSlot6,
       aiRulesEnabled: false,
@@ -811,6 +824,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         difficulty: editingDraft.difficulty.trim() || "All Levels",
         category: resolvedCategoryLabel,
         environment: resolvedEnv,
+        audience: editingDraft.audience,
+        audienceNeedsReview: false,
         isPremium: Boolean(editingDraft.isPremium),
         published: Boolean(editingDraft.published),
         sortOrder: Number(editingDraft.sortOrder) || 10,
@@ -882,6 +897,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           difficulty: payload.difficulty,
           category: payload.category,
           environment: payload.environment,
+          audience: payload.audience,
+          audienceNeedsReview: false,
           isPremium: payload.isPremium,
           published: payload.published,
           sortOrder: payload.sortOrder,
@@ -951,6 +968,65 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     }
   };
 
+  const handleFlagMissingAudiences = async () => {
+    if (!db) return;
+    const missing = allProgramsIncludingHidden.filter((p) => !p.audience);
+    if (missing.length === 0) {
+      setFeedback({ type: "success", text: "All programs already have an Audience assigned." });
+      return;
+    }
+    setMigratingAudience(true);
+    setFeedback(null);
+    try {
+      const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 2500);
+      if (!verifiedUid) {
+        throw new Error("Active Firebase authentication is required. Please sign in again.");
+      }
+      const nowIso = new Date().toISOString();
+      let updated = 0;
+      for (const entry of missing) {
+        const res = await safeFirestoreSetDocWithResult(
+          doc(db, "programs", entry.id),
+          {
+            id: entry.id,
+            programId: entry.programId,
+            audience: "Everyone",
+            audienceNeedsReview: true,
+            updatedAt: nowIso,
+          },
+          { merge: true },
+          true
+        );
+        if (!res.ok) {
+          throw new Error(res.error || `Failed updating "${entry.title}".`);
+        }
+        await safeFirestoreSetDocWithResult(
+          doc(db, "challenges", entry.id),
+          {
+            id: entry.id,
+            audience: "Everyone",
+            audienceNeedsReview: true,
+            updatedAt: nowIso,
+          },
+          { merge: true },
+          true
+        ).catch(() => {});
+        updated += 1;
+      }
+      setFeedback({
+        type: "success",
+        text: `Set ${updated} program${updated === 1 ? "" : "s"} to "Everyone" and flagged for review.`,
+      });
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        text: err?.message || "Failed to update missing audience fields.",
+      });
+    } finally {
+      setMigratingAudience(false);
+    }
+  };
+
   const handleDeleteCustomProgram = async (entry: ProgramCatalogEntry) => {
     if (!db || entry.isCoreFlagship) return;
     setDeletingId(entry.id);
@@ -960,17 +1036,25 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       if (!verifiedUid) {
         throw new Error("Active Firebase authentication is required to delete programs. Please sign in again.");
       }
-      await deleteDoc(doc(db, "programs", entry.id));
-      await deleteDoc(doc(db, "challenges", entry.id)).catch(() => {});
+      const deleteResult = await softDeleteFirestoreDocument({
+        collectionName: "programs",
+        docId: entry.id,
+        title: entry.title,
+        deletedByEmail: verifiedUid,
+        alsoDeleteMirrorCollection: "challenges",
+      });
+      if (!deleteResult.ok) {
+        throw new Error(deleteResult.error || "Could not archive and delete program document.");
+      }
       setConfirmDeleteId(null);
       setFeedback({
         type: "success",
-        text: `Deleted custom challenge "${entry.title}".`,
+        text: `Archived & deleted "${entry.title}". You can restore it anytime in Data Safety.`,
       });
     } catch (err: any) {
       setFeedback({
         type: "error",
-        text: err?.message || "Could not delete program document.",
+        text: err?.message || "Could not archive and delete program document.",
       });
     } finally {
       setDeletingId(null);
@@ -1012,6 +1096,15 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           >
             <Sparkles className="w-4 h-4 text-[#E10600]" />
             <span>Init Empty Slot 6</span>
+          </button>
+          <button
+            type="button"
+            disabled={migratingAudience}
+            onClick={handleFlagMissingAudiences}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-60 inline-flex items-center gap-2 cursor-pointer"
+          >
+            <AlertCircle className="w-4 h-4" />
+            <span>{migratingAudience ? "Flagging..." : "Set Missing Audience → Everyone"}</span>
           </button>
           <button
             type="button"
@@ -1407,6 +1500,32 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                   Appears in both Gym and Home Workout tabs.
                 </p>
               )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#555555] dark:text-neutral-400 mb-1">
+                Audience (Required) *
+              </label>
+              <select
+                required
+                value={editingDraft.audience}
+                onChange={(e) => {
+                  const val = e.target.value as ContentAudience;
+                  setEditingDraft((prev) =>
+                    prev ? { ...prev, audience: val, audienceNeedsReview: false } : prev
+                  );
+                }}
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-800 text-sm font-semibold text-[#171717] dark:text-white"
+              >
+                {CONTENT_AUDIENCE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt === "Everyone" ? "Everyone (Female & Male)" : opt}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-[#555555] dark:text-neutral-400 mt-1">
+                Female users see Female + Everyone. Male users see Male + Everyone.
+              </p>
             </div>
 
             {/* Access & Publish Flags */}
@@ -1983,6 +2102,14 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                       <span className={isPublished ? "text-emerald-500" : "text-amber-500"}>
                         · {isPublished ? "Published" : "Hidden"}
                       </span>
+                      <span className="text-sky-600 dark:text-sky-400">
+                        · {entry.audience || "Everyone"}
+                      </span>
+                      {(entry.audienceNeedsReview || !entry.audience) && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                          Needs Review
+                        </span>
+                      )}
                       {entry.challengeMode === "ai_personalized" && (
                         <span className="text-[#E10600]">
                           · AI Personalized{entry.aiConfig?.enabled ? "" : " (Paused)"}

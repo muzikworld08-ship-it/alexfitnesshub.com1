@@ -23,6 +23,7 @@ import AdminNutritionCatalogManager from "./admin/AdminNutritionCatalogManager";
 import AdminAiWorkoutRulesPanel from "./admin/AdminAiWorkoutRulesPanel";
 import AdminGifCheckGrid from "./admin/AdminGifCheckGrid";
 import AdminModerationPanel from "./admin/AdminModerationPanel";
+import AdminDataSafetyPanel from "./admin/AdminDataSafetyPanel";
 import { auth, db, getFirebaseIdToken, isMockFirebase, safeFirestoreSetDoc, subscribeAuthUid } from "../lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { sendEmailVerification } from "firebase/auth";
@@ -64,7 +65,7 @@ export default function AdminDashboard() {
   
   const [userQuery, setUserQuery] = useState("");
   const [exerciseQuery, setExerciseQuery] = useState("");
-  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "ai-rules" | "moderation" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">(() => {
+  const [activeAdminTab, setActiveAdminTab] = useState<"overview" | "programs" | "ai-rules" | "moderation" | "data-safety" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications">(() => {
     if (typeof window === "undefined") return "overview";
     try {
       const requested = window.sessionStorage.getItem("afh_admin_initial_tab");
@@ -75,6 +76,7 @@ export default function AdminDashboard() {
           "programs",
           "ai-rules",
           "moderation",
+          "data-safety",
           "workouts",
           "media",
           "cardio",
@@ -89,7 +91,7 @@ export default function AdminDashboard() {
           "notifications"
         ]);
         if (allowed.has(requested)) {
-          return requested as "overview" | "programs" | "ai-rules" | "moderation" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications";
+          return requested as "overview" | "programs" | "ai-rules" | "moderation" | "data-safety" | "workouts" | "media" | "cardio" | "strength" | "nutrition-catalog" | "timer-settings" | "directory" | "store" | "paystack" | "printable-pdfs" | "testimonials" | "notifications";
         }
       }
     } catch {
@@ -618,6 +620,7 @@ export default function AdminDashboard() {
     { id: "programs" as const, label: "Programs & Images", icon: Trophy, badge: "Challenges Hub" },
     { id: "ai-rules" as const, label: "AI Rules & Review", icon: Sparkles, badge: "AI" },
     { id: "moderation" as const, label: "Moderation", icon: AlertTriangle, badge: "Reports" },
+    { id: "data-safety" as const, label: "Data Safety", icon: ShieldCheck, badge: "Restore" },
     { id: "workouts" as const, label: "Workouts & Catalog", icon: Dumbbell, badge: `${exercises.length}` },
     { id: "media" as const, label: "Media & GIFs Hub", icon: Video, badge: `${mediaCoveragePercent}%` },
     { id: "cardio" as const, label: "Cardio & GPS Hub", icon: Footprints, badge: "GPS" },
@@ -1055,6 +1058,13 @@ export default function AdminDashboard() {
       {activeAdminTab === "moderation" && (
         <div className="space-y-6 animate-fade-in">
           <AdminModerationPanel />
+        </div>
+      )}
+
+      {/* VIEW: ADMIN DATA SAFETY & RESTORE */}
+      {activeAdminTab === "data-safety" && (
+        <div className="space-y-6 animate-fade-in">
+          <AdminDataSafetyPanel />
         </div>
       )}
 

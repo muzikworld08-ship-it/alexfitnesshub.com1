@@ -101,6 +101,7 @@ const StrengthCenterView = lazyWithRetry(() => import("./components/strength/Str
 const WorkoutsModuleView = lazyWithRetry(() => import("./components/WorkoutsModuleView"), "WorkoutsModuleView");
 const CustomProgramDetailView = lazyWithRetry(() => import("./components/CustomProgramDetailView"), "CustomProgramDetailView");
 const HybridWarrior180View = lazyWithRetry(() => import("./components/HybridWarrior180View"), "HybridWarrior180View");
+const GenderSelectionModal = lazyWithRetry(() => import("./components/GenderSelectionModal"), "GenderSelectionModal");
 
 
 
@@ -1284,6 +1285,7 @@ function FitnessAppContent() {
         <SwUpdateToast />
         <InstallAppSheet setView={handleSetView} />
         <ForegroundNotificationToast setView={handleSetView} />
+        {!isStartFlowView && currentView !== "onboarding" && <GenderSelectionModal />}
       </React.Suspense>
 
     </div>

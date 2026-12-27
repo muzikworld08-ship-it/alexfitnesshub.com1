@@ -5506,7 +5506,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
             weightKg: userWeight,
             heightCm: userHeight,
             age: userAge,
-            gender: onboardingData.gender ?? safeUser.gender ?? "Male",
+            gender: onboardingData.gender || safeUser.gender || "",
             activityLevel: onboardingData.activityLevel ?? safeUser.activityLevel,
             fitnessGoals: onboardingData.fitnessGoals ?? safeUser.fitnessGoals,
             pace: onboardingData.goalPace ?? safeUser.goalPace

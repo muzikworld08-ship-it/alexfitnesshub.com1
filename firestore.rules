@@ -1,12 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global default-deny safety net FIRST
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    // Verified administrators have full read/write/delete access across all Firestore collections
+    // Default-deny for non-admins; verified administrators have full read/write/delete access
     match /{document=**} {
       allow read, write: if isAdmin();
     }
@@ -40,10 +35,24 @@ service cloud.firestore {
         request.auth.token.admin == true ||
         request.auth.token.role == 'admin' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
         isVerifiedAdminEmail()
       );
+    }
+
+    function currentUserGender() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.gender
+        : '';
+    }
+
+    function isAudienceAllowed(data) {
+      return isAdmin()
+        || !('audience' in data)
+        || data.audience == 'Everyone'
+        || (isSignedIn() && (
+          (currentUserGender() == 'Female' && data.audience in ['Female', 'Everyone']) ||
+          (currentUserGender() == 'Male' && data.audience in ['Male', 'Everyone'])
+        ));
     }
 
     function isOwner(userId) {
@@ -69,14 +78,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Canonical Program Catalog & Incremental Per-Day/Cycle Schedules (Public read, Admin-only write)
+    // Canonical Program Catalog & Incremental Per-Day/Cycle Schedules (Audience-filtered read, Admin-only write)
     match /programs/{programId} {
-      allow read: if true;
+      allow get: if isAudienceAllowed(resource.data);
+      allow list: if isAdmin() || isAudienceAllowed(resource.data);
       allow create, update: if isAdmin() && request.resource.data.keys().size() <= 60;
       allow delete: if isAdmin();
 
       match /schedules/{scheduleId} {
-        allow read: if true;
+        allow read: if isAdmin() || isAudienceAllowed(get(/databases/$(database)/documents/programs/$(programId)).data);
         allow create, update: if isAdmin()
           && request.resource.data.keys().size() <= 30
           && (!('activityType' in request.resource.data) || isValidActivityType(request.resource.data.activityType));
@@ -84,9 +94,9 @@ service cloud.firestore {
       }
     }
 
-    // Authoritative Program Schedules & Workout Catalog (Public read, Admin-only write)
+    // Authoritative Program Schedules & Workout Catalog (Audience-filtered read, Admin-only write)
     match /program_schedules/{programId} {
-      allow read: if true;
+      allow read: if isAdmin() || isAudienceAllowed(resource.data);
       allow write: if isAdmin();
     }
 
@@ -124,7 +134,7 @@ service cloud.firestore {
     }
 
     match /exercises/{exerciseId} {
-      allow read: if true;
+      allow read: if isAdmin() || isAudienceAllowed(resource.data);
       allow write: if isAdmin();
     }
 
@@ -149,8 +159,13 @@ service cloud.firestore {
     }
 
     match /challenges/{challengeId} {
-      allow read: if true;
+      allow read: if isAdmin() || isAudienceAllowed(resource.data);
       allow write: if isAdmin();
+    }
+
+    // Admin soft-delete archive supporting Data Safety restore panel (Admin-only)
+    match /deleted_items/{archiveId} {
+      allow read, create, update, delete: if isAdmin();
     }
 
     // Store Catalog & Testimonials (Public read, Admin-only write)
@@ -213,16 +228,26 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // User Profiles: owner can read/write own profile (cannot self-elevate role), Admin has full access
+    // User Profiles: owner can read/write own profile (cannot self-elevate role/admin/subscription), Admin has full access
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isAdmin() || (
         isOwner(userId) &&
-        (!('role' in request.resource.data) || request.resource.data.role == 'user')
+        (!('role' in request.resource.data) || request.resource.data.role == 'user') &&
+        (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false) &&
+        (!('admin' in request.resource.data) || request.resource.data.admin == false) &&
+        (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false) &&
+        (!('subscriptionStatus' in request.resource.data) || request.resource.data.subscriptionStatus in ['free', 'none', '']) &&
+        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', ''])
       );
       allow update: if isAdmin() || (
         isOwner(userId) &&
         (!('role' in request.resource.data) || (('role' in resource.data) && request.resource.data.role == resource.data.role)) &&
+        (!('isAdmin' in request.resource.data) || (('isAdmin' in resource.data) && request.resource.data.isAdmin == resource.data.isAdmin)) &&
+        (!('admin' in request.resource.data) || (('admin' in resource.data) && request.resource.data.admin == resource.data.admin)) &&
+        (!('isPremium' in request.resource.data) || (('isPremium' in resource.data) && request.resource.data.isPremium == resource.data.isPremium)) &&
+        (!('subscriptionStatus' in request.resource.data) || (('subscriptionStatus' in resource.data) && request.resource.data.subscriptionStatus == resource.data.subscriptionStatus)) &&
+        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', '']) &&
         (!('onboardingCompleted' in request.resource.data) || request.resource.data.onboardingCompleted is bool) &&
         (!('onboardingStep' in request.resource.data) || (request.resource.data.onboardingStep is number && request.resource.data.onboardingStep >= 1 && request.resource.data.onboardingStep <= 5)) &&
         (!('onboardingCompletedAt' in request.resource.data) || request.resource.data.onboardingCompletedAt is timestamp || request.resource.data.onboardingCompletedAt is string) &&

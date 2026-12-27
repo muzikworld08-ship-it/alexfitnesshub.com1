@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { isHomeEligibleExercise } from "../utils/dynamicWorkoutEngine";
 import { isExplicitlyMarkedWomenWorkout } from "../data/womenConfidenceProgramData";
+import { isAudienceVisibleToUser, resolveItemAudience } from "../utils/audienceFilter";
 import WorkoutVisual from "./WorkoutVisual";
 import MuscleAnatomyVisual from "./MuscleAnatomyVisual";
 import PageHero from "./PageHero";
@@ -744,7 +745,15 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
     const runPass = (relaxFilters: boolean): Exercise[] => {
       const matched = exercises.filter(ex => {
         if (!ex || (ex as any).isDeleted === true) return false;
-        // Women-tagged exercises remain discoverable during explicit searches, admin browsing, or relaxed search passes
+        // Strict gender audience enforcement across lists, search, recommendations, and relaxed passes
+        const exAudience = resolveItemAudience({
+          audience: (ex as any).audience,
+          genderSuitability: (ex as any).genderSuitability,
+          womenCategories: (ex as any).womenCategories,
+          category: ex.category,
+        });
+        if (!isAudienceVisibleToUser(exAudience, user?.gender, isAdmin)) return false;
+        // Women-tagged exercises remain discoverable to Female users during explicit searches, admin browsing, or relaxed search passes
         if (!relaxFilters && !query && !isAdmin && isExplicitlyMarkedWomenWorkout(ex)) return false;
 
         const exCategories = Array.isArray(ex.categories) ? ex.categories : [];
@@ -967,7 +976,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
     }
 
     return { list: strictResults, relaxed: false };
-  }, [exercises, deferredSearchQuery, selectedCategory, selectedDifficulty, selectedMuscleGroup, selectedEquipment, selectedExerciseType, selectedTrainingGoal, selectedEnvironment, isUserPremium, isAdmin, activeFiltersCount]);
+  }, [exercises, deferredSearchQuery, selectedCategory, selectedDifficulty, selectedMuscleGroup, selectedEquipment, selectedExerciseType, selectedTrainingGoal, selectedEnvironment, isUserPremium, isAdmin, user?.gender, activeFiltersCount]);
 
   const filteredExercises = filteredExercisesResult.list;
   const usedFilterRelaxation = filteredExercisesResult.relaxed;
