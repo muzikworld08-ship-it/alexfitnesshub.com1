@@ -108,6 +108,9 @@ export interface CardioActivityRecord {
   date: string; // ISO
   startTime: string; // ISO
   endTime: string; // ISO
+  userTimeZone?: string;
+  localStartTimeLabel?: string;
+  localEndTimeLabel?: string;
   distanceKm: number;
   movingTimeSec: number;
   elapsedTimeSec: number;
@@ -161,6 +164,9 @@ export interface CardioCompletionDraft {
   activityType: CardioActivityType;
   startTimeIso: string;
   endTimeIso: string;
+  userTimeZone?: string;
+  localStartTimeLabel?: string;
+  localEndTimeLabel?: string;
   movingTimeSec: number;
   elapsedTimeSec: number;
   distanceKm: number;
@@ -255,10 +261,13 @@ export interface CardioPublicProfile {
 
 export type GpsSignalStatus =
   | "idle"
+  | "initializing"
   | "acquiring"
   | "locked"
   | "weak"
+  | "timeout"
   | "lost"
+  | "disconnected"
   | "reconnected"
   | "denied"
   | "unavailable"

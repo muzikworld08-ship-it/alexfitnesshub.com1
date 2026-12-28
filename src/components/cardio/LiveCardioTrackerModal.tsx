@@ -38,6 +38,7 @@ import {
   createElevationSmootherState,
   ElevationSmootherState,
   evaluateGpsStep,
+  formatCardioLocalTimeWithZone,
   formatDurationClock,
   formatPace,
   getActivityConfig,
@@ -51,6 +52,7 @@ import {
   KalmanGpsState,
   MIN_PACE_DISTANCE_METERS,
   pushSmoothedElevationSample,
+  resolveDeviceTimeZone,
   smoothGpsPointKalman
 } from "../../utils/cardioAnalytics";
 import {
@@ -167,6 +169,12 @@ export default function LiveCardioTrackerModal({
   });
   const lastValidFixMsRef = useRef<number>(0);
   const wasSignalLostRef = useRef<boolean>(false);
+  const lockWaitSecondsRef = useRef<number>(0);
+  lockWaitSecondsRef.current = lockWaitSeconds;
+  const userTimeZone = useMemo(() => resolveDeviceTimeZone(), []);
+  const [liveLocalClock, setLiveLocalClock] = useState<string>(() =>
+    formatCardioLocalTimeWithZone(Date.now(), resolveDeviceTimeZone())
+  );
 
   // Map & panel HUD controls
   const [statsExpanded, setStatsExpanded] = useState<boolean>(false);
@@ -269,12 +277,13 @@ export default function LiveCardioTrackerModal({
       lastClockTickRef.current = now;
 
       setElapsedSeconds(Math.max(0, Math.floor((now - startedAt) / 1000)));
+      setLiveLocalClock(formatCardioLocalTimeWithZone(now, userTimeZone));
       if (!isPaused && !autoPaused) {
         movingMsRef.current += deltaMs;
         setMovingSeconds(Math.floor(movingMsRef.current / 1000));
       }
 
-      // Detect GPS signal loss (>15s without any fresh valid fix during active outdoor recording)
+      // Detect GPS disconnect only after sustained gap (>= GPS_SIGNAL_LOST_MS, 25s) during active outdoor recording
       if (
         config.usesGps &&
         lastValidFixMsRef.current > 0 &&
@@ -282,8 +291,8 @@ export default function LiveCardioTrackerModal({
       ) {
         if (!wasSignalLostRef.current) {
           wasSignalLostRef.current = true;
-          setGpsStatus("lost");
-          setGpsDetail("GPS SIGNAL LOST — waiting for satellite fix...");
+          setGpsStatus("disconnected");
+          setGpsDetail("GPS disconnected — preserving recorded route while waiting to reconnect...");
         }
       }
 
@@ -444,9 +453,9 @@ export default function LiveCardioTrackerModal({
             setBestLockAccuracyM((prev) =>
               prev === null ? Math.round(acc) : Math.min(prev, Math.round(acc))
             );
-            // Hold recording timer at 00:00 until first good GPS fix (<= 25m) or 15s timeout
-            if (acc <= GPS_LOCK_ACCURACY_M || lockWaitSeconds >= 15) {
-              setGpsStatus("locked");
+            // Hold recording timer at 00:00 until first good GPS fix (<= 25m) or 15s wait elapsed
+            if (acc <= GPS_LOCK_ACCURACY_M || lockWaitSecondsRef.current >= 15) {
+              setGpsStatus(acc <= GPS_LOCK_ACCURACY_M ? "locked" : "weak");
               startRecordingFromLock(incoming);
             }
             return;
@@ -741,12 +750,17 @@ export default function LiveCardioTrackerModal({
       : undefined;
     const heartRateMax = hasHeartRate ? Math.max(...hrSamples) : undefined;
 
+    const endNowIso = new Date().toISOString();
+    const startIso = new Date(startedAt).toISOString();
     const resolvedContext = workoutContext || initialDraft?.workoutContext;
     const completion: CardioCompletionDraft = {
       id: sessionId,
       activityType: actType,
-      startTimeIso: new Date(startedAt).toISOString(),
-      endTimeIso: new Date().toISOString(),
+      startTimeIso: startIso,
+      endTimeIso: endNowIso,
+      userTimeZone,
+      localStartTimeLabel: formatCardioLocalTimeWithZone(startIso, userTimeZone),
+      localEndTimeLabel: formatCardioLocalTimeWithZone(endNowIso, userTimeZone),
       movingTimeSec: Math.max(1, movingSeconds),
       elapsedTimeSec: Math.max(1, elapsedSeconds),
       distanceKm: Number(distanceKm.toFixed(2)),
@@ -773,40 +787,52 @@ export default function LiveCardioTrackerModal({
   const statusLabelText = (() => {
     if (!config.usesGps) return "INDOOR MODE";
     if (gatePhase === "need_prompt" || gatePhase === "denied" || gpsStatus === "denied") {
-      return "LOCATION PERMISSION REQUIRED";
+      return "PERMISSION DENIED";
     }
     if (gatePhase === "gps_off" || gpsStatus === "unavailable") {
-      return "GPS SIGNAL LOST";
+      return "GPS UNAVAILABLE";
     }
-    if (gpsStatus === "lost") {
-      return "GPS SIGNAL LOST";
+    if (gpsStatus === "disconnected" || gpsStatus === "lost") {
+      return "GPS DISCONNECTED";
+    }
+    if (gpsStatus === "timeout") {
+      return "GPS TIMEOUT — RETRYING";
     }
     if (gpsStatus === "reconnected" || reconnectedUntilMs > Date.now()) {
-      return "GPS RECONNECTED";
+      return "GPS CONNECTED";
+    }
+    if (gpsStatus === "initializing") {
+      return "GPS INITIALIZING";
     }
     if (gatePhase === "acquiring_lock") {
       if (bestLockAccuracyM !== null && bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M && lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC) {
-        return `GPS SIGNAL WEAK (±${bestLockAccuracyM}m)`;
+        return `WEAK GPS (±${bestLockAccuracyM}m)`;
       }
-      return bestLockAccuracyM !== null ? `ACQUIRING GPS (±${bestLockAccuracyM}m)` : "ACQUIRING GPS";
+      return bestLockAccuracyM !== null ? `GPS INITIALIZING (±${bestLockAccuracyM}m)` : "GPS INITIALIZING";
     }
     if (gatePhase === "recording" && !isPaused && !autoPaused) {
-      if (gpsStatus === "weak") return "GPS SIGNAL WEAK";
-      return "TRACKING";
+      if (gpsStatus === "weak") {
+        return diagSnapshot.accuracyM !== null
+          ? `WEAK GPS (±${Math.round(diagSnapshot.accuracyM)}m)`
+          : "WEAK GPS";
+      }
+      return "GPS CONNECTED";
     }
     if (gpsStatus === "locked" || gpsStatus === "background_active") {
-      return "GPS LOCKED";
+      return "GPS CONNECTED";
     }
     if (gpsStatus === "weak") {
-      return "GPS SIGNAL WEAK";
+      return diagSnapshot.accuracyM !== null
+        ? `WEAK GPS (±${Math.round(diagSnapshot.accuracyM)}m)`
+        : "WEAK GPS";
     }
-    return "ACQUIRING GPS";
+    return "GPS INITIALIZING";
   })();
 
   const signalBadgeColor =
-    statusLabelText === "GPS LOCKED" || statusLabelText === "TRACKING" || statusLabelText === "GPS RECONNECTED"
+    statusLabelText === "GPS CONNECTED" || statusLabelText === "INDOOR MODE"
       ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-      : statusLabelText === "LOCATION PERMISSION REQUIRED" || statusLabelText === "GPS SIGNAL LOST"
+      : statusLabelText === "PERMISSION DENIED" || statusLabelText === "GPS UNAVAILABLE" || statusLabelText === "GPS DISCONNECTED"
       ? "bg-red-500/20 text-red-300 border-red-500/40"
       : "bg-amber-500/20 text-amber-300 border-amber-500/40";
 
@@ -999,7 +1025,7 @@ export default function LiveCardioTrackerModal({
                   ? "· Paused"
                   : autoPaused
                   ? "· Auto-Paused"
-                  : "· Recording"}
+                  : `· ${liveLocalClock}`}
               </span>
             </div>
 
@@ -1012,6 +1038,12 @@ export default function LiveCardioTrackerModal({
               {statsExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
             </button>
           </div>
+          {gatePhase === "recording" && (
+            <div className="flex items-center justify-between text-[10px] font-mono text-[var(--text-muted)] dark:text-neutral-400 px-1">
+              <span>Started {formatCardioLocalTimeWithZone(startedAt, userTimeZone)}</span>
+              <span className="truncate max-w-[160px]">{userTimeZone}</span>
+            </div>
+          )}
 
           {/* Primary Strava Telemetry Row: Time · Pace · Distance */}
           <div className="grid grid-cols-3 gap-2 text-center bg-[var(--surface)] dark:bg-[#14141A] border border-white/8 rounded-2xl py-3 px-2">

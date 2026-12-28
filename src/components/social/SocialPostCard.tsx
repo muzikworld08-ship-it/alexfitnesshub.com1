@@ -26,6 +26,7 @@ import {
   formatLocalDate,
   formatLocalTime,
 } from "../../services/dateTimeService";
+import { formatCardioTimeRange } from "../../utils/cardioAnalytics";
 import type { CommunityPost } from "../../types";
 
 interface SocialPostCardProps {
@@ -519,6 +520,17 @@ export const SocialPostCard = React.memo(function SocialPostCard({
                 </p>
               </div>
             </div>
+            {(post.cardioMeta.localStartTimeLabel || post.cardioMeta.startTime) && (
+              <p className="mt-2 pt-2 border-t border-[#E10600]/15 text-[10px] font-mono text-[var(--fg-muted)]">
+                {post.cardioMeta.localStartTimeLabel && post.cardioMeta.localEndTimeLabel
+                  ? `${post.cardioMeta.localStartTimeLabel.replace(/\s*\([^)]+\)\s*$/, "")} – ${post.cardioMeta.localEndTimeLabel}`
+                  : formatCardioTimeRange(
+                      post.cardioMeta.startTime,
+                      post.cardioMeta.endTime,
+                      post.cardioMeta.userTimeZone
+                    )}
+              </p>
+            )}
           </div>
         </div>
       )}

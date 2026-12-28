@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { CardioActivityRecord, GpsRoutePoint } from "../../types/cardio";
 import {
+  formatCardioTimeRange,
   formatDurationClock,
   formatPace,
   generateActivityIntelligence,
@@ -117,10 +118,22 @@ export default function CardioActivityDetailModal({
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#E5E5E5] dark:border-[#303030] bg-[#F7F7F7] dark:bg-[#101012] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[10px] font-mono font-bold uppercase text-[#E10600]">
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold uppercase text-[#E10600]">
               <span>{cfg.label}</span>
               <span>·</span>
-              <span>{new Date(activity.date).toLocaleString()}</span>
+              <span>{new Date(activity.date).toLocaleDateString()}</span>
+              {(activity.startTime || activity.endTime) && (
+                <>
+                  <span>·</span>
+                  <span>
+                    {formatCardioTimeRange(
+                      activity.startTime || activity.date,
+                      activity.endTime || activity.date,
+                      activity.userTimeZone
+                    )}
+                  </span>
+                </>
+              )}
               <span className="px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 text-[#171717] dark:text-neutral-200">
                 {activity.visibility === "public" ? "Public" : "Private"}
               </span>

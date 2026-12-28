@@ -40,6 +40,7 @@ import {
   DAILY_PROGRESS_UPDATED_EVENT,
   getUnifiedDailySnapshot
 } from "../utils/dailyProgressSourceOfTruth";
+import { TikTokProfileSection } from "./social/UserSocialProfileModal";
 
 interface ProfileViewProps {
   setView: (view: string) => void;
@@ -368,6 +369,33 @@ export default function ProfileView({ setView }: ProfileViewProps) {
             </span>
           </div>
         </div>
+      </section>
+
+      {/* TikTok-Style Social Profile Grid: Following / Followers / Posts / Saved */}
+      <section className="bg-[var(--surface)] dark:bg-[#111116] border border-[var(--border)] dark:border-white/10 rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
+            Your Feed Profile
+          </h2>
+          <button
+            type="button"
+            onClick={() => setView("home")}
+            className="text-xs font-bold text-[#E10600] hover:underline cursor-pointer"
+          >
+            Open Feed
+          </button>
+        </div>
+        <TikTokProfileSection
+          targetUserId={user.uid}
+          currentUserId={user.uid}
+          initialProfile={{
+            displayName: user.displayName || user.username || "Athlete",
+            username: user.username,
+            photoURL: user.photoURL,
+            primaryGoal: user.fitnessGoals,
+          }}
+          showHeaderIdentity={false}
+        />
       </section>
 
       {/* Personal Stats & Assigned Coach */}

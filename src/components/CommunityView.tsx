@@ -1987,6 +1987,12 @@ export default function CommunityView() {
                           ? "commented on your post."
                           : notif.type === "reply"
                           ? "replied to your comment."
+                          : notif.type === "repost"
+                          ? "reposted your post."
+                          : notif.type === "save"
+                          ? "saved your post."
+                          : notif.type === "share"
+                          ? "shared your post."
                           : "started following you."}
                       </p>
                       {notif.commentText && (

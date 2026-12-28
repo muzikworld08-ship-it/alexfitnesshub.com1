@@ -1025,7 +1025,7 @@ function FitnessAppContent() {
             view={currentView}
             direction={navDirection}
             reducedMotion={Boolean(shouldReduceMotion)}
-            slideTabs={isNewNavEnabled}
+            slideTabs={true}
           >
             <SectionErrorBoundary key={currentView} resetKey={currentView} fallbackTitle="Something went wrong">
               <React.Suspense fallback={renderSkeletonForView(currentView)}>

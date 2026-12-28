@@ -45,6 +45,7 @@ import { GymPageBackdrop } from "../GymBackgroundStage";
 import SocialStoriesBar from "./SocialStoriesBar";
 import SocialPostCard, { ImageLightboxModal } from "./SocialPostCard";
 import SocialCommentsModal from "./SocialCommentsModal";
+import UserSocialProfileModal from "./UserSocialProfileModal";
 import {
   COMMUNITY_CATEGORIES,
   OPEN_POST_COMPOSER_EVENT,
@@ -333,7 +334,13 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
     });
 
     try {
-      await togglePostBookmark(post.id, user.uid, wasBookmarked);
+      await togglePostBookmark(post.id, user.uid, wasBookmarked, {
+        senderName: user.displayName || user.username || "Athlete",
+        senderUsername: user.username,
+        senderPhotoUrl: user.photoURL,
+        postAuthorId: post.userId,
+        postSnippet: post.content,
+      });
       notify(wasBookmarked ? "Removed from Saved." : "Saved to Bookmarks.", "success");
       if (feedTab === "bookmarks" && wasBookmarked) {
         setPosts((prev) => prev.filter((p) => p.id !== post.id));
@@ -448,7 +455,14 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
       setPosts((prev) =>
         prev.map((p) => (p.id === post.id ? { ...p, sharesCount: (p.sharesCount ?? 0) + 1 } : p))
       );
-      void incrementPostShareCount(post.id);
+      void incrementPostShareCount(post.id, {
+        senderId: user?.uid,
+        senderName: user?.displayName || user?.username || "Athlete",
+        senderUsername: user?.username,
+        senderPhotoUrl: user?.photoURL,
+        postAuthorId: post.userId,
+        postSnippet: post.content,
+      });
     }
   };
 
@@ -1088,136 +1102,16 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
         </div>
       )}
 
-      {/* Athlete Profile Quick Drawer/Modal */}
+      {/* TikTok-Style User Profile Modal with Followers / Following / 3-Column Posts Grid */}
       {viewingProfileUid && (
-        <div
-          className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setViewingProfileUid(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--line)] p-5 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase tracking-tight text-[var(--fg)]">
-                Athlete Profile
-              </h3>
-              <button
-                type="button"
-                onClick={() => setViewingProfileUid(null)}
-                aria-label="Close profile card"
-                className="w-9 h-9 rounded-full bg-[var(--surface-2)] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {loadingProfile ? (
-              <div className="py-8 flex items-center justify-center gap-2 text-xs text-[var(--fg-muted)]">
-                <Loader2 className="w-4 h-4 animate-spin text-[var(--primary)]" />
-                <span>Loading athlete stats...</span>
-              </div>
-            ) : profileData ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-3.5">
-                  {profileData.photoURL ? (
-                    <img
-                      src={profileData.photoURL}
-                      alt={profileData.displayName}
-                      referrerPolicy="no-referrer"
-                      className="w-14 h-14 rounded-full object-cover border-2 border-[var(--primary)] shrink-0"
-                    />
-                  ) : (
-                    <div className="w-14 h-14 rounded-full bg-[var(--primary)] text-white font-black text-lg flex items-center justify-center shrink-0">
-                      {(profileData.displayName || "A").charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="text-base font-bold text-[var(--fg)] truncate">
-                        {profileData.displayName}
-                      </h4>
-                      <ShieldCheck className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                    </div>
-                    {profileData.username && (
-                      <p className="text-xs text-[var(--fg-muted)] truncate">
-                        @{profileData.username}
-                      </p>
-                    )}
-                    {profileData.primaryGoal && (
-                      <p className="text-[11px] font-semibold text-[var(--primary)] mt-0.5 truncate">
-                        Goal: {profileData.primaryGoal}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-center bg-[var(--surface-2)] rounded-2xl p-3 border border-[var(--line)]">
-                  <div>
-                    <div className="text-base font-black text-[var(--fg)] tabular-nums">
-                      {profileData.postsCount}
-                    </div>
-                    <div className="text-[10px] font-bold uppercase text-[var(--fg-muted)]">
-                      Posts
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-base font-black text-[var(--fg)] tabular-nums">
-                      {profileData.followersCount}
-                    </div>
-                    <div className="text-[10px] font-bold uppercase text-[var(--fg-muted)]">
-                      Followers
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-base font-black text-[var(--fg)] tabular-nums">
-                      {profileData.followingCount}
-                    </div>
-                    <div className="text-[10px] font-bold uppercase text-[var(--fg-muted)]">
-                      Following
-                    </div>
-                  </div>
-                </div>
-
-                {profileData.bio && (
-                  <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
-                    {profileData.bio}
-                  </p>
-                )}
-
-                {user?.uid && viewingProfileUid !== user.uid && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleToggleFollow(viewingProfileUid, profileData.displayName)
-                    }
-                    className={`w-full min-h-[44px] rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer ${
-                      followingIds.includes(viewingProfileUid)
-                        ? "bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)]"
-                        : "afh-btn-red-glow"
-                    }`}
-                  >
-                    {followingIds.includes(viewingProfileUid) ? (
-                      <>
-                        <UserCheck className="w-4 h-4 text-emerald-500" />
-                        <span>Following Athlete</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus className="w-4 h-4" />
-                        <span>Follow Athlete</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-[var(--fg-muted)] py-4 text-center">
-                Athlete profile details are currently unavailable.
-              </p>
-            )}
-          </div>
-        </div>
+        <UserSocialProfileModal
+          targetUserId={viewingProfileUid}
+          currentUserId={user?.uid}
+          initialProfile={profileData}
+          isFollowing={followingIds.includes(viewingProfileUid)}
+          onToggleFollow={(uid, name) => void handleToggleFollow(uid, name)}
+          onClose={() => setViewingProfileUid(null)}
+        />
       )}
 
       {/* Full-Screen Photo Lightbox */}

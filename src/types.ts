@@ -203,7 +203,7 @@ export interface CommunityNotification {
   senderName: string;
   senderUsername?: string;
   senderPhotoUrl?: string;
-  type: "like" | "comment" | "reply" | "follow";
+  type: "like" | "comment" | "reply" | "follow" | "repost" | "save" | "share";
   postId?: string;
   postSnippet?: string;
   commentId?: string;
@@ -269,6 +269,11 @@ export interface CommunityPost {
     movingTimeSec: number;
     caloriesBurned: number;
     avgPaceSecPerKm?: number;
+    startTime?: string;
+    endTime?: string;
+    userTimeZone?: string;
+    localStartTimeLabel?: string;
+    localEndTimeLabel?: string;
   };
   likes: string[]; // list of user Uids
   comments: CommunityCommentItem[];

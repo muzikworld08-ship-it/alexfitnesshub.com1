@@ -30,9 +30,9 @@ export const AppScreen: React.FC<AppScreenProps> = ({
       : kind === "tab"
         ? slideTabs
           ? {
-              enter: (dir: number) => ({ x: dir >= 0 ? "18%" : "-18%", opacity: 0.35 }),
+              enter: (dir: number) => ({ x: dir >= 0 ? "22%" : "-22%", opacity: 0.4 }),
               center: { x: 0, opacity: 1 },
-              exit: (dir: number) => ({ x: dir >= 0 ? "-10%" : "10%", opacity: 0 })
+              exit: (dir: number) => ({ x: dir >= 0 ? "-14%" : "14%", opacity: 0 })
             }
           : {
               enter: { opacity: 0 },
@@ -41,17 +41,17 @@ export const AppScreen: React.FC<AppScreenProps> = ({
             }
         : kind === "sheet"
           ? {
-              enter: { y: "100%", opacity: 0.6 },
+              enter: { y: "100%", opacity: 0.7 },
               center: { y: 0, opacity: 1 },
               exit: { y: "100%", opacity: 0 }
             }
           : {
-              enter: (dir: number) => ({ x: dir >= 0 ? "100%" : "-32%", opacity: 0.45 }),
+              enter: (dir: number) => ({ x: dir >= 0 ? "100%" : "-28%", opacity: 0.5 }),
               center: { x: 0, opacity: 1 },
-              exit: (dir: number) => ({ x: dir >= 0 ? "-32%" : "100%", opacity: 0 })
+              exit: (dir: number) => ({ x: dir >= 0 ? "-28%" : "100%", opacity: 0 })
             };
 
-  const duration = reducedMotion ? 0.01 : kind === "tab" ? (slideTabs ? 0.14 : 0.08) : 0.16;
+  const duration = reducedMotion ? 0.01 : kind === "tab" ? (slideTabs ? 0.22 : 0.1) : 0.24;
 
   return (
     <motion.div

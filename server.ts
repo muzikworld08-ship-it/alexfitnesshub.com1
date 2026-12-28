@@ -5765,8 +5765,7 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     const requirePersistent =
       req.body.requirePersistent === true ||
       requestedFolder === "programs" ||
-      requestedFolder === "challenge-media" ||
-      requestedFolder === "posts";
+      requestedFolder === "challenge-media";
     const resolvedFolder =
       requestedFolder === "posts"
         ? `posts/${decodedUser.uid}/${safePostId}/${postMediaSubfolder}`

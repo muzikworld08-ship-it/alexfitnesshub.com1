@@ -26,11 +26,14 @@ import {
   computeKmSplits,
   computePaceAndSpeed,
   computePaceZoneBreakdown,
+  formatCardioLocalTimeWithZone,
+  formatCardioTimeRange,
   formatDurationClock,
   formatPace,
   generateActivityIntelligence,
   getActivityConfig,
-  redactRouteEndpoints
+  redactRouteEndpoints,
+  resolveDeviceTimeZone
 } from "../../utils/cardioAnalytics";
 import { captureNativePhoto } from "../../platform/nativeMedia";
 import { isCapacitorNative } from "../../platform/apiClient";
@@ -169,6 +172,13 @@ export default function ActivityCompletionSheet({
       date: draft.endTimeIso,
       startTime: draft.startTimeIso,
       endTime: draft.endTimeIso,
+      userTimeZone: draft.userTimeZone || resolveDeviceTimeZone(),
+      localStartTimeLabel:
+        draft.localStartTimeLabel ||
+        formatCardioLocalTimeWithZone(draft.startTimeIso, draft.userTimeZone),
+      localEndTimeLabel:
+        draft.localEndTimeLabel ||
+        formatCardioLocalTimeWithZone(draft.endTimeIso, draft.userTimeZone),
       distanceKm: effectiveDistanceKm,
       movingTimeSec: draft.movingTimeSec,
       elapsedTimeSec: draft.elapsedTimeSec,
@@ -283,6 +293,9 @@ export default function ActivityCompletionSheet({
             <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight">
               Review &amp; Save Activity
             </h2>
+            <p className="text-[11px] font-mono text-[#666666] dark:text-neutral-400 mt-0.5">
+              {formatCardioTimeRange(draft.startTimeIso, draft.endTimeIso, draft.userTimeZone)}
+            </p>
           </div>
           <button
             type="button"

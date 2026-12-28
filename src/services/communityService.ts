@@ -223,10 +223,48 @@ export async function uploadCommunityMediaWithPath(
       code.includes("storage/unauthenticated") ||
       String(error?.message || "").toLowerCase().includes("permission");
 
+    // Attempt authenticated alternate user-scoped path (`users/{uid}/community/...`) first
+    // in case live Firebase Storage rules allow `/users/{uid}/...` before `posts/{uid}/...` is deployed
+    if (isPermissionIssue && currentUser && mediaType !== "audio") {
+      try {
+        onProgress?.(20, `Uploading ${mediaType} via secure user space...`);
+        const altPath = `users/${safeUid}/community/${safePostId}/${folder}/${fileName}`;
+        const altRef = ref(storage, altPath);
+        const altTask = uploadBytesResumable(altRef, fileOrBlob, {
+          contentType: mimeType,
+          cacheControl: "public,max-age=31536000",
+        });
+        const altResult = await new Promise<{ url: string; path: string }>((resolve, reject) => {
+          altTask.on(
+            "state_changed",
+            (snapshot) => {
+              const total = snapshot.totalBytes || 1;
+              const pct = Math.min(99, Math.round((snapshot.bytesTransferred / total) * 100));
+              onProgress?.(pct, `Uploading ${mediaType} (${pct}%)...`);
+            },
+            (err) => reject(err),
+            async () => {
+              try {
+                const downloadUrl = await getDownloadURL(altTask.snapshot.ref);
+                onProgress?.(100, "Upload complete!");
+                resolve({ url: downloadUrl, path: altPath });
+              } catch (uErr) {
+                reject(uErr);
+              }
+            }
+          );
+        });
+        return altResult;
+      } catch (altErr: any) {
+        console.warn(`[CommunityMedia] Alternate user-scoped Storage path failed:`, altErr?.code || altErr?.message);
+      }
+    }
+
     // Attempt authenticated server-side fallback scoped to the verified caller's UID
+    let fallbackErrorMessage = "";
     if (isPermissionIssue && currentUser) {
       try {
-        onProgress?.(30, `Retrying ${mediaType} upload securely...`);
+        onProgress?.(35, `Retrying ${mediaType} upload securely...`);
         const renewedToken = await currentUser.getIdToken(true);
         const fallback = await uploadCommunityMediaViaBackendFallback({
           fileOrBlob,
@@ -239,11 +277,15 @@ export async function uploadCommunityMediaWithPath(
         onProgress?.(100, "Upload complete!");
         return fallback;
       } catch (fallbackErr: any) {
+        fallbackErrorMessage = String(fallbackErr?.message || "");
         console.error(`[CommunityMedia] Fallback upload failed for ${storagePath}:`, fallbackErr);
       }
     }
 
     console.error(`[CommunityMedia] Storage upload failed for ${storagePath}:`, error);
+    if (isPermissionIssue && fallbackErrorMessage) {
+      throw new Error(`Could not upload ${mediaType}: ${fallbackErrorMessage}`);
+    }
     throw new Error(error?.message || `Failed to upload ${mediaType} to storage.`);
   }
 }
@@ -441,6 +483,11 @@ export async function fetchCommunityFeed(params: {
               movingTimeSec,
               caloriesBurned: calories,
               avgPaceSecPerKm: act.avgPaceSecPerKm,
+              ...(act.startTime ? { startTime: act.startTime } : {}),
+              ...(act.endTime ? { endTime: act.endTime } : {}),
+              ...(act.userTimeZone ? { userTimeZone: act.userTimeZone } : {}),
+              ...(act.localStartTimeLabel ? { localStartTimeLabel: act.localStartTimeLabel } : {}),
+              ...(act.localEndTimeLabel ? { localEndTimeLabel: act.localEndTimeLabel } : {}),
             },
             likeCount: act.kudosCount || 0,
             commentCount: act.commentCount || 0,
@@ -702,19 +749,58 @@ export async function repostCommunityPost(
     }
   }
 
+  // Notify original post author of repost
+  const notifyTargetUid = originalPost.userId;
+  if (notifyTargetUid && notifyTargetUid !== currentUser.uid) {
+    createInAppNotification({
+      recipientId: notifyTargetUid,
+      senderId: currentUser.uid,
+      senderName: currentUser.displayName || currentUser.username || "Athlete",
+      senderUsername: currentUser.username,
+      senderPhotoUrl: currentUser.photoURL,
+      type: "repost",
+      postId: originalPost.id,
+      postSnippet: (originalPost.content || "").slice(0, 80),
+    }).catch(() => {});
+  }
+
   recordFirestoreSuccess();
   return repostDoc;
 }
 
-export async function incrementPostShareCount(postId: string): Promise<void> {
+export async function incrementPostShareCount(
+  postId: string,
+  meta?: {
+    senderId?: string;
+    senderName?: string;
+    senderUsername?: string;
+    senderPhotoUrl?: string;
+    postAuthorId?: string;
+    postSnippet?: string;
+  }
+): Promise<void> {
   const safePostId = sanitizeId(postId);
   if (!safePostId || !db || isMockFirebase) return;
   try {
-    await updateDoc(doc(db, "community_posts", safePostId), {
-      sharesCount: increment(1),
-      updatedAt: new Date().toISOString(),
-    });
-    recordFirestoreWrite("community_posts", 1);
+    if (!safePostId.startsWith("cardio_")) {
+      await updateDoc(doc(db, "community_posts", safePostId), {
+        sharesCount: increment(1),
+        updatedAt: new Date().toISOString(),
+      });
+      recordFirestoreWrite("community_posts", 1);
+    }
+    if (meta?.senderId && meta?.postAuthorId && meta.postAuthorId !== meta.senderId) {
+      createInAppNotification({
+        recipientId: meta.postAuthorId,
+        senderId: meta.senderId,
+        senderName: meta.senderName || "Athlete",
+        senderUsername: meta.senderUsername,
+        senderPhotoUrl: meta.senderPhotoUrl,
+        type: "share",
+        postId: safePostId,
+        postSnippet: meta.postSnippet?.slice(0, 80),
+      }).catch(() => {});
+    }
   } catch {
     // Non-blocking
   }
@@ -1186,7 +1272,7 @@ export async function createInAppNotification(params: {
   senderName: string;
   senderUsername?: string;
   senderPhotoUrl?: string;
-  type: "like" | "comment" | "reply" | "follow";
+  type: "like" | "comment" | "reply" | "follow" | "repost" | "save" | "share";
   postId?: string;
   postSnippet?: string;
   commentId?: string;
@@ -1318,7 +1404,14 @@ export async function fetchUserBookmarkedPostIds(userId: string): Promise<string
 export async function togglePostBookmark(
   postId: string,
   userId: string,
-  currentlyBookmarked: boolean
+  currentlyBookmarked: boolean,
+  meta?: {
+    senderName?: string;
+    senderUsername?: string;
+    senderPhotoUrl?: string;
+    postAuthorId?: string;
+    postSnippet?: string;
+  }
 ): Promise<boolean> {
   const safePostId = sanitizeId(postId);
   const safeUid = sanitizeId(userId);
@@ -1350,6 +1443,18 @@ export async function togglePostBookmark(
         postId: safePostId,
         createdAt: new Date().toISOString(),
       });
+      if (meta?.postAuthorId && meta.postAuthorId !== safeUid) {
+        createInAppNotification({
+          recipientId: meta.postAuthorId,
+          senderId: safeUid,
+          senderName: meta.senderName || "Athlete",
+          senderUsername: meta.senderUsername,
+          senderPhotoUrl: meta.senderPhotoUrl,
+          type: "save",
+          postId: safePostId,
+          postSnippet: meta.postSnippet?.slice(0, 80),
+        }).catch(() => {});
+      }
     } else {
       await deleteDoc(bookmarkRef);
     }
@@ -1359,6 +1464,98 @@ export async function togglePostBookmark(
   } catch (err: any) {
     recordFirestoreError(`users/${safeUid}/bookmarks`, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     throw err;
+  }
+}
+
+/**
+ * Fetches posts authored by a specific user (for TikTok-style 3-column profile grids).
+ * Includes public cardio activities shared by that user, sorted newest first.
+ */
+export async function fetchUserPosts(targetUserId: string, maxPosts = 60): Promise<CommunityPost[]> {
+  const safeUid = sanitizeId(targetUserId);
+  if (!safeUid) return [];
+
+  const localFallback = (): CommunityPost[] => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(LOCAL_POSTS_CACHE_KEY);
+      if (!raw) return [];
+      const list = JSON.parse(raw) as CommunityPost[];
+      return Array.isArray(list)
+        ? list
+            .filter((p) => p && p.userId === safeUid && p.status !== "hidden")
+            .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+            .slice(0, maxPosts)
+        : [];
+    } catch {
+      return [];
+    }
+  };
+
+  if (!db || isMockFirebase) return localFallback();
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, "community_posts"), where("userId", "==", safeUid), limit(maxPosts))
+    );
+    recordFirestoreRead("community_posts", snap.size || 1);
+    recordFirestoreSuccess();
+    const posts = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<CommunityPost, "id">) } as CommunityPost))
+      .filter((p) => p.status !== "hidden");
+
+    // Also include public cardio activities by this user so profile grids stay rich
+    try {
+      const cardioActs = await loadPublicCardioFeed(30);
+      const existingCardioIds = new Set(posts.map((p) => p.cardioMeta?.activityId).filter(Boolean));
+      for (const act of cardioActs) {
+        if (act.userId !== safeUid || existingCardioIds.has(act.id)) continue;
+        const activityLabel = String(act.activityType || "Cardio").replace(/_/g, " ");
+        const actPhotos = Array.isArray(act.photos) ? act.photos.filter(Boolean) : [];
+        posts.push({
+          id: `cardio_${act.id}`,
+          userId: act.userId,
+          userDisplayName: act.userDisplayName || "Athlete",
+          userPhotoUrl: act.userPhotoUrl,
+          userEmail: "",
+          content: act.description || act.title || `Completed a ${Number(act.distanceKm || 0).toFixed(2)} km ${activityLabel} session!`,
+          category: "Cardio" as CommunityCategory,
+          mediaType: actPhotos.length > 0 ? "image" : "none",
+          imageUrl: actPhotos[0],
+          mediaUrls: actPhotos.length > 0 ? actPhotos : undefined,
+          cardioMeta: {
+            activityId: act.id,
+            activityType: activityLabel,
+            distanceKm: Number(act.distanceKm || 0),
+            movingTimeSec: Number(act.movingTimeSec || 0),
+            caloriesBurned: Number(act.caloriesBurned || 0),
+            avgPaceSecPerKm: act.avgPaceSecPerKm,
+            ...(act.startTime ? { startTime: act.startTime } : {}),
+            ...(act.endTime ? { endTime: act.endTime } : {}),
+            ...(act.userTimeZone ? { userTimeZone: act.userTimeZone } : {}),
+            ...(act.localStartTimeLabel ? { localStartTimeLabel: act.localStartTimeLabel } : {}),
+            ...(act.localEndTimeLabel ? { localEndTimeLabel: act.localEndTimeLabel } : {}),
+          },
+          likeCount: act.kudosCount || 0,
+          commentCount: act.commentCount || 0,
+          sharesCount: 0,
+          likes: [],
+          comments: [],
+          visibility: "public",
+          status: "active",
+          createdAt: act.date || act.createdAt || new Date().toISOString(),
+        });
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    return posts
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+      .slice(0, maxPosts);
+  } catch (err) {
+    console.warn("[CommunityService] fetchUserPosts fallback:", err);
+    return localFallback();
   }
 }
 

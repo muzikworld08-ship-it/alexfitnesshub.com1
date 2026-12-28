@@ -218,6 +218,13 @@ export async function checkLocationPermissionStatus(): Promise<{
     };
   }
 
+  if (typeof window !== "undefined" && window.isSecureContext === false) {
+    return {
+      state: "unavailable",
+      message: "GPS requires a secure HTTPS connection. Open ALEXFITNESSHUB over https:// to track outdoor routes."
+    };
+  }
+
   const inIframe = isEmbeddedIframe();
 
   try {
@@ -377,6 +384,10 @@ export interface GpsDiagnosticSnapshot {
   droppedStaleCount: number;
   droppedDuplicateCount: number;
   droppedInvalidCount: number;
+  isSecureContext?: boolean;
+  isIframe?: boolean;
+  consecutiveErrors?: number;
+  signalState?: GpsSignalStatus;
 }
 
 function isValidGpsFix(
@@ -407,6 +418,10 @@ export async function startRealtimeGpsTracking(callbacks: {
   let wakeLockSentinel: any = null;
   let lastCoordKey: string | null = null;
   let retryTimerId: number | null = null;
+  let hasReceivedFirstFix = false;
+  let consecutiveErrors = 0;
+  const secureCtx = typeof window !== "undefined" ? window.isSecureContext !== false : true;
+  const inIframe = isEmbeddedIframe();
   const diag: GpsDiagnosticSnapshot = {
     lastFixTimeMs: null,
     lat: null,
@@ -416,7 +431,11 @@ export async function startRealtimeGpsTracking(callbacks: {
     lastErrorMessage: null,
     droppedStaleCount: 0,
     droppedDuplicateCount: 0,
-    droppedInvalidCount: 0
+    droppedInvalidCount: 0,
+    isSecureContext: secureCtx,
+    isIframe: inIframe,
+    consecutiveErrors: 0,
+    signalState: "initializing"
   };
   const emitDiag = () => callbacks.onDiagnostic?.({ ...diag });
 
@@ -438,23 +457,32 @@ export async function startRealtimeGpsTracking(callbacks: {
       return;
     }
 
-    // Ignore stale cached fixes older than 10s
-    if (now - raw.timestamp > GPS_STALE_FIX_MAX_AGE_MS) {
+    // Reject stale cached fixes older than GPS_STALE_FIX_MAX_AGE_MS (30s).
+    // Allow the initial fix through with a generous window to tolerate Android clock skew / warm-up delivery.
+    const maxAgeMs = hasReceivedFirstFix ? GPS_STALE_FIX_MAX_AGE_MS : Math.max(GPS_STALE_FIX_MAX_AGE_MS, 60000);
+    if (now - raw.timestamp > maxAgeMs) {
       diag.droppedStaleCount += 1;
       emitDiag();
       return;
     }
 
-    // Ignore exact duplicate consecutive coordinates
+    // Normalize future-skewed timestamps from device clocks to local now
+    const safeTimestamp = raw.timestamp > now + 5000 ? now : raw.timestamp;
+
+    // Ignore exact duplicate consecutive coordinates, while keeping signal alive
     const coordKey = `${raw.lat.toFixed(7)},${raw.lng.toFixed(7)}`;
     if (coordKey === lastCoordKey) {
       diag.droppedDuplicateCount += 1;
       diag.lastFixTimeMs = now;
+      consecutiveErrors = 0;
+      diag.consecutiveErrors = 0;
       if (typeof raw.accuracy === "number") diag.accuracyM = raw.accuracy;
       emitDiag();
       return;
     }
     lastCoordKey = coordKey;
+    hasReceivedFirstFix = true;
+    consecutiveErrors = 0;
 
     diag.lastFixTimeMs = now;
     diag.lat = raw.lat;
@@ -462,16 +490,21 @@ export async function startRealtimeGpsTracking(callbacks: {
     diag.accuracyM = raw.accuracy;
     diag.lastErrorCode = null;
     diag.lastErrorMessage = null;
-    emitDiag();
+    diag.consecutiveErrors = 0;
 
     const acc = typeof raw.accuracy === "number" ? raw.accuracy : 99;
-    callbacks.onStatus(
+    const nextSignal: GpsSignalStatus =
       acc <= GPS_LOCK_ACCURACY_M
         ? raw.isNativeBackground
           ? "background_active"
           : "locked"
-        : "weak",
-      `GPS ±${Math.round(acc)}m`
+        : "weak";
+    diag.signalState = nextSignal;
+    emitDiag();
+
+    callbacks.onStatus(
+      nextSignal,
+      nextSignal === "weak" ? `Weak GPS accuracy (±${Math.round(acc)}m)` : `GPS connected (±${Math.round(acc)}m)`
     );
     callbacks.onPoint({
       lat: raw.lat,
@@ -480,7 +513,7 @@ export async function startRealtimeGpsTracking(callbacks: {
       accuracy: raw.accuracy,
       speed: raw.speed,
       heading: raw.heading,
-      timestamp: raw.timestamp
+      timestamp: safeTimestamp
     });
   };
 
@@ -505,7 +538,15 @@ export async function startRealtimeGpsTracking(callbacks: {
     document.addEventListener("visibilitychange", onVisibilityChange);
   }
 
-  callbacks.onStatus("acquiring", "Acquiring GPS lock...");
+  callbacks.onStatus("initializing", "GPS initializing...");
+
+  if (!isCapacitorNative() && !secureCtx) {
+    diag.lastErrorCode = "INSECURE_CONTEXT";
+    diag.lastErrorMessage = "Geolocation requires HTTPS.";
+    diag.signalState = "unavailable";
+    emitDiag();
+    callbacks.onStatus("unavailable", "GPS requires a secure HTTPS connection.");
+  }
 
   const attachWebWatch = () => {
     if (stopped || typeof navigator === "undefined" || !("geolocation" in navigator)) return;
@@ -528,33 +569,53 @@ export async function startRealtimeGpsTracking(callbacks: {
       },
       (err) => {
         if (stopped) return;
+        consecutiveErrors += 1;
         diag.lastErrorCode = err.code;
         diag.lastErrorMessage = err.message || null;
-        emitDiag();
+        diag.consecutiveErrors = consecutiveErrors;
+
         if (err.code === err.PERMISSION_DENIED) {
+          diag.signalState = "denied";
+          emitDiag();
           callbacks.onStatus(
             "denied",
             "Location permission blocked. Enable location in browser settings or log indoor workout."
           );
         } else if (err.code === err.POSITION_UNAVAILABLE) {
+          // Don't permanently fail on a single transient POSITION_UNAVAILABLE spike during active session
+          const status: GpsSignalStatus = hasReceivedFirstFix && consecutiveErrors < 3 ? "disconnected" : "unavailable";
+          diag.signalState = status;
+          emitDiag();
           callbacks.onStatus(
-            "unavailable",
-            "Device location (GPS) is turned off or unavailable."
+            status,
+            status === "disconnected"
+              ? "GPS temporarily disconnected — preserving route and waiting to reconnect..."
+              : "Device location (GPS) is turned off or unavailable."
           );
         } else {
-          callbacks.onStatus("weak", "GPS lock timed out (20s) — retrying automatically...");
-          // Re-arm watch gently on timeout so stalled browsers resume fixes
-          if (retryTimerId !== null) window.clearTimeout(retryTimerId);
-          retryTimerId = window.setTimeout(() => {
-            retryTimerId = null;
-            if (!stopped) attachWebWatch();
-          }, 1500);
+          // Temporary timeout: keep watchPosition alive during warm-up; only re-arm after 3+ consecutive timeouts
+          diag.signalState = "timeout";
+          emitDiag();
+          callbacks.onStatus(
+            "timeout",
+            consecutiveErrors >= 3
+              ? "Temporary GPS timeout — refreshing receiver..."
+              : "Waiting for satellite fix (temporary timeout)..."
+          );
+          if (consecutiveErrors >= 3) {
+            consecutiveErrors = 0;
+            if (retryTimerId !== null) window.clearTimeout(retryTimerId);
+            retryTimerId = window.setTimeout(() => {
+              retryTimerId = null;
+              if (!stopped) attachWebWatch();
+            }, 2500);
+          }
         }
       },
       {
         enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 20000
+        maximumAge: 2000,
+        timeout: 25000
       }
     );
   };

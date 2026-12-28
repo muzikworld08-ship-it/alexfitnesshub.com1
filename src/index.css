@@ -999,3 +999,27 @@ a,
   touch-action: manipulation;
 }
 
+@keyframes afhSlideEnterUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.afh-slide-enter-up {
+  animation: afhSlideEnterUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .afh-slide-enter-up {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+

@@ -27,6 +27,12 @@ import {
   NotificationHistoryItem,
   resolveNotificationTargetView
 } from "../services/fcmNotificationService";
+import {
+  fetchUserNotifications,
+  markNotificationAsRead as markCommunityNotifRead,
+  markAllNotificationsAsRead as markAllCommunityNotifsRead,
+} from "../services/communityService";
+import type { CommunityNotification } from "../types";
 import { subscribeAuthUid } from "../lib/firebase";
 import {
   getLocalDateKey,
@@ -110,6 +116,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     formatTime12Hour(getSavedReminderSchedule().scheduledTime)
   );
   const [inboxItems, setInboxItems] = useState<NotificationHistoryItem[]>([]);
+  const [communityNotifs, setCommunityNotifs] = useState<CommunityNotification[]>([]);
 
   const isPremium = checkIsUserPremium(user);
   const isAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
@@ -203,6 +210,7 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   useEffect(() => {
     if (!user?.uid) {
       setInboxItems([]);
+      setCommunityNotifs([]);
       return;
     }
     let active = true;
@@ -210,11 +218,15 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
       if (!active) return;
       if (!authUid || authUid !== user.uid) {
         setInboxItems([]);
+        setCommunityNotifs([]);
         return;
       }
       loadNotificationHistory(authUid, 20).then((items) => {
         if (active) setInboxItems(items);
       });
+      fetchUserNotifications(authUid).then((items) => {
+        if (active) setCommunityNotifs(items);
+      }).catch(() => {});
     });
     return () => {
       active = false;
@@ -225,8 +237,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   const unreadInboxCount = inboxItems.filter((item) =>
     item.readStatus ? item.readStatus !== "read" : !item.read && !item.readAt
   ).length;
+  const unreadCommunityCount = communityNotifs.filter((n) => !n.read).length;
   const pendingRemindersCount =
-    unreadInboxCount + reminderTasks.filter((t) => !t.done).length + (scheduledCount > 0 ? 1 : 0);
+    unreadInboxCount + unreadCommunityCount + reminderTasks.filter((t) => !t.done).length + (scheduledCount > 0 ? 1 : 0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -553,6 +566,91 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
               </div>
 
               <div className="p-4 max-h-[60dvh] overflow-y-auto space-y-2.5">
+                {communityNotifs.length > 0 && (
+                  <div className="space-y-2 pb-2 mb-2 border-b border-[#E5E5E5] dark:border-white/10">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">
+                        Community Activity ({unreadCommunityCount} unread)
+                      </p>
+                      {unreadCommunityCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCommunityNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
+                            void markAllCommunityNotifsRead(communityNotifs);
+                          }}
+                          className="text-[10px] font-bold text-[#E10600] hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    {communityNotifs.slice(0, 10).map((notif) => {
+                      const actionText =
+                        notif.type === "like"
+                          ? "liked your post"
+                          : notif.type === "comment"
+                          ? "commented on your post"
+                          : notif.type === "reply"
+                          ? "replied to your comment"
+                          : notif.type === "repost"
+                          ? "reposted your post"
+                          : notif.type === "save"
+                          ? "saved your post"
+                          : notif.type === "share"
+                          ? "shared your post"
+                          : "started following you";
+                      return (
+                        <button
+                          key={notif.id}
+                          type="button"
+                          onClick={() => {
+                            if (!notif.read) {
+                              setCommunityNotifs((prev) =>
+                                prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
+                              );
+                              void markCommunityNotifRead(notif.id);
+                            }
+                            setIsRemindersOpen(false);
+                            handleCustomNav("home");
+                          }}
+                          className={`w-full p-2.5 rounded-2xl border text-left flex items-start gap-2.5 transition cursor-pointer ${
+                            !notif.read
+                              ? "bg-[#E10600]/10 border-[#E10600]/40"
+                              : "bg-[#F7F7F7] dark:bg-white/[0.04] border-[#E5E5E5] dark:border-white/10"
+                          }`}
+                        >
+                          {notif.senderPhotoUrl ? (
+                            <img
+                              src={notif.senderPhotoUrl}
+                              alt={notif.senderName}
+                              referrerPolicy="no-referrer"
+                              className="w-8 h-8 rounded-full object-cover border border-[#E5E5E5] dark:border-white/10 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-[#E10600] text-white text-xs font-black flex items-center justify-center shrink-0">
+                              {(notif.senderName || "A").charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs text-[#171717] dark:text-white leading-snug">
+                              <strong>{notif.senderName}</strong> {actionText}
+                            </p>
+                            {(notif.commentText || notif.postSnippet) && (
+                              <p className="text-[11px] text-[#666666] dark:text-neutral-400 truncate mt-0.5">
+                                &ldquo;{notif.commentText || notif.postSnippet}&rdquo;
+                              </p>
+                            )}
+                          </div>
+                          {!notif.read && (
+                            <span className="w-2 h-2 rounded-full bg-[#E10600] mt-2 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {inboxItems.length > 0 && (
                   <div className="space-y-2 pb-2 mb-2 border-b border-[#E5E5E5] dark:border-white/10">
                     <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#666666] dark:text-[#A3A3A3]">

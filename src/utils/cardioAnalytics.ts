@@ -254,11 +254,68 @@ export function pushSmoothedElevationSample(
 export const GPS_LOCK_ACCURACY_M = 25;
 export const GPS_START_ANYWAY_MAX_ACCURACY_M = 50;
 export const GPS_LOCK_TIMEOUT_SEC = 30;
-export const GPS_STALE_FIX_MAX_AGE_MS = 10000;
+export const GPS_STALE_FIX_MAX_AGE_MS = 30000;
 export const GPS_APPROX_WARN_ACCURACY_M = 200;
 export const GPS_APPROX_WARN_DELAY_SEC = 15;
 export const GPS_MAX_GAP_FOR_DISTANCE_MS = 30000;
-export const GPS_SIGNAL_LOST_MS = 15000;
+export const GPS_SIGNAL_LOST_MS = 25000;
+
+export function resolveDeviceTimeZone(preferred?: string | null): string {
+  if (preferred && typeof preferred === "string" && preferred.trim()) {
+    try {
+      Intl.DateTimeFormat(undefined, { timeZone: preferred.trim() });
+      return preferred.trim();
+    } catch {
+      // fall through
+    }
+  }
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+export function formatCardioLocalTimeWithZone(
+  isoOrMs: string | number | null | undefined,
+  preferredTimeZone?: string | null
+): string {
+  if (isoOrMs === null || isoOrMs === undefined || isoOrMs === "") return "";
+  const dt = new Date(isoOrMs);
+  if (Number.isNaN(dt.getTime())) return "";
+  const tz = resolveDeviceTimeZone(preferredTimeZone);
+  try {
+    const timeStr = new Intl.DateTimeFormat(undefined, {
+      timeZone: tz,
+      hour: "numeric",
+      minute: "2-digit"
+    }).format(dt);
+    const shortZone = new Intl.DateTimeFormat(undefined, {
+      timeZone: tz,
+      timeZoneName: "short"
+    })
+      .formatToParts(dt)
+      .find((p) => p.type === "timeZoneName")?.value;
+    return shortZone ? `${timeStr} (${shortZone})` : `${timeStr} (${tz})`;
+  } catch {
+    return dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+}
+
+export function formatCardioTimeRange(
+  startIso: string | number | null | undefined,
+  endIso: string | number | null | undefined,
+  preferredTimeZone?: string | null
+): string {
+  const tz = resolveDeviceTimeZone(preferredTimeZone);
+  const startLabel = formatCardioLocalTimeWithZone(startIso, tz);
+  const endLabel = formatCardioLocalTimeWithZone(endIso, tz);
+  if (startLabel && endLabel) {
+    const startOnly = startLabel.replace(/\s*\([^)]+\)\s*$/, "");
+    return `${startOnly} – ${endLabel}`;
+  }
+  return startLabel || endLabel || "";
+}
 
 /**
  * Filters low-accuracy fixes (> 30m), stationary jitter (< 3m unless speed > 1 m/s),
