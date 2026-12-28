@@ -64,6 +64,7 @@ export interface UserProfile {
   wakeUpTime?: string;
   bedTime?: string;
   countryRegion?: string;
+  lifestyleHabits?: import("./constants/lifestyleHabits").LifestyleHabits;
 
   // Hydration & Personalized Nutrition Calibration
   waterGoal?: number; // calculated target in ml

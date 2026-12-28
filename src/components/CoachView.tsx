@@ -7,6 +7,7 @@ import PageHero from "./PageHero";
 import WorkoutVisual from "./WorkoutVisual";
 import PremiumPaywall from "./PremiumPaywall";
 import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
+import LifestyleHabitsCard from "./nutrition/LifestyleHabitsCard";
 import type { InjuryMemoryState } from "./coach/InjuryMemoryConsentCard";
 import { bodyNeeds, loadDailyCheckIn, type DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
@@ -79,6 +80,14 @@ export default function CoachView() {
       if (rawInjury) {
         const parsed = JSON.parse(rawInjury) as InjuryMemoryState;
         if (parsed && typeof parsed === "object") setInjuryMemory(parsed);
+      }
+    } catch {}
+    try {
+      const queuedPrompt = sessionStorage.getItem("afh_coach_pending_prompt");
+      if (queuedPrompt && queuedPrompt.trim()) {
+        sessionStorage.removeItem("afh_coach_pending_prompt");
+        setPendingPrompt(queuedPrompt.trim());
+        setActiveTab("chat");
       }
     } catch {}
     return () => {
@@ -460,7 +469,15 @@ export default function CoachView() {
       {/* CONTENT AREA: Tab Conditional Rendering */}
       {activeTab === "lifestyle" && (
         <div className="flex-1 overflow-y-auto my-4 py-4 space-y-8 px-1 scrollbar-thin text-left">
-          
+          <LifestyleHabitsCard
+            uid={user?.uid}
+            user={user}
+            onAskCoach={(prompt) => {
+              setPendingPrompt(prompt);
+              setActiveTab("chat");
+            }}
+          />
+
           {/* HEADER HERO CARD */}
           <div className="p-6 rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] shadow-sm relative overflow-hidden">
             <div className="absolute top-0 right-0 p-4 opacity-10">

@@ -19,6 +19,12 @@ import {
   getNowTimeContext,
   resolveUserTimeZone,
 } from "./timezone";
+import {
+  formatLifestyleHabitsSummary,
+  hasAnyLifestyleHabitsData,
+  normalizeLifestyleHabits,
+  type LifestyleHabits,
+} from "../constants/lifestyleHabits";
 
 export interface NutritionEntryLite {
   id?: string;
@@ -111,6 +117,7 @@ export interface AiCoachUserContextSnapshot {
     foodAllergies: string | null;
     foodDislikes: string | null;
     cravings: string[];
+    lifestyleHabits?: LifestyleHabits | null;
   };
   // 3. Fitness goals
   fitnessGoals: {
@@ -508,6 +515,9 @@ export function buildAiCoachUserContext(params: {
       foodAllergies: user?.foodAllergies || null,
       foodDislikes: user?.foodDislikes || null,
       cravings: Array.isArray(user?.cravings) ? user!.cravings : [],
+      lifestyleHabits: hasAnyLifestyleHabitsData(user?.lifestyleHabits)
+        ? normalizeLifestyleHabits(user!.lifestyleHabits)
+        : null,
     },
     fitnessGoals: {
       primaryGoal: user?.fitnessGoals || null,
@@ -635,6 +645,11 @@ export function formatAiCoachContextSummary(ctx: AiCoachUserContextSnapshot): st
     ctx.onboarding.healthRestrictions ? `HealthNotes: ${ctx.onboarding.healthRestrictions}` : "",
   ].filter(Boolean);
   if (obBits.length) lines.push(`ONBOARDING: ${obBits.join(" | ")}`);
+
+  const lifestyleSummary = formatLifestyleHabitsSummary(ctx.onboarding.lifestyleHabits);
+  if (lifestyleSummary) {
+    lines.push(`LIFESTYLE & DAILY HABITS: ${lifestyleSummary}`);
+  }
 
   if (ctx.activeProgram) {
     const ap = ctx.activeProgram;

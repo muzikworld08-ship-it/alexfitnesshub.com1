@@ -406,15 +406,55 @@ function FitnessAppContent() {
   const lastBackPressTimeRef = React.useRef<number>(0);
   const exitToastTimerRef = React.useRef<number | null>(null);
 
+  const currentViewRef = React.useRef<string>(currentView);
+  const handleAppBackRef = React.useRef<() => void>(() => {});
+  React.useEffect(() => {
+    currentViewRef.current = currentView;
+  }, [currentView]);
+
   // Initialize history state on mount (preserve search/query params for payment verification callbacks)
   React.useEffect(() => {
     if (typeof window !== "undefined" && window.history) {
+      let bootView = currentView;
+      const isBareRoot =
+        (window.location.pathname === "/" || window.location.pathname === "") &&
+        !window.location.search &&
+        !window.location.hash;
+      if (isBareRoot && bootView === "home") {
+        try {
+          const savedLastView =
+            sessionStorage.getItem("afh_last_active_view") ||
+            localStorage.getItem("afh_last_active_view") ||
+            "";
+          const skipRestore = new Set([
+            "",
+            "home",
+            "login",
+            "signin",
+            "signup",
+            "register",
+            "auth",
+            "onboarding",
+            "start",
+            "payment-success",
+            "pdf-download-success",
+          ]);
+          if (savedLastView && !skipRestore.has(savedLastView) && isKnownView(savedLastView)) {
+            bootView = savedLastView;
+            setView(savedLastView);
+          }
+        } catch {}
+      }
+      const targetPath =
+        isBareRoot && bootView !== "home"
+          ? VIEW_TO_PATH_MAP[bootView] || "/"
+          : window.location.pathname + window.location.search + window.location.hash;
       window.history.replaceState(
-        { view: currentView, afhIndex: 0 },
+        { view: bootView, afhIndex: 0 },
         "",
-        window.location.pathname + window.location.search + window.location.hash
+        targetPath
       );
-      viewStackRef.current = [currentView];
+      viewStackRef.current = [bootView];
       historyIndexRef.current = 0;
       didInitHistoryRef.current = true;
     }
@@ -483,6 +523,25 @@ function FitnessAppContent() {
         "",
         targetPath + currentUrlSuffix
       );
+    }
+
+    // Persist last active safe route for page refresh and PWA resume
+    const nonPersistable = new Set([
+      "login",
+      "signin",
+      "signup",
+      "register",
+      "auth",
+      "onboarding",
+      "start",
+      "payment-success",
+      "pdf-download-success",
+    ]);
+    if (!nonPersistable.has(currentView)) {
+      try {
+        sessionStorage.setItem("afh_last_active_view", currentView);
+        localStorage.setItem("afh_last_active_view", currentView);
+      } catch {}
     }
   }, [currentView]);
 
@@ -586,17 +645,22 @@ function FitnessAppContent() {
     }
   }, [currentView, setView]);
 
-  // Listen to popstate, header/hardware back events, and custom deep-link navigation
+  React.useEffect(() => {
+    handleAppBackRef.current = handleAppBack;
+  }, [handleAppBack]);
+
+  // Listen once to popstate, header/hardware back events, and custom deep-link navigation (no listener churn)
   React.useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
-      // If an overlay is open during browser/swipe back, close it first and stay on current view
+      const activeView = currentViewRef.current;
+      // If an overlay (or active workout leave dialog) is open during browser/swipe back, handle it first
       if (dismissTopOverlay()) {
         const currentPath = window.location.pathname;
         const preserveModulePath =
-          isModuleSubRoutePath(currentPath) && resolveViewFromPath(currentPath) === currentView;
-        const targetPath = preserveModulePath ? currentPath : VIEW_TO_PATH_MAP[currentView] || "/";
+          isModuleSubRoutePath(currentPath) && resolveViewFromPath(currentPath) === activeView;
+        const targetPath = preserveModulePath ? currentPath : VIEW_TO_PATH_MAP[activeView] || "/";
         window.history.pushState(
-          { view: currentView, afhIndex: historyIndexRef.current },
+          { view: activeView, afhIndex: historyIndexRef.current },
           "",
           targetPath + (preserveModulePath ? window.location.search + window.location.hash : "")
         );
@@ -644,7 +708,7 @@ function FitnessAppContent() {
     };
 
     const handleBackRequest = () => {
-      handleAppBack();
+      handleAppBackRef.current();
     };
 
     const handleCustomNav = (e: Event) => {
@@ -665,7 +729,7 @@ function FitnessAppContent() {
       window.removeEventListener(HARDWARE_BACK_EVENT, handleBackRequest);
       window.removeEventListener("fit-navigate-view", handleCustomNav);
     };
-  }, [currentView, handleAppBack, setView]);
+  }, [setView]);
 
   // Global Scroll Restoration Solution
   React.useEffect(() => {

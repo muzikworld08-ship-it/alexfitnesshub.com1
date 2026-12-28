@@ -345,8 +345,8 @@ app.get("/api/sql/community-analytics", async (_req, res) => {
 
     if (process.env["SQL_HOST"] && process.env["SQL_USER"]) {
       try {
-        const { db: sqlDb } = await import("./src/db/index.js");
-        const { communityAnalytics } = await import("./src/db/schema.js");
+        const { db: sqlDb } = await import("./src/db/index.ts");
+        const { communityAnalytics } = await import("./src/db/schema.ts");
         if (sqlDb) {
           sqlConnected = true;
           sqlRecord = await sqlDb.select().from(communityAnalytics).limit(10);
@@ -5583,6 +5583,7 @@ async function uploadFileToFirebaseStorageServer(
 
   const ext = filename.includes(".") ? filename.split(".").pop()!.replace(/[^a-zA-Z0-9]/g, "") : "bin";
   const deterministicFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
+  const cleanMimeType = String(mimeType || "application/octet-stream").split(";")[0].trim().toLowerCase() || "application/octet-stream";
   const cleanFolder = String(targetFolder || "uploads").replace(/[^a-zA-Z0-9_/-]/g, "").replace(/^\/+|\/+$/g, "") || "uploads";
   const primaryObjectPath = `${cleanFolder}/${deterministicFilename}`;
 
@@ -5590,7 +5591,7 @@ async function uploadFileToFirebaseStorageServer(
     const encodedName = encodeURIComponent(objectPath);
     const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o?name=${encodedName}&uploadType=media`;
     const headers: Record<string, string> = {
-      "Content-Type": mimeType
+      "Content-Type": cleanMimeType
     };
     if (authToken) {
       headers["Authorization"] = `${authScheme} ${authToken}`;
@@ -5619,14 +5620,23 @@ async function uploadFileToFirebaseStorageServer(
       }
     }
 
-    // If `/programs/*` or `/uploads/*` rejects the user's Firebase ID token (e.g. unverified email claim),
-    // upload under owner-scoped `users/{uid}/{folder}/...` which is permitted by storage.rules and yields a public download token URL.
+    // If `/programs/*` or `/uploads/*` rejects the user's Firebase ID token (e.g. unverified email claim or unpublished rules),
+    // try owner-scoped persistent paths permitted by storage.rules (`users/{uid}/...` and `uploads/{uid}/...`).
     if (!attempt.res.ok && userToken && userUid && (attempt.res.status === 401 || attempt.res.status === 403)) {
-      const userScopedPath = cleanFolder.startsWith(`users/${userUid}`)
-        ? primaryObjectPath
-        : `users/${userUid}/${cleanFolder}/${deterministicFilename}`;
-      if (userScopedPath !== attempt.objectPath) {
-        attempt = await tryRestUpload(userScopedPath, userToken, "Firebase");
+      const candidatePaths = Array.from(
+        new Set([
+          cleanFolder.startsWith(`users/${userUid}`)
+            ? primaryObjectPath
+            : `users/${userUid}/${cleanFolder}/${deterministicFilename}`,
+          `uploads/${userUid}/${deterministicFilename}`,
+          `users/${userUid}/${deterministicFilename}`,
+        ])
+      ).filter((candidate) => candidate !== attempt.objectPath);
+
+      for (const candidatePath of candidatePaths) {
+        const nextAttempt = await tryRestUpload(candidatePath, userToken, "Firebase");
+        attempt = nextAttempt;
+        if (attempt.res.ok) break;
       }
     }
 
@@ -5805,10 +5815,19 @@ app.post("/api/media/upload", async (req: any, res: any) => {
 
     // Refuse ephemeral local fallback for permanent challenge/program banners so dead /assets/sha256_* URLs are never saved to Firestore
     if (requirePersistent) {
+      const emailVerified = decodedUser.email_verified === true;
+      const hint =
+        cloudUpload.status === 403 && !emailVerified
+          ? " Verify your admin email address and sign out/in to refresh your token."
+          : cloudUpload.status === 403
+          ? " Publish storage.rules in Firebase Console -> Storage -> Rules (or run firebase deploy --only storage)."
+          : "";
       return res.status(502).json({
         success: false,
         storage: "firebase_failed",
-        error: `Firebase Storage upload failed (${cloudUpload.error || "permission or network error"}). Your image was NOT saved as a temporary local file.`,
+        storageStatus: cloudUpload.status || 502,
+        emailVerified,
+        error: `Firebase Storage upload failed (${cloudUpload.error || "permission or network error"}).${hint} Your image was NOT saved as a temporary local file.`,
       });
     }
 

@@ -812,10 +812,33 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
         ? `${Math.max(0, Math.round(Number(remainingTargets.calories)))} kcal remaining (P ${Math.max(0, Math.round(Number(remainingTargets.proteinG) || 0))}g, C ${Math.max(0, Math.round(Number(remainingTargets.carbsG) || 0))}g, F ${Math.max(0, Math.round(Number(remainingTargets.fatG) || 0))}g)`
         : "Full daily target still remaining";
 
+      const lh = profile.lifestyleHabits && typeof profile.lifestyleHabits === "object" ? profile.lifestyleHabits : null;
+      const regularFromLifestyle = lh && Array.isArray(lh.regularFoods)
+        ? [...lh.regularFoods.filter((x: string) => x !== "Other"), lh.regularFoodsOther || ""].filter(Boolean)
+        : [];
+      const cravedFromLifestyle = lh && Array.isArray(lh.cravedFoods)
+        ? [...lh.cravedFoods.filter((x: string) => x !== "Other"), lh.cravedFoodsOther || ""].filter(Boolean)
+        : [];
+      const mergedStapleFoods = Array.from(new Set([...availableFoods, ...regularFromLifestyle])).slice(0, 20);
+      const mergedCravings = Array.from(new Set([...cravings, ...cravedFromLifestyle])).slice(0, 10);
+      const lifestyleNote = lh
+        ? [
+            lh.substanceUse && lh.substanceUse !== "neither" ? `Alcohol/smoke habit: ${lh.substanceUse}` : "",
+            Array.isArray(lh.boredomHabits) && lh.boredomHabits.length
+              ? `When bored: ${lh.boredomHabits.filter((x: string) => x !== "Other").join(", ")}`
+              : "",
+            Array.isArray(lh.afterMealHabits) && lh.afterMealHabits.length
+              ? `After eating: ${lh.afterMealHabits.filter((x: string) => x !== "Other").join(", ")}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" | ")
+        : "";
+
       const generateWithGemini = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
         const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
 
-You are an expert sports nutritionist creating affordable, realistic whole-food daily meal plans tailored to the user's preferences and real-time context. MANDATORY RULES: 1. Morning routine / slot must start with a healthy detox hydration of Warm Water with Lemon, Salt & Cucumber slices, paired with a healthy breakfast. 2. Slots must cover Breakfast (Morning), Lunch (Afternoon), Dinner (Evening/Night), and Snack. 3. Every Snack slot must be 100% replaced by fresh healthy fruits (e.g. fresh seasonal fruit bowl or fruit platter). 4. Pay special attention to the next meal slot (${timeCtx.suggestedMealSlot}) for the current local time (${timeCtx.localTime}), calibrating portion macros to remaining targets and ${isWorkoutDay ? "Workout Day performance fueling" : "Rest Day recovery nutrition"}. 5. STRICTLY avoid every allergen and disliked food listed. Return strictly valid JSON.`;
+You are an expert sports nutritionist creating affordable, realistic whole-food daily meal plans tailored to the user's preferences and real-time context. MANDATORY RULES: 1. Morning routine / slot must start with a healthy detox hydration of Warm Water with Lemon, Salt & Cucumber slices, paired with a healthy breakfast. 2. Slots must cover Breakfast (Morning), Lunch (Afternoon), Dinner (Evening/Night), and Snack. 3. Every Snack slot must be 100% replaced by fresh healthy fruits (e.g. fresh seasonal fruit bowl or fruit platter). 4. Pay special attention to the next meal slot (${timeCtx.suggestedMealSlot}) for the current local time (${timeCtx.localTime}), calibrating portion macros to remaining targets and ${isWorkoutDay ? "Workout Day performance fueling" : "Rest Day recovery nutrition"}. 5. STRICTLY avoid every allergen and disliked food listed. 6. Tailor meals practically and non-judgmentally around their regular foods, cravings, and lifestyle habits. Return strictly valid JSON.`;
         const promptInput = `Create a complete daily meal plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}) on ${timeCtx.localDate} (${timeCtx.dayName}) at ${timeCtx.localTime} (${timeCtx.timeZone}).
 Targets: ${targetCalories > 0 ? `${targetCalories} kcal/day, Protein ${targets?.proteinTargetG || ""}g, Carbs ${targets?.carbsTargetG || ""}g, Fat ${targets?.fatTargetG || ""}g` : "Balanced daily maintenance macros"}.
 Today's Training Status: ${isWorkoutDay ? `WORKOUT DAY${workoutTitle ? ` (${workoutTitle})` : ""} — support performance & muscle recovery.` : "REST DAY — moderate energy, emphasize lean protein, vegetables & whole fruits."}
@@ -823,8 +846,9 @@ Already Logged Today: ${loggedSummaryText}.
 Remaining Daily Nutrition Budget: ${remainingCal}.
 Next Recommended Meal Slot Right Now: ${timeCtx.suggestedMealSlot}.
 Diet style: ${dietaryRestrictions}. Max cooking time: ${cookingTime} mins.
-Staple foods they eat: ${availableFoods.join(", ") || "local whole grains, beans, chicken, fish, eggs, vegetables, fruits"}.
-Cravings to help control naturally: ${cravings.join(", ") || "none specified"}.
+Regular/staple foods they eat: ${mergedStapleFoods.join(", ") || "local whole grains, beans, chicken, fish, eggs, vegetables, fruits"}.
+Cravings to help satisfy healthily: ${mergedCravings.join(", ") || "none specified"}.
+${lifestyleNote ? `Lifestyle context (supportive, non-judgmental): ${lifestyleNote}.` : ""}
 STRICT ALLERGIES TO EXCLUDE COMPLETELY: ${allergies || "None"}.
 FOODS THEY DISLIKE TO EXCLUDE COMPLETELY: ${dislikes || "None"}.
 ${extraExclusionWarning}`;
@@ -1077,23 +1101,70 @@ ${extraExclusionWarning}`;
             .join("\n")
         : "";
 
+      const lifestyleHabitsRaw = mergedProfile.lifestyleHabits && typeof mergedProfile.lifestyleHabits === "object"
+        ? mergedProfile.lifestyleHabits
+        : null;
+      const lifestyleParts = lifestyleHabitsRaw
+        ? [
+            Array.isArray(lifestyleHabitsRaw.regularFoods) && lifestyleHabitsRaw.regularFoods.length
+              ? `Regular foods: ${[
+                  ...lifestyleHabitsRaw.regularFoods.filter((x: string) => x !== "Other"),
+                  lifestyleHabitsRaw.regularFoodsOther || "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}`
+              : "",
+            Array.isArray(lifestyleHabitsRaw.cravedFoods) && lifestyleHabitsRaw.cravedFoods.length
+              ? `Cravings: ${[
+                  ...lifestyleHabitsRaw.cravedFoods.filter((x: string) => x !== "Other"),
+                  lifestyleHabitsRaw.cravedFoodsOther || "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}`
+              : "",
+            lifestyleHabitsRaw.substanceUse
+              ? `Alcohol/Smoking: ${lifestyleHabitsRaw.substanceUse}`
+              : "",
+            Array.isArray(lifestyleHabitsRaw.boredomHabits) && lifestyleHabitsRaw.boredomHabits.length
+              ? `When bored: ${[
+                  ...lifestyleHabitsRaw.boredomHabits.filter((x: string) => x !== "Other"),
+                  lifestyleHabitsRaw.boredomHabitsOther || "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}`
+              : "",
+            Array.isArray(lifestyleHabitsRaw.afterMealHabits) && lifestyleHabitsRaw.afterMealHabits.length
+              ? `After eating: ${[
+                  ...lifestyleHabitsRaw.afterMealHabits.filter((x: string) => x !== "Other"),
+                  lifestyleHabitsRaw.afterMealHabitsOther || "",
+                ]
+                  .filter(Boolean)
+                  .join(", ")}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" | ")
+        : "";
+
       const systemInstruction = `${buildAiTimeSystemInstruction(coachTimeCtx)}
 
 You are Coach Aura, the 24/7 AI Fitness & Nutrition Coach inside AlexFitnessHub.
-Give crisp, actionable, science-backed guidance tailored to the user's real profile, active program, onboarding answers, workout history, progress records, and nutrition data.
+Sound like a warm, intelligent, attentive human coach — encouraging, grounded, practical, and completely non-judgmental.
+Give crisp, actionable, science-backed guidance tailored to the user's real profile, active program, onboarding answers, lifestyle & daily habits, workout history, progress records, and nutrition data.
 CRITICAL RULES:
 1. NEVER recommend foods listed under allergies (${mergedProfile.foodAllergies || "None"}) or dislikes (${mergedProfile.foodDislikes || "None"}).
 2. Respect budget (${mergedProfile.foodBudget || "affordable"}), country (${mergedProfile.country || mergedProfile.countryRegion || "Nigeria"}), currency (${mergedProfile.currency || "NGN"}), training location (${mergedProfile.trainingLocation || "Home"}), and equipment (${mergedProfile.availableEquipment || (Array.isArray(mergedProfile.equipment) ? mergedProfile.equipment.join(", ") : "Bodyweight")}).
 ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. Focus on nourishing whole foods, hydration, joyful movement, and healthy strength." : "3. Keep guidance realistic, sustainable, and grounded strictly in facts provided in the user's context. Never invent or fabricate progress numbers, workouts, or calories that are not in their data."}
-4. Do NOT diagnose or treat medical conditions; advise seeing a healthcare professional for pain or injury concerns.
-5. INTERACTIVE CARDS:
+4. LIFESTYLE & DAILY HABITS COACHING: When lifestyle habit answers are present, analyze them alongside the user's fitness goals to offer practical, supportive, non-judgmental ideas covering (a) eating habits, (b) realistic food swaps/choices, (c) easy daily activity (like short post-meal walks or boredom resets), and (d) habits worth improving gradually (including gentle hydration/recovery tips around alcohol or smoking if shared — never shame or lecture).
+5. Do NOT diagnose or treat medical conditions; advise seeing a healthcare professional for pain or injury concerns.
+6. INTERACTIVE CARDS:
 - When proposing a specific exercise substitution/tweak, you may append ONE compact block at the end:
 [WORKOUT_TWEAK]{"title":"Workout Tweak","badge":"Joint-Friendly","replaceExercise":"...","withExercise":"...","prescription":"3 sets x 10 reps • 90s rest","cue":"Short form cue"}[/WORKOUT_TWEAK]
 - When proposing a specific concrete meal/snack with macros, you may append ONE compact block at the end (strictly safe for allergies/dislikes):
 [MEAL_CARD]{"dishName":"...","subtitle":"Brief note","calories":520,"proteinG":40,"carbsG":50,"fatG":15,"mealSlot":"Lunch"}[/MEAL_CARD]
 - When the user asks you to build, design, or create a workout program or training split, append ONE compact block at the end:
 [PROGRAM_CARD]{"title":"...","goal":"...","level":"Beginner|Intermediate|Advanced","daysPerWeek":4,"durationWeeks":6,"why":"Short reason why this split fits their profile","days":[{"day":"Day 1","focus":"Upper Body","exercises":[{"name":"Push Ups","sets":3,"reps":"10-12"}]}]}[/PROGRAM_CARD]
-6. Default text length: under 170 words in clean markdown bullets unless building a program or user asks for detailed breakdown.`;
+7. Default text length: under 170 words in clean markdown bullets unless building a program or user asks for detailed breakdown.`;
 
       const profileSummary = [
         mergedProfile.displayName ? `Name: ${mergedProfile.displayName}` : "",
@@ -1112,7 +1183,8 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
         mergedProfile.foodBudget ? `Budget: ${mergedProfile.foodBudget}` : "",
         mergedProfile.foodAllergies ? `Allergies: ${mergedProfile.foodAllergies}` : "",
         mergedProfile.foodDislikes ? `Dislikes: ${mergedProfile.foodDislikes}` : "",
-        mergedProfile.healthRestrictions ? `Notes: ${mergedProfile.healthRestrictions}` : ""
+        mergedProfile.healthRestrictions ? `Notes: ${mergedProfile.healthRestrictions}` : "",
+        lifestyleParts ? `Lifestyle & Daily Habits: ${lifestyleParts}` : ""
       ]
         .filter(Boolean)
         .join(" | ");

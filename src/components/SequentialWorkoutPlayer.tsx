@@ -35,7 +35,14 @@ import {
   markExerciseDone,
   getCompletedExerciseCount,
   getSkippedExerciseCount,
-  canCompleteWorkoutSession
+  canCompleteWorkoutSession,
+  buildWorkoutSessionStats,
+  computeElapsedSessionSeconds,
+  getUnfinishedWorkoutDraftKey,
+  saveUnfinishedWorkoutDraft,
+  loadUnfinishedWorkoutDraft,
+  clearUnfinishedWorkoutDraft,
+  type UnfinishedWorkoutDraft
 } from "../utils/sequentialWorkoutPlayer";
 import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/formInstructions";
 import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
@@ -179,7 +186,19 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       .filter((i) => i >= 0)
   );
   const [setLogsByExercise, setSetLogsByExercise] = useState<Record<string, SetLogEntry[]>>({});
+  const [skippedIndices, setSkippedIndices] = useState<number[]>([]);
   const [sessionElapsedSec, setSessionElapsedSec] = useState(0);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [pendingResumeDraft, setPendingResumeDraft] = useState<UnfinishedWorkoutDraft | null>(null);
+  const sessionStartMsRef = useRef<number | null>(null);
+  const accumulatedMsRef = useRef<number>(0);
+  const completionSubmitLockRef = useRef<boolean>(false);
+
+  const effectiveWorkoutKey = String(workoutKey ?? `${programId || "prog"}_${dayId || dayNumber || workoutTitle}`);
+  const draftStorageKey = useMemo(
+    () => getUnfinishedWorkoutDraftKey(user?.uid, effectiveWorkoutKey),
+    [user?.uid, effectiveWorkoutKey]
+  );
 
   const loggerSummary = useMemo(() => {
     let setsLogged = 0;
@@ -200,16 +219,27 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   }, [setLogsByExercise]);
 
   useEffect(() => {
+    const existingDraft = !isWorkoutCompleted ? loadUnfinishedWorkoutDraft(draftStorageKey) : null;
+    if (existingDraft && existingDraft.totalExercises === totalExercises && totalExercises > 0) {
+      setPendingResumeDraft(existingDraft);
+    } else {
+      setPendingResumeDraft(null);
+    }
+    accumulatedMsRef.current = 0;
+    sessionStartMsRef.current = Date.now();
+    completionSubmitLockRef.current = false;
     setSessionElapsedSec(0);
+    setSkippedIndices([]);
     setSelectedDifficulty(null);
     setCompletionError(null);
+    setLeaveConfirmOpen(false);
     setCompletedIndices(
       safeExercises
         .map((ex, i) => (ex?.isCompleted ? i : -1))
         .filter((i) => i >= 0)
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workoutKey]);
+  }, [workoutKey, draftStorageKey]);
 
   const [cardioTrackerOpen, setCardioTrackerOpen] = useState(false);
   const [cardioCompletionDraft, setCardioCompletionDraft] = useState<CardioCompletionDraft | null>(null);
@@ -277,18 +307,74 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     });
   }, [totalExercises]);
 
-  const isPlayerSessionActive = totalExercises > 0 && !playerState.isCompletedView;
+  const isPlayerSessionActive = totalExercises > 0 && !playerState.isCompletedView && !pendingResumeDraft;
   useEffect(() => {
     if (!isPlayerSessionActive) return;
     setWorkoutFocusActive(true);
-    const tick = window.setInterval(() => {
-      setSessionElapsedSec((prev) => prev + 1);
-    }, 1000);
+    if (!sessionStartMsRef.current) {
+      sessionStartMsRef.current = Date.now();
+    }
+    const syncClock = () => {
+      setSessionElapsedSec(
+        computeElapsedSessionSeconds(sessionStartMsRef.current, accumulatedMsRef.current, Date.now())
+      );
+    };
+    syncClock();
+    const tick = window.setInterval(syncClock, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") syncClock();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (sessionStartMsRef.current) {
+        accumulatedMsRef.current += Math.max(0, Date.now() - sessionStartMsRef.current);
+        sessionStartMsRef.current = null;
+      }
       setWorkoutFocusActive(false);
     };
   }, [isPlayerSessionActive]);
+
+  // Persist unfinished progress automatically so leaving/refreshing allows resuming cleanly
+  useEffect(() => {
+    if (!isPlayerSessionActive || isWorkoutCompleted) return;
+    const hasProgress =
+      completedIndices.length > 0 ||
+      skippedIndices.length > 0 ||
+      playerState.currentIndex > 0 ||
+      sessionElapsedSec >= 10;
+    if (!hasProgress) return;
+    saveUnfinishedWorkoutDraft(draftStorageKey, {
+      workoutKey: effectiveWorkoutKey,
+      programId,
+      dayId,
+      dayNumber,
+      workoutTitle,
+      currentIndex: playerState.currentIndex,
+      completedIndices,
+      skippedIndices,
+      elapsedMs:
+        accumulatedMsRef.current +
+        (sessionStartMsRef.current ? Math.max(0, Date.now() - sessionStartMsRef.current) : 0),
+      totalExercises,
+      savedAt: new Date().toISOString(),
+    });
+  }, [
+    isPlayerSessionActive,
+    isWorkoutCompleted,
+    completedIndices,
+    skippedIndices,
+    playerState.currentIndex,
+    sessionElapsedSec,
+    draftStorageKey,
+    effectiveWorkoutKey,
+    programId,
+    dayId,
+    dayNumber,
+    workoutTitle,
+    totalExercises,
+  ]);
 
   // Preload next 2 exercise GIF/images early so transitions feel instant
   useEffect(() => {
@@ -310,12 +396,42 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     }
   }, [playerState.currentIndex, totalExercises, safeExercises]);
 
+  const hasActiveSessionProgress =
+    !playerState.isCompletedView &&
+    (completedIndices.length > 0 ||
+      skippedIndices.length > 0 ||
+      playerState.currentIndex > 0 ||
+      sessionElapsedSec >= 10);
+
+  const requestLeaveWorkout = () => {
+    if (hasActiveSessionProgress) {
+      setLeaveConfirmOpen(true);
+      return;
+    }
+    setIsFullscreenFocus(false);
+    onBackToChallenge?.();
+  };
+
   // Lock page scrolling while in single-screen exercise mode
   useEffect(() => {
     if (!isFullscreenFocus) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const unregister = registerOverlayBackHandler("workout-fullscreen-focus", () => {
+      if (leaveConfirmOpen) {
+        setLeaveConfirmOpen(false);
+        return true;
+      }
+      if (pendingResumeDraft) {
+        setPendingResumeDraft(null);
+        setIsFullscreenFocus(false);
+        onBackToChallenge?.();
+        return true;
+      }
+      if (hasActiveSessionProgress) {
+        setLeaveConfirmOpen(true);
+        return true;
+      }
       if (onBackToChallenge) {
         onBackToChallenge();
       } else {
@@ -327,7 +443,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       unregister();
       document.body.style.overflow = prevOverflow;
     };
-  }, [isFullscreenFocus, onBackToChallenge]);
+  }, [isFullscreenFocus, onBackToChallenge, hasActiveSessionProgress, leaveConfirmOpen, pendingResumeDraft]);
 
   useEffect(() => {
     if (typeof activeIndex === "number" && Number.isFinite(activeIndex)) {
@@ -578,21 +694,32 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 type="button"
                 disabled={isSavingCompletion || !selectedDifficulty}
                 onClick={async () => {
-                  if (isSavingCompletion) return;
+                  if (completionSubmitLockRef.current || isSavingCompletion) return;
                   if (!selectedDifficulty) {
                     setCompletionError("Please select how your workout felt before continuing.");
                     return;
                   }
+                  completionSubmitLockRef.current = true;
                   setCompletionError(null);
                   setIsSavingCompletion(true);
+                  const accurateDurationSec = Math.max(
+                    1,
+                    computeElapsedSessionSeconds(
+                      sessionStartMsRef.current,
+                      accumulatedMsRef.current,
+                      Date.now()
+                    )
+                  );
                   try {
                     await onCompleteWorkout({
                       difficultyRating: selectedDifficulty,
-                      durationSeconds: Math.max(60, sessionElapsedSec),
+                      durationSeconds: accurateDurationSec,
                       exercisesCompleted: completedCount,
                     });
+                    clearUnfinishedWorkoutDraft(draftStorageKey);
                     setIsFullscreenFocus(false);
                   } catch (err: any) {
+                    completionSubmitLockRef.current = false;
                     setCompletionError(
                       err?.message || "Could not save your workout completion. Please tap retry."
                     );
@@ -607,9 +734,23 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                   {isSavingCompletion
                     ? "Saving..."
                     : selectedDifficulty
-                    ? "Save Workout"
+                    ? "Finish & Return"
                     : "Select Feedback to Save"}
                 </span>
+              </button>
+            )}
+
+            {!hasCompletedAny && onBackToChallenge && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearUnfinishedWorkoutDraft(draftStorageKey);
+                  setIsFullscreenFocus(false);
+                  onBackToChallenge();
+                }}
+                className="w-full min-h-[46px] px-4 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-black uppercase tracking-wider cursor-pointer hover:bg-white/15"
+              >
+                Return to Challenge
               </button>
             )}
 
@@ -764,12 +905,19 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   const hasCardioAssigned = effectiveCardioAssignment?.enabled === true;
 
   const isCurrentExerciseDone = completedIndices.includes(currentIndex);
-  const doneCountSoFar = getCompletedExerciseCount(completedIndices, totalExercises);
+  const sessionStats = buildWorkoutSessionStats(
+    completedIndices,
+    skippedIndices,
+    totalExercises,
+    sessionElapsedSec
+  );
+  const doneCountSoFar = sessionStats.completed;
 
   const handleMarkDoneAndAdvance = () => {
     setActiveSheet(null);
     const updatedDone = markExerciseDone(completedIndices, currentIndex, totalExercises);
     setCompletedIndices(updatedDone);
+    setSkippedIndices((prev) => prev.filter((i) => i !== currentIndex));
     onExerciseCompleted?.(currentExercise, currentIndex);
 
     if (isLastExercise) {
@@ -785,6 +933,9 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
 
   const handleSkipExercise = () => {
     setActiveSheet(null);
+    if (!completedIndices.includes(currentIndex)) {
+      setSkippedIndices((prev) => (prev.includes(currentIndex) ? prev : [...prev, currentIndex]));
+    }
     if (isLastExercise) {
       setPlayerState({
         currentIndex: totalExercises - 1,
@@ -823,10 +974,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           {onBackToChallenge ? (
             <button
               type="button"
-              onClick={() => {
-                setIsFullscreenFocus(false);
-                onBackToChallenge();
-              }}
+              onClick={requestLeaveWorkout}
               aria-label={backToChallengeLabel}
               className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center shrink-0 cursor-pointer"
             >
@@ -843,7 +991,13 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               {displayName}
             </h2>
             <p className="text-[10px] font-medium text-white/85 truncate leading-tight">
-              {[resolvedDayIndicator, `${currentIndex + 1} of ${totalExercises}`, `${doneCountSoFar} done`]
+              {[
+                resolvedDayIndicator,
+                `${currentIndex + 1}/${totalExercises}`,
+                `${sessionStats.completed} done`,
+                sessionStats.skipped > 0 ? `${sessionStats.skipped} skip` : "",
+                `${sessionStats.remaining} left`,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -879,13 +1033,13 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         />
       </div>
 
-      {/* 2. FLEXIBLE ANIMATION STAGE */}
-      <div className="flex-1 min-h-0 px-3 pt-2.5 pb-1.5 flex flex-col gap-1 max-w-xl mx-auto w-full">
+      {/* 2. FLEXIBLE, CONSISTENTLY SIZED ANIMATION STAGE */}
+      <div className="flex-1 min-h-0 px-3 pt-2 pb-1.5 flex items-center justify-center max-w-xl mx-auto w-full">
         <div
           onTouchStart={handleMediaTouchStart}
           onTouchEnd={handleMediaTouchEnd}
           data-testid="workout-player-media"
-          className="flex-1 min-h-0 w-full rounded-2xl bg-white border border-[var(--line)] overflow-hidden relative flex items-center justify-center shadow-xs"
+          className="w-full h-full max-h-[440px] rounded-2xl bg-white border border-[var(--line)] overflow-hidden relative flex items-center justify-center shadow-xs"
         >
           <UnifiedExerciseMedia
             key={`${currentExercise.id || displayName}-${currentIndex}`}
@@ -1281,6 +1435,143 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             }
           }}
         />
+      )}
+
+      {/* Unfinished Workout Resume Prompt */}
+      {pendingResumeDraft && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[95] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] p-5 space-y-4 shadow-2xl">
+            <div className="space-y-1">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[var(--primary)]">
+                Unfinished Workout Found
+              </p>
+              <h3 className="text-lg font-black leading-tight">
+                Continue where you stopped?
+              </h3>
+              <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+                Exercise {Math.min(pendingResumeDraft.currentIndex + 1, totalExercises)} of {totalExercises} ·{" "}
+                {pendingResumeDraft.completedIndices.length} done ·{" "}
+                {formatDurationClock(Math.floor(pendingResumeDraft.elapsedMs / 1000))} elapsed
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const boundedIdx = Math.min(Math.max(0, pendingResumeDraft.currentIndex), totalExercises - 1);
+                  setCompletedIndices(pendingResumeDraft.completedIndices);
+                  setSkippedIndices(pendingResumeDraft.skippedIndices);
+                  accumulatedMsRef.current = pendingResumeDraft.elapsedMs;
+                  sessionStartMsRef.current = Date.now();
+                  setSessionElapsedSec(Math.floor(pendingResumeDraft.elapsedMs / 1000));
+                  setPlayerState({
+                    currentIndex: boundedIdx,
+                    isCompletedView: false,
+                    totalExercises,
+                  });
+                  onActiveIndexChange?.(boundedIdx);
+                  setPendingResumeDraft(null);
+                }}
+                className="w-full min-h-[46px] rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Resume Workout
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearUnfinishedWorkoutDraft(draftStorageKey);
+                  accumulatedMsRef.current = 0;
+                  sessionStartMsRef.current = Date.now();
+                  setSessionElapsedSec(0);
+                  setCompletedIndices([]);
+                  setSkippedIndices([]);
+                  setPlayerState(createWorkoutPlayerState(totalExercises, 0));
+                  onActiveIndexChange?.(0);
+                  setPendingResumeDraft(null);
+                }}
+                className="w-full min-h-[42px] rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold cursor-pointer"
+              >
+                Start Fresh
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Leave Active Workout Confirmation Modal */}
+      {leaveConfirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[95] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] p-5 space-y-4 shadow-2xl">
+            <div className="space-y-1">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[var(--primary)]">
+                Workout In Progress
+              </p>
+              <h3 className="text-lg font-black leading-tight">
+                Leave this workout?
+              </h3>
+              <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+                {sessionStats.completed} done · {sessionStats.skipped} skipped · {sessionStats.remaining} left. Save your progress so you can resume right where you stopped.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLeaveConfirmOpen(false);
+                }}
+                className="w-full min-h-[46px] rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Keep Working Out
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  saveUnfinishedWorkoutDraft(draftStorageKey, {
+                    workoutKey: effectiveWorkoutKey,
+                    programId,
+                    dayId,
+                    dayNumber,
+                    workoutTitle,
+                    currentIndex: playerState.currentIndex,
+                    completedIndices,
+                    skippedIndices,
+                    elapsedMs:
+                      accumulatedMsRef.current +
+                      (sessionStartMsRef.current ? Math.max(0, Date.now() - sessionStartMsRef.current) : 0),
+                    totalExercises,
+                    savedAt: new Date().toISOString(),
+                  });
+                  setLeaveConfirmOpen(false);
+                  setIsFullscreenFocus(false);
+                  onBackToChallenge?.();
+                }}
+                className="w-full min-h-[42px] rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold cursor-pointer"
+              >
+                Save &amp; Resume Later
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearUnfinishedWorkoutDraft(draftStorageKey);
+                  setLeaveConfirmOpen(false);
+                  setIsFullscreenFocus(false);
+                  onBackToChallenge?.();
+                }}
+                className="w-full min-h-[40px] rounded-xl text-[var(--danger,#ef4444)] text-xs font-bold cursor-pointer hover:bg-red-500/10"
+              >
+                Discard &amp; Exit
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

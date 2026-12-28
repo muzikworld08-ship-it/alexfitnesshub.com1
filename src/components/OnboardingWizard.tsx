@@ -47,6 +47,13 @@ import { getPostOnboardingDestination } from "../utils/accessControl";
 import { saveOnboardingStep } from "../services/onboardingService";
 import { CORE_PROGRAM_CATALOG_UI, normalizeProgramCatalogKey } from "../constants/programCatalog";
 import { recommendTrainingForUser } from "../utils/trainingRecommendationEngine";
+import StepLifestyleHabits from "./onboarding/steps/StepLifestyleHabits";
+import {
+  EMPTY_LIFESTYLE_HABITS,
+  isLifestyleHabitsComplete,
+  normalizeLifestyleHabits,
+  type LifestyleHabits,
+} from "../constants/lifestyleHabits";
 
 type UnitSystem = "metric" | "imperial";
 type AgeInputMode = "age" | "dob";
@@ -268,12 +275,15 @@ export default function OnboardingWizard() {
   const [step, setStep] = useState<number>(() => {
     const serverStep = Number(user?.onboardingStep);
     const draftStep = Number(initialDraft?.step);
-    const candidate = Number.isFinite(serverStep) && serverStep >= 1 && serverStep <= 5
+    const candidate = Number.isFinite(serverStep) && serverStep >= 1 && serverStep <= 6
       ? serverStep
       : draftStep;
-    return Number.isFinite(candidate) && candidate >= 1 && candidate <= 5 ? candidate : 1;
+    return Number.isFinite(candidate) && candidate >= 1 && candidate <= 6 ? candidate : 1;
   });
-  const totalSteps = 5;
+  const totalSteps = 6;
+  const [lifestyleHabits, setLifestyleHabits] = useState<LifestyleHabits>(() =>
+    normalizeLifestyleHabits(user?.lifestyleHabits || EMPTY_LIFESTYLE_HABITS)
+  );
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -693,6 +703,9 @@ export default function OnboardingWizard() {
     if (pageNum === 5) {
       return Boolean(selectedGoalMeta && pace && calculatedTargets !== null);
     }
+    if (pageNum === 6) {
+      return isLifestyleHabitsComplete(lifestyleHabits);
+    }
     return false;
   };
 
@@ -830,7 +843,19 @@ export default function OnboardingWizard() {
         currency: currency.trim() || "NGN",
         foodBudget: foodBudget.trim() || undefined,
         cookingTimeMin: cookingTimeMin ?? 30,
-        cravings,
+        cravings: Array.from(
+          new Set([
+            ...cravings,
+            ...(lifestyleHabits.cravedFoods || []).filter((c) => c !== "Other"),
+            ...(lifestyleHabits.cravedFoodsOther?.trim()
+              ? [lifestyleHabits.cravedFoodsOther.trim()]
+              : []),
+          ])
+        ).slice(0, 12),
+        lifestyleHabits: normalizeLifestyleHabits({
+          ...lifestyleHabits,
+          updatedAt: new Date().toISOString(),
+        }),
         timeZone: detectedTimeZone,
         onboardingCompleted: true,
         onboardingStep: 5,
@@ -1768,6 +1793,20 @@ export default function OnboardingWizard() {
               )}
             </div>
           )}
+
+          {step === 6 && (
+            <div className="space-y-4">
+              <div className="text-left">
+                <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[#171717] dark:text-white">
+                  Lifestyle &amp; Daily Habits
+                </h2>
+                <p className="text-xs sm:text-sm text-[#666666] dark:text-neutral-400 mt-1">
+                  Your AI Coach and Nutrition Hub use these answers to give practical, supportive, non-judgmental guidance tailored to your routine.
+                </p>
+              </div>
+              <StepLifestyleHabits value={lifestyleHabits} onChange={setLifestyleHabits} />
+            </div>
+          )}
         </div>
 
         {/* Navigation Footer */}
@@ -1798,7 +1837,7 @@ export default function OnboardingWizard() {
           ) : (
             <button
               type="button"
-              disabled={saving || !calculatedTargets}
+              disabled={saving || !calculatedTargets || !pageValid}
               onClick={handleFinish}
               className="min-h-[46px] px-6 py-2 rounded-xl bg-gradient-to-r from-[#E53935] to-[#D4AF37] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-lg"
             >

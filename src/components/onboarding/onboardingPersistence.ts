@@ -4,6 +4,7 @@ import { assessBodySafety } from "../../utils/bodySafetyRules";
 import { calculateNutritionTargets } from "../../utils/nutritionTargets";
 import { normalizeUserInjuries } from "../../utils/injuryFilter";
 import { CORE_PROGRAM_CATALOG_UI, normalizeProgramCatalogKey } from "../../constants/programCatalog";
+import { hasAnyLifestyleHabitsData, normalizeLifestyleHabits } from "../../constants/lifestyleHabits";
 import { recommendTrainingForUser } from "../../utils/trainingRecommendationEngine";
 import {
   ONBOARDING_GOAL_OPTIONS,
@@ -219,6 +220,20 @@ export function buildCompletedOnboardingProfilePayload(
     notificationsChoice: draft.notificationsChoice,
     marketingOptIn: Boolean(draft.marketingOptIn),
     nutritionProfile: nutritionProfileMap,
+    ...(hasAnyLifestyleHabitsData(draft.lifestyleHabits)
+      ? {
+          lifestyleHabits: normalizeLifestyleHabits({
+            ...draft.lifestyleHabits,
+            updatedAt: new Date().toISOString(),
+          }),
+          cravings: [
+            ...(draft.lifestyleHabits.cravedFoods || []).filter((c) => c !== "Other"),
+            ...(draft.lifestyleHabits.cravedFoodsOther?.trim()
+              ? [draft.lifestyleHabits.cravedFoodsOther.trim()]
+              : []),
+          ].slice(0, 12),
+        }
+      : {}),
     bodySafetyRestricted: safety.restrictDeficit,
     onboardingCompleted: true,
     onboardingStep: 5,

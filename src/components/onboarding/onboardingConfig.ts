@@ -1,7 +1,13 @@
 import type { OnboardingInjuryId } from "../../utils/injuryFilter";
+import {
+  EMPTY_LIFESTYLE_HABITS,
+  isLifestyleHabitsComplete,
+  normalizeLifestyleHabits,
+  type LifestyleHabits,
+} from "../../constants/lifestyleHabits";
 
 export const ONBOARDING_DRAFT_KEY = "afh_onboarding_draft";
-export const ONBOARDING_TOTAL_STEPS = 17;
+export const ONBOARDING_TOTAL_STEPS = 18;
 
 export const ONBOARDING_IMAGES = {
   male: "/assets/aistudio/file_000000009eb491f4b52bcc483a1aea0d_2821064a.png",
@@ -90,6 +96,7 @@ export interface OnboardingDraft {
   fitnessAge?: number;
   notificationsChoice?: OnboardingNotificationChoice;
   marketingOptIn?: boolean;
+  lifestyleHabits: LifestyleHabits;
   updatedAt: string;
 }
 
@@ -103,6 +110,7 @@ export const DEFAULT_ONBOARDING_DRAFT: OnboardingDraft = {
   weightKg: 72,
   targetWeightKg: 68,
   equipment: [],
+  lifestyleHabits: { ...EMPTY_LIFESTYLE_HABITS },
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -126,6 +134,7 @@ export function loadOnboardingDraft(): OnboardingDraft {
       targetZones: Array.isArray(parsed.targetZones) ? parsed.targetZones : [],
       injuries: Array.isArray(parsed.injuries) ? parsed.injuries : [],
       equipment: Array.isArray(parsed.equipment) ? parsed.equipment : [],
+      lifestyleHabits: normalizeLifestyleHabits(parsed.lifestyleHabits),
       units: parsed.units === "imperial" ? "imperial" : "metric",
       heightCm:
         typeof parsed.heightCm === "number" && parsed.heightCm >= 120 && parsed.heightCm <= 230
@@ -533,6 +542,14 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 16,
+    key: "lifestyle_habits",
+    title: "Lifestyle & Daily Habits",
+    subtitle: "Help your AI Coach give practical, supportive tips that fit your everyday routine.",
+    progressPct: 98,
+    validate: (d) => isLifestyleHabitsComplete(d.lifestyleHabits),
+  },
+  {
+    id: 17,
     key: "building_plan",
     title: "Preparing your personalized setup",
     subtitle: "Matching your workouts, schedule, and nutrition targets.",
@@ -540,7 +557,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
     validate: () => true,
   },
   {
-    id: 17,
+    id: 18,
     key: "create_account",
     title: "Create your account",
     subtitle: "Save your plan and unlock your training dashboard.",

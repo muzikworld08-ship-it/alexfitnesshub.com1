@@ -41,6 +41,31 @@ function sanitizeId(raw: string): string {
     .slice(0, 100);
 }
 
+/**
+ * Recursively strips undefined keys from plain objects and undefined items from arrays
+ * so Firestore setDoc/updateDoc never throws "Unsupported field value: undefined".
+ */
+export function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+  ) {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (val === undefined) continue;
+      out[key] = stripUndefinedDeep(val);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 const LOCAL_POSTS_CACHE_KEY = "afh_community_posts_cache_v2";
 const LOCAL_FOLLOWING_CACHE_KEY = "afh_community_following_v2_";
 const LOCAL_NOTIFS_CACHE_KEY = "afh_community_notifications_v2_";
@@ -540,7 +565,7 @@ export async function createCommunityPost(
   const safePostId = sanitizeId(newPost.id || `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
   const nowIso = new Date().toISOString();
 
-  const fullPost: CommunityPost = {
+  const fullPost: CommunityPost = stripUndefinedDeep({
     ...newPost,
     id: safePostId,
     likeCount: 0,
@@ -554,7 +579,7 @@ export async function createCommunityPost(
     status: "active",
     createdAt: nowIso,
     updatedAt: nowIso,
-  };
+  });
 
   if (!db || isMockFirebase) {
     if (typeof window !== "undefined") {
@@ -566,7 +591,7 @@ export async function createCommunityPost(
   }
 
   try {
-    await setDoc(doc(db, "community_posts", safePostId), fullPost);
+    await setDoc(doc(db, "community_posts", safePostId), stripUndefinedDeep(fullPost));
     recordFirestoreWrite("community_posts", 1);
     recordFirestoreSuccess();
 
@@ -599,17 +624,10 @@ export async function updateCommunityPost(
 ): Promise<Partial<CommunityPost>> {
   const safePostId = sanitizeId(postId);
   const nowIso = new Date().toISOString();
-  const payload: Record<string, any> = {
+  const payload: Record<string, any> = stripUndefinedDeep({
     ...updates,
     isEdited: true,
     updatedAt: nowIso,
-  };
-
-  // Strip undefined fields so Firestore rejects nothing
-  Object.keys(payload).forEach((k) => {
-    if (payload[k] === undefined) {
-      delete payload[k];
-    }
   });
 
   if (!db || isMockFirebase) {
@@ -735,7 +753,7 @@ export async function repostCommunityPost(
     return repostDoc;
   }
 
-  await setDoc(doc(db, "community_posts", safePostId), repostDoc);
+  await setDoc(doc(db, "community_posts", safePostId), stripUndefinedDeep(repostDoc));
   recordFirestoreWrite("community_posts", 1);
 
   if (!originalPost.cardioMeta && !originalPost.id.startsWith("cardio_")) {
@@ -844,13 +862,16 @@ export async function togglePostLike(
       return { isLiked: false, newCount: -1 };
     } else {
       // Like: Create like doc and increment likeCount
-      await setDoc(likeDocRef, {
-        userId: safeUid,
-        userDisplayName: userMeta.displayName || "Athlete",
-        ...(userMeta.username ? { userUsername: userMeta.username } : {}),
-        ...(userMeta.photoURL ? { userPhotoUrl: userMeta.photoURL } : {}),
-        createdAt: new Date().toISOString(),
-      });
+      await setDoc(
+        likeDocRef,
+        stripUndefinedDeep({
+          userId: safeUid,
+          userDisplayName: userMeta.displayName || "Athlete",
+          ...(userMeta.username ? { userUsername: userMeta.username } : {}),
+          ...(userMeta.photoURL ? { userPhotoUrl: userMeta.photoURL } : {}),
+          createdAt: new Date().toISOString(),
+        })
+      );
       await updateDoc(postDocRef, {
         likeCount: increment(1),
         updatedAt: new Date().toISOString(),
@@ -955,7 +976,7 @@ export async function addPostComment(params: {
     const commentDocRef = doc(db, "community_posts", safePostId, "comments", commentId);
     const postDocRef = doc(db, "community_posts", safePostId);
 
-    await setDoc(commentDocRef, commentItem);
+    await setDoc(commentDocRef, stripUndefinedDeep(commentItem));
     await updateDoc(postDocRef, {
       commentCount: increment(1),
       updatedAt: nowIso,
@@ -1233,7 +1254,7 @@ export async function updateCommunityProfile(
   };
 
   try {
-    await setDoc(doc(db, "community_profiles", safeUid), updatePayload, { merge: true });
+    await setDoc(doc(db, "community_profiles", safeUid), stripUndefinedDeep(updatePayload), { merge: true });
     recordFirestoreWrite("community_profiles", 1);
     recordFirestoreSuccess();
 
@@ -1304,7 +1325,7 @@ export async function createInAppNotification(params: {
   if (!db || isMockFirebase) return;
 
   try {
-    await setDoc(doc(db, "community_notifications", notifId), record);
+    await setDoc(doc(db, "community_notifications", notifId), stripUndefinedDeep(record));
     recordFirestoreWrite("community_notifications", 1);
     recordFirestoreSuccess();
   } catch (err: any) {

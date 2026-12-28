@@ -63,6 +63,7 @@ import ModuleShell, { syncModuleRouteUrl, type ModuleNavItem } from "./ModuleShe
 import { SectionErrorBoundary } from "./ErrorBoundary";
 import PremiumPaywall from "./PremiumPaywall";
 import TodayMealPlanSection from "./nutrition/TodayMealPlanSection";
+import LifestyleHabitsCard from "./nutrition/LifestyleHabitsCard";
 import NutritionGuideTab from "./nutrition/NutritionGuideTab";
 import SugarTrackerTab from "./nutrition/SugarTrackerTab";
 import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
@@ -2626,6 +2627,26 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                 onUpdateUserProfile={updateProfileDetails}
                 onMealLogged={refreshRangeEntries}
                 onToast={showToast}
+              />
+            </SectionErrorBoundary>
+
+            {/* Lifestyle & Daily Habits — Personalized Nutrition & Activity Tips */}
+            <SectionErrorBoundary resetKey={`lifestyle-habits-${uid}`} fallbackTitle="Something went wrong">
+              <LifestyleHabitsCard
+                uid={uid}
+                user={user}
+                onSaved={(nextHabits) => {
+                  void updateProfileDetails({
+                    lifestyleHabits: nextHabits,
+                  } as any);
+                  showToast("Lifestyle habits updated");
+                }}
+                onAskCoach={(prompt) => {
+                  try {
+                    sessionStorage.setItem("afh_coach_pending_prompt", prompt);
+                  } catch {}
+                  setView("coach");
+                }}
               />
             </SectionErrorBoundary>
 

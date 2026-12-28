@@ -133,6 +133,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /timer_settings/{settingId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /workout_timer_settings/{settingId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
     match /exercises/{exerciseId} {
       allow read: if isAdmin() || isAudienceAllowed(resource.data);
       allow write: if isAdmin();
@@ -254,7 +264,8 @@ service cloud.firestore {
         (!('nutritionProfile' in request.resource.data) || request.resource.data.nutritionProfile is map) &&
         (!('injuryMemoryEnabled' in request.resource.data) || request.resource.data.injuryMemoryEnabled is bool) &&
         (!('injuryMemoryConsentAt' in request.resource.data) || request.resource.data.injuryMemoryConsentAt == null || request.resource.data.injuryMemoryConsentAt is string) &&
-        (!('rememberedInjuries' in request.resource.data) || (request.resource.data.rememberedInjuries is list && request.resource.data.rememberedInjuries.size() <= 8))
+        (!('rememberedInjuries' in request.resource.data) || (request.resource.data.rememberedInjuries is list && request.resource.data.rememberedInjuries.size() <= 8)) &&
+        (!('lifestyleHabits' in request.resource.data) || (request.resource.data.lifestyleHabits is map && request.resource.data.lifestyleHabits.keys().size() <= 16))
       );
       allow delete: if isAdmin();
 

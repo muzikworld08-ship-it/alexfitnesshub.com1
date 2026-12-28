@@ -249,3 +249,138 @@ export function computeCompletedWorkoutCalories(
   return Math.max(10, Math.round(baseCalories * ratio));
 }
 
+export interface WorkoutSessionStats {
+  completed: number;
+  skipped: number;
+  remaining: number;
+  total: number;
+  elapsedSeconds: number;
+}
+
+/**
+ * Computes accurate, non-overlapping session counts so completed + skipped + remaining === total.
+ * Skipped exercises are never counted as completed.
+ */
+export function buildWorkoutSessionStats(
+  completedIndices: number[],
+  skippedIndices: number[],
+  totalExercises: number,
+  elapsedSeconds = 0
+): WorkoutSessionStats {
+  const safeTotal = Math.max(0, Math.floor(totalExercises || 0));
+  const doneSet = new Set(
+    (completedIndices || []).filter((i) => Number.isInteger(i) && i >= 0 && i < safeTotal)
+  );
+  const skipSet = new Set(
+    (skippedIndices || []).filter(
+      (i) => Number.isInteger(i) && i >= 0 && i < safeTotal && !doneSet.has(i)
+    )
+  );
+  const completed = doneSet.size;
+  const skipped = skipSet.size;
+  const remaining = Math.max(0, safeTotal - completed - skipped);
+  return {
+    completed,
+    skipped,
+    remaining,
+    total: safeTotal,
+    elapsedSeconds: Math.max(0, Math.floor(elapsedSeconds || 0)),
+  };
+}
+
+/**
+ * Wall-clock elapsed timer calculation immune to JS setInterval throttling / screen lock.
+ */
+export function computeElapsedSessionSeconds(
+  startedAtMs: number | null,
+  accumulatedMs: number,
+  nowMs = Date.now()
+): number {
+  const safeAccum = Number.isFinite(accumulatedMs) && accumulatedMs > 0 ? accumulatedMs : 0;
+  if (!startedAtMs || !Number.isFinite(startedAtMs)) {
+    return Math.floor(safeAccum / 1000);
+  }
+  const delta = Math.max(0, nowMs - startedAtMs);
+  return Math.floor((safeAccum + delta) / 1000);
+}
+
+export interface UnfinishedWorkoutDraft {
+  workoutKey: string;
+  programId?: string;
+  dayId?: string;
+  dayNumber?: number;
+  workoutTitle: string;
+  currentIndex: number;
+  completedIndices: number[];
+  skippedIndices: number[];
+  elapsedMs: number;
+  totalExercises: number;
+  savedAt: string;
+}
+
+const UNFINISHED_WORKOUT_PREFIX = "afh_unfinished_workout_v1_";
+
+export function getUnfinishedWorkoutDraftKey(
+  uid: string | undefined,
+  workoutKey: string | number
+): string {
+  const safeUid = String(uid || "guest").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
+  const safeKey = String(workoutKey || "default").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+  return `${UNFINISHED_WORKOUT_PREFIX}${safeUid}_${safeKey}`;
+}
+
+export function saveUnfinishedWorkoutDraft(
+  storageKey: string,
+  draft: UnfinishedWorkoutDraft
+): void {
+  if (typeof window === "undefined" || !storageKey) return;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(draft));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function loadUnfinishedWorkoutDraft(
+  storageKey: string
+): UnfinishedWorkoutDraft | null {
+  if (typeof window === "undefined" || !storageKey) return null;
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UnfinishedWorkoutDraft>;
+    if (!parsed || typeof parsed !== "object") return null;
+    const hasProgress =
+      (Array.isArray(parsed.completedIndices) && parsed.completedIndices.length > 0) ||
+      (Array.isArray(parsed.skippedIndices) && parsed.skippedIndices.length > 0) ||
+      (typeof parsed.currentIndex === "number" && parsed.currentIndex > 0) ||
+      (typeof parsed.elapsedMs === "number" && parsed.elapsedMs >= 5000);
+    if (!hasProgress) return null;
+    return {
+      workoutKey: String(parsed.workoutKey || ""),
+      programId: typeof parsed.programId === "string" ? parsed.programId : undefined,
+      dayId: typeof parsed.dayId === "string" ? parsed.dayId : undefined,
+      dayNumber: typeof parsed.dayNumber === "number" ? parsed.dayNumber : undefined,
+      workoutTitle: String(parsed.workoutTitle || "Workout"),
+      currentIndex: Math.max(0, Math.floor(Number(parsed.currentIndex) || 0)),
+      completedIndices: Array.isArray(parsed.completedIndices) ? parsed.completedIndices : [],
+      skippedIndices: Array.isArray(parsed.skippedIndices) ? parsed.skippedIndices : [],
+      elapsedMs: Math.max(0, Math.floor(Number(parsed.elapsedMs) || 0)),
+      totalExercises: Math.max(0, Math.floor(Number(parsed.totalExercises) || 0)),
+      savedAt: String(parsed.savedAt || new Date().toISOString()),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearUnfinishedWorkoutDraft(storageKey: string): void {
+  if (typeof window === "undefined" || !storageKey) return;
+  try {
+    window.localStorage.removeItem(storageKey);
+  } catch {
+    // Ignore
+  }
+}
+
+

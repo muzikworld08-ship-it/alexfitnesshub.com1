@@ -39,6 +39,7 @@ import {
   StepBuildingPlan,
   StepNotifications,
 } from "./steps/StepNotificationsAndLoading";
+import StepLifestyleHabits from "./steps/StepLifestyleHabits";
 import StepCreateAccount from "./steps/StepCreateAccount";
 
 interface OnboardingFlowProps {
@@ -103,9 +104,9 @@ export default function OnboardingFlow({
     saveOnboardingDraft({ ...draft, currentStep: step });
   }, [draft, step, showPricing]);
 
-  // Reset loading state whenever entering step 16
+  // Reset loading state whenever entering step 17 (building plan)
   useEffect(() => {
-    if (step === 16) {
+    if (step === 17) {
       setLoadingReady(false);
     }
   }, [step]);
@@ -232,12 +233,12 @@ export default function OnboardingFlow({
     [draft, user, onFinishOnboarding, openPricingScreen]
   );
 
-  // Trigger Firestore save as soon as user finishes Step 17 auth (or Step 16 when already signed in)
+  // Trigger Firestore save as soon as user finishes Step 18 auth (or Step 17 when already signed in)
   useEffect(() => {
     if (showPricing || !user?.uid) return;
     const readyToSave =
-      (step === 17 && (authTriggeredSave || Boolean(user.uid))) ||
-      (step === 16 && loadingReady);
+      (step === 18 && (authTriggeredSave || Boolean(user.uid))) ||
+      (step === 17 && loadingReady);
 
     if (!readyToSave) return;
     if (saveAttemptedForUid.current === user.uid) return;
@@ -264,7 +265,7 @@ export default function OnboardingFlow({
       if (bodySubStep === "weight") return draft.weightKg >= 30 && draft.weightKg <= 250;
       return currentStepDef.validate(draft);
     }
-    if (step === 16) return loadingReady;
+    if (step === 17) return loadingReady;
     return currentStepDef.validate(draft);
   }, [step, bodySubStep, currentStepDef, draft, loadingReady]);
 
@@ -336,7 +337,7 @@ export default function OnboardingFlow({
   const handleLoadingReady = useCallback(() => {
     setLoadingReady(true);
     if (!user) {
-      navigateToStep(17, 1);
+      navigateToStep(18, 1);
     }
   }, [user, navigateToStep]);
 
@@ -350,7 +351,7 @@ export default function OnboardingFlow({
   // Render dedicated post-signup pricing screen
   if (showPricing) {
     if (!user) {
-      // Guest refreshed /start/pricing — gently send back to step 17
+      // Guest refreshed /start/pricing — gently send back to step 18
       return (
         <div className="min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--fg)] flex items-center justify-center p-6">
           <div className="max-w-sm w-full rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center space-y-4">
@@ -360,7 +361,7 @@ export default function OnboardingFlow({
             </p>
             <PrimaryContinueButton
               label="GO TO SIGN UP"
-              onClick={() => navigateToStep(17, -1)}
+              onClick={() => navigateToStep(18, -1)}
             />
           </div>
         </div>
@@ -380,7 +381,7 @@ export default function OnboardingFlow({
   const resolvedTrack = resolveOnboardingTrack(draft);
   const showProgress = step >= 2;
   const pct = currentStepDef.progressPct;
-  const showFooterContinue = step !== 17 && step !== 16;
+  const showFooterContinue = step !== 18 && step !== 17;
   const continueLabel =
     step === 8 && bodySubStep !== "target" ? "NEXT" : "CONTINUE";
 
@@ -634,6 +635,13 @@ export default function OnboardingFlow({
             )}
 
             {step === 16 && (
+              <StepLifestyleHabits
+                value={draft.lifestyleHabits}
+                onChange={(lifestyleHabits) => updateDraft({ lifestyleHabits })}
+              />
+            )}
+
+            {step === 17 && (
               <StepBuildingPlan
                 draft={draft}
                 reducedMotion={prefersReducedMotion}
@@ -641,7 +649,7 @@ export default function OnboardingFlow({
               />
             )}
 
-            {step === 17 && !user && (
+            {step === 18 && !user && (
               <StepCreateAccount
                 defaultName={draft.name}
                 marketingOptIn={Boolean(draft.marketingOptIn)}

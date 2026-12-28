@@ -142,7 +142,7 @@ test("markOnboardingComplete rejects when server verification does not confirm o
   );
 });
 
-test("17-step onboarding validates step progression and builds full training personalization payload", async () => {
+test("18-step onboarding validates step progression and builds full training personalization payload", async () => {
   const {
     DEFAULT_ONBOARDING_DRAFT,
     ONBOARDING_STEPS,
@@ -153,15 +153,15 @@ test("17-step onboarding validates step progression and builds full training per
     "../components/onboarding/onboardingPersistence"
   );
 
-  assert.equal(ONBOARDING_STEPS.length, 17);
+  assert.equal(ONBOARDING_STEPS.length, 18);
   assert.equal(parseStartStepFromPath("/start/4"), 4);
-  assert.equal(parseStartStepFromPath("/start/99"), 17);
+  assert.equal(parseStartStepFromPath("/start/99"), 18);
 
   // Answers persist across steps and pass validation for every interactive step
   const completedDraft = {
     ...DEFAULT_ONBOARDING_DRAFT,
-    currentStep: 15,
-    highestStep: 15,
+    currentStep: 16,
+    highestStep: 16,
     gender: "male" as const,
     workoutTrack: "male" as const,
     goal: "gain_muscle" as const,
@@ -185,7 +185,18 @@ test("17-step onboarding validates step progression and builds full training per
     dateOfBirth: "1996-05-12",
     age: 30,
     notificationsChoice: "enabled" as const,
-    marketingOptIn: false
+    marketingOptIn: false,
+    lifestyleHabits: {
+      regularFoods: ["Rice & grains", "Chicken or turkey"],
+      regularFoodsOther: "",
+      cravedFoods: ["Sweets & chocolate"],
+      cravedFoodsOther: "",
+      substanceUse: "neither" as const,
+      boredomHabits: ["Scroll on my phone"],
+      boredomHabitsOther: "",
+      afterMealHabits: ["Take a short walk"],
+      afterMealHabitsOther: ""
+    }
   };
 
   assert.equal(validateTargetWeight(completedDraft as any).valid, true);
@@ -227,6 +238,9 @@ test("17-step onboarding validates step progression and builds full training per
     preferredTime: "Morning"
   });
   assert.deepEqual(payload.targetZones, ["chest", "back", "legs"]);
+  const savedHabits = payload.lifestyleHabits as { regularFoods?: string[]; substanceUse?: string } | undefined;
+  assert.deepEqual(savedHabits?.regularFoods, ["Rice & grains", "Chicken or turkey"]);
+  assert.equal(savedHabits?.substanceUse, "neither");
   assert.equal(payload.onboardingCompleted, true);
 });
 
