@@ -317,7 +317,7 @@ export function isProgramDisqualifiedForProfile(
       return true;
     }
   } else if (profile.goalKey === "tone") {
-    if (canonicalId === "immortal_90" || canonicalId === "hybrid_warrior_180") return true;
+    if (profile.location === "home" && (canonicalId === "immortal_90" || canonicalId === "hybrid_warrior_180")) return true;
   }
 
   // 5. Never match against user injuries (high-impact / explosive / heavy compound)

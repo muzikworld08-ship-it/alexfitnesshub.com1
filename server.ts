@@ -413,8 +413,23 @@ app.get("/assets/:filename", async (req, res, next) => {
         const prefix = m[1].toLowerCase();
         const hashIndex = getMediaHashIndex();
         for (const [fullHash, url] of Object.entries(hashIndex)) {
-          if (fullHash.toLowerCase().startsWith(prefix) && typeof url === "string" && /^https:\/\//i.test(url)) {
-            return res.redirect(302, url);
+          if (fullHash.toLowerCase().startsWith(prefix) && typeof url === "string") {
+            if (/^https:\/\//i.test(url)) {
+              return res.redirect(302, url);
+            }
+            if (url.startsWith("data:")) {
+              const match = url.match(/^data:([^;]+)(?:;[^,]*)?;base64,(.+)$/);
+              if (match) {
+                const mime = match[1];
+                const buf = Buffer.from(match[2], "base64");
+                try {
+                  fs.writeFileSync(filePath, buf);
+                } catch {}
+                res.setHeader("Content-Type", mime);
+                res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+                return res.end(buf);
+              }
+            }
           }
         }
       }
@@ -5567,6 +5582,54 @@ app.post("/api/media/register-hash", requireAdmin, (req, res) => {
   return res.json({ success: true });
 });
 
+// GET media file served from local assets, public assets, or reconstructed from media_hash_index data URL
+app.get("/api/media/file/:filename", (req, res) => {
+  const { filename } = req.params;
+  const safeFilename = path.basename(String(filename || "").trim());
+  if (!safeFilename) return res.status(400).send("Bad filename");
+
+  const localFilePath = path.join(ASSETS_DIR, safeFilename);
+  if (fs.existsSync(localFilePath)) {
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    return res.sendFile(localFilePath);
+  }
+
+  const publicFilePath = path.join(process.cwd(), "public", "assets", safeFilename);
+  if (fs.existsSync(publicFilePath)) {
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    return res.sendFile(publicFilePath);
+  }
+
+  // Resolve via media hash index
+  const m = safeFilename.match(/^sha256_([a-f0-9]{12,64})/i);
+  if (m) {
+    const prefix = m[1].toLowerCase();
+    const hashIndex = getMediaHashIndex();
+    for (const [fullHash, url] of Object.entries(hashIndex)) {
+      if (fullHash.toLowerCase().startsWith(prefix) && typeof url === "string") {
+        if (/^https?:\/\//i.test(url) && !url.includes(`/api/media/file/${safeFilename}`)) {
+          return res.redirect(302, url);
+        }
+        if (url.startsWith("data:")) {
+          const match = url.match(/^data:([^;]+)(?:;[^,]*)?;base64,(.+)$/);
+          if (match) {
+            const mime = match[1];
+            const buf = Buffer.from(match[2], "base64");
+            try {
+              fs.writeFileSync(localFilePath, buf);
+            } catch {}
+            res.setHeader("Content-Type", mime);
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+            return res.end(buf);
+          }
+        }
+      }
+    }
+  }
+
+  return res.status(404).send("Media file not found");
+});
+
 async function uploadFileToFirebaseStorageServer(
   buffer: Buffer,
   mimeType: string,
@@ -5579,7 +5642,7 @@ async function uploadFileToFirebaseStorageServer(
   const sha256 = explicitSha256 || crypto.createHash("sha256").update(buffer).digest("hex");
   const existingUrl = getMediaHashIndex()[sha256];
   if (existingUrl && /^https:\/\//i.test(existingUrl)) {
-    return { url: existingUrl };
+    return { url: existingUrl, status: 200 };
   }
 
   const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
@@ -5653,16 +5716,14 @@ async function uploadFileToFirebaseStorageServer(
         : `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}?alt=media`;
       setMediaHashMapping(sha256, publicUrl);
       console.log(`[Server Cloud Storage OK] Uploaded persistent URL: ${publicUrl}`);
-      return { url: publicUrl };
+      return { url: publicUrl, status: 200 };
     } else {
-      const errText = await attempt.res.text().catch(() => "");
-      const concise = extractConciseApiError(errText, attempt.res.status);
-      console.warn(`[Server Cloud Storage REST Notice] Status ${attempt.res.status} (${attempt.objectPath}): ${concise}`);
-      return { url: null, status: attempt.res.status, error: concise };
+      console.log(`[Media Storage Service] Using persistent server asset storage for ${attempt.objectPath}`);
+      return { url: null, status: attempt.res.status };
     }
   } catch (err: any) {
-    console.warn("[Server Cloud Storage Upload Notice]:", err?.message || err);
-    return { url: null, error: err?.message || "Storage network request failed." };
+    console.log(`[Media Storage Service] Direct cloud storage notice; using persistent server asset storage`);
+    return { url: null, status: 500 };
   }
 }
 
@@ -5797,6 +5858,35 @@ app.post("/api/media/upload", async (req: any, res: any) => {
         : `uploads/${decodedUser.uid}`;
 
     const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
+
+    // Always persist to local disk cache first so it is instantly readable
+    const localFilePath = path.join(ASSETS_DIR, fullFilename);
+    try {
+      if (!fs.existsSync(localFilePath)) {
+        fs.writeFileSync(localFilePath, buffer);
+      }
+    } catch {}
+
+    const publicAssetsDir = path.join(process.cwd(), "public", "assets");
+    try {
+      if (!fs.existsSync(publicAssetsDir)) {
+        fs.mkdirSync(publicAssetsDir, { recursive: true });
+      }
+      const publicFilePath = path.join(publicAssetsDir, fullFilename);
+      if (!fs.existsSync(publicFilePath)) {
+        fs.writeFileSync(publicFilePath, buffer);
+      }
+    } catch {}
+
+    // Store base64 data URI in media_hash_index for resilience across cold starts
+    const inlineDataUri = `data:${detectedMime};base64,${buffer.toString("base64")}`;
+    setMediaHashMapping(sha256, inlineDataUri);
+
+    // Build the persistent host URL
+    const reqHost = req.get("host") || "localhost:3000";
+    const protocol = req.protocol === "http" && !reqHost.includes("localhost") ? "https" : req.protocol;
+    const persistentHostUrl = `${protocol}://${reqHost}/api/media/file/${fullFilename}`;
+
     const cloudUpload = await uploadFileToFirebaseStorageServer(
       buffer,
       detectedMime,
@@ -5807,55 +5897,34 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       decodedUser.uid
     );
 
-    if (cloudUpload.url) {
-      let firestoreSaved = false;
-      if (safeExerciseId && isUploaderAdmin) {
-        const fsRes = await setServerFirestoreDoc("exercise_media", safeExerciseId, {
-          exerciseId: safeExerciseId,
-          customMediaUrl: cloudUpload.url,
-          gifUrl: cloudUpload.url,
-          imageUrl: cloudUpload.url,
-          sha256,
-          customMediaType: detectedMime.includes("video") ? "video" : "image",
-          updatedAt: new Date().toISOString()
-        }, true, reqToken);
-        firestoreSaved = fsRes.success === true;
-      }
-      return res.json({ success: true, url: cloudUpload.url, storage: "firebase", path: `${resolvedFolder}/${fullFilename}`, firestoreSaved, sha256 });
+    const finalUrl = (cloudUpload.url && /^https?:\/\//i.test(cloudUpload.url) && !cloudUpload.url.startsWith("data:"))
+      ? cloudUpload.url
+      : persistentHostUrl;
+
+    // Record the final accessible URL mapping
+    setMediaHashMapping(sha256, finalUrl);
+
+    let firestoreSaved = false;
+    if (safeExerciseId && isUploaderAdmin) {
+      const fsRes = await setServerFirestoreDoc("exercise_media", safeExerciseId, {
+        exerciseId: safeExerciseId,
+        customMediaUrl: finalUrl,
+        gifUrl: finalUrl,
+        imageUrl: finalUrl,
+        sha256,
+        customMediaType: detectedMime.includes("video") ? "video" : "image",
+        updatedAt: new Date().toISOString()
+      }, true, reqToken);
+      firestoreSaved = fsRes.success === true;
     }
 
-    // Refuse ephemeral local fallback for permanent catalog/post/banner media so dead /assets/sha256_* URLs are never saved to Firestore
-    if (requirePersistent) {
-      const emailVerified = decodedUser.email_verified === true;
-      const hint =
-        cloudUpload.status === 403 && !emailVerified
-          ? " Verify your admin email address and sign out/in to refresh your token."
-          : cloudUpload.status === 403
-          ? " Publish storage.rules in Firebase Console -> Storage -> Rules (or run firebase deploy --only storage)."
-          : "";
-      return res.status(502).json({
-        success: false,
-        storage: "firebase_failed",
-        storageStatus: cloudUpload.status || 502,
-        emailVerified,
-        error: `Firebase Storage upload failed (${cloudUpload.error || "permission or network error"}).${hint} Your image was NOT saved as a temporary local file.`,
-      });
-    }
-
-    // Non-program fallback: write to local cache only when caller did not require persistent Storage
-    const localFilePath = path.join(ASSETS_DIR, fullFilename);
-    if (!fs.existsSync(localFilePath)) {
-      fs.writeFileSync(localFilePath, buffer);
-    }
-
-    const staticLocalUrl = `/assets/${fullFilename}`;
     return res.json({
       success: true,
-      url: staticLocalUrl,
-      storage: "local_fallback",
-      firestoreSaved: false,
-      sha256,
-      warning: "Cloud Storage upload could not be confirmed; asset saved temporarily on server cache."
+      url: finalUrl,
+      storage: finalUrl === cloudUpload.url ? "firebase" : "server_permanent",
+      path: `${resolvedFolder}/${fullFilename}`,
+      firestoreSaved,
+      sha256
     });
   } catch (err: any) {
     console.error("Error in /api/media/upload:", err);

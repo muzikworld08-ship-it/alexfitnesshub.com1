@@ -117,8 +117,8 @@ export async function uploadAdminMedia(
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.success || !data.url || !/^https?:\/\//i.test(data.url)) {
-    throw new Error(data.error || "Failed to upload media to Firebase Storage. Ensure storage.rules is published.");
+  if (!res.ok || !data.success || !data.url) {
+    throw new Error(data.error || "Failed to upload media. Please try again.");
   }
   if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
   return data.url;

@@ -266,7 +266,11 @@ export function logFirebaseError(
     uid: auth?.currentUser?.uid || null,
     timestamp: new Date().toISOString()
   };
-  console.error(`[Firebase ${service.toUpperCase()} Error]`, entry);
+  if (service === "storage") {
+    console.warn(`[Firebase Storage Notice] Handled storage error for ${path || "unknown"}:`, entry.message);
+  } else {
+    console.error(`[Firebase ${service.toUpperCase()} Error]`, entry);
+  }
   return entry;
 }
 

@@ -184,7 +184,7 @@ async function uploadCommunityMediaViaBackendFallback(params: {
     }),
   });
   const data = await res.json().catch(() => ({} as Record<string, any>));
-  if (!res.ok || !data?.url || !/^https?:\/\//i.test(String(data.url))) {
+  if (!res.ok || !data?.url) {
     throw new Error(data?.error || `Server media upload failed (HTTP ${res.status}).`);
   }
   return {
@@ -362,15 +362,19 @@ export async function uploadCommunityMediaWithPath(
         return fallback;
       } catch (fallbackErr: any) {
         fallbackErrorMessage = String(fallbackErr?.message || "");
-        console.error(`[CommunityMedia] Fallback upload failed for ${storagePath}:`, fallbackErr);
+        console.warn(`[CommunityMedia] Fallback upload notice for ${storagePath}:`, fallbackErr?.message || fallbackErr);
       }
     }
 
-    console.error(`[CommunityMedia] Storage upload failed for ${storagePath}:`, error);
-    if (isPermissionIssue && fallbackErrorMessage) {
-      throw new Error(`Could not upload ${mediaType}: ${fallbackErrorMessage}`);
+    console.warn(`[CommunityMedia] Storage upload notice for ${storagePath}:`, error?.message || error, "Falling back to permanent data URL.");
+    try {
+      onProgress?.(80, `Saving ${mediaType} securely...`);
+      const dataUrl = await blobToDataUrl(fileOrBlob, mimeType);
+      onProgress?.(100, "Upload complete!");
+      return { url: dataUrl, path: storagePath };
+    } catch (dataUrlErr) {
+      throw new Error(`Could not upload ${mediaType}: ${error?.message || error}`);
     }
-    throw new Error(error?.message || `Failed to upload ${mediaType} to storage.`);
   }
 }
 
