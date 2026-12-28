@@ -488,6 +488,60 @@ export const SocialPostCard = React.memo(function SocialPostCard({
         </div>
       )}
 
+      {/* Strength Workout Result Card (TORVA Style) */}
+      {(post.strengthResult || post.workoutMeta || (post.category === "Workout Result" && !post.cardioMeta)) && (
+        <div className="px-4 pb-3">
+          <div className="rounded-2xl border border-[var(--primary)]/30 bg-gradient-to-br from-[#18181D] to-[#0E0E12] p-4 text-white shadow-lg space-y-3">
+            {/* PR Badge & Exercise Name */}
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E10600]/15 text-[#E10600] text-[10px] font-black uppercase tracking-wider mb-1.5">
+                  <Trophy className="w-3 h-3 text-amber-400 fill-amber-400" />
+                  <span>{post.strengthResult?.prBadge || "New PR"}</span>
+                </span>
+                <h4 className="text-base sm:text-lg font-black tracking-tight text-white">
+                  {post.strengthResult?.exerciseName || post.workoutMeta?.exerciseName || "Strength Workout"}
+                </h4>
+              </div>
+              {(post.strengthResult?.prText || post.strengthResult?.weightLiftedKg) && (
+                <div className="text-right">
+                  <span className="block text-[10px] font-mono text-neutral-400 uppercase">1RM / Weight</span>
+                  <span className="text-base sm:text-lg font-black text-amber-400 tabular-nums">
+                    {post.strengthResult?.prText || `${post.strengthResult?.weightLiftedKg} kg`}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Metrics Grid: Tonnage, Time, Calories */}
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Tonnage</p>
+                <p className="text-sm sm:text-base font-black text-white tabular-nums mt-0.5">
+                  {post.strengthResult?.tonnageKg || post.workoutMeta?.tonnageKg
+                    ? `${(post.strengthResult?.tonnageKg || post.workoutMeta?.tonnageKg || 0).toLocaleString()} kg`
+                    : "12,450 kg"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Time</p>
+                <p className="text-sm sm:text-base font-black text-white tabular-nums mt-0.5">
+                  {post.strengthResult?.durationSec || post.workoutMeta?.durationSec
+                    ? formatCardioDuration(post.strengthResult?.durationSec || post.workoutMeta?.durationSec || 0)
+                    : "1h 05m"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Calories</p>
+                <p className="text-sm sm:text-base font-black text-white tabular-nums mt-0.5">
+                  ~{post.strengthResult?.caloriesBurned || post.workoutMeta?.caloriesBurned || 380} kcal
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Cardio Activity Stats Bar */}
       {post.cardioMeta && (
         <div className="px-4 pb-3">

@@ -74,7 +74,11 @@ import {
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
 import { registerNutritionRoutes, invalidateNutritionPremiumCache } from "./src/server/nutritionRoutes";
-import { callGroqAiChat, GROQ_MODEL, isGroqConfigured } from "./src/server/groqService";
+import { callGroqAiChat, getGroqModel, GROQ_MODEL, isGroqConfigured } from "./src/server/groqService";
+import {
+  generateGroqWorkoutProgram,
+  regenerateGroqWorkoutDay,
+} from "./src/server/groqWorkoutGenerator";
 import { registerFoodRoutes } from "./src/server/foodRoutes";
 import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
@@ -5755,7 +5759,11 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     else if (detectedMime.includes("heif")) ext = "heif";
 
     const safeExerciseId = typeof exerciseId === "string" ? exerciseId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120) : "";
-    let isUploaderAdmin = Boolean(decodedUser.email && isServerAdminEmail(decodedUser.email));
+    let isUploaderAdmin = Boolean(
+      decodedUser.email &&
+      isServerAdminEmail(decodedUser.email) &&
+      decodedUser.email_verified !== false
+    );
     if (!isUploaderAdmin) {
       const [userSnap, adminSnap] = await Promise.all([
         getServerFirestoreDoc("users", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any)),
@@ -5772,14 +5780,17 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       : reqMediaType === "audio" || detectedMime.startsWith("audio/")
       ? "audio"
       : "images";
+    const isAdminCatalogFolder = ["programs", "challenge-media", "exercises", "exercise_media", "workout-media"].includes(requestedFolder);
     const requirePersistent =
       req.body.requirePersistent === true ||
-      requestedFolder === "programs" ||
-      requestedFolder === "challenge-media";
+      isAdminCatalogFolder ||
+      requestedFolder === "posts";
     const resolvedFolder =
       requestedFolder === "posts"
         ? `posts/${decodedUser.uid}/${safePostId}/${postMediaSubfolder}`
-        : (requestedFolder === "programs" || requestedFolder === "challenge-media") && isUploaderAdmin
+        : requestedFolder === "avatars"
+        ? `avatars/${decodedUser.uid}`
+        : isAdminCatalogFolder && isUploaderAdmin
         ? requestedFolder
         : isUploaderAdmin
         ? "uploads"
@@ -5810,10 +5821,10 @@ app.post("/api/media/upload", async (req: any, res: any) => {
         }, true, reqToken);
         firestoreSaved = fsRes.success === true;
       }
-      return res.json({ success: true, url: cloudUpload.url, storage: "firebase", firestoreSaved, sha256 });
+      return res.json({ success: true, url: cloudUpload.url, storage: "firebase", path: `${resolvedFolder}/${fullFilename}`, firestoreSaved, sha256 });
     }
 
-    // Refuse ephemeral local fallback for permanent challenge/program banners so dead /assets/sha256_* URLs are never saved to Firestore
+    // Refuse ephemeral local fallback for permanent catalog/post/banner media so dead /assets/sha256_* URLs are never saved to Firestore
     if (requirePersistent) {
       const emailVerified = decodedUser.email_verified === true;
       const hint =
@@ -12952,324 +12963,298 @@ app.post("/api/ai-challenges/substitute-exercise", async (req: any, res: any) =>
   }
 });
 
-app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) => {
-  const ai = getGeminiClient();
-  if (!ai) {
-    return res.status(503).json({
-      success: false,
-      error: "Gemini API key is not configured on the server. Check Settings > Secrets to enable AI workout plan generation."
-    });
-  }
+app.get("/api/admin/ai-status", requireAdmin, async (_req: any, res: any) => {
+  return res.json({
+    success: true,
+    provider: "groq",
+    groqConfigured: isGroqConfigured(),
+    groqModel: getGroqModel(),
+    geminiConfigured: Boolean(getGeminiClient()),
+    storageBucket: firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app",
+    projectId: firebaseConfig.projectId || "alex-project-777",
+  });
+});
 
+app.post("/api/admin/ai-workout-plan", requireAdmin, async (req: any, res: any) => {
   try {
     const body = req.body || {};
     const programId = String(body.programId || "").trim().slice(0, 80);
-    const programTitle = String(body.programTitle || programId || "Training Challenge").trim().slice(0, 120);
+    const programTitle = String(body.programTitle || programId || "Training Programme").trim().slice(0, 120);
+    const targetUserId = String(body.targetUserId || "").trim().slice(0, 128);
     const levelRaw = String(body.level || "beginner").toLowerCase();
-    const level = ["beginner", "intermediate", "advanced"].includes(levelRaw) ? levelRaw : "beginner";
+    const level = (["beginner", "intermediate", "advanced"].includes(levelRaw) ? levelRaw : "beginner") as
+      | "beginner"
+      | "intermediate"
+      | "advanced";
     const locationRaw = String(body.location || "home").toLowerCase();
-    const location = ["home", "gym", "both"].includes(locationRaw) ? locationRaw : "home";
+    const location = (["home", "gym", "both"].includes(locationRaw) ? locationRaw : "home") as
+      | "home"
+      | "gym"
+      | "both";
     const equipmentList: string[] = Array.isArray(body.equipment)
       ? body.equipment.map((e: any) => String(e || "").trim().toLowerCase()).filter(Boolean).slice(0, 30)
       : [];
     const injuries: string[] = Array.isArray(body.injuries)
-      ? body.injuries.map((i: any) => String(i || "").trim().toLowerCase()).filter((i: string) => i && i !== "none").slice(0, 10)
+      ? body.injuries.map((i: any) => String(i || "").trim().toLowerCase()).filter((i: string) => i && i !== "none").slice(0, 12)
       : [];
-    const daysCount = Math.max(1, Math.min(7, Number(body.daysCount) || 3));
-    const goal = String(body.goal || "General fitness and strength").trim().slice(0, 160);
+    const daysPerWeek = Math.max(1, Math.min(7, Number(body.daysPerWeek || body.daysCount) || 3));
+    const durationWeeks = Math.max(1, Math.min(4, Number(body.durationWeeks) || 1));
+    const sessionDurationMinutes = Math.max(15, Math.min(120, Number(body.sessionDurationMinutes) || 40));
+    const goal = String(body.goal || "Build strength safely with consistent form").trim().slice(0, 200);
     const rawCandidates = Array.isArray(body.candidates) ? body.candidates : [];
+    const targetMuscleGroups: string[] = Array.isArray(body.targetMuscleGroups)
+      ? body.targetMuscleGroups.map((m: any) => String(m || "").trim()).filter(Boolean).slice(0, 12)
+      : [];
+    const restDays: number[] = Array.isArray(body.restDays)
+      ? body.restDays.map((d: any) => Number(d)).filter((d: number) => d >= 1 && d <= 7)
+      : [];
+    const previousWorkoutHistory: string[] = Array.isArray(body.previousWorkoutHistory)
+      ? body.previousWorkoutHistory.map((h: any) => String(h || "").trim()).filter(Boolean).slice(0, 12)
+      : [];
 
     if (rawCandidates.length === 0) {
       return res.status(400).json({
         success: false,
-        error: "No verified library exercises were supplied to build this plan."
+        error: "No verified library exercises were supplied to build this plan.",
       });
     }
 
-    // Build strict server-side allowlist filtered by approved injury tags, location, and equipment
-    const allowedMap = new Map<string, {
-      id: string;
-      name: string;
-      equipment: string;
-      muscleGroup: string;
-      category: string;
-      locations: string[];
-      levels: string[];
-      approvedInjuryFlags: string[];
-    }>();
-
-    const requestedAudience = String(body.audience || body.gender || "").trim().toLowerCase();
-
-    for (const item of rawCandidates.slice(0, 500)) {
-      const id = String(item?.id || "").trim();
-      const name = String(item?.name || "").trim();
-      if (!id || !name) continue;
-      const eq = String(item?.equipment || "bodyweight").trim().toLowerCase();
-      const muscleGroup = String(item?.muscleGroup || "").trim();
-      const category = String(item?.category || "").trim();
-      const itemAudience = String(item?.audience || item?.genderSuitability || "everyone").trim().toLowerCase();
-      const locs: string[] = Array.isArray(item?.locations)
-        ? item.locations.map((l: any) => String(l || "").toLowerCase()).filter(Boolean)
-        : [];
-      const levels: string[] = Array.isArray(item?.levels)
-        ? item.levels.map((l: any) => String(l || "").toLowerCase()).filter(Boolean)
-        : [];
-      const approvedFlags: string[] = Array.isArray(item?.approvedInjuryFlags)
-        ? item.approvedInjuryFlags.map((f: any) => String(f || "").toLowerCase()).filter(Boolean)
-        : [];
-
-      // Audience check: Female sees Female + Everyone; Male sees Male + Everyone
-      if (
-        (requestedAudience === "female" || requestedAudience === "women") &&
-        (itemAudience === "male" || itemAudience === "men")
-      ) {
-        continue;
-      }
-      if (
-        (requestedAudience === "male" || requestedAudience === "men") &&
-        (itemAudience === "female" || itemAudience === "women")
-      ) {
-        continue;
-      }
-
-      // Exclude exercises carrying any approved injury tag matching the user's reported injuries
-      if (injuries.length > 0 && approvedFlags.some((f) => injuries.includes(f))) {
-        continue;
-      }
-
-      // Location check (if tagged)
-      if (location !== "both" && locs.length > 0 && !locs.includes("both") && !locs.includes(location)) {
-        continue;
-      }
-
-      // Level check (if tagged)
-      if (levels.length > 0 && !levels.includes(level)) {
-        continue;
-      }
-
-      // Strict equipment check (no-equipment / bodyweight excludes ALL equipment including bands, dumbbells, bench, machines, pull-up bar)
-      if (!isEquipmentCompatible(eq ? [eq] : [], equipmentList, location as "home" | "gym" | "both", name)) {
-        continue;
-      }
-
-      if (!allowedMap.has(id)) {
-        allowedMap.set(id, {
-          id,
-          name: name.slice(0, 120),
-          equipment: eq.slice(0, 80),
-          muscleGroup: muscleGroup.slice(0, 80),
-          category: category.slice(0, 80),
-          locations: locs,
-          levels,
-          approvedInjuryFlags: approvedFlags,
+    // Validate target user exists when generating for a specific member (prevent accidental wrong-UID generation)
+    let resolvedUserDoc: Record<string, any> | null = null;
+    if (targetUserId && !body.isTestCopy) {
+      const userSnap = await getServerFirestoreDoc("users", targetUserId, req.authToken).catch(() => null);
+      if (!userSnap || !userSnap.exists) {
+        return res.status(404).json({
+          success: false,
+          error: `Selected user (${targetUserId}) could not be verified in Firestore.`,
         });
       }
+      resolvedUserDoc = userSnap.data() || {};
     }
 
-    const allowedList = Array.from(allowedMap.values()).slice(0, 140);
-    if (allowedList.length < 3) {
-      return res.status(400).json({
+    const adminTimeCtx = resolveServerTimeContext(req, {
+      timeZone: typeof resolvedUserDoc?.timeZone === "string" ? resolvedUserDoc.timeZone : undefined,
+    });
+
+    const groqResult = await generateGroqWorkoutProgram({
+      programId: programId || "custom_ai_plan",
+      programTitle,
+      level,
+      location,
+      equipment: equipmentList,
+      gender: String(body.gender || body.audience || resolvedUserDoc?.gender || "").trim(),
+      age: Number(body.age || resolvedUserDoc?.age) || undefined,
+      trainingExperience: String(body.trainingExperience || resolvedUserDoc?.workoutExperience || level).trim(),
+      targetMuscleGroups:
+        targetMuscleGroups.length > 0
+          ? targetMuscleGroups
+          : Array.isArray(resolvedUserDoc?.targetZones)
+          ? resolvedUserDoc.targetZones
+          : [],
+      daysPerWeek,
+      durationWeeks,
+      sessionDurationMinutes,
+      injuries,
+      goal,
+      restDays,
+      previousWorkoutHistory,
+      adminRules: String(body.adminRules || "").trim(),
+      candidates: rawCandidates,
+      timeContextSummary: buildAiTimeSystemInstruction(adminTimeCtx),
+      isEquipmentCompatible,
+    });
+
+    if (!groqResult.ok || !groqResult.plan) {
+      return res.status(groqResult.statusCode || 502).json({
         success: false,
-        error: "Fewer than 3 verified exercises matched the selected equipment, location, level, and injury safety filters. Broaden the filters or approve more exercise tags first."
+        error: groqResult.error || "Groq AI workout generator failed.",
+        groqConfigured: isGroqConfigured(),
+        model: getGroqModel(),
       });
     }
-
-    const promptCatalog = allowedList.map((ex) => ({
-      id: ex.id,
-      name: ex.name,
-      muscleGroup: ex.muscleGroup,
-      equipment: ex.equipment,
-    }));
-
-    const planSchema = {
-      type: "object",
-      properties: {
-        cannotSatisfy: { type: "boolean" },
-        reason: { type: "string" },
-        title: { type: "string" },
-        summary: { type: "string" },
-        days: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              dayNumber: { type: "integer" },
-              title: { type: "string" },
-              focus: { type: "string" },
-              drills: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    exerciseId: {
-                      type: "string",
-                      ...(promptCatalog.length <= 120
-                        ? { enum: promptCatalog.map((e) => e.id) }
-                        : {}),
-                    },
-                    sets: { type: "integer" },
-                    reps: { type: "string" },
-                    restSeconds: { type: "integer" },
-                    note: { type: "string" }
-                  },
-                  required: ["exerciseId", "sets", "reps", "restSeconds"]
-                }
-              }
-            },
-            required: ["dayNumber", "title", "focus", "drills"]
-          }
-        }
-      },
-      required: ["title", "summary", "days"]
-    };
-
-    const strictAllowedMap = new Map<string, any>();
-    for (const ex of allowedList) {
-      strictAllowedMap.set(ex.id, {
-        ...ex,
-        equipmentList: ex.equipment.split(/[,;/]+/).map((e) => e.trim().toLowerCase()).filter(Boolean),
-      });
-    }
-
-    let validParsed: any = null;
-    let lastPlanError = "AI returned an invalid plan.";
-    let retryNote = "";
-    let cannotSatisfyMsg: string | null = null;
-
-    const adminTimeCtx = resolveServerTimeContext(req);
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const interaction = await Promise.race([
-        ai.interactions.create({
-          model: "gemini-3.5-flash-lite",
-          store: false,
-          system_instruction: `${EXACT_WORKOUT_COACH_SYSTEM_INSTRUCTION}\n\n${buildAiTimeSystemInstruction(adminTimeCtx)}`,
-          input: JSON.stringify({
-            programTitle,
-            currentLocalContext: {
-              localDate: adminTimeCtx.localDate,
-              dayName: adminTimeCtx.dayName,
-              localTime: adminTimeCtx.localTime,
-              timeZone: adminTimeCtx.timeZone,
-            },
-            level,
-            location,
-            equipment: equipmentList.length > 0 ? equipmentList : ["no equipment (bodyweight only)"],
-            audience: String(body.audience || "Everyone"),
-            reportedInjuriesAvoided: injuries,
-            goal,
-            daysCount,
-            instructions: "Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises. Avoid repeating the same exercises across consecutive days. Leave rest days empty.",
-            verified_exercises: promptCatalog,
-            ...(retryNote ? { retryInstruction: retryNote } : {}),
-          }),
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: planSchema,
-          }
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("AI workout plan generation timed out")), 30000)
-        )
-      ]);
-
-      const rawText = interaction.output_text?.trim() || "";
-      if (!rawText) {
-        lastPlanError = "Gemini returned an empty response.";
-        retryNote = lastPlanError;
-        continue;
-      }
-
-      let parsed: any;
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        lastPlanError = "Gemini returned malformed JSON.";
-        retryNote = lastPlanError;
-        continue;
-      }
-
-      const check = validateGeneratedPlanStrictly({
-        parsed,
-        eligibleMap: strictAllowedMap,
-        userEquipment: equipmentList,
-        userLocation: location as "home" | "gym" | "both",
-        minTrainingDays: 1,
-      });
-
-      if (check.cannotSatisfy) {
-        cannotSatisfyMsg = check.reason || "The provided exercise list cannot satisfy this request.";
-        break;
-      }
-
-      if (check.valid) {
-        validParsed = parsed;
-        break;
-      }
-
-      lastPlanError = check.errors.slice(0, 3).join(" ");
-      retryNote = `REJECTED: ${lastPlanError}. Use ONLY exact exerciseId values from verified_exercises and NEVER add or substitute equipment.`;
-    }
-
-    if (cannotSatisfyMsg) {
-      return res.status(422).json({
-        success: false,
-        cannotSatisfy: true,
-        error: `${cannotSatisfyMsg} No exercises were invented.`
-      });
-    }
-
-    if (!validParsed) {
-      return res.status(422).json({
-        success: false,
-        error: `After 3 attempts, the AI could not produce a valid workout plan using only the allowed exercises (${lastPlanError}).`
-      });
-    }
-
-    const parsed = validParsed;
-    const rawDays = Array.isArray(parsed?.days) ? parsed.days : [];
-    const verifiedDays = rawDays.slice(0, daysCount).map((d: any, idx: number) => ({
-      dayNumber: Math.max(1, Math.round(Number(d?.dayNumber) || idx + 1)),
-      title: String(d?.title || `Day ${idx + 1}`).slice(0, 80),
-      focus: String(d?.focus || "Full Body").slice(0, 80),
-      drills: (Array.isArray(d?.drills) ? d.drills : []).map((dr: any) => {
-        const match = allowedMap.get(String(dr?.exerciseId || "").trim())!;
-        return {
-          exerciseId: match.id,
-          exerciseName: match.name,
-          equipment: match.equipment,
-          muscleGroup: match.muscleGroup,
-          sets: Math.max(1, Math.min(8, Math.round(Number(dr?.sets) || 3))),
-          reps: String(dr?.reps || "10-12").slice(0, 32),
-          restSeconds: Math.max(15, Math.min(300, Math.round(Number(dr?.restSeconds) || 60))),
-          note: String(dr?.note || "").slice(0, 180),
-        };
-      }),
-    }));
-
-    const safetyNotice =
-      injuries.length > 0
-        ? "This plan excludes exercises carrying approved injury flags for the reported areas. Because injury/pain info is present, this plan must be reviewed by a coach before publishing. If pain persists, consult a qualified healthcare professional."
-        : "Built strictly from verified library exercise IDs matching the selected location, level, audience, and equipment.";
 
     return res.json({
       success: true,
-      model: "gemini-helium",
-      candidateCount: allowedList.length,
-      droppedUnverifiedCount: 0,
-      safetyNotice,
-      plan: {
-        title: String(parsed?.title || `${programTitle} (${level})`).slice(0, 120),
-        summary: String(parsed?.summary || "").slice(0, 400),
-        days: verifiedDays,
-      },
+      provider: "groq",
+      model: groqResult.model || getGroqModel(),
+      candidateCount: groqResult.eligibleExerciseCount,
+      droppedUnverifiedCount: groqResult.droppedUnverifiedCount,
+      safetyNotice: groqResult.safetyNotice,
+      plan: groqResult.plan,
+      verifiedTargetUserId: targetUserId && !body.isTestCopy ? targetUserId : undefined,
     });
   } catch (err: any) {
     const status = Number(err?.status || err?.code) === 429 ? 429 : 500;
-    console.warn("[AI Workout Plan Route Notice]:", err?.message || err);
+    console.warn("[Groq AI Workout Plan Route Notice]:", err?.message || err);
     return res.status(status).json({
       success: false,
-      error: err?.message || "Failed generating AI workout plan on the server."
+      error: err?.message || "Failed generating Groq AI workout plan on the server.",
+    });
+  }
+});
+
+app.post("/api/admin/ai-workout-plan/regenerate-day", requireAdmin, async (req: any, res: any) => {
+  try {
+    const body = req.body || {};
+    const dayNumber = Math.max(1, Math.min(28, Math.round(Number(body.dayNumber) || 1)));
+    const levelRaw = String(body.level || "beginner").toLowerCase();
+    const level = (["beginner", "intermediate", "advanced"].includes(levelRaw) ? levelRaw : "beginner") as
+      | "beginner"
+      | "intermediate"
+      | "advanced";
+    const locationRaw = String(body.location || "home").toLowerCase();
+    const location = (["home", "gym", "both"].includes(locationRaw) ? locationRaw : "home") as
+      | "home"
+      | "gym"
+      | "both";
+    const equipmentList: string[] = Array.isArray(body.equipment)
+      ? body.equipment.map((e: any) => String(e || "").trim().toLowerCase()).filter(Boolean).slice(0, 30)
+      : [];
+    const injuries: string[] = Array.isArray(body.injuries)
+      ? body.injuries.map((i: any) => String(i || "").trim().toLowerCase()).filter((i: string) => i && i !== "none").slice(0, 12)
+      : [];
+    const candidates = Array.isArray(body.candidates) ? body.candidates : [];
+    const excludeExerciseIds: string[] = Array.isArray(body.excludeExerciseIds)
+      ? body.excludeExerciseIds.map((x: any) => String(x || "").trim()).filter(Boolean).slice(0, 60)
+      : [];
+
+    const result = await regenerateGroqWorkoutDay({
+      programId: String(body.programId || "custom_ai_plan"),
+      programTitle: String(body.programTitle || "Training Programme"),
+      dayNumber,
+      dayFocus: String(body.dayFocus || "Full Body"),
+      currentDayTitle: String(body.currentDayTitle || `Day ${dayNumber}`),
+      level,
+      location,
+      equipment: equipmentList,
+      gender: String(body.gender || "").trim(),
+      daysPerWeek: 1,
+      durationWeeks: 1,
+      sessionDurationMinutes: Math.max(15, Math.min(120, Number(body.sessionDurationMinutes) || 40)),
+      injuries,
+      goal: String(body.goal || "Build strength safely").trim().slice(0, 200),
+      excludeExerciseIds,
+      candidates,
+      isEquipmentCompatible,
+    });
+
+    if (!result.ok || !result.day) {
+      return res.status(result.statusCode || 502).json({
+        success: false,
+        error: result.error || "Failed regenerating workout day.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      provider: "groq",
+      model: result.model || getGroqModel(),
+      droppedUnverifiedCount: result.droppedUnverifiedCount,
+      day: result.day,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || "Failed regenerating workout day.",
+    });
+  }
+});
+
+app.post("/api/admin/ai-workout-plan/assign", requireAdmin, async (req: any, res: any) => {
+  try {
+    const body = req.body || {};
+    const targetUserId = String(body.targetUserId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+    const planId = String(body.planId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+    if (!targetUserId || !planId) {
+      return res.status(400).json({ success: false, error: "targetUserId and planId are required." });
+    }
+
+    const userSnap = await getServerFirestoreDoc("users", targetUserId, req.authToken).catch(() => null);
+    if (!userSnap || !userSnap.exists) {
+      return res.status(404).json({
+        success: false,
+        error: `Target user (${targetUserId}) does not exist in Firestore.`,
+      });
+    }
+
+    const planDoc = body.planDoc && typeof body.planDoc === "object" ? body.planDoc : null;
+    const nowIso = new Date().toISOString();
+    const assignedTitle = String(planDoc?.title || body.planTitle || "Coach Assigned Plan").slice(0, 120);
+
+    const writePlanRes = await setServerFirestoreDoc(
+      `users/${targetUserId}/aiWorkoutPlans`,
+      planId,
+      {
+        ...(planDoc || {}),
+        userId: targetUserId,
+        planId,
+        status: "approved",
+        published: true,
+        isTestCopy: false,
+        assignedBy: req.user?.email || "admin",
+        assignedAt: nowIso,
+        reviewedBy: req.user?.email || "admin",
+        reviewedAt: nowIso,
+        updatedAt: nowIso,
+      },
+      true,
+      req.authToken
+    );
+
+    if (!writePlanRes.success) {
+      return res.status(502).json({
+        success: false,
+        error: writePlanRes.error || "Could not write approved plan to user account in Firestore.",
+      });
+    }
+
+    await Promise.all([
+      setServerFirestoreDoc(
+        "users",
+        targetUserId,
+        {
+          assignedAiPlanId: planId,
+          assignedAiPlanTitle: assignedTitle,
+          assignedAiPlanUpdatedAt: nowIso,
+          updatedAt: nowIso,
+        },
+        true,
+        req.authToken
+      ).catch(() => null),
+      setServerFirestoreDoc(
+        "ai_plan_reviews",
+        planId,
+        {
+          planId,
+          userId: targetUserId,
+          ...(planDoc?.userEmail ? { userEmail: planDoc.userEmail } : {}),
+          ...(planDoc?.userName ? { userName: planDoc.userName } : {}),
+          programId: String(planDoc?.programId || "custom_ai_plan"),
+          level: String(planDoc?.level || "beginner"),
+          status: "approved",
+          published: true,
+          isTestCopy: false,
+          assignedAt: nowIso,
+          assignedBy: req.user?.email || "admin",
+          title: assignedTitle,
+          updatedAt: nowIso,
+        },
+        true,
+        req.authToken
+      ).catch(() => null),
+    ]);
+
+    return res.json({
+      success: true,
+      targetUserId,
+      planId,
+      assignedTitle,
+      assignedAt: nowIso,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || "Failed assigning workout programme to user.",
     });
   }
 });

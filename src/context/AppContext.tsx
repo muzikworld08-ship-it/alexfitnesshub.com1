@@ -1007,7 +1007,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const authUid = !isMockFirebase ? getVerifiedFirebaseUid(user?.uid) : null;
     if (!isMockFirebase && authUid) {
       try {
-        const snap = await getDocs(query(collection(db, "users"), limit(250)));
+        const snap = await getDocs(query(collection(db, "users"), limit(500)));
         recordFirestoreRead("users", snap.size || 1);
         recordFirestoreSuccess();
         if (!snap.empty) {
@@ -1015,8 +1015,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             const u = d.data() as UserProfile;
             if (u && (u.uid || d.id)) {
               const uid = u.uid || d.id;
-              if (!mergedByUid.has(uid)) {
+              const existing = mergedByUid.get(uid);
+              if (!existing) {
                 mergedByUid.set(uid, { ...u, uid });
+              } else {
+                const existingTs = String((existing as any).updatedAt || (existing as any).createdAt || "");
+                const incomingTs = String((u as any).updatedAt || (u as any).createdAt || "");
+                mergedByUid.set(
+                  uid,
+                  incomingTs >= existingTs
+                    ? { ...existing, ...u, uid }
+                    : { ...u, ...existing, uid }
+                );
               }
             }
           });
@@ -1028,7 +1038,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (mergedByUid.size > 0) {
-      const list = Array.from(mergedByUid.values());
+      const list = Array.from(mergedByUid.values()).sort((a, b) => {
+        const tsA = String((a as any).createdAt || (a as any).updatedAt || (a as any).onboardingCompletedAt || "");
+        const tsB = String((b as any).createdAt || (b as any).updatedAt || (b as any).onboardingCompletedAt || "");
+        return tsB.localeCompare(tsA);
+      });
       setAllSystemUsers(list);
       safeSetItem("all_system_users", JSON.stringify(list));
     }

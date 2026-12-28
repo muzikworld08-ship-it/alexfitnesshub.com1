@@ -276,6 +276,22 @@ export interface CommunityPost {
     localStartTimeLabel?: string;
     localEndTimeLabel?: string;
   };
+  strengthResult?: {
+    exerciseName: string;
+    weightLiftedKg?: number;
+    prText?: string;
+    tonnageKg?: number;
+    durationSec?: number;
+    caloriesBurned?: number;
+    prBadge?: string;
+  };
+  workoutMeta?: {
+    exerciseName?: string;
+    tonnageKg?: number;
+    durationSec?: number;
+    caloriesBurned?: number;
+    personalRecords?: Array<{ exerciseName: string; valueDisplay: string }>;
+  };
   likes: string[]; // list of user Uids
   comments: CommunityCommentItem[];
   reports?: string[]; // list of user Uids who reported it

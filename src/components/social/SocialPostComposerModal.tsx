@@ -253,7 +253,7 @@ export function SocialPostComposerModal({
     return Boolean(user) && hasContent && !submitting && !isRecording;
   }, [user, caption, hasAnyMedia, submitting, isRecording]);
 
-  const handlePickPhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePickPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (files.length === 0) return;
@@ -281,16 +281,65 @@ export function SocialPostComposerModal({
       return;
     }
 
+    const allowedImageExts = new Set(["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"]);
+    const allowedImageMimes = new Set([
+      "image/jpeg",
+      "image/jpg",
+      "image/pjpeg",
+      "image/png",
+      "image/x-png",
+      "image/webp",
+      "image/gif",
+      "image/heic",
+      "image/heif",
+    ]);
+
     const validToAdd: SelectedImageItem[] = [];
     for (const file of files.slice(0, remainingSlots)) {
+      if (!file || file.size <= 0) {
+        setErrorMsg(`"${file?.name || "Selected photo"}" appears empty. Please select another image.`);
+        continue;
+      }
       if (file.size > 25 * 1024 * 1024) {
         setErrorMsg(`"${file.name}" exceeds the 25MB photo limit.`);
         continue;
       }
+      const ext = (file.name?.split(".").pop() || "").toLowerCase();
+      const rawMime = String(file.type || "").split(";")[0].trim().toLowerCase();
+      if (rawMime && !allowedImageMimes.has(rawMime) && !rawMime.startsWith("image/")) {
+        setErrorMsg(`"${file.name}" is not a supported image format. Use JPG, JPEG, PNG, or WEBP.`);
+        continue;
+      }
+      if (!rawMime && ext && !allowedImageExts.has(ext)) {
+        setErrorMsg(`"${file.name}" is not a supported image format. Use JPG, JPEG, PNG, or WEBP.`);
+        continue;
+      }
+
+      const normalizedMime =
+        rawMime === "image/jpg" || rawMime === "image/pjpeg"
+          ? "image/jpeg"
+          : rawMime === "image/x-png"
+          ? "image/png"
+          : rawMime || (ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg");
+
+      // Snapshot raw bytes eagerly so Android/iOS photo pickers cannot invalidate the File handle before Publish
+      let stableFile: File = file;
+      try {
+        const bytes = await file.arrayBuffer();
+        if (bytes.byteLength > 0) {
+          stableFile = new File([bytes], file.name || `photo_${Date.now()}.jpg`, {
+            type: normalizedMime,
+            lastModified: Date.now(),
+          });
+        }
+      } catch {
+        // Keep original File handle if immediate read isn't available yet
+      }
+
       validToAdd.push({
         id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        file,
-        url: URL.createObjectURL(file),
+        file: stableFile,
+        url: URL.createObjectURL(stableFile),
         isExisting: false,
       });
     }
@@ -854,7 +903,7 @@ export function SocialPostComposerModal({
               <input
                 ref={photoInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/jpg,image/png,image/webp,image/*"
                 multiple
                 onChange={handlePickPhotos}
                 className="hidden"

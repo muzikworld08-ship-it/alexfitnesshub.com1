@@ -116,56 +116,90 @@ export async function uploadMediaToCloudWithHash(
     : `exercise_${cleanId}_${timestamp}.${ext}`;
 
   // 1. Primary Attempt: Direct Upload to Firebase Storage (deterministic content-addressed path avoids duplicates)
-  if (storage) {
-    try {
-      if (onProgress) onProgress(10, "Uploading directly to Firebase Cloud Storage...");
-      const rawMime = (fileBlob.type || "").toLowerCase();
-      const lowerExt = ext.toLowerCase();
-      const contentType =
-        rawMime && rawMime !== "application/octet-stream"
-          ? rawMime
-          : lowerExt === "gif"
-            ? "image/gif"
-            : lowerExt === "mp4"
-              ? "video/mp4"
-              : lowerExt === "webm"
-                ? "video/webm"
-                : lowerExt === "mov"
-                  ? "video/quicktime"
-                  : lowerExt === "jpg" || lowerExt === "jpeg"
-                    ? "image/jpeg"
-                    : lowerExt === "webp"
-                      ? "image/webp"
-                      : "image/png";
-      const storagePath = sha256 ? `exercises/shared/${deterministicName}` : `exercises/${cleanId}/${deterministicName}`;
-      const storageRef = ref(storage, storagePath);
-      const uploadTask = uploadBytesResumable(storageRef, fileBlob, {
-        contentType,
-        cacheControl: "public,max-age=31536000"
-      });
+  const rawMime = String(fileBlob.type || "").split(";")[0].trim().toLowerCase();
+  const lowerExt = ext.toLowerCase();
+  const contentType =
+    rawMime && rawMime !== "application/octet-stream"
+      ? rawMime === "image/jpg" ? "image/jpeg" : rawMime
+      : lowerExt === "gif"
+        ? "image/gif"
+        : lowerExt === "mp4"
+          ? "video/mp4"
+          : lowerExt === "webm"
+            ? "video/webm"
+            : lowerExt === "mov"
+              ? "video/quicktime"
+              : lowerExt === "jpg" || lowerExt === "jpeg"
+                ? "image/jpeg"
+                : lowerExt === "webp"
+                  ? "image/webp"
+                  : "image/png";
 
-      const downloadURL = await new Promise<string>((resolve, reject) => {
-        uploadTask.on(
-          "state_changed",
-          (snapshot) => {
-            const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-            if (onProgress) onProgress(progress, `Uploading to Firebase Storage (${progress}%)...`);
-          },
-          (error) => {
-            logFirebaseError("storage", "uploadBytesResumable", storagePath, error);
-            reject(error);
-          },
-          async () => {
+  const isAvatarUpload = cleanId.startsWith("avatar_");
+  const storagePath = sha256
+    ? isAvatarUpload
+      ? `avatars/${cleanId.replace(/^avatar_/, "") || "athlete"}/${deterministicName}`
+      : `exercises/shared/${deterministicName}`
+    : isAvatarUpload
+      ? `avatars/${cleanId.replace(/^avatar_/, "") || "athlete"}/${deterministicName}`
+      : `exercises/${cleanId}/${deterministicName}`;
+
+  const tryDirectStorageUpload = async (pathToUpload: string): Promise<string> => {
+    const storageRef = ref(storage, pathToUpload);
+    const uploadTask = uploadBytesResumable(storageRef, fileBlob as Blob, {
+      contentType,
+      cacheControl: "public,max-age=31536000"
+    });
+    return new Promise<string>((resolve, reject) => {
+      uploadTask.on(
+        "state_changed",
+        (snapshot) => {
+          const total = snapshot.totalBytes || 1;
+          const progress = Math.round((snapshot.bytesTransferred / total) * 100);
+          if (onProgress) onProgress(progress, `Uploading to Firebase Storage (${progress}%)...`);
+        },
+        (error) => {
+          logFirebaseError("storage", "uploadBytesResumable", pathToUpload, error);
+          reject(error);
+        },
+        async () => {
+          try {
             const url = await getDownloadURL(uploadTask.snapshot.ref);
             resolve(url);
+          } catch (uErr) {
+            reject(uErr);
           }
-        );
-      });
+        }
+      );
+    });
+  };
+
+  let directStorageErr: any = null;
+  if (storage) {
+    try {
+      const { auth } = await import("../lib/firebase");
+      if (auth?.currentUser) {
+        await auth.currentUser.getIdToken(false).catch(() => {});
+      }
+      if (onProgress) onProgress(10, "Uploading directly to Firebase Cloud Storage...");
+      let downloadURL = "";
+      try {
+        downloadURL = await tryDirectStorageUpload(storagePath);
+      } catch (firstErr: any) {
+        const firstCode = String(firstErr?.code || "");
+        const isAuthOrPerm = firstCode.includes("unauthorized") || firstCode.includes("unauthenticated");
+        if (isAuthOrPerm && auth?.currentUser) {
+          // Force-refresh ID token once in case custom claims or email_verified updated recently
+          await auth.currentUser.getIdToken(true).catch(() => {});
+          downloadURL = await tryDirectStorageUpload(storagePath);
+        } else {
+          throw firstErr;
+        }
+      }
 
       if (downloadURL) {
         if (sha256) {
           AssetManifestService.recordHashMapping(sha256, downloadURL);
-          // Register SHA-256 hash mapping with backend asynchronously so all clients share deduplication
           fetchWithFirebaseAuth("/api/media/register-hash", {
             method: "POST",
             body: JSON.stringify({ sha256, url: downloadURL, exerciseId: cleanId })
@@ -173,8 +207,9 @@ export async function uploadMediaToCloudWithHash(
         }
         return { url: downloadURL, sha256: sha256 || "" };
       }
-    } catch (fbErr) {
-      logFirebaseError("storage", "uploadBytesResumable", `exercises/${cleanId}`, fbErr);
+    } catch (fbErr: any) {
+      directStorageErr = fbErr;
+      logFirebaseError("storage", "uploadBytesResumable", storagePath, fbErr);
     }
   }
 
@@ -182,26 +217,45 @@ export async function uploadMediaToCloudWithHash(
   let serverUploadError = "Server cloud upload failed.";
   try {
     if (onProgress) onProgress(60, "Uploading to Firebase Storage via server...");
-    const reader = new FileReader();
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      reader.onload = (e) => resolve(e.target?.result as string);
-      reader.onerror = (e) => reject(e);
-      reader.readAsDataURL(fileBlob as Blob);
-    });
+    let dataUrl = "";
+    try {
+      const reader = new FileReader();
+      dataUrl = await new Promise<string>((resolve, reject) => {
+        reader.onload = (e) => {
+          const out = String(e.target?.result || "");
+          if (out) resolve(out);
+          else reject(new Error("Empty FileReader output."));
+        };
+        reader.onerror = () => reject(reader.error || new Error("Could not read media file."));
+        reader.readAsDataURL(fileBlob as Blob);
+      });
+    } catch {
+      // Fallback for mobile WebViews / detached handles: read raw bytes via arrayBuffer()
+      const buf = await (fileBlob as Blob).arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      dataUrl = `data:${contentType};base64,${btoa(binary)}`;
+    }
 
     const res = await fetchWithFirebaseAuth("/api/media/upload", {
       method: "POST",
       body: JSON.stringify({
         fileData: dataUrl,
         filename: `media_${cleanId}.${ext}`,
-        mimeType: fileBlob.type || (mediaType === "video" ? "video/mp4" : "image/png"),
-        exerciseId: cleanId,
+        mimeType: contentType,
+        exerciseId: isAvatarUpload ? undefined : cleanId,
+        folder: isAvatarUpload ? "avatars" : "exercises",
+        requirePersistent: true,
         sha256
       })
     });
 
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data.success && data.url && (data.url.startsWith("http://") || data.url.startsWith("https://") || data.url.startsWith("/assets/"))) {
+    if (res.ok && data.success && data.url && /^https?:\/\//i.test(data.url)) {
       if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
       return { url: data.url, sha256: sha256 || "" };
     }
@@ -211,7 +265,10 @@ export async function uploadMediaToCloudWithHash(
     console.warn("[MediaStorage] Server cloud upload fallback warning:", srvErr);
   }
 
-  throw new Error(serverUploadError || "Cloud media upload failed. Please check Firebase Storage configuration or paste a valid HTTPS media URL.");
+  const directMsg = String(directStorageErr?.code || "").includes("unauthorized")
+    ? "Firebase Storage permission denied. Ensure you are signed in as a verified admin and storage.rules is published. "
+    : "";
+  throw new Error(`${directMsg}Server upload failed: ${serverUploadError}`);
 }
 
 /**

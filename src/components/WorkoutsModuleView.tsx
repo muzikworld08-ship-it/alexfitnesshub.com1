@@ -35,6 +35,7 @@ import TrainingHubView from "./TrainingHubView";
 import StrengthCenterView from "./strength/StrengthCenterView";
 import ProgressTrackerView from "./ProgressTrackerView";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
+import AssignedAiPlanCard from "./workouts/AssignedAiPlanCard";
 import { isEmailAdmin, useApp } from "../context/AppContext";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import {
@@ -489,6 +490,17 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
               </div>
             </div>
           </section>
+
+          {/* Coach Assigned AI Workout Plan */}
+          <AssignedAiPlanCard
+            onStartPlanDay={(plan, dayNum) => {
+              try {
+                window.sessionStorage.setItem("afh_selected_custom_program_id", plan.programId);
+                window.localStorage.setItem("afh_selected_custom_program_id", plan.programId);
+              } catch {}
+              setView("custom-program");
+            }}
+          />
 
           {/* Your One Matched Active Challenge */}
           <section className="space-y-2.5">

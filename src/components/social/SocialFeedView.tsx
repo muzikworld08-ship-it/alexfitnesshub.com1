@@ -714,48 +714,40 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
         </div>
       </section>
 
-      {/* Feed Filter Controls: Tabs + Search + Refresh */}
+      {/* Feed Filter Navigation Tabs & Search */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="grid grid-cols-3 gap-1 bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-1 flex-1 min-w-0">
-            <button
-              type="button"
-              onClick={() => setFeedTab("discover")}
-              className={`min-h-[38px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                feedTab === "discover"
-                  ? "bg-[var(--primary)] text-white shadow-xs"
-                  : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Feed</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFeedTab("following")}
-              className={`min-h-[38px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                feedTab === "following"
-                  ? "bg-[var(--primary)] text-white shadow-xs"
-                  : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              }`}
-            >
-              <Users className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Following</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFeedTab("bookmarks")}
-              className={`min-h-[38px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                feedTab === "bookmarks"
-                  ? "bg-[var(--primary)] text-white shadow-xs"
-                  : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              }`}
-            >
-              <Bookmark className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Saved</span>
-            </button>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 flex-1 min-w-0">
+            {[
+              { id: "for-you", label: "For You", tab: "discover" as FeedTab, cat: "All" },
+              { id: "following", label: "Following", tab: "following" as FeedTab, cat: "All" },
+              { id: "all", label: "All", tab: "discover" as FeedTab, cat: "All" },
+              { id: "workout-results", label: "Workout Results", tab: "discover" as FeedTab, cat: "Workout Result" },
+              { id: "progress-pictures", label: "Progress Pictures", tab: "discover" as FeedTab, cat: "Progress Picture" },
+              { id: "challenges", label: "Challenges", tab: "discover" as FeedTab, cat: "Challenge" },
+              { id: "saved", label: "Saved", tab: "bookmarks" as FeedTab, cat: "All" },
+            ].map((item) => {
+              const active =
+                (item.tab === "bookmarks" && feedTab === "bookmarks") ||
+                (feedTab === item.tab && selectedCategory === item.cat);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setFeedTab(item.tab);
+                    setSelectedCategory(item.cat);
+                  }}
+                  className={`min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer shrink-0 ${
+                    active
+                      ? "bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs"
+                      : "bg-[var(--surface)] text-[var(--fg-muted)] border-[var(--line)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -828,27 +820,6 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
             </button>
           </form>
         )}
-
-        {/* Horizontal Category Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {["All", ...COMMUNITY_CATEGORIES].map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`min-h-[34px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap border transition cursor-pointer shrink-0 ${
-                  active
-                    ? "bg-[var(--fg)] text-[var(--bg)] border-[var(--fg)]"
-                    : "bg-[var(--surface)] text-[var(--fg-muted)] border-[var(--line)] hover:text-[var(--fg)]"
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
       </section>
 
       {/* Main Feed List */}

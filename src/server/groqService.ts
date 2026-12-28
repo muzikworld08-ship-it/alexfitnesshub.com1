@@ -5,10 +5,64 @@ export interface GroqChatMessage {
   content: string;
 }
 
-export const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b";
+export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+export const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
+
+export function getGroqModel(): string {
+  return process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
+}
 
 export function isGroqConfigured(): boolean {
   return Boolean(process.env.GROQ_API_KEY?.trim());
+}
+
+/**
+ * Safely extracts and parses a JSON object from an LLM reply,
+ * handling markdown ```json fences or stray leading/trailing commentary.
+ */
+export function extractJsonFromAiReply(raw: string): { ok: boolean; data?: any; error?: string } {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) {
+    return { ok: false, error: "AI returned an empty response." };
+  }
+
+  // 1. Direct parse
+  try {
+    return { ok: true, data: JSON.parse(trimmed) };
+  } catch {
+    // continue
+  }
+
+  // 2. Strip ```json ... ``` fences
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    try {
+      return { ok: true, data: JSON.parse(fenceMatch[1].trim()) };
+    } catch {
+      // continue
+    }
+  }
+
+  // 3. Slice outermost { ... }
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    try {
+      return { ok: true, data: JSON.parse(trimmed.slice(firstBrace, lastBrace + 1)) };
+    } catch {
+      // continue
+    }
+  }
+
+  return { ok: false, error: "Groq returned malformed JSON that could not be parsed." };
+}
+
+function isRetryableHttpStatus(status: number): boolean {
+  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function callGroqAiChat(options: {
@@ -19,14 +73,20 @@ export async function callGroqAiChat(options: {
   temperature?: number;
   jsonMode?: boolean;
   timeoutMs?: number;
-}): Promise<{ ok: boolean; reply?: string; model?: string; error?: string }> {
+  maxRetries?: number;
+  model?: string;
+}): Promise<{ ok: boolean; reply?: string; model?: string; status?: number; attempts?: number; error?: string }> {
   const apiKey = process.env.GROQ_API_KEY?.trim() || "";
   if (!apiKey) {
-    return { ok: false, error: "GROQ_API_KEY is not configured on the server." };
+    return { ok: false, status: 503, error: "GROQ_API_KEY is not configured on the server." };
   }
 
+  const activeModel = options.model?.trim() || getGroqModel();
+  const maxRetries = Math.max(1, Math.min(4, Math.round(options.maxRetries ?? 3)));
+  const timeoutMs = Math.max(5000, Math.min(90000, options.timeoutMs || 35000));
+
   const messages: GroqChatMessage[] = [
-    { role: "system", content: options.systemInstruction }
+    { role: "system", content: options.systemInstruction },
   ];
 
   if (Array.isArray(options.history)) {
@@ -41,48 +101,95 @@ export async function callGroqAiChat(options: {
 
   messages.push({ role: "user", content: options.userMessage });
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), Math.max(5000, options.timeoutMs || 35000));
-
-  try {
-    const bodyPayload: Record<string, any> = {
-      model: GROQ_MODEL,
-      messages,
-      max_tokens: Math.max(1500, options.maxTokens || 2500),
-      temperature: typeof options.temperature === "number" ? options.temperature : 0.6,
-    };
-    if (options.jsonMode) {
-      bodyPayload.response_format = { type: "json_object" };
-    }
-
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`
-      },
-      body: JSON.stringify(bodyPayload),
-      signal: controller.signal as any,
-    });
-
-    const data: any = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const errMsg = data?.error?.message || data?.message || `Groq HTTP error ${response.status}`;
-      return { ok: false, model: GROQ_MODEL, error: errMsg };
-    }
-
-    const reply = data?.choices?.[0]?.message?.content?.trim() || "";
-    if (!reply) {
-      return { ok: false, model: GROQ_MODEL, error: "Groq returned an empty response." };
-    }
-
-    return { ok: true, reply, model: String(data?.model || GROQ_MODEL) };
-  } catch (err: any) {
-    if (err?.name === "AbortError") {
-      return { ok: false, model: GROQ_MODEL, error: "Groq request timed out." };
-    }
-    return { ok: false, model: GROQ_MODEL, error: err?.message || "Groq network request failed." };
-  } finally {
-    clearTimeout(timeoutId);
+  const bodyPayload: Record<string, any> = {
+    model: activeModel,
+    messages,
+    max_tokens: Math.max(1200, Math.min(8192, options.maxTokens || 3500)),
+    temperature: typeof options.temperature === "number" ? options.temperature : 0.45,
+  };
+  if (options.jsonMode) {
+    bodyPayload.response_format = { type: "json_object" };
   }
+
+  let lastError = "Groq request failed.";
+  let lastStatus: number | undefined;
+
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(bodyPayload),
+        signal: controller.signal as any,
+      });
+
+      lastStatus = response.status;
+      const data: any = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const errMsg = data?.error?.message || data?.message || `Groq HTTP error ${response.status}`;
+        lastError = errMsg;
+
+        // If response_format json_object is rejected by a specific model, retry once without strict response_format
+        if (
+          response.status === 400 &&
+          bodyPayload.response_format &&
+          /response_format|json_object|json mode/i.test(errMsg)
+        ) {
+          delete bodyPayload.response_format;
+          continue;
+        }
+
+        if (isRetryableHttpStatus(response.status) && attempt < maxRetries) {
+          const retryAfterRaw = Number(response.headers.get("retry-after"));
+          const backoffMs =
+            Number.isFinite(retryAfterRaw) && retryAfterRaw > 0
+              ? Math.min(6000, retryAfterRaw * 1000)
+              : Math.min(5000, 600 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 250));
+          await sleep(backoffMs);
+          continue;
+        }
+
+        return { ok: false, model: activeModel, status: response.status, attempts: attempt, error: errMsg };
+      }
+
+      const reply = String(data?.choices?.[0]?.message?.content || "").trim();
+      if (!reply) {
+        lastError = "Groq returned an empty response.";
+        if (attempt < maxRetries) {
+          await sleep(400 * attempt);
+          continue;
+        }
+        return { ok: false, model: activeModel, status: response.status, attempts: attempt, error: lastError };
+      }
+
+      return {
+        ok: true,
+        reply,
+        model: String(data?.model || activeModel),
+        status: response.status,
+        attempts: attempt,
+      };
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        lastError = `Groq request timed out after ${Math.round(timeoutMs / 1000)}s.`;
+      } else {
+        lastError = err?.message || "Groq network request failed.";
+      }
+      if (attempt < maxRetries) {
+        await sleep(500 * Math.pow(2, attempt - 1));
+        continue;
+      }
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return { ok: false, model: activeModel, status: lastStatus, attempts: maxRetries, error: lastError };
 }

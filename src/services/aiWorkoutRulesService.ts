@@ -386,3 +386,147 @@ export async function updateAiPlanReviewStatus(params: {
     throw err;
   }
 }
+
+function stripUndefinedFields<T extends Record<string, any>>(obj: T): T {
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (v === undefined) continue;
+    if (Array.isArray(v)) {
+      out[k] = v.filter((item) => item !== undefined);
+    } else if (v !== null && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) {
+      out[k] = stripUndefinedFields(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out as T;
+}
+
+export interface AdminAiStatus {
+  provider: string;
+  groqConfigured: boolean;
+  groqModel: string;
+  geminiConfigured: boolean;
+  storageBucket: string;
+  projectId: string;
+}
+
+export async function fetchAiAdminStatus(): Promise<AdminAiStatus | null> {
+  try {
+    const { fetchWithFirebaseAuth } = await import("../lib/firebase");
+    const res = await fetchWithFirebaseAuth("/api/admin/ai-status");
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    if (!data?.success) return null;
+    return {
+      provider: String(data.provider || "groq"),
+      groqConfigured: Boolean(data.groqConfigured),
+      groqModel: String(data.groqModel || "openai/gpt-oss-120b"),
+      geminiConfigured: Boolean(data.geminiConfigured),
+      storageBucket: String(data.storageBucket || ""),
+      projectId: String(data.projectId || ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Assigns and publishes an approved AI workout plan directly to a verified target user UID.
+ * Always validates targetUserId on the server before writing to Firestore.
+ */
+export async function assignAiWorkoutPlanToUser(params: {
+  targetUserId: string;
+  planDoc: AiWorkoutPlanDoc;
+}): Promise<{ assignedAt: string; targetUserId: string; planId: string }> {
+  const safeUid = sanitizeId(params.targetUserId);
+  const safePlanId = sanitizeId(params.planDoc.planId);
+  if (!safeUid || !safePlanId) {
+    throw new Error("Valid target user UID and plan ID are required.");
+  }
+
+  const { fetchWithFirebaseAuth } = await import("../lib/firebase");
+  const cleanPlan = stripUndefinedFields({
+    ...params.planDoc,
+    userId: safeUid,
+    planId: safePlanId,
+    isTestCopy: false,
+    status: "approved" as const,
+    published: true,
+  });
+
+  const res = await fetchWithFirebaseAuth("/api/admin/ai-workout-plan/assign", {
+    method: "POST",
+    body: JSON.stringify({
+      targetUserId: safeUid,
+      planId: safePlanId,
+      planDoc: cleanPlan,
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success) {
+    throw new Error(data?.error || `Failed assigning plan (HTTP ${res.status}).`);
+  }
+
+  return {
+    assignedAt: String(data.assignedAt || new Date().toISOString()),
+    targetUserId: safeUid,
+    planId: safePlanId,
+  };
+}
+
+/**
+ * Regenerates a single workout day via Groq AI using verified library exercises.
+ */
+export async function regenerateAiPlanDay(params: {
+  programId: string;
+  programTitle: string;
+  dayNumber: number;
+  dayFocus: string;
+  currentDayTitle: string;
+  level: WorkoutLevelKey;
+  location: "home" | "gym" | "both";
+  equipment: string[];
+  injuries: string[];
+  goal: string;
+  gender?: string;
+  sessionDurationMinutes?: number;
+  excludeExerciseIds: string[];
+  candidates: Array<Record<string, any>>;
+}): Promise<{ day: AiPlanDay; model?: string }> {
+  const { fetchWithFirebaseAuth } = await import("../lib/firebase");
+  const res = await fetchWithFirebaseAuth("/api/admin/ai-workout-plan/regenerate-day", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !data?.day) {
+    throw new Error(data?.error || `Could not regenerate Day ${params.dayNumber} (HTTP ${res.status}).`);
+  }
+  return { day: data.day as AiPlanDay, model: data.model };
+}
+
+/**
+ * Loads approved, coach-published AI workout plans for the signed-in athlete to display in My Plan / Today.
+ */
+export async function fetchPublishedAiWorkoutPlansForUser(userId: string): Promise<AiWorkoutPlanDoc[]> {
+  if (!db || isMockFirebase) return [];
+  const safeUid = sanitizeId(userId);
+  if (!safeUid) return [];
+  try {
+    const snap = await getDocs(
+      query(collection(db, "users", safeUid, "aiWorkoutPlans"), limit(15))
+    );
+    recordFirestoreRead(`users/${safeUid}/aiWorkoutPlans`, snap.size || 1);
+    recordFirestoreSuccess();
+    return snap.docs
+      .map((d) => d.data() as AiWorkoutPlanDoc)
+      .filter((p) => p && p.published === true && p.status === "approved" && !p.isTestCopy && Array.isArray(p.days) && p.days.length > 0)
+      .sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")));
+  } catch (err: any) {
+    recordFirestoreError(`users/${safeUid}/aiWorkoutPlans`, String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+    return [];
+  }
+}
+

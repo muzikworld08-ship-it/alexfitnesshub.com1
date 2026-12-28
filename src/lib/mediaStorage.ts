@@ -53,10 +53,24 @@ export async function uploadAdminMedia(
 
   if (storage) {
     try {
+      const { auth } = await import("../lib/firebase");
+      if (auth?.currentUser) {
+        await auth.currentUser.getIdToken(false).catch(() => {});
+      }
       const ext = cleanPath.includes(".") ? cleanPath.split(".").pop() : (contentType.includes("gif") ? "gif" : "png");
       const storageKey = sha256 ? `${MEDIA_BUCKET_NAME}/shared/sha256_${sha256.slice(0, 24)}.${ext}` : `${MEDIA_BUCKET_NAME}/${cleanPath}`;
       const storageRef = ref(storage, storageKey);
-      await uploadBytes(storageRef, file, { contentType, cacheControl: "public,max-age=31536000" });
+      try {
+        await uploadBytes(storageRef, file, { contentType, cacheControl: "public,max-age=31536000" });
+      } catch (firstErr: any) {
+        const code = String(firstErr?.code || "");
+        if ((code.includes("unauthorized") || code.includes("unauthenticated")) && auth?.currentUser) {
+          await auth.currentUser.getIdToken(true).catch(() => {});
+          await uploadBytes(storageRef, file, { contentType, cacheControl: "public,max-age=31536000" });
+        } else {
+          throw firstErr;
+        }
+      }
       const url = await getDownloadURL(storageRef);
       if (sha256 && url) {
         AssetManifestService.recordHashMapping(sha256, url);
@@ -67,12 +81,28 @@ export async function uploadAdminMedia(
     }
   }
 
-  const reader = new FileReader();
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    reader.onload = (e) => resolve(String(e.target?.result || ""));
-    reader.onerror = (e) => reject(e);
-    reader.readAsDataURL(file);
-  });
+  let dataUrl = "";
+  try {
+    const reader = new FileReader();
+    dataUrl = await new Promise<string>((resolve, reject) => {
+      reader.onload = (e) => {
+        const out = String(e.target?.result || "");
+        if (out) resolve(out);
+        else reject(new Error("Empty FileReader output."));
+      };
+      reader.onerror = () => reject(reader.error || new Error("Could not read media file."));
+      reader.readAsDataURL(file);
+    });
+  } catch {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    dataUrl = `data:${contentType};base64,${btoa(binary)}`;
+  }
 
   const res = await fetchWithFirebaseAuth("/api/media/upload", {
     method: "POST",
@@ -80,13 +110,15 @@ export async function uploadAdminMedia(
       fileData: dataUrl,
       filename: cleanPath.split("/").pop() || `media_${Date.now()}`,
       mimeType: contentType,
+      folder: MEDIA_BUCKET_NAME,
+      requirePersistent: true,
       sha256
     })
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.success || !data.url) {
-    throw new Error(data.error || "Failed to upload media to Firebase Storage / server");
+  if (!res.ok || !data.success || !data.url || !/^https?:\/\//i.test(data.url)) {
+    throw new Error(data.error || "Failed to upload media to Firebase Storage. Ensure storage.rules is published.");
   }
   if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
   return data.url;

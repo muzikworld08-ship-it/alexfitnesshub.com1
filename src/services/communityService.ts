@@ -85,21 +85,77 @@ export interface CommunityStoryGroup {
 // 1. Storage Media Upload Service (`posts/{userId}/{postId}/{images|videos|audio}`)
 // ============================================================================
 
-function normalizeMediaMime(rawMime: string | undefined, mediaType: "image" | "video" | "audio"): string {
+export function normalizeMediaMime(rawMime: string | undefined, mediaType: "image" | "video" | "audio", fileName?: string): string {
   const cleaned = String(rawMime || "").split(";")[0].trim().toLowerCase();
-  if (cleaned === "image/jpg") return "image/jpeg";
+  if (cleaned === "image/jpg" || cleaned === "image/pjpeg") return "image/jpeg";
+  if (cleaned === "image/x-png") return "image/png";
   if (cleaned === "audio/x-m4a") return "audio/mp4";
-  if (cleaned) return cleaned;
-  return mediaType === "audio" ? "audio/webm" : mediaType === "video" ? "video/mp4" : "image/jpeg";
+  if (cleaned && cleaned !== "application/octet-stream") return cleaned;
+  const ext = String(fileName || "").split(".").pop()?.toLowerCase() || "";
+  if (mediaType === "image") {
+    if (ext === "png") return "image/png";
+    if (ext === "webp") return "image/webp";
+    if (ext === "gif") return "image/gif";
+    return "image/jpeg";
+  }
+  if (mediaType === "video") {
+    if (ext === "webm") return "video/webm";
+    if (ext === "mov") return "video/quicktime";
+    return "video/mp4";
+  }
+  if (ext === "mp3") return "audio/mpeg";
+  if (ext === "m4a" || ext === "mp4") return "audio/mp4";
+  if (ext === "wav") return "audio/wav";
+  if (ext === "ogg") return "audio/ogg";
+  return "audio/webm";
 }
 
-async function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("Could not read media file."));
-    reader.readAsDataURL(blob);
-  });
+function uint8ToBase64Chunked(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+export async function blobToDataUrl(blob: Blob, fallbackMime = "image/jpeg"): Promise<string> {
+  if (!blob || typeof blob.size !== "number" || blob.size <= 0) {
+    throw new Error("Selected media file is empty or could not be accessed. Please choose the image again.");
+  }
+
+  // Primary: FileReader.readAsDataURL
+  try {
+    const readerUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || "");
+        if (res && res.startsWith("data:")) {
+          resolve(res);
+        } else {
+          reject(new Error("Empty FileReader result."));
+        }
+      };
+      reader.onerror = () => reject(reader.error || new Error("FileReader failed."));
+      reader.readAsDataURL(blob);
+    });
+    if (readerUrl) return readerUrl;
+  } catch {
+    // Fall through to arrayBuffer() reader which works reliably on Android WebViews & detached blobs
+  }
+
+  // Fallback: raw ArrayBuffer -> chunked base64 data URL
+  try {
+    const buffer = await blob.arrayBuffer();
+    if (!buffer || buffer.byteLength <= 0) {
+      throw new Error("Empty arrayBuffer.");
+    }
+    const safeMime = String(blob.type || fallbackMime).split(";")[0].trim().toLowerCase() || fallbackMime;
+    const base64 = uint8ToBase64Chunked(new Uint8Array(buffer));
+    return `data:${safeMime};base64,${base64}`;
+  } catch {
+    throw new Error("Could not read media file. On mobile, please re-select the photo from your gallery and try again.");
+  }
 }
 
 async function uploadCommunityMediaViaBackendFallback(params: {
@@ -110,7 +166,7 @@ async function uploadCommunityMediaViaBackendFallback(params: {
   ext: string;
   idToken: string;
 }): Promise<{ url: string; path: string }> {
-  const dataUrl = await blobToDataUrl(params.fileOrBlob);
+  const dataUrl = await blobToDataUrl(params.fileOrBlob, params.mimeType);
   const res = await fetch(resolveApiUrl("/api/media/upload"), {
     method: "POST",
     headers: {
@@ -124,10 +180,11 @@ async function uploadCommunityMediaViaBackendFallback(params: {
       folder: "posts",
       postId: params.postId,
       mediaType: params.mediaType,
+      requirePersistent: true,
     }),
   });
   const data = await res.json().catch(() => ({} as Record<string, any>));
-  if (!res.ok || !data?.url) {
+  if (!res.ok || !data?.url || !/^https?:\/\//i.test(String(data.url))) {
     throw new Error(data?.error || `Server media upload failed (HTTP ${res.status}).`);
   }
   return {
@@ -170,7 +227,8 @@ export async function uploadCommunityMediaWithPath(
 
   // Derive normalized extension & lowercase MIME type
   let ext = mediaType === "audio" ? "webm" : mediaType === "video" ? "mp4" : "jpg";
-  const mimeType = normalizeMediaMime(fileOrBlob.type, mediaType);
+  const fileNameHint = fileOrBlob instanceof File ? fileOrBlob.name : undefined;
+  const mimeType = normalizeMediaMime(fileOrBlob.type, mediaType, fileNameHint);
 
   if (fileOrBlob instanceof File && fileOrBlob.name?.includes(".")) {
     const rawExt = fileOrBlob.name.split(".").pop()?.toLowerCase() || "";
@@ -252,6 +310,7 @@ export async function uploadCommunityMediaWithPath(
     // in case live Firebase Storage rules allow `/users/{uid}/...` before `posts/{uid}/...` is deployed
     if (isPermissionIssue && currentUser && mediaType !== "audio") {
       try {
+        await currentUser.getIdToken(true).catch(() => {});
         onProgress?.(20, `Uploading ${mediaType} via secure user space...`);
         const altPath = `users/${safeUid}/community/${safePostId}/${folder}/${fileName}`;
         const altRef = ref(storage, altPath);
